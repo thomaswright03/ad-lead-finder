@@ -38,6 +38,7 @@ class Ad:
     display_format: str
     collation_count: int = 1
     search_query: str = ""
+    has_video: bool = False
 
     @property
     def days_running(self) -> int | None:
@@ -154,6 +155,13 @@ def _images(snap: dict) -> list[str]:
     return urls
 
 
+def _has_video(snap: dict) -> bool:
+    if (snap.get("display_format") or "").upper() == "VIDEO" or snap.get("videos"):
+        return True
+    return any(c.get("video_hd_url") or c.get("video_sd_url") or c.get("video_preview_image_url")
+               for c in snap.get("cards") or [])
+
+
 def node_to_ad(node: dict, search_query: str = "") -> Ad | None:
     snap = node.get("snapshot") or {}
     ad_id = str(node.get("ad_archive_id") or "")
@@ -188,6 +196,7 @@ def node_to_ad(node: dict, search_query: str = "") -> Ad | None:
         display_format=snap.get("display_format") or "",
         collation_count=int(node.get("collation_count") or 1),
         search_query=search_query,
+        has_video=_has_video(snap),
     )
 
 

@@ -15,8 +15,6 @@ import urllib.request
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
 
-import anthropic
-
 from .parse import Ad
 
 log = logging.getLogger(__name__)
@@ -104,6 +102,12 @@ class ScoredLead:
     is_local_service_business: bool
     quality: str = ""
     error: str = ""
+    phone_source: str = ""        # "text", "image" (OCR), "facebook page" or "google"
+    email: str = ""
+    local_number: bool = False    # phone has a local (e.g. Arizona) area code; ranks first
+    message: str = ""             # ready-to-paste note, for the "Message by hand" list
+    lazy_score: int = 0           # 0-5, how little effort went into the ad (ranks leads)
+    lazy_reasons: list[str] = field(default_factory=list)
 
 
 def phone_from_text(text: str) -> str:
@@ -139,6 +143,8 @@ def download_image(url: str, max_bytes: int = 5_000_000) -> tuple[bytes, str] | 
 
 class Scorer:
     def __init__(self, model: str = "claude-opus-5-5", effort: str = "low", use_refusal_fallback: bool = True):
+        import anthropic  # only AI runs need the package and a key
+
         self.client = anthropic.Anthropic()
         self.model = model
         self.effort = effort

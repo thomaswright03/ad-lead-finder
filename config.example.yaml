@@ -26,23 +26,62 @@ scrape:
   country: US
   max_ads_per_query: 100
   headless: true
+  # Seconds between searches and before each company lookup (random within the range).
+  # Longer is gentler on Facebook; if it ever shows a login wall, raise these.
+  pause_between_searches: [6, 12]
+  page_lookup_pause: [2, 4]
+  scroll_delay: [1.2, 2.5]
+  # Only fetch ads that started this many days ago (newest, oldest), so brand-new
+  # ads never use up the per-search limit. Match filters.min/max_days_running.
+  start_date_window_days: [10, 300]
   # Leave empty to use Playwright's own Chromium.
   chromium_path:
 
+# A company is a lead when, across ALL its active ads (checked on its Ad Library page):
 filters:
-  min_days_running: 14
-  max_active_ads_per_page: 5
+  min_days_running: 10          # its longest-running ad has been up this many days (it's paying)
+  max_days_running: 300         # ...but not longer than this
+  max_active_ads_per_page: 4    # it runs fewer than 5 ads
+  allow_video: false            # none of its ads are videos
   max_page_likes: 5000
-  require_no_external_link: true   # boosted posts usually link nowhere
   require_image: true
+  # Pages that are a person, like "Liz Garcia" (lists in leadfinder/names.py)
+  skip_personal_pages: true
+  extra_person_categories: []   # more Facebook categories that mean "a person"
+  extra_business_words: []      # more words that mean "a business" (e.g. "lashes")
+  # Business type from Facebook's page categories (lists in leadfinder/enrich.py).
+  # Words match whole words; end one with * to match any ending ("plumb*").
+  check_business_type: true
+  extra_allowed_categories: []  # e.g. ["wellness*"]
+  extra_blocked_categories: []  # e.g. ["insurance"]
+  allow_uncategorized: true     # keep pages with no category (or only "Business")
+  # A lead needs a phone number: from the post text, else read off the ad image
+  # on this computer (Apple Vision via the ocrmac package; free, no API key).
+  require_phone: true
+  local_area_codes: [602, 480, 623, 520, 928]   # these rank first; other numbers are kept, just lower
+  ocr_images: true
+  # No phone in the ad? Read it off the company's public Facebook page (logged out).
+  # Set GOOGLE_PLACES_API_KEY in your environment to also try Google Places (optional).
+  lookup_contact: true
+  # Still no phone? Put it on the "Message by hand" list instead of dropping it.
+  message_by_hand: true
 
+# Ready-to-paste first messages for the "Message by hand" list (rotated).
+# {business}, {trade} and {city} are filled in. You send these yourself; the tool never does.
+message_templates:
+  - "Hi! I saw your {trade} ad running in {city}. I make Facebook ads for local {trade} businesses and mocked up a version of yours that should get more calls. Want me to send it over? No charge to look."
+  - "Hey {business}! Came across your ad on Facebook. I put together a quick redesign that I think would bring in more {trade} jobs in {city}. Mind if I send it to you? Free, no strings."
+  - "Hi there, I help {trade} companies in {city} get more calls from their Facebook ads. I made a sample of a new version of your ad. Can I share it with you?"
+
+# Optional: have Claude judge each lead's ad image too. Off = no Anthropic key needed.
 ai:
+  enabled: false
   model: claude-opus-5-5   # claude-haiku-5-5 is ~40x cheaper; worth testing once you trust the scores
   effort: low
   workers: 4
   use_refusal_fallback: true
 
-# A lead must be rated one of these by Claude. Add "weak" to widen the net.
+# Only used when ai.enabled is true: a lead must be rated one of these by Claude.
 accept_quality: [terrible]
 min_score: 5
 # Stop the run once this many leads are found.

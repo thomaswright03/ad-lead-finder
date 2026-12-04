@@ -1,12 +1,14 @@
-"""Find bottom-of-the-barrel ads: search -> free filters -> Claude judges -> keep only the bad ones.
+"""Find small advertisers running weak ads: search -> free filters -> check each
+company's full ad list -> (optional) Claude judges the ad -> Sheet/CSV.
 
-Ads are judged right after each search, and the run stops as soon as it has
-enough leads. Every account Claude judges is remembered, so no account is ever
-judged or listed twice.
+A company is a lead when it has fewer than 5 active ads, none of them video, and
+its longest-running ad has been up 10-300 days (all configurable). The run stops as
+soon as it has enough leads. Every company whose ad list is checked is remembered,
+pass or fail, so no account is ever checked or listed twice.
 
     python -m leadfinder                     # full run using config.yaml
-    python -m leadfinder --limit 10          # judge at most 10 ads (cheap test)
-    python -m leadfinder --dry-run           # scrape + free filters only, no AI cost
+    python -m leadfinder --limit 10          # check at most 10 companies (quick test)
+    python -m leadfinder --dry-run           # same checks, but save nothing (no Sheet, no memory)
     python -m leadfinder --no-headless       # watch the browser while it works
 """
 
@@ -20,10 +22,16 @@ from pathlib import Path
 
 import yaml
 
-from .filters import FilterConfig, prefilter
-from .output import write_csv, write_sheet
+import time
+from collections import Counter, defaultdict
+
+from .filters import FilterConfig, check_page, prefilter
+from .output import write_csv, write_hand_csv, write_sheet
 from .parse import Ad
-from .scraper import scrape_all
+from .enrich import (DEFAULT_TEMPLATES, city_of, fill_message, find_phone, is_local, lazy_score, messenger_link,
+                     places_phone, trade_of)
+from .scorer import ScoredLead
+from .scraper import fetch_page_ads, fetch_page_contact, scrape_all
 from .store import Store
 
 log = logging.getLogger("leadfinder")
@@ -38,7 +46,7 @@ def build_queries(cfg: dict) -> list[str]:
 
 
 def qualifies(lead, accept_quality: list[str], min_score: int) -> bool:
-    """A lead must be a local business whose ad Claude rated as bad enough."""
+    """With AI on, a lead must be a local business whose ad Claude rated as bad enough."""
     return (
         not lead.error
         and lead.is_local_service_business
@@ -47,22 +55,58 @@ def qualifies(lead, accept_quality: list[str], min_score: int) -> bool:
     )
 
 
+def plain_lead(ad: Ad, page_active_ads: int, phone: str = "", phone_source: str = "") -> ScoredLead:
+    """A lead with no AI fields, ranked by its lazy score."""
+    lazy = lazy_score(ad, phone_source)
+    return ScoredLead(ad, page_active_ads, 0, {}, phone, "", "", "", "", True,
+                      phone_source=phone_source, lazy_score=lazy.score, lazy_reasons=lazy.reasons)
+
+
+def ranked(leads: list[ScoredLead]) -> list[ScoredLead]:
+    """Local (Arizona) numbers first; then laziest ads, AI score (if any), longest running."""
+    return sorted(leads, key=lambda l: (l.local_number, l.lazy_score, l.score, l.ad.days_running or 0),
+                  reverse=True)
+
+
 class Run:
     """Holds one run's state; ``handle`` is called with the new ads from each search."""
 
-    def __init__(self, cfg: dict, args, store: Store, scorer=None):
+    def __init__(self, cfg: dict, args, store: Store, scorer=None, fetch_page_ads=fetch_page_ads,
+                 fetch_page_contact=fetch_page_contact):
         self.cfg, self.args, self.store, self.scorer = cfg, args, store, scorer
+        self.fetch_page_ads = fetch_page_ads
+        self.fetch_page_contact = fetch_page_contact
+        self.cities = list(cfg.get("cities") or [])
+        self.templates = list(cfg.get("message_templates") or DEFAULT_TEMPLATES)
+        self.to_message: list[ScoredLead] = []  # no phone anywhere: message these by hand
+        self.lookups: Counter[str] = Counter()  # Facebook-page contact lookups: found / none / blocked
         self.filter_cfg = FilterConfig(**cfg.get("filters", {}))
+        self.country = cfg.get("scrape", {}).get("country", "US")
+        # Seconds to wait before each company lookup (ads page, Facebook page).
+        self.lookup_pause = tuple(cfg.get("scrape", {}).get("page_lookup_pause") or (2.0, 4.0))
         self.accept_quality = cfg.get("accept_quality", ["terrible"])
         self.min_score = cfg.get("min_score", 5)
         self.target_leads = cfg.get("target_leads", 25)
-        self.seen_pages = store.seen_page_ids()  # every account ever judged
+        self.seen_pages = store.seen_page_ids()  # every account ever checked
         self.all_ads: list[Ad] = []
         self.leads: list = []
+        self.checked = 0  # companies whose full ad list we looked up
         self.judged = 0
-        self.rejected: dict[str, int] = {}
+        self.failed: Counter[str] = Counter()
+        self.by_query: dict[str, Counter] = defaultdict(Counter)  # per search: ads, looked up, leads, hand
 
-    def _write(self, new_leads: list) -> None:
+    def write_leads(self) -> None:
+        """Write this run's leads to the CSV (and Sheet), laziest ads first."""
+        new_leads = ranked(self.leads)
+        if self.args.dry_run:
+            return
+        hand = ranked(self.to_message)
+        if hand:
+            log.info("Message by hand: %s", write_hand_csv(hand))
+        sheet = self.cfg.get("google_sheet", {})
+        if hand and not self.args.no_sheet and sheet.get("sheet_id"):
+            write_sheet(hand, sheet["sheet_id"], sheet.get("credentials_file", "google-service-account.json"),
+                        "Message by hand", hand_list=True)
         if not new_leads:
             return
         write_csv(new_leads)
@@ -72,57 +116,133 @@ class Run:
                         sheet.get("credentials_file", "google-service-account.json"),
                         sheet.get("tab", "Leads"))
 
-    async def handle(self, new_ads: list[Ad]) -> bool:
-        """Filter and judge one search's ads. Returns True when the run should stop."""
+    def _remember(self, ad: Ad, listed: bool, score: int = 0) -> None:
+        if not self.args.dry_run:
+            self.store.record(ad.page_id, ad.page_name, score, listed=listed)
+
+    def _add_to_message(self, ad: Ad, n_ads: int, email: str) -> None:
+        """No phone anywhere: list it with a ready-to-paste note to send by hand on Messenger."""
+        row = plain_lead(ad, n_ads)
+        row.email = email
+        row.trade = trade_of(ad.page_categories)
+        row.city = city_of(ad.search_query, self.cities)
+        template = self.templates[len(self.to_message) % len(self.templates)]  # rotate
+        row.message = fill_message(template, ad.page_name, row.trade, row.city)
+        self.to_message.append(row)
+        self.by_query[ad.search_query]["message by hand"] += 1
+        self._remember(ad, listed=True)
+        log.info("    HAND  %s: no phone found; message on %s", ad.page_name,
+                 messenger_link(ad.page_profile_uri, ad.page_id))
+
+    def _stop(self) -> bool:
+        if len(self.leads) >= self.target_leads:
+            log.info("Reached %d leads; stopping.", self.target_leads)
+            return True
+        if self.args.limit is not None and self.checked >= self.args.limit:
+            log.info("Checked %d companies (the --limit); stopping.", self.checked)
+            return True
+        return False
+
+    async def handle(self, new_ads: list[Ad], page=None) -> bool:
+        """Filter one search's ads, check each new company's full ad list, and
+        (if AI is on) judge the survivors. Returns True when the run should stop."""
         self.all_ads.extend(new_ads)
+        for a in new_ads:
+            self.by_query[a.search_query]["ads"] += 1
         fresh = [a for a in new_ads if a.page_id not in self.seen_pages]
+        if len(fresh) < len(new_ads):
+            log.info("    skipped %d: account already checked", len(new_ads) - len(fresh))
         kept, counts, reasons = prefilter(fresh, self.filter_cfg, self.all_ads)
         for reason, n in reasons.most_common():
             log.info("    skipped %d: %s", n, reason)
-        if self.args.limit is not None:
-            kept = kept[: max(self.args.limit - self.judged, 0)]
-        # Never look at these accounts again in this run.
-        self.seen_pages.update(a.page_id for a in kept)
 
-        if self.args.dry_run:
-            for a in kept:
-                log.info("    would judge: %s | %s days | %s", a.page_name, a.days_running, a.ad_library_url)
-            self.judged += len(kept)
-            return False
+        passed: list[ScoredLead] = []
+        for ad in kept:
+            if self._stop():
+                return True
+            self.seen_pages.add(ad.page_id)  # never look at this account again
+            self.checked += 1
+            self.by_query[ad.search_query]["looked up"] += 1
+            page_ads = await self.fetch_page_ads(page, ad.page_id, country=self.country,
+                                                 pause=self.lookup_pause)
+            fail = check_page(page_ads, self.filter_cfg)
+            if fail and fail[0] == "couldn't load its ads":
+                self.seen_pages.discard(ad.page_id)  # try again on a later run
+            if fail:
+                if fail[0] != "couldn't load its ads":
+                    self._remember(ad, listed=False)
+                self.failed[fail[0]] += 1
+                log.info("    fail  %s: %s (%s)", ad.page_name, fail[0], fail[1])
+                continue
+            n_ads = sum(max(a.collation_count, 1) for a in page_ads if a.is_active)
+            longest = max(a.days_running or 0 for a in page_ads if a.is_active)
+            phone, source = await asyncio.to_thread(find_phone, ad, self.filter_cfg.ocr_images)
+            email = ""
+            if not phone and self.filter_cfg.lookup_contact:
+                phone, email, status = await self.fetch_page_contact(page, ad.page_url, pause=self.lookup_pause)
+                self.lookups["found" if phone else status] += 1
+                source = "facebook page" if phone else ""
+                if not phone and (phone := await asyncio.to_thread(
+                        places_phone, ad.page_name, city_of(ad.search_query, self.cities))):
+                    source = "google"
+            if self.filter_cfg.require_phone and not phone:
+                if self.filter_cfg.message_by_hand:
+                    self._add_to_message(ad, n_ads, email)
+                    continue
+                self._remember(ad, listed=False)
+                self.failed["no phone number"] += 1
+                log.info("    fail  %s: no phone number found", ad.page_name)
+                continue
+            lead = plain_lead(ad, n_ads, phone, source)
+            lead.local_number = is_local(phone, self.filter_cfg.local_area_codes)
+            lead.email = email
+            log.info("    PASS  %s: %d ad(s), longest up %d days, phone %s (%s%s), lazy %d | %s",
+                     ad.page_name, n_ads, longest, phone or "none", source or "-",
+                     ", local" if lead.local_number else ", not local", lead.lazy_score, ad.ad_library_url)
+            if self.scorer is None:
+                self._remember(ad, listed=True)
+                self.leads.append(lead)
+                self.by_query[ad.search_query]["leads"] += 1
+            else:
+                passed.append(lead)
 
-        if kept:
+        if passed:  # AI on: Claude judges the companies that passed the page check
+            ads = [p.ad for p in passed]
+            n = {p.ad.page_id: p.page_active_ads for p in passed}
             workers = self.cfg.get("ai", {}).get("workers", 4)
-            scored = await asyncio.to_thread(self.scorer.score_many, kept, counts, workers)
+            scored = await asyncio.to_thread(self.scorer.score_many, ads, n, workers)
+            plain = {p.ad.page_id: p for p in passed}
             new_leads = []
             for s in scored:
+                p = plain[s.ad.page_id]
+                if p.phone:  # the free text/OCR phone wins over the model's reading
+                    s.phone, s.phone_source = p.phone, p.phone_source
+                elif s.phone:
+                    s.phone_source = "image"
+                s.lazy_score, s.lazy_reasons = p.lazy_score, p.lazy_reasons
+                s.local_number = is_local(s.phone, self.filter_cfg.local_area_codes)
                 ok = qualifies(s, self.accept_quality, self.min_score)
-                if not s.error:  # failed ones stay eligible for a later run
-                    self.store.record(s.ad.page_id, s.ad.page_name, s.score, listed=ok)
+                if not s.error:
+                    self._remember(s.ad, listed=ok, score=s.score)
                 verdict = "LEAD" if ok else ("error" if s.error else f"pass ({s.quality or 'n/a'})")
                 log.info("    %-14s %s | %s", verdict, s.ad.page_name, s.what_is_wrong or s.error)
                 if ok:
                     new_leads.append(s)
                 else:
-                    key = "error" if s.error else (s.quality if s.quality not in self.accept_quality else "other")
-                    self.rejected[key] = self.rejected.get(key, 0) + 1
+                    self.failed["error" if s.error else f"AI: {s.quality or 'other'}"] += 1
             self.judged += len(scored)
             self.leads.extend(new_leads)
-            self._write(new_leads)
+            for l in new_leads:
+                self.by_query[l.ad.search_query]["leads"] += 1
 
-        if len(self.leads) >= self.target_leads:
-            log.info("Reached %d leads; stopping.", self.target_leads)
-            return True
-        if self.args.limit is not None and self.judged >= self.args.limit:
-            log.info("Judged %d ads (the --limit); stopping.", self.judged)
-            return True
-        return False
+        return self._stop()
 
 
 def main() -> None:
     ap = argparse.ArgumentParser(prog="leadfinder")
     ap.add_argument("--config", default="config.yaml")
-    ap.add_argument("--dry-run", action="store_true", help="Scrape and free-filter only; no AI, nothing remembered")
-    ap.add_argument("--limit", type=int, default=None, help="Judge at most this many ads in total")
+    ap.add_argument("--dry-run", action="store_true", help="Search and check companies, but save nothing and skip AI")
+    ap.add_argument("--limit", type=int, default=None, help="Check at most this many companies in total")
     ap.add_argument("--no-headless", action="store_true", help="Show the browser window")
     ap.add_argument("--no-sheet", action="store_true", help="Write CSV only")
     ap.add_argument("-v", "--verbose", action="store_true")
@@ -138,7 +258,7 @@ def main() -> None:
     store = Store(cfg.get("db_path", "data/leads.db"))
 
     scorer = None
-    if not args.dry_run:
+    if cfg.get("ai", {}).get("enabled", False) and not args.dry_run:
         from .scorer import Scorer  # needs ANTHROPIC_API_KEY or `ant auth login`
 
         ai = cfg.get("ai", {})
@@ -149,9 +269,11 @@ def main() -> None:
         )
 
     run = Run(cfg, args, store, scorer)
-    log.info("Up to %d searches; %d accounts already judged in past runs", len(queries), len(run.seen_pages))
+    log.info("Up to %d searches; %d accounts already checked in past runs; AI judging %s",
+             len(queries), len(run.seen_pages), "on" if scorer else "off")
 
     sc = cfg.get("scrape", {})
+    started = time.monotonic()
     ads = asyncio.run(
         scrape_all(
             queries,
@@ -160,18 +282,34 @@ def main() -> None:
             headless=not args.no_headless and sc.get("headless", True),
             chromium_path=sc.get("chromium_path"),
             on_ads=run.handle,
+            pause_between_queries=tuple(sc.get("pause_between_searches") or (6.0, 12.0)),
+            scroll_delay=tuple(sc.get("scroll_delay") or (1.2, 2.5)),
+            start_window_days=tuple(sc["start_date_window_days"]) if sc.get("start_date_window_days") else None,
         )
     )
+    run.write_leads()
     Path("output").mkdir(exist_ok=True)
     Path("output/raw-ads.json").write_text(json.dumps([a.to_dict() for a in ads], indent=1, default=str))
 
-    if args.dry_run:
-        log.info("Dry run: %d ads seen, %d would be judged. Nothing was remembered.", len(ads), run.judged)
-        return
-    log.info("Done: %d ads seen, %d judged, %d leads kept. Passed over: %s",
-             len(ads), run.judged, len(run.leads), run.rejected or "none")
-    for lead in sorted(run.leads, key=lambda s: s.score, reverse=True):
-        log.info("  %d  %s | %s | %s", lead.score, lead.ad.page_name, lead.phone or "no phone", lead.ad.ad_library_url)
+    log.info("%s: %d ads seen, %d companies checked, %d leads, %d to message by hand. Failed: %s. "
+             "Facebook-page phone lookups: %s",
+             "Dry run (nothing saved)" if args.dry_run else "Done", len(ads), run.checked, len(run.leads),
+             len(run.to_message), dict(run.failed) or "none", dict(run.lookups) or "none")
+    log.info("Per search (delete keywords that never produce leads):")
+    log.info("  %-40s %5s %10s %6s %6s", "search", "ads", "looked up", "leads", "hand")
+    for q in build_queries(cfg):
+        if q in run.by_query:
+            c = run.by_query[q]
+            log.info("  %-40s %5d %10d %6d %6d", q, c["ads"], c["looked up"], c["leads"], c["message by hand"])
+    total = time.monotonic() - started
+    from .scraper import waited
+    log.info("Run time %dm%02ds: %dm%02ds deliberate waiting, %dm%02ds loading pages and working",
+             *divmod(int(total), 60), *divmod(int(waited[0]), 60), *divmod(int(max(total - waited[0], 0)), 60))
+    for lead in ranked(run.leads):
+        log.info("  %s | lazy %d | %s | %s (%s) | %d ad(s) | %s days | %s | %s",
+                 "local" if lead.local_number else "not local", lead.lazy_score, lead.ad.page_name,
+                 lead.phone or "no phone", lead.phone_source or "-", lead.page_active_ads,
+                 lead.ad.days_running, ", ".join(lead.lazy_reasons) or "-", lead.ad.ad_library_url)
 
 
 if __name__ == "__main__":
