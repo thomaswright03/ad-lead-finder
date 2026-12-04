@@ -1,24 +1,33 @@
 # ad-lead-finder
 
-Finds local businesses that are paying to boost weak Facebook and Instagram ads (think: a screenshot of their phone number), scores each ad against an 8-point "bad ad" rubric, and drops the best leads into a Google Sheet with the phone number, what's wrong with the ad, and an opening line for the call.
+Finds small local businesses that are paying to run a few weak Facebook and Instagram ads, and drops them into a Google Sheet (and a CSV) with the phone number from the post, the ad, and links to their Ad Library page. No AI or API key needed; Claude judging is an optional extra.
 
 ```
-Meta Ad Library  ->  free filters  ->  Claude scores the ad image  ->  Google Sheet (+ CSV)
- (our scraper)      (days running,      (rubric + reads the            one row per business,
-                     ad count, likes,    phone number off the image)    never repeats a business
-                     boosted post?)
+Meta Ad Library  ->  free filters  ->  check the company's  ->  (optional) Claude  ->  Google Sheet (+ CSV)
+ keyword search      (image ad,         FULL ad list: < 5 ads,   rates the ad image     one row per business,
+                     likes, 10+ days)   no video, 10+ days up                           never repeats a business
 ```
 
 ## How it works
 
-1. **Scrape** (`leadfinder/scraper.py`). Opens Ad Library searches like "free estimate Phoenix" in a real Chromium browser, logged out. It reads the ad data the page itself loads (server-rendered JSON and background GraphQL responses), scrolling slowly. It doesn't parse HTML, so most of Meta's page redesigns won't break it.
-2. **Filter for free** (`leadfinder/filters.py`). Keeps active image ads that have been running 14+ days, from pages with 5 or fewer active ads and under 5,000 likes, that don't link to a website (the tell of a boosted post). One ad per business.
-3. **Judge** (`leadfinder/scorer.py`). Right after each search, Claude looks at every surviving ad image and rates the creative `terrible`, `weak`, `decent` or `good`. Only `terrible` ads become leads (a screenshot, a bare phone-number graphic, a cluttered homemade flyer, AI slop). It also reads the phone number off the image and writes a one-line "what's wrong" and pitch angle.
-4. **Output** (`leadfinder/output.py`). Leads are appended to your Google Sheet (with an ad thumbnail) and to `output/leads-YYYY-MM-DD.csv` as they're found. The run stops once it has `target_leads`.
+1. **Search** (`leadfinder/scraper.py`). Opens Ad Library searches like "free estimate Phoenix" in a real Chromium browser, logged out. It reads the ad data the page itself loads (server-rendered JSON and background GraphQL responses), scrolling slowly. It doesn't parse HTML, so most of Meta's page redesigns won't break it.
+2. **Filter for free** (`leadfinder/filters.py`). Keeps active image ads running 10-300 days from pages under 5,000 likes. One ad per business. It also drops:
+   - **people, not businesses** ("Liz Garcia"): a personal Facebook category like Profile or Public Figure, or a first name + last name with no business word (`leadfinder/names.py`);
+   - **the wrong business type**: the page's Facebook categories must match a local-service allow list (construction, home repair, landscaping, plumbing, roofing, cleaning, pest control, pools, salons, auto repair, gyms...) and not a block list (apartments, real estate, churches, nonprofits, schools, media, recruiting...). Pages with no category, or only "Business", are kept. Lists are in `leadfinder/enrich.py`; add to them with `extra_allowed_categories` / `extra_blocked_categories`.
+3. **Check the company** (`check_page` in `leadfinder/filters.py`). For each new business, it opens that company's own Ad Library page (all its active ads, any format) after a 3-6 second pause, and keeps it only if:
+   - it runs **fewer than 5 active ads** (`filters.max_active_ads_per_page: 4`),
+   - **none of them is a video** (`filters.allow_video: false`),
+   - its longest-running ad has been up **10 to 300 days** (`filters.min_days_running`, `filters.max_days_running`).
+   
+   Then it needs a **phone number**: from the post text, or else read off the ad image with free on-device OCR (Apple Vision via `ocrmac` on a Mac; `pytesseract` also works). If neither has one, it opens the company's public Facebook page (logged out, never signed in) and reads the phone and email from its Intro / About box; with `GOOGLE_PLACES_API_KEY` set in your environment it also tries Google Places, accepting only a close name match. The "Phone source" column says `text`, `image`, `facebook page` or `google`. Settings: `require_phone`, `ocr_images`, `lookup_contact`.
 
-**No account twice.** Every account Claude judges, good ad or bad, is saved in `data/leads.db` and skipped forever after. Keep that file; deleting it resets the memory. (`--dry-run` is a preview and remembers nothing.)
+   **Message by hand.** A company that passes everything but has no phone anywhere isn't dropped: it goes to `output/message-by-hand-YYYY-MM-DD.csv` (and a "Message by hand" tab in the Sheet) with a Messenger link (m.me) and a ready-to-paste first message from `message_templates` in `config.yaml` (rotated, no links). You send these yourself; the tool never logs in or messages anyone.
+4. **Optional: Claude judges** (`leadfinder/scorer.py`, off by default). With `ai.enabled: true` and Claude credentials, Claude also rates each surviving ad image and only `terrible` ones become leads (see the rubric below). With it off, no Anthropic key is needed and the phone number comes from the post text.
+5. **Rank and output** (`leadfinder/output.py`). Leads with a local phone number (`filters.local_area_codes`, Arizona by default) are listed first; other numbers are kept, just lower, with a "Local number" column. Within each group, each lead gets a 0-5 **lazy score** (not a filter, just the sort order): post text under 150 characters, mostly ALL CAPS, no offer (free/%/$/off/special...), phone number only in the image, no button. At the end of the run, leads are appended to your Google Sheet (with an ad thumbnail) and to `output/leads-YYYY-MM-DD.csv`, laziest first, with the reasons. AI columns stay blank when AI is off. There's no button requirement: everything in the Ad Library is already a paid ad. The run stops once it has `target_leads`.
 
-### The rubric (max 10)
+**No account twice.** Every company whose ad list is checked, lead or not, is saved in `data/leads.db` and skipped forever after. Keep that file; deleting it resets the memory. (`--dry-run` runs the same checks but saves nothing.)
+
+### The rubric (only with `ai.enabled: true`, max 10)
 
 | Points | Check | Scored by |
 |---|---|---|
@@ -44,7 +53,7 @@ playwright install chromium
 cp config.example.yaml config.yaml
 ```
 
-**Claude access.** Sign in with `ant auth login` (Claude Console account, opens your browser), or set `ANTHROPIC_API_KEY` from console.anthropic.com.
+**Claude access (optional, only for `ai.enabled: true`).** Sign in with `ant auth login` (Claude Console account, opens your browser), or set `ANTHROPIC_API_KEY` from console.anthropic.com.
 
 **Google Sheet.**
 1. In Google Cloud Console, create a project, enable the **Google Sheets API**, and create a **service account**. Under Keys, add a JSON key and save it in this folder as `google-service-account.json`.
@@ -54,8 +63,8 @@ cp config.example.yaml config.yaml
 ## Running it
 
 ```bash
-python -m leadfinder --dry-run --no-headless   # first time: watch it scrape, no AI cost
-python -m leadfinder --limit 10 --no-sheet     # judge 10 ads to check quality
+python -m leadfinder --dry-run --no-headless   # first time: watch it work, saves nothing
+python -m leadfinder --limit 10 --no-sheet     # check at most 10 companies, CSV only
 python -m leadfinder                           # full run
 ```
 
@@ -70,12 +79,13 @@ Edit `keywords` and `cities` in `config.yaml` to change what it searches. Every 
 ## Cost
 
 - Scraping: free (runs on your computer).
-- Scoring with `claude-opus-5-5` at low effort: roughly 1-2 cents per ad (estimate), and only ads that pass the free filters are scored. Set `ai.model: claude-haiku-5-5` in `config.yaml` to cut that by about 40x once you trust the scores.
+- Default (AI off): nothing to pay for.
+- Optional AI judging with `claude-opus-5-5` at low effort: roughly 1-2 cents per ad (estimate), and only ads that pass the free filters are scored. Set `ai.model: claude-haiku-5-5` in `config.yaml` to cut that by about 40x once you trust the scores.
 
 ## Staying out of trouble
 
 - **Never log in** to Facebook in this browser. The scraper only reads public Ad Library pages.
-- Keep volume modest (a few hundred ads a day). It pauses 20-45 seconds between searches on purpose.
+- Keep volume modest (a few hundred ads a day). It pauses 6-12 seconds between searches and 2-4 seconds before each company lookup (`scrape.pause_between_searches`, `scrape.page_lookup_pause`, `scrape.scroll_delay`); raise these if Facebook ever shows a login wall. Each run ends with a per-search table (ads, companies looked up, leads): drop keywords that never produce leads, which saves the most time.
 - If it reports a login wall or block, it stops; wait a few hours before running again.
 - Meta's terms prohibit automated collection. Courts have sided with scrapers of public, logged-out data so far, but that's a risk you accept by running this.
 - A phone number in an ad is not consent to text it. Call by hand.
@@ -87,7 +97,7 @@ Meta changes the Ad Library from time to time. Run `python -m leadfinder --dry-r
 ## Tests
 
 ```bash
-pytest
+python -m pytest
 ```
 
 The tests run offline against a synthetic fixture shaped like the Ad Library's responses.

@@ -22,7 +22,11 @@ log = logging.getLogger(__name__)
 AD_LIBRARY = "https://www.facebook.com/ads/library/"
 
 
-def search_url(query: str, country: str = "US", media_type: str = "image") -> str:
+def search_url(query: str, country: str = "US", media_type: str = "image",
+               start_window_days: tuple[int, int] | None = None) -> str:
+    """``start_window_days=(10, 300)`` asks the Ad Library for ads that started 10-300
+    days ago only (start_date[min]/[max]; tested: honoured). Sorting by impressions
+    ascending is NOT possible: the Ad Library rewrites it to descending."""
     params = {
         "active_status": "active",
         "ad_type": "all",
@@ -31,7 +35,33 @@ def search_url(query: str, country: str = "US", media_type: str = "image") -> st
         "search_type": "keyword_unordered",
         "media_type": media_type,
     }
+    if start_window_days:
+        from datetime import date, timedelta
+        newest, oldest = start_window_days
+        params["start_date[min]"] = (date.today() - timedelta(days=oldest)).isoformat()
+        params["start_date[max]"] = (date.today() - timedelta(days=newest)).isoformat()
     return AD_LIBRARY + "?" + urlencode(params)
+
+
+def page_ads_url(page_id: str, country: str = "US") -> str:
+    params = {
+        "active_status": "active",
+        "ad_type": "all",
+        "country": country,
+        "media_type": "all",
+        "search_type": "page",
+        "view_all_page_id": page_id,
+    }
+    return AD_LIBRARY + "?" + urlencode(params)
+
+
+# Seconds spent deliberately waiting (pauses, page settle time), for the run summary.
+waited = [0.0]
+
+
+async def _wait(page: Page, seconds: float) -> None:
+    waited[0] += seconds
+    await page.wait_for_timeout(seconds * 1000)
 
 
 class LoginWallError(RuntimeError):
@@ -67,7 +97,8 @@ async def scrape_query(
     country: str = "US",
     max_ads: int = 150,
     max_idle_scrolls: int = 4,
-    scroll_delay: tuple[float, float] = (2.0, 4.5),
+    scroll_delay: tuple[float, float] = (1.2, 2.5),
+    start_window_days: tuple[int, int] | None = None,
 ) -> list[Ad]:
     payloads: list = []
 
@@ -83,10 +114,10 @@ async def scrape_query(
 
     page.on("response", on_response)
     try:
-        url = search_url(query, country)
+        url = search_url(query, country, start_window_days=start_window_days)
         log.info("Searching %r", query)
         await page.goto(url, wait_until="domcontentloaded", timeout=60000)
-        await page.wait_for_timeout(random.uniform(3000, 5000))
+        await _wait(page, random.uniform(3.0, 5.0))
         await _dismiss_cookie_banner(page)
 
         if "login" in page.url or "checkpoint" in page.url:
@@ -98,7 +129,7 @@ async def scrape_query(
         while len(ads) < max_ads and idle < max_idle_scrolls:
             before = len(ads)
             await page.mouse.wheel(0, random.randint(2500, 4000))
-            await page.wait_for_timeout(random.uniform(*scroll_delay) * 1000)
+            await _wait(page, random.uniform(*scroll_delay))
             ads = extract_ads(payloads, query)
             idle = idle + 1 if len(ads) == before else 0
 
@@ -113,6 +144,60 @@ async def scrape_query(
         page.remove_listener("response", on_response)
 
 
+async def fetch_page_ads(page: Page, page_id: str, *, country: str = "US",
+                         pause: tuple[float, float] = (2.0, 4.0)) -> list[Ad]:
+    """Every active ad a company is running (first screen is plenty: we only
+    need to know if it has 3+ ads or any video)."""
+    await _wait(page, random.uniform(*pause))
+    payloads: list = []
+
+    async def on_response(resp: Response) -> None:
+        if "/api/graphql" not in resp.url:
+            return
+        try:
+            body = await resp.text()
+        except Exception:
+            return
+        if "ad_archive_id" in body:
+            payloads.extend(loads_fb(body))
+
+    page.on("response", on_response)
+    try:
+        await page.goto(page_ads_url(page_id, country), wait_until="domcontentloaded", timeout=60000)
+        await _wait(page, random.uniform(2.5, 4.0))
+        if "login" in page.url or "checkpoint" in page.url:
+            raise LoginWallError(f"Redirected to {page.url}")
+        payloads.extend(await _ssr_payloads(page))
+        return [a for a in extract_ads(payloads) if a.page_id == page_id]
+    finally:
+        page.remove_listener("response", on_response)
+
+
+async def fetch_page_contact(page: Page, page_url: str, *,
+                             pause: tuple[float, float] = (2.0, 4.0)) -> tuple[str, str, str]:
+    """(phone, email, status) from a company's public Facebook page, logged out.
+    Reads the Intro box, then the About tab if needed. status is 'ok', 'none' or 'blocked'.
+    Never logs in; a login wall is recorded as 'blocked' and not retried."""
+    from .enrich import contact_from_page_text
+
+    phone = email = ""
+    for url in (page_url, page_url.rstrip("/") + "/about"):
+        await _wait(page, random.uniform(*pause))
+        try:
+            await page.goto(url, wait_until="domcontentloaded", timeout=60000)
+            await _wait(page, random.uniform(2.5, 4.0))
+        except Exception as e:
+            log.warning("Couldn't open %s: %s", url, e)
+            return phone, email, "blocked"
+        if "login" in page.url or "checkpoint" in page.url:
+            return phone, email, "blocked"
+        p, e = contact_from_page_text(await page.inner_text("body"))
+        phone, email = phone or p, email or e
+        if phone:
+            return phone, email, "ok"
+    return phone, email, "none"
+
+
 async def scrape_all(
     queries: list[str],
     *,
@@ -120,12 +205,15 @@ async def scrape_all(
     max_ads_per_query: int = 150,
     headless: bool = True,
     chromium_path: str | None = None,
-    pause_between_queries: tuple[float, float] = (20.0, 45.0),
-    on_ads: Callable[[list[Ad]], Awaitable[bool]] | None = None,
+    pause_between_queries: tuple[float, float] = (6.0, 12.0),
+    scroll_delay: tuple[float, float] = (1.2, 2.5),
+    start_window_days: tuple[int, int] | None = None,
+    on_ads: Callable[[list[Ad], Page], Awaitable[bool]] | None = None,
 ) -> list[Ad]:
     """Run searches in one browser session, pausing between them.
 
-    After each search, ``on_ads`` gets the ads not seen earlier in this run.
+    After each search, ``on_ads`` gets the ads not seen earlier in this run, plus
+    the browser page so it can look up a company's full ad list.
     If it returns True (e.g. enough leads found), scraping stops."""
     all_ads: dict[str, Ad] = {}
     async with async_playwright() as p:
@@ -140,18 +228,23 @@ async def scrape_all(
         for i, q in enumerate(queries):
             try:
                 new = []
-                for ad in await scrape_query(page, q, country=country, max_ads=max_ads_per_query):
+                for ad in await scrape_query(page, q, country=country, max_ads=max_ads_per_query,
+                                             scroll_delay=scroll_delay,
+                                             start_window_days=start_window_days):
                     if ad.ad_archive_id not in all_ads:
                         all_ads[ad.ad_archive_id] = ad
                         new.append(ad)
-                if on_ads and await on_ads(new):
+                if on_ads and await on_ads(new, page):
                     break
             except LoginWallError as e:
-                log.error("Facebook blocked the session (%s). Stopping early; try again later.", e)
+                log.error("Facebook blocked the session (%s). Stopping early; try again in a few hours, "
+                          "and raise scrape.pause_between_searches / page_lookup_pause in config.yaml.", e)
                 break
             except Exception as e:  # keep going on a single bad search
                 log.exception("Search %r failed: %s", q, e)
             if i < len(queries) - 1:
-                await asyncio.sleep(random.uniform(*pause_between_queries))
+                pause = random.uniform(*pause_between_queries)
+                waited[0] += pause
+                await asyncio.sleep(pause)
         await browser.close()
     return list(all_ads.values())

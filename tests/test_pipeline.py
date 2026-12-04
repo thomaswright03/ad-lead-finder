@@ -12,6 +12,14 @@ from leadfinder.output import lead_row, HEADERS
 
 FIXTURE = Path(__file__).parent / "fixtures" / "graphql_response.txt"
 
+# The fixture was written for the first, stricter rules; most pipeline tests keep them.
+STRICT = {"min_days_running": 14, "max_active_ads_per_page": 2}
+
+
+def boosted_ads():
+    """The fixture minus Shiny Store (p4), so pipeline tests have two candidates."""
+    return [a for a in ads() if a.page_id != "p4"]
+
 
 def ads():
     return extract_ads(loads_fb(FIXTURE.read_text()), "plumbing Phoenix")
@@ -35,9 +43,9 @@ def test_extracts_all_ads():
 
 
 def test_prefilter_keeps_only_small_boosted_local_pages():
-    kept, counts, reasons = prefilter(ads(), FilterConfig())
+    kept, counts, reasons = prefilter(ads(), FilterConfig(**STRICT))
     names = sorted(a.page_name for a in kept)
-    assert names == ["Desert Pipe Pros", "Valley Pool Guys"]
+    assert names == ["Desert Pipe Pros", "Shiny Store", "Valley Pool Guys"]  # a website link is fine
     # one ad per page, the longest running
     assert next(a for a in kept if a.page_id == "p1").ad_archive_id == "1001"
     assert counts["p3"] == 12
@@ -66,7 +74,7 @@ def test_scoring_math_with_mocked_claude(monkeypatch):
     assert lead.phone == "602-555-0142"  # falls back to the post text
     row = lead_row(lead, for_sheet=True)
     assert len(row) == len(HEADERS)
-    assert row[12].startswith('=IMAGE("')
+    assert row[HEADERS.index("Ad image")].startswith('=IMAGE("')
     assert lead.quality == "terrible"
 
 
@@ -78,6 +86,24 @@ def _fake_scorer(quality_by_page):
     return SimpleNamespace(score_many=score_many)
 
 
+def _fake_fetch(by_page):
+    """Stands in for the browser lookup of a company's full ad list."""
+    calls = []
+
+    async def fetch(page, page_id, country="US", pause=None):
+        calls.append(page_id)
+        return by_page.get(page_id, [])
+    fetch.calls = calls
+    return fetch
+
+
+def _by_page():
+    out = {}
+    for a in ads():
+        out.setdefault(a.page_id, []).append(a)
+    return out
+
+
 def test_only_terrible_ads_become_leads_and_accounts_never_repeat(tmp_path, monkeypatch):
     import asyncio
     from leadfinder.__main__ import Run
@@ -86,17 +112,315 @@ def test_only_terrible_ads_become_leads_and_accounts_never_repeat(tmp_path, monk
     args = SimpleNamespace(limit=None, dry_run=False, no_sheet=True)
     scorer = _fake_scorer({"Desert Pipe Pros": "terrible", "Valley Pool Guys": "decent"})
     store = Store(tmp_path / "leads.db")
+    fetch = _fake_fetch(_by_page())
 
-    run = Run({}, args, store, scorer)
-    asyncio.run(run.handle(ads()))
+    run = Run({"filters": STRICT}, args, store, scorer, fetch_page_ads=fetch)
+    asyncio.run(run.handle(boosted_ads()))
     assert [l.ad.page_name for l in run.leads] == ["Desert Pipe Pros"]
     assert run.judged == 2
 
-    # Same ads again in the same run: nothing is judged twice.
-    asyncio.run(run.handle(ads()))
-    assert run.judged == 2
+    # Same ads again in the same run: nothing is checked or judged twice.
+    asyncio.run(run.handle(boosted_ads()))
+    assert run.judged == 2 and len(fetch.calls) == 2
 
     # A new run on another day: both accounts are remembered, good ad or bad.
-    run2 = Run({}, args, Store(tmp_path / "leads.db"), scorer)
-    asyncio.run(run2.handle(ads()))
-    assert run2.judged == 0 and run2.leads == []
+    run2 = Run({"filters": STRICT}, args, Store(tmp_path / "leads.db"), scorer, fetch_page_ads=fetch)
+    asyncio.run(run2.handle(boosted_ads()))
+    assert run2.judged == 0 and run2.leads == [] and len(fetch.calls) == 2
+
+
+def _page(*specs):
+    """Ads for one company: each spec is (days_running, has_video, collation_count)."""
+    from dataclasses import replace
+    from datetime import datetime, timedelta, timezone
+    base = next(a for a in ads() if a.ad_archive_id == "1008")
+    return [replace(base, ad_archive_id=f"x{i}", has_video=v, collation_count=c,
+                    start_date=datetime.now(timezone.utc) - timedelta(days=d))
+            for i, (d, v, c) in enumerate(specs)]
+
+
+def test_page_check_rules():
+    from leadfinder.filters import check_page
+    cfg = FilterConfig()  # fewer than 5 ads, no video, longest ad up 10-300 days
+    assert check_page(_page((30, False, 1), (5, False, 1)), cfg) is None          # 2 ads, oldest 30 days
+    assert check_page(_page((30, False, 1), (20, False, 1), (15, False, 2)), cfg) is None   # 4 ads
+    assert check_page(_page((30, False, 1), (20, False, 2), (15, False, 2)), cfg)[0] == "too many ads"  # 5
+    assert check_page(_page((30, False, 5)), cfg)[0] == "too many ads"            # 5 versions of one ad
+    assert check_page(_page((30, False, 1), (20, True, 1)), cfg)[0] == "runs a video ad"
+    assert check_page(_page((10, False, 1), (3, False, 1)), cfg) is None          # 10 days is enough
+    assert check_page(_page((9, False, 1), (3, False, 1)), cfg)[0] == "ads too new"
+    assert check_page([], cfg)[0] == "couldn't load its ads"
+
+
+def test_no_ai_run_lists_page_check_passes_and_remembers_failures(tmp_path, monkeypatch):
+    import asyncio
+    from leadfinder.__main__ import Run
+    from leadfinder.store import Store
+    monkeypatch.chdir(tmp_path)
+    args = SimpleNamespace(limit=None, dry_run=False, no_sheet=True)
+    pages = _by_page()
+    pages["p7"] = pages["p7"] + _page((40, True, 1))   # Valley Pool Guys also runs a video ad
+    fetch = _fake_fetch(pages)
+    run = Run({"filters": STRICT}, args, Store(tmp_path / "leads.db"), scorer=None, fetch_page_ads=fetch)
+    asyncio.run(run.handle(boosted_ads()))
+    assert [l.ad.page_name for l in run.leads] == ["Desert Pipe Pros"]
+    assert run.leads[0].phone == "602-555-0142"        # from the post text, no AI
+    assert run.failed == {"runs a video ad": 1}
+    row = lead_row(run.leads[0], for_sheet=False)
+    assert len(row) == len(HEADERS)
+    assert row[HEADERS.index("Score")] == "" and row[HEADERS.index("Ad quality")] == ""
+    assert row[HEADERS.index("Phone source")] == "text"
+    # both companies are remembered, so a later run checks neither
+    assert Store(tmp_path / "leads.db").seen_page_ids() == {"p1", "p7"}
+
+
+def test_dry_run_remembers_nothing(tmp_path, monkeypatch):
+    import asyncio
+    from leadfinder.__main__ import Run
+    from leadfinder.store import Store
+    monkeypatch.chdir(tmp_path)
+    args = SimpleNamespace(limit=None, dry_run=True, no_sheet=True)
+    run = Run({"filters": STRICT}, args, Store(tmp_path / "leads.db"), fetch_page_ads=_fake_fetch(_by_page()))
+    asyncio.run(run.handle(boosted_ads()))
+    assert len(run.leads) == 2
+    assert Store(tmp_path / "leads.db").seen_page_ids() == set()
+    assert not (tmp_path / "output").exists()
+
+
+def test_ai_off_never_imports_anthropic():
+    import subprocess, sys
+    code = "import sys, leadfinder.__main__; sys.exit('anthropic' in sys.modules)"
+    assert subprocess.run([sys.executable, "-c", code]).returncode == 0
+
+
+def test_person_named_pages_are_dropped_businesses_kept():
+    from leadfinder.names import looks_like_person
+    keep = [
+        ("Phoenix Iron Fence and Gate", ["Construction"]),
+        ("Radiant Wall LLC", ["business", "Construction", "Home Repair"]),
+        ("JR'S Painting LLC", ["Home Repair"]),
+        ("Sun Devil Shutters", ["Home & Garden", "Home Repair"]),
+        ("Kings Sliding Door", ["Home Repair"]),
+        ("Clean Air Epoxy", ["Business", "Home Repair", "Home & Garden"]),
+        ("Celebrity Greens Arizona", ["Landscaping"]),
+        ("Secure Swim Fence", ["Construction"]),
+        ("DC Construction and Development", ["Construction", "Landscaping"]),
+        ("Mike's Plumbing", ["Plumbing Service"]),
+        ("Maria Garcia Cleaning", ["Cleaning Service"]),
+    ]
+    drop = [
+        ("Liz Garcia", ["Profile"]),
+        ("Angel Chao", ["Profile"]),
+        ("Jerry Trafny", ["Profile"]),
+        ("Peregrine Ball", ["Profile"]),   # not a common first name: caught by category
+        ("Liz Garcia", []),                # caught by name alone
+        ("Patricia Watkins", ["Food & Drink"]),
+        ("John Q. Smith", []),
+        ("Some Realtor", ["Real Estate Agent"]),
+    ]
+    for name, cats in keep:
+        assert not looks_like_person(name, cats), name
+    for name, cats in drop:
+        assert looks_like_person(name, cats), name
+
+
+def test_prefilter_drops_person_pages_and_config_can_tune_it():
+    from dataclasses import replace
+    pool = next(a for a in ads() if a.page_name == "Valley Pool Guys")
+    liz = replace(pool, ad_archive_id="liz", page_id="liz", page_name="Liz Garcia", page_categories=[])
+    kept, _, reasons = prefilter([pool, liz], FilterConfig())
+    assert [a.page_name for a in kept] == ["Valley Pool Guys"]
+    assert reasons["page is a person's name"] == 1
+    kept, _, _ = prefilter([pool, liz], FilterConfig(skip_personal_pages=False))
+    assert len(kept) == 2
+    lashes = replace(liz, page_name="Liz Lashes", page_categories=[])
+    assert prefilter([lashes], FilterConfig())[0] == []
+    assert len(prefilter([lashes], FilterConfig(extra_business_words=["lashes"]))[0]) == 1
+
+
+def test_business_type_categories():
+    from leadfinder.enrich import ALLOWED_CATEGORIES as A, BLOCKED_CATEGORIES as B, check_category
+    assert check_category(["Construction"], A, B) is None
+    assert check_category(["business", "Construction", "Home Repair"], A, B) is None
+    assert check_category(["Pest Control"], A, B) is None
+    assert check_category(["Day Spa"], A, B) is None
+    assert check_category([], A, B) is None                         # uncategorized: kept
+    assert check_category(["business"], A, B) is None                # generic only: kept
+    assert check_category(["business"], A, B, allow_uncategorized=False) == "no business category"
+    assert check_category(["Apartment & condo building"], A, B) == "blocked business type"
+    assert check_category(["Media/news company"], A, B) == "blocked business type"
+    assert check_category(["Health & wellness website"], A, B) == "blocked business type"
+    assert check_category(["Space Station"], A, B) == "not a local service business"  # "spa" is a whole word
+    assert check_category(["Wellness Center"], A, B + [], ) == "not a local service business"
+    assert check_category(["Wellness Center"], A + ["wellness*"], B) is None             # tunable
+
+
+def test_prefilter_drops_blocked_business_types_and_too_old_ads():
+    from dataclasses import replace
+    from datetime import datetime, timedelta, timezone
+    pool = next(a for a in ads() if a.page_name == "Valley Pool Guys")
+    apt = replace(pool, ad_archive_id="apt", page_id="apt", page_name="Ivy Apartments",
+                  page_categories=["Apartment & condo building"])
+    old = replace(pool, ad_archive_id="old", page_id="old", page_name="Old Pools",
+                  start_date=datetime.now(timezone.utc) - timedelta(days=400))
+    kept, _, reasons = prefilter([pool, apt, old], FilterConfig())
+    assert [a.page_name for a in kept] == ["Valley Pool Guys"]
+    assert reasons["blocked business type"] == 1 and reasons["running > 300 days"] == 1
+
+
+def test_page_check_days_ceiling():
+    from leadfinder.filters import check_page
+    assert check_page(_page((301, False, 1)), FilterConfig())[0] == "running > 300 days"
+    assert check_page(_page((301, False, 1)), FilterConfig(max_days_running=400)) is None
+
+
+def test_phone_from_text_then_image(monkeypatch):
+    from dataclasses import replace
+    from leadfinder import enrich
+    ad = next(a for a in ads() if a.ad_archive_id == "1001")
+    assert enrich.find_phone(ad) == ("602-555-0142", "text")
+    blank = replace(ad, body_text="Best plumbing in town", title="")
+    monkeypatch.setattr(enrich, "download_image", lambda url: (b"img", "image/jpeg"))
+    monkeypatch.setattr(enrich, "ocr_image", lambda data: "CALL NOW\n(623) 555-0177")
+    assert enrich.find_phone(blank) == ("623-555-0177", "image")
+    assert enrich.find_phone(blank, use_ocr=False) == ("", "")
+    monkeypatch.setattr(enrich, "ocr_image", lambda data: "no digits here")
+    assert enrich.find_phone(blank) == ("", "")
+
+
+def test_lazy_score_and_ranking():
+    from dataclasses import replace
+    from leadfinder.enrich import lazy_score
+    from leadfinder.__main__ import plain_lead, ranked
+    ad = next(a for a in ads() if a.ad_archive_id == "1001")
+    lazy = replace(ad, body_text="WE FIX PIPES CALL US", title="", cta_type="NO_BUTTON")
+    z = lazy_score(lazy, "image")
+    assert z.score == 5 and z.reasons == ["short post text", "mostly ALL CAPS", "no offer",
+                                          "phone only in the image", "no button"]
+    polished = replace(ad, body_text="Spring special: 20% off every drain cleaning this month. " * 4,
+                       cta_type="GET_QUOTE", link_url="https://example-plumbing.com/quote")
+    assert lazy_score(polished, "text").score == 0
+    leads = [plain_lead(polished, 1, "1", "text"), plain_lead(lazy, 1, "2", "image")]
+    assert [l.lazy_score for l in ranked(leads)] == [5, 0]
+
+
+def _contact(by_url):
+    calls = []
+
+    async def fetch(page, url, pause=None):
+        calls.append(url)
+        return by_url.get(url, ("", "", "none"))
+    fetch.calls = calls
+    return fetch
+
+
+def test_no_phone_routing_page_lookup_then_message_by_hand(tmp_path, monkeypatch):
+    import asyncio, csv
+    from leadfinder import __main__ as m
+    from leadfinder.store import Store
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.delenv("GOOGLE_PLACES_API_KEY", raising=False)
+    monkeypatch.setattr(m, "find_phone", lambda ad, use_ocr=True: ("", ""))  # nothing in the ad
+    contact = _contact({"https://www.facebook.com/DesertPipePros": ("602-555-0100", "hi@dpp.com", "ok")})
+    args = SimpleNamespace(limit=None, dry_run=False, no_sheet=True)
+    cfg = {"cities": ["Phoenix"], "filters": STRICT}
+    run = m.Run(cfg, args, Store(tmp_path / "leads.db"), fetch_page_ads=_fake_fetch(_by_page()),
+                fetch_page_contact=contact)
+    asyncio.run(run.handle(boosted_ads()))
+    # Desert Pipe Pros: phone found on its Facebook page -> a normal lead
+    assert [(l.ad.page_name, l.phone, l.phone_source, l.email) for l in run.leads] == [
+        ("Desert Pipe Pros", "602-555-0100", "facebook page", "hi@dpp.com")]
+    # Valley Pool Guys: no phone anywhere -> message by hand, not dropped
+    assert [r.ad.page_name for r in run.to_message] == ["Valley Pool Guys"]
+    assert "Phoenix" in run.to_message[0].message and "plumbing" in run.to_message[0].message
+    assert run.lookups == {"found": 1, "none": 1}
+    # both remembered, so neither comes back
+    assert Store(tmp_path / "leads.db").seen_page_ids() == {"p1", "p7"}
+    run.write_leads()
+    rows = list(csv.reader(open(next((tmp_path / "output").glob("message-by-hand-*.csv")))))
+    assert rows[0][:2] == ["Found", "Business"] and rows[1][1] == "Valley Pool Guys"
+    assert rows[1][8] == "https://m.me/ValleyPoolGuys"
+
+
+def test_no_phone_dropped_when_message_by_hand_is_off(tmp_path, monkeypatch):
+    import asyncio
+    from leadfinder import __main__ as m
+    from leadfinder.store import Store
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setattr(m, "find_phone", lambda ad, use_ocr=True: ("", ""))
+    monkeypatch.setattr(m, "places_phone", lambda name, city: "")
+    args = SimpleNamespace(limit=None, dry_run=False, no_sheet=True)
+    cfg = {"filters": {**STRICT, "message_by_hand": False}}
+    run = m.Run(cfg, args, Store(tmp_path / "leads.db"), fetch_page_ads=_fake_fetch(_by_page()),
+                fetch_page_contact=_contact({}))
+    asyncio.run(run.handle(boosted_ads()))
+    assert run.leads == [] and run.to_message == [] and run.failed["no phone number"] == 2
+
+
+def test_contact_from_page_text_reads_only_the_intro_box():
+    from leadfinder.enrich import contact_from_page_text
+    text = "\n".join(["Log In", "Intro", "We build greens.", "Page · Landscape Company",
+                      "(480) 666-0288", "info@celebritygreens.com", "See all photos", "Privacy",
+                      "Post: call my cousin 602-111-2222"])
+    assert contact_from_page_text(text) == ("480-666-0288", "info@celebritygreens.com")
+    about = "\n".join(["About", "Contact info", "Mesa, AZ", "(480) 530-5350", "Mobile", "Basic info"])
+    assert contact_from_page_text(about) == ("480-530-5350", "")
+    assert contact_from_page_text("Log In\nEmail or phone number\nPassword") == ("", "")
+
+
+def test_places_fallback_is_skipped_without_a_key_and_needs_a_name_match(monkeypatch):
+    from leadfinder import enrich
+    monkeypatch.delenv("GOOGLE_PLACES_API_KEY", raising=False)
+    monkeypatch.setattr("urllib.request.urlopen", lambda *a, **k: (_ for _ in ()).throw(AssertionError("no call")))
+    assert enrich.places_phone("Radiant Wall LLC", "Phoenix") == ""
+    assert enrich.names_match("JR'S Painting LLC", "JR's Painting")
+    assert not enrich.names_match("Radiant Wall LLC", "Radiant Walls & Doors Inc")
+
+
+def test_message_templates_messenger_links_and_trade():
+    from leadfinder.enrich import DEFAULT_TEMPLATES, fill_message, messenger_link, trade_of
+    assert trade_of(["Fence & Gate Contractor"]) == "fence & gate"
+    assert trade_of(["business", "Construction"]) == "construction"
+    assert trade_of([]) == "home service"
+    msg = fill_message(DEFAULT_TEMPLATES[0], "Phoenix Iron Fence", "fence & gate", "Phoenix")
+    assert msg.startswith("Hi! I saw your fence & gate ad running in Phoenix.")
+    assert "http" not in msg  # no link in a first message
+    assert fill_message(DEFAULT_TEMPLATES[2], "X", "", "") .count("your area") == 1
+    assert messenger_link("https://www.facebook.com/sundevilshuttersaz/", "1") == "https://m.me/sundevilshuttersaz"
+    assert messenger_link("https://www.facebook.com/people/Radiant-Wall-LLC/615/", "615") == "https://m.me/615"
+    assert messenger_link("", "615") == "https://m.me/615"
+
+
+def test_website_links_have_no_effect():
+    from dataclasses import replace
+    from leadfinder.enrich import lazy_score
+    shiny = next(a for a in ads() if a.page_name == "Shiny Store")   # links to shinystore.com
+    assert shiny.has_external_link
+    assert [a.page_name for a in prefilter([shiny], FilterConfig())[0]] == ["Shiny Store"]
+    boosted = replace(shiny, link_url="")
+    assert lazy_score(boosted, "text") == lazy_score(shiny, "text")  # a link doesn't change the rank
+
+
+def test_search_url_start_date_window():
+    from datetime import date, timedelta
+    from urllib.parse import parse_qs, urlparse
+    from leadfinder.scraper import search_url
+    q = parse_qs(urlparse(search_url("fence Phoenix", start_window_days=(10, 300))).query)
+    assert q["start_date[max]"] == [(date.today() - timedelta(days=10)).isoformat()]
+    assert q["start_date[min]"] == [(date.today() - timedelta(days=300)).isoformat()]
+    assert "start_date[min]" not in search_url("fence Phoenix")
+
+
+def test_local_area_codes_rank_first_but_nothing_is_dropped():
+    from leadfinder.enrich import is_local
+    from leadfinder.__main__ import plain_lead, ranked
+    az = [602, 480, 623, 520, 928]
+    assert is_local("480-712-3762", az) and is_local("+1 (602) 555-0100", az)
+    assert not is_local("925-775-8029", az) and not is_local("800-767-5747", az) and not is_local("", az)
+    base = next(a for a in ads() if a.ad_archive_id == "1001")
+    far = plain_lead(base, 1, "916-209-0016", "text"); far.lazy_score = 5
+    near = plain_lead(base, 1, "480-508-0758", "text"); near.lazy_score = 0; near.local_number = True
+    near2 = plain_lead(base, 1, "602-555-0100", "text"); near2.lazy_score = 2; near2.local_number = True
+    assert [l.phone for l in ranked([far, near, near2])] == ["602-555-0100", "480-508-0758", "916-209-0016"]
+    row = lead_row(far, for_sheet=False)
+    assert row[HEADERS.index("Local number")] == "no" and len(row) == len(HEADERS)
