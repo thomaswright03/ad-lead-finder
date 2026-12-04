@@ -10,6 +10,7 @@ from __future__ import annotations
 import asyncio
 import logging
 import random
+from typing import Awaitable, Callable
 from urllib.parse import urlencode
 
 from playwright.async_api import async_playwright, Page, Response
@@ -120,8 +121,12 @@ async def scrape_all(
     headless: bool = True,
     chromium_path: str | None = None,
     pause_between_queries: tuple[float, float] = (20.0, 45.0),
+    on_ads: Callable[[list[Ad]], Awaitable[bool]] | None = None,
 ) -> list[Ad]:
-    """Run every search in one browser session, pausing between searches."""
+    """Run searches in one browser session, pausing between them.
+
+    After each search, ``on_ads`` gets the ads not seen earlier in this run.
+    If it returns True (e.g. enough leads found), scraping stops."""
     all_ads: dict[str, Ad] = {}
     async with async_playwright() as p:
         browser = await p.chromium.launch(
@@ -134,8 +139,13 @@ async def scrape_all(
         page = await context.new_page()
         for i, q in enumerate(queries):
             try:
+                new = []
                 for ad in await scrape_query(page, q, country=country, max_ads=max_ads_per_query):
-                    all_ads.setdefault(ad.ad_archive_id, ad)
+                    if ad.ad_archive_id not in all_ads:
+                        all_ads[ad.ad_archive_id] = ad
+                        new.append(ad)
+                if on_ads and await on_ads(new):
+                    break
             except LoginWallError as e:
                 log.error("Facebook blocked the session (%s). Stopping early; try again later.", e)
                 break
