@@ -42,7 +42,11 @@ ai:
   workers: 4
   use_refusal_fallback: true
 
-min_score: 6
+# A lead must be rated one of these by Claude. Add "weak" to widen the net.
+accept_quality: [terrible]
+min_score: 5
+# Stop the run once this many leads are found.
+target_leads: 25
 
 google_sheet:
   sheet_id: ""             # the long ID in the sheet's URL

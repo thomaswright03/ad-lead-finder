@@ -26,9 +26,12 @@ def active_ads_per_page(ads: list[Ad]) -> dict[str, int]:
     return dict(counts)
 
 
-def prefilter(ads: list[Ad], cfg: FilterConfig) -> tuple[list[Ad], dict[str, int], Counter]:
-    """Return (kept ads, one per page), page ad counts, and why others were dropped."""
-    counts = active_ads_per_page(ads)
+def prefilter(
+    ads: list[Ad], cfg: FilterConfig, all_ads: list[Ad] | None = None
+) -> tuple[list[Ad], dict[str, int], Counter]:
+    """Return (kept ads, one per page), page ad counts, and why others were dropped.
+    ``all_ads`` is everything seen so far this run, used to count ads per page."""
+    counts = active_ads_per_page(all_ads if all_ads is not None else ads)
     reasons: Counter[str] = Counter()
     best_per_page: dict[str, Ad] = {}
     for ad in ads:

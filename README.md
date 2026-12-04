@@ -13,8 +13,10 @@ Meta Ad Library  ->  free filters  ->  Claude scores the ad image  ->  Google Sh
 
 1. **Scrape** (`leadfinder/scraper.py`). Opens Ad Library searches like "free estimate Phoenix" in a real Chromium browser, logged out. It reads the ad data the page itself loads (server-rendered JSON and background GraphQL responses), scrolling slowly. It doesn't parse HTML, so most of Meta's page redesigns won't break it.
 2. **Filter for free** (`leadfinder/filters.py`). Keeps active image ads that have been running 14+ days, from pages with 5 or fewer active ads and under 5,000 likes, that don't link to a website (the tell of a boosted post). One ad per business.
-3. **Score** (`leadfinder/scorer.py`). Sends the ad image and text to Claude, which judges the visual points of the rubric, reads the phone number off the image, and writes a one-line "what's wrong" and pitch angle. The total score is computed in code.
-4. **Output** (`leadfinder/output.py`). Leads scoring 6+ are appended to your Google Sheet (with an ad thumbnail) and to `output/leads-YYYY-MM-DD.csv`. A small SQLite file remembers every business so you never get the same one twice.
+3. **Judge** (`leadfinder/scorer.py`). Right after each search, Claude looks at every surviving ad image and rates the creative `terrible`, `weak`, `decent` or `good`. Only `terrible` ads become leads (a screenshot, a bare phone-number graphic, a cluttered homemade flyer, AI slop). It also reads the phone number off the image and writes a one-line "what's wrong" and pitch angle.
+4. **Output** (`leadfinder/output.py`). Leads are appended to your Google Sheet (with an ad thumbnail) and to `output/leads-YYYY-MM-DD.csv` as they're found. The run stops once it has `target_leads`.
+
+**No account twice.** Every account Claude judges, good ad or bad, is saved in `data/leads.db` and skipped forever after. Keep that file; deleting it resets the memory. (`--dry-run` is a preview and remembers nothing.)
 
 ### The rubric (max 10)
 
@@ -29,7 +31,7 @@ Meta Ad Library  ->  free filters  ->  Claude scores the ad image  ->  Google Sh
 | +1 | Blurry, stretched or badly cropped image or logo | Claude |
 | +1 | High-ticket service (a job is worth $300+) | Claude |
 
-Non-local businesses are skipped regardless of score.
+The score ranks leads. The gate is Claude's quality rating: an ad must be rated `terrible` (set `accept_quality: [terrible, weak]` in `config.yaml` to widen the net) and score at least `min_score`. Non-local businesses are skipped.
 
 ## Setup (Mac, about 15 minutes)
 
@@ -53,7 +55,7 @@ cp config.example.yaml config.yaml
 
 ```bash
 python -m leadfinder --dry-run --no-headless   # first time: watch it scrape, no AI cost
-python -m leadfinder --limit 10                # score 10 ads to check quality
+python -m leadfinder --limit 10 --no-sheet     # judge 10 ads to check quality
 python -m leadfinder                           # full run
 ```
 

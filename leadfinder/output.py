@@ -12,7 +12,7 @@ from .scorer import ScoredLead
 log = logging.getLogger(__name__)
 
 HEADERS = [
-    "Found", "Score", "Business", "Phone", "Trade", "City", "What's wrong", "Pitch angle",
+    "Found", "Score", "Ad quality", "Business", "Phone", "Trade", "City", "What's wrong", "Pitch angle",
     "Days running", "Active ads", "Page likes", "Ad image", "Ad Library link", "Facebook page",
     "Post text", "Score breakdown", "Status", "Notes",
 ]
@@ -25,6 +25,7 @@ def lead_row(lead: ScoredLead, for_sheet: bool) -> list:
     return [
         date.today().isoformat(),
         lead.score,
+        lead.quality,
         ad.page_name,
         lead.phone,
         lead.trade,
@@ -69,7 +70,7 @@ def write_sheet(leads: list[ScoredLead], sheet_id: str, credentials_file: str, t
     if ws.row_values(1) != HEADERS:
         ws.update(range_name="A1", values=[HEADERS])
         ws.freeze(rows=1)
-        ws.format("A1:R1", {"textFormat": {"bold": True}})
+        ws.format("A1:S1", {"textFormat": {"bold": True}})
     if leads:
         ws.append_rows([lead_row(l, for_sheet=True) for l in leads], value_input_option="USER_ENTERED")
     return sh.url

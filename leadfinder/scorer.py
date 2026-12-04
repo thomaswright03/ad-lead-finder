@@ -22,13 +22,25 @@ from .parse import Ad
 log = logging.getLogger(__name__)
 
 SYSTEM = """You review Facebook and Instagram ads from small local businesses for an agency \
-that sells better ad creative. You get one ad image plus its post text. Judge it honestly: \
-a clean, professional ad should score low. Read any phone number printed on the image. \
-Keep every text field short and plain, written for a salesperson about to call the owner."""
+that sells better ad creative. You get one ad image plus its post text. The agency only wants \
+bottom-of-the-barrel ads: the kind a business owner made in two minutes and paid to boost.
+
+Rate creative_quality strictly, judging the IMAGE first:
+- terrible: a screenshot (of a phone, a text, a review, a business card), a bare phone-number or \
+contact graphic, a cluttered homemade flyer, a blurry or badly cropped photo with text slapped on, \
+clip art, or obvious AI slop (warped text, odd hands, plastic faces).
+- weak: amateur and forgettable but passable, e.g. a plain job-site photo with no design.
+- decent: a clear, well-framed photo or a tidy designed graphic. Good copy with a clean photo is decent.
+- good: looks professionally designed or shot.
+When unsure between two ratings, pick the better one. Most ads are NOT terrible.
+
+Read any phone number printed on the image. Keep every text field short and plain, written for \
+a salesperson about to call the owner."""
 
 SCHEMA = {
     "type": "object",
     "properties": {
+        "creative_quality": {"type": "string", "enum": ["terrible", "weak", "decent", "good"]},
         "is_local_service_business": {
             "type": "boolean",
             "description": "A local business selling services or appointments (trades, cleaning, salon, auto, fitness, etc.).",
@@ -58,6 +70,7 @@ SCHEMA = {
         "pitch_angle": {"type": "string", "description": "One sentence the salesperson can open with about how a remake would get more calls."},
     },
     "required": [
+        "creative_quality",
         "is_local_service_business",
         "screenshot_flyer_or_ai_slop",
         "no_clear_offer_or_cta",
@@ -89,6 +102,7 @@ class ScoredLead:
     what_is_wrong: str
     pitch_angle: str
     is_local_service_business: bool
+    quality: str = ""
     error: str = ""
 
 
@@ -200,6 +214,7 @@ class Scorer:
             what_is_wrong=r["what_is_wrong"],
             pitch_angle=r["pitch_angle"],
             is_local_service_business=r["is_local_service_business"],
+            quality=r["creative_quality"],
         )
 
     def score_many(self, ads: list[Ad], counts: dict[str, int], workers: int = 4) -> list[ScoredLead]:

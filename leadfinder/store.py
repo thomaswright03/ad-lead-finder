@@ -1,4 +1,6 @@
-"""Small SQLite memory so we never score or list the same business twice."""
+"""Small SQLite memory so the same account is never judged or listed twice.
+
+Every account Claude has judged is remembered forever, good ad or bad."""
 
 from __future__ import annotations
 
