@@ -424,3 +424,35 @@ def test_local_area_codes_rank_first_but_nothing_is_dropped():
     assert [l.phone for l in ranked([far, near, near2])] == ["602-555-0100", "480-508-0758", "916-209-0016"]
     row = lead_row(far, for_sheet=False)
     assert row[HEADERS.index("Local number")] == "no" and len(row) == len(HEADERS)
+
+
+def test_pgstore_remembers_pages_and_never_overwrites_a_lead():
+    """Needs a throwaway Postgres: TEST_DATABASE_URL=postgresql://... pytest"""
+    import os
+    from datetime import datetime, timedelta, timezone
+
+    import pytest
+
+    url = os.environ.get("TEST_DATABASE_URL")
+    if not url:
+        pytest.skip("TEST_DATABASE_URL not set")
+    from leadfinder.__main__ import plain_lead
+    from leadfinder.parse import Ad
+    from leadfinder.pgstore import PgStore
+
+    store = PgStore(url)
+    store.db.execute("delete from leads where page_id = 'pgtest'")
+    store.db.execute("delete from checked_pages where page_id = 'pgtest'")
+    ad = Ad(ad_archive_id="1", page_id="pgtest", page_name="Test Fence Co", is_active=True,
+            start_date=datetime.now(timezone.utc) - timedelta(days=30), body_text="CALL NOW", title="",
+            link_url="", cta_type="", cta_text="", page_like_count=10, page_profile_uri="",
+            page_categories=[], image_urls=[], platforms=[], display_format="IMAGE", collation_count=1,
+            search_query="fence Phoenix", has_video=False)
+    store.record("pgtest", "Test Fence Co", 0, listed=True)
+    assert "pgtest" in store.seen_page_ids()
+    store.save_lead(plain_lead(ad, 1, "602-555-0100", "text"), "call")
+    store.db.execute("update leads set status = 'sold' where page_id = 'pgtest'")
+    store.save_lead(plain_lead(ad, 1, "602-555-0199", "text"), "call")  # a later run must not reset it
+    assert store.db.execute("select status, phone from leads where page_id = 'pgtest'").fetchone() == ("sold", "602-555-0100")
+    store.db.execute("delete from leads where page_id = 'pgtest'")
+    store.db.execute("delete from checked_pages where page_id = 'pgtest'")

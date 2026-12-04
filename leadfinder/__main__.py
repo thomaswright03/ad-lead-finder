@@ -32,6 +32,7 @@ from .enrich import (DEFAULT_TEMPLATES, city_of, fill_message, find_phone, is_lo
                      places_phone, trade_of)
 from .scorer import ScoredLead
 from .scraper import fetch_page_ads, fetch_page_contact, scrape_all
+from .pgstore import PgStore, database_url, load_dotenv
 from .store import Store
 
 log = logging.getLogger("leadfinder")
@@ -101,6 +102,12 @@ class Run:
         if self.args.dry_run:
             return
         hand = ranked(self.to_message)
+        if hasattr(self.store, "save_lead"):  # Neon database: what the calling app reads
+            for lead in new_leads:
+                self.store.save_lead(lead, "call")
+            for lead in hand:
+                self.store.save_lead(lead, "message")
+            log.info("Saved %d leads to call and %d to message to the database", len(new_leads), len(hand))
         if hand:
             log.info("Message by hand: %s", write_hand_csv(hand))
         sheet = self.cfg.get("google_sheet", {})
@@ -196,6 +203,8 @@ class Run:
             lead = plain_lead(ad, n_ads, phone, source)
             lead.local_number = is_local(phone, self.filter_cfg.local_area_codes)
             lead.email = email
+            lead.trade = trade_of(ad.page_categories)
+            lead.city = city_of(ad.search_query, self.cities)
             log.info("    PASS  %s: %d ad(s), longest up %d days, phone %s (%s%s), lazy %d | %s",
                      ad.page_name, n_ads, longest, phone or "none", source or "-",
                      ", local" if lead.local_number else ", not local", lead.lazy_score, ad.ad_library_url)
@@ -255,7 +264,12 @@ def main() -> None:
     )
     cfg = yaml.safe_load(Path(args.config).read_text())
     queries = build_queries(cfg)
-    store = Store(cfg.get("db_path", "data/leads.db"))
+    load_dotenv()
+    if database_url():  # Neon: shared with the calling app, and the "never repeat" memory lives there
+        store = PgStore()
+        log.info("Saving to the Postgres database (DATABASE_URL)")
+    else:
+        store = Store(cfg.get("db_path", "data/leads.db"))
 
     scorer = None
     if cfg.get("ai", {}).get("enabled", False) and not args.dry_run:

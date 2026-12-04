@@ -87,6 +87,9 @@ min_score: 5
 # Stop the run once this many leads are found.
 target_leads: 25
 
+# Storage: if a DATABASE_URL is set (in .env or the environment), leads and the "never repeat"
+# memory go to that Postgres (Neon) database, which the calling app in web/ reads.
+# The Google Sheet below is optional and stays empty by default.
 google_sheet:
   sheet_id: ""             # the long ID in the sheet's URL
   credentials_file: google-service-account.json

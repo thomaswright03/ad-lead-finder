@@ -60,6 +60,19 @@ cp config.example.yaml config.yaml
 2. Create a blank Google Sheet and share it (Editor) with the service account's email (it looks like `name@project.iam.gserviceaccount.com`).
 3. Paste the Sheet's ID (the long string in its URL between `/d/` and `/edit`) into `google_sheet.sheet_id` in `config.yaml`.
 
+## Calling app and database (Neon + Vercel)
+
+`web/` is a small calling app (Next.js) that reads the leads from a free Neon Postgres database: a call queue (follow-ups due first, then new leads, Arizona numbers and laziest ads first), tap-to-call, one-tap outcomes with notes and a follow-up date, a message queue for companies with no phone, an all-leads list and a report.
+
+1. In Vercel, import this repo as a project and set its **Root Directory** to `web`.
+2. In the project's **Storage** tab, create a **Neon** database (free plan). Vercel adds `DATABASE_URL` to the project for you.
+3. Under Settings > Environment Variables, add `APP_PASSWORD` (the password for the site), then redeploy.
+4. On the Mac, put the same connection string in `.env` in this folder as `DATABASE_URL=postgresql://...` (the file is gitignored; never paste it into chat or commit it). Run `pip install -r requirements.txt` once more.
+
+With `DATABASE_URL` set, every run saves its leads and its "never check twice" memory to Neon (the tables are created on the first run, from `db/schema.sql`) and they show up in the app. A lead that is already there is never overwritten, so call notes and statuses are safe. Without `DATABASE_URL` it works as before (local SQLite memory, CSV, optional Google Sheet). The CSV backup is always written.
+
+To run the app locally: `cd web && npm install && cp .env.example .env.local`, fill it in, then `npm run dev`.
+
 ## Running it
 
 ```bash

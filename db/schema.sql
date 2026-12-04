@@ -1,0 +1,50 @@
+-- Shared by the lead finder (Python) and the calling app (web/). Safe to run again.
+
+-- Every company the lead finder has fully checked, lead or not. Never checked twice.
+create table if not exists checked_pages (
+  page_id    text primary key,
+  page_name  text,
+  listed     boolean not null default false,
+  first_seen timestamptz not null default now()
+);
+
+create table if not exists leads (
+  id                bigserial primary key,
+  page_id           text unique not null,
+  business          text not null,
+  kind              text not null default 'call',     -- 'call' or 'message' (no phone found)
+  phone             text,
+  phone_source      text,
+  local_number      boolean not null default false,
+  email             text,
+  trade             text,
+  city              text,
+  lazy_score        int not null default 0,
+  lazy_reasons      text,
+  days_running      int,
+  active_ads        int,
+  page_likes        int,
+  ad_image_url      text,
+  ad_library_url    text,
+  page_url          text,
+  messenger_url     text,
+  post_text         text,
+  message           text,                              -- ready-to-paste first message
+  status            text not null default 'new',
+  attempts          int not null default 0,
+  next_follow_up    date,
+  last_contacted_at timestamptz,
+  found_at          timestamptz not null default now(),
+  updated_at        timestamptz not null default now()
+);
+create index if not exists leads_status_idx on leads (status);
+
+-- One row per call or message attempt.
+create table if not exists activities (
+  id         bigserial primary key,
+  lead_id    bigint not null references leads(id) on delete cascade,
+  outcome    text not null,
+  notes      text,
+  created_at timestamptz not null default now()
+);
+create index if not exists activities_lead_idx on activities (lead_id, created_at desc);
