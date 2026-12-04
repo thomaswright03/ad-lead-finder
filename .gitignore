@@ -1,0 +1,10 @@
+__pycache__/
+*.pyc
+.venv/
+config.yaml
+google-service-account.json
+*.json.key
+.env
+data/
+output/
+.pytest_cache/

@@ -1,0 +1,52 @@
+# Copy to config.yaml and edit.
+
+# Every keyword is searched once per city ("plumbing Phoenix", "plumbing Mesa", ...).
+# The Ad Library matches words in the ad's text, so phrases local businesses
+# actually write ("free estimate", "call today") work well.
+keywords:
+  - free estimate
+  - call or text
+  - licensed and insured
+  - plumbing
+  - lawn care
+  - house cleaning
+  - pool cleaning
+  - pressure washing
+  - roofing
+  - HVAC
+cities:
+  - Phoenix
+  - Mesa
+  - Scottsdale
+
+# Extra searches used exactly as written.
+queries: []
+
+scrape:
+  country: US
+  max_ads_per_query: 100
+  headless: true
+  # Leave empty to use Playwright's own Chromium.
+  chromium_path:
+
+filters:
+  min_days_running: 14
+  max_active_ads_per_page: 5
+  max_page_likes: 5000
+  require_no_external_link: true   # boosted posts usually link nowhere
+  require_image: true
+
+ai:
+  model: claude-opus-5-5   # claude-haiku-5-5 is ~40x cheaper; worth testing once you trust the scores
+  effort: low
+  workers: 4
+  use_refusal_fallback: true
+
+min_score: 6
+
+google_sheet:
+  sheet_id: ""             # the long ID in the sheet's URL
+  credentials_file: google-service-account.json
+  tab: Leads
+
+db_path: data/leads.db
