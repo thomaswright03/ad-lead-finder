@@ -54,8 +54,8 @@ class PgStore:
         self.db.execute(
             """insert into leads (page_id, business, kind, phone, phone_source, local_number, email,
                  trade, city, lazy_score, lazy_reasons, days_running, active_ads, page_likes,
-                 ad_image_url, ad_library_url, page_url, messenger_url, post_text, message)
-               values (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)
+                 ad_image_url, ad_library_url, page_url, messenger_url, post_text, message, button)
+               values (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)
                on conflict (page_id) do nothing""",
             (
                 ad.page_id, ad.page_name, kind, lead.phone or None, lead.phone_source or None,
@@ -64,6 +64,34 @@ class PgStore:
                 lead.page_active_ads, ad.page_like_count,
                 ad.image_urls[0] if ad.image_urls else None, ad.ad_library_url, ad.page_url,
                 messenger_link(ad.page_profile_uri, ad.page_id), (ad.body_text or "")[:2000],
-                getattr(lead, "message", "") or None,
+                getattr(lead, "message", "") or None, ad.cta_text or ad.cta_type or None,
             ),
+        )
+
+    def leads_without_flyer(self, limit: int = 10, retry_failed: bool = False) -> list[dict]:
+        """Open leads with no flyer yet: ones to call first, then best-ranked."""
+        from psycopg.rows import dict_row
+
+        skip = ("not_interested", "bad_number", "do_not_call")
+        with self.db.cursor(row_factory=dict_row) as cur:
+            cur.execute(
+                """select page_id, business, trade, city, phone, button, days_running, post_text, ad_image_url
+                   from leads
+                   where (flyer_status is null or (%s and flyer_status = 'failed'))
+                     and status <> all(%s) and ad_image_url is not null
+                   order by (kind = 'call') desc, local_number desc, lazy_score desc, found_at
+                   limit %s""",
+                (retry_failed, list(skip), limit),
+            )
+            return cur.fetchall()
+
+    def save_flyer(self, page_id: str, flyer) -> None:
+        if flyer is None:
+            self.db.execute("update leads set flyer_status = 'failed', updated_at = now() where page_id = %s",
+                            (page_id,))
+            return
+        self.db.execute(
+            """update leads set flyer_html = %s, flyer_notes = %s, flyer_tags = %s, flyer_status = 'done',
+                 flyer_made_at = now(), updated_at = now() where page_id = %s""",
+            (flyer.html, flyer.notes, flyer.tags or None, page_id),
         )

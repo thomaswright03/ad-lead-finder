@@ -48,3 +48,11 @@ create table if not exists activities (
   created_at timestamptz not null default now()
 );
 create index if not exists activities_lead_idx on activities (lead_id, created_at desc);
+
+-- Step 2: the remade flyer (leadfinder/remake.py).
+alter table leads add column if not exists button text;
+alter table leads add column if not exists flyer_html text;
+alter table leads add column if not exists flyer_notes text;
+alter table leads add column if not exists flyer_tags text;
+alter table leads add column if not exists flyer_status text;          -- null, 'done' or 'failed'
+alter table leads add column if not exists flyer_made_at timestamptz;

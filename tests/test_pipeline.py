@@ -36,7 +36,7 @@ def test_extracts_all_ads():
     pool = a["1008"]
     assert pool.page_name == "Valley Pool Guys"
     assert "{{" not in pool.body_text
-    assert pool.days_running == 90
+    assert pool.days_running >= 90  # fixture dates are fixed, so this grows over time
     assert pool.platforms == ["facebook", "instagram"]
     assert not pool.has_external_link  # links back to Facebook = boosted post
     assert a["1005"].has_external_link
@@ -456,3 +456,29 @@ def test_pgstore_remembers_pages_and_never_overwrites_a_lead():
     assert store.db.execute("select status, phone from leads where page_id = 'pgtest'").fetchone() == ("sold", "602-555-0100")
     store.db.execute("delete from leads where page_id = 'pgtest'")
     store.db.execute("delete from checked_pages where page_id = 'pgtest'")
+
+
+def test_remake_runs_claude_code_and_reads_the_flyer(tmp_path, monkeypatch):
+    """A stand-in `claude` command checks the flags and writes flyer.html like the real one."""
+    import stat
+
+    from leadfinder import remake
+
+    fake = tmp_path / "claude"
+    fake.write_text(
+        "#!/bin/sh\n"
+        'case "$*" in *"--allowedTools Read Write WebSearch WebFetch"*) ;; *) exit 3;; esac\n'
+        'case "$2" in *"Button on the ad: Call now"*"./ad.png"*|*"./ad.png"*"Button on the ad: Call now"*) ;; *) exit 4;; esac\n'
+        "[ -f ad.png ] || exit 5\n"
+        "echo '<html>flyer</html>' > flyer.html\n"
+        "printf 'PROBLEMS: A1, C1\\n\\n1. The problem...\\n'\n"
+    )
+    fake.chmod(fake.stat().st_mode | stat.S_IEXEC)
+    monkeypatch.setattr(remake, "download_image", lambda url: (b"\x89PNG\r\n\x1a\n", "image/png"))
+    d = {"business": "Test Fence Co", "button": "Call now", "post_text": "CALL NOW", "ad_image_url": "https://x/y.png"}
+    flyer = remake.remake(d, command=str(fake))
+    assert flyer.html.strip() == "<html>flyer</html>" and flyer.tags == "A1, C1"
+    assert flyer.notes.startswith("PROBLEMS:")
+    monkeypatch.setattr(remake, "download_image", lambda url: None)
+    assert remake.remake(d, command=str(fake)) is None
+    assert remake.remake(d | {"ad_image_url": "u"}, command="/bin/false") is None

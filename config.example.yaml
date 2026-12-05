@@ -87,6 +87,15 @@ min_score: 5
 # Stop the run once this many leads are found.
 target_leads: 25
 
+# Step 2: remake each new lead's ad into a 9:16 flyer + caption with Claude Code (prompts/flyer-remake.md).
+# Uses your Claude subscription, not an API key: the login on this computer, or a token from
+# `claude setup-token` saved as CLAUDE_CODE_OAUTH_TOKEN in .env. Skipped if `claude` isn't installed.
+remake:
+  enabled: true
+  max_per_run: 10          # each flyer takes a few minutes and uses your Claude plan's usage
+  timeout_seconds: 600
+  # model: sonnet          # leave out to use your Claude Code default
+
 # Storage: if a DATABASE_URL is set (in .env or the environment), leads and the "never repeat"
 # memory go to that Postgres (Neon) database, which the calling app in web/ reads.
 # The Google Sheet below is optional and stays empty by default.

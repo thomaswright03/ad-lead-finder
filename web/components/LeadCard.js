@@ -4,6 +4,7 @@ import { fmtDate, fmtTime, sql } from '@/lib/db';
 import { OUTCOMES, STATUSES, outcomesFor } from '@/lib/outcomes';
 import AdImage from './AdImage';
 import CopyButton from './CopyButton';
+import Flyer from './Flyer';
 
 export default async function LeadCard({ lead }) {
   const history = await sql`
@@ -69,6 +70,21 @@ export default async function LeadCard({ lead }) {
         </div>
         <AdImage src={lead.ad_image_url} href={lead.ad_library_url} />
       </div>
+
+      {lead.flyer_status === 'done' && lead.flyer_html && (
+        <section className="flyer">
+          <h3>Remade flyer</h3>
+          <div className="cols flyercols">
+            <Flyer html={lead.flyer_html} name={lead.business} />
+            <div>
+              {lead.flyer_tags && <p><b>Problems found in their ad:</b> {lead.flyer_tags}</p>}
+              <p className="muted">Check the price, offer and deadline with the owner before sending. They may be made up.</p>
+              {lead.flyer_notes && <details open><summary>Caption, hooks and notes</summary><p className="post">{lead.flyer_notes}</p></details>}
+            </div>
+          </div>
+        </section>
+      )}
+      {lead.flyer_status === 'failed' && <p className="muted">The flyer remake failed for this lead. Run <code>python -m leadfinder.remake --retry-failed</code> to try again.</p>}
 
       <form action={logOutcome} className="outcome">
         <input type="hidden" name="lead_id" value={lead.id} />

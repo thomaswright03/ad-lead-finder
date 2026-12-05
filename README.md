@@ -73,6 +73,24 @@ With `DATABASE_URL` set, every run saves its leads and its "never check twice" m
 
 To run the app locally: `cd web && npm install && cp .env.example .env.local`, fill it in, then `npm run dev`.
 
+## Step 2: remake each lead's ad into a flyer (Claude Code, no API key)
+
+After a run finds its leads, it hands each one's ad (the image plus the caption, button, phone and city) to Claude Code with the prompt in `prompts/flyer-remake.md`. Claude tags what's wrong with the ad, finds a real photo of the customer's problem, and writes a 9:16 flyer plus a caption with hashtags. The flyer and notes are saved to `output/flyers/`, and with `DATABASE_URL` set they also show up on the lead's page in the calling app, with a "flyer ready" mark in the queue.
+
+This uses your Claude subscription through the `claude` command line, not an Anthropic API key:
+
+- **On the Mac:** if Claude Code is installed and you are signed in, there is nothing to set up.
+- **Anywhere else (a GitHub daily run, another computer):** run `claude setup-token` once in Terminal, and save the token it prints as `CLAUDE_CODE_OAUTH_TOKEN=...` in `.env` (or as a GitHub secret of that name). Treat it like a password: never paste it into chat or commit it.
+
+Each flyer takes one to three minutes and counts against your Claude plan's usage, so `remake.max_per_run` in `config.yaml` caps it (10 by default). `--no-remake` skips this step, and it is skipped on `--dry-run` or when `claude` isn't installed. To make flyers for leads already in the database, or retry failures:
+
+```
+python -m leadfinder.remake --limit 5
+python -m leadfinder.remake --retry-failed
+```
+
+Claude runs in an empty temporary folder with only read, write and web-search tools. The price, offer and deadline on a flyer may be made up; the notes list what to confirm with the owner. Edit `prompts/flyer-remake.md` to change how flyers are made.
+
 ## Running it
 
 ```bash
