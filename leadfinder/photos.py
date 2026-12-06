@@ -1,8 +1,10 @@
 """Background photos for flyers: fetch the candidates Claude proposes, show Claude each one
 cropped the way the flyer will crop it, and bake the winner into the flyer.
 
-Only free stock photos are accepted (Unsplash and Pexels, never their paid collections),
-and a photo that an earlier flyer used is never offered again.
+Only free photos are accepted: Pexels and Unsplash (never their paid collections), and
+Wikimedia Commons photos whose licence allows use in an ad without a share-alike condition
+(public domain, CC0 or CC BY; the licence is checked with Commons itself, never taken on trust).
+A photo that an earlier flyer used is never offered again.
 """
 
 from __future__ import annotations
@@ -12,6 +14,8 @@ import io
 import json
 import logging
 import re
+import urllib.parse
+import urllib.request
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -25,6 +29,29 @@ FLYER = (1080, 1920)
 
 _UNSPLASH = re.compile(r"^https://unsplash\.com/photos/(?:[a-z0-9-]*-)?([A-Za-z0-9_-]{11})/?(?:[?#].*)?$")
 _PEXELS = re.compile(r"^https://www\.pexels\.com/photo/(?:[a-z0-9-]*-)?(\d+)/?(?:[?#].*)?$")
+_COMMONS = re.compile(r"^https://commons\.wikimedia\.org/wiki/(File:[^?#]+)(?:[?#].*)?$")
+_FREE_LICENCE = re.compile(r"^(cc0|public domain|pd\b|cc[ -]by[ -]\d(\.\d)?( [a-z-]+)?$)", re.I)
+_UA = "ad-flyer-photo-check/1.0 (free-licence lookup)"
+
+
+def commons_lookup(title: str) -> tuple[str, str, str] | None:
+    """Ask Wikimedia Commons for a file's image address, author and licence.
+    Returns None unless the licence is public domain, CC0 or CC BY (no share-alike, no NC/ND)."""
+    q = urllib.parse.urlencode({"action": "query", "format": "json", "prop": "imageinfo", "titles": title,
+                                "iiprop": "url|extmetadata", "iiurlwidth": 1600})
+    try:
+        req = urllib.request.Request("https://commons.wikimedia.org/w/api.php?" + q, headers={"User-Agent": _UA})
+        with urllib.request.urlopen(req, timeout=20) as r:
+            info = next(iter(json.load(r)["query"]["pages"].values()))["imageinfo"][0]
+    except Exception as e:  # noqa: BLE001
+        log.warning("Commons lookup failed: %s", e)
+        return None
+    meta = info.get("extmetadata") or {}
+    licence = str((meta.get("LicenseShortName") or {}).get("value", "")).strip()
+    if not _FREE_LICENCE.match(licence) or re.search(r"\b(sa|nc|nd)\b", licence, re.I):
+        return None
+    by = re.sub(r"<[^>]+>", "", str((meta.get("Artist") or {}).get("value", ""))).strip()
+    return info.get("thumburl") or info.get("url") or "", by, licence
 
 
 @dataclass
@@ -56,7 +83,10 @@ def photo_key(page: str) -> str:
     if m:
         return "unsplash:" + m.group(1)
     m = _PEXELS.match(page or "")
-    return ("pexels:" + m.group(1)) if m else (page or "")
+    if m:
+        return "pexels:" + m.group(1)
+    m = _COMMONS.match(page or "")
+    return ("commons:" + urllib.parse.unquote(m.group(1)).replace(" ", "_")) if m else (page or "")
 
 
 def cover_crop(img, size=FLYER, focus=(0.5, 0.3)):
@@ -71,12 +101,13 @@ def cover_crop(img, size=FLYER, focus=(0.5, 0.3)):
 
 
 def fetch_candidates(folder: str | Path, used: set[str] = frozenset(), start: int = 1,
-                     fetch=None) -> tuple[list[Candidate], list[str]]:
+                     fetch=None, lookup=None) -> tuple[list[Candidate], list[str]]:
     """Read photos.json (written by Claude), download each allowed photo and save a full copy and a
     phone-shaped crop. Returns the usable candidates and a line per rejected one."""
     from PIL import Image
 
     fetch = fetch or download_image
+    lookup = lookup or commons_lookup
     folder = Path(folder)
     try:
         rows = json.loads((folder / "photos.json").read_text())
@@ -87,13 +118,21 @@ def fetch_candidates(folder: str | Path, used: set[str] = frozenset(), start: in
     for row in rows[:MAX_CANDIDATES * 2]:
         page = str((row or {}).get("page", "")).strip() if isinstance(row, dict) else ""
         url, key = download_url(page), photo_key(page)
-        if not url:
-            bad.append(f"{page or '(no page)'}: not a free Unsplash or Pexels photo page")
+        commons = _COMMONS.match(page)
+        if not url and not commons:
+            bad.append(f"{page or '(no page)'}: not a Pexels, Unsplash or Wikimedia Commons photo page")
             continue
         if key in seen:
             bad.append(f"{page}: already used on another flyer")
             continue
         seen.add(key)
+        by = str(row.get("by", ""))
+        if commons:
+            found = lookup(urllib.parse.unquote(commons.group(1)))
+            if not found or not found[0]:
+                bad.append(f"{page}: licence doesn't allow use in an ad (or it couldn't be checked)")
+                continue
+            url, by = found[0], f"{found[1] or by} ({found[2]}, Wikimedia Commons)"
         got = fetch(url)
         if not got:
             bad.append(f"{page}: couldn't be downloaded")
@@ -107,7 +146,7 @@ def fetch_candidates(folder: str | Path, used: set[str] = frozenset(), start: in
             bad.append(f"{page}: too small ({img.width}px wide)")
             continue
         n = start + len(good)
-        c = Candidate(n, page, str(row.get("by", ""))[:80], f"cand-{n}.jpg", f"crop-{n}.jpg", img.width, img.height)
+        c = Candidate(n, page, by[:120], f"cand-{n}.jpg", f"crop-{n}.jpg", img.width, img.height)
         img.save(folder / c.file, quality=88)
         cover_crop(img).resize((540, 960)).save(folder / c.crop, quality=85)
         good.append(c)

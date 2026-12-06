@@ -12,8 +12,13 @@ The photo is the ad. A weak photo cannot be saved by a good headline.
 5. At least 1080 pixels wide; tall is best. A wide photo works only if the subject survives
    being cropped to phone shape.
 6. It could be a customer's own home in that area.
-7. Free photos from Pexels only, each given as the photo's own page
-   (https://www.pexels.com/photo/...-<number>/). Never a paid photo, a search page or a collection.
+7. Free-to-use photos only, each given as the photo's own page: Pexels
+   (https://www.pexels.com/photo/...-<number>/) or Wikimedia Commons
+   (https://commons.wikimedia.org/wiki/File:...). Never a paid photo, a search page or a
+   collection, and never a photo lifted from a news site, a contractor's site, a listing or any
+   other page found in an image search: those belong to someone and can't go in a paid ad.
+   Commons licences are checked automatically afterwards; share-alike ones get dropped, so offer
+   a few extra.
 
 ## The four tests (a photo must pass all four, judged on the phone-shaped crop)
 
@@ -45,7 +50,14 @@ The photo is the ad. A weak photo cannot be saved by a good headline.
 
 ## Searching
 
-Search pexels.com for the problem in plain words plus "backyard", "house" or "home", and try several
+Wikimedia Commons is the best place for ordinary, real-life homes: people upload plain photos of
+their own leaning fence, dented garage door or stained driveway. Search the web for
+"commons.wikimedia.org" plus the problem ("damaged garage door", "leaning wooden fence",
+"algae swimming pool"), and open category pages such as "Category:Garage doors" or
+"Category:Wooden fences" to browse. Only offer a page you have actually seen; a guessed address
+is a dead link.
+
+On pexels.com search for the problem in plain words plus "backyard", "house" or "home", and try several
 wordings: "green swimming pool backyard", "broken wooden fence yard", "oil stained driveway
 house". Avoid search words like "abandoned", "old", "ruin", "derelict" or "decay": they bring
 back photos nobody relates to. Prefer "worn", "faded", "dirty", "leaning", "sagging", "stained". Offer 6 to 8 candidates from different photographers and angles so there is a real

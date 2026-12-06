@@ -571,3 +571,24 @@ def test_remake_cleans_a_token_pasted_with_a_line_break(tmp_path, monkeypatch):
     monkeypatch.setattr(remake, "download_image", lambda url: (b"\x89PNG\r\n\x1a\n", "image/png"))
     monkeypatch.setenv("CLAUDE_CODE_OAUTH_TOKEN", "abc\n def\n")
     assert remake.remake({"business": "X", "ad_image_url": "u"}, command=str(fake)) is not None
+
+
+def test_commons_photos_need_a_licence_that_allows_ads(tmp_path):
+    import json as _json
+
+    from leadfinder import photos
+
+    (tmp_path / "photos.json").write_text(_json.dumps([
+        {"page": "https://commons.wikimedia.org/wiki/File:Leaning_fence.jpg", "by": "x"},
+        {"page": "https://commons.wikimedia.org/wiki/File:Share_alike.jpg", "by": "y"}]))
+    asked = []
+
+    def lookup(title):
+        asked.append(title)
+        return ("https://upload.wikimedia.org/a.jpg", "Pat", "CC BY 4.0") if "Leaning" in title else None
+
+    good, bad = photos.fetch_candidates(tmp_path, fetch=lambda url: (_jpeg(), "image/jpeg"), lookup=lookup)
+    assert asked == ["File:Leaning_fence.jpg", "File:Share_alike.jpg"]
+    assert len(good) == 1 and "Pat (CC BY 4.0" in good[0].by and "licence" in bad[0]
+    assert photos._FREE_LICENCE.match("CC0") and photos._FREE_LICENCE.match("Public domain")
+    assert photos.photo_key("https://commons.wikimedia.org/wiki/File:A%20b.jpg") == "commons:File:A_b.jpg"
