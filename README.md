@@ -67,7 +67,9 @@ cp config.example.yaml config.yaml
 1. In Vercel, import this repo as a project and set its **Root Directory** to `web`.
 2. In the project's **Storage** tab, create a **Neon** database (free plan). Vercel adds `DATABASE_URL` to the project for you.
 3. Under Settings > Environment Variables, add `APP_PASSWORD` (the password for the site), then redeploy.
-4. On the Mac, put the same connection string in `.env` in this folder as `DATABASE_URL=postgresql://...` (the file is gitignored; never paste it into chat or commit it). Run `pip install -r requirements.txt` once more.
+4. In GitHub, open the repo's Settings > Secrets and variables > Actions and add a secret named `DATABASE_URL` with the same connection string, plus `CLAUDE_CODE_OAUTH_TOKEN` (from `claude setup-token`) for the flyers.
+
+That's all the setup: the app reads its settings from Vercel, and the daily run (`.github/workflows/daily-leads.yml`, every morning, or "Run workflow" in the Actions tab) reads its settings from GitHub secrets. There is no `.env` file to keep. If you ever want to run it by hand on a computer, set the same two names as environment variables first (a gitignored `.env` file in this folder also works, but isn't needed).
 
 With `DATABASE_URL` set, every run saves its leads and its "never check twice" memory to Neon (the tables are created on the first run, from `db/schema.sql`) and they show up in the app. A lead that is already there is never overwritten, so call notes and statuses are safe. Without `DATABASE_URL` it works as before (local SQLite memory, CSV, optional Google Sheet). The CSV backup is always written.
 
@@ -80,7 +82,7 @@ After a run finds its leads, it hands each one's ad (the image plus the caption,
 This uses your Claude subscription through the `claude` command line, not an Anthropic API key:
 
 - **On the Mac:** if Claude Code is installed and you are signed in, there is nothing to set up.
-- **Anywhere else (a GitHub daily run, another computer):** run `claude setup-token` once in Terminal, and save the token it prints as `CLAUDE_CODE_OAUTH_TOKEN=...` in `.env` (or as a GitHub secret of that name). Treat it like a password: never paste it into chat or commit it.
+- **Anywhere else (a GitHub daily run, another computer):** run `claude setup-token` once in Terminal, and save the token it prints as a GitHub secret named `CLAUDE_CODE_OAUTH_TOKEN` (or as an environment variable of that name on that computer). Treat it like a password: never paste it into chat or commit it.
 
 Each flyer takes one to three minutes and counts against your Claude plan's usage, so `remake.max_per_run` in `config.yaml` caps it (10 by default). `--no-remake` skips this step, and it is skipped on `--dry-run` or when `claude` isn't installed. To make flyers for leads already in the database, or retry failures:
 

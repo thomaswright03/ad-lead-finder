@@ -1,0 +1,67 @@
+# Daily run: find new leads (step 1), remake their ads into flyers (step 2), save both to Neon.
+# Settings come from GitHub secrets only; there is no .env file and nothing to run on a laptop.
+#   DATABASE_URL             the Neon connection string (required)
+#   CLAUDE_CODE_OAUTH_TOKEN  from `claude setup-token` (optional; without it flyers are skipped)
+# Never logs in to Facebook and never sends a message to anyone.
+name: Daily leads
+
+on:
+  schedule:
+    - cron: "17 13 * * *"   # 6:17 AM Phoenix time, every day
+  workflow_dispatch:
+    inputs:
+      limit:
+        description: "Check at most this many companies (blank = full run)"
+        required: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: daily-leads
+  cancel-in-progress: false
+
+jobs:
+  leads:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    env:
+      DATABASE_URL: ${{ secrets.DATABASE_URL }}
+      CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+      LIMIT: ${{ inputs.limit }}
+    steps:
+      - name: Check settings
+        run: |
+          if [ -z "$DATABASE_URL" ]; then
+            echo "::error::Add the DATABASE_URL secret (Settings > Secrets and variables > Actions) before running."
+            exit 1
+          fi
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq tesseract-ocr
+          pip install -q -r requirements.txt pytesseract pillow
+          python -m playwright install --with-deps chromium
+          npm install -g --silent @anthropic-ai/claude-code
+      - name: Find leads and make flyers
+        run: |
+          cp config.example.yaml config.yaml
+          args="--no-sheet"
+          if [ -n "$LIMIT" ]; then args="$args --limit $LIMIT"; fi
+          if [ -z "$CLAUDE_CODE_OAUTH_TOKEN" ]; then
+            echo "::warning::No CLAUDE_CODE_OAUTH_TOKEN secret, so flyers are skipped this run."
+            args="$args --no-remake"
+          fi
+          python -m leadfinder $args 2>&1 | tee run.log
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: run-log
+          path: run.log
+          retention-days: 14
