@@ -482,3 +482,16 @@ def test_remake_runs_claude_code_and_reads_the_flyer(tmp_path, monkeypatch):
     monkeypatch.setattr(remake, "download_image", lambda url: None)
     assert remake.remake(d, command=str(fake)) is None
     assert remake.remake(d | {"ad_image_url": "u"}, command="/bin/false") is None
+
+
+def test_remake_cleans_a_token_pasted_with_a_line_break(tmp_path, monkeypatch):
+    import stat
+
+    from leadfinder import remake
+
+    fake = tmp_path / "claude"
+    fake.write_text('#!/bin/sh\n[ "$CLAUDE_CODE_OAUTH_TOKEN" = "abcdef" ] || exit 7\necho ok > flyer.html\necho done\n')
+    fake.chmod(fake.stat().st_mode | stat.S_IEXEC)
+    monkeypatch.setattr(remake, "download_image", lambda url: (b"\x89PNG\r\n\x1a\n", "image/png"))
+    monkeypatch.setenv("CLAUDE_CODE_OAUTH_TOKEN", "abc\n def\n")
+    assert remake.remake({"business": "X", "ad_image_url": "u"}, command=str(fake)) is not None
