@@ -1,8 +1,5 @@
-{"pick":null,"why":"None shows a whole sagging or broken gate on an ordinary home; all are close-ups, texture, monuments or grand buildings.","grades":[
-{"n":1,"stranger":false,"whole":false,"problem":false,"relatable":false,"note":"rusty peeling poster texture"},
-{"n":2,"stranger":false,"whole":false,"problem":false,"relatable":false,"note":"padlocks close-up"},
-{"n":3,"stranger":false,"whole":false,"problem":false,"relatable":false,"note":"lion door knocker, ornate"},
-{"n":4,"stranger":false,"whole":true,"problem":false,"relatable":false,"note":"grand building, no problem"},
-{"n":5,"stranger":false,"whole":false,"problem":false,"relatable":false,"note":"war memorial stone stain"},
-{"n":6,"stranger":false,"whole":false,"problem":false,"relatable":false,"note":"gate cut off, rusty but partial"},
-{"n":7,"stranger":false,"whole":false,"problem":false,"relatable":false,"note":"overgrown post in field"}]}
+{"pick": null, "why": "None show a sagging or rusty gate: crop-1 is a Capitol brick arch, crop-2 a clock facade, crop-3 a griddle with beer.", "grades": [
+{"n": 1, "stranger": false, "whole": false, "problem": false, "relatable": false, "note": "tiny gate behind brick arch, no problem"},
+{"n": 2, "stranger": false, "whole": false, "problem": false, "relatable": false, "note": "clock on civic building, not a gate"},
+{"n": 3, "stranger": false, "whole": false, "problem": false, "relatable": false, "note": "food on griddle, unrelated"}
+]}

@@ -1,21 +1,33 @@
 [
  {
   "n": 1,
-  "page": "https://www.pexels.com/photo/garage-door-in-building-7996765/",
-  "by": "Pexels photographer",
-  "size": "1440x960"
+  "page": "https://www.flickr.com/photos/49889874@N05/6818542227",
+  "by": "marc falardeau (CC BY 2.0, flickr)",
+  "size": "1024x680"
  },
  {
   "n": 2,
+  "page": "https://www.flickr.com/photos/39415781@N06/6837022182",
+  "by": "ell brown (CC BY 2.0, flickr)",
+  "size": "1024x768"
+ },
+ {
+  "n": 3,
+  "page": "https://www.pexels.com/photo/garage-door-in-building-7996765/",
+  "by": "Pexels contributor",
+  "size": "1440x960"
+ },
+ {
+  "n": 4,
   "page": "https://commons.wikimedia.org/wiki/File:Wooden_garage_door.jpg",
   "by": "Unknown authorUnknown author (Public domain, Wikimedia Commons)",
   "size": "1600x1200"
  },
  {
-  "rejected_before_looking": "search 'faded peeling garage door driveway': nothing free to use came back"
+  "rejected_before_looking": "search 'broken garage door off track': nothing free to use came back"
  },
  {
-  "rejected_before_looking": "search 'sagging garage door suburban home': nothing free to use came back"
+  "rejected_before_looking": "search 'sagging garage door house': nothing free to use came back"
  },
  {
   "rejected_before_looking": "https://www.flickr.com/photos/10966541@N02/2766988537: couldn't be downloaded"
@@ -24,18 +36,6 @@
   "rejected_before_looking": "https://www.flickr.com/photos/78428166@N00/7458085822: couldn't be downloaded"
  },
  {
-  "rejected_before_looking": "https://www.flickr.com/photos/89158243@N02/8143871420: couldn't be downloaded"
- },
- {
-  "rejected_before_looking": "https://www.flickr.com/photos/43322816@N08/8164490215: couldn't be downloaded"
- },
- {
-  "rejected_before_looking": "https://www.flickr.com/photos/30512529@N00/10764878644: couldn't be downloaded"
- },
- {
-  "rejected_before_looking": "https://www.flickr.com/photos/39391835@N00/534137756: couldn't be downloaded"
- },
- {
-  "rejected_before_looking": "https://www.flickr.com/photos/25955895@N03/17073268837: couldn't be downloaded"
+  "rejected_before_looking": "https://www.flickr.com/photos/12801018@N00/415684544: couldn't be downloaded"
  }
 ]

@@ -1,54 +1,60 @@
 NEEDS A HAND-PICKED PHOTO
 
-round 1: none of 2 passed: Neither photo shows a visible problem: crop-1 is a clean modern door in shadow, crop-2 is a tight close-up of an intact wooden door.; round 2: no usable candidates (9 rejected before looking)
+round 1: none of 4 passed: No photo shows a visibly broken, crooked or damaged whole garage door on an ordinary home.; round 2: no usable candidates (5 rejected before looking)
 
-PROBLEMS: A3, A4, B4, C2, D1, D2, E1, E3, F3, G1
+PROBLEMS: A4, B2, C1, D1, D2, E2, E3, F3, G1
 
-I've written `flyer.html` and `photos.json`. I couldn't render the flyer or check the photos, so none of it has been looked at. `photos.json` starts with 4 search rows (worn garage door, old two car garage, dented garage door, faded garage door house) and then 4 candidate pages.
+I've saved `flyer.html` and `photos.json`. I haven't rendered the flyer or checked the candidate photos, so the layout and photo are unchecked.
 
-**1. Problem and photos**
-- The customer's problem is: "My old garage door is beat up and I want a real price to replace it without someone coming to my house."
-- The one picture that shows that moment is a worn, faded 2-car garage door on an ordinary home.
-- The ad's own photo shows a brand-new installed door. It isn't a problem photo and there's no before/after, so I didn't use it.
-- Photo candidates, best first. I only saw these in search results and haven't opened or graded them:
-  1. https://www.pexels.com/photo/garage-door-in-building-7996765/ (house with two weathered garage doors). This is the one I'd use, if it passes the photo tests.
-  2. https://commons.wikimedia.org/wiki/File:Garage_door_in_San_Luis_Obispo,_CA,_in_context.jpg
-  3. https://commons.wikimedia.org/wiki/File:Wooden_garage_door.jpg
-  - Also listed: https://commons.wikimedia.org/wiki/File:Window_and_door_on_weathered_garage_wall.jpg
-- The search results were thin, so the first 4 search rows may turn up better photos.
+## 1. Problem and photos
+**The customer's problem is:** "My garage door is slow, loud and crooked, and I'm tired of fighting it every time I come home."
 
-**2. Tags fixed**
-- A3/A4: the ad is a photo of a finished door with no headline, offer or brand. The flyer has all three.
-- B4: the ad has no readable text. The flyer uses large white text on a dark lower half.
-- C2: the ad's offer is only "your exact installed price in chat". The flyer has a specific $300 off with a date.
-- D1/D2: the caption opens with a generic question and leans on "licensed, bonded & insured". The flyer opens with a joke about the door.
-- E1/E3: the ad shows no real proof or before/after. The flyer shows one real problem photo, so there are no fake scenes.
-- F3: the ad has no business name or area on the image. The flyer's footer has both.
-- G1: the ad's button is "Send message", and the flyer's CTA says "Tap Send message" to match it.
-- F1/F2 (tell the owner): I couldn't check the profile picture from the screenshot. Also check that the page name "Best Garage Door Deals" matches the brand on the creative.
+**The one picture that shows that moment is:** a whole worn, dented or sagging 2-car garage door on an ordinary home.
 
-**3. Hook ideas**
-1. Your garage door has seen things. ← **used**
-2. That's not a door. That's a dare.
-3. It opens. Eventually. Like a rumor.
-4. Your garage door is held together by hope.
-5. Your car isn't parked. It's hiding.
+The ad's own photo is a clean, new door, so it shows the result, not the problem. I didn't use it.
 
-**4. Caption**
+The web search found only weak matches. I haven't opened any of these pages or checked the photos against the four tests in `photos.md`.
+1. **Used (best guess):** [Pexels 7996765, old residential house with weathered garage doors](https://www.pexels.com/photo/garage-door-in-building-7996765/). It may fail the "that's mine" test if the house is too rundown.
+2. [Commons: Wooden garage door](https://commons.wikimedia.org/wiki/File:Wooden_garage_door.jpg). It shows a plain door, and it may not show enough damage.
+3. [Commons: Broken garage door springs](https://commons.wikimedia.org/wiki/File:Broken_garage_door_springs.jpg). This is a close-up and is share-alike, so it will probably be dropped.
 
-Your garage door has seen things.
+The four Openverse searches, listed first in `photos.json`, are likely to find better snapshots of ordinary homes: "worn garage door", "dented garage door", "old garage door house" and "damaged garage door".
 
-Worn-out 2-car door? Message us your door size and ZIP and get your exact installed price right in chat. No home visit.
-$300 off any new 2-car garage door, installed. Book by Sat, Dec 19.
+## 2. Tags fixed
+- **A4:** The ad is a raw phone photo with no headline, offer or brand. The flyer adds all three.
+- **B2:** The ad is a landscape image in a vertical feed. The flyer is 1080x1920 (9:16).
+- **C1:** The ad has no price or deal. The flyer has $250 OFF and a dated deadline.
+- **D1:** The caption opens with "Replacing a worn-out 2-car garage door?" as a question. The flyer opens with a punchline about the customer's problem.
+- **D2:** The caption has empty phrases like "licensed crew" and "no obligation". The flyer has one concrete detail instead: your exact installed price in chat.
+- **E2:** The ad shows no real work or people. The flyer's background is a real photo.
+- **E3:** A garage door is a visual trade, and the ad has no real before/after. The screenshot has no real before/after photos, so the flyer uses none.
+- **F3:** The image has no business name or area. The footer now shows both.
+- **G1:** I didn't change the button, but the image and the "Send message" button now agree. The flyer says "Tap Send message".
+- **For the owner (F1/F2):** Check that the page has a profile picture and a page name that matches the brand.
+- **For the owner (location):** The caption says "Sacramento area since 2010" but the listed city is Phoenix. Fix whichever is wrong.
+- **Also removed:** The caption's "family-owned" and "since 2010" are kept off the flyer.
+
+## 3. Hook ideas
+1. Your garage door opens like it's thinking about it.
+2. It's not a door. It's a loud opinion.
+3. **Your garage door is on strike. (used)**
+4. Your garage door has stage fright.
+5. The car is home. The door is still deciding.
+
+## 4. Caption
+Your garage door is on strike.
+
+Slow, loud, crooked or stuck? Message us your door size and ZIP and get your exact installed price in chat. Book a new 2-car garage door by Sun, Dec 20 and take $250 off.
+
 Tap Send message to start.
 
 The link below goes to our website. The link with the promo code is in our bio.
 
-#PhoenixAZ #PhoenixHomes #ValleyOfTheSun #GarageDoor #GarageDoorReplacement #GarageDoorInstall #NewGarageDoor #CurbAppeal #HomeUpgrade #PhoenixDeals
+#PhoenixAZ #Phoenix #ValleyOfTheSun #GarageDoor #GarageDoorReplacement #NewGarageDoor #GarageDoorInstall #BrokenGarageDoor #HomeRepair #HomeUpgrade #DecemberDeals #ArizonaHomes
 
-**5. Made up, confirm with the owner**
-- The $300 off a 2-car door is invented, along with the "installed" wording.
-- The deadline of Sat, Dec 19 is invented.
-- The caption says "serving the Sacramento area" but the page details say Phoenix. I used Phoenix, so confirm the real service area. If it's Sacramento, change the footer and the hashtags.
-- I left out the family-owned, since-2010 and licensed/insured claims on purpose.
-- The "no home visit" quote and the "exact price in chat" promise come from the original caption. Confirm they still hold with the $300 discount.
+## 5. Made up: confirm with the owner
+- **The $250 off:** The ad had no offer, so I invented it. The owner needs to confirm the amount and that it applies to a new 2-car door.
+- **The deadline:** "Book by Sun, Dec 20" is a placeholder about two weeks out.
+- **The city:** I used Phoenix, but the caption says Sacramento. The owner needs to say which is right.
+- **The photo:** The flyer needs a downloaded `photo.jpg`. Any photo I listed needs its licence and credit confirmed.
+- **The hashtags:** They assume Phoenix.
