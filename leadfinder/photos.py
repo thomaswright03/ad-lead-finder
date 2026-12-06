@@ -222,3 +222,17 @@ def embed(html: str, photo: bytes) -> str:
     """Bake the photo into the flyer so it can never fail to load later."""
     uri = "data:image/jpeg;base64," + base64.b64encode(photo).decode()
     return html.replace("photo.jpg", uri)
+
+
+def save_customer_photo(data: bytes, dest: str | Path) -> bool:
+    """Save a customer's upload as a plain JPEG (phone rotation applied, at most 2160px on the long
+    side). False if it isn't an image."""
+    from PIL import Image, ImageOps
+
+    try:
+        img = ImageOps.exif_transpose(Image.open(io.BytesIO(data))).convert("RGB")
+    except Exception:  # noqa: BLE001
+        return False
+    img.thumbnail((2160, 2160))
+    img.save(dest, quality=90)
+    return True

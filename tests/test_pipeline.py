@@ -610,3 +610,24 @@ def test_search_phrases_become_candidates(tmp_path):
     assert fetched == ["https://live.staticflickr.com/1.jpg"]
     assert [c.page for c in good] == ["https://www.flickr.com/photos/a/1"] and "CC BY 2.0" in good[0].by
     assert any("already used" in b for b in bad) and any("nothing free" in b for b in bad)
+
+
+def test_a_customer_photo_is_used_instead_of_stock(tmp_path, monkeypatch):
+    import stat
+
+    from leadfinder import remake
+
+    fake = tmp_path / "claude"
+    fake.write_text("""#!/bin/sh
+case "$2" in *"THE CUSTOMER SENT THEIR OWN PHOTO"*) ;; *) exit 3;; esac
+[ -f photo.jpg ] || exit 4
+echo '<html>flyer url("photo.jpg")</html>' > flyer.html
+printf 'PROBLEMS: A1\\n'
+""")
+    fake.chmod(fake.stat().st_mode | stat.S_IEXEC)
+    monkeypatch.setattr(remake, "download_image", lambda url: (b"\\x89PNG\\r\\n\\x1a\\n", "image/png"))
+    d = {"business": "Test Fence Co", "ad_image_url": "https://x/y.png"}
+    flyer = remake.remake(d, command=str(fake), review_rounds=0, customer_photo=_jpeg()[0] if isinstance(_jpeg(), tuple) else _jpeg())
+    assert flyer and not flyer.needs_photo and flyer.photo_page == "customer"
+    assert "data:image/jpeg;base64," in flyer.html
+    assert remake.remake(d, command=str(fake), customer_photo=b"not an image") is None
