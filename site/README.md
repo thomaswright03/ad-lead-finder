@@ -32,4 +32,4 @@ Prices, the sale label, turnaround and revisions text live in `lib/site.js`.
 ## Before going public
 
 - Storage is local files, which Vercel doesn't keep. Move orders to Neon (like `web/`) and uploads to Blob storage before deploying.
-- Homepage examples are for Dunkwell Pool Care, a made-up business. They are copied from /mnt/project-files/site-examples/ into public/examples/; re-copy when those are re-rendered with the real photo.
+- Homepage examples are for Dunkwell Pool Care, a made-up business. They are copied from /mnt/project-files/site-examples/ into public/examples/. Re-copy them if they are re-rendered.
