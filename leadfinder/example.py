@@ -35,17 +35,24 @@ def main() -> None:
                order by flyer_made_at desc limit %s""", (args.limit,))
         leads = cur.fetchall()
     log.info("%d lead(s) to compare", len(leads))
+    used: set[str] = set()
     for n, d in enumerate(leads, 1):
         log.info("Lead %d: %s", n, d["business"])
         old = out / f"{n}-old.html"
         old.write_text(d.pop("flyer_html"))
         render(old, out / f"{n}-old.png")
-        flyer = remake(d)
+        flyer = remake(d, used_photos=used, debug_dir=out / f"{n}-photos")
         if not flyer:
             log.warning("  no new flyer for lead %d", n)
             continue
+        if flyer.needs_photo:
+            (out / f"{n}-notes.md").write_text(f"NEEDS A HAND-PICKED PHOTO\n\n{flyer.review}\n\n{flyer.notes}\n")
+            log.info("  lead %d: no photo passed (%s)", n, flyer.review)
+            continue
+        used.add(flyer.photo_page)
         (out / f"{n}-new.html").write_text(flyer.html)
-        (out / f"{n}-notes.md").write_text(f"{flyer.notes}\n\nLOOK-AND-FIX: {flyer.review}\n")
+        (out / f"{n}-notes.md").write_text(
+            f"{flyer.notes}\n\nPHOTO: {flyer.photo_page} by {flyer.photo_by}\nCHECKS: {flyer.review}\n")
         if flyer.png:
             (out / f"{n}-new.png").write_bytes(flyer.png)
         log.info("  saved lead %d (look-and-fix: %s)", n, flyer.review or "not run")

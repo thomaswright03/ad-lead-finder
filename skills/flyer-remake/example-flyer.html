@@ -9,14 +9,10 @@
   * { box-sizing: border-box; margin: 0; padding: 0; }
   html, body { background: #111; }
   body { display: flex; justify-content: center; }
-  #flyer { position: relative; width: 1080px; height: 1920px; overflow: hidden; color: #fff; cursor: pointer;
-    background: #222 center 30% / cover no-repeat; font-family: "Archivo Black", "Arial Black", Impact, system-ui, sans-serif; }
+  #flyer { position: relative; width: 1080px; height: 1920px; overflow: hidden; color: #fff;
+    background: #222 url("photo.jpg") center 30% / cover no-repeat; font-family: "Archivo Black", "Arial Black", Impact, system-ui, sans-serif; }
   #shade { position: absolute; inset: 0; pointer-events: none;
     background: linear-gradient(to bottom, rgba(0,0,0,.10) 0%, rgba(0,0,0,0) 22%, rgba(0,0,0,.72) 46%, rgba(0,0,0,.93) 58%, #000 72%); }
-  #fallback { position: absolute; top: 250px; left: 64px; right: 64px; height: 520px; display: none; align-items: center;
-    justify-content: center; text-align: center; border: 6px dashed rgba(255,255,255,.45); border-radius: 24px;
-    font: 700 44px/1.25 "Archivo", system-ui, sans-serif; padding: 40px; }
-  #flyer.nophoto #fallback { display: flex; }
   #text { position: absolute; left: 64px; right: 64px; bottom: 340px; }
   .hook { font-size: 124px; line-height: .95; letter-spacing: -3px; text-transform: none; }
   .hook em { font-style: normal; color: var(--accent); }
@@ -33,12 +29,10 @@
   .cta { text-align: right; }
   .cta b { display: inline-block; background: var(--accent); color: #000; font-size: 36px; padding: 20px 32px; border-radius: 12px; }
   .cta span { display: block; margin-top: 10px; font: 700 28px "Archivo", system-ui, sans-serif; color: #d0d0d0; }
-  #file { display: none; }
 </style>
 </head>
 <body>
 <div id="flyer">
-  <div id="fallback">Drop photo: a wooden backyard fence with broken boards and a gap</div>
   <div id="shade"></div>
   <div id="text">
     <div class="hook">Not a fence.<br>A <em>suggestion.</em></div>
@@ -52,26 +46,7 @@
       <div class="cta"><b>Tap Call now</b><span>602-555-0142</span></div>
     </div>
   </div>
-  <input type="file" id="file" accept="image/*">
 </div>
-<script>
-  const flyer = document.getElementById('flyer'), input = document.getElementById('file');
-  const PHOTOS = ['https://unsplash.com/photos/CHr_s2cxxTk/download?w=1080'];  // best first, then backups
-  function setBg(src, next) {
-    const img = new Image();
-    img.onload = () => { flyer.style.backgroundImage = 'url("' + src + '")'; flyer.classList.remove('nophoto'); };
-    img.onerror = () => { next < PHOTOS.length ? setBg(PHOTOS[next], next + 1) : flyer.classList.add('nophoto'); };
-    img.src = src;
-  }
-  function readFile(f) {
-    if (!f || !f.type.startsWith('image/')) return;
-    const r = new FileReader(); r.onload = e => setBg(e.target.result, PHOTOS.length); r.readAsDataURL(f);
-  }
-  flyer.addEventListener('click', () => input.click());
-  input.addEventListener('change', e => readFile(e.target.files[0]));
-  ['dragenter', 'dragover', 'dragleave', 'drop'].forEach(t => flyer.addEventListener(t, e => e.preventDefault()));
-  flyer.addEventListener('drop', e => readFile(e.dataTransfer.files[0]));
-  setBg(PHOTOS[0], 1);
-</script>
+
 </body>
 </html>

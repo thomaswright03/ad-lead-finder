@@ -11,6 +11,7 @@ before writing `flyer.html`:
 - `hooks.md`: hooks that worked, by trade. Borrow the rhythm, never the exact words.
 - `example-flyer.html`: a finished flyer. Copy its structure, spacing and type scale.
 - `checklist.md`: what the finished flyer is checked against. Meet it the first time.
+- `photos.md`: what makes a background photo pass or fail.
 
 If a design skill such as `frontend-design` is available, use it too for type and color
 choices, inside the limits below.
@@ -35,12 +36,10 @@ weight or `system-ui`.
 
 ## Photo
 
-- Search Unsplash and Pexels for the customer's problem, not the service. Choose a tall photo,
-  or one whose subject sits in the middle third, with the problem in the top half.
-- Use a direct image link that loads in an `<img>` (for Unsplash:
-  `https://unsplash.com/photos/<id>/download?w=1080`). Keep two backup links in a JS array and
-  fall through them on error before showing the "Drop photo" box.
-- Darken with a gradient only as much as the text needs. The problem must stay visible.
+Read `photos.md` before you look for photos. The flyer always uses the local file `photo.jpg`
+as its background (`background: url("photo.jpg") center 30% / cover`). The candidates you list
+are downloaded, looked at and graded in a separate step, and the winner is saved as `photo.jpg`.
+Darken with a gradient only as much as the text needs. The problem must stay visible.
 
 ## The hook
 

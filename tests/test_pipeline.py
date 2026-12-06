@@ -458,48 +458,106 @@ def test_pgstore_remembers_pages_and_never_overwrites_a_lead():
     store.db.execute("delete from checked_pages where page_id = 'pgtest'")
 
 
+def _jpeg(width=1600, height=1200):
+    import io
+
+    from PIL import Image
+
+    buf = io.BytesIO()
+    Image.new("RGB", (width, height), (40, 120, 60)).save(buf, "JPEG")
+    return buf.getvalue()
+
+
+FAKE_CLAUDE = r"""#!/bin/sh
+case "$*" in *"--allowedTools Read Write Edit WebSearch WebFetch Skill"*) ;; *) exit 3;; esac
+[ -f .claude/skills/flyer-remake/photos.md ] || exit 6
+case "$2" in
+*"choosing the background photo"*)
+  [ -f crop-1.jpg ] || exit 8
+  if [ -f crop-2.jpg ]; then echo '{"pick": 2, "why": "whole pool, green"}' > pick.json; echo 'PICK: 2'
+  else echo '{"pick": null, "why": "all close-ups"}' > pick.json
+    echo '[{"page":"https://unsplash.com/photos/a-green-pool-CCCCCCCCCCC","by":"C"}]' > photos.json; echo 'PICK: NONE'; fi
+  exit 0;;
+*"checking a finished ad flyer"*)
+  [ -f flyer.png ] || exit 7
+  if grep -q fixed flyer.html; then echo 'REVIEW: OK'; else echo '<html>flyer fixed url("photo.jpg")</html>' > flyer.html; echo 'REVIEW: FIXED headline'; fi
+  exit 0;;
+esac
+case "$2" in *"Button on the ad: Call now"*) ;; *) exit 4;; esac
+case "$2" in *"unsplash:USEDUSEDUSE"*|*"https://unsplash.com/photos/USEDUSEDUSE"*) ;; *) exit 9;; esac
+[ -f ad.png ] || exit 5
+echo '<html>flyer url("photo.jpg")</html>' > flyer.html
+cat > photos.json <<'JSON'
+[{"page":"https://unsplash.com/photos/rusty-bars-AAAAAAAAAAA","by":"A"},
+ {"page":"https://unsplash.com/photos/USEDUSEDUSE","by":"used before"},
+ {"page":"https://example.com/stolen.jpg","by":"nobody"},
+ {"page":"https://www.pexels.com/photo/tiny-photo-12345/","by":"B"}]
+JSON
+printf 'PROBLEMS: A1, C1\n\n1. The problem...\n'
+"""
+
+
 def test_remake_runs_claude_code_and_reads_the_flyer(tmp_path, monkeypatch):
-    """A stand-in `claude` command checks the flags and writes flyer.html like the real one."""
+    """A stand-in `claude` command plays each step: write the flyer and photo candidates, look at
+    the candidates and pick, then look at the finished flyer and fix it."""
     import stat
 
-    from leadfinder import remake
+    from leadfinder import photos, remake
 
     fake = tmp_path / "claude"
-    fake.write_text(
-        "#!/bin/sh\n"
-        'case "$*" in *"--allowedTools Read Write Edit WebSearch WebFetch Skill"*) ;; *) exit 3;; esac\n'
-        "[ -f .claude/skills/flyer-remake/SKILL.md ] || exit 6\n"
-        'case "$2" in *"checking a finished ad flyer"*)\n'
-        "  [ -f flyer.png ] || exit 7\n"
-        "  if grep -q fixed flyer.html; then echo 'REVIEW: OK'; else echo '<html>flyer fixed</html>' > flyer.html; echo 'REVIEW: FIXED headline'; fi\n"
-        "  exit 0;; esac\n"
-        'case "$2" in *"Button on the ad: Call now"*"./ad.png"*|*"./ad.png"*"Button on the ad: Call now"*) ;; *) exit 4;; esac\n'
-        "[ -f ad.png ] || exit 5\n"
-        "echo '<html>flyer</html>' > flyer.html\n"
-        "printf 'PROBLEMS: A1, C1\\n\\n1. The problem...\\n'\n"
-    )
+    fake.write_text(FAKE_CLAUDE)
     fake.chmod(fake.stat().st_mode | stat.S_IEXEC)
     monkeypatch.setattr(remake, "download_image", lambda url: (b"\x89PNG\r\n\x1a\n", "image/png"))
+    fetched = []
+
+    def fake_fetch(url):
+        fetched.append(url)
+        return (_jpeg(600, 400) if "pexels" in url else _jpeg(), "image/jpeg")
+
+    monkeypatch.setattr(photos, "download_image", fake_fetch)
     renders = []
 
     def fake_render(html, png, wait_ms=0):
         renders.append(Path(html).read_text().strip())
-        Path(png).write_bytes(b"png:" + renders[-1].encode())
+        Path(png).write_bytes(b"png")
         return True
 
     monkeypatch.setattr(remake, "render", fake_render)
     d = {"business": "Test Fence Co", "button": "Call now", "post_text": "CALL NOW", "ad_image_url": "https://x/y.png"}
-    flyer = remake.remake(d, command=str(fake))
-    # The first look fixes the flyer, the second finds nothing, and the image matches the final flyer.
-    assert flyer.html.strip() == "<html>flyer fixed</html>" and flyer.tags == "A1, C1"
-    assert flyer.png == b"png:<html>flyer fixed</html>" and renders == ["<html>flyer</html>", "<html>flyer fixed</html>"]
-    assert "pass 1: REVIEW: FIXED" in flyer.review and "pass 2: REVIEW: OK" in flyer.review
-    assert flyer.notes.startswith("PROBLEMS:")
-    plain = remake.remake(d, command=str(fake), review_rounds=0)
-    assert plain.html.strip() == "<html>flyer</html>" and plain.png is None
+    used = {"https://unsplash.com/photos/USEDUSEDUSE"}
+    debug = tmp_path / "debug"
+    flyer = remake.remake(d, command=str(fake), used_photos=used, debug_dir=debug)
+    # Round 1 offers one usable photo (the used one, the non-stock page and the tiny one are dropped
+    # before anyone looks) and it fails; round 2 finds the winner.
+    assert fetched == ["https://unsplash.com/photos/AAAAAAAAAAA/download?w=1440",
+                       "https://images.pexels.com/photos/12345/pexels-photo-12345.jpeg?auto=compress&w=1440",
+                       "https://unsplash.com/photos/CCCCCCCCCCC/download?w=1440"]
+    assert flyer.photo_page.endswith("CCCCCCCCCCC") and flyer.photo_by == "C" and not flyer.needs_photo
+    # The photo is baked into the flyer, and the look-and-fix pass ran on top.
+    assert "data:image/jpeg;base64," in flyer.html and "photo.jpg" not in flyer.html and "fixed" in flyer.html
+    assert flyer.tags == "A1, C1" and flyer.png == b"png" and "REVIEW: FIXED" in flyer.review
+    assert "none of 1 passed" in flyer.review and "picked 2" not in flyer.review.split(";")[0]
+    assert (debug / "crop-1.jpg").exists() and (debug / "offered.json").exists()
+
+    # One round only: nothing passes, so the lead is marked for a hand-picked photo.
+    stuck = remake.remake(d, command=str(fake), used_photos=used, photo_rounds=1)
+    assert stuck.needs_photo and stuck.png is None and "photo.jpg" in stuck.html
+
     monkeypatch.setattr(remake, "download_image", lambda url: None)
     assert remake.remake(d, command=str(fake)) is None
     assert remake.remake(d | {"ad_image_url": "u"}, command="/bin/false") is None
+
+
+def test_only_free_stock_photo_pages_are_accepted():
+    from leadfinder.photos import download_url, photo_key
+
+    assert download_url("https://unsplash.com/photos/a-green-pool-AbC_dEf-123") == \
+        "https://unsplash.com/photos/AbC_dEf-123/download?w=1440"
+    assert download_url("https://www.pexels.com/photo/green-pool-998877/").startswith("https://images.pexels.com/photos/998877/")
+    for bad in ("https://plus.unsplash.com/premium_photo-1", "https://evil.example/unsplash.com/photos/AAAAAAAAAAA",
+                "http://169.254.169.254/latest", "https://unsplash.com/s/photos/pool", ""):
+        assert download_url(bad) is None
+    assert photo_key("https://unsplash.com/photos/a-green-pool-AAAAAAAAAAA?utm=x") == photo_key("https://unsplash.com/photos/AAAAAAAAAAA")
 
 
 def test_remake_cleans_a_token_pasted_with_a_line_break(tmp_path, monkeypatch):

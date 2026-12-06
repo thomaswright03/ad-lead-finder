@@ -95,7 +95,7 @@ jobs:
           node-version: 22
       - name: Install
         run: |
-          pip install -q -r requirements.txt
+          pip install -q -r requirements.txt pillow
           python -m playwright install --with-deps chromium
           npm install -g --silent @anthropic-ai/claude-code
           git clone -q --depth 1 https://github.com/anthropics/skills "$RUNNER_TEMP/anthropic-skills" || true

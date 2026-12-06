@@ -2,8 +2,8 @@
 
 Look at the rendered image, not the code.
 
-1. Photo: a real photo fills the whole canvas. No "Drop photo" box, no gray background, no
-   stretched or pixelated image. The problem is visible in the top half.
+1. Photo: the photo fills the whole canvas and the problem it shows is visible in the top half,
+   not hidden behind the text or the dark gradient.
 2. Hook: the biggest thing on the flyer, 2 or 3 lines, no line running off the right edge, no
    single orphan word on its own line, readable against the photo.
 3. Order of size: hook, then the price or deal number, then everything else.
