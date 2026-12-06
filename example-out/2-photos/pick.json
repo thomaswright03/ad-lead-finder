@@ -1,7 +1,1 @@
-{"pick": null, "why": "None pass: the only door with an obvious problem (7) sits in an old-world stone building, and the others show no real door problem or are not a house door.", "grades": [
-{"n": 7, "stranger": true, "whole": true, "problem": true, "relatable": false, "note": "peeling door, old-world stone frame, too beat up"},
-{"n": 8, "stranger": false, "whole": true, "problem": false, "relatable": false, "note": "clean yellow door, no clear problem, not a Phoenix home"},
-{"n": 9, "stranger": false, "whole": true, "problem": false, "relatable": false, "note": "tidy red/cream door, no obvious problem"},
-{"n": 10, "stranger": false, "whole": true, "problem": true, "relatable": false, "note": "rusty utility hatch, not an entry door"},
-{"n": 11, "stranger": false, "whole": true, "problem": false, "relatable": true, "note": "nice modern door, no problem shown"}
-]}
+{"pick": null, "why": "Neither photo shows a worn, scuffed or faded exterior door as a clear problem: 6 is a dim interior with a plain door and a curtain, and 7 is a metal tag.", "grades": [{"n": 6, "stranger": false, "whole": false, "problem": false, "relatable": false, "note": "dark interior, door cut off, no visible damage"}, {"n": 7, "stranger": false, "whole": true, "problem": false, "relatable": false, "note": "metal tag with text, not a door"}]}

@@ -1,71 +1,74 @@
 [
  {
   "n": 1,
-  "page": "https://www.pexels.com/photo/weathered-wooden-door-on-old-stucco-wall-35562444/",
-  "by": "unknown (see page)",
-  "size": "1440x1960"
+  "page": "https://www.flickr.com/photos/65193799@N00/294184121",
+  "by": "dbking (CC BY 2.0, flickr)",
+  "size": "1024x781"
  },
  {
   "n": 2,
-  "page": "https://www.pexels.com/photo/old-adobe-house-with-weathered-blue-door-28575908/",
-  "by": "unknown (see page)",
-  "size": "1440x960"
+  "page": "https://www.pexels.com/photo/weathered-wooden-door-on-old-stucco-wall-35562444/",
+  "by": "Pexels photographer",
+  "size": "1440x1960"
  },
  {
   "n": 3,
-  "page": "https://www.pexels.com/photo/damaged-house-door-and-windows-15812690/",
-  "by": "unknown (see page)",
-  "size": "1440x2560"
+  "page": "https://www.pexels.com/photo/gray-wooden-gate-between-grass-259888/",
+  "by": "Pexels photographer",
+  "size": "1440x1006"
  },
  {
   "n": 4,
-  "page": "https://www.pexels.com/photo/rustic-weathered-door-on-vintage-building-33953797/",
-  "by": "unknown (see page)",
-  "size": "1440x1920"
+  "page": "https://www.pexels.com/photo/decaying-wooden-gate-in-a-stone-wall-17835377/",
+  "by": "Pexels photographer",
+  "size": "1440x1080"
  },
  {
   "n": 5,
-  "page": "https://www.pexels.com/photo/a-broken-wooden-door-3714194/",
-  "by": "unknown (see page)",
+  "page": "https://www.pexels.com/photo/house-with-closed-wooden-door-221482/",
+  "by": "Pexels photographer",
   "size": "1440x960"
  },
  {
   "n": 6,
-  "page": "https://www.pexels.com/photo/dilapidated-door-on-a-brick-house-14333402/",
-  "by": "unknown (see page)",
-  "size": "1440x1920"
+  "page": "https://www.flickr.com/photos/71401718@N00/4847893891",
+  "by": "Wonderlane (CC BY 2.0, flickr)",
+  "size": "1024x681"
  },
  {
   "n": 7,
-  "page": "https://www.pexels.com/photo/a-dilapidated-blue-wooden-door-5503066/",
-  "by": "Mike van Schoonderwalt",
-  "size": "1440x1069"
+  "page": "https://www.brooklynmuseum.org/opencollection/objects/1814",
+  "by": "Kate Loye (CC BY 3.0, brooklynmuseum)",
+  "size": "1536x1237"
  },
  {
-  "n": 8,
-  "page": "https://www.pexels.com/photo/tree-shadow-on-house-entrance-11739903/",
-  "by": "see Pexels page",
-  "size": "1440x1827"
+  "rejected_before_looking": "search 'sun damaged front door stucco house': nothing free to use came back"
  },
  {
-  "n": 9,
-  "page": "https://www.pexels.com/photo/old-building-with-withered-doors-7561187/",
-  "by": "see Pexels page",
-  "size": "1440x2160"
+  "rejected_before_looking": "search 'worn entry door suburban home': nothing free to use came back"
  },
  {
-  "n": 10,
-  "page": "https://www.pexels.com/photo/rusty-metal-door-on-white-concrete-wall-5706365/",
-  "by": "see Pexels page",
-  "size": "1440x1920"
+  "rejected_before_looking": "https://www.flickr.com/photos/39415781@N06/4484079702: couldn't be downloaded"
  },
  {
-  "n": 11,
-  "page": "https://www.pexels.com/photo/yellow-door-3723719/",
-  "by": "see Pexels page",
-  "size": "1440x1920"
+  "rejected_before_looking": "https://www.flickr.com/photos/10966541@N02/2679484231: couldn't be downloaded"
  },
  {
-  "rejected_before_looking": "https://www.pexels.com/photo/facade-of-suburban-house-5517853/: couldn't be downloaded"
+  "rejected_before_looking": "https://www.flickr.com/photos/10966541@N02/2680302870: couldn't be downloaded"
+ },
+ {
+  "rejected_before_looking": "https://www.flickr.com/photos/92622665@N08/10747777804: couldn't be downloaded"
+ },
+ {
+  "rejected_before_looking": "https://www.flickr.com/photos/10966541@N02/3721950711: couldn't be downloaded"
+ },
+ {
+  "rejected_before_looking": "https://www.brooklynmuseum.org/opencollection/objects/1814: already used on another flyer"
+ },
+ {
+  "rejected_before_looking": "https://www.brooklynmuseum.org/opencollection/objects/1814: already used on another flyer"
+ },
+ {
+  "rejected_before_looking": "https://www.brooklynmuseum.org/opencollection/objects/1814: already used on another flyer"
  }
 ]

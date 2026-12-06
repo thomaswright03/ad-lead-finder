@@ -1,71 +1,74 @@
 [
  {
   "n": 1,
-  "page": "https://www.pexels.com/photo/backyard-with-vegetation-through-hole-in-fence-5745668/",
-  "by": "Ryutaro Tsukata",
-  "size": "1440x960"
+  "page": "https://commons.wikimedia.org/w/index.php?curid=185591664",
+  "by": "Marek \u015alusarczyk (Tupungato) Photo portfolio (CC BY 3.0, wikimedia)",
+  "size": "3504x2336"
  },
  {
   "n": 2,
-  "page": "https://www.pexels.com/photo/close-up-of-an-old-fence-and-gate-in-front-of-a-house-22707296/",
-  "by": "ray guesc",
-  "size": "1440x954"
+  "page": "https://www.flickr.com/photos/10361931@N06/4268291295",
+  "by": "Horia Varlan (CC BY 2.0, flickr)",
+  "size": "1023x682"
  },
  {
   "n": 3,
-  "page": "https://www.pexels.com/photo/brown-wooden-fence-with-holes-116916/",
-  "by": "Mike Bird",
-  "size": "1440x811"
+  "page": "https://www.flickr.com/photos/39415781@N06/5783147384",
+  "by": "ell brown (CC BY 2.0, flickr)",
+  "size": "1024x768"
  },
  {
   "n": 4,
-  "page": "https://www.pexels.com/photo/house-with-wooden-fence-8720299/",
-  "by": "Oljamu",
-  "size": "1440x1800"
+  "page": "https://www.flickr.com/photos/65193799@N00/3690267737",
+  "by": "dbking (CC BY 2.0, flickr)",
+  "size": "1024x610"
  },
  {
   "n": 5,
-  "page": "https://www.pexels.com/photo/gray-wooden-gate-between-grass-259888/",
-  "by": "unknown",
-  "size": "1440x1006"
+  "page": "https://www.flickr.com/photos/39415781@N06/5327950327",
+  "by": "ell brown (CC BY 2.0, flickr)",
+  "size": "1024x768"
  },
  {
   "n": 6,
-  "page": "https://www.pexels.com/photo/wooden-fence-of-high-cottage-in-suburb-4157121/",
-  "by": "Erik Mclean",
-  "size": "1440x960"
+  "page": "https://www.pexels.com/photo/close-up-of-an-old-fence-and-gate-in-front-of-a-house-22707296/",
+  "by": "unknown (Pexels)",
+  "size": "1440x954"
  },
  {
   "n": 7,
-  "page": "https://www.pexels.com/photo/white-wooden-fence-beside-the-brown-brick-wall-9581523/",
-  "by": "Mathias Reding",
-  "size": "1440x2160"
+  "page": "https://commons.wikimedia.org/wiki/File:Rusty_iron_gatepost_(4624549915).jpg",
+  "by": "Tim Green from Bradford (CC BY 2.0, Wikimedia Commons)",
+  "size": "1333x2484"
  },
  {
   "n": 8,
-  "page": "https://www.pexels.com/photo/decorated-steel-gate-outdoors-7540035/",
-  "by": "unknown",
-  "size": "1440x960"
+  "page": "https://commons.wikimedia.org/w/index.php?curid=101103301",
+  "by": "Elliott Brown from Birmingham, United Kingdom (CC BY 2.0, wikimedia)",
+  "size": "3648x2736"
  },
  {
-  "n": 9,
-  "page": "https://www.pexels.com/photo/broken-gate-in-an-alley-12171942/",
-  "by": "Vitaly Kushnir",
-  "size": "1440x960"
+  "rejected_before_looking": "search 'sagging driveway gate': nothing free to use came back"
  },
  {
-  "n": 10,
-  "page": "https://www.pexels.com/photo/close-up-of-a-hole-in-a-chain-fence-in-city-5692012/",
-  "by": "Keenan Constance",
-  "size": "1440x2160"
+  "rejected_before_looking": "search 'rusty wrought iron fence house': nothing free to use came back"
  },
  {
-  "n": 11,
-  "page": "https://www.pexels.com/photo/wooden-fence-post-17752535/",
-  "by": "Rosy Fields",
-  "size": "1440x2160"
+  "rejected_before_looking": "https://www.flickr.com/photos/39415781@N06/8136328453: couldn't be downloaded"
  },
  {
-  "rejected_before_looking": "https://www.pexels.com/photo/black-metal-painted-fence-33255/: couldn't be downloaded"
+  "rejected_before_looking": "https://www.flickr.com/photos/39415781@N06/8136322843: couldn't be downloaded"
+ },
+ {
+  "rejected_before_looking": "https://www.flickr.com/photos/39415781@N06/8136196885: couldn't be downloaded"
+ },
+ {
+  "rejected_before_looking": "https://www.flickr.com/photos/39415781@N06/8136200997: couldn't be downloaded"
+ },
+ {
+  "rejected_before_looking": "https://www.flickr.com/photos/39415781@N06/8136324701: couldn't be downloaded"
+ },
+ {
+  "rejected_before_looking": "https://www.flickr.com/photos/39415781@N06/5232827572: couldn't be downloaded"
  }
 ]

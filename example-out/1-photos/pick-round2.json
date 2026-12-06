@@ -1,8 +1,1 @@
-{"pick": null, "why": "None show a whole, ordinary home fence or gate with an obvious problem that fits the dog-escape headline.", "grades": [
-{"n": 6, "stranger": false, "whole": true, "problem": false, "relatable": false, "note": "tidy fence, no problem; moody mono Victorian"},
-{"n": 7, "stranger": false, "whole": false, "problem": false, "relatable": true, "note": "cropped picket gate, tiny rusty latch"},
-{"n": 8, "stranger": false, "whole": false, "problem": false, "relatable": false, "note": "ornate gate padlocked, cut off, no clear fault"},
-{"n": 9, "stranger": true, "whole": true, "problem": true, "relatable": false, "note": "bent chain-link gate but dark urban lot, not a home"},
-{"n": 10, "stranger": true, "whole": false, "problem": true, "relatable": false, "note": "close-up hole in chain link, no home visible"},
-{"n": 11, "stranger": false, "whole": false, "problem": false, "relatable": false, "note": "close-up post with barbed wire, not a home"}
-]}
+{"pick": null, "why": "The only photo is a brick building facade with a parking sign and a tiny fence piece, with no sagging gate visible, so it doesn't match the headline.", "grades": [{"n": 8, "stranger": false, "whole": false, "problem": false, "relatable": false, "note": "brick facade, no gate problem; old UK-style building"}]}

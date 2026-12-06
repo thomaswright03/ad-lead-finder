@@ -1,15 +1,91 @@
-18:43:05 INFO 3 lead(s) to compare
-18:43:05 INFO Lead 1: Phoenix Iron Fence and Gate
-18:44:08 WARNING Image download failed: HTTP Error 404: Not Found
-18:45:00 WARNING Image download failed: HTTP Error 404: Not Found
-18:45:09 INFO   photo: round 1: none of 5 passed: None pass: crops are close-ups or textures (1, 2, 3), a fine gate with no problem (4), or a ruined gate in a field (5).; round 2: none of 6 passed: None show a whole, ordinary home fence or gate with an obvious problem that fits the dog-escape headline.
-18:45:09 INFO   lead 1: no photo passed (round 1: none of 5 passed: None pass: crops are close-ups or textures (1, 2, 3), a fine gate with no problem (4), or a ruined gate in a field (5).; round 2: none of 6 passed: None show a whole, ordinary home fence or gate with an obvious problem that fits the dog-escape headline.)
-18:45:09 INFO Lead 2: Radiant Wall LLC
-18:45:59 WARNING Image download failed: HTTP Error 404: Not Found
-18:47:04 WARNING Image download failed: HTTP Error 404: Not Found
-18:47:13 INFO   photo: round 1: none of 6 passed: All six are old-world, derelict or close-up doors that no Phoenix homeowner would call their own, so none passes the that's-mine test.; round 2: none of 5 passed: None pass: the only door with an obvious problem (7) sits in an old-world stone building, and the others show no real door problem or are not a house door.
-18:47:13 INFO   lead 2: no photo passed (round 1: none of 6 passed: All six are old-world, derelict or close-up doors that no Phoenix homeowner would call their own, so none passes the that's-mine test.; round 2: none of 5 passed: None pass: the only door with an obvious problem (7) sits in an old-world stone building, and the others show no real door problem or are not a house door.)
-18:47:13 INFO Lead 3: Best Garage Door Deals
-18:48:05 WARNING Image download failed: HTTP Error 404: Not Found
-18:49:42 INFO   photo: round 1: none of 4 passed: None shows a garage door with a problem: all four are intact, closed doors, and crop 1 is a shed with the door cut off by the edge.; round 2: none of 3 passed: None shows a down, broken or bent garage door: 5 is a close-up of a spring with red text, 6 is an intact door on a townhouse, 7 is a pristine door with no problem.
-18:49:42 INFO   lead 3: no photo passed (round 1: none of 4 passed: None shows a garage door with a problem: all four are intact, closed doors, and crop 1 is a shed with the door cut off by the edge.; round 2: none of 3 passed: None shows a down, broken or bent garage door: 5 is a close-up of a spring with red text, 6 is an intact door on a townhouse, 7 is a pristine door with no problem.)
+19:02:42 INFO 3 lead(s) to compare
+19:02:42 INFO Lead 1: Phoenix Iron Fence and Gate
+19:03:24 INFO   photo search 'rusty metal gate': 5 free photo(s)
+19:03:25 INFO   photo search 'rusty front gate house': 5 free photo(s)
+19:03:26 INFO   photo search 'old iron gate yard': 5 free photo(s)
+19:03:28 INFO   photo search 'rusty side gate': 5 free photo(s)
+19:03:28 WARNING Image download failed: HTTP Error 403: Forbidden
+19:03:28 WARNING Image download failed: HTTP Error 403: Forbidden
+19:03:30 WARNING Image download failed: HTTP Error 403: Forbidden
+19:03:31 WARNING Image download failed: HTTP Error 403: Forbidden
+19:03:31 WARNING Image download failed: HTTP Error 403: Forbidden
+19:03:31 WARNING Image download failed: HTTP Error 403: Forbidden
+19:03:31 WARNING Image download failed: HTTP Error 403: Forbidden
+19:03:31 WARNING Image download failed: HTTP Error 403: Forbidden
+19:03:31 WARNING Image download failed: HTTP Error 403: Forbidden
+19:03:31 WARNING Image download failed: HTTP Error 403: Forbidden
+19:03:31 WARNING Image download failed: HTTP Error 403: Forbidden
+19:03:31 WARNING Image download failed: HTTP Error 403: Forbidden
+19:03:32 WARNING Image download failed: HTTP Error 403: Forbidden
+19:03:32 WARNING Image download failed: HTTP Error 403: Forbidden
+19:03:32 WARNING Image download failed: HTTP Error 403: Forbidden
+19:03:49 INFO   photo search 'sagging driveway gate': 0 free photo(s)
+19:03:49 INFO   photo search 'broken front gate house': 5 free photo(s)
+19:03:50 INFO   photo search 'leaning metal gate yard': 2 free photo(s)
+19:03:51 INFO   photo search 'rusty wrought iron fence house': 0 free photo(s)
+19:03:51 WARNING Image download failed: HTTP Error 403: Forbidden
+19:03:51 WARNING Image download failed: HTTP Error 403: Forbidden
+19:03:51 WARNING Image download failed: HTTP Error 403: Forbidden
+19:03:51 WARNING Image download failed: HTTP Error 403: Forbidden
+19:03:51 WARNING Image download failed: HTTP Error 403: Forbidden
+19:03:51 WARNING Image download failed: HTTP Error 403: Forbidden
+19:03:58 INFO   photo: round 1: none of 7 passed: None shows a whole sagging or broken gate on an ordinary home; all are close-ups, texture, monuments or grand buildings.; round 2: none of 1 passed: The only photo is a brick building facade with a parking sign and a tiny fence piece, with no sagging gate visible, so it doesn't match the headline.
+19:03:58 INFO   lead 1: no photo passed (round 1: none of 7 passed: None shows a whole sagging or broken gate on an ordinary home; all are close-ups, texture, monuments or grand buildings.; round 2: none of 1 passed: The only photo is a brick building facade with a parking sign and a tiny fence piece, with no sagging gate visible, so it doesn't match the headline.)
+19:03:58 INFO Lead 2: Radiant Wall LLC
+19:04:37 INFO   photo search 'faded front door': 5 free photo(s)
+19:04:39 INFO   photo search 'worn wooden gate': 3 free photo(s)
+19:04:40 INFO   photo search 'scuffed entry door': 0 free photo(s)
+19:04:41 INFO   photo search 'old side gate': 5 free photo(s)
+19:04:41 WARNING Image download failed: HTTP Error 403: Forbidden
+19:04:41 WARNING Image download failed: HTTP Error 403: Forbidden
+19:04:41 WARNING Image download failed: HTTP Error 403: Forbidden
+19:04:41 WARNING Image download failed: HTTP Error 403: Forbidden
+19:04:41 WARNING Image download failed: HTTP Error 403: Forbidden
+19:04:41 WARNING Image download failed: HTTP Error 403: Forbidden
+19:04:41 WARNING Image download failed: HTTP Error 403: Forbidden
+19:04:41 WARNING Image download failed: HTTP Error 403: Forbidden
+19:04:42 WARNING Image download failed: HTTP Error 403: Forbidden
+19:04:42 WARNING Image download failed: HTTP Error 403: Forbidden
+19:04:42 WARNING Image download failed: HTTP Error 403: Forbidden
+19:04:42 WARNING Image download failed: HTTP Error 403: Forbidden
+19:04:57 INFO   photo search 'faded front door': 5 free photo(s)
+19:04:57 INFO   photo search 'scratched front door house': 5 free photo(s)
+19:04:58 INFO   photo search 'sun damaged front door stucco house': 0 free photo(s)
+19:04:58 INFO   photo search 'worn entry door suburban home': 0 free photo(s)
+19:04:58 WARNING Image download failed: HTTP Error 403: Forbidden
+19:04:58 WARNING Image download failed: HTTP Error 403: Forbidden
+19:04:58 WARNING Image download failed: HTTP Error 403: Forbidden
+19:04:58 WARNING Image download failed: HTTP Error 403: Forbidden
+19:04:59 WARNING Image download failed: HTTP Error 403: Forbidden
+19:05:06 INFO   photo: round 1: none of 5 passed: All five are old-world, derelict or ruined doors/gates (crumbling plaster, rotted wood, shuttered brick, overgrown) or show no home door problem, so none passes the 'that's mine' test.; round 2: none of 2 passed: Neither photo shows a worn, scuffed or faded exterior door as a clear problem: 6 is a dim interior with a plain door and a curtain, and 7 is a metal tag.
+19:05:06 INFO   lead 2: no photo passed (round 1: none of 5 passed: All five are old-world, derelict or ruined doors/gates (crumbling plaster, rotted wood, shuttered brick, overgrown) or show no home door problem, so none passes the 'that's mine' test.; round 2: none of 2 passed: Neither photo shows a worn, scuffed or faded exterior door as a clear problem: 6 is a dim interior with a plain door and a curtain, and 7 is a metal tag.)
+19:05:06 INFO Lead 3: Best Garage Door Deals
+19:05:46 INFO   photo search 'worn garage door': 4 free photo(s)
+19:05:47 INFO   photo search 'old two car garage': 5 free photo(s)
+19:05:47 INFO   photo search 'dented garage door': 2 free photo(s)
+19:05:48 INFO   photo search 'faded garage door house': 1 free photo(s)
+19:05:48 WARNING Image download failed: HTTP Error 403: Forbidden
+19:05:48 WARNING Image download failed: HTTP Error 403: Forbidden
+19:05:48 WARNING Image download failed: HTTP Error 403: Forbidden
+19:05:48 WARNING Image download failed: HTTP Error 403: Forbidden
+19:05:48 WARNING Image download failed: HTTP Error 403: Forbidden
+19:05:48 WARNING Image download failed: HTTP Error 403: Forbidden
+19:05:48 WARNING Image download failed: HTTP Error 403: Forbidden
+19:05:48 WARNING Image download failed: HTTP Error 403: Forbidden
+19:05:49 WARNING Image download failed: HTTP Error 403: Forbidden
+19:05:49 WARNING Image download failed: HTTP Error 403: Forbidden
+19:05:49 WARNING Image download failed: HTTP Error 403: Forbidden
+19:05:49 WARNING Image download failed: HTTP Error 403: Forbidden
+19:06:00 INFO   photo search 'dented garage door': 2 free photo(s)
+19:06:00 INFO   photo search 'damaged garage door house': 5 free photo(s)
+19:06:01 INFO   photo search 'faded peeling garage door driveway': 0 free photo(s)
+19:06:03 INFO   photo search 'sagging garage door suburban home': 0 free photo(s)
+19:06:03 WARNING Image download failed: HTTP Error 403: Forbidden
+19:06:03 WARNING Image download failed: HTTP Error 403: Forbidden
+19:06:03 WARNING Image download failed: HTTP Error 403: Forbidden
+19:06:03 WARNING Image download failed: HTTP Error 403: Forbidden
+19:06:03 WARNING Image download failed: HTTP Error 403: Forbidden
+19:06:03 WARNING Image download failed: HTTP Error 403: Forbidden
+19:06:03 WARNING Image download failed: HTTP Error 403: Forbidden
+19:06:03 INFO   photo: round 1: none of 2 passed: Neither photo shows a visible problem: crop-1 is a clean modern door in shadow, crop-2 is a tight close-up of an intact wooden door.; round 2: no usable candidates (9 rejected before looking)
+19:06:03 INFO   lead 3: no photo passed (round 1: none of 2 passed: Neither photo shows a visible problem: crop-1 is a clean modern door in shadow, crop-2 is a tight close-up of an intact wooden door.; round 2: no usable candidates (9 rejected before looking))

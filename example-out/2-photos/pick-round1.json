@@ -1,9 +1,6 @@
-{"pick": null, "why": "All six are old-world, derelict or close-up doors that no Phoenix homeowner would call their own, so none passes the that's-mine test.",
-"grades": [
-{"n": 1, "stranger": true, "whole": true, "problem": true, "relatable": false, "note": "crumbling old European wall, brick showing"},
-{"n": 2, "stranger": false, "whole": true, "problem": false, "relatable": false, "note": "adobe village door, problem not obvious"},
-{"n": 3, "stranger": true, "whole": true, "problem": true, "relatable": false, "note": "peeling door, derelict old-world house"},
-{"n": 4, "stranger": false, "whole": true, "problem": false, "relatable": false, "note": "cobblestone old-world, door only mildly worn"},
-{"n": 5, "stranger": false, "whole": false, "problem": true, "relatable": false, "note": "extreme close-up of peeling paint, no door visible"},
-{"n": 6, "stranger": true, "whole": true, "problem": true, "relatable": false, "note": "derelict, dark, broken lower panel"}
-]}
+{"pick":null,"why":"All five are old-world, derelict or ruined doors/gates (crumbling plaster, rotted wood, shuttered brick, overgrown) or show no home door problem, so none passes the 'that's mine' test.","grades":[
+{"n":1,"stranger":false,"whole":false,"problem":false,"relatable":false,"note":"Capitol and brick tomb, no door problem"},
+{"n":2,"stranger":true,"whole":true,"problem":true,"relatable":false,"note":"Crumbling old-world door, ruin"},
+{"n":3,"stranger":false,"whole":false,"problem":false,"relatable":false,"note":"Cut-off rural wooden gates, not a home"},
+{"n":4,"stranger":false,"whole":false,"problem":false,"relatable":false,"note":"Ancient overgrown barn door, cropped"},
+{"n":5,"stranger":false,"whole":false,"problem":true,"relatable":false,"note":"Shutter on ruined brick wall"}]}

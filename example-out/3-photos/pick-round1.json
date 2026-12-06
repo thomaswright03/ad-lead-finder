@@ -1,5 +1,3 @@
-{"pick": null, "why": "None shows a garage door with a problem: all four are intact, closed doors, and crop 1 is a shed with the door cut off by the edge.", "grades": [
-{"n":1,"stranger":false,"whole":false,"problem":false,"relatable":false,"note":"new shed, door cut off, no damage"},
-{"n":2,"stranger":false,"whole":true,"problem":false,"relatable":false,"note":"clean modern door, half in shadow, no damage"},
-{"n":3,"stranger":false,"whole":false,"problem":false,"relatable":false,"note":"close-up of wood door, no damage"},
-{"n":4,"stranger":false,"whole":false,"problem":false,"relatable":false,"note":"tight blue door, intact, no damage"}]}
+{"pick": null, "why": "Neither photo shows a visible problem: crop-1 is a clean modern door in shadow, crop-2 is a tight close-up of an intact wooden door.", "grades": [
+{"n":1,"stranger":false,"whole":true,"problem":false,"relatable":false,"note":"clean modern door, no damage, odd European style"},
+{"n":2,"stranger":false,"whole":false,"problem":false,"relatable":false,"note":"tight close-up, door intact, no problem"}]}
