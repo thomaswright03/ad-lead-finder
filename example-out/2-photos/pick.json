@@ -1,0 +1,9 @@
+{"pick": 2, "why": "The whole door is in frame, with a smashed lower panel, a barred and boarded window and peeling green paint, so anyone can see it is falling apart, which fits 'seen things' and 'one slam from falling off'.", "grades": [
+{"n": 1, "stranger": false, "whole": true, "problem": false, "note": "intact old door, damage is mostly the wall"},
+{"n": 2, "stranger": true, "whole": true, "problem": true, "note": "broken falling-apart door, hole in the bottom"},
+{"n": 3, "stranger": true, "whole": true, "problem": false, "note": "peeling door, flaking is under a quarter of the photo"},
+{"n": 4, "stranger": false, "whole": false, "problem": true, "note": "close-up of peeling paint, not recognizable as a door"},
+{"n": 5, "stranger": false, "whole": false, "problem": false, "note": "cut-off rusty gate beside a wall"},
+{"n": 6, "stranger": false, "whole": true, "problem": false, "note": "decent-looking wood door, no clear problem"},
+{"n": 7, "stranger": false, "whole": false, "problem": true, "note": "peeling paint texture, no door visible"}
+]}

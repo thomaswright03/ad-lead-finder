@@ -1,0 +1,7 @@
+{"pick":null,"why":"No crop shows a garage door that is obviously a blank wall-like problem: 1 is a plain grimy shutter in a non-home facade, 4 is cut off at the right edge, 5 has only a small dent, 2/3/6 are fine doors with no clear problem.","grades":[
+{"n":1,"stranger":false,"whole":true,"problem":false,"note":"grimy shutter, unclear problem, not a home"},
+{"n":2,"stranger":false,"whole":true,"problem":false,"note":"clean door, no problem"},
+{"n":3,"stranger":false,"whole":true,"problem":false,"note":"ivy and stain minor"},
+{"n":4,"stranger":false,"whole":false,"problem":false,"note":"cut off at right, worn wood only"},
+{"n":5,"stranger":false,"whole":true,"problem":false,"note":"small dent only"},
+{"n":6,"stranger":false,"whole":true,"problem":false,"note":"fine doors, no problem"}]}

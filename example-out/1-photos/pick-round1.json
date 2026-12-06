@@ -1,0 +1,10 @@
+{"pick": 1, "why": "The whole iron garden gate is in frame with brick and yard around it, and rust and flaking cover most of the door, so 'rust sculpture' is exactly what you see.", "grades": [
+{"n": 1, "stranger": true, "whole": true, "problem": true, "note": "whole rusted gate door, rust dominates"},
+{"n": 2, "stranger": false, "whole": false, "problem": false, "note": "scroll gate cut off, stained pillar, unclear"},
+{"n": 3, "stranger": false, "whole": false, "problem": true, "note": "bent green sheet, not clearly a gate"},
+{"n": 4, "stranger": false, "whole": false, "problem": true, "note": "peeling wood doors, tight, not a metal gate"},
+{"n": 5, "stranger": true, "whole": false, "problem": true, "note": "rusty doors cut at sides, looks abandoned"},
+{"n": 6, "stranger": true, "whole": true, "problem": false, "note": "rusty home gate, rust only a small share"},
+{"n": 7, "stranger": false, "whole": false, "problem": false, "note": "too dark, padlock focus"},
+{"n": 8, "stranger": true, "whole": false, "problem": false, "note": "bent chain-link, urban lot, not rust"}
+]}
