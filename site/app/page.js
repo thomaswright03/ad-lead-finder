@@ -16,7 +16,7 @@ export default function Home() {
             <Link href="/order?package=quality" className="btn">Fix my ad for $19</Link>
             <Link href="#pricing" className="btn ghost">See pricing</Link>
           </div>
-          <p className="note muted">Ready to post in {TURNAROUND}. Caption and hashtags included.</p>
+          <p className="note muted">Ready to post in {TURNAROUND}. Static or animated. Caption and hashtags included.</p>
         </div>
         <div className="phone-frame">
           <img src="/samples/pc-shop-flyer.jpg" alt="Sample flyer: 'Your PC fan has a dust beard' with $100 off a custom gaming PC" />
@@ -103,7 +103,7 @@ export default function Home() {
                 <div className="off">{SALE_LABEL}</div>
                 <p>{p.blurb}</p>
                 <ul>{p.includes.map((i) => <li key={i}>{i}</li>)}</ul>
-                <Link href={`/order?package=${p.id}`} className={'btn' + (p.popular ? '' : ' ghost')}>Choose {p.name.toLowerCase()}</Link>
+                <Link href={`/order?package=${p.id}`} className={'btn' + (p.popular ? '' : ' ghost')}>Order {p.sale === 49 ? 'the 3-pack' : 'this'}</Link>
               </div>
             ))}
           </div>

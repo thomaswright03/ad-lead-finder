@@ -21,6 +21,13 @@ export const PACKAGES = [
     includes: ['1 custom flyer, 9:16', 'Hook written for your customer', 'Real photo of the problem, never AI art', 'Caption with hashtags'],
   },
   {
+    id: 'animated',
+    name: 'Animated flyer',
+    sale: 29,
+    blurb: 'Your quality flyer with motion, like the hook typing out or the price stamping in, so it stops the scroll in Reels and Stories.',
+    includes: ['1 custom flyer, 9:16', 'Short looping animation (video file)', 'Still version included', 'Caption with hashtags'],
+  },
+  {
     id: 'three',
     name: '3 quality flyers',
     sale: 49,
