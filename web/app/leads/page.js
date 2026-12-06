@@ -1,0 +1,59 @@
+import Link from 'next/link';
+import Nav from '@/components/Nav';
+import { requireAuth } from '@/lib/auth';
+import { fmtDate, fmtTime, safe, sql } from '@/lib/db';
+import { STATUSES } from '@/lib/outcomes';
+
+export const dynamic = 'force-dynamic';
+
+export default async function Leads({ searchParams }) {
+  await requireAuth();
+  const sp = await searchParams;
+  const status = STATUSES[sp.status] ? sp.status : '';
+  const q = String(sp.q || '').trim().slice(0, 100);
+  const like = `%${q.replace(/[%_\\]/g, '\\$&')}%`;
+  const leads = await safe(sql`
+    select * from leads
+    where ${status ? sql`status = ${status}` : sql`true`}
+      and ${q ? sql`(business ilike ${like} or phone ilike ${like} or city ilike ${like} or trade ilike ${like})` : sql`true`}
+    order by found_at desc, id desc limit 500`, []);
+
+  return (
+    <>
+      <Nav current="leads" />
+      <main>
+        <h1>All leads</h1>
+        <form className="row filter">
+          <input name="q" placeholder="Search business, phone, city" defaultValue={q} />
+          <select name="status" defaultValue={status}>
+            <option value="">Any status</option>
+            {Object.entries(STATUSES).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+          </select>
+          <button className="btn">Filter</button>
+        </form>
+        <p className="muted">{leads.length} lead{leads.length === 1 ? '' : 's'}</p>
+        <div className="scroll">
+          <table>
+            <thead>
+              <tr><th>Business</th><th>Phone</th><th>Trade, city</th><th>Status</th><th>Tries</th><th>Last contact</th><th>Follow up</th><th>Found</th></tr>
+            </thead>
+            <tbody>
+              {leads.map((l) => (
+                <tr key={l.id}>
+                  <td><Link href={`/leads/${l.id}`}>{l.business}</Link></td>
+                  <td>{l.phone || <span className="muted">message only</span>}</td>
+                  <td className="muted">{[l.trade, l.city].filter(Boolean).join(', ')}</td>
+                  <td><span className={`pill s-${l.status}`}>{STATUSES[l.status] || l.status}</span></td>
+                  <td>{l.attempts}</td>
+                  <td className="muted">{fmtTime(l.last_contacted_at)}</td>
+                  <td className="muted">{fmtDate(l.next_follow_up)}</td>
+                  <td className="muted">{fmtTime(l.found_at)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </main>
+    </>
+  );
+}

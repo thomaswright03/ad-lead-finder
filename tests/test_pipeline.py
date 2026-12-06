@@ -36,7 +36,7 @@ def test_extracts_all_ads():
     pool = a["1008"]
     assert pool.page_name == "Valley Pool Guys"
     assert "{{" not in pool.body_text
-    assert pool.days_running == 90
+    assert pool.days_running >= 90  # fixture dates are fixed, so this grows over time
     assert pool.platforms == ["facebook", "instagram"]
     assert not pool.has_external_link  # links back to Facebook = boosted post
     assert a["1005"].has_external_link
@@ -424,3 +424,61 @@ def test_local_area_codes_rank_first_but_nothing_is_dropped():
     assert [l.phone for l in ranked([far, near, near2])] == ["602-555-0100", "480-508-0758", "916-209-0016"]
     row = lead_row(far, for_sheet=False)
     assert row[HEADERS.index("Local number")] == "no" and len(row) == len(HEADERS)
+
+
+def test_pgstore_remembers_pages_and_never_overwrites_a_lead():
+    """Needs a throwaway Postgres: TEST_DATABASE_URL=postgresql://... pytest"""
+    import os
+    from datetime import datetime, timedelta, timezone
+
+    import pytest
+
+    url = os.environ.get("TEST_DATABASE_URL")
+    if not url:
+        pytest.skip("TEST_DATABASE_URL not set")
+    from leadfinder.__main__ import plain_lead
+    from leadfinder.parse import Ad
+    from leadfinder.pgstore import PgStore
+
+    store = PgStore(url)
+    store.db.execute("delete from leads where page_id = 'pgtest'")
+    store.db.execute("delete from checked_pages where page_id = 'pgtest'")
+    ad = Ad(ad_archive_id="1", page_id="pgtest", page_name="Test Fence Co", is_active=True,
+            start_date=datetime.now(timezone.utc) - timedelta(days=30), body_text="CALL NOW", title="",
+            link_url="", cta_type="", cta_text="", page_like_count=10, page_profile_uri="",
+            page_categories=[], image_urls=[], platforms=[], display_format="IMAGE", collation_count=1,
+            search_query="fence Phoenix", has_video=False)
+    store.record("pgtest", "Test Fence Co", 0, listed=True)
+    assert "pgtest" in store.seen_page_ids()
+    store.save_lead(plain_lead(ad, 1, "602-555-0100", "text"), "call")
+    store.db.execute("update leads set status = 'sold' where page_id = 'pgtest'")
+    store.save_lead(plain_lead(ad, 1, "602-555-0199", "text"), "call")  # a later run must not reset it
+    assert store.db.execute("select status, phone from leads where page_id = 'pgtest'").fetchone() == ("sold", "602-555-0100")
+    store.db.execute("delete from leads where page_id = 'pgtest'")
+    store.db.execute("delete from checked_pages where page_id = 'pgtest'")
+
+
+def test_remake_runs_claude_code_and_reads_the_flyer(tmp_path, monkeypatch):
+    """A stand-in `claude` command checks the flags and writes flyer.html like the real one."""
+    import stat
+
+    from leadfinder import remake
+
+    fake = tmp_path / "claude"
+    fake.write_text(
+        "#!/bin/sh\n"
+        'case "$*" in *"--allowedTools Read Write WebSearch WebFetch"*) ;; *) exit 3;; esac\n'
+        'case "$2" in *"Button on the ad: Call now"*"./ad.png"*|*"./ad.png"*"Button on the ad: Call now"*) ;; *) exit 4;; esac\n'
+        "[ -f ad.png ] || exit 5\n"
+        "echo '<html>flyer</html>' > flyer.html\n"
+        "printf 'PROBLEMS: A1, C1\\n\\n1. The problem...\\n'\n"
+    )
+    fake.chmod(fake.stat().st_mode | stat.S_IEXEC)
+    monkeypatch.setattr(remake, "download_image", lambda url: (b"\x89PNG\r\n\x1a\n", "image/png"))
+    d = {"business": "Test Fence Co", "button": "Call now", "post_text": "CALL NOW", "ad_image_url": "https://x/y.png"}
+    flyer = remake.remake(d, command=str(fake))
+    assert flyer.html.strip() == "<html>flyer</html>" and flyer.tags == "A1, C1"
+    assert flyer.notes.startswith("PROBLEMS:")
+    monkeypatch.setattr(remake, "download_image", lambda url: None)
+    assert remake.remake(d, command=str(fake)) is None
+    assert remake.remake(d | {"ad_image_url": "u"}, command="/bin/false") is None

@@ -32,6 +32,8 @@ from .enrich import (DEFAULT_TEMPLATES, city_of, fill_message, find_phone, is_lo
                      places_phone, trade_of)
 from .scorer import ScoredLead
 from .scraper import fetch_page_ads, fetch_page_contact, scrape_all
+from . import remake as remaker
+from .pgstore import PgStore, database_url, load_dotenv
 from .store import Store
 
 log = logging.getLogger("leadfinder")
@@ -101,6 +103,12 @@ class Run:
         if self.args.dry_run:
             return
         hand = ranked(self.to_message)
+        if hasattr(self.store, "save_lead"):  # Neon database: what the calling app reads
+            for lead in new_leads:
+                self.store.save_lead(lead, "call")
+            for lead in hand:
+                self.store.save_lead(lead, "message")
+            log.info("Saved %d leads to call and %d to message to the database", len(new_leads), len(hand))
         if hand:
             log.info("Message by hand: %s", write_hand_csv(hand))
         sheet = self.cfg.get("google_sheet", {})
@@ -115,6 +123,30 @@ class Run:
             write_sheet(new_leads, sheet["sheet_id"],
                         sheet.get("credentials_file", "google-service-account.json"),
                         sheet.get("tab", "Leads"))
+
+    def remake_ads(self) -> None:
+        """Step 2: remake each new lead's ad into a flyer with Claude Code (see remake.py)."""
+        rc = self.cfg.get("remake", {})
+        leads = (ranked(self.leads) + ranked(self.to_message))[: rc.get("max_per_run", 10)]
+        if self.args.dry_run or self.args.no_remake or not rc.get("enabled", True) or not leads:
+            return
+        command = rc.get("command", "claude")
+        if not remaker.available(command):
+            log.info("Flyer remakes skipped: the `%s` command isn't installed (see README, step 2)", command)
+            return
+        log.info("Remaking %d ad(s) into flyers with Claude Code...", len(leads))
+        made = 0
+        for lead in leads:
+            log.info("  remaking %s", lead.ad.page_name)
+            flyer = remaker.remake(remaker.lead_details(lead), command=command, model=rc.get("model"),
+                                   timeout=rc.get("timeout_seconds", 600))
+            if hasattr(self.store, "save_flyer"):
+                self.store.save_flyer(lead.ad.page_id, flyer)
+            if flyer:
+                made += 1
+                log.info("    flyer: %s (problems: %s)",
+                         remaker.save_files(lead.ad.page_id, lead.ad.page_name, flyer), flyer.tags or "n/a")
+        log.info("Flyers made: %d of %d", made, len(leads))
 
     def _remember(self, ad: Ad, listed: bool, score: int = 0) -> None:
         if not self.args.dry_run:
@@ -196,6 +228,8 @@ class Run:
             lead = plain_lead(ad, n_ads, phone, source)
             lead.local_number = is_local(phone, self.filter_cfg.local_area_codes)
             lead.email = email
+            lead.trade = trade_of(ad.page_categories)
+            lead.city = city_of(ad.search_query, self.cities)
             log.info("    PASS  %s: %d ad(s), longest up %d days, phone %s (%s%s), lazy %d | %s",
                      ad.page_name, n_ads, longest, phone or "none", source or "-",
                      ", local" if lead.local_number else ", not local", lead.lazy_score, ad.ad_library_url)
@@ -244,6 +278,7 @@ def main() -> None:
     ap.add_argument("--dry-run", action="store_true", help="Search and check companies, but save nothing and skip AI")
     ap.add_argument("--limit", type=int, default=None, help="Check at most this many companies in total")
     ap.add_argument("--no-headless", action="store_true", help="Show the browser window")
+    ap.add_argument("--no-remake", action="store_true", help="Skip step 2 (remaking each lead's ad into a flyer)")
     ap.add_argument("--no-sheet", action="store_true", help="Write CSV only")
     ap.add_argument("-v", "--verbose", action="store_true")
     args = ap.parse_args()
@@ -255,7 +290,12 @@ def main() -> None:
     )
     cfg = yaml.safe_load(Path(args.config).read_text())
     queries = build_queries(cfg)
-    store = Store(cfg.get("db_path", "data/leads.db"))
+    load_dotenv()
+    if database_url():  # Neon: shared with the calling app, and the "never repeat" memory lives there
+        store = PgStore()
+        log.info("Saving to the Postgres database (DATABASE_URL)")
+    else:
+        store = Store(cfg.get("db_path", "data/leads.db"))
 
     scorer = None
     if cfg.get("ai", {}).get("enabled", False) and not args.dry_run:
@@ -288,6 +328,7 @@ def main() -> None:
         )
     )
     run.write_leads()
+    run.remake_ads()
     Path("output").mkdir(exist_ok=True)
     Path("output/raw-ads.json").write_text(json.dumps([a.to_dict() for a in ads], indent=1, default=str))
 

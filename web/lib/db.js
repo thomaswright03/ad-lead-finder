@@ -1,0 +1,39 @@
+import postgres from 'postgres';
+
+// One small pool, reused across requests. prepare:false works with Neon's pooled address.
+const g = globalThis;
+export const sql =
+  g.__sql ?? (g.__sql = postgres(process.env.DATABASE_URL || 'postgresql://localhost/missing', {
+    prepare: false, max: 3, idle_timeout: 20, onnotice: () => {},
+  }));
+
+export const TZ = process.env.APP_TIMEZONE || 'America/Phoenix';
+
+/** Today's date (YYYY-MM-DD) in the caller's time zone, plus an offset in days. */
+export function today(plusDays = 0) {
+  const now = new Date(Date.now() + plusDays * 86400000);
+  return new Intl.DateTimeFormat('en-CA', { timeZone: TZ }).format(now);
+}
+
+export function fmtDate(d) {
+  if (!d) return '';
+  if (typeof d === 'string') return d.slice(0, 10);
+  return d.toISOString().slice(0, 10);
+}
+
+export function fmtTime(d) {
+  if (!d) return '';
+  return new Date(d).toLocaleString('en-US', {
+    timeZone: TZ, month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit',
+  });
+}
+
+/** Runs a query; if the tables don't exist yet (lead finder never ran), returns the fallback. */
+export async function safe(query, fallback) {
+  try {
+    return await query;
+  } catch (e) {
+    if (e.code === '42P01') return fallback;
+    throw e;
+  }
+}
