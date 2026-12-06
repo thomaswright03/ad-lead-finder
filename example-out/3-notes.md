@@ -1,57 +1,64 @@
 NEEDS A HAND-PICKED PHOTO
 
-round 1: none of 6 passed: No crop shows a garage door that is obviously a blank wall-like problem: 1 is a plain grimy shutter in a non-home facade, 4 is cut off at the right edge, 5 has only a small dent, 2/3/6 are fine doors with no clear problem.; round 2: none of 6 passed: None shows a worn-out garage door at a home: they are house entry doors, a utility hatch, or abandoned industrial buildings, so none fits the 'not a garage door, that's a wall' joke.
+round 1: none of 6 passed: None shows a visibly worn, damaged or dated garage door as a big, obvious problem; most are clean doors on tidy homes and crop-1 is a shadowed modern door.; round 2: none of 6 passed: None shows a worn garage door on an ordinary Phoenix home; they are shopfront shutters, old-world doors or a utility box, so none passes the 'that's mine' test or fits the garage door headline.
 
-PROBLEMS: A5, B2, C1, D1, D2, E1, E3, F3, G1
+PROBLEMS: A4, B2, C1, D1, E3, F3
 
-1. **Problem sentence and photos**
-   - The customer's problem is: "My garage door is old, beat up and barely works, and I don't even know what a new one costs."
-   - The one picture that shows that moment is a whole worn-out garage door on a real house.
-   - Candidates, best first, saved in `photos.json`. I did not check the real condition of any of them. Several are unconfirmed on whether the door is worn or on a house, so check the grading step's pick.
-     1. Used by default: https://www.pexels.com/photo/garage-door-in-the-wall-11739173/ (old door, weathered wall)
-     2. https://www.pexels.com/photo/garage-door-in-building-7996765/ (house with two garage doors; the page doesn't say they're worn)
-     3. https://www.pexels.com/photo/garage-with-climbing-ivy-on-brick-wall-in-autumn-34711989/
-     4. https://www.pexels.com/photo/rustic-brick-garage-with-wooden-doors-and-wreath-38264449/
-     5. https://www.pexels.com/photo/white-wooden-closed-door-942323/
-     6. https://www.pexels.com/photo/garages-and-building-on-city-street-5487403/
-     7. https://www.pexels.com/photo/photo-of-a-house-s-garage-9459177/
-   - The flyer uses `photo.jpg`. Search terms: "old damaged garage door house", "dented broken garage door home driveway", "garage door".
-   - The screenshot shows a new, clean door. It is not a real before/after, so the flyer has no before/after.
+I wrote `flyer.html` and `photos.json` but haven't opened the flyer or seen any of the photos. The photo search returned only page titles, so I couldn't check what the photos show. None of the candidates is confirmed to show a worn garage door. The grading step needs to check them against the photo rules, and may need new candidates if none pass. Each `by` field is "unknown" because the search didn't return photographer names.
 
-2. **Tags it fixes**
-   - A5: the original is cluttered and text-heavy. The flyer has one hook, one deal and one footer.
-   - B2: the original image is landscape. The flyer is 9:16 at 1080x1920.
-   - C1: the original has no price or offer. The flyer has $300 OFF with a date.
-   - D1: the original opens with "Replacing a worn-out 2-car garage door?". The flyer opens with a punch line about the photo.
-   - D2: "Installed by our own licensed crew" is an empty claim and is cut.
-   - E1: the original claims a quote but shows no proof. The flyer says "exact installed price in chat".
-   - E3: the original has a photo of one clean door and no before/after. This is a visual trade. The flyer uses a problem photo instead.
-   - F3: the original image has no business name or area. The flyer footer has both.
-   - G1: the caption says "Message us" and the button says "Send message". The flyer CTA is "Tap Send message" to match.
-   - F1/F2 (tell the owner): I couldn't check the profile picture from the screenshot. "Best Garage Door Deals" is a generic page name. The caption says Sacramento but the ad details say Phoenix, so the location needs fixing.
+## 1. Problem and photos
 
-3. **Hooks considered**
-   1. "That's not a garage door. That's a wall." **(used)**
-   2. "Your garage door picked a side. Down."
-   3. "It opens. When it feels like it."
-   4. "The car is in there. Somewhere."
-   5. "Your garage door has filed for retirement. You're still paying rent."
+**The customer's problem is:** "My garage door is old, beat up and slow, and I have no idea what a new one costs."
 
-4. **Caption**
+**The one picture that shows that moment is:** a whole 2-car garage door on an ordinary house that looks tired and worn.
 
-   That's not a garage door. That's a wall.
+The ad's own photo shows a clean new door, which is the finished result, so I didn't use it. It has no real before/after, so the flyer has none. The background is `photo.jpg`, to be filled from the candidates below (best first, none confirmed):
+1. https://www.pexels.com/photo/garage-door-in-building-7996765/ (older home, weathered garage doors)
+2. https://www.pexels.com/photo/garage-2898/
+3. https://www.pexels.com/photo/photo-of-a-home-exterior-7578862/
+4. https://www.pexels.com/photo/photo-of-a-house-facade-4030037/
+5. https://www.pexels.com/photo/facade-of-a-house-10486074/
+6. https://www.pexels.com/photo/photo-of-house-3555615/
+7. https://www.pexels.com/photo/white-and-brown-wooden-house-near-bare-trees-under-white-sky-3935333/
 
-   If your 2-car door sticks, sags or won't open, it's time. Message us your door size and ZIP and get your exact installed price in chat. $300 off a new 2-car door when you book by Sat, Dec 19.
+Search terms used: worn/old/dented garage door house driveway; faded damaged two car garage door suburban home.
 
-   Tap Send message to start.
+## 2. Tags fixed
+- **A4:** The ad is a raw phone photo of a finished door with no headline, offer or brand. The flyer has a hook, a deal and the business name.
+- **B2:** The ad is a wide 921×507 image in a vertical feed. The flyer is 1080×1920 (9:16).
+- **C1:** The ad names no price or discount, only "your exact installed price" in chat. The flyer has $300 OFF with a date.
+- **D1:** The caption opens with "Replacing a worn-out 2-car garage door?" and never reaches a hook. The flyer opens with a hook.
+- **E3:** Garage doors are a visual trade and the ad shows no before/after. The flyer is built on a problem photo.
+- **F3:** The image has no business name or area on it. The flyer footer has both.
+- **To tell the owner (page fixes, not flyer fixes):**
+  - **F2:** Check that the page name and profile picture (F1) match the brand.
+  - **Caption:** It says "Sacramento area since 2010", but the ad details say Phoenix. Pick one.
+  - **Caption:** The owner/age/licensing lines ("family-owned", "since 2010", "licensed, bonded & insured") are things leads don't care about. Cut them.
 
-   The link below goes to our website. The link with the promo code is in our bio.
+## 3. Hook ideas
+1. Your garage door picked a side. Down.
+2. It opens. When it feels like it.
+3. **That door has seen better decades. (used)**
+4. Your garage door is retired. It just won't leave.
+5. The car is in there. Somewhere.
 
-   #PhoenixAZ #Phoenix #Mesa #Scottsdale #Tempe #GarageDoor #GarageDoorRepair #GarageDoorInstall #NewGarageDoor #HomeImprovement #HomeRepair #DecemberDeals
+I chose #3 because it's clear in two seconds and the photo shows the age. "Decades" is in the accent color.
 
-5. **Made up, confirm with the owner**
-   - The $300 OFF amount, and that it applies to a new 2-car door installed.
-   - The deadline of Sat, Dec 19, 2026.
-   - That Phoenix is the right city, since the caption says Sacramento.
-   - That they can quote an exact installed price in chat.
-   - That the Spanish-language service is real. It's mentioned in the original caption, and I left it off the flyer.
+## 4. Caption
+
+That door has seen better decades.
+
+Worn-out garage door making noise or sticking? Message us your door size and ZIP and get your exact installed price in chat. No home visit needed.
+Right now it's $300 off a new 2-car garage door, installed. Book by Sat, Dec 19.
+Tap Send message to get your price. ¿Prefieres español? Escríbenos.
+
+The link below goes to our website. The link with the promo code is in our bio.
+
+#PhoenixAZ #PhoenixHomes #Mesa #Scottsdale #GarageDoor #GarageDoorReplacement #GarageDoorInstall #NewGarageDoor #HomeUpgrade #ArizonaHomes #DecemberDeals
+
+## 5. Made up, to confirm with the owner
+- The **$300 off** a new 2-car door, installed, including whether it applies to every door or only some.
+- The **deadline of Sat, Dec 19**.
+- **Phoenix** as the service area, since the caption says Sacramento.
+- The "no home visit needed" quote claim in the new caption. It comes from the original caption, but confirm it still holds.
+- The Spanish line is kept from the original ad, so confirm they still answer in Spanish.

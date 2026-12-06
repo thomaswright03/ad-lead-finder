@@ -1,9 +1,7 @@
-{"pick": 2, "why": "The whole door is in frame, with a smashed lower panel, a barred and boarded window and peeling green paint, so anyone can see it is falling apart, which fits 'seen things' and 'one slam from falling off'.", "grades": [
-{"n": 1, "stranger": false, "whole": true, "problem": false, "note": "intact old door, damage is mostly the wall"},
-{"n": 2, "stranger": true, "whole": true, "problem": true, "note": "broken falling-apart door, hole in the bottom"},
-{"n": 3, "stranger": true, "whole": true, "problem": false, "note": "peeling door, flaking is under a quarter of the photo"},
-{"n": 4, "stranger": false, "whole": false, "problem": true, "note": "close-up of peeling paint, not recognizable as a door"},
-{"n": 5, "stranger": false, "whole": false, "problem": false, "note": "cut-off rusty gate beside a wall"},
-{"n": 6, "stranger": false, "whole": true, "problem": false, "note": "decent-looking wood door, no clear problem"},
-{"n": 7, "stranger": false, "whole": false, "problem": true, "note": "peeling paint texture, no door visible"}
+{"pick": null, "why": "None shows a warped, rusty, rattling home gate: 7 is a dark urban commercial fence, 8 is a nice intact gate, 9 is a tight close-up of a fine fence, 10 is an old-world barred door, 11 is just a texture.", "grades": [
+{"n": 7, "stranger": false, "whole": false, "problem": true, "relatable": false, "note": "bent chain-link, urban lot, dark, not a home"},
+{"n": 8, "stranger": false, "whole": true, "problem": false, "relatable": false, "note": "gate is fine; rural European house"},
+{"n": 9, "stranger": false, "whole": false, "problem": false, "relatable": true, "note": "tight close-up, only a small rusty latch"},
+{"n": 10, "stranger": false, "whole": true, "problem": false, "relatable": false, "note": "old-world rusty door, not a gate, derelict feel"},
+{"n": 11, "stranger": false, "whole": false, "problem": false, "relatable": false, "note": "paint texture, subject unidentifiable"}
 ]}

@@ -1,58 +1,67 @@
-PROBLEMS: A4, C1, D1, D2, E3, F3, G1
+NEEDS A HAND-PICKED PHOTO
 
-**1. Problem sentence and photos**
-- The customer's problem is: "My front door is old, warped and peeling, and I'm embarrassed every time someone knocks."
-- The one picture that shows that moment is: an old, worn wooden door in a cracked, peeling stucco wall.
-- `photos.json` lists 7 Pexels candidates, best first. `flyer.html` uses `photo.jpg`, which a later step downloads and picks from this list. I haven't seen the candidates as images. I only read their page descriptions, and I couldn't confirm the photographer for the last three.
-  1. **Likely pick:** https://www.pexels.com/photo/weathered-wooden-door-on-old-stucco-wall-35562444/ (Abdus Samad Mahkri). The stucco matches Phoenix homes.
-  2. https://www.pexels.com/photo/dilapidated-door-on-a-brick-house-14333402/
-  3. https://www.pexels.com/photo/damaged-house-door-and-windows-15812690/
-  4. https://www.pexels.com/photo/a-broken-wooden-door-3714194/
-  5. https://www.pexels.com/photo/close-up-of-an-old-fence-and-gate-in-front-of-a-house-22707296/
-  6. https://www.pexels.com/photo/rustic-wooden-door-on-weathered-wall-31193534/
-  7. https://www.pexels.com/photo/close-up-of-old-paint-peeling-off-wooden-door-5038627/
-- Several candidates look like abandoned buildings, which the photo rules warn against. The grader should reject those.
-- The screenshot shows only a finished glass gate, not a before/after pair. I used a problem photo instead and no before/after.
-- Search terms: "old rusty weathered side gate", "old wooden gate peeling paint", "old worn front door damaged", "rusty metal gate stucco wall", "broken wooden backyard gate", "scratched worn front door".
+round 1: none of 6 passed: None show a whole, relatable gate with an obvious problem: 1 is a tight close-up, 2 a mossy fence detail, 3 a rusty utility box, 4 a peeling-paint texture, 5 open derelict gates in a field, 6 an overgrown old barn door.; round 2: none of 5 passed: None shows a warped, rusty, rattling home gate: 7 is a dark urban commercial fence, 8 is a nice intact gate, 9 is a tight close-up of a fine fence, 10 is an old-world barred door, 11 is just a texture.
 
-**2. Tags fixed**
-- A4: the original is an unedited snapshot with no headline, offer or brand. The flyer has all three.
-- C1: the original has no price or discount, only "free estimate". The flyer has $250 OFF with a date.
-- D1: the original caption opens with a list of door types. The flyer opens with a hook about the customer's door.
-- D2: the original caption relies on "custom work most window companies won't touch" and "licensed and local". The flyer drops those and names one concrete problem.
-- E3: a custom door is a visual trade and the ad has no before/after. The flyer shows the problem door instead.
-- F3: the original image has no business name or area. The flyer footer has "Radiant Wall, Phoenix, AZ".
-- G1: the button says "Get quote" and the image has no matching call to action. The flyer says "Tap Get quote".
-- F1/F2 for the owner: I couldn't check the profile picture or page name from the screenshot. Confirm the page has a profile picture and that "Radiant Wall LLC" matches the brand on the creative.
-- Also tell the owner the ad has run 62 days. It needs a fresh creative.
+PROBLEMS: A4, C1, D1, E3, F3
 
-**3. Hook ideas**
-1. **This door has seen things. (used)**
-2. Your front door is a cry for help.
-3. Not a door. A "please come in."
-4. Burglars rate this door five stars.
-5. Your door has been "almost done" since 2009.
+I've saved `flyer.html` and `photos.json`. I haven't rendered the flyer, so I haven't seen it at phone size. I also haven't opened any of the candidate photos, so none has been checked against the photo rules. The photographer names in `photos.json` are placeholders ("Pexels contributor"), and the gradient in `flyer.html` is untested against the winning photo. Check both once `photo.jpg` is saved.
 
-I used #1 because it's funny and the photo explains it in two seconds.
+## 1. Problem and photos
 
-**4. Caption**
+**The customer's problem is:** "My side gate is warped and rusty, and I prop it shut with a brick."
 
-This door has seen things. Yours doesn't have to.
+**The one picture that shows that moment is:** a worn, sagging side gate on an ordinary house.
 
-Warped, peeling front door or side gate? We build custom steel and glass doors in our Glendale shop and install them ourselves. Take $250 off any custom door or gate if you book by Sat, Dec 19.
+The screenshot is one clean photo of their finished gate, with no before/after, so it can't be the background. The flyer uses a problem photo as `photo.jpg` instead. I picked these Pexels candidates from search results, best first. The first is the one used:
 
-Tap Get quote to start.
+1. **Used:** [Old fence and gate in front of a house](https://www.pexels.com/photo/close-up-of-an-old-fence-and-gate-in-front-of-a-house-22707296/)
+2. [Brown wooden fence with holes](https://www.pexels.com/photo/brown-wooden-fence-with-holes-116916/)
+3. [Rusty metal door on a white wall](https://www.pexels.com/photo/rusty-metal-door-on-white-concrete-wall-5706365/)
+4. [Broken wooden door](https://www.pexels.com/photo/a-broken-wooden-door-3714194/)
+5. [Brown and white wooden gate](https://www.pexels.com/photo/fence-2912/)
+6. [Gray wooden gate between grass](https://www.pexels.com/photo/gray-wooden-gate-between-grass-259888/)
+7. [Decaying wooden gate in a stone wall](https://www.pexels.com/photo/decaying-wooden-gate-in-a-stone-wall-17835377/)
+
+Search terms: "old wooden side gate backyard house worn faded" and "rusty metal gate stucco house yard".
+
+## 2. Tags fixed
+
+- **A4:** The ad is a raw phone photo of a gate with no headline, offer or brand. The flyer adds all three.
+- **C1:** The ad has no price or deadline. The flyer has $200 off with a date.
+- **D1:** The caption opens with a product list and the image has no hook. The flyer opens with the brick joke.
+- **E3:** Gates and doors are a visual trade, but the ad has no before/after. The flyer shows the problem as the photo and sells the fix in the copy.
+- **F3:** The creative never names the business or the area. The footer now has "Radiant Wall, Phoenix, AZ".
+- **Not flyer fixes:**
+  - The caption is a dense feature list ("licensed and local", "3-week lead times"). Tell the owner to cut it.
+  - The ad has run 62 days, so it's probably stale. Tell the owner to refresh it.
+
+## 3. Hook ideas
+
+1. Not a gate. A rumor.
+2. Your gate has a latch. The raccoons have opinions.
+3. **Your gate is held shut by a brick. (used)**
+4. Rust never sleeps. Neither does your gate, banging at 2 a.m.
+5. Your side gate has one job. It's not doing it.
+
+I chose #3 because it's funny, specific, and clear in two seconds. "Brick" is the accent word.
+
+## 4. Caption
+
+Your gate is held shut by a brick. Let's fix that.
+
+A warped, rusty side gate that won't latch is a daily annoyance. We build custom steel-and-glass gates and entry doors in our Glendale shop, then install them with our own crews.
+Take $200 off any custom gate or entry door. Book by Sat, Dec 19.
+Tap Get quote and we'll set up your free in-home estimate.
 
 The link below goes to our website. The link with the promo code is in our bio.
 
-#PhoenixAZ #Glendale #ArizonaHomes #CustomDoors #SteelDoors #FrontDoorUpgrade #GlassDoors #CurbAppeal #HomeUpgrade #DoorReplacement
+#PhoenixAZ #GlendaleAZ #ValleyOfTheSun #CustomGates #SteelGate #EntryDoors #CustomDoors #HomeUpgrade #CurbAppeal #DoorInstallation #HolidayDeals #DecemberSpecial
 
-**5. Made up, to confirm with the owner**
-- The $250 off any custom door or gate is invented. The original only offered a free in-home estimate.
-- The deadline, Sat, Dec 19, is invented.
-- "Phoenix, AZ" on the flyer is an assumption. The caption mentions a Glendale shop, so check whether the service area is better shown as Phoenix area.
-- "Fit it ourselves" comes from the caption's claim about their own crews.
-- There is no phone on the flyer, because none was found and the button is "Get quote".
+## 5. Made up, confirm with the owner
 
-PHOTO: https://www.pexels.com/photo/dilapidated-door-on-a-brick-house-14333402/ by Esra Cann
-CHECKS: round 1: picked 2 of 7 (https://www.pexels.com/photo/dilapidated-door-on-a-brick-house-14333402/): The whole door is in frame, with a smashed lower panel, a barred and boarded window and peeling green paint, so anyone can see it is falling apart, which fits 'seen things' and 'one slam from falling off'.; pass 1: REVIEW: OK
+- The **$200 off** any custom gate or entry door, and the **minimum job size** it applies to, are invented.
+- The **deadline of Sat, Dec 19** is invented.
+- The promo code mentioned in the caption's required line doesn't exist yet, so create it.
+- "Built in Glendale" comes from the original caption.
+- The flyer says the new gate "latches every time". Confirm they're happy to promise that.
+- The phone number wasn't found. The button is "Get quote", so the flyer shows none.

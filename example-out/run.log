@@ -1,13 +1,17 @@
-17:39:51 INFO 3 lead(s) to compare
-17:39:51 INFO Lead 1: Phoenix Iron Fence and Gate
-17:41:13 INFO   photo: round 1: picked 1 of 8 (https://www.pexels.com/photo/rusty-metal-gate-beside-a-brick-column-14356089/): The whole iron garden gate is in frame with brick and yard around it, and rust and flaking cover most of the door, so 'rust sculpture' is exactly what you see.
-17:41:23 INFO   look-and-fix: pass 1: REVIEW: OK
-17:41:23 INFO   saved lead 1 (look-and-fix: round 1: picked 1 of 8 (https://www.pexels.com/photo/rusty-metal-gate-beside-a-brick-column-14356089/): The whole iron garden gate is in frame with brick and yard around it, and rust and flaking cover most of the door, so 'rust sculpture' is exactly what you see.; pass 1: REVIEW: OK)
-17:41:23 INFO Lead 2: Radiant Wall LLC
-17:42:41 INFO   photo: round 1: picked 2 of 7 (https://www.pexels.com/photo/dilapidated-door-on-a-brick-house-14333402/): The whole door is in frame, with a smashed lower panel, a barred and boarded window and peeling green paint, so anyone can see it is falling apart, which fits 'seen things' and 'one slam from falling off'.
-17:42:51 INFO   look-and-fix: pass 1: REVIEW: OK
-17:42:51 INFO   saved lead 2 (look-and-fix: round 1: picked 2 of 7 (https://www.pexels.com/photo/dilapidated-door-on-a-brick-house-14333402/): The whole door is in frame, with a smashed lower panel, a barred and boarded window and peeling green paint, so anyone can see it is falling apart, which fits 'seen things' and 'one slam from falling off'.; pass 1: REVIEW: OK)
-17:42:51 INFO Lead 3: Best Garage Door Deals
-17:43:47 WARNING Image download failed: HTTP Error 404: Not Found
-17:44:31 INFO   photo: round 1: none of 6 passed: No crop shows a garage door that is obviously a blank wall-like problem: 1 is a plain grimy shutter in a non-home facade, 4 is cut off at the right edge, 5 has only a small dent, 2/3/6 are fine doors with no clear problem.; round 2: none of 6 passed: None shows a worn-out garage door at a home: they are house entry doors, a utility hatch, or abandoned industrial buildings, so none fits the 'not a garage door, that's a wall' joke.
-17:44:31 INFO   lead 3: no photo passed (round 1: none of 6 passed: No crop shows a garage door that is obviously a blank wall-like problem: 1 is a plain grimy shutter in a non-home facade, 4 is cut off at the right edge, 5 has only a small dent, 2/3/6 are fine doors with no clear problem.; round 2: none of 6 passed: None shows a worn-out garage door at a home: they are house entry doors, a utility hatch, or abandoned industrial buildings, so none fits the 'not a garage door, that's a wall' joke.)
+18:20:53 INFO 3 lead(s) to compare
+18:20:53 INFO Lead 1: Phoenix Iron Fence and Gate
+18:21:43 WARNING Image download failed: HTTP Error 404: Not Found
+18:21:43 WARNING Image download failed: HTTP Error 404: Not Found
+18:22:18 WARNING Image download failed: HTTP Error 404: Not Found
+18:22:18 WARNING Image download failed: HTTP Error 404: Not Found
+18:22:25 INFO   photo: round 1: none of 5 passed: None pass: 1 is a tight close-up of a decorative gate and wall, 2 is an overgrown yard with no gate, 3 is a close-up of mossy planks, 4 is a derelict crumbling door, 5 is a dark moody mansion with an intact fence.; round 2: none of 4 passed: None pass: 6 is a padlock close-up, 7 is an ornate old-world gate with no obvious rust or sag, 8 is a crumbling old-world door, 9 is a barbed-wire post in a field.
+18:22:25 INFO   lead 1: no photo passed (round 1: none of 5 passed: None pass: 1 is a tight close-up of a decorative gate and wall, 2 is an overgrown yard with no gate, 3 is a close-up of mossy planks, 4 is a derelict crumbling door, 5 is a dark moody mansion with an intact fence.; round 2: none of 4 passed: None pass: 6 is a padlock close-up, 7 is an ornate old-world gate with no obvious rust or sag, 8 is a crumbling old-world door, 9 is a barbed-wire post in a field.)
+18:22:25 INFO Lead 2: Radiant Wall LLC
+18:23:10 WARNING Image download failed: HTTP Error 404: Not Found
+18:23:48 WARNING Image download failed: HTTP Error 404: Not Found
+18:23:58 INFO   photo: round 1: none of 6 passed: None show a whole, relatable gate with an obvious problem: 1 is a tight close-up, 2 a mossy fence detail, 3 a rusty utility box, 4 a peeling-paint texture, 5 open derelict gates in a field, 6 an overgrown old barn door.; round 2: none of 5 passed: None shows a warped, rusty, rattling home gate: 7 is a dark urban commercial fence, 8 is a nice intact gate, 9 is a tight close-up of a fine fence, 10 is an old-world barred door, 11 is just a texture.
+18:23:58 INFO   lead 2: no photo passed (round 1: none of 6 passed: None show a whole, relatable gate with an obvious problem: 1 is a tight close-up, 2 a mossy fence detail, 3 a rusty utility box, 4 a peeling-paint texture, 5 open derelict gates in a field, 6 an overgrown old barn door.; round 2: none of 5 passed: None shows a warped, rusty, rattling home gate: 7 is a dark urban commercial fence, 8 is a nice intact gate, 9 is a tight close-up of a fine fence, 10 is an old-world barred door, 11 is just a texture.)
+18:23:58 INFO Lead 3: Best Garage Door Deals
+18:24:42 WARNING Image download failed: HTTP Error 404: Not Found
+18:25:26 INFO   photo: round 1: none of 6 passed: None shows a visibly worn, damaged or dated garage door as a big, obvious problem; most are clean doors on tidy homes and crop-1 is a shadowed modern door.; round 2: none of 6 passed: None shows a worn garage door on an ordinary Phoenix home; they are shopfront shutters, old-world doors or a utility box, so none passes the 'that's mine' test or fits the garage door headline.
+18:25:26 INFO   lead 3: no photo passed (round 1: none of 6 passed: None shows a visibly worn, damaged or dated garage door as a big, obvious problem; most are clean doors on tidy homes and crop-1 is a shadowed modern door.; round 2: none of 6 passed: None shows a worn garage door on an ordinary Phoenix home; they are shopfront shutters, old-world doors or a utility box, so none passes the 'that's mine' test or fits the garage door headline.)

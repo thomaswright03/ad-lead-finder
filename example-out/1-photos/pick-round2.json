@@ -1,0 +1,6 @@
+{"pick": null, "why": "None pass: 6 is a padlock close-up, 7 is an ornate old-world gate with no obvious rust or sag, 8 is a crumbling old-world door, 9 is a barbed-wire post in a field.", "grades": [
+{"n": 6, "stranger": false, "whole": false, "problem": false, "relatable": false, "note": "tight padlock close-up, not a gate"},
+{"n": 7, "stranger": false, "whole": true, "problem": false, "relatable": false, "note": "ornate old-world locked gate, no clear rust/sag, dark"},
+{"n": 8, "stranger": false, "whole": true, "problem": false, "relatable": false, "note": "rusty door grille on crumbling old building, not a gate"},
+{"n": 9, "stranger": false, "whole": false, "problem": false, "relatable": false, "note": "wood post with barbed wire, rural, B&W, not a gate"}
+]}

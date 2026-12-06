@@ -1,60 +1,63 @@
-PROBLEMS: A3, A5, B4, C1, D1, D2, E1, E3, F3
+NEEDS A HAND-PICKED PHOTO
 
-1. **Problem sentence and photos**
-   - The customer's problem is: "My old gate is rusty, flaking and barely latches, and it makes my whole house look run-down."
-   - The one picture that shows that moment is a whole rusty metal gate on a home, with the rust covering a good part of the frame.
-   - I couldn't view the photos, only their Pexels listing text, so none has passed the three photo tests yet. The next step has to download and grade them.
-   - Photos are saved in `photos.json`, best first. The flyer uses `photo.jpg`, which the grading step sets.
-     1. (first choice) https://www.pexels.com/photo/rusty-metal-gate-beside-a-brick-column-14356089/
-     2. https://www.pexels.com/photo/close-up-of-an-old-fence-and-gate-in-front-of-a-house-22707296/
-     3. https://www.pexels.com/photo/view-of-an-abandoned-house-11849385/
-     4. https://www.pexels.com/photo/a-worn-out-metal-fence-and-door-7384911/
-     5. https://www.pexels.com/photo/old-rusty-gate-10885462/
-     6. https://www.pexels.com/photo/rustic-iron-gate-in-weathered-urban-alleyway-34331603/
-     7. https://www.pexels.com/photo/a-light-shining-on-the-rusted-metal-gate-with-lock-9307210/
-     8. https://www.pexels.com/photo/broken-gate-in-an-alley-12171942/
-   - Search terms: "broken wooden gate backyard house", "rusty old metal gate house yard", "damaged leaning fence yard house", "rusty gate", "broken fence".
-   - The screenshot has no real before/after photos, so the flyer has none. The screenshot shows one new finished gate, so I didn't use it as the background, because it shows no problem.
+round 1: none of 5 passed: None pass: 1 is a tight close-up of a decorative gate and wall, 2 is an overgrown yard with no gate, 3 is a close-up of mossy planks, 4 is a derelict crumbling door, 5 is a dark moody mansion with an intact fence.; round 2: none of 4 passed: None pass: 6 is a padlock close-up, 7 is an ornate old-world gate with no obvious rust or sag, 8 is a crumbling old-world door, 9 is a barbed-wire post in a field.
 
-2. **Tags fixed**
-   - A3: this is a stock-style product shot with no message. The flyer leads with the customer's problem.
-   - A5: the caption has an emoji list and several claims. The flyer has one hook, one deal and one CTA.
-   - B4: the photo is a dark gate with no text on it. The flyer has large, high-contrast text.
-   - C1: there was no price, only "free estimate" in the caption. The flyer has $150 OFF.
-   - D1: the caption opens with the product description. The flyer opens with a joke about the customer's gate.
-   - D2: "built to last" and "craftsmanship and modern durability" are empty slogans. They're replaced with a concrete line.
-   - E1: the ad claims craftsmanship without showing a result. The flyer shows the problem and gives a specific offer. It carries no proof, so the owner should add real job photos to the page.
-   - E3: gates are a visual trade and the ad has no before/after. I couldn't use one, because the screenshot has no real before/after photos. The owner should send real ones.
-   - F3: the image has no business name or area. The footer now has both.
-   - Page fixes to tell the owner: the screenshot gave nothing about F1 (profile picture) or F2 (page name), so check both. G1 doesn't apply because the new CTA matches the "Get quote" button. The caption also has a typo ("estimate!ast.").
+PROBLEMS: A5, B2, C1, D1, D2, E1, E2, E3, F3, G1
 
-3. **Hook ideas**
-   - **"Not a gate. A rust sculpture." (used)**
-   - "Your gate squeaks like it's filing a complaint."
-   - "The latch works. On the third try."
-   - "Your gate has been 'about to fall off' since 2019."
-   - "Your neighbors know when you come home. The gate announces you."
+I didn't render the flyer or check the photos, because `photo.jpg` is chosen in a later step. The `photos.json` entries came from search-result titles only, so I haven't confirmed they are real Pexels photo pages or checked what they show. I couldn't confirm any photographer name, so every `by` field says "unknown" and needs filling in.
 
-4. **Caption**
+## 1. Problem and photos
 
-   Not a gate. A rust sculpture.
+**The customer's problem is:** "My side gate is rusty and sagging, and one good push opens it."
 
-   That sagging, flaking gate is the first thing guests see. Replace it with a custom steel gate or fence built for Phoenix heat. Take $150 off any new custom gate or fence when you book by Sun, Dec 20.
+**The one picture that shows that moment is:** a rusty, worn metal gate on a regular house. The screenshot only shows the finished gate, not a problem, so it can't be the background.
 
-   Tap Get quote and tell us what you need.
+Photo candidates are in `photos.json`, best first. The first one is the pick.
+1. **(pick)** https://www.pexels.com/photo/close-up-of-an-old-fence-and-gate-in-front-of-a-house-22707296/
+2. https://www.pexels.com/photo/backyard-with-vegetation-through-hole-in-fence-5745668/
+3. https://www.pexels.com/photo/brown-wooden-fence-with-holes-116916/
+4. https://www.pexels.com/photo/fence-2912/
+5. https://www.pexels.com/photo/weathered-wooden-door-on-old-stucco-wall-35562444/
+6. https://www.pexels.com/photo/wooden-fence-of-high-cottage-in-suburb-4157121/
+7. https://www.pexels.com/photo/fence-4726/
 
-   The link below goes to our website. The link with the promo code is in our bio.
+Search terms used: rusty metal gate house sagging side gate; broken wooden fence gate backyard leaning; rusty iron fence house yard; damaged wooden fence missing boards backyard house; worn weathered fence gate suburban house stucco.
 
-   #PhoenixAZ #Phoenix #ArizonaHomes #IronGate #CustomGates #MetalFence #WroughtIronFence #FenceInstall #GateRepair #HomeUpgrade #CurbAppeal #DecemberDeals
+Candidate 22707296 is described as a close-up and may fail the whole-thing-in-frame test. Check it first.
 
-5. **Made up, so confirm with the owner**
-   - The $150 off any new custom gate or fence offer is invented. The original ad only offered a free estimate.
-   - The Sun, Dec 20 deadline is invented. I based it on about two weeks from today, Dec 6, 2026.
-   - The wording "custom steel gate or fence" is based on the caption.
-   - The promo-code link in the bio doesn't exist yet. The owner must create it.
-   - The photo is a stand-in and isn't their customer's property.
+## 2. Tags it fixes
+- **A5:** The ad has the caption's three lines and feature words; the flyer has one hook, one deal and a footer.
+- **B2:** The ad is a square image in a vertical feed; the flyer is 1080x1920 (9:16).
+- **C1:** The ad has only a "FREE estimate" line and no price; the flyer has a $250 OFF deal.
+- **D1:** The caption opens with a feature list; the flyer opens with the hook "That's not a gate. That's rust with hinges."
+- **D2:** "Built to last" and "craftsmanship and modern durability" are gone from the flyer.
+- **E1/E2/E3:** The ad shows a finished gate with no proof of their work. The flyer uses a real photo of the problem. There are no real before/after photos, so the flyer has none.
+- **F3:** The image carries no name or area; the flyer footer has "Phoenix Iron Fence and Gate, Phoenix, AZ".
+- **G1:** The button is "Get quote", but the caption says "Contact us" and the image has no CTA. The flyer says "Tap Get quote".
+- **Tell the owner:** The caption has a typo ("estimate!ast."), and the ad has run 37 days with no refresh.
 
-Files are `flyer.html` and `photos.json` in `/tmp/remake-qcsco89h/`.
+## 3. Hook ideas
+1. Not a gate. A rumor.
+2. Your gate has a lock. And a suggestion.
+3. Your gate and the neighbor's cat both let anyone in.
+4. **(used)** That's not a gate. That's rust with hinges.
+5. Your gate has been "about to fall" since 2021. Nobody expected it to last.
 
-PHOTO: https://www.pexels.com/photo/rusty-metal-gate-beside-a-brick-column-14356089/ by Sami Aksu
-CHECKS: round 1: picked 1 of 8 (https://www.pexels.com/photo/rusty-metal-gate-beside-a-brick-column-14356089/): The whole iron garden gate is in frame with brick and yard around it, and rust and flaking cover most of the door, so 'rust sculpture' is exactly what you see.; pass 1: REVIEW: OK
+## 4. Caption
+
+That's not a gate. That's rust with hinges.
+
+A sagging, rusty gate sticks, drags and barely latches. We build custom steel gates and fences that close the first time. Take $250 off any new gate or fence, booked by Sat, Dec 19.
+
+Tap Get quote to get yours.
+
+The link below goes to our website. The link with the promo code is in our bio.
+
+#PhoenixAZ #Phoenix #ValleyOfTheSun #IronGates #IronFence #CustomGates #GateRepair #FenceInstall #RustyGate #HomeUpgrade #PhoenixHomes #DecemberDeals
+
+## 5. Made up, to confirm with the owner
+- The $250 off, and that it applies to any new gate or fence.
+- The deadline of Sat, Dec 19, 2026.
+- The claim that the gate "swings shut and stays shut."
+- The "Get quote" flow, and whether the website link and promo code in the bio exist.
+- Whether they want the "free estimate" mentioned too.

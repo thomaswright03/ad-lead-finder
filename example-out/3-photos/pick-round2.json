@@ -1,8 +1,8 @@
-{"pick": null, "why": "None shows a worn-out garage door at a home: they are house entry doors, a utility hatch, or abandoned industrial buildings, so none fits the 'not a garage door, that's a wall' joke.", "grades": [
-{"n": 7, "stranger": false, "whole": true, "problem": false, "note": "peeling entry door and window, not a garage door"},
-{"n": 8, "stranger": false, "whole": true, "problem": false, "note": "old wooden front door, not a garage door"},
-{"n": 9, "stranger": false, "whole": true, "problem": false, "note": "abandoned warehouse, flaking door is small"},
-{"n": 10, "stranger": false, "whole": true, "problem": false, "note": "rusty utility hatch in a wall, not a garage door"},
-{"n": 11, "stranger": false, "whole": false, "problem": false, "note": "rusty small door and wall, subject cut off at the edge"},
-{"n": 12, "stranger": false, "whole": true, "problem": false, "note": "intact commercial garage door, no visible problem"}
+{"pick": null, "why": "None shows a worn garage door on an ordinary Phoenix home; they are shopfront shutters, old-world doors or a utility box, so none passes the 'that's mine' test or fits the garage door headline.", "grades": [
+{"n": 7, "stranger": false, "whole": true, "problem": false, "relatable": false, "note": "clean yellow shop shutter, no problem"},
+{"n": 8, "stranger": false, "whole": false, "problem": true, "relatable": false, "note": "tight shot of postered roller shutter, not a home"},
+{"n": 9, "stranger": true, "whole": true, "problem": true, "relatable": false, "note": "peeling front door, derelict old-world house, not a garage"},
+{"n": 10, "stranger": false, "whole": true, "problem": true, "relatable": false, "note": "rusty utility box door, not a garage door"},
+{"n": 11, "stranger": false, "whole": true, "problem": true, "relatable": false, "note": "boarded, padlocked ruined old door, derelict"},
+{"n": 12, "stranger": true, "whole": true, "problem": true, "relatable": false, "note": "peeling teal door in stone frame, old-world, not a garage"}
 ]}
