@@ -592,3 +592,21 @@ def test_commons_photos_need_a_licence_that_allows_ads(tmp_path):
     assert len(good) == 1 and "Pat (CC BY 4.0" in good[0].by and "licence" in bad[0]
     assert photos._FREE_LICENCE.match("CC0") and photos._FREE_LICENCE.match("Public domain")
     assert photos.photo_key("https://commons.wikimedia.org/wiki/File:A%20b.jpg") == "commons:File:A_b.jpg"
+
+
+def test_search_phrases_become_candidates(tmp_path):
+    import json as _json
+
+    from leadfinder import photos
+
+    (tmp_path / "photos.json").write_text(_json.dumps([{"search": "dented garage door"}, {"search": "nothing"}]))
+    hits = [{"page": "https://www.flickr.com/photos/a/1", "url": "https://live.staticflickr.com/1.jpg", "by": "A (CC BY 2.0, flickr)"},
+            {"page": "https://www.flickr.com/photos/a/2", "url": "https://live.staticflickr.com/2.jpg", "by": "B (CC0, flickr)"}]
+    fetched = []
+    good, bad = photos.fetch_candidates(
+        tmp_path, used={"https://www.flickr.com/photos/a/2"},
+        fetch=lambda url: fetched.append(url) or (_jpeg(), "image/jpeg"),
+        search=lambda q: hits if "garage" in q else [])
+    assert fetched == ["https://live.staticflickr.com/1.jpg"]
+    assert [c.page for c in good] == ["https://www.flickr.com/photos/a/1"] and "CC BY 2.0" in good[0].by
+    assert any("already used" in b for b in bad) and any("nothing free" in b for b in bad)

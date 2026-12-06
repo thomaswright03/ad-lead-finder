@@ -50,7 +50,11 @@ The photo is the ad. A weak photo cannot be saved by a good headline.
 
 ## Searching
 
-Wikimedia Commons is the best place for ordinary, real-life homes: people upload plain photos of
+Search phrases you hand over are run on Openverse, which covers Flickr, Wikimedia, StockSnap,
+Rawpixel and other public photo sites and returns only photos free to use in an ad. Flickr is
+full of ordinary people's snapshots, so word a phrase like a snapshot title: short and literal.
+
+Wikimedia Commons is also a good place for ordinary, real-life homes: people upload plain photos of
 their own leaning fence, dented garage door or stained driveway. Search the web for
 "commons.wikimedia.org" plus the problem ("damaged garage door", "leaning wooden fence",
 "algae swimming pool"), and open category pages such as "Category:Garage doors" or

@@ -4,6 +4,9 @@ cropped the way the flyer will crop it, and bake the winner into the flyer.
 Only free photos are accepted: Pexels and Unsplash (never their paid collections), and
 Wikimedia Commons photos whose licence allows use in an ad without a share-alike condition
 (public domain, CC0 or CC BY; the licence is checked with Commons itself, never taken on trust).
+Claude can also hand over plain search phrases, which are run on Openverse (a public index of
+openly licensed photos from Flickr, Wikimedia, StockSnap, Rawpixel and others) with the same
+licence limits, so only real, free-to-use photos come back.
 A photo that an earlier flyer used is never offered again.
 """
 
@@ -23,8 +26,9 @@ from .scorer import download_image
 
 log = logging.getLogger(__name__)
 
-MIN_WIDTH = 1080            # narrower than the flyer would be stretched and look soft
-MAX_CANDIDATES = 8
+MIN_WIDTH = 1000            # much narrower than the flyer would be stretched and look soft
+MAX_CANDIDATES = 10
+PER_SEARCH = 5              # photos taken from each search phrase
 FLYER = (1080, 1920)
 
 _UNSPLASH = re.compile(r"^https://unsplash\.com/photos/(?:[a-z0-9-]*-)?([A-Za-z0-9_-]{11})/?(?:[?#].*)?$")
@@ -52,6 +56,32 @@ def commons_lookup(title: str) -> tuple[str, str, str] | None:
         return None
     by = re.sub(r"<[^>]+>", "", str((meta.get("Artist") or {}).get("value", ""))).strip()
     return info.get("thumburl") or info.get("url") or "", by, licence
+
+
+def openverse_search(phrase: str) -> list[dict]:
+    """Photos for a search phrase from Openverse, limited to public domain, CC0 and CC BY.
+    Each is {"page", "url", "by"}; an empty list on any failure."""
+    q = urllib.parse.urlencode({"q": phrase, "license": "cc0,pdm,by", "page_size": 20})
+    try:
+        req = urllib.request.Request("https://api.openverse.org/v1/images/?" + q, headers={"User-Agent": _UA})
+        with urllib.request.urlopen(req, timeout=20) as r:
+            results = json.load(r).get("results") or []
+    except Exception as e:  # noqa: BLE001
+        log.warning("Openverse search failed for %r: %s", phrase, e)
+        return []
+    out = []
+    for x in results:
+        licence = str(x.get("license", "")).lower()
+        page, url = str(x.get("foreign_landing_url") or ""), str(x.get("url") or "")
+        if licence not in ("cc0", "pdm", "by") or not page.startswith("https://") or not url.startswith("https://"):
+            continue
+        if (x.get("width") or MIN_WIDTH) < MIN_WIDTH or x.get("mature"):
+            continue
+        name = {"cc0": "CC0", "pdm": "Public domain", "by": f"CC BY {x.get('license_version') or ''}".strip()}[licence]
+        out.append({"page": page, "url": url, "by": f"{x.get('creator') or 'unknown'} ({name}, {x.get('source') or 'Openverse'})"})
+        if len(out) >= PER_SEARCH:
+            break
+    return out
 
 
 @dataclass
@@ -101,13 +131,14 @@ def cover_crop(img, size=FLYER, focus=(0.5, 0.3)):
 
 
 def fetch_candidates(folder: str | Path, used: set[str] = frozenset(), start: int = 1,
-                     fetch=None, lookup=None) -> tuple[list[Candidate], list[str]]:
+                     fetch=None, lookup=None, search=None) -> tuple[list[Candidate], list[str]]:
     """Read photos.json (written by Claude), download each allowed photo and save a full copy and a
     phone-shaped crop. Returns the usable candidates and a line per rejected one."""
     from PIL import Image
 
     fetch = fetch or download_image
     lookup = lookup or commons_lookup
+    search = search or openverse_search
     folder = Path(folder)
     try:
         rows = json.loads((folder / "photos.json").read_text())
@@ -115,10 +146,23 @@ def fetch_candidates(folder: str | Path, used: set[str] = frozenset(), start: in
     except Exception:  # noqa: BLE001  a missing or broken list just means no candidates
         return [], ["photos.json missing or unreadable"]
     good, bad, seen = [], [], set(used)
+    # Search phrases become real photos here; their licence was already filtered by the search.
+    found_by_search, expanded = {}, []
     for row in rows[:MAX_CANDIDATES * 2]:
+        if isinstance(row, dict) and row.get("search"):
+            hits = search(str(row["search"])[:120])
+            log.info("  photo search %r: %d free photo(s)", row["search"], len(hits))
+            if not hits:
+                bad.append(f"search {row['search']!r}: nothing free to use came back")
+            for h in hits:
+                found_by_search[h["page"]] = h["url"]
+                expanded.append(h)
+        else:
+            expanded.append(row)
+    for row in expanded[:MAX_CANDIDATES * 4]:
         page = str((row or {}).get("page", "")).strip() if isinstance(row, dict) else ""
-        url, key = download_url(page), photo_key(page)
-        commons = _COMMONS.match(page)
+        url, key = download_url(page) or found_by_search.get(page), photo_key(page)
+        commons = None if url else _COMMONS.match(page)
         if not url and not commons:
             bad.append(f"{page or '(no page)'}: not a Pexels, Unsplash or Wikimedia Commons photo page")
             continue
