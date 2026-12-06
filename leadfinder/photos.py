@@ -17,6 +17,7 @@ import io
 import json
 import logging
 import re
+import time
 import urllib.parse
 import urllib.request
 from dataclasses import dataclass
@@ -28,6 +29,7 @@ log = logging.getLogger(__name__)
 
 MIN_WIDTH = 1000            # much narrower than the flyer would be stretched and look soft
 MAX_CANDIDATES = 10
+HOST_PAUSE = 2.0            # seconds between downloads from the same site
 PER_SEARCH = 5              # photos taken from each search phrase
 FLYER = (1080, 1920)
 
@@ -145,7 +147,7 @@ def fetch_candidates(folder: str | Path, used: set[str] = frozenset(), start: in
         assert isinstance(rows, list)
     except Exception:  # noqa: BLE001  a missing or broken list just means no candidates
         return [], ["photos.json missing or unreadable"]
-    good, bad, seen = [], [], set(used)
+    good, bad, seen, asked_hosts = [], [], set(used), set()
     # Search phrases become real photos here; their licence was already filtered by the search.
     found_by_search, expanded = {}, []
     for row in rows[:MAX_CANDIDATES * 2]:
@@ -177,6 +179,10 @@ def fetch_candidates(folder: str | Path, used: set[str] = frozenset(), start: in
                 bad.append(f"{page}: licence doesn't allow use in an ad (or it couldn't be checked)")
                 continue
             url, by = found[0], f"{found[1] or by} ({found[2]}, Wikimedia Commons)"
+        host = urllib.parse.urlsplit(url).netloc
+        if host in asked_hosts and fetch is download_image:
+            time.sleep(HOST_PAUSE)        # one photo at a time per site, never a burst
+        asked_hosts.add(host)
         got = fetch(url)
         if not got:
             bad.append(f"{page}: couldn't be downloaded")
