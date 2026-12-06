@@ -467,7 +467,12 @@ def test_remake_runs_claude_code_and_reads_the_flyer(tmp_path, monkeypatch):
     fake = tmp_path / "claude"
     fake.write_text(
         "#!/bin/sh\n"
-        'case "$*" in *"--allowedTools Read Write WebSearch WebFetch"*) ;; *) exit 3;; esac\n'
+        'case "$*" in *"--allowedTools Read Write Edit WebSearch WebFetch Skill"*) ;; *) exit 3;; esac\n'
+        "[ -f .claude/skills/flyer-remake/SKILL.md ] || exit 6\n"
+        'case "$2" in *"checking a finished ad flyer"*)\n'
+        "  [ -f flyer.png ] || exit 7\n"
+        "  if grep -q fixed flyer.html; then echo 'REVIEW: OK'; else echo '<html>flyer fixed</html>' > flyer.html; echo 'REVIEW: FIXED headline'; fi\n"
+        "  exit 0;; esac\n"
         'case "$2" in *"Button on the ad: Call now"*"./ad.png"*|*"./ad.png"*"Button on the ad: Call now"*) ;; *) exit 4;; esac\n'
         "[ -f ad.png ] || exit 5\n"
         "echo '<html>flyer</html>' > flyer.html\n"
@@ -475,10 +480,23 @@ def test_remake_runs_claude_code_and_reads_the_flyer(tmp_path, monkeypatch):
     )
     fake.chmod(fake.stat().st_mode | stat.S_IEXEC)
     monkeypatch.setattr(remake, "download_image", lambda url: (b"\x89PNG\r\n\x1a\n", "image/png"))
+    renders = []
+
+    def fake_render(html, png, wait_ms=0):
+        renders.append(Path(html).read_text().strip())
+        Path(png).write_bytes(b"png:" + renders[-1].encode())
+        return True
+
+    monkeypatch.setattr(remake, "render", fake_render)
     d = {"business": "Test Fence Co", "button": "Call now", "post_text": "CALL NOW", "ad_image_url": "https://x/y.png"}
     flyer = remake.remake(d, command=str(fake))
-    assert flyer.html.strip() == "<html>flyer</html>" and flyer.tags == "A1, C1"
+    # The first look fixes the flyer, the second finds nothing, and the image matches the final flyer.
+    assert flyer.html.strip() == "<html>flyer fixed</html>" and flyer.tags == "A1, C1"
+    assert flyer.png == b"png:<html>flyer fixed</html>" and renders == ["<html>flyer</html>", "<html>flyer fixed</html>"]
+    assert "pass 1: REVIEW: FIXED" in flyer.review and "pass 2: REVIEW: OK" in flyer.review
     assert flyer.notes.startswith("PROBLEMS:")
+    plain = remake.remake(d, command=str(fake), review_rounds=0)
+    assert plain.html.strip() == "<html>flyer</html>" and plain.png is None
     monkeypatch.setattr(remake, "download_image", lambda url: None)
     assert remake.remake(d, command=str(fake)) is None
     assert remake.remake(d | {"ad_image_url": "u"}, command="/bin/false") is None
