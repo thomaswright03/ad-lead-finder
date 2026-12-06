@@ -1,0 +1,35 @@
+import './globals.css';
+import Link from 'next/link';
+import { BUSINESS } from '@/lib/site';
+
+export const metadata = {
+  title: `${BUSINESS}: better Facebook ads for local businesses`,
+  description: 'We remake your boosted Facebook and Instagram post into a flyer that gets calls.',
+};
+export const viewport = { width: 'device-width', initialScale: 1 };
+
+export default function RootLayout({ children }) {
+  return (
+    <html lang="en">
+      <body>
+        <header className="top">
+          <div className="wrap row">
+            <Link href="/" className="logo">Wright <span>AI</span> Solutions</Link>
+            <nav>
+              <Link href="/#how">How it works</Link>
+              <Link href="/#pricing">Pricing</Link>
+              <Link href="/order" className="btn small">Order</Link>
+            </nav>
+          </div>
+        </header>
+        {children}
+        <footer className="foot">
+          <div className="wrap row">
+            <span>© {new Date().getFullYear()} {BUSINESS}</span>
+            <span>Flyers for local service businesses</span>
+          </div>
+        </footer>
+      </body>
+    </html>
+  );
+}
