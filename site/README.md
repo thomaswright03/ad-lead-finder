@@ -32,4 +32,4 @@ Prices, the sale label, turnaround and revisions text live in `lib/site.js`.
 ## Before going public
 
 - Storage is local files, which Vercel doesn't keep. Move orders to Neon (like `web/`) and uploads to Blob storage before deploying.
-- The sample flyer is the Superior Computers mockup; swap in a remake that a paying customer has OK'd.
+- Homepage examples are for Dunkwell Pool Care, a made-up business. They are copied from /mnt/project-files/site-examples/ into public/examples/; re-copy when those are re-rendered with the real photo.

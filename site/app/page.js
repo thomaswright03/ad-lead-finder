@@ -18,9 +18,12 @@ export default function Home() {
           </div>
           <p className="note muted">Ready to post in {TURNAROUND}. Static or animated. Caption and hashtags included.</p>
         </div>
-        <div className="phone-frame">
-          <img src="/samples/pc-shop-flyer.jpg" alt="Sample flyer: 'Your PC fan has a dust beard' with $100 off a custom gaming PC" />
-        </div>
+        <figure className="hero-ex">
+          <div className="phone-frame">
+            <img src="/examples/quality.jpg" alt="Example flyer: 'That's not a pool. That's a pond.' with $75 off a green pool cleanup" />
+          </div>
+          <figcaption className="muted">Example for a made-up business</figcaption>
+        </figure>
       </div>
 
       <section className="alt">
@@ -31,23 +34,45 @@ export default function Home() {
           <div className="compare">
             <figure>
               <div className="bad-ad" role="img" aria-label="Example of a typical boosted post: a phone number on a plain background">
-                <div className="b1">★ COMPUTER REPAIR!! ★</div>
+                <div className="b1">★ POOL SERVICE!! ★</div>
                 <div className="b2">CALL TODAY<br />(602) 555-0142</div>
                 <div className="b3">Fast • Reliable • Trusted</div>
-                <div className="b4">Laptops · Desktops · Gaming · Virus Removal · Upgrades · Data Recovery</div>
+                <div className="b4">Weekly Service · Green Pools · Filter Cleans · Repairs · Acid Washes · Equipment</div>
               </div>
               <figcaption>A typical boosted post<span>No hook, no price, no reason to call today.</span></figcaption>
             </figure>
             <div className="arrow">→</div>
             <figure>
-              <div className="good-ad"><img src="/samples/pc-shop-flyer.jpg" alt="Remade flyer for a PC shop" /></div>
+              <div className="good-ad"><img src="/examples/quality.jpg" alt="Remade flyer for a pool cleaning business" /></div>
               <figcaption>Our remake<span>The problem in their words, a real photo, a price and a deadline.</span></figcaption>
             </figure>
           </div>
         </div>
       </section>
 
-      <section id="how">
+      <section id="examples">
+        <div className="wrap">
+          <div className="kicker">Examples</div>
+          <h2>One business, three ways.</h2>
+          <p className="muted">Dunkwell Pool Care is a made-up business we use for examples. Here&apos;s the same deal at each level.</p>
+          <div className="examples">
+            <figure>
+              <img src="/examples/basic.jpg" alt="Basic example: plain template with the business name, $75 off and the phone number" />
+              <figcaption><strong>Basic</strong> · {money(TIERS[0].single)}<span>Clean template with your name, deal and number.</span></figcaption>
+            </figure>
+            <figure>
+              <img src="/examples/quality.jpg" alt="Quality example: real photo of a green pool with the hook 'That's not a pool. That's a pond.'" />
+              <figcaption><strong>Quality</strong> · {money(TIERS[1].single)}<span>A hook about the problem, a real photo and a dated deal.</span></figcaption>
+            </figure>
+            <figure>
+              <video src="/examples/animated.mp4" poster="/examples/quality.jpg" autoPlay loop muted playsInline aria-label="Animated example: the hook types itself out, then the deal appears" />
+              <figcaption><strong>Animated</strong> · {money(TIERS[2].single)}<span>The quality flyer, moving: the hook types out and the deal lands.</span></figcaption>
+            </figure>
+          </div>
+        </div>
+      </section>
+
+      <section id="how" className="alt">
         <div className="wrap">
           <div className="kicker">How it works</div>
           <h2>Three steps. No calls, no meetings.</h2>
@@ -89,7 +114,7 @@ export default function Home() {
         </div>
       </section>
 
-      <section id="pricing" className="alt">
+      <section id="pricing">
         <div className="wrap">
           <span className="sale-banner">Sale: {SALE_LABEL}</span>
           <h2>Pick your flyer.</h2>
@@ -117,7 +142,7 @@ export default function Home() {
         </div>
       </section>
 
-      <section>
+      <section className="alt">
         <div className="wrap">
           <div className="kicker">Questions</div>
           <h2>Good questions.</h2>
@@ -146,7 +171,7 @@ export default function Home() {
         </div>
       </section>
 
-      <section className="alt final">
+      <section className="final">
         <div className="wrap">
           <h2>Your next boost should bring calls.</h2>
           <p>Send us your ad today. You&apos;ll have a new one in {TURNAROUND}.</p>
