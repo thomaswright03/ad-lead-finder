@@ -25,7 +25,7 @@ export default function RootLayout({ children }) {
         {children}
         <footer className="foot">
           <div className="wrap row">
-            <span>© {new Date().getFullYear()} {BUSINESS}</span>
+            <span>© {new Date().getFullYear()} {BUSINESS}. All rights reserved.</span>
             <span>Flyers for local service businesses</span>
           </div>
         </footer>

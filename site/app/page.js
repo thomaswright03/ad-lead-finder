@@ -20,7 +20,7 @@ export default function Home() {
         </div>
         <figure className="hero-ex">
           <div className="phone-frame">
-            <img src="/examples/quality.jpg" alt="Example flyer: 'That's not a pool. That's a pond.' with $75 off a green pool cleanup" />
+            <img src="/examples/quality.png" alt="Example flyer: 'That's not a pool. That's a pond.' with $75 off a green pool cleanup" />
           </div>
           <figcaption className="muted">Example for a made-up business</figcaption>
         </figure>
@@ -43,7 +43,7 @@ export default function Home() {
             </figure>
             <div className="arrow">→</div>
             <figure>
-              <div className="good-ad"><img src="/examples/quality.jpg" alt="Remade flyer for a pool cleaning business" /></div>
+              <div className="good-ad"><img src="/examples/quality.png" alt="Remade flyer for a pool cleaning business" /></div>
               <figcaption>Our remake<span>The problem in their words, a real photo, a price and a deadline.</span></figcaption>
             </figure>
           </div>
@@ -57,15 +57,15 @@ export default function Home() {
           <p className="muted">Dunkwell Pool Care is a made-up business we use for examples. Here&apos;s the same deal at each level.</p>
           <div className="examples">
             <figure>
-              <img src="/examples/basic.jpg" alt="Basic example: plain template with the business name, $75 off and the phone number" />
+              <img src="/examples/basic.png" alt="Basic example: plain template with the business name, $75 off and the phone number" />
               <figcaption><strong>Basic</strong> · {money(TIERS[0].single)}<span>Clean template with your name, deal and number.</span></figcaption>
             </figure>
             <figure>
-              <img src="/examples/quality.jpg" alt="Quality example: real photo of a green pool with the hook 'That's not a pool. That's a pond.'" />
+              <img src="/examples/quality.png" alt="Quality example: real photo of a green pool with the hook 'That's not a pool. That's a pond.'" />
               <figcaption><strong>Quality</strong> · {money(TIERS[1].single)}<span>A hook about the problem, a real photo and a dated deal.</span></figcaption>
             </figure>
             <figure>
-              <video src="/examples/animated.mp4" poster="/examples/quality.jpg" autoPlay loop muted playsInline aria-label="Animated example: the hook types itself out, then the deal appears" />
+              <video src="/examples/animated.mp4" poster="/examples/quality.png" autoPlay loop muted playsInline aria-label="Animated example: the hook types itself out, then the deal appears" />
               <figcaption><strong>Animated</strong> · {money(TIERS[2].single)}<span>The quality flyer, moving: the hook types out and the deal lands.</span></figcaption>
             </figure>
           </div>
