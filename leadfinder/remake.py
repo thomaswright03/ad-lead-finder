@@ -92,10 +92,14 @@ def remake(d: dict, *, command: str = "claude", model: str | None = None,
                "--permission-mode", "acceptEdits"]
         if model:
             cmd += ["--model", model]
+        env = dict(os.environ)
+        if env.get("CLAUDE_CODE_OAUTH_TOKEN"):
+            # A token copied from a narrow terminal window often carries a line break or spaces.
+            env["CLAUDE_CODE_OAUTH_TOKEN"] = "".join(env["CLAUDE_CODE_OAUTH_TOKEN"].split())
         try:
             # Runs inside an empty temp folder, with only read, write and web tools.
             r = subprocess.run(cmd, cwd=tmp, capture_output=True, text=True, timeout=timeout,
-                               stdin=subprocess.DEVNULL)
+                               stdin=subprocess.DEVNULL, env=env)
         except subprocess.TimeoutExpired:
             log.warning("  remake timed out for %s after %ds", d.get("business"), timeout)
             return None

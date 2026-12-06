@@ -59,6 +59,9 @@ jobs:
             args="$args --no-remake"
           fi
           python -m leadfinder $args 2>&1 | tee run.log
+      - name: Catch up on flyers that were missed or failed earlier
+        if: env.CLAUDE_CODE_OAUTH_TOKEN != ''
+        run: python -m leadfinder.remake --retry-failed --limit 5 2>&1 | tee -a run.log
       - uses: actions/upload-artifact@v4
         if: always()
         with:
