@@ -12,7 +12,8 @@ The photo is the ad. A weak photo cannot be saved by a good headline.
 5. At least 1080 pixels wide; tall is best. A wide photo works only if the subject survives
    being cropped to phone shape.
 6. It could be a customer's own home in that area.
-7. Free photos from Unsplash or Pexels only. Never Unsplash+ or anything paid.
+7. Free photos from Pexels only, each given as the photo's own page
+   (https://www.pexels.com/photo/...-<number>/). Never a paid photo, a search page or a collection.
 
 ## The three tests (a photo must pass all three, judged on the phone-shaped crop)
 
@@ -34,7 +35,7 @@ The photo is the ad. A weak photo cannot be saved by a good headline.
 
 ## Searching
 
-Search for the problem in plain words plus "backyard", "house" or "home", and try several
+Search pexels.com for the problem in plain words plus "backyard", "house" or "home", and try several
 wordings: "green swimming pool backyard", "broken wooden fence yard", "oil stained driveway
 house". Offer 6 to 8 candidates from different photographers and angles so there is a real
 choice. Compare them and keep the best: never settle for the first that seems fine.

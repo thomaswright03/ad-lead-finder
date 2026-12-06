@@ -43,9 +43,10 @@ HOW THIS RUN WORKS (overrides anything above that conflicts):
   "photo.jpg": write `background-image: url("photo.jpg")` and nothing else for it. No web link, no
   upload box, no "Drop photo" fallback. You don't choose the photo in this step. Instead write
   ./photos.json: a JSON list of 6 to 8 candidate photos, best first, each
-  {{"page": "<the photo's own page on unsplash.com or pexels.com>", "by": "<photographer>",
-  "shows": "<what is in it>"}}. Follow the photo rules in the flyer-remake skill (photos.md). Only
-  free photos: never Unsplash+ or other paid ones. Never one of these, which other flyers used:
+  {{"page": "<the photo's own page: https://www.pexels.com/photo/...-<number>/>", "by": "<photographer>",
+  "shows": "<what is in it>"}}. Follow the photo rules in the flyer-remake skill (photos.md). Use
+  Pexels photo pages only (Unsplash refuses automatic downloads, so its photos can't be used here),
+  each a single photo's page, never a search or collection page. Never one of these, which other flyers used:
   {used}
 - Skills are installed in ./.claude/skills. Use the flyer-remake skill before you design (and
   frontend-design if it is there). If the Skill tool is missing, read ./.claude/skills/flyer-remake/
