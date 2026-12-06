@@ -57,7 +57,7 @@ export default function OrderForm({ initialPackage, promo, payOn }) {
       </fieldset>
 
       <fieldset>
-        <legend>2. Your current ad</legend>
+        <legend>2. Your ad and a photo</legend>
         <div className="fields">
           <div className="field full">
             <label htmlFor="ad">Screenshot of the ad or post you&apos;re boosting</label>
@@ -65,10 +65,10 @@ export default function OrderForm({ initialPackage, promo, payOn }) {
             <small>Up to 3 images, 8 MB each. A phone screenshot is perfect.</small>
           </div>
           <Field name="page" type="url" label="Your Facebook page link" full v={v} placeholder="https://facebook.com/yourbusiness" />
-          <div className="field full">
-            <label htmlFor="photos">Photos of your real work <span className="muted">(optional)</span></label>
+          <div className="field full photo-ask">
+            <label htmlFor="photos">A photo of a real job or the problem you fix <span className="rec">Strongly recommended</span></label>
             <input id="photos" name="photos" type="file" accept="image/*" multiple />
-            <small>Real jobs, your shop, your truck. We never use AI people or fake before-and-afters.</small>
+            <small>For example a green pool, a leaning fence or a dented garage door. Step back so the whole thing is in the shot. This becomes the background of your flyer. We never use AI people or fake before-and-afters.</small>
           </div>
         </div>
       </fieldset>

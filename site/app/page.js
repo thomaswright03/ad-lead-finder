@@ -153,7 +153,7 @@ export default function Home() {
             </details>
             <details>
               <summary>What do you need from me?</summary>
-              <p>A screenshot of your current ad, what you charge, and any deal you&apos;re willing to run. Photos of your real work help a lot.</p>
+              <p>A screenshot of your current ad, what you charge, and any deal you&apos;re willing to run. A photo of a real job or the problem you fix (a green pool, a leaning fence) makes the best background, so send one if you can.</p>
             </details>
             <details>
               <summary>How fast will I get it?</summary>

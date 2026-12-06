@@ -149,3 +149,5 @@ th, td { padding: 12px 12px 12px 0; border-bottom: 1px solid var(--line); vertic
 @media (max-width: 760px) { .examples { grid-template-columns: minmax(0,1fr); max-width: 380px; margin-inline: auto; } }
 .phone-frame img { aspect-ratio: 9/16; object-fit: cover; }
 @media (min-width: 861px) { .phone-frame { max-width: 400px; margin-left: auto; } }
+.photo-ask { border: 1px dashed var(--blue); border-radius: 12px; padding: 14px; background: rgba(77,155,255,.06); }
+.rec { display: inline-block; margin-left: 8px; font-size: .75rem; font-weight: 800; text-transform: uppercase; letter-spacing: .05em; color: var(--blue); }
