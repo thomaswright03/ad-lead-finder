@@ -103,6 +103,10 @@ jobs:
           if [ -n "$design" ]; then echo "FLYER_EXTRA_SKILLS=$design" >> "$GITHUB_ENV"; else echo "::warning::frontend-design skill not found"; fi
       - name: Remake and compare
         run: |
+          if [ "$COUNT" = "order" ]; then
+            python -m leadfinder.example --orders example-in --out example-out 2>&1 | tee example-out.log
+            exit 0
+          fi
           case "$COUNT" in ''|*[!0-9]*) COUNT=2;; esac
           python -m leadfinder.example --limit "$COUNT" --out example-out 2>&1 | tee example-out.log
       - name: Save the images to this branch

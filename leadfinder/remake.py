@@ -286,7 +286,8 @@ def remake(d: dict, *, command: str = "claude", model: str | None = None,
 
     ``customer_photo`` is a photo the paying customer sent of a real job or problem. When given
     it IS the background: no stock photo is looked for, and the headline is written about it."""
-    img = download_image(d["ad_image_url"]) if d.get("ad_image_url") else None
+    # An order from the website brings the ad as an uploaded file ("ad_image": (bytes, media type)).
+    img = d.get("ad_image") or (download_image(d["ad_image_url"]) if d.get("ad_image_url") else None)
     if img is None:
         log.warning("  remake skipped for %s: couldn't download the ad image", d.get("business"))
         return None
