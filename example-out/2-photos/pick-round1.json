@@ -1,1 +1,9 @@
-{"pick":null,"why":"None show a whole, relatable gate with an obvious problem: 1 is a tight close-up, 2 a mossy fence detail, 3 a rusty utility box, 4 a peeling-paint texture, 5 open derelict gates in a field, 6 an overgrown old barn door.","grades":[{"n":1,"stranger":false,"whole":false,"problem":true,"relatable":false,"note":"tight close-up, old-world"},{"n":2,"stranger":false,"whole":false,"problem":false,"relatable":false,"note":"mossy detail, dark"},{"n":3,"stranger":false,"whole":false,"problem":true,"relatable":false,"note":"rusty box, not a gate"},{"n":4,"stranger":false,"whole":false,"problem":true,"relatable":false,"note":"texture only"},{"n":5,"stranger":false,"whole":false,"problem":false,"relatable":false,"note":"open gates in field, cut off"},{"n":6,"stranger":false,"whole":false,"problem":false,"relatable":false,"note":"overgrown old barn door"}]}
+{"pick": null, "why": "All six are old-world, derelict or close-up doors that no Phoenix homeowner would call their own, so none passes the that's-mine test.",
+"grades": [
+{"n": 1, "stranger": true, "whole": true, "problem": true, "relatable": false, "note": "crumbling old European wall, brick showing"},
+{"n": 2, "stranger": false, "whole": true, "problem": false, "relatable": false, "note": "adobe village door, problem not obvious"},
+{"n": 3, "stranger": true, "whole": true, "problem": true, "relatable": false, "note": "peeling door, derelict old-world house"},
+{"n": 4, "stranger": false, "whole": true, "problem": false, "relatable": false, "note": "cobblestone old-world, door only mildly worn"},
+{"n": 5, "stranger": false, "whole": false, "problem": true, "relatable": false, "note": "extreme close-up of peeling paint, no door visible"},
+{"n": 6, "stranger": true, "whole": true, "problem": true, "relatable": false, "note": "derelict, dark, broken lower panel"}
+]}

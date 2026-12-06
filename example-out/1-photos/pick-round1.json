@@ -1,7 +1,8 @@
-{"pick": null, "why": "None pass: 1 is a tight close-up of a decorative gate and wall, 2 is an overgrown yard with no gate, 3 is a close-up of mossy planks, 4 is a derelict crumbling door, 5 is a dark moody mansion with an intact fence.",
+{"pick": null, "why": "None pass: crops are close-ups or textures (1, 2, 3), a fine gate with no problem (4), or a ruined gate in a field (5).",
 "grades": [
-{"n":1,"stranger":false,"whole":false,"problem":false,"relatable":false,"note":"tight close-up, cut off, old-world wall"},
-{"n":2,"stranger":false,"whole":false,"problem":false,"relatable":false,"note":"weedy yard, no gate, overgrown"},
-{"n":3,"stranger":false,"whole":false,"problem":false,"relatable":false,"note":"mossy planks close-up, unclear"},
-{"n":4,"stranger":true,"whole":true,"problem":true,"relatable":false,"note":"crumbling door, derelict, not a gate"},
-{"n":5,"stranger":false,"whole":true,"problem":false,"relatable":false,"note":"dark mansion, fence intact"}]}
+{"n":1,"stranger":false,"whole":false,"problem":false,"relatable":false,"note":"overgrown yard through a fence, no gate"},
+{"n":2,"stranger":false,"whole":false,"problem":false,"relatable":false,"note":"tight crop of rusty scroll panel, old wall"},
+{"n":3,"stranger":false,"whole":false,"problem":false,"relatable":false,"note":"close-up of mossy gate slats"},
+{"n":4,"stranger":false,"whole":true,"problem":false,"relatable":true,"note":"intact gate, no problem shown"},
+{"n":5,"stranger":false,"whole":false,"problem":true,"relatable":false,"note":"ruined wooden doors in a field, edge cut off"}
+]}

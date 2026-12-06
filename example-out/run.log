@@ -1,17 +1,15 @@
-18:20:53 INFO 3 lead(s) to compare
-18:20:53 INFO Lead 1: Phoenix Iron Fence and Gate
-18:21:43 WARNING Image download failed: HTTP Error 404: Not Found
-18:21:43 WARNING Image download failed: HTTP Error 404: Not Found
-18:22:18 WARNING Image download failed: HTTP Error 404: Not Found
-18:22:18 WARNING Image download failed: HTTP Error 404: Not Found
-18:22:25 INFO   photo: round 1: none of 5 passed: None pass: 1 is a tight close-up of a decorative gate and wall, 2 is an overgrown yard with no gate, 3 is a close-up of mossy planks, 4 is a derelict crumbling door, 5 is a dark moody mansion with an intact fence.; round 2: none of 4 passed: None pass: 6 is a padlock close-up, 7 is an ornate old-world gate with no obvious rust or sag, 8 is a crumbling old-world door, 9 is a barbed-wire post in a field.
-18:22:25 INFO   lead 1: no photo passed (round 1: none of 5 passed: None pass: 1 is a tight close-up of a decorative gate and wall, 2 is an overgrown yard with no gate, 3 is a close-up of mossy planks, 4 is a derelict crumbling door, 5 is a dark moody mansion with an intact fence.; round 2: none of 4 passed: None pass: 6 is a padlock close-up, 7 is an ornate old-world gate with no obvious rust or sag, 8 is a crumbling old-world door, 9 is a barbed-wire post in a field.)
-18:22:25 INFO Lead 2: Radiant Wall LLC
-18:23:10 WARNING Image download failed: HTTP Error 404: Not Found
-18:23:48 WARNING Image download failed: HTTP Error 404: Not Found
-18:23:58 INFO   photo: round 1: none of 6 passed: None show a whole, relatable gate with an obvious problem: 1 is a tight close-up, 2 a mossy fence detail, 3 a rusty utility box, 4 a peeling-paint texture, 5 open derelict gates in a field, 6 an overgrown old barn door.; round 2: none of 5 passed: None shows a warped, rusty, rattling home gate: 7 is a dark urban commercial fence, 8 is a nice intact gate, 9 is a tight close-up of a fine fence, 10 is an old-world barred door, 11 is just a texture.
-18:23:58 INFO   lead 2: no photo passed (round 1: none of 6 passed: None show a whole, relatable gate with an obvious problem: 1 is a tight close-up, 2 a mossy fence detail, 3 a rusty utility box, 4 a peeling-paint texture, 5 open derelict gates in a field, 6 an overgrown old barn door.; round 2: none of 5 passed: None shows a warped, rusty, rattling home gate: 7 is a dark urban commercial fence, 8 is a nice intact gate, 9 is a tight close-up of a fine fence, 10 is an old-world barred door, 11 is just a texture.)
-18:23:58 INFO Lead 3: Best Garage Door Deals
-18:24:42 WARNING Image download failed: HTTP Error 404: Not Found
-18:25:26 INFO   photo: round 1: none of 6 passed: None shows a visibly worn, damaged or dated garage door as a big, obvious problem; most are clean doors on tidy homes and crop-1 is a shadowed modern door.; round 2: none of 6 passed: None shows a worn garage door on an ordinary Phoenix home; they are shopfront shutters, old-world doors or a utility box, so none passes the 'that's mine' test or fits the garage door headline.
-18:25:26 INFO   lead 3: no photo passed (round 1: none of 6 passed: None shows a visibly worn, damaged or dated garage door as a big, obvious problem; most are clean doors on tidy homes and crop-1 is a shadowed modern door.; round 2: none of 6 passed: None shows a worn garage door on an ordinary Phoenix home; they are shopfront shutters, old-world doors or a utility box, so none passes the 'that's mine' test or fits the garage door headline.)
+18:43:05 INFO 3 lead(s) to compare
+18:43:05 INFO Lead 1: Phoenix Iron Fence and Gate
+18:44:08 WARNING Image download failed: HTTP Error 404: Not Found
+18:45:00 WARNING Image download failed: HTTP Error 404: Not Found
+18:45:09 INFO   photo: round 1: none of 5 passed: None pass: crops are close-ups or textures (1, 2, 3), a fine gate with no problem (4), or a ruined gate in a field (5).; round 2: none of 6 passed: None show a whole, ordinary home fence or gate with an obvious problem that fits the dog-escape headline.
+18:45:09 INFO   lead 1: no photo passed (round 1: none of 5 passed: None pass: crops are close-ups or textures (1, 2, 3), a fine gate with no problem (4), or a ruined gate in a field (5).; round 2: none of 6 passed: None show a whole, ordinary home fence or gate with an obvious problem that fits the dog-escape headline.)
+18:45:09 INFO Lead 2: Radiant Wall LLC
+18:45:59 WARNING Image download failed: HTTP Error 404: Not Found
+18:47:04 WARNING Image download failed: HTTP Error 404: Not Found
+18:47:13 INFO   photo: round 1: none of 6 passed: All six are old-world, derelict or close-up doors that no Phoenix homeowner would call their own, so none passes the that's-mine test.; round 2: none of 5 passed: None pass: the only door with an obvious problem (7) sits in an old-world stone building, and the others show no real door problem or are not a house door.
+18:47:13 INFO   lead 2: no photo passed (round 1: none of 6 passed: All six are old-world, derelict or close-up doors that no Phoenix homeowner would call their own, so none passes the that's-mine test.; round 2: none of 5 passed: None pass: the only door with an obvious problem (7) sits in an old-world stone building, and the others show no real door problem or are not a house door.)
+18:47:13 INFO Lead 3: Best Garage Door Deals
+18:48:05 WARNING Image download failed: HTTP Error 404: Not Found
+18:49:42 INFO   photo: round 1: none of 4 passed: None shows a garage door with a problem: all four are intact, closed doors, and crop 1 is a shed with the door cut off by the edge.; round 2: none of 3 passed: None shows a down, broken or bent garage door: 5 is a close-up of a spring with red text, 6 is an intact door on a townhouse, 7 is a pristine door with no problem.
+18:49:42 INFO   lead 3: no photo passed (round 1: none of 4 passed: None shows a garage door with a problem: all four are intact, closed doors, and crop 1 is a shed with the door cut off by the edge.; round 2: none of 3 passed: None shows a down, broken or bent garage door: 5 is a close-up of a spring with red text, 6 is an intact door on a townhouse, 7 is a pristine door with no problem.)

@@ -1,71 +1,71 @@
 [
  {
   "n": 1,
-  "page": "https://www.pexels.com/photo/close-up-of-an-old-fence-and-gate-in-front-of-a-house-22707296/",
-  "by": "Pexels contributor",
-  "size": "1440x954"
+  "page": "https://www.pexels.com/photo/weathered-wooden-door-on-old-stucco-wall-35562444/",
+  "by": "unknown (see page)",
+  "size": "1440x1960"
  },
  {
   "n": 2,
-  "page": "https://www.pexels.com/photo/brown-wooden-fence-with-holes-116916/",
-  "by": "Pexels contributor",
-  "size": "1440x811"
+  "page": "https://www.pexels.com/photo/old-adobe-house-with-weathered-blue-door-28575908/",
+  "by": "unknown (see page)",
+  "size": "1440x960"
  },
  {
   "n": 3,
-  "page": "https://www.pexels.com/photo/rusty-metal-door-on-white-concrete-wall-5706365/",
-  "by": "Pexels contributor",
-  "size": "1440x1920"
+  "page": "https://www.pexels.com/photo/damaged-house-door-and-windows-15812690/",
+  "by": "unknown (see page)",
+  "size": "1440x2560"
  },
  {
   "n": 4,
-  "page": "https://www.pexels.com/photo/a-broken-wooden-door-3714194/",
-  "by": "Pexels contributor",
-  "size": "1440x960"
+  "page": "https://www.pexels.com/photo/rustic-weathered-door-on-vintage-building-33953797/",
+  "by": "unknown (see page)",
+  "size": "1440x1920"
  },
  {
   "n": 5,
-  "page": "https://www.pexels.com/photo/gray-wooden-gate-between-grass-259888/",
-  "by": "Pexels contributor",
-  "size": "1440x1006"
- },
- {
-  "n": 6,
-  "page": "https://www.pexels.com/photo/decaying-wooden-gate-in-a-stone-wall-17835377/",
-  "by": "Pexels contributor",
-  "size": "1440x1080"
- },
- {
-  "n": 7,
-  "page": "https://www.pexels.com/photo/broken-gate-in-an-alley-12171942/",
-  "by": "Pexels",
+  "page": "https://www.pexels.com/photo/a-broken-wooden-door-3714194/",
+  "by": "unknown (see page)",
   "size": "1440x960"
  },
  {
+  "n": 6,
+  "page": "https://www.pexels.com/photo/dilapidated-door-on-a-brick-house-14333402/",
+  "by": "unknown (see page)",
+  "size": "1440x1920"
+ },
+ {
+  "n": 7,
+  "page": "https://www.pexels.com/photo/a-dilapidated-blue-wooden-door-5503066/",
+  "by": "Mike van Schoonderwalt",
+  "size": "1440x1069"
+ },
+ {
   "n": 8,
-  "page": "https://www.pexels.com/photo/house-with-wooden-fence-8720299/",
-  "by": "Pexels",
-  "size": "1440x1800"
+  "page": "https://www.pexels.com/photo/tree-shadow-on-house-entrance-11739903/",
+  "by": "see Pexels page",
+  "size": "1440x1827"
  },
  {
   "n": 9,
-  "page": "https://www.pexels.com/photo/white-wooden-fence-beside-the-brown-brick-wall-9581523/",
-  "by": "Pexels",
+  "page": "https://www.pexels.com/photo/old-building-with-withered-doors-7561187/",
+  "by": "see Pexels page",
   "size": "1440x2160"
  },
  {
   "n": 10,
-  "page": "https://www.pexels.com/photo/rustic-wooden-door-with-iron-grate-in-urban-setting-35386192/",
-  "by": "Pexels",
-  "size": "1440x2563"
+  "page": "https://www.pexels.com/photo/rusty-metal-door-on-white-concrete-wall-5706365/",
+  "by": "see Pexels page",
+  "size": "1440x1920"
  },
  {
   "n": 11,
-  "page": "https://www.pexels.com/photo/texture-of-rusty-metal-surface-with-vertical-stripes-or-slats-and-cracked-paint-in-tones-of-green-white-and-yellow-old-weathered-gate-background-with-empty-space-for-text-17144064/",
-  "by": "Pexels",
-  "size": "1440x960"
+  "page": "https://www.pexels.com/photo/yellow-door-3723719/",
+  "by": "see Pexels page",
+  "size": "1440x1920"
  },
  {
-  "rejected_before_looking": "https://www.pexels.com/photo/fence-2912/: couldn't be downloaded"
+  "rejected_before_looking": "https://www.pexels.com/photo/facade-of-suburban-house-5517853/: couldn't be downloaded"
  }
 ]

@@ -1,6 +1,8 @@
-{"pick": null, "why": "None pass: 6 is a padlock close-up, 7 is an ornate old-world gate with no obvious rust or sag, 8 is a crumbling old-world door, 9 is a barbed-wire post in a field.", "grades": [
-{"n": 6, "stranger": false, "whole": false, "problem": false, "relatable": false, "note": "tight padlock close-up, not a gate"},
-{"n": 7, "stranger": false, "whole": true, "problem": false, "relatable": false, "note": "ornate old-world locked gate, no clear rust/sag, dark"},
-{"n": 8, "stranger": false, "whole": true, "problem": false, "relatable": false, "note": "rusty door grille on crumbling old building, not a gate"},
-{"n": 9, "stranger": false, "whole": false, "problem": false, "relatable": false, "note": "wood post with barbed wire, rural, B&W, not a gate"}
+{"pick": null, "why": "None show a whole, ordinary home fence or gate with an obvious problem that fits the dog-escape headline.", "grades": [
+{"n": 6, "stranger": false, "whole": true, "problem": false, "relatable": false, "note": "tidy fence, no problem; moody mono Victorian"},
+{"n": 7, "stranger": false, "whole": false, "problem": false, "relatable": true, "note": "cropped picket gate, tiny rusty latch"},
+{"n": 8, "stranger": false, "whole": false, "problem": false, "relatable": false, "note": "ornate gate padlocked, cut off, no clear fault"},
+{"n": 9, "stranger": true, "whole": true, "problem": true, "relatable": false, "note": "bent chain-link gate but dark urban lot, not a home"},
+{"n": 10, "stranger": true, "whole": false, "problem": true, "relatable": false, "note": "close-up hole in chain link, no home visible"},
+{"n": 11, "stranger": false, "whole": false, "problem": false, "relatable": false, "note": "close-up post with barbed wire, not a home"}
 ]}

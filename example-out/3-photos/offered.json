@@ -1,74 +1,56 @@
 [
  {
   "n": 1,
-  "page": "https://www.pexels.com/photo/garage-door-in-building-7996765/",
-  "by": "unknown",
-  "size": "1440x960"
+  "page": "https://commons.wikimedia.org/wiki/File:Car_garage_-House_Detached-_July_4th_2008.JPG",
+  "by": "Micov (CC BY 3.0, Wikimedia Commons)",
+  "size": "1920x1440"
  },
  {
   "n": 2,
-  "page": "https://www.pexels.com/photo/photo-of-a-home-exterior-7578862/",
-  "by": "unknown",
-  "size": "1440x811"
+  "page": "https://www.pexels.com/photo/garage-door-in-building-7996765/",
+  "by": "Tasso Mitsarakis",
+  "size": "1440x960"
  },
  {
   "n": 3,
-  "page": "https://www.pexels.com/photo/photo-of-a-house-facade-4030037/",
-  "by": "unknown",
-  "size": "1440x960"
+  "page": "https://commons.wikimedia.org/wiki/File:Wooden_garage_door.jpg",
+  "by": "Unknown authorUnknown author (Public domain, Wikimedia Commons)",
+  "size": "1600x1200"
  },
  {
   "n": 4,
-  "page": "https://www.pexels.com/photo/facade-of-a-house-10486074/",
-  "by": "unknown",
-  "size": "1440x960"
+  "page": "https://commons.wikimedia.org/wiki/File:Garage_door.JPG",
+  "by": "TerriersFan at en.wikipedia (CC BY 2.5, Wikimedia Commons)",
+  "size": "1920x1106"
  },
  {
   "n": 5,
-  "page": "https://www.pexels.com/photo/photo-of-house-3555615/",
-  "by": "unknown",
-  "size": "1440x960"
+  "page": "https://commons.wikimedia.org/wiki/File:Garage_door_spring_needs_a_safety_cable_through_it.jpg",
+  "by": "Tomwsulcer (CC0, Wikimedia Commons)",
+  "size": "1178x632"
  },
  {
   "n": 6,
-  "page": "https://www.pexels.com/photo/white-and-brown-wooden-house-near-bare-trees-under-white-sky-3935333/",
-  "by": "unknown",
+  "page": "https://www.pexels.com/photo/a-brick-adjacent-houses-with-brown-garage-doors-7028099/",
+  "by": "Pexels",
   "size": "1440x960"
  },
  {
   "n": 7,
-  "page": "https://www.pexels.com/photo/yellow-garage-doors-24304902/",
-  "by": "Pexels",
-  "size": "1440x2160"
- },
- {
-  "n": 8,
-  "page": "https://www.pexels.com/photo/dirty-roll-up-door-3031749/",
+  "page": "https://www.pexels.com/photo/garage-driveway-with-flowering-plants-on-side-12127816/",
   "by": "Pexels",
   "size": "1440x960"
  },
  {
-  "n": 9,
-  "page": "https://www.pexels.com/photo/damaged-house-door-and-windows-15812690/",
-  "by": "Pexels",
-  "size": "1440x2560"
+  "rejected_before_looking": "https://commons.wikimedia.org/wiki/File:SektionaltorKnick.JPG: licence doesn't allow use in an ad (or it couldn't be checked)"
  },
  {
-  "n": 10,
-  "page": "https://www.pexels.com/photo/rusty-metal-door-on-white-concrete-wall-5706365/",
-  "by": "Pexels",
-  "size": "1440x1920"
+  "rejected_before_looking": "https://commons.wikimedia.org/wiki/File:Garage_door_20180630.jpg: licence doesn't allow use in an ad (or it couldn't be checked)"
  },
  {
-  "n": 11,
-  "page": "https://www.pexels.com/photo/white-concrete-structure-959308/",
-  "by": "Pexels",
-  "size": "1440x957"
+  "rejected_before_looking": "https://commons.wikimedia.org/wiki/File:Garage_Doors_Raleigh_NC.jpg: licence doesn't allow use in an ad (or it couldn't be checked)"
  },
  {
-  "n": 12,
-  "page": "https://www.pexels.com/photo/a-dilapidated-blue-wooden-door-5503066/",
-  "by": "Pexels",
-  "size": "1440x1069"
+  "rejected_before_looking": "https://commons.wikimedia.org/wiki/File:Peeling_Paint_2_UK.jpg: licence doesn't allow use in an ad (or it couldn't be checked)"
  }
 ]
