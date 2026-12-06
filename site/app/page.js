@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import { PACKAGES, SALE_LABEL, TURNAROUND, REVISIONS, money } from '@/lib/site';
+import { TIERS, SALE_LABEL, TURNAROUND, REVISIONS, money } from '@/lib/site';
 
 export default function Home() {
   return (
@@ -13,7 +13,7 @@ export default function Home() {
             customer&apos;s problem, your price and one real deal, on a real photo.
           </p>
           <div className="cta">
-            <Link href="/order?package=quality" className="btn">Fix my ad for $19</Link>
+            <Link href="/order?package=quality" className="btn">Fix my ad for $18.99</Link>
             <Link href="#pricing" className="btn ghost">See pricing</Link>
           </div>
           <p className="note muted">Ready to post in {TURNAROUND}. Static or animated. Caption and hashtags included.</p>
@@ -95,15 +95,22 @@ export default function Home() {
           <h2>Pick your flyer.</h2>
           <p className="muted">One-time price. No subscription.</p>
           <div className="prices">
-            {PACKAGES.map((p) => (
-              <div key={p.id} className={'price' + (p.popular ? ' popular' : '')}>
-                {p.popular && <span className="tag">Most popular</span>}
-                <h3>{p.name}</h3>
-                <div className="amt"><b>{money(p.sale)}</b><s>{money(p.list)}</s></div>
+            {TIERS.map((t) => (
+              <div key={t.id} className={'price' + (t.popular ? ' popular' : '')}>
+                {t.popular && <span className="tag">Most popular</span>}
+                <h3>{t.name} flyer</h3>
+                <div className="amt"><b>{money(t.single)}</b><s>{money(t.singleList)}</s></div>
                 <div className="off">{SALE_LABEL}</div>
-                <p>{p.blurb}</p>
-                <ul>{p.includes.map((i) => <li key={i}>{i}</li>)}</ul>
-                <Link href={`/order?package=${p.id}`} className={'btn' + (p.popular ? '' : ' ghost')}>Order {p.sale === 49 ? 'the 3-pack' : 'this'}</Link>
+                <p>{t.blurb}</p>
+                <ul>{t.includes.map((i) => <li key={i}>{i}</li>)}</ul>
+                <div className="pack">
+                  <div><strong>3-pack: {money(t.pack)}</strong> <s>{money(t.packList)}</s></div>
+                  <span>About {money(Math.round(t.pack / 3 * 100) / 100)} each. Three different versions to test.</span>
+                </div>
+                <div className="two">
+                  <Link href={`/order?package=${t.id}`} className={'btn' + (t.popular ? '' : ' ghost')}>Order 1</Link>
+                  <Link href={`/order?package=${t.id}-3`} className="btn ghost">Order 3</Link>
+                </div>
               </div>
             ))}
           </div>
@@ -143,7 +150,7 @@ export default function Home() {
         <div className="wrap">
           <h2>Your next boost should bring calls.</h2>
           <p>Send us your ad today. You&apos;ll have a new one in {TURNAROUND}.</p>
-          <Link href="/order?package=quality" className="btn">Fix my ad for $19</Link>
+          <Link href="/order?package=quality" className="btn">Fix my ad for $18.99</Link>
         </div>
       </section>
     </main>

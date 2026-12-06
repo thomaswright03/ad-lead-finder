@@ -1,40 +1,43 @@
 // Everything a customer sees about the offer lives here, so prices and promises change in one place.
 export const BUSINESS = 'Wright AI Solutions';
 
-// Thomas's rule: list price = sale price / 0.4, shown crossed out next to the sale price.
-const list = (sale) => Math.round((sale / 0.4) * 100) / 100;
+// Thomas's rule: crossed-out list price = round sale price / 0.4 (prices end in .99, the list uses the whole dollar).
+const list = (sale) => Math.round(((Math.round(sale)) / 0.4) * 100) / 100;
 
-export const PACKAGES = [
+// Each tier sells as 1 flyer or a 3-pack.
+export const TIERS = [
   {
     id: 'basic',
-    name: 'Basic flyer',
-    sale: 15,
+    name: 'Basic',
+    single: 14.99,
+    pack: 30.99,
     blurb: 'Your ad on a clean template: your headline, price and phone number.',
-    includes: ['1 flyer, 9:16 for Stories and Reels', 'Plain template layout', 'Caption with hashtags'],
+    includes: ['9:16 for Stories and Reels', 'Plain template layout', 'Caption with hashtags'],
   },
   {
     id: 'quality',
-    name: 'Quality flyer',
-    sale: 19,
+    name: 'Quality',
+    single: 18.99,
+    pack: 38.99,
     popular: true,
     blurb: 'Rebuilt from scratch around the problem your customer feels, your price and one real deal.',
-    includes: ['1 custom flyer, 9:16', 'Hook written for your customer', 'Real photo of the problem, never AI art', 'Caption with hashtags'],
+    includes: ['Custom 9:16 flyer', 'Hook written for your customer', 'Real photo of the problem, never AI art', 'Caption with hashtags'],
   },
   {
     id: 'animated',
-    name: 'Animated flyer',
-    sale: 29,
-    blurb: 'Your quality flyer with motion, like the hook typing out or the price stamping in, so it stops the scroll in Reels and Stories.',
-    includes: ['1 custom flyer, 9:16', 'Short looping animation (video file)', 'Still version included', 'Caption with hashtags'],
+    name: 'Animated',
+    single: 28.99,
+    pack: 58.99,
+    blurb: 'A quality flyer with motion, like the hook typing out or the price stamping in, to stop the scroll in Reels and Stories.',
+    includes: ['Custom 9:16 flyer', 'Short looping animation (video file)', 'Still version included', 'Caption with hashtags'],
   },
-  {
-    id: 'three',
-    name: '3 quality flyers',
-    sale: 49,
-    blurb: 'Three different custom flyers, so you can test which one brings in the most calls.',
-    includes: ['3 custom flyers, 9:16', 'Three different hooks to test', 'Real photos only', 'Captions with hashtags'],
-  },
-].map((p) => ({ ...p, list: list(p.sale) }));
+].map((t) => ({ ...t, singleList: list(t.single), packList: list(t.pack) }));
+
+// Orderable packages: "quality" is 1 flyer, "quality-3" is the 3-pack.
+export const PACKAGES = TIERS.flatMap((t) => [
+  { id: t.id, tier: t.id, qty: 1, name: `${t.name} flyer`, sale: t.single, list: t.singleList },
+  { id: `${t.id}-3`, tier: t.id, qty: 3, name: `3 ${t.name.toLowerCase()} flyers`, sale: t.pack, list: t.packList },
+]);
 
 export const SALE_LABEL = '40% off';
 
@@ -43,4 +46,5 @@ export const TURNAROUND = '2 business days';
 export const REVISIONS = 'one round of changes';
 
 export const money = (n) => '$' + (Number.isInteger(n) ? n : n.toFixed(2));
-export const findPackage = (id) => PACKAGES.find((p) => p.id === id);
+const ALIASES = { three: 'quality-3' }; // old link
+export const findPackage = (id) => PACKAGES.find((p) => p.id === (ALIASES[id] || id));

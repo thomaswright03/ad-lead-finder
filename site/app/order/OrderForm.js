@@ -1,7 +1,7 @@
 'use client';
 import { useActionState, useState } from 'react';
 import { useFormStatus } from 'react-dom';
-import { PACKAGES, SALE_LABEL, money } from '@/lib/site';
+import { PACKAGES, TIERS, SALE_LABEL, findPackage, money } from '@/lib/site';
 import { placeOrder } from './actions';
 
 function Submit({ label }) {
@@ -24,8 +24,10 @@ function Field({ name, label, hint, type = 'text', full, required, v, ...rest })
 export default function OrderForm({ initialPackage, promo, payOn }) {
   const [state, action] = useActionState(placeOrder, null);
   const v = state?.values;
-  const [pick, setPick] = useState(v?.package || initialPackage);
-  const pkg = PACKAGES.find((p) => p.id === pick) || PACKAGES[1];
+  const start = findPackage(v?.package || initialPackage) || PACKAGES[2];
+  const [tier, setTier] = useState(start.tier);
+  const [qty, setQty] = useState(start.qty);
+  const pkg = findPackage(qty === 3 ? `${tier}-3` : tier);
 
   return (
     <form action={action} className="form">
@@ -34,12 +36,21 @@ export default function OrderForm({ initialPackage, promo, payOn }) {
 
       <fieldset>
         <legend>1. Pick your flyer</legend>
+        <input type="hidden" name="package" value={pkg.id} />
         <div className="pick">
-          {PACKAGES.map((p) => (
-            <label key={p.id}>
-              <input type="radio" name="package" value={p.id} checked={pick === p.id} onChange={() => setPick(p.id)} />
-              <strong>{p.name}</strong>
-              <div className="p"><b>{money(p.sale)}</b><s>{money(p.list)}</s></div>
+          {TIERS.map((t) => (
+            <label key={t.id}>
+              <input type="radio" name="tier" value={t.id} checked={tier === t.id} onChange={() => setTier(t.id)} />
+              <strong>{t.name}</strong>
+              <div className="p"><b>{money(qty === 3 ? t.pack : t.single)}</b><s>{money(qty === 3 ? t.packList : t.singleList)}</s></div>
+            </label>
+          ))}
+        </div>
+        <div className="qty" role="radiogroup" aria-label="How many flyers">
+          {[1, 3].map((n) => (
+            <label key={n}>
+              <input type="radio" name="qty" value={n} checked={qty === n} onChange={() => setQty(n)} />
+              {n === 1 ? '1 flyer' : '3-pack (three different versions)'}
             </label>
           ))}
         </div>
