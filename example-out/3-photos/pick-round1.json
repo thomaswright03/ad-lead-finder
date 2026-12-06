@@ -1,0 +1,5 @@
+{"pick": null, "why": "Crop 1 is a clean garage door with no visible problem; crop 2 is a peeling house door, not a garage door.",
+"grades": [
+{"n": 1, "stranger": false, "whole": true, "problem": false, "note": "clean door, no damage"},
+{"n": 2, "stranger": false, "whole": true, "problem": false, "note": "peeling front door, not garage"}
+]}
