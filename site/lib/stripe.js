@@ -1,3 +1,4 @@
+import crypto from 'node:crypto';
 // Stripe Checkout over its REST API (no SDK). Only used when STRIPE_SECRET_KEY is set.
 const API = 'https://api.stripe.com/v1';
 
@@ -33,3 +34,14 @@ export function createCheckout({ order, pkg, origin }) {
 }
 
 export const getCheckout = (id) => call('GET', `/checkout/sessions/${encodeURIComponent(id)}`);
+
+/** Check a webhook really came from Stripe (Stripe-Signature header, STRIPE_WEBHOOK_SECRET). */
+export function verifyWebhook(body, header, secret = process.env.STRIPE_WEBHOOK_SECRET, now = Date.now()) {
+  if (!secret || !header) return false;
+  const parts = header.split(',').map((p) => p.trim().split('='));
+  const t = parts.find(([k]) => k === 't')?.[1];
+  const sigs = parts.filter(([k]) => k === 'v1').map(([, v]) => v);
+  if (!t || !sigs.length || Math.abs(now / 1000 - Number(t)) > 300) return false;
+  const want = crypto.createHmac('sha256', secret).update(`${t}.${body}`).digest('hex');
+  return sigs.some((s) => s.length === want.length && crypto.timingSafeEqual(Buffer.from(s), Buffer.from(want)));
+}

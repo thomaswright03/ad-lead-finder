@@ -1,3 +1,4 @@
+import { kickOn } from '@/lib/kick';
 import { requireAuth } from '@/lib/auth';
 import { draftMessage, emailOn } from '@/lib/email';
 import { findPackage, money } from '@/lib/site';
@@ -43,7 +44,7 @@ export default async function Orders() {
               </div>
             </div>
             <div>
-              {!o.flyer && <p className="muted">{o.status === 'paid' ? 'Flyer not made yet. It is made on the next run.' : 'No flyer is made until the order is paid.'}</p>}
+              {!o.flyer && <p className="muted">{o.status === 'paid' ? (kickOn() ? 'Flyer is being made. It usually shows up here within ten minutes.' : 'Flyer not made yet. It is made on the next daily run.') : 'No flyer is made until the order is paid.'}</p>}
               {o.flyer && o.flyer.status !== 'done' && <p className="notice">{FLYER[o.flyer.status] || o.flyer.status}</p>}
               {o.flyer?.status === 'done' && (
                 <div className="made">

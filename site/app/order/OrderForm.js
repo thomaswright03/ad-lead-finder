@@ -1,5 +1,5 @@
 'use client';
-import { useActionState, useState } from 'react';
+import { useActionState, useEffect, useRef, useState } from 'react';
 import { useFormStatus } from 'react-dom';
 import { PACKAGES, TIERS, SALE_LABEL, findPackage, money } from '@/lib/site';
 import { placeOrder } from './actions';
@@ -55,10 +55,13 @@ export default function OrderForm({ initialPackage, promo, payOn }) {
   const [tier, setTier] = useState(start.tier);
   const [qty, setQty] = useState(start.qty);
   const pkg = findPackage(qty === 3 ? `${tier}-3` : tier);
+  // The message sits at the top of a long form; bring it into view or the button seems to do nothing.
+  const err = useRef(null);
+  useEffect(() => { if (state?.error) err.current?.scrollIntoView({ behavior: 'smooth', block: 'center' }); }, [state]);
 
   return (
     <form action={action} className="form">
-      {state?.error && <div className="err">{state.error}</div>}
+      {state?.error && <div className="err" ref={err} role="alert">{state.error}</div>}
       <input type="hidden" name="promo" value={promo || ''} />
 
       <fieldset>
