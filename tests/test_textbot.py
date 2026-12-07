@@ -115,3 +115,49 @@ def test_reading_the_daily_review():
     good = '{"summary": "Fine day.", "went_well": [], "improve": [], "conversations": [{"lead_id": 3, "grade": "A", "why": "clear"}], "risky": []}'
     assert tb.read_review("Here you go:\n" + good)["conversations"][0]["grade"] == "A"
     assert tb.read_review("not json") is None and tb.read_review('{"summary": "x"}') is None
+
+
+def test_a_token_with_a_line_break_is_cleaned(monkeypatch):
+    # The secret in GitHub had a line break in it, and Claude Code refused it (2026-12-07).
+    monkeypatch.setenv("CLAUDE_CODE_OAUTH_TOKEN", "abc\n def\n")
+    seen = {}
+
+    class R:
+        returncode = 0
+        stdout = "<text>ok</text>"
+        stderr = ""
+
+    def run(cmd, **kw):
+        seen.update(kw)
+        return R()
+    assert tb.claude("hi", "system", run=run) == "<text>ok</text>"
+    assert seen["env"]["CLAUDE_CODE_OAUTH_TOKEN"] == "abcdef"
+
+
+class FakeDb:
+    """Just enough of a database for work(): one lead whose last text is from them."""
+
+    def __init__(self, waited):
+        self.waited, self.sql = waited, []
+
+    def execute(self, q, params=None):
+        self.sql.append(" ".join(str(q).split()))
+        rows = []
+        if "from bot_settings" in q:
+            rows = [("on",)]
+        elif q == tb.NEED_REPLY:
+            rows = [(7, "Ace Fence", 31, self.waited)]
+        elif "select direction, body from texts" in q:
+            rows = [("out", "hi"), ("in", "how much for the animated ones")]
+        return type("Rows", (), {"fetchall": lambda s: rows, "fetchone": lambda s: rows[0] if rows else None})()
+
+
+def test_a_bot_that_could_not_run_does_not_hand_the_lead_over():
+    broken = lambda b, t: tb.Reply(handoff=tb.COULD_NOT_RUN)
+    db = FakeDb(waited=0.1)
+    done = tb.work(db, ask=broken, nudge=None, check=None)
+    assert done["not_written"] == 1 and done["handed_over"] == 0
+    assert not any(q.startswith(("insert", "update")) for q in db.sql)   # nothing recorded: the next run tries again
+    # Still broken two hours later: now a person should see it.
+    db = FakeDb(waited=tb.GIVE_UP_AFTER_HOURS + 0.5)
+    assert tb.work(db, ask=broken, nudge=None, check=None)["handed_over"] == 1

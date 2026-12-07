@@ -51,6 +51,7 @@ NUDGE_2_AFTER_HOURS = 24 * 7  # a week after the first nudge; there is never a t
 MAX_LEAD_AGE_DAYS = 30        # no nudges to someone first texted longer ago than this
 TZ = os.environ.get("APP_TIMEZONE", "America/Phoenix")
 MAX_BOT_TEXTS = 8         # after this many bot texts with one lead, a person takes over
+GIVE_UP_AFTER_HOURS = 2   # a reply the bot still could not write after this long goes to a person
 MAX_LEN = 320             # two text segments
 
 # The service's real prices (site/). The bot may quote these and no other dollar amount.
@@ -170,6 +171,7 @@ def problem(text: str) -> str | None:
 class Reply:
     text: str | None = None      # the text to send
     handoff: str | None = None   # or why a person should take over
+    raw: str | None = None       # exactly what Claude answered, for the test page
 
 
 def read_reply(raw: str) -> Reply:
@@ -189,6 +191,19 @@ def transcript(texts: list[tuple[str, str]]) -> str:
     return "\n".join(f"{'Them' if d == 'in' else 'You'}: {b}" for d, b in texts[-30:])
 
 
+COULD_NOT_RUN = "the bot could not run"
+FAILURES: list[str] = []      # why Claude could not run, this process; the run ends red when there are any
+
+
+def claude_env() -> dict:
+    """The environment for Claude Code. A token copied from a narrow terminal window often carries
+    a line break or spaces, and Claude Code refuses it then, so they are taken out."""
+    env = dict(os.environ)
+    if env.get("CLAUDE_CODE_OAUTH_TOKEN"):
+        env["CLAUDE_CODE_OAUTH_TOKEN"] = "".join(env["CLAUDE_CODE_OAUTH_TOKEN"].split())
+    return env
+
+
 def claude(prompt: str, system: str, *, command: str = "claude", model: str | None = None,
            timeout: int = 180, run=subprocess.run) -> str | None:
     """One answer from Claude Code in print mode, with every tool switched off. None when it could not run."""
@@ -197,21 +212,37 @@ def claude(prompt: str, system: str, *, command: str = "claude", model: str | No
         cmd += ["--model", model]
     with tempfile.TemporaryDirectory() as tmp:   # an empty folder: nothing of ours for it to read
         try:
-            r = run(cmd, cwd=tmp, capture_output=True, text=True, timeout=timeout, stdin=subprocess.DEVNULL)
+            r = run(cmd, cwd=tmp, capture_output=True, text=True, timeout=timeout, stdin=subprocess.DEVNULL, env=claude_env())
         except subprocess.TimeoutExpired:
             log.warning("claude took too long")
+            FAILURES.append(f"no answer within {timeout} seconds")
+            return None
+        except OSError as e:
+            log.warning("claude could not start: %s", e)
+            FAILURES.append(f"could not start: {e}")
             return None
     if r.returncode != 0:
-        log.warning("claude failed: %s", (r.stderr or r.stdout or "")[:300])
+        why = " ".join((r.stderr or r.stdout or "").split())[:300]
+        log.warning("claude failed: %s", why)
+        FAILURES.append(why or f"exit code {r.returncode}")
         return None
     return r.stdout
 
 
-def ask_claude(business: str, texts: list[tuple[str, str]], **kw) -> Reply:
-    """The reply to a lead's latest text."""
-    system = SYSTEM.format(sender=SENDER, business=business, site=SITE, facts=FACTS.format(site=SITE))
-    out = claude(f"Conversation so far:\n{transcript(texts)}\n\nWrite the output now for their most recent message.", system, **kw)
-    return Reply(handoff="the bot could not run") if out is None else read_reply(out)
+def instructions(business: str = "{business}") -> str:
+    """Everything the bot is told before it writes a reply."""
+    return SYSTEM.format(sender=SENDER, business=business, site=SITE, facts=FACTS.format(site=SITE))
+
+
+def ask_claude(business: str, texts: list[tuple[str, str]], *, system: str | None = None, **kw) -> Reply:
+    """The reply to a lead's latest text. `system` swaps in other instructions (the test page uses it)."""
+    out = claude(f"Conversation so far:\n{transcript(texts)}\n\nWrite the output now for their most recent message.",
+                 system or instructions(business), **kw)
+    if out is None:
+        return Reply(handoff=COULD_NOT_RUN)
+    r = read_reply(out)
+    r.raw = out.strip()
+    return r
 
 
 def decide(business: str, texts: list[tuple[str, str]], ask=ask_claude) -> Reply:
@@ -375,14 +406,14 @@ def ask_nudge(business: str, texts: list[tuple[str, str]], stage: int, **kw) -> 
     prompt = f"Conversation so far:\n{transcript(texts)}\n\nWrite the output now."
     out = claude(prompt, system, **kw)
     if out is None:
-        return Nudge(why="the bot could not run")
+        return Nudge(why=COULD_NOT_RUN)
     first = read_nudge(out)
     if first.text or first.skip:
         return first
     retry = (f"\n\nYOUR PREVIOUS DRAFT COULD NOT BE SENT ({first.why}). Put only the text message itself between "
              "<text> and </text>, or answer with one SKIP line as described above.")
     out = claude(prompt + retry, system, **kw)
-    return Nudge(why="the bot could not run") if out is None else read_nudge(out)
+    return Nudge(why=COULD_NOT_RUN) if out is None else read_nudge(out)
 
 
 # ---- database ----------------------------------------------------------------------------------
@@ -428,7 +459,7 @@ where {MINE} and length({DIGITS}) >= 10
 order by l.id limit %(limit)s"""
 
 NEED_REPLY = f"""
-select l.id, l.business, last.id from leads l {LAST}
+select l.id, l.business, last.id, extract(epoch from now() - last.created_at) / 3600 from leads l {LAST}
 where {MINE} and last.direction = 'in'
   and not exists (select 1 from bot_drafts d where d.lead_id = l.id and d.reply_to = last.id)
 order by last.id limit %(limit)s"""
@@ -503,7 +534,7 @@ def thread(db, lead_id: int) -> list[tuple[str, str]]:
 def work(db, *, ask=ask_claude, nudge=ask_nudge, check=ask_handoff, phone: str = "") -> dict:
     """Writes every draft that is due. Returns counts for the log. `phone` (ten digits) limits it to one lead."""
     m = mode(db)
-    done = {"mode": m, "openers": 0, "replies": 0, "nudges": 0, "handed_over": 0, "stopped": 0, "nudges_skipped": 0}
+    done = {"mode": m, "openers": 0, "replies": 0, "nudges": 0, "handed_over": 0, "stopped": 0, "nudges_skipped": 0, "not_written": 0}
     if m == "off":
         return done
     status = "queued" if m == "on" else "draft"
@@ -511,10 +542,15 @@ def work(db, *, ask=ask_claude, nudge=ask_nudge, check=ask_handoff, phone: str =
         save_draft(db, lead_id, "opener", opener(business), status)
         done["openers"] += 1
 
-    for lead_id, business, last_id in db.execute(NEED_REPLY, {"phone": phone, "limit": MAX_REPLIES}).fetchall():
+    for lead_id, business, last_id, waited in db.execute(NEED_REPLY, {"phone": phone, "limit": MAX_REPLIES}).fetchall():
         texts = thread(db, lead_id)
         last = texts[-1][1]
         r = decide(business, texts, ask=ask)
+        if r.handoff == COULD_NOT_RUN and float(waited or 0) < GIVE_UP_AFTER_HOURS:
+            # Our own breakdown, not something the lead said: the next run tries again.
+            log.warning("reply for lead %s not written this time; the next run tries again", lead_id)
+            done["not_written"] += 1
+            continue
         if r.handoff == "STOP":
             stop(db, lead_id, last)
             done["stopped"] += 1
@@ -543,7 +579,7 @@ def work(db, *, ask=ask_claude, nudge=ask_nudge, check=ask_handoff, phone: str =
             tag(db, lead_id, "ai-followups-stopped")
             note(db, lead_id, f"AI stopped follow-ups: {SKIP_MEANS[n.skip]}{f' ({n.why})' if n.why else ''}, so follow-up #{stage} wasn't sent.")
             done["nudges_skipped"] += 1
-        elif n.why == "the bot could not run":
+        elif n.why == COULD_NOT_RUN:
             log.warning("nudge for lead %s not written this time; the next run tries again", lead_id)
         else:
             # Two drafts that could not be sent: leave a marker so this nudge is not tried every hour.
@@ -663,6 +699,10 @@ def main() -> None:
     log.info("%s", done)
     if app and db.execute("select 1 from bot_drafts where status = 'queued' limit 1").fetchone():
         tell_app(db, app)
+    if FAILURES:
+        # Shown in red on the run's page in GitHub, and GitHub emails you about a failed run.
+        print(f"::error::Claude could not write {len(FAILURES)} text(s): {FAILURES[-1]}")
+        raise SystemExit(1)
 
 
 if __name__ == "__main__":

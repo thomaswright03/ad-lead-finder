@@ -1,0 +1,340 @@
+"""A test page for the texting bot, on your own computer. Nothing is sent and nothing is saved.
+
+    python3 -m leadfinder.botlab          # opens http://localhost:3077
+
+You play the lead: type what they might text and see what the bot answers. Start over begins a
+new conversation. It uses the real thing throughout: the same fixed rules as the calling app
+(web/lib/safety.js, run through Node), the same instructions and the same checks as the bot that
+runs in GitHub (leadfinder/textbot.py), and Claude Code on this computer to write the texts. So
+no Twilio, no database, and no leads are involved; it only uses your Claude plan.
+
+Needs: Python 3.10+, the `claude` command signed in on this computer, and Node (for the rules;
+without it a shorter copy of the rules is used and the page says so).
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import shutil
+import subprocess
+import threading
+import time
+import webbrowser
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+
+from . import textbot as tb
+
+RULES = Path(__file__).resolve().parent.parent / "web" / "scripts" / "rules.mjs"
+# The same sentence as STOP_CONFIRMATION in web/lib/inbound.js.
+STOP_CONFIRMATION = f"got it, you won't get any more texts from {os.environ.get('TEXT_COMPANY') or 'Wright AI Solutions'}."
+MODEL = os.environ.get("TEXT_BOT_MODEL") or None
+
+
+def app_rules(body: str | None = None, draft: str | None = None, lead_texts: list[str] | None = None) -> dict:
+    """The calling app's own verdict on a lead's text and on a text the bot wants to send."""
+    out = {"simplified": True, "stop": None, "carrierKeyword": False, "resubscribe": False, "noFollowUp": False,
+           "escalate": [], "stopNeedsPerson": [], "crisis": False, "badLinks": [], "flags": [], "flagsText": ""}
+    if shutil.which("node") and RULES.exists():
+        try:
+            r = subprocess.run(["node", "--no-warnings", str(RULES)], capture_output=True, text=True, timeout=20,
+                               input=json.dumps({"body": body, "draft": draft, "leadTexts": lead_texts or []}))
+            if r.returncode == 0:
+                return {**out, **json.loads(r.stdout), "simplified": False}
+        except (OSError, ValueError, subprocess.TimeoutExpired):
+            pass
+    # No Node here: the bot's own shorter copy of the rules.
+    if body is not None:
+        if tb.is_stop(body):
+            out["stop"] = "opt-out phrase"
+            out["carrierKeyword"] = body.strip().lower().strip(".! ") in ("stop", "stopall", "unsubscribe", "cancel", "end", "quit")
+        why = tb.escalation(body)
+        out["escalate"] = [why] if why else []
+    return out
+
+
+class Lab:
+    """One pretend conversation, handled the way the app and the bot handle a real one."""
+
+    def __init__(self, *, ask=None, nudge=None, check=None, rules=app_rules):
+        self._ask = ask or (lambda business, texts, system: tb.ask_claude(business, texts, system=system, model=MODEL))
+        self._nudge = nudge or (lambda business, texts, stage: tb.ask_nudge(business, texts, stage, model=MODEL))
+        self._check = check or (lambda draft: tb.ask_handoff(draft, model=MODEL))
+        self._rules = rules
+        self.system: str | None = None     # other instructions to try, with {business} left in
+        self.simplified = False
+        self.start("Ace Fence")
+
+    # ---- the pieces --------------------------------------------------------------------------
+
+    def start(self, business: str = "") -> None:
+        self.business = (business or "").strip()[:60] or "Ace Fence"
+        self.items: list[dict] = []
+        self.tags: list[str] = []
+        self.notes: list[str] = []
+        self.tag("ai-outreach-eligible")
+        self.send(tb.opener(self.business), "Opening text. Fixed wording, no AI.")
+        self.tag("ai-outreach-sent")
+
+    def texts(self) -> list[tuple[str, str]]:
+        return [(i["kind"], i["body"]) for i in self.items if i["kind"] in ("in", "out")]
+
+    def tag(self, name: str) -> None:
+        if name not in self.tags:
+            self.tags.append(name)
+
+    def note(self, body: str) -> None:
+        self.notes.insert(0, body)
+
+    def event(self, body: str, tone: str = "info", detail: str = "") -> None:
+        self.items.append({"kind": "event", "body": body, "tone": tone, "detail": detail})
+
+    def send(self, body: str, label: str, seconds: float | None = None) -> None:
+        self.items.append({"kind": "out", "body": body, "label": label, "seconds": seconds})
+
+    def status(self) -> str:
+        if "ai-opted-out" in self.tags:
+            return "blocked"
+        return "waiting" if "ai-needs-human" in self.tags else "answering"
+
+    def opt_out(self, reason: str, said: str, found_by: str) -> None:
+        self.tag("ai-opted-out")
+        self.note(f'AI marked opted-out: {reason}. Lead said: "{said[:500]}" Found by: {found_by}. Texts to this number are now blocked.')
+
+    def hand_over(self, why: str, said: str = "") -> None:
+        self.tag("ai-needs-human")
+        self.note(f"AI escalated to human: {why}." + (f' Lead said: "{said[:500]}"' if said else ""))
+
+    def could_not_run(self) -> None:
+        why = tb.FAILURES[-1] if tb.FAILURES else "no reason given"
+        self.event("Claude could not run on this computer, so nothing was written.", "error", why)
+
+    def deliver(self, text: str, label: str, seconds: float) -> bool:
+        """The checks the app runs on a bot text as it goes out (deliver in web/lib/bot.js)."""
+        v = self._rules(draft=text, lead_texts=[b for d, b in self.texts() if d == "in"])
+        if v["badLinks"]:
+            self.hand_over("the bot wrote a link that is not your site")
+            self.event(f"Not sent: it links to {v['badLinks'][0]}, which is not your site. Handed to you.", "warn", f"The text it wrote: {text}")
+            return False
+        self.send(text, label, seconds)
+        if v["flags"]:
+            self.tag("ai-liability-flag")
+            self.note(f'AI liability flag: a text the bot sent should be read by a person. Why: {v["flagsText"]}. Text sent: "{text[:800]}".')
+            self.event(f"Sent, and flagged for you to read: {v['flagsText']}.", "warn")
+        return True
+
+    # ---- what can happen -----------------------------------------------------------------------
+
+    def say(self, body: str) -> None:
+        """The lead texts something. Same order as handleInbound in web/lib/inbound.js."""
+        body = " ".join((body or "").split())[:1000]
+        if not body:
+            return
+        self.items.append({"kind": "in", "body": body})
+        v = self._rules(body=body)
+        self.simplified = v["simplified"]
+        if "ai-opted-out" in self.tags:
+            if v["stop"]:
+                self.note(f'Lead texted another stop request after opting out: "{body}". Nothing was sent.')
+                self.event("Another stop request after opting out. Nothing is sent.", "stop")
+            else:
+                self.tag("ai-needs-human")
+                self.note(f'Lead texted after opting out: "{body}". The AI won\'t reply to someone who asked to stop texts; a person should read it.')
+                self.event("They opted out earlier, so the bot never answers them again. It is flagged for you to read.", "stop")
+            return
+        if v["stop"]:
+            person_has_it = "ai-needs-human" in self.tags
+            self.opt_out(v["stop"], body, "reply")
+            if v["stopNeedsPerson"]:
+                self.tag("ai-needs-human")
+                self.note(f'AI asked a person to read a stop request: "{body}". The same text was also flagged for: {"; ".join(v["stopNeedsPerson"])}.')
+            if v["carrierKeyword"]:
+                self.event("Stop request. Opted out. The phone company sends its own confirmation for this word, so the bot adds nothing.", "stop")
+            elif person_has_it or v["crisis"]:
+                self.event("Stop request. Opted out, with no confirmation text" + (" (a person should read this one)." if v["crisis"] else " (you have this conversation)."), "stop")
+            else:
+                self.send(STOP_CONFIRMATION, "Stop confirmation. Fixed wording, no AI.")
+                self.event("Stop request. Opted out, and texts to this number are now blocked. Decided by fixed rules, no AI.", "stop")
+            return
+        if v["noFollowUp"] and "ai-followups-stopped" not in self.tags:
+            self.tag("ai-followups-stopped")
+            self.note(f'AI stopped follow-ups: the lead asked not to be followed up with ("{body}"). The bot still answers if they text.')
+            self.event("They asked not to be followed up with, so nudges are off. The bot still answers.", "info")
+        if "ai-needs-human" in self.tags:
+            self.event("You have this conversation, so the bot stays quiet. Give it back to the bot to see it answer.", "warn")
+            return
+        if v["escalate"]:
+            self.hand_over("; ".join(v["escalate"]), body)
+            self.event(f"Handed to you: {'; '.join(v['escalate'])}. Decided by fixed rules, before any AI.", "warn")
+            return
+        self.reply()
+
+    def reply(self) -> None:
+        """The bot answers the lead's last text (the replies part of work in textbot.py)."""
+        texts = self.texts()
+        last = texts[-1][1]
+        system = self.system.replace("{business}", self.business) if self.system else None
+        began = time.monotonic()
+        r = tb.decide(self.business, texts, ask=lambda b, t: self._ask(b, t, system))
+        if r.handoff == "STOP":
+            self.opt_out("opt-out phrase", last, "the bot, before writing a reply")
+            self.event("Stop request. Opted out, and texts to this number are now blocked.", "stop")
+            return
+        if r.handoff == tb.COULD_NOT_RUN:
+            self.could_not_run()
+            return
+        if r.handoff:
+            self.hand_over(r.handoff, last)
+            raw = r.raw if r.raw and r.handoff not in r.raw else ""
+            self.event(f"Handed to you: {r.handoff}.", "warn", f"What Claude wrote: {raw}" if raw else "")
+            return
+        if tb.SAYS_NO.search(last):
+            self.tag("ai-followups-stopped")
+            self.note(f'AI stopped follow-ups: the lead said no ("{last[:300]}"). The bot still answers if they text.')
+        after = tb.after_reply(self._check(r.text), last)
+        if not self.deliver(r.text, "Written by Claude", time.monotonic() - began):
+            return
+        if tb.SAYS_NO.search(last):
+            self.event("They said no, so nudges are off. The bot still answers if they text.", "info")
+        if after:
+            for t in after["tags"]:
+                self.tag(t["tag"])
+            self.note(f'{after["note"]} Reply sent: "{r.text}"')
+            self.event({"ai-needs-human": "The bot ended its part with that text, so the conversation is now yours.",
+                        "ai-follow-up-promised": "That text promises a person will do something, so it is flagged for you."}[after["tags"][0]["tag"]], "warn")
+
+    def quiet(self) -> None:
+        """Time passes with no reply: the next nudge, if one is due (the nudges part of work)."""
+        if "ai-opted-out" in self.tags:
+            self.event("No nudge: they opted out.", "stop")
+            return
+        done = [t for t in self.tags if t in tb.DRIP_DONE]
+        if done:
+            self.event("No nudge: " + ("both nudges are already sent, and there is never a third." if "ai-followup-2-sent" in done
+                                         else f"the {done[0]} tag switches nudges off."), "info")
+            return
+        texts = self.texts()
+        if texts[-1][0] == "in":
+            self.event("No nudge: their text is the last one, so the bot owes a reply instead.", "info")
+            return
+        stage = 2 if "ai-followup-1-sent" in self.tags else 1
+        self.event("A day goes by with no reply." if stage == 1 else "Another week goes by with no reply.", "time")
+        began = time.monotonic()
+        n = self._nudge(self.business, texts, stage)
+        if n.text:
+            if self.deliver(n.text, f"Nudge {stage} of 2, written by Claude", time.monotonic() - began):
+                self.tag(f"ai-followup-{stage}-sent")
+        elif n.skip == "STOP":
+            self.opt_out("opt-out phrase", n.why, "the follow-up writer")
+            self.event(f"No nudge: reading the conversation, the bot found a stop request ({n.why}). Opted out.", "stop")
+        elif n.skip:
+            self.tag("ai-followups-stopped")
+            self.note(f"AI stopped follow-ups: {tb.SKIP_MEANS[n.skip]}{f' ({n.why})' if n.why else ''}, so follow-up #{stage} wasn't sent.")
+            self.event(f"No nudge: {tb.SKIP_MEANS[n.skip]}{f' ({n.why})' if n.why else ''}. Nudges are now off.", "info")
+        elif n.why == tb.COULD_NOT_RUN:
+            self.could_not_run()
+        else:
+            self.note(f"AI did not send follow-up #{stage}: its draft could not be sent ({n.why}).")
+            self.event(f"No nudge: what the bot wrote could not be sent ({n.why}).", "warn")
+
+    def give_back(self) -> None:
+        """You remove ai-needs-human: the bot answers again, starting with a text still waiting."""
+        if "ai-needs-human" not in self.tags:
+            return
+        self.tags.remove("ai-needs-human")
+        self.event("You gave the conversation back to the bot.", "info")
+        if "ai-opted-out" not in self.tags and self.texts()[-1][0] == "in":
+            self.reply()
+
+    def state(self) -> dict:
+        return {"business": self.business, "items": self.items, "tags": self.tags, "notes": self.notes,
+                "status": self.status(), "instructions": self.system or tb.instructions(),
+                "changed": bool(self.system), "simplified": self.simplified,
+                "claude": bool(shutil.which("claude")), "node": bool(shutil.which("node")),
+                "suggestions": ["how much for the animated ones", "what do I get for the basic one", "can you do it for $10",
+                                "do you guarantee more calls", "can you call me", "not interested", "please stop texting me"]}
+
+
+# ---- the page ------------------------------------------------------------------------------------
+
+PAGE = (Path(__file__).resolve().parent / "botlab.html")
+
+
+def handler(lab: Lab, port: int):
+    lock = threading.Lock()
+    hosts = {f"localhost:{port}", f"127.0.0.1:{port}"}
+
+    class H(BaseHTTPRequestHandler):
+        def log_message(self, *_):   # quiet
+            pass
+
+        def answer(self, code: int, body: bytes, kind: str = "application/json") -> None:
+            self.send_response(code)
+            self.send_header("content-type", f"{kind}; charset=utf-8")
+            self.send_header("content-length", str(len(body)))
+            self.send_header("cache-control", "no-store")
+            self.end_headers()
+            self.wfile.write(body)
+
+        def state(self) -> None:
+            self.answer(200, json.dumps(lab.state()).encode())
+
+        def do_GET(self):
+            if self.headers.get("host") not in hosts:
+                return self.answer(403, b"{}")
+            if self.path == "/":
+                return self.answer(200, PAGE.read_bytes(), "text/html")
+            if self.path == "/api/state":
+                return self.state()
+            self.answer(404, b"{}")
+
+        def do_POST(self):
+            # Only this page may press the buttons: another website open in the browser cannot
+            # set this header on a request to here.
+            if self.headers.get("host") not in hosts or self.headers.get("x-bot-lab") != "1":
+                return self.answer(403, b"{}")
+            try:
+                data = json.loads(self.rfile.read(min(int(self.headers.get("content-length") or 0), 100_000)) or b"{}")
+            except ValueError:
+                return self.answer(400, b"{}")
+            with lock:   # one thing at a time, in order
+                if self.path == "/api/start":
+                    lab.start(str(data.get("business") or ""))
+                elif self.path == "/api/say":
+                    lab.say(str(data.get("body") or ""))
+                elif self.path == "/api/quiet":
+                    lab.quiet()
+                elif self.path == "/api/giveback":
+                    lab.give_back()
+                elif self.path == "/api/instructions":
+                    text = str(data.get("text") or "").strip()
+                    lab.system = text if text and text != tb.instructions().strip() else None
+                else:
+                    return self.answer(404, b"{}")
+                self.state()
+
+    return H
+
+
+def main() -> None:
+    p = argparse.ArgumentParser(description=__doc__.split("\n")[0])
+    p.add_argument("--port", type=int, default=3077)
+    p.add_argument("--no-browser", action="store_true", help="don't open the page by itself")
+    args = p.parse_args()
+    server = ThreadingHTTPServer(("127.0.0.1", args.port), handler(Lab(), args.port))
+    url = f"http://localhost:{args.port}"
+    print(f"Bot test page: {url}   (Ctrl+C here to stop it)")
+    if not shutil.which("claude"):
+        print("The `claude` command isn't installed here, so the bot can't write anything yet.")
+    if not args.no_browser:
+        threading.Timer(0.5, lambda: webbrowser.open(url)).start()
+    try:
+        server.serve_forever()
+    except KeyboardInterrupt:
+        print("\nStopped.")
+
+
+if __name__ == "__main__":
+    main()

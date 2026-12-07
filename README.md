@@ -164,6 +164,28 @@ it said yes to texts) and a **Bot** page with a three-way switch: Off, Drafts on
   text may only link to the site; a draft with a price not on the list, a promise, or over 320
   characters is never sent; after 8 bot texts a person takes over.
 
+### Try the bot without sending anything (test page on your own computer)
+
+```
+cd ~/repos/ad-lead-finder
+python3 -m leadfinder.botlab
+```
+
+That opens `http://localhost:3077`. You play the lead: type what they might text and see what the
+bot answers. **Start over** begins a new conversation, and **Skip ahead: they don't reply** jumps
+to the next nudge. Each step shows what the live app would record: tags, notes, a hand-off to you,
+a stop request. "What the bot is told" lets you try other instructions on that page only, and
+**Copy this test** copies the conversation so you can paste it to Claude with what to change.
+
+Nothing is sent and nothing is saved: no Twilio, no database, no leads. It runs the same fixed
+rules as the app (through Node) and the same instructions and checks as the GitHub run, and the
+texts are written by Claude Code on this computer, so it needs the `claude` command signed in
+(the Claude plan, no API key). Stop it with Ctrl+C in Terminal.
+
+If the bot ever can't run in GitHub (a bad token, say), the `Text bot` run now ends red with the
+reason, and the lead is left for the next run; only a reply still unwritten after two hours is
+handed to you.
+
 ### Tags, notes and the rest (built to match the Kaizen bot in GoHighLevel)
 
 Every lead has **tags** (table `lead_tags`). The bot reads them to decide what it may do and
