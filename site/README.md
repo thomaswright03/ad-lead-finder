@@ -17,6 +17,7 @@ Open http://localhost:3001. Pages:
 - `/thanks` confirmation
 - `/orders` order inbox, behind a password: each order, its uploads, the finished flyer and a "Send to customer" button
 - `/login` sign-in for the inbox
+- `/admins` live status of the site's critical parts (database, Stripe key and webhook, Resend domain, owner alerts, GitHub flyer runs, stuck or failed orders, which settings exist). It re-checks every minute and has its own login (`ADMIN_USER` and `ADMIN_PASSWORD`)
 
 Without a `DATABASE_URL`, orders and uploads are saved under `site/data/` (git-ignored), which is fine on your own computer. Online, set `DATABASE_URL` and they go to the Neon database the calling app uses (tables `orders` and `order_files`).
 
@@ -40,6 +41,7 @@ Photos are shrunk in the browser before they are sent (1800 px on the long side)
 | `ORDERS_DIR` | Where orders are saved when there is no database. Defaults to `site/data`. |
 | `DATABASE_URL` | The Neon database. Needed online. |
 | `APP_PASSWORD` | Password for `/orders`. Without it the inbox stays closed. |
+| `ADMIN_USER`, `ADMIN_PASSWORD` | Username and password for `/admins`. Without both the status page stays closed. |
 | `RESEND_API_KEY`, `EMAIL_FROM` | Turn on the "Send to customer" email through Resend, e.g. `Wright AI Solutions <orders@wrightaisolutions.org>`. `EMAIL_REPLY_TO` is optional. |
 
 Prices, the sale label, turnaround and revisions text live in `lib/site.js`.
