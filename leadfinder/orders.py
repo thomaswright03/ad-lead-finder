@@ -20,7 +20,10 @@ from __future__ import annotations
 import argparse
 import json
 import logging
+import os
 import re
+import urllib.parse
+import urllib.request
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -114,6 +117,24 @@ def make(order: dict, data_dir: Path, **kw) -> str:
     return status
 
 
+def tell_site(oid: str, site: str | None = None, post=None) -> bool:
+    """Ask the website (SITE_URL) to email the owner that this order's flyer is finished. The site
+    decides what to say from the saved result; a failure here never fails the run."""
+    site = (site if site is not None else os.environ.get("SITE_URL", "")).rstrip("/")
+    if not site:
+        return False
+    url = f"{site}/api/alerts/flyer?id={urllib.parse.quote(oid)}"
+    try:
+        if post:
+            post(url)
+        else:
+            urllib.request.urlopen(urllib.request.Request(url, method="POST", headers={"User-Agent": "flyer-maker"}), timeout=20).read()
+        return True
+    except Exception as e:  # noqa: BLE001
+        log.warning("  could not tell the site about %s: %s", oid, e)
+        return False
+
+
 def make_from_db(db, limit: int = 5, include_unpaid: bool = False, only: str | None = None, **kw) -> dict:
     """Make flyers for paid orders in the database that don't have one, and save each back to its
     row. A failed one is left marked 'failed' so it isn't retried every run; --id retries it."""
@@ -140,6 +161,7 @@ def make_from_db(db, limit: int = 5, include_unpaid: bool = False, only: str | N
              flyer.caption if done else None, oid))
         counts[status] = counts.get(status, 0) + 1
         log.info("  %s", status)
+        tell_site(oid)
     return counts
 
 

@@ -1,5 +1,5 @@
-import { startFlyerRun } from '@/lib/kick';
-import { getOrder, saveOrder } from '@/lib/store';
+import { orderPaid } from '@/lib/paid';
+import { getOrder } from '@/lib/store';
 import { verifyWebhook } from '@/lib/stripe';
 
 export const dynamic = 'force-dynamic';
@@ -16,8 +16,7 @@ export async function POST(req) {
   if (paid) {
     const order = await getOrder(s.metadata?.order_id || s.client_reference_id || '');
     if (order && order.status !== 'paid' && (!order.checkoutId || order.checkoutId === s.id)) {
-      await saveOrder({ ...order, status: 'paid', paidAt: new Date().toISOString(), paidBy: 'stripe' });
-      await startFlyerRun();
+      await orderPaid(order, 'stripe');
     }
   }
   return Response.json({ received: true });

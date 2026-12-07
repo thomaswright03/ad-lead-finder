@@ -1,0 +1,23 @@
+import { alertOwner } from './email';
+import { startFlyerRun } from './kick';
+import { findPackage, money } from './site';
+import { saveOrder } from './store';
+
+const site = () => process.env.SITE_URL || '';
+
+/** The one place an order becomes paid: save it, start its flyer, tell the owner. */
+export async function orderPaid(order, paidBy) {
+  if (order.status === 'paid') return order;
+  const paid = { ...order, status: 'paid', paidAt: new Date().toISOString(), paidBy };
+  await saveOrder(paid);
+  const started = await startFlyerRun();
+  await alertOwner(
+    `Paid order: ${order.business}`,
+    `${order.business} paid for ${findPackage(order.package)?.name || order.package} (${money(order.price)}).\n\n`
+      + `${order.name} · ${order.phone} · ${order.email}\n`
+      + `Sells: ${order.service}\n\n`
+      + (started ? 'The flyer is being made now. You get another email when it is ready to review.' : 'The flyer is made on the next daily run.')
+      + `\n\n${site()}/orders`,
+  );
+  return paid;
+}
