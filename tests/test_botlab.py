@@ -1,0 +1,91 @@
+import shutil
+from pathlib import Path
+
+import pytest
+
+from leadfinder import botlab as bl
+from leadfinder import textbot as tb
+
+
+def lab(reply="<text>The animated flyer is $28.99.</text>", check=None, nudge=None, rules=None):
+    def ask(business, texts, system):
+        r = tb.read_reply(reply)
+        r.raw = reply
+        return r
+    return bl.Lab(ask=ask, check=lambda d: check or {"handoff": False, "ends_only": False, "promised": False},
+                  nudge=nudge or (lambda b, t, s: tb.Nudge(text=f"nudge {s}")),
+                  rules=rules or (lambda **kw: bl.app_rules(**kw)))
+
+
+def outs(l):
+    return [i["body"] for i in l.items if i["kind"] == "out"]
+
+
+def test_it_starts_with_the_real_opening_text():
+    l = lab()
+    assert outs(l) == [tb.opener("Ace Fence")] and l.tags == ["ai-outreach-eligible", "ai-outreach-sent"]
+    l.start("Gila Landscaping")
+    assert "Gila Landscaping" in outs(l)[0] and len(l.items) == 1
+
+
+def test_a_price_question_gets_answered():
+    l = lab()
+    l.say("Ya how much for the animated ones")
+    assert outs(l)[-1] == "The animated flyer is $28.99." and l.status() == "answering"
+
+
+def test_a_stop_request_is_confirmed_once_and_then_nothing_is_sent():
+    l = lab()
+    l.say("please stop texting me")
+    assert outs(l)[-1] == bl.STOP_CONFIRMATION and l.status() == "blocked"
+    l.say("hello?")
+    assert len(outs(l)) == 2 and "ai-needs-human" in l.tags
+    l.quiet()
+    assert len(outs(l)) == 2
+
+
+def test_the_confirmation_is_the_apps_own_sentence():
+    app = (Path(bl.__file__).parent.parent / "web" / "lib" / "inbound.js").read_text()
+    assert "got it, you won't get any more texts from ${" in app and bl.STOP_CONFIRMATION.startswith("got it, you won't get any more texts from ")
+
+
+def test_a_call_request_goes_to_a_person_and_can_be_given_back():
+    l = lab()
+    l.say("can you call me")
+    assert l.status() == "waiting" and len(outs(l)) == 1
+    l.say("hello, anyone")
+    assert len(outs(l)) == 1                      # a person has it: the bot stays quiet
+    l.give_back()
+    assert l.status() == "answering" and len(outs(l)) == 2
+
+
+def test_a_blocked_draft_shows_what_claude_wrote():
+    l = lab(reply="<text>I guarantee more calls.</text>")
+    l.say("does it work")
+    assert l.status() == "waiting" and "I guarantee more calls" in l.items[-1]["detail"]
+
+
+def test_two_nudges_and_never_a_third():
+    l = lab()
+    l.quiet(), l.quiet(), l.quiet()
+    assert outs(l)[1:] == ["nudge 1", "nudge 2"] and "ai-followup-2-sent" in l.tags
+
+
+def test_other_instructions_are_used_only_when_set():
+    seen = []
+
+    def ask(business, texts, system):
+        seen.append(system)
+        return tb.Reply(text="ok")
+    l = bl.Lab(ask=ask, check=lambda d: {"handoff": False, "ends_only": False, "promised": False})
+    l.say("price?")
+    l.system = "Be brief with {business}."
+    l.say("and the basic one?")
+    assert seen == [None, "Be brief with Ace Fence."]
+
+
+@pytest.mark.skipif(not shutil.which("node"), reason="needs Node")
+def test_the_apps_own_rules_are_the_ones_used():
+    v = bl.app_rules(body="take me off your list", draft="see bit.ly/x")
+    assert not v["simplified"] and v["stop"] and v["badLinks"] == ["bit.ly"]
+    assert bl.app_rules(body="Ya how much for the animated ones")["escalate"] == []

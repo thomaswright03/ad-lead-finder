@@ -1,0 +1,224 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bot test page</title>
+<style>
+  :root {
+    --bg: #f5f2ea; --card: #fff; --ink: #17212f; --muted: #5c6675; --line: #e6e0d2; --soft: #f3efe5;
+    --accent: #2447d6; --accent-ink: #fff; --good: #0f7a55; --bad: #b3372b; --warn-bg: #fdf1e7; --warn-ink: #8a4b12;
+    --stop-bg: #fbe9e6; --stop-ink: #8f2a20;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #12161d; --card: #1a202a; --ink: #e9edf3; --muted: #9aa5b5; --line: #2b3340; --soft: #222a36;
+      --accent: #8ea6ff; --accent-ink: #0f1a3d; --good: #4fd1a1; --bad: #f08a7e; --warn-bg: #3a2a17; --warn-ink: #f3c48f;
+      --stop-bg: #3b1f1c; --stop-ink: #f3a79d;
+    }
+  }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font: 16px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; display: flex; flex-direction: column; }
+  header { background: var(--card); border-bottom: 1px solid var(--line); padding: 12px 20px; display: flex; gap: 14px; align-items: baseline; flex-wrap: wrap; }
+  header b { font-size: 1.05rem; letter-spacing: -.01em; }
+  header span { color: var(--muted); font-size: .92rem; }
+  .banner { margin: 12px 20px 0; padding: 10px 14px; border-radius: 10px; background: var(--warn-bg); color: var(--warn-ink); font-size: .92rem; }
+  .cols { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 16px; padding: 16px 20px 20px; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 16px; min-height: 0; }
+  .chat { display: flex; flex-direction: column; }
+  .chat-head { padding: 14px 18px; border-bottom: 1px solid var(--line); display: flex; gap: 12px; align-items: center; }
+  .avatar { width: 38px; height: 38px; border-radius: 50%; background: #cfeee0; color: #0d4a35; display: grid; place-items: center; font-weight: 700; flex: none; }
+  .chat-head h1 { font-size: 1.15rem; margin: 0; line-height: 1.2; }
+  .chat-head small { color: var(--muted); }
+  .chat-head .grow { flex: 1; }
+  #thread { flex: 1; overflow-y: auto; padding: 18px; display: grid; gap: 10px; align-content: start; }
+  .msg { max-width: min(60ch, 84%); display: grid; gap: 2px; }
+  .msg p { margin: 0; padding: 9px 14px; border-radius: 16px 16px 16px 4px; background: var(--soft); white-space: pre-wrap; overflow-wrap: anywhere; }
+  .msg small { color: var(--muted); font-size: .76rem; }
+  .msg.out { justify-self: end; text-align: right; }
+  .msg.out p { background: var(--accent); color: var(--accent-ink); border-radius: 16px 16px 4px 16px; text-align: left; }
+  .msg.out small b { color: var(--accent); }
+  .msg.typing p { background: var(--soft); color: var(--muted); font-style: italic; }
+  .event { justify-self: center; max-width: 78ch; text-align: center; font-size: .86rem; color: var(--muted); background: var(--soft); border-radius: 12px; padding: 6px 12px; }
+  .event.warn { background: var(--warn-bg); color: var(--warn-ink); }
+  .event.stop, .event.error { background: var(--stop-bg); color: var(--stop-ink); }
+  .event.time { background: none; font-style: italic; }
+  .event details { margin-top: 4px; text-align: left; }
+  .event summary { cursor: pointer; text-align: center; }
+  .event pre { white-space: pre-wrap; overflow-wrap: anywhere; font: inherit; margin: 6px 0 0; }
+  .composer { border-top: 1px solid var(--line); padding: 12px 18px 16px; display: grid; gap: 10px; }
+  .chips { display: flex; gap: 6px; flex-wrap: wrap; }
+  .chips button { font: inherit; font-size: .82rem; padding: 4px 10px; border-radius: 999px; border: 1px solid var(--line); background: none; color: var(--muted); cursor: pointer; }
+  .chips button:hover { color: var(--ink); border-color: var(--muted); }
+  .row { display: flex; gap: 10px; }
+  input[type=text], textarea { font: inherit; color: var(--ink); background: var(--bg); border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; width: 100%; }
+  textarea { resize: vertical; }
+  button.main, button.plain { font: inherit; font-weight: 650; border-radius: 10px; padding: 10px 16px; cursor: pointer; white-space: nowrap; }
+  button.main { background: var(--accent); color: var(--accent-ink); border: 0; }
+  button.plain { background: none; color: var(--ink); border: 1px solid var(--line); }
+  button:disabled { opacity: .5; cursor: default; }
+  .side { overflow-y: auto; padding: 16px 18px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 18px; align-content: start; }
+  .side > *, .stack > * { min-width: 0; }
+  .stack { grid-template-columns: minmax(0, 1fr); }
+  .side h2 { font-size: .76rem; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); margin: 0 0 6px; }
+  .side .big { font-weight: 700; font-size: 1.05rem; }
+  .side p { margin: 0; }
+  .tag { display: inline-block; font-size: .82rem; font-weight: 600; padding: 3px 10px; border-radius: 999px; background: var(--soft); margin: 0 4px 6px 0; }
+  .tag.good { color: var(--good); } .tag.warn { background: var(--warn-bg); color: var(--warn-ink); } .tag.stop { background: var(--stop-bg); color: var(--stop-ink); }
+  .note { font-size: .86rem; color: var(--muted); border-left: 3px solid var(--line); padding-left: 10px; margin: 0 0 8px; overflow-wrap: anywhere; }
+  .stack { display: grid; gap: 8px; }
+  .muted { color: var(--muted); font-size: .86rem; }
+  details.tune summary { cursor: pointer; font-weight: 650; }
+  details.tune textarea { margin: 8px 0; min-height: 320px; font-size: .84rem; line-height: 1.45; }
+  @media (max-width: 900px) { .cols { grid-template-columns: 1fr; } body { height: auto; } #thread { min-height: 320px; } }
+</style>
+</head>
+<body>
+<header><b>Bot test page</b><span>You play the lead. Nothing here is sent to a phone, and nothing is saved.</span></header>
+<div id="banner"></div>
+<div class="cols">
+  <section class="card chat">
+    <div class="chat-head">
+      <div class="avatar" id="avatar">A</div>
+      <div class="grow"><h1 id="business">Ace Fence</h1><small>A pretend lead who said yes to texts</small></div>
+      <button class="plain" id="startover">Start over</button>
+    </div>
+    <div id="thread"></div>
+    <form class="composer" id="say">
+      <div class="chips" id="chips"></div>
+      <div class="row">
+        <input type="text" id="body" placeholder="Type what the lead texts back" autocomplete="off" maxlength="1000">
+        <button class="main" id="send">Send as lead</button>
+      </div>
+    </form>
+  </section>
+
+  <aside class="card side">
+    <div><h2>Bot</h2><p class="big" id="status"></p><p class="muted" id="statusmore"></p></div>
+    <div class="stack">
+      <button class="plain" id="giveback" hidden>Give back to bot</button>
+      <button class="plain" id="quiet">Skip ahead: they don't reply</button>
+      <p class="muted">The bot nudges once after a quiet day and once more a week later. This button jumps to the next one.</p>
+    </div>
+    <div><h2>Tags</h2><div id="tags"></div></div>
+    <div><h2>Notes the bot left</h2><div id="notes"></div></div>
+    <div class="stack">
+      <h2>New conversation</h2>
+      <input type="text" id="newname" placeholder="Business name, for example Ace Fence" maxlength="60">
+      <button class="plain" id="startnamed">Start over with this name</button>
+    </div>
+    <details class="tune">
+      <summary>What the bot is told <span class="muted" id="changed"></span></summary>
+      <p class="muted">These are its instructions for replies. Change them here to try a different wording. It only applies on this page until you put the real ones back, and <code>{business}</code> is swapped for the lead's business name.</p>
+      <textarea id="instructions" spellcheck="false"></textarea>
+      <div class="row"><button class="plain" id="useinstructions">Use these</button><button class="plain" id="resetinstructions">Put the real ones back</button></div>
+    </details>
+    <button class="plain" id="copy">Copy this test</button>
+  </aside>
+</div>
+
+<script>
+const $ = (id) => document.getElementById(id);
+let state = null, busy = false;
+
+const el = (tag, cls, text) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; return n; };
+
+async function call(path, data) {
+  const res = await fetch(path, data === undefined ? {} : {
+    method: 'POST', headers: { 'content-type': 'application/json', 'x-bot-lab': '1' }, body: JSON.stringify(data),
+  });
+  if (!res.ok) throw new Error('The test page did not answer (' + res.status + '). Is it still running in Terminal?');
+  return res.json();
+}
+
+const TAG_TONE = { 'ai-outreach-eligible': 'good', 'ai-needs-human': 'warn', 'ai-liability-flag': 'warn', 'ai-follow-up-promised': 'warn', 'ai-opted-out': 'stop' };
+const STATUS = {
+  answering: ['Answering by itself', 'Type something as the lead to see what it says.'],
+  waiting: ['Waiting for you', 'The bot handed this one to a person and stays quiet until it is given back.'],
+  blocked: ['Texts blocked', 'They asked to stop. The bot never texts them again.'],
+};
+
+function draw(pending) {
+  const s = state;
+  $('business').textContent = s.business;
+  $('avatar').textContent = s.business.slice(0, 1).toUpperCase();
+  const t = $('thread');
+  t.replaceChildren();
+  for (const i of s.items) {
+    if (i.kind === 'event') {
+      const e = el('div', 'event ' + (i.tone || ''), i.body);
+      if (i.detail) { const d = el('details'); d.append(el('summary', '', 'Show more'), el('pre', '', i.detail)); e.append(d); }
+      t.append(e);
+    } else {
+      const m = el('div', 'msg ' + i.kind);
+      m.append(el('p', '', i.body));
+      const sm = el('small');
+      if (i.kind === 'out') {
+        sm.append(el('b', '', 'Bot'), ' · ' + i.label + (i.seconds ? ' · took ' + Math.round(i.seconds) + ' s' : '') + ' · ' + i.body.length + ' characters');
+      } else sm.textContent = 'Lead (you)';
+      m.append(sm);
+      t.append(m);
+    }
+  }
+  if (pending) {
+    if (pending.body) { const m = el('div', 'msg in'); m.append(el('p', '', pending.body), el('small', '', 'Lead (you)')); t.append(m); }
+    const w = el('div', 'msg out typing'); w.append(el('p', '', pending.note || 'The bot is working on it. This usually takes 10 to 30 seconds.')); t.append(w);
+  }
+  t.scrollTop = t.scrollHeight;
+
+  $('status').textContent = STATUS[s.status][0];
+  $('statusmore').textContent = STATUS[s.status][1];
+  $('giveback').hidden = s.status !== 'waiting';
+  $('tags').replaceChildren(...s.tags.map((x) => el('span', 'tag ' + (TAG_TONE[x] || ''), x)));
+  $('notes').replaceChildren(...(s.notes.length ? s.notes.map((n) => el('p', 'note', n)) : [el('p', 'muted', 'None yet.')]));
+  $('changed').textContent = s.changed ? '(changed, only on this page)' : '';
+  if (document.activeElement !== $('instructions')) $('instructions').value = s.instructions;
+  $('chips').replaceChildren(...s.suggestions.map((x) => { const b = el('button', '', x); b.type = 'button'; b.onclick = () => say(x); return b; }));
+
+  const warn = [];
+  if (!s.claude) warn.push('The claude command is not installed on this computer, so the bot cannot write anything here yet.');
+  if (s.simplified || !s.node) warn.push('Node is not installed here, so a shorter copy of the fixed rules is used. Stop requests and hand-offs may differ slightly from the live app.');
+  $('banner').replaceChildren(...warn.map((w) => el('div', 'banner', w)));
+  for (const id of ['send', 'quiet', 'giveback', 'startover', 'startnamed', 'useinstructions', 'resetinstructions']) $(id).disabled = busy;
+}
+
+async function act(path, data, pending) {
+  if (busy) return;
+  busy = true;
+  draw(pending);
+  try { state = await call(path, data); }
+  catch (e) { state.items.push({ kind: 'event', tone: 'error', body: e.message }); }
+  busy = false;
+  draw();
+  $('body').focus();
+}
+
+function say(text) {
+  const body = (text ?? $('body').value).trim();
+  if (!body || busy) return;
+  $('body').value = '';
+  act('/api/say', { body }, { body });
+}
+
+$('say').onsubmit = (e) => { e.preventDefault(); say(); };
+$('startover').onclick = () => act('/api/start', { business: state.business }, { note: 'Starting a new conversation.' });
+$('startnamed').onclick = () => act('/api/start', { business: $('newname').value }, { note: 'Starting a new conversation.' });
+$('quiet').onclick = () => act('/api/quiet', {}, { note: 'Time passes with no reply. The bot is deciding whether to nudge.' });
+$('giveback').onclick = () => act('/api/giveback', {}, {});
+$('useinstructions').onclick = () => act('/api/instructions', { text: $('instructions').value }, { note: 'Saving the instructions for this page.' });
+$('resetinstructions').onclick = () => { $('instructions').blur(); act('/api/instructions', { text: '' }, { note: 'Putting the real instructions back.' }); };
+$('copy').onclick = async () => {
+  const lines = state.items.map((i) => i.kind === 'event' ? '   [' + i.body + (i.detail ? ' ' + i.detail : '') + ']' : (i.kind === 'out' ? 'Bot: ' : 'Lead: ') + i.body);
+  const text = 'Bot test with "' + state.business + '"\n\n' + lines.join('\n') + '\n\nTags: ' + state.tags.join(', ')
+    + (state.notes.length ? '\n\nNotes:\n- ' + state.notes.join('\n- ') : '')
+    + (state.changed ? '\n\nInstructions I changed on the test page:\n' + state.instructions : '');
+  try { await navigator.clipboard.writeText(text); $('copy').textContent = 'Copied. Paste it to Claude.'; }
+  catch { $('copy').textContent = 'Could not copy'; }
+  setTimeout(() => { $('copy').textContent = 'Copy this test'; }, 2500);
+};
+
+call('/api/state').then((s) => { state = s; draw(); $('body').focus(); });
+</script>
+</body>
+</html>
