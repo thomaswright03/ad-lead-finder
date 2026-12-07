@@ -24,12 +24,12 @@ export default async function Leads({ searchParams }) {
       <main>
         <h1>All leads</h1>
         <form className="row filter">
-          <input name="q" placeholder="Search business, phone, city" defaultValue={q} />
+          <input name="q" className="grow" placeholder="Search by business, phone or city" defaultValue={q} />
           <select name="status" defaultValue={status}>
             <option value="">Any status</option>
             {Object.entries(STATUSES).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
           </select>
-          <button className="btn">Filter</button>
+          <button className="btn primary">Search</button>
         </form>
         <p className="muted">{leads.length} lead{leads.length === 1 ? '' : 's'}</p>
         <div className="scroll">
@@ -41,7 +41,7 @@ export default async function Leads({ searchParams }) {
               {leads.map((l) => (
                 <tr key={l.id}>
                   <td><Link href={`/leads/${l.id}`}>{l.business}</Link></td>
-                  <td>{l.phone || <span className="muted">message only</span>}</td>
+                  <td>{l.phone || <span className="muted">no phone</span>}</td>
                   <td className="muted">{[l.trade, l.city].filter(Boolean).join(', ')}</td>
                   <td><span className={`pill s-${l.status}`}>{STATUSES[l.status] || l.status}</span></td>
                   <td>{l.attempts}</td>

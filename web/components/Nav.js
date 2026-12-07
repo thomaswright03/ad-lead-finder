@@ -10,20 +10,24 @@ export default async function Nav({ current }) {
     group by kind`, []);
   const n = Object.fromEntries(rows.map((r) => [r.kind, r.n]));
   const [{ n: unread } = { n: 0 }] = await safe(sql`select count(*)::int as n from texts where direction = 'in' and not seen`, []);
-  const item = (href, key, label, count) => (
+  const item = (href, key, label, count, hot) => (
     <Link href={href} className={current === key ? 'on' : ''}>
-      {label}{count !== undefined && <span className="count">{count}</span>}
+      {label}{count ? <span className={`count${hot ? ' hot' : ''}`}>{count}</span> : null}
     </Link>
   );
   return (
     <nav>
-      <strong>Lead calls</strong>
-      {item('/', 'calls', 'Call queue', n.call || 0)}
-      {item('/messages', 'messages', 'Message queue', n.message || 0)}
-      {item('/texts', 'texts', 'Texts', unread || undefined)}
-      {item('/leads', 'leads', 'All leads')}
-      {item('/report', 'report', 'Report')}
-      <form action={logout}><button className="link">Sign out</button></form>
+      <div className="nav-in">
+        <Link href="/" className="brand">Lead calls</Link>
+        <div className="tabs">
+          {item('/', 'calls', 'Call today', n.call)}
+          {item('/messages', 'messages', 'No phone', n.message)}
+          {item('/texts', 'texts', 'Texts', unread, true)}
+          {item('/leads', 'leads', 'All leads')}
+          {item('/report', 'report', 'Results')}
+        </div>
+        <form action={logout}><button className="link">Sign out</button></form>
+      </div>
     </nav>
   );
 }

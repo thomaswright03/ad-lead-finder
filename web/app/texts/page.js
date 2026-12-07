@@ -20,21 +20,29 @@ export default async function TextsPage() {
       <Nav current="texts" />
       <main>
         <h1>Texts</h1>
-        <p className="muted">One row per conversation. Each text is sent by you from a lead's page; nothing here sends by itself.</p>
-        {!rows.length && <p className="empty">No texts yet. Open a lead and use the Texts box to send the first one.</p>}
+        <p className="muted">Every text conversation, newest first. Tap one to open that business and reply.</p>
+        {!rows.length && <p className="empty">No texts yet. Texts you send from a business's page show up here, along with their replies.</p>}
         {rows.length > 0 && (
-          <table>
-            <tbody>
-              {rows.map((r) => (
-                <tr key={r.phone}>
-                  <td>{r.lead_id ? <Link href={`/leads/${r.lead_id}`}>{r.business}</Link> : `Unknown number ${r.phone}`}
-                    {r.unread > 0 && <span className="pill s-sold"> {r.unread} new</span>}</td>
-                  <td className="muted">{r.direction === 'in' ? 'Them: ' : 'You: '}{r.body.slice(0, 90)}</td>
-                  <td className="muted">{fmtTime(r.created_at)}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+          <ul className="list">
+            {rows.map((r) => (
+              <li key={r.phone}>
+                {r.lead_id ? (
+                  <Link href={`/leads/${r.lead_id}`}>
+                    <span className="list-main"><b>{r.business}</b><small>{r.direction === 'in' ? 'Them: ' : 'You: '}{r.body.slice(0, 110)}</small></span>
+                    <span className="list-side">
+                      <small>{fmtTime(r.created_at)}</small>
+                      {r.unread > 0 && <span className="pill new">{r.unread} new</span>}
+                    </span>
+                  </Link>
+                ) : (
+                  <div className="list-row">
+                    <span className="list-main"><b>Unknown number {r.phone}</b><small>Them: {r.body.slice(0, 110)}</small></span>
+                    <span className="list-side"><small>{fmtTime(r.created_at)}</small></span>
+                  </div>
+                )}
+              </li>
+            ))}
+          </ul>
         )}
       </main>
     </>

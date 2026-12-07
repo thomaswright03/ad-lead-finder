@@ -53,7 +53,8 @@ export default async function Report() {
     <>
       <Nav current="report" />
       <main>
-        <h1>Report</h1>
+        <h1>Results</h1>
+        <p className="muted">How the calling is going.</p>
         <div className="tiles">
           <div><b>{tot.today || 0}</b><span>calls and messages today</span></div>
           <div><b>{tot.week || 0}</b><span>in the last 7 days</span></div>
@@ -61,7 +62,7 @@ export default async function Report() {
           <div><b>{lead.interested || 0}</b><span>interested ({pct(lead.interested, lead.contacted)} of contacted)</span></div>
           <div><b>{lead.sold || 0}</b><span>sold ({pct(lead.sold, lead.contacted)} of contacted)</span></div>
         </div>
-        <div className="cols even">
+        <div className="cols">
           <section><h3>What happened, last 30 days</h3><Bars rows={outcomes} labels={labels} /></section>
           <section><h3>Where every lead stands</h3><Bars rows={statuses} labels={STATUSES} /></section>
         </div>

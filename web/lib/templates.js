@@ -38,3 +38,7 @@ export function fill(text, lead) {
 }
 
 export const filled = (lead) => TEMPLATES.map((t) => ({ id: t.id, name: t.name, text: fill(t.text, lead) }));
+
+// What to say when they pick up. The goal of the call is permission to text the examples.
+export const callScript = (lead) =>
+  `Hi, is this ${lead.business || 'the owner'}? I saw your ad on Facebook and had a quick idea to get it more calls. Can I text you a couple of examples?`;
