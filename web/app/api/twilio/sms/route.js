@@ -1,4 +1,5 @@
 import { sql, today } from '@/lib/db';
+import { botMode, startBotRun } from '@/lib/bot';
 import { leadByPhone, textTables } from '@/lib/texts';
 import { isStart, isStop, tenDigits, validSignature } from '@/lib/twilio';
 
@@ -58,5 +59,7 @@ export async function POST(req) {
               where id = ${lead.id} and status <> 'do_not_call'`;
   }
   await tellOwner(lead?.business || phone, body);
+  // The bot writes the answer (a draft, or a sent text when it is switched fully on).
+  if (lead && await botMode().catch(() => 'off') !== 'off') await startBotRun();
   return EMPTY.clone();
 }

@@ -102,3 +102,7 @@ create table if not exists text_optouts (
   phone      text primary key,
   created_at timestamptz not null default now()
 );
+
+-- Leads added on the calling app's Import page: who agreed to be texted, and where the lead came from.
+alter table leads add column if not exists text_ok boolean not null default false;
+alter table leads add column if not exists source text;

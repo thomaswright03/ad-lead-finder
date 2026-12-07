@@ -10,6 +10,9 @@ export default async function Nav({ current }) {
     group by kind`, []);
   const n = Object.fromEntries(rows.map((r) => [r.kind, r.n]));
   const [{ n: unread } = { n: 0 }] = await safe(sql`select count(*)::int as n from texts where direction = 'in' and not seen`, []);
+  const [{ n: bot } = { n: 0 }] = await safe(sql`
+    select (select count(*) from bot_drafts where status = 'draft')::int
+         + (select count(*) from leads where bot_hold is not null)::int as n`, []).catch(() => []);
   const item = (href, key, label, count, hot) => (
     <Link href={href} className={current === key ? 'on' : ''}>
       {label}{count ? <span className={`count${hot ? ' hot' : ''}`}>{count}</span> : null}
@@ -24,6 +27,8 @@ export default async function Nav({ current }) {
           {item('/messages', 'messages', 'No phone', n.message)}
           {item('/texts', 'texts', 'Texts', unread, true)}
           {item('/leads', 'leads', 'All leads')}
+          {item('/bot', 'bot', 'Bot', bot, true)}
+          {item('/import', 'import', 'Import')}
           {item('/report', 'report', 'Results')}
         </div>
         <form action={logout}><button className="link">Sign out</button></form>

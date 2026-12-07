@@ -174,3 +174,21 @@ section h3 { margin-bottom: 10px; }
 .list-main { flex: 1; }
 .texts form:has(> .link) { margin: 0 0 10px; }
 @media (max-width: 640px) { .list-side small { display: none; } }
+
+/* Import page */
+.importform { display: grid; gap: 16px; margin-top: 16px; }
+.field { display: grid; gap: 6px; }
+.check { display: flex; gap: 10px; align-items: flex-start; padding: 12px 14px; background: var(--soft); border-radius: 10px; cursor: pointer; }
+.check input { width: 20px; height: 20px; margin-top: 2px; flex: none; }
+.notice.ok { background: color-mix(in srgb, var(--good) 12%, transparent); color: var(--good); }
+
+/* Texting bot */
+.modes { margin: 12px 0; }
+.draft, .botdraft { display: grid; gap: 10px; }
+.draft { margin-top: 12px; }
+.botdraft { padding: 12px 14px; border: 1px dashed var(--accent); border-radius: 12px; margin-bottom: 12px; max-width: 60ch; }
+.notice.row { align-items: center; margin-bottom: 12px; }
+section.card .notice { margin-top: 10px; }
+.list-row .list-main small { white-space: normal; overflow: visible; }
+.list-row .list-main a { color: inherit; padding: 0; display: inline; }
+@media (max-width: 560px) { .list-row { flex-direction: column; align-items: stretch; } .draft textarea { min-height: 7.5em; } }

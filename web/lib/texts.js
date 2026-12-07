@@ -19,6 +19,9 @@ export function textTables() {
     await sql`create table if not exists text_optouts (
       phone      text primary key,
       created_at timestamptz not null default now())`;
+    // Imported leads: who agreed to be texted, and where the lead came from.
+    await sql`alter table if exists leads add column if not exists text_ok boolean not null default false`;
+    await sql`alter table if exists leads add column if not exists source text`;
   })().catch((e) => { ready = null; throw e; }));
 }
 

@@ -39,20 +39,26 @@ export default async function LeadCard({ lead }) {
         </p>
       )}
 
+      {lead.ad_library_url || lead.ad_image_url || lead.page_url ? (
       <Step n="1" title="Look at their ad" hint="So you know what you are talking about before you reach out.">
-        <div className="adrow">
-          <AdImage src={lead.ad_image_url} href={lead.ad_library_url} />
-          <div>
-            {lead.lazy_reasons && <p className="weak"><b>What is weak about it</b>{lead.lazy_reasons}</p>}
-            <p className="links">
-              <a href={lead.ad_library_url} target="_blank" rel="noreferrer">See their ads</a>
-              <a href={lead.page_url} target="_blank" rel="noreferrer">Facebook page</a>
-              {lead.messenger_url && <a href={lead.messenger_url} target="_blank" rel="noreferrer">Messenger</a>}
-            </p>
-            {lead.post_text && <details><summary>Read the ad's text</summary><p className="post">{lead.post_text}</p></details>}
+          <div className="adrow">
+            <AdImage src={lead.ad_image_url} href={lead.ad_library_url} />
+            <div>
+              {lead.lazy_reasons && <p className="weak"><b>What is weak about it</b>{lead.lazy_reasons}</p>}
+              <p className="links">
+                <a href={lead.ad_library_url} target="_blank" rel="noreferrer">See their ads</a>
+                <a href={lead.page_url} target="_blank" rel="noreferrer">Facebook page</a>
+                {lead.messenger_url && <a href={lead.messenger_url} target="_blank" rel="noreferrer">Messenger</a>}
+              </p>
+              {lead.post_text && <details><summary>Read the ad's text</summary><p className="post">{lead.post_text}</p></details>}
+            </div>
           </div>
-        </div>
-      </Step>
+        </Step>
+      ) : (
+        <Step n="1" title="From your own list" hint="You imported this business, so there is no ad saved for it.">
+          <p className="muted">{lead.text_ok ? 'Marked OK to text.' : 'Not marked OK to text yet.'}</p>
+        </Step>
+      )}
 
       {isCall ? (
         <Step n="2" title="Call them" hint="Ask if you can text them a couple of examples.">
