@@ -16,19 +16,51 @@ on:
       example:
         description: "Test only: remake this many existing leads and save old vs new images to this branch (no database changes)"
         required: false
+      orders:
+        description: "Only make flyers for paid website orders (the website starts this when an order is paid)"
+        required: false
 
 permissions:
   contents: read
 
-concurrency:
-  group: daily-leads
-  cancel-in-progress: false
-
 jobs:
+  # Started by the website the moment an order is paid, so the customer is not waiting for 6 AM.
+  orders:
+    if: ${{ inputs.orders }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    concurrency:
+      group: order-flyers
+      cancel-in-progress: false
+    env:
+      DATABASE_URL: ${{ secrets.DATABASE_URL }}
+      CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install
+        run: |
+          pip install -q -r requirements.txt pillow
+          python -m playwright install --with-deps chromium
+          npm install -g --silent @anthropic-ai/claude-code
+          git clone -q --depth 1 https://github.com/anthropics/skills "$RUNNER_TEMP/anthropic-skills" || true
+          design=$(find "$RUNNER_TEMP/anthropic-skills" -type d -name frontend-design 2>/dev/null | head -1)
+          if [ -n "$design" ]; then echo "FLYER_EXTRA_SKILLS=$design" >> "$GITHUB_ENV"; fi
+      - name: Make flyers for paid website orders
+        run: python -m leadfinder.orders --db
+
   leads:
-    if: ${{ !inputs.example }}
+    if: ${{ !inputs.example && !inputs.orders }}
     runs-on: ubuntu-latest
     timeout-minutes: 90
+    concurrency:
+      group: daily-leads
+      cancel-in-progress: false
     env:
       DATABASE_URL: ${{ secrets.DATABASE_URL }}
       CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
@@ -83,7 +115,7 @@ jobs:
   # One-off comparison for reviewing flyer changes before they go live. Reads leads, writes
   # nothing to the database, and saves the images to example-out/ on the branch it ran from.
   example:
-    if: ${{ inputs.example }}
+    if: ${{ inputs.example && !inputs.orders }}
     runs-on: ubuntu-latest
     timeout-minutes: 45
     permissions:

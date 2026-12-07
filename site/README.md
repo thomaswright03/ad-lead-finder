@@ -24,8 +24,8 @@ Photos are shrunk in the browser before they are sent (1800 px on the long side)
 
 ## From order to flyer
 
-1. A customer orders. With Stripe on, the order becomes `paid` when they return from checkout. Without it, press **Mark paid** in the inbox.
-2. The flyer maker picks up paid orders: `python -m leadfinder.orders --db` (the daily GitHub run does this first; run the workflow by hand to do it sooner). Locally: `python -m leadfinder.orders --dir site/data`.
+1. A customer orders. With Stripe on, the order becomes `paid` when Stripe confirms the payment (its webhook at `/api/stripe/webhook`, or the customer returning from checkout, whichever comes first). Without it, press **Mark paid** in the inbox.
+2. The flyer maker picks up paid orders: `python -m leadfinder.orders --db` (the daily GitHub run does this first; with `GITHUB_REPO` and `GITHUB_DISPATCH_TOKEN` set, the site starts a run the moment an order is paid). Locally: `python -m leadfinder.orders --dir site/data`.
 3. The flyer shows up in `/orders`. Check the price and deal, edit the message, and press **Send to customer**. Nothing is emailed until that button is pressed.
 
 ## Settings (environment variables, all optional)
@@ -33,6 +33,8 @@ Photos are shrunk in the browser before they are sent (1800 px on the long side)
 | Variable | What it does |
 | --- | --- |
 | `STRIPE_SECRET_KEY` | Turns on card payment through Stripe Checkout. Without it, orders are saved unpaid. Use a `sk_test_...` key to try it. |
+| `STRIPE_WEBHOOK_SECRET` | The signing secret (`whsec_...`) of a Stripe webhook that sends `checkout.session.completed` to `https://<site>/api/stripe/webhook`. Marks an order paid even if the customer closes the tab. |
+| `GITHUB_REPO`, `GITHUB_DISPATCH_TOKEN` | `owner/name` of this repository and a fine-grained token for it with Actions read and write. With both set, a paid order starts the flyer maker right away instead of waiting for the daily run. |
 | `SITE_URL` | Public address used for Stripe's return links. Defaults to the address you opened. |
 | `ORDERS_DIR` | Where orders are saved when there is no database. Defaults to `site/data`. |
 | `DATABASE_URL` | The Neon database. Needed online. |
@@ -43,5 +45,4 @@ Prices, the sale label, turnaround and revisions text live in `lib/site.js`.
 
 ## Before going public
 
-- A customer who pays but closes the tab before returning from Stripe stays `unpaid` until marked by hand. A Stripe webhook would close that gap.
 - Homepage examples are for Dunkwell Pool Care, a made-up business. They are copied from /mnt/project-files/site-examples/ into public/examples/. Re-copy them if they are re-rendered.
