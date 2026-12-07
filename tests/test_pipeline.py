@@ -668,3 +668,16 @@ printf 'PROBLEMS: none\\n'
     assert "data:image/jpeg;base64," in (out / "flyer.html").read_text()
     assert _json.loads((out / "status.json").read_text())["usedCustomerPhoto"] is True
     assert orders.pending(data) == [] and len(orders.pending(data, include_unpaid=True)) == 1
+
+
+def test_the_site_is_told_when_an_order_flyer_is_finished():
+    from leadfinder.orders import tell_site
+
+    seen = []
+    assert tell_site("20261207-ab12cd", "https://example.test/", seen.append) is True
+    assert seen == ["https://example.test/api/alerts/flyer?id=20261207-ab12cd"]
+    assert tell_site("x", "") is False  # no site set: nothing to call
+
+    def boom(url):
+        raise OSError("down")
+    assert tell_site("x", "https://example.test", boom) is False  # never fails the run

@@ -1,8 +1,8 @@
 import Link from 'next/link';
 import { findPackage, money, TURNAROUND } from '@/lib/site';
-import { getOrder, saveOrder } from '@/lib/store';
+import { getOrder } from '@/lib/store';
 import { getCheckout, stripeOn } from '@/lib/stripe';
-import { startFlyerRun } from '@/lib/kick';
+import { orderPaid } from '@/lib/paid';
 
 export const metadata = { title: 'Order received · Wright AI Solutions' };
 
@@ -22,11 +22,7 @@ export default async function Thanks({ searchParams }) {
     try {
       const s = await getCheckout(sp.session);
       if (s.payment_status === 'paid') {
-        order.status = 'paid';
-        order.paidAt = new Date().toISOString();
-        order.paidBy = 'stripe';
-        await saveOrder(order);
-        await startFlyerRun();
+        Object.assign(order, await orderPaid(order, 'stripe'));
       }
     } catch {}
   }

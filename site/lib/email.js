@@ -23,3 +23,15 @@ export function draftMessage(order) {
   const first = (order.name || '').split(' ')[0] || 'there';
   return `Hi ${first},\n\nYour new ad for ${order.business} is attached. Post it as a Story or Reel, or boost it in place of your current ad.\n\nCaption to paste with it:\n\n${order.flyer?.caption || ''}\n\nWant anything changed? Reply to this email and tell us what.\n\n${BUSINESS}`;
 }
+
+/** Tell the owner something happened (ORDER_ALERT_TO). Never throws: an alert must not break an order. */
+export async function alertOwner(subject, text) {
+  if (!emailOn() || !process.env.ORDER_ALERT_TO) return false;
+  try {
+    await sendEmail({ to: process.env.ORDER_ALERT_TO, subject, text });
+    return true;
+  } catch (e) {
+    console.error('Owner alert failed:', e.message);
+    return false;
+  }
+}

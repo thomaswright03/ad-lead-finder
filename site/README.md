@@ -34,6 +34,7 @@ Photos are shrunk in the browser before they are sent (1800 px on the long side)
 | --- | --- |
 | `STRIPE_SECRET_KEY` | Turns on card payment through Stripe Checkout. Without it, orders are saved unpaid. Use a `sk_test_...` key to try it. |
 | `STRIPE_WEBHOOK_SECRET` | The signing secret (`whsec_...`) of a Stripe webhook that sends `checkout.session.completed` to `https://<site>/api/stripe/webhook`. Marks an order paid even if the customer closes the tab. |
+| `ORDER_ALERT_TO` | Your own email address. With email set up, you get a message when an order is paid and again when its flyer is ready (or needs you). |
 | `GITHUB_REPO`, `GITHUB_DISPATCH_TOKEN` | `owner/name` of this repository and a fine-grained token for it with Actions read and write. With both set, a paid order starts the flyer maker right away instead of waiting for the daily run. |
 | `SITE_URL` | Public address used for Stripe's return links. Defaults to the address you opened. |
 | `ORDERS_DIR` | Where orders are saved when there is no database. Defaults to `site/data`. |

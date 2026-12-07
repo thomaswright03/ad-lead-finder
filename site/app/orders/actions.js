@@ -3,8 +3,8 @@ import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
 import { checkPassword, requireAuth, signIn } from '@/lib/auth';
 import { emailOn, sendEmail } from '@/lib/email';
-import { startFlyerRun } from '@/lib/kick';
-import { getFlyerPng, getOrder, markSent, saveOrder } from '@/lib/store';
+import { orderPaid } from '@/lib/paid';
+import { getFlyerPng, getOrder, markSent } from '@/lib/store';
 
 export async function login(_prev, form) {
   if (!checkPassword(String(form.get('password') || ''))) {
@@ -20,8 +20,7 @@ export async function markPaid(form) {
   await requireAuth();
   const order = await getOrder(String(form.get('id') || ''));
   if (!order || order.status === 'paid') return;
-  await saveOrder({ ...order, status: 'paid', paidAt: new Date().toISOString(), paidBy: 'marked by hand' });
-  await startFlyerRun();
+  await orderPaid(order, 'marked by hand');
   revalidatePath('/orders');
 }
 
