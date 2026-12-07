@@ -23,7 +23,7 @@ export default async function Texts({ lead }) {
           {msgs.map((m, i) => (
             <div key={i} className={`bubble ${m.direction}`}>
               <p>{m.body}</p>
-              <span>{m.direction === 'in' ? 'Them' : 'You'} · {fmtTime(m.created_at)}</span>
+              <span>{m.direction === 'in' ? 'Them' : m.sent_by || 'You'} · {fmtTime(m.created_at)}</span>
             </div>
           ))}
         </div>

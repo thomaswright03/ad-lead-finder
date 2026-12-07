@@ -57,7 +57,7 @@ export default async function TextsPage({ searchParams }) {
 
   const current = open ? all.find((r) => r.phone === open) : null;
   const [lead] = current?.lead_id ? await sql`select * from leads where id = ${current.lead_id}` : [];
-  const msgs = open ? await sql`select id, direction, body, status, created_at from texts where phone = ${open} order by created_at, id` : [];
+  const msgs = open ? await sql`select id, direction, body, status, sent_by, created_at from texts where phone = ${open} order by created_at, id` : [];
   const [optout] = open ? await sql`select 1 from text_optouts where phone = ${open}` : [];
   const blocked = Boolean(optout) || lead?.status === 'do_not_call';
   const mode = await botMode();
@@ -134,7 +134,7 @@ export default async function TextsPage({ searchParams }) {
                         {m.direction === 'in' && <Avatar name={lead?.business} id={open} />}
                         <div>
                           <p className="bubble-text">{m.body}</p>
-                          <small>{clock(m.created_at)}</small>
+                          <small>{m.direction === 'out' && <b className={/^Bot/.test(m.sent_by || '') ? 'by bot' : 'by'}>{m.sent_by || 'You'}</b>}{m.direction === 'out' ? ' · ' : ''}{clock(m.created_at)}</small>
                         </div>
                       </div>
                     </div>

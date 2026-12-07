@@ -108,3 +108,4 @@ alter table leads add column if not exists text_ok boolean not null default fals
 alter table leads add column if not exists source text;
 alter table leads add column if not exists bot_hold text;                      -- why the texting bot handed this lead to a person
 alter table leads add column if not exists starred boolean not null default false;
+alter table texts add column if not exists sent_by text;                       -- who sent it: the name they signed in with, or Bot

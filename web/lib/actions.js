@@ -3,7 +3,7 @@
 import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
 import { botMode, botTables, deliver, sendDraft, setMode, startBotRun } from './bot';
-import { checkPassword, requireAuth, signIn, signOut } from './auth';
+import { checkPassword, cleanName, requireAuth, signIn, signOut, who } from './auth';
 import { sql, today } from './db';
 import { parseList } from './importLeads';
 import { OUTCOMES } from './outcomes';
@@ -14,7 +14,9 @@ export async function login(_prev, form) {
     await new Promise((r) => setTimeout(r, 800)); // slow down guessing
     return { error: 'Wrong password.' };
   }
-  await signIn();
+  const name = cleanName(form.get('name'));
+  if (!name) return { error: 'Type your name so your texts show who sent them.' };
+  await signIn(name);
   redirect('/');
 }
 
@@ -65,7 +67,7 @@ export async function sendText(_prev, form) {
   const body = String(form.get('body') || '').trim().slice(0, 1200);
   if (!id || !body) return { error: 'Write a message first.' };
   await botTables();
-  const res = await deliver(id, body);
+  const res = await deliver(id, body, { by: await who() });
   revalidatePath('/', 'layout');
   if (!res.ok) return { error: res.error };
   // Your own text replaces anything the bot had ready for this lead.
@@ -136,7 +138,7 @@ export async function approveDraft(form) {
     await botTables();
     await sql`update bot_drafts set status = 'dismissed' where id = ${id} and status in ('draft', 'queued')`;
   } else {
-    await sendDraft(id, String(form.get('body') || ''));
+    await sendDraft(id, String(form.get('body') || ''), { by: await who() });
   }
   revalidatePath('/', 'layout');
 }

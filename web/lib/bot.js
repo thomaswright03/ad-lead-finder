@@ -86,7 +86,7 @@ export function textingHours(now = new Date()) {
  * Sends one text to one lead and records it. The only place a text leaves the app.
  * Returns { ok: true } or { error: 'why nothing was sent' }.
  */
-export async function deliver(leadId, body, send = sendSms) {
+export async function deliver(leadId, body, { by = null, send = sendSms } = {}) {
   if (!twilioOn()) return { error: 'Texting is not set up yet (the Twilio settings are missing).' };
   const [lead] = await sql`select id, phone, status from leads where id = ${leadId}`;
   const phone = tenDigits(lead?.phone);
@@ -106,8 +106,8 @@ export async function deliver(leadId, body, send = sendSms) {
     return { error: `The text was not sent: ${e.message}` };
   }
   await sql.begin(async (tx) => {
-    await tx`insert into texts (lead_id, phone, direction, body, sid, status, seen)
-             values (${leadId}, ${phone}, 'out', ${body}, ${sent.sid || null}, ${sent.status || 'sent'}, true)`;
+    await tx`insert into texts (lead_id, phone, direction, body, sid, status, seen, sent_by)
+             values (${leadId}, ${phone}, 'out', ${body}, ${sent.sid || null}, ${sent.status || 'sent'}, true, ${by})`;
     await tx`insert into activities (lead_id, outcome, notes) values (${leadId}, 'text_sent', ${body.slice(0, 200)})`;
     await tx`update leads set status = case when status in ('new', 'attempted') then 'messaged' else status end,
                attempts = attempts + 1, next_follow_up = ${today(OUTCOMES.text_sent.follow)},
@@ -128,7 +128,7 @@ async function stale(draft) {
 }
 
 /** Sends one bot draft (after you pressed Send, or from the queue). */
-export async function sendDraft(id, body, send = sendSms) {
+export async function sendDraft(id, body, { by = null, send = sendSms } = {}) {
   await botTables();
   // Claimed first, so two requests can never send the same draft twice.
   const [draft] = await sql`update bot_drafts set status = 'sending'
@@ -140,7 +140,10 @@ export async function sendDraft(id, body, send = sendSms) {
     return { error: 'They texted again since this was written, so it was not sent.' };
   }
   const text = String(body || draft.body).trim().slice(0, 1200);
-  const res = await deliver(draft.lead_id, text, send);
+  // Who the text is from: the bot when it went out by itself, the bot plus the person who pressed
+  // Send when they sent it as written, and just the person when they changed the wording.
+  const sender = !by ? 'Bot' : text === draft.body.trim() ? `Bot, sent by ${by}` : by;
+  const res = await deliver(draft.lead_id, text, { by: sender, send });
   if (res.ok) await sql`update bot_drafts set status = 'sent', body = ${text}, sent_at = now() where id = ${id}`;
   else await sql`update bot_drafts set status = ${res.stopped ? 'dismissed' : 'draft'} where id = ${id}`;
   return res;
@@ -154,7 +157,7 @@ export async function sendQueued(send = sendSms, wait = 1200) {
   const queued = await sql`select id from bot_drafts where status = 'queued' order by id limit 50`;
   let sent = 0;
   for (const d of queued) {
-    const res = await sendDraft(d.id, null, send);
+    const res = await sendDraft(d.id, null, { send });
     if (res.ok) { sent += 1; if (wait) await new Promise((r) => setTimeout(r, wait)); }
   }
   return { sent, of: queued.length };

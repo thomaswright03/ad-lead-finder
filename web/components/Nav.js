@@ -1,5 +1,6 @@
 import Link from 'next/link';
 import { logout } from '@/lib/actions';
+import { who } from '@/lib/auth';
 import { safe, sql, today } from '@/lib/db';
 import { OPEN } from '@/lib/outcomes';
 
@@ -31,7 +32,7 @@ export default async function Nav({ current, wide }) {
           {item('/import', 'import', 'Import')}
           {item('/report', 'report', 'Results')}
         </div>
-        <form action={logout}><button className="link">Sign out</button></form>
+        <form action={logout} className="me"><span className="muted">{await who()}</span><button className="link">Sign out</button></form>
       </div>
     </nav>
   );
