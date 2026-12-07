@@ -1,0 +1,22 @@
+{
+ "id": "20261207-ab12cd",
+ "createdAt": "2026-12-07T20:00:00.000Z",
+ "package": "quality",
+ "price": 18.99,
+ "business": "Dunkwell Pool Care",
+ "name": "Sam",
+ "phone": "602-555-0142",
+ "email": "sam@example.com",
+ "page": "",
+ "service": "Pool cleaning and green pool clean-up",
+ "area": "Phoenix, AZ",
+ "priceInfo": "Green pool clean-up from $199",
+ "deal": "$75 off if you book by Dec 19",
+ "notes": "We get a lot of calls after monsoon season. Keep it funny.",
+ "promo": "",
+ "status": "paid",
+ "adFiles": [],
+ "photoFiles": [
+  "1.jpg"
+ ]
+}
