@@ -151,3 +151,14 @@ th, td { padding: 12px 12px 12px 0; border-bottom: 1px solid var(--line); vertic
 @media (min-width: 861px) { .phone-frame { max-width: 400px; margin-left: auto; } }
 .photo-ask { border: 1px dashed var(--blue); border-radius: 12px; padding: 14px; background: rgba(77,155,255,.06); }
 .rec { display: inline-block; margin-left: 8px; font-size: .75rem; font-weight: 800; text-transform: uppercase; letter-spacing: .05em; color: var(--blue); }
+
+/* Orders inbox */
+.order { border: 1px solid var(--line, #2a2a2a); border-radius: 12px; padding: 16px; margin: 16px 0; }
+.order header { display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 10px; }
+.order .cols { display: grid; grid-template-columns: 1fr 1.2fr; gap: 20px; }
+.order .made { display: grid; grid-template-columns: 160px 1fr; gap: 14px; align-items: start; }
+.order .made img { width: 160px; border-radius: 8px; display: block; }
+.order .send textarea { width: 100%; font: inherit; margin-bottom: 8px; }
+.order .post { white-space: pre-wrap; font-size: .9rem; }
+.order button.link { background: none; border: 0; padding: 0; color: inherit; text-decoration: underline; cursor: pointer; font: inherit; }
+@media (max-width: 800px) { .order .cols, .order .made { grid-template-columns: 1fr; } }

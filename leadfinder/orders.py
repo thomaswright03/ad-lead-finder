@@ -7,6 +7,12 @@ flyer.html, flyer.png, notes.md and status.json. The order files themselves are 
 
     python -m leadfinder.orders --dir site/data
     python -m leadfinder.orders --dir site/data --id 20261207-ab12cd --include-unpaid
+
+Online, the website keeps orders in the database instead (tables orders and order_files).
+With --db, paid orders are read from there and the flyer is saved back to the order's row,
+where the website's orders page shows it:
+
+    python -m leadfinder.orders --db
 """
 
 from __future__ import annotations
@@ -39,10 +45,22 @@ def _upload(folder: Path, names) -> bytes | None:
     return None
 
 
-def details(order: dict, data_dir: Path) -> tuple[dict, bytes | None]:
+def _status(flyer) -> str:
+    if flyer is None:
+        return "failed"
+    if flyer.needs_photo:
+        return "needs_photo"
+    # The picture is what the customer is sent, so a flyer that couldn't be drawn isn't finished.
+    return "done" if flyer.png else "failed"
+
+
+def details(order: dict, data_dir: Path | None, ad: bytes | None = None,
+            photo: bytes | None = None) -> tuple[dict, bytes | None]:
     """What ``remake`` needs for one order, plus the customer's own photo if they sent one."""
-    uploads = data_dir / "uploads" / order["id"]
-    ad = _upload(uploads, order.get("adFiles"))
+    if data_dir is not None:
+        uploads = data_dir / "uploads" / order["id"]
+        ad = _upload(uploads, order.get("adFiles"))
+        photo = _upload(uploads / "photos", order.get("photoFiles"))
     d = {
         "business": order.get("business"), "trade": order.get("service"), "city": order.get("area"),
         "phone": order.get("phone"), "button": "Call now", "post_text": "",
@@ -50,7 +68,7 @@ def details(order: dict, data_dir: Path) -> tuple[dict, bytes | None]:
     }
     if ad:
         d["ad_image"] = (ad, _media_type(ad))
-    return d, _upload(uploads / "photos", order.get("photoFiles"))
+    return d, photo
 
 
 def pending(data_dir: Path, include_unpaid: bool = False, only: str | None = None) -> list[dict]:
@@ -79,13 +97,14 @@ def make(order: dict, data_dir: Path, **kw) -> str:
     flyer = remake(d, customer_photo=photo, **kw)
     out = data_dir / "flyers" / order["id"]
     out.mkdir(parents=True, exist_ok=True)
-    status = "failed" if flyer is None else "needs_photo" if flyer.needs_photo else "done"
+    status = _status(flyer)
     note = ""
     if str(order.get("package") or "").split("-")[0] != "quality":
         note = f"Ordered package is {order.get('package')!r}: this is the still quality flyer, the rest is made by hand."
     if flyer:
         (out / "notes.md").write_text(f"{flyer.notes}\n\nCHECKS: {flyer.review}\n")
     if status == "done":
+        (out / "caption.txt").write_text(flyer.caption)
         (out / "flyer.html").write_text(flyer.html)
         if flyer.png:
             (out / "flyer.png").write_bytes(flyer.png)
@@ -95,14 +114,49 @@ def make(order: dict, data_dir: Path, **kw) -> str:
     return status
 
 
+def make_from_db(db, limit: int = 5, include_unpaid: bool = False, only: str | None = None, **kw) -> dict:
+    """Make flyers for paid orders in the database that don't have one, and save each back to its
+    row. A failed one is left marked 'failed' so it isn't retried every run; --id retries it."""
+    rows = db.execute(
+        """select id, data from orders
+           where (%s::text is not null and id = %s) or (%s::text is null and flyer_status is null and (status = 'paid' or %s))
+           order by created_at limit %s""", (only, only, only, include_unpaid, limit)).fetchall()
+    log.info("%d order(s) to make", len(rows))
+    counts: dict[str, int] = {}
+    for oid, order in rows:
+        files = {kind: bytes(data) for kind, data in db.execute(
+            "select distinct on (kind) kind, data from order_files where order_id = %s order by kind, name", (oid,))
+            if _media_type(bytes(data))}
+        log.info("Order %s: %s", oid, order.get("business"))
+        d, photo = details(order, None, files.get("ad"), files.get("photo"))
+        flyer = remake(d, customer_photo=photo, **kw)
+        status = _status(flyer)
+        done = status == "done"
+        db.execute(
+            """update orders set flyer_status = %s, flyer_html = %s, flyer_png = %s, flyer_notes = %s,
+                 flyer_caption = %s, flyer_made_at = now() where id = %s""",
+            (status, flyer.html if done else None, flyer.png if done else None,
+             f"{flyer.notes}\n\nCHECKS: {flyer.review}" if flyer else None,
+             flyer.caption if done else None, oid))
+        counts[status] = counts.get(status, 0) + 1
+        log.info("  %s", status)
+    return counts
+
+
 def main() -> None:
     ap = argparse.ArgumentParser(prog="leadfinder.orders")
     ap.add_argument("--dir", default="site/data", help="the website's data folder")
+    ap.add_argument("--db", action="store_true", help="read orders from the database (DATABASE_URL) instead")
     ap.add_argument("--id", help="make (or remake) just this order")
     ap.add_argument("--include-unpaid", action="store_true", help="also make flyers for orders not marked paid")
     ap.add_argument("--limit", type=int, default=5)
     args = ap.parse_args()
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s", datefmt="%H:%M:%S")
+    if args.db:
+        from .pgstore import PgStore
+
+        make_from_db(PgStore().db, args.limit, args.include_unpaid, args.id)
+        return
     data_dir = Path(args.dir)
     todo = pending(data_dir, args.include_unpaid, args.id)[: args.limit]
     log.info("%d order(s) to make", len(todo))

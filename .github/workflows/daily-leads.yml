@@ -57,6 +57,9 @@ jobs:
           git clone -q --depth 1 https://github.com/anthropics/skills "$RUNNER_TEMP/anthropic-skills" || true
           design=$(find "$RUNNER_TEMP/anthropic-skills" -type d -name frontend-design 2>/dev/null | head -1)
           if [ -n "$design" ]; then echo "FLYER_EXTRA_SKILLS=$design" >> "$GITHUB_ENV"; fi
+      - name: Make flyers for paid website orders
+        if: env.CLAUDE_CODE_OAUTH_TOKEN != ''
+        run: python -m leadfinder.orders --db 2>&1 | tee orders.log
       - name: Find leads and make flyers
         run: |
           cp config.example.yaml config.yaml

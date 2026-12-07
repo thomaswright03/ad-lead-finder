@@ -661,7 +661,9 @@ printf 'PROBLEMS: none\\n'
     fake.chmod(fake.stat().st_mode | stat.S_IEXEC)
     todo = orders.pending(data)
     assert [o["id"] for o in todo] == ["20261207-ab12cd"]
-    assert orders.make(todo[0], data, command=str(fake), review_rounds=0) == "done"
+    assert orders.make(todo[0], data, command=str(fake), review_rounds=0) == "failed"   # no picture was drawn
+    monkeypatch.setattr(remake, "render", lambda html, png, wait_ms=0: Path(png).write_bytes(b"png") or True)
+    assert orders.make(todo[0], data, command=str(fake)) == "done"
     out = data / "flyers" / "20261207-ab12cd"
     assert "data:image/jpeg;base64," in (out / "flyer.html").read_text()
     assert _json.loads((out / "status.json").read_text())["usedCustomerPhoto"] is True

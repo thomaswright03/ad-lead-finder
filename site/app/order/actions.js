@@ -5,7 +5,10 @@ import { findPackage } from '@/lib/site';
 import { newId, saveFiles, saveOrder } from '@/lib/store';
 import { createCheckout, stripeOn } from '@/lib/stripe';
 
-const MAX_FILE = 8 * 1024 * 1024;
+// The browser shrinks photos before sending (see OrderForm), so these are generous. The whole
+// order has to fit in one request, and the host allows about 4 MB.
+const MAX_FILE = 3 * 1024 * 1024;
+const MAX_TOTAL = 3.9 * 1024 * 1024;
 const text = (fd, k, max = 500) => String(fd.get(k) || '').trim().slice(0, max);
 
 export async function placeOrder(_prev, fd) {
@@ -39,16 +42,19 @@ export async function placeOrder(_prev, fd) {
   if (order.phone.replace(/\D/g, '').length < 10) return fail('Add a phone number with area code.');
   if (!order.service) return fail('Tell us what you sell.');
 
-  const files = fd.getAll('ad').filter((f) => f && typeof f === 'object' && f.size > 0);
-  const photos = fd.getAll('photos').filter((f) => f && typeof f === 'object' && f.size > 0).slice(0, 6);
+  const files = fd.getAll('ad')
+    .filter((f) => f && typeof f === 'object' && f.size > 0).slice(0, 2);
+  const photos = fd.getAll('photos').filter((f) => f && typeof f === 'object' && f.size > 0).slice(0, 4);
   if (!files.length && !order.page) return fail('Upload a screenshot of your current ad, or paste your Facebook page link.');
   for (const f of [...files, ...photos]) {
     if (!String(f.type).startsWith('image/')) return fail(`"${f.name}" isn't an image.`);
-    if (f.size > MAX_FILE) return fail(`"${f.name}" is over 8 MB.`);
+    if (f.size > MAX_FILE) return fail(`"${f.name}" is too large. Try a smaller picture.`);
   }
+  if ([...files, ...photos].reduce((n, f) => n + f.size, 0) > MAX_TOTAL) return fail('Those pictures are too large together. Send fewer, or smaller ones.');
 
-  order.adFiles = await saveFiles(order.id, files.slice(0, 3));
-  order.photoFiles = await saveFiles(`${order.id}/photos`, photos);
+  await saveOrder(order);
+  order.adFiles = await saveFiles(order.id, 'ad', files);
+  order.photoFiles = await saveFiles(order.id, 'photo', photos);
   await saveOrder(order);
 
   if (!stripeOn()) redirect(`/thanks?order=${order.id}`);
