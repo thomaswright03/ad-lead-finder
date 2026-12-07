@@ -74,6 +74,27 @@ def details(order: dict, data_dir: Path | None, ad: bytes | None = None,
     return d, photo
 
 
+def tier(order: dict) -> str:
+    """'basic', 'quality' or 'animated', from the package the customer picked ('animated-3' etc)."""
+    return str(order.get("package") or "quality").split("-")[0]
+
+
+def build(order: dict, d: dict, photo: bytes | None, **kw):
+    """Make the flyer for the tier that was ordered. Basic is the plain template filled in from
+    the form; Quality is written by Claude; Animated is a Quality flyer with motion added."""
+    from . import tiers
+
+    which = tier(order)
+    if which == "basic":
+        return tiers.basic({**order, "phone": d.get("phone")})
+    flyer = remake(d, customer_photo=photo, **kw)
+    if which == "animated" and _status(flyer) == "done":
+        flyer.video = tiers.animate(flyer.html)
+        if not flyer.video:
+            flyer.notes += "\n\nThe animation could not be made, so only the still flyer is here. Remake this order to try again."
+    return flyer
+
+
 def pending(data_dir: Path, include_unpaid: bool = False, only: str | None = None) -> list[dict]:
     out = []
     for f in sorted((data_dir / "orders").glob("*.json")):
@@ -97,13 +118,13 @@ def pending(data_dir: Path, include_unpaid: bool = False, only: str | None = Non
 def make(order: dict, data_dir: Path, **kw) -> str:
     """Make one order's flyer. Returns 'done', 'needs_photo' or 'failed'."""
     d, photo = details(order, data_dir)
-    flyer = remake(d, customer_photo=photo, **kw)
+    flyer = build(order, d, photo, **kw)
     out = data_dir / "flyers" / order["id"]
     out.mkdir(parents=True, exist_ok=True)
     status = _status(flyer)
     note = ""
-    if str(order.get("package") or "").split("-")[0] != "quality":
-        note = f"Ordered package is {order.get('package')!r}: this is the still quality flyer, the rest is made by hand."
+    if str(order.get("package") or "").endswith("-3"):
+        note = "This is a 3-pack order: one version is made here, the other two are made by hand."
     if flyer:
         (out / "notes.md").write_text(f"{flyer.notes}\n\nCHECKS: {flyer.review}\n")
     if status == "done":
@@ -111,6 +132,8 @@ def make(order: dict, data_dir: Path, **kw) -> str:
         (out / "flyer.html").write_text(flyer.html)
         if flyer.png:
             (out / "flyer.png").write_bytes(flyer.png)
+        if flyer.video:
+            (out / "flyer.mp4").write_bytes(flyer.video)
     (out / "status.json").write_text(json.dumps({
         "status": status, "madeAt": datetime.now(timezone.utc).isoformat(timespec="seconds"),
         "usedCustomerPhoto": bool(photo), "hadAd": "ad_image" in d, "note": note}, indent=1))
@@ -150,13 +173,14 @@ def make_from_db(db, limit: int = 5, include_unpaid: bool = False, only: str | N
             if _media_type(bytes(data))}
         log.info("Order %s: %s", oid, order.get("business"))
         d, photo = details(order, None, files.get("ad"), files.get("photo"))
-        flyer = remake(d, customer_photo=photo, **kw)
+        flyer = build(order, d, photo, **kw)
         status = _status(flyer)
         done = status == "done"
         db.execute(
-            """update orders set flyer_status = %s, flyer_html = %s, flyer_png = %s, flyer_notes = %s,
-                 flyer_caption = %s, flyer_made_at = now() where id = %s""",
+            """update orders set flyer_status = %s, flyer_html = %s, flyer_png = %s, flyer_video = %s,
+                 flyer_notes = %s, flyer_caption = %s, flyer_made_at = now() where id = %s""",
             (status, flyer.html if done else None, flyer.png if done else None,
+             flyer.video if done else None,
              f"{flyer.notes}\n\nCHECKS: {flyer.review}" if flyer else None,
              flyer.caption if done else None, oid))
         counts[status] = counts.get(status, 0) + 1

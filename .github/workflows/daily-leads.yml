@@ -46,6 +46,7 @@ jobs:
           node-version: 22
       - name: Install
         run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg   # for animated flyers
           pip install -q -r requirements.txt pillow
           python -m playwright install --with-deps chromium
           npm install -g --silent @anthropic-ai/claude-code
@@ -83,7 +84,7 @@ jobs:
           node-version: 22
       - name: Install
         run: |
-          sudo apt-get update -qq && sudo apt-get install -y -qq tesseract-ocr
+          sudo apt-get update -qq && sudo apt-get install -y -qq tesseract-ocr ffmpeg
           pip install -q -r requirements.txt pytesseract pillow
           python -m playwright install --with-deps chromium
           npm install -g --silent @anthropic-ai/claude-code

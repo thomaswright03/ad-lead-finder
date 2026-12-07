@@ -4,7 +4,7 @@ import { redirect } from 'next/navigation';
 import { checkPassword, requireAuth, signIn } from '@/lib/auth';
 import { emailOn, sendEmail } from '@/lib/email';
 import { orderPaid } from '@/lib/paid';
-import { getFlyerPng, getOrder, markSent } from '@/lib/store';
+import { getFlyerPng, getFlyerVideo, getOrder, markSent } from '@/lib/store';
 
 export async function login(_prev, form) {
   if (!checkPassword(String(form.get('password') || ''))) {
@@ -34,10 +34,12 @@ export async function sendFlyer(_prev, form) {
   if (!message) return { error: 'Write a message first.' };
   const png = await getFlyerPng(order.id);
   if (!png) return { error: 'The flyer picture is missing.' };
+  const file = `${order.business.replace(/[^a-z0-9]+/gi, '-').toLowerCase()}-flyer`;
+  const mp4 = order.flyer.hasVideo ? await getFlyerVideo(order.id) : null;
   try {
     await sendEmail({
       to: order.email, subject: `Your new ad for ${order.business} is ready`, text: message,
-      attachments: [{ filename: `${order.business.replace(/[^a-z0-9]+/gi, '-').toLowerCase()}-flyer.png`, content: png }],
+      attachments: [...(mp4 ? [{ filename: `${file}.mp4`, content: mp4 }] : []), { filename: `${file}.png`, content: png }],
     });
   } catch (e) {
     return { error: `The email didn't send: ${e.message}` };
