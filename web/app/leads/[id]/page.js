@@ -1,4 +1,5 @@
 import { notFound } from 'next/navigation';
+import DeleteLead from '@/components/DeleteLead';
 import LeadCard from '@/components/LeadCard';
 import Nav from '@/components/Nav';
 import { requireAuth } from '@/lib/auth';
@@ -15,7 +16,10 @@ export default async function Lead({ params }) {
   return (
     <>
       <Nav current="leads" />
-      <main><LeadCard lead={lead} /></main>
+      <main>
+        <LeadCard lead={lead} />
+        <section className="card"><DeleteLead leadId={lead.id} name={lead.business} /></section>
+      </main>
     </>
   );
 }

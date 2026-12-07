@@ -210,3 +210,23 @@ export async function clearConversation(_prev, form) {
   revalidatePath('/', 'layout');
   redirect('/texts');
 }
+
+/** Deletes one lead with its texts, notes and call history, after the owner's PIN. A stop request is kept. */
+export async function deleteLead(_prev, form) {
+  await requireAuth();
+  const id = Number(form.get('lead_id'));
+  if (!id) return { error: 'No lead picked.' };
+  const pin = await checkPin(form.get('pin'));
+  if (!pin.ok) return { error: pin.error };
+  await botTables();
+  // Activities and bot drafts go with the lead. The lead finder's own list of pages it has
+  // checked is kept, so this business is not found and added again.
+  const [lead] = await sql`delete from leads where id = ${id} returning business, phone`;
+  if (!lead) return { error: 'That lead was already deleted.' };
+  const digits = tenDigits(lead.phone);
+  await sql`delete from texts where lead_id = ${id}`;
+  if (digits) await sql`delete from texts where phone = ${digits}`;
+  console.log(`Lead deleted by ${await who()}: ${lead.business}`);
+  revalidatePath('/', 'layout');
+  redirect('/leads');
+}
