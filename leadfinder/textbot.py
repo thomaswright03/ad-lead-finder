@@ -211,6 +211,7 @@ create table if not exists bot_tokens (token text primary key, created_at timest
 alter table leads add column if not exists text_ok boolean not null default false;
 alter table leads add column if not exists source text;
 alter table leads add column if not exists bot_hold text;
+alter table leads add column if not exists starred boolean not null default false;
 """
 
 DIGITS = "regexp_replace(coalesce(l.phone, ''), '\\D', '', 'g')"

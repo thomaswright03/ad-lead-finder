@@ -3,7 +3,7 @@ import { logout } from '@/lib/actions';
 import { safe, sql, today } from '@/lib/db';
 import { OPEN } from '@/lib/outcomes';
 
-export default async function Nav({ current }) {
+export default async function Nav({ current, wide }) {
   const rows = await safe(sql`
     select kind, count(*)::int as n from leads
     where status in ${sql(OPEN)} and (next_follow_up is null or next_follow_up <= ${today()})
@@ -20,7 +20,7 @@ export default async function Nav({ current }) {
   );
   return (
     <nav>
-      <div className="nav-in">
+      <div className={`nav-in${wide ? ' wide' : ''}`}>
         <Link href="/" className="brand">Lead calls</Link>
         <div className="tabs">
           {item('/', 'calls', 'Call today', n.call)}

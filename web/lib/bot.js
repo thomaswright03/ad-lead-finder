@@ -30,6 +30,7 @@ export function botTables() {
     await sql`create index if not exists bot_drafts_open_idx on bot_drafts (status) where status in ('draft', 'queued')`;
     await sql`create table if not exists bot_tokens (token text primary key, created_at timestamptz not null default now())`;
     await sql`alter table if exists leads add column if not exists bot_hold text`;
+    await sql`alter table if exists leads add column if not exists starred boolean not null default false`;
   })().catch((e) => { ready = null; throw e; }));
 }
 

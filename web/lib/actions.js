@@ -168,3 +168,12 @@ export async function runBotNow() {
   await startBotRun();
   revalidatePath('/bot');
 }
+
+export async function toggleStar(form) {
+  await requireAuth();
+  const id = Number(form.get('lead_id'));
+  if (!id) return;
+  await botTables();
+  await sql`update leads set starred = not starred where id = ${id}`;
+  revalidatePath('/texts');
+}
