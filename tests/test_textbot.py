@@ -8,10 +8,12 @@ def test_opener_is_fixed_and_passes_its_own_checks():
 
 
 def test_stop_in_any_wording():
-    for body in ["STOP", "stop.", "Unsubscribe", "please stop texting me", "don't text me again", "remove me", "not interested", "No thanks"]:
+    for body in ["STOP", "stop.", "Unsubscribe", "please stop texting me", "don't text me again", "remove me", "leave me alone"]:
         assert tb.is_stop(body), body
-    for body in ["how much is it?", "can you stop by tomorrow", "sure send it"]:
+    # "No thanks" is not a request to stop every text (the Kaizen rule): the nudges end, the bot still answers.
+    for body in ["how much is it?", "can you stop by tomorrow", "sure send it", "not interested", "No thanks"]:
         assert not tb.is_stop(body), body
+    assert tb.SAYS_NO.search("not interested") and tb.SAYS_NO.search("No thanks")
 
 
 def test_messages_a_person_should_answer():
@@ -66,3 +68,50 @@ def test_claude_runs_with_no_tools():
     assert r.text == "It starts at $14.99."
     i = seen["cmd"].index("--tools")
     assert seen["cmd"][i + 1] == ""
+
+
+def test_reading_a_nudge():
+    assert tb.read_nudge("<text>Still happy to show you examples whenever you like.</text>").text
+    assert tb.read_nudge("SKIP: NO said they already have a guy").skip == "NO"
+    assert tb.read_nudge("SKIP: STOP asked to be left alone").skip == "STOP"
+    assert tb.read_nudge("SKIP they said stop texting me").skip == "STOP"       # no kind given: the safe reading
+    assert tb.read_nudge("skip: customer ordered yesterday").skip == "CUSTOMER"
+    bad = tb.read_nudge("I can't write this message because the lead opted out.")
+    assert bad.text is None and bad.skip is None and bad.why                     # a note about the lead is never sent
+    assert tb.read_nudge("<text>Last chance, $5 today</text>").text is None      # breaks the price rule
+
+
+def test_a_nudge_is_redrafted_once():
+    answers = iter(["Here is a message for them", "<text>No rush at all, I am around when you are ready.</text>"])
+    seen = []
+
+    class R:
+        returncode = 0
+        stderr = ""
+
+    def run(cmd, **kw):
+        seen.append(cmd[2])
+        r = R()
+        r.stdout = next(answers)
+        return r
+    n = tb.ask_nudge("Ace Fence", [("out", "hi")], 2, run=run)
+    assert n.text.startswith("No rush") and len(seen) == 2 and "COULD NOT BE SENT" in seen[1]
+
+
+def test_handoff_check_answer():
+    yes = tb.read_handoff('{"handoffToHuman": true, "endsConversationOnly": false, "promisedFollowUp": false}')
+    assert yes == {"handoff": True, "ends_only": False, "promised": False}
+    after = tb.after_reply(yes, "can someone look at my logo")
+    assert after["tags"][0]["tag"] == "ai-needs-human" and "handed the lead to a person" in after["note"]
+    promised = tb.read_handoff('Sure: {"handoffToHuman": false, "endsConversationOnly": false, "promisedFollowUp": true}')
+    assert tb.after_reply(promised, "x")["tags"][0]["tag"] == "ai-follow-up-promised"
+    closed = tb.read_handoff('{"handoffToHuman": true, "endsConversationOnly": true, "promisedFollowUp": false}')
+    assert "done texting" in tb.after_reply(closed, "no thanks")["note"]
+    # An unreadable answer never locks a lead.
+    assert tb.after_reply(tb.read_handoff("no idea"), "x") is None and tb.after_reply(tb.read_handoff(None), "x") is None
+
+
+def test_reading_the_daily_review():
+    good = '{"summary": "Fine day.", "went_well": [], "improve": [], "conversations": [{"lead_id": 3, "grade": "A", "why": "clear"}], "risky": []}'
+    assert tb.read_review("Here you go:\n" + good)["conversations"][0]["grade"] == "A"
+    assert tb.read_review("not json") is None and tb.read_review('{"summary": "x"}') is None

@@ -1,7 +1,9 @@
-import { sql, today } from '@/lib/db';
-import { botMode, startBotRun } from '@/lib/bot';
-import { leadByPhone, textTables } from '@/lib/texts';
-import { isStart, isStop, tenDigits, validSignature } from '@/lib/twilio';
+import { botTables } from '@/lib/bot';
+import { sql } from '@/lib/db';
+import { handleInbound } from '@/lib/inbound';
+import { addNote, addTag } from '@/lib/tags';
+import { leadByPhone } from '@/lib/texts';
+import { tenDigits, validSignature } from '@/lib/twilio';
 
 export const dynamic = 'force-dynamic';
 
@@ -10,18 +12,6 @@ export const dynamic = 'force-dynamic';
 const EMPTY = new Response('<?xml version="1.0" encoding="UTF-8"?><Response></Response>', {
   headers: { 'content-type': 'text/xml' },
 });
-
-async function tellOwner(business, body) {
-  const { RESEND_API_KEY: key, EMAIL_FROM: from, ORDER_ALERT_TO: to } = process.env;
-  if (!key || !from || !to) return;
-  try {
-    await fetch('https://api.resend.com/emails', {
-      method: 'POST',
-      headers: { authorization: `Bearer ${key}`, 'content-type': 'application/json' },
-      body: JSON.stringify({ from, to: to.split(',').map((s) => s.trim()), subject: `Text reply from ${business}`, text: body }),
-    });
-  } catch { /* an alert that fails must never lose the reply */ }
-}
 
 export async function POST(req) {
   const params = Object.fromEntries(new URLSearchParams(await req.text()));
@@ -36,30 +26,23 @@ export async function POST(req) {
   const body = String(params.Body || '').slice(0, 2000);
   if (!phone) return EMPTY.clone();
 
-  await textTables();
+  await botTables();
   const lead = await leadByPhone(phone);
   const added = await sql`insert into texts (lead_id, phone, direction, body, sid, status)
     values (${lead?.id ?? null}, ${phone}, 'in', ${body}, ${params.MessageSid || null}, 'received')
     on conflict do nothing returning id`;
   if (!added.length) return EMPTY.clone();   // Twilio sent the same message twice
 
-  if (isStop(body)) {
-    await sql`insert into text_optouts (phone) values (${phone}) on conflict do nothing`;
+  // Stop requests, replies a person must read, tags and the bot: all in lib/inbound.js.
+  try {
+    console.log('reply handled:', await handleInbound({ lead, phone, body, textId: added[0].id }));
+  } catch (e) {
+    // The reply itself is saved. Whatever went wrong, a person must see it rather than nobody.
+    console.error('reply handling failed:', e.message);
     if (lead) {
-      await sql`insert into activities (lead_id, outcome, notes) values (${lead.id}, 'do_not_call', 'Replied STOP to a text')`;
-      await sql`update leads set status = 'do_not_call', next_follow_up = null, updated_at = now() where id = ${lead.id}`;
+      await addTag(lead.id, 'ai-needs-human', { why: 'the app hit an error on their reply' }).catch(() => {});
+      await addNote(lead.id, `AI hit an error and could not handle this reply: ${e.message}. If it was a request to stop texts, check that the ai-opted-out tag is on. Lead said: "${body.slice(0, 500)}"`).catch(() => {});
     }
-    return EMPTY.clone();
   }
-  if (isStart(body)) await sql`delete from text_optouts where phone = ${phone}`;
-  if (lead) {
-    await sql`insert into activities (lead_id, outcome, notes) values (${lead.id}, 'text_reply', ${body.slice(0, 200)})`;
-    // A reply puts the lead back at the top of today's queue.
-    await sql`update leads set next_follow_up = ${today()}, updated_at = now()
-              where id = ${lead.id} and status <> 'do_not_call'`;
-  }
-  await tellOwner(lead?.business || phone, body);
-  // The bot writes the answer (a draft, or a sent text when it is switched fully on).
-  if (lead && await botMode().catch(() => 'off') !== 'off') await startBotRun();
   return EMPTY.clone();
 }

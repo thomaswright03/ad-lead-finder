@@ -1,5 +1,5 @@
 import { approveDraft, markTextsSeen, releaseHold, setTextOk } from '@/lib/actions';
-import { botMode } from '@/lib/bot';
+import { botMode, KINDS } from '@/lib/bot';
 import { sql } from '@/lib/db';
 import { fmtTime } from '@/lib/db';
 import { filled } from '@/lib/templates';
@@ -39,7 +39,7 @@ export default async function Texts({ lead }) {
       {!blocked && draft && !lead.bot_hold && (
         <form action={approveDraft} className="botdraft">
           <input type="hidden" name="draft_id" value={draft.id} />
-          <span className="group-title">The bot wrote this {draft.kind === 'opener' ? 'first text' : 'reply'}. Edit it if you like.</span>
+          <span className="group-title">The bot wrote this {KINDS[draft.kind] || 'text'}. Edit it if you like.</span>
           <textarea name="body" rows={3} defaultValue={draft.body} />
           <div className="row">
             <button className="btn primary" name="do" value="send">Send the bot's text</button>

@@ -2,7 +2,10 @@ import Link from 'next/link';
 import Nav from '@/components/Nav';
 import { approveDraft, releaseHold, runBotNow, setBotMode } from '@/lib/actions';
 import { requireAuth } from '@/lib/auth';
-import { botMode, botTables, kickOn, MODES, textingHours } from '@/lib/bot';
+import { botMode, botTables, kickOn, KINDS, MODES, textingHours } from '@/lib/bot';
+import { tagOrders } from '@/lib/daily';
+import { NEEDS_PERSON, TAGS } from '@/lib/tags';
+import { tenDigits } from '@/lib/twilio';
 import { fmtTime, sql } from '@/lib/db';
 import { twilioOn } from '@/lib/twilio';
 
@@ -11,7 +14,7 @@ export const dynamic = 'force-dynamic';
 const EXPLAIN = {
   off: 'The bot does nothing. You text by hand.',
   drafts: 'The bot writes each text and waits. Nothing is sent until you press Send.',
-  on: 'The bot sends its texts by itself, 8 AM to 8 PM, and hands a lead to you when it should not answer.',
+  on: 'The bot sends its texts by itself and hands a lead to you when it should not answer. Replies go out at any hour; first texts and nudges only 8 AM to 8 PM.',
 };
 
 export default async function Bot() {
@@ -23,7 +26,17 @@ export default async function Bot() {
            (select t.body from texts t where t.id = d.reply_to) as answers
     from bot_drafts d join leads l on l.id = d.lead_id
     where d.status in ('draft', 'queued') order by d.id`;
-  const held = await sql`select id, business, bot_hold from leads where bot_hold is not null order by updated_at desc limit 100`;
+  await tagOrders().catch(() => 0);
+  const held = await sql`
+    select l.id, l.business, l.phone, l.bot_hold, array_agg(g.tag order by g.created_at) as tags
+    from lead_tags g join leads l on l.id = g.lead_id
+    where g.tag in ${sql(NEEDS_PERSON)} group by l.id order by max(g.created_at) desc limit 100`;
+  const [funnel] = await sql`select
+    count(*) filter (where event = 'reached')::int as reached,
+    count(*) filter (where event = 'responded')::int as responded,
+    count(*) filter (where event = 'ordered')::int as ordered
+    from funnel_events where at > now() - interval '30 days'`;
+  const tagCounts = new Map((await sql`select tag, count(*)::int as n from lead_tags group by tag`).map((r) => [r.tag, r.n]));
   const [{ n: waiting }] = await sql`
     select count(*)::int as n from leads l where l.text_ok and l.status <> 'do_not_call' and l.bot_hold is null
       and not exists (select 1 from texts t where t.lead_id = l.id)
@@ -35,7 +48,7 @@ export default async function Bot() {
       <Nav current="bot" />
       <main>
         <h1>Texting bot</h1>
-        <p className="muted">The bot texts leads marked OK to text and answers their replies. It never texts anyone else first.</p>
+        <p className="muted">The bot works only on leads tagged <b>ai-outreach-eligible</b> (they said yes to texts). It texts them first, answers their replies, nudges once after a day and once more a week later, then stops.</p>
 
         <section className="card">
           <h3>The bot is: {MODES[mode]}</h3>
@@ -49,13 +62,23 @@ export default async function Bot() {
           {mode !== 'off' && !kickOn() && (
             <p className="notice">The bot checks for work once an hour. To have it answer within a couple of minutes, add GITHUB_REPO and GITHUB_DISPATCH_TOKEN to this app's settings in Vercel.</p>
           )}
-          {mode === 'on' && !textingHours() && <p className="notice">It is outside 8 AM to 8 PM, so texts wait until morning.</p>}
+          {mode === 'on' && !textingHours() && <p className="notice">It is outside 8 AM to 8 PM, so first texts and nudges wait until morning. Replies still go out.</p>}
           {mode !== 'off' && (
             <form action={runBotNow} className="row quiet">
               <span className="muted">{waiting} lead{waiting === 1 ? '' : 's'} waiting for a first text · {sentToday} sent in the last day</span>
               {kickOn() && <button className="link">Check for work now</button>}
             </form>
           )}
+        </section>
+
+        <section className="card">
+          <h3>Last 30 days</h3>
+          <div className="tiles">
+            <div><b>{funnel.reached}</b><span>leads texted</span></div>
+            <div><b>{funnel.responded}</b><span>replied</span></div>
+            <div><b>{funnel.ordered}</b><span>ordered</span></div>
+          </div>
+          <p className="muted"><Link href="/bot/report">Open the daily report and safety checks</Link></p>
         </section>
 
         <h3 className="sub">Needs you ({held.length})</h3>
@@ -65,11 +88,16 @@ export default async function Bot() {
             {held.map((l) => (
               <li key={l.id}>
                 <div className="list-row">
-                  <span className="list-main"><Link href={`/leads/${l.id}`}><b>{l.business}</b></Link><small>Bot stopped: {l.bot_hold}</small></span>
-                  <form action={releaseHold} className="list-side">
-                    <input type="hidden" name="lead_id" value={l.id} />
-                    <button className="btn">Give back to bot</button>
-                  </form>
+                  <span className="list-main">
+                    <Link href={tenDigits(l.phone) ? `/texts?c=${tenDigits(l.phone)}` : `/leads/${l.id}`}><b>{l.business}</b></Link>
+                    <small>{l.tags.join(', ')}{l.bot_hold ? `: ${l.bot_hold}` : ''}</small>
+                  </span>
+                  {l.tags.includes('ai-needs-human') && (
+                    <form action={releaseHold} className="list-side">
+                      <input type="hidden" name="lead_id" value={l.id} />
+                      <button className="btn">Give back to bot</button>
+                    </form>
+                  )}
                 </div>
               </li>
             ))}
@@ -83,7 +111,7 @@ export default async function Bot() {
             <input type="hidden" name="draft_id" value={d.id} />
             <div className="lead-head">
               <b><Link href={`/leads/${d.lead_id}`}>{d.business}</Link></b>
-              <span className="muted">{d.kind === 'opener' ? 'First text' : 'Reply'} · written {fmtTime(d.created_at)}</span>
+              <span className="muted">{KINDS[d.kind] || d.kind} · written {fmtTime(d.created_at)}</span>
             </div>
             {d.answers && <div className="bubble in"><p>{d.answers}</p><span>Them</span></div>}
             <textarea name="body" rows={3} defaultValue={d.body} />
@@ -93,6 +121,16 @@ export default async function Bot() {
             </div>
           </form>
         ))}
+
+        <h3 className="sub">Tags the bot uses</h3>
+        <p className="muted">The same tags the Kaizen bot uses in GoHighLevel. The bot adds them as it works. You can add or remove any of them on a lead (inbox, Details), and removing one undoes what it stands for.</p>
+        <ul className="list taglist">
+          {Object.entries(TAGS).map(([tag, t]) => (
+            <li key={tag}><div className="list-row">
+              <span className="list-main"><span><Link href={`/texts?tag=${tag}`} className={`tag ${t.tone}`}>{tag}</Link> <small className="muted">{tagCounts.get(tag) || 0} lead{tagCounts.get(tag) === 1 ? '' : 's'}</small></span><small>{t.what}</small></span>
+            </div></li>
+          ))}
+        </ul>
       </main>
     </>
   );
