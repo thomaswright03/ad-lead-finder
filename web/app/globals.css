@@ -288,3 +288,4 @@ main.inbox > section.pane { padding: 0; margin-top: 0; border-radius: 16px; }
 .clear form { display: grid; gap: 8px; margin-top: 8px; }
 .clear input { width: 100%; letter-spacing: .2em; }
 .btn.danger { border-color: var(--bad); color: var(--bad); }
+section.card > .clear { border-top: 0; padding-top: 0; max-width: 420px; }
