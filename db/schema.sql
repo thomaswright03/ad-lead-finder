@@ -109,3 +109,24 @@ alter table leads add column if not exists source text;
 alter table leads add column if not exists bot_hold text;                      -- why the texting bot handed this lead to a person
 alter table leads add column if not exists starred boolean not null default false;
 alter table texts add column if not exists sent_by text;                       -- who sent it: the name they signed in with, or Bot
+
+-- Tags, the way the Kaizen bot uses GoHighLevel tags (web/lib/tags.js): the texting bot reads and writes them.
+create table if not exists lead_tags (
+  lead_id    bigint not null references leads(id) on delete cascade,
+  tag        text not null,                             -- ai-outreach-eligible, ai-needs-human, ... or your own
+  added_by   text,
+  created_at timestamptz not null default now(),
+  primary key (lead_id, tag)
+);
+create index if not exists lead_tags_tag_idx on lead_tags (tag);
+-- The first time each lead was texted ('reached'), replied ('responded') or ordered ('ordered').
+create table if not exists funnel_events (
+  lead_id bigint not null references leads(id) on delete cascade,
+  event   text not null,
+  at      timestamptz not null default now(),
+  primary key (lead_id, event)
+);
+alter table activities add column if not exists by text;                       -- who wrote a note: a person's name, or Bot
+-- The daily report (web/lib/daily.js) and Claude's review of the day (leadfinder/textbot.py --daily).
+create table if not exists bot_reports (day date primary key, data jsonb not null, created_at timestamptz not null default now());
+create table if not exists bot_reviews (day date primary key, data jsonb not null, created_at timestamptz not null default now());

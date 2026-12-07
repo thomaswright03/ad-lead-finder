@@ -1,14 +1,17 @@
 import Link from 'next/link';
 import ClearConversation from '@/components/ClearConversation';
 import DeleteLead from '@/components/DeleteLead';
+import EditDetails from '@/components/EditDetails';
 import Nav from '@/components/Nav';
 import ScrollEnd from '@/components/ScrollEnd';
+import TagsBox from '@/components/TagsBox';
 import TextBox from '@/components/TextBox';
-import { approveDraft, releaseHold, setTextOk, toggleStar } from '@/lib/actions';
+import { addLeadNote, addLeadTag, answerNow, approveDraft, releaseHold, removeLeadTag, toggleStar } from '@/lib/actions';
 import { requireAuth } from '@/lib/auth';
-import { botMode, botTables } from '@/lib/bot';
+import { botMode, botTables, kickOn, KINDS } from '@/lib/bot';
 import { fmtDate, sql, TZ, today } from '@/lib/db';
 import { OUTCOMES, STATUSES } from '@/lib/outcomes';
+import { NEEDS_PERSON, tagsOf } from '@/lib/tags';
 import { filled } from '@/lib/templates';
 import { tenDigits, twilioOn } from '@/lib/twilio';
 
@@ -33,6 +36,7 @@ export default async function TextsPage({ searchParams }) {
   const sp = await searchParams;
   const tab = TABS[sp.tab] ? sp.tab : 'all';
   const q = String(sp.q || '').trim().slice(0, 60);
+  const tagFilter = String(sp.tag || '').trim().slice(0, 40);
   const open = tenDigits(sp.c);
   // Opening a conversation marks its replies as read.
   if (open) await sql`update texts set seen = true where phone = ${open} and direction = 'in' and not seen`;
@@ -40,19 +44,23 @@ export default async function TextsPage({ searchParams }) {
   const all = await sql`
     select distinct on (t.phone) t.phone, t.direction, t.body, t.created_at,
            l.id as lead_id, l.business, l.bot_hold, l.starred,
+           coalesce((select array_agg(g.tag) from lead_tags g where g.lead_id = l.id), '{}') as tags,
            (select count(*)::int from texts u where u.phone = t.phone and u.direction = 'in' and not u.seen) as unread
     from texts t
     left join lateral (select * from leads x where regexp_replace(coalesce(x.phone, ''), '\\D', '', 'g') = t.phone
                        order by x.id desc limit 1) l on true
     order by t.phone, t.created_at desc, t.id desc`;
   all.sort((a, b) => new Date(b.created_at) - new Date(a.created_at));
-  const counts = { unread: all.filter((r) => r.unread).length, needs: all.filter((r) => r.bot_hold).length };
+  for (const r of all) r.needs = r.tags.some((t) => NEEDS_PERSON.includes(t));
+  const counts = { unread: all.filter((r) => r.unread).length, needs: all.filter((r) => r.needs).length };
+  const usedTags = [...new Set(all.flatMap((r) => r.tags))].sort();
   const needle = q.toLowerCase();
   const rows = all
-    .filter((r) => (tab === 'unread' ? r.unread || r.phone === open : tab === 'starred' ? r.starred : tab === 'needs' ? r.bot_hold : true))
+    .filter((r) => (tab === 'unread' ? r.unread || r.phone === open : tab === 'starred' ? r.starred : tab === 'needs' ? r.needs : true))
+    .filter((r) => !tagFilter || r.tags.includes(tagFilter))
     .filter((r) => !needle || `${r.business || ''} ${r.phone} ${r.body}`.toLowerCase().includes(needle));
   const href = (over) => {
-    const p = new URLSearchParams({ ...(tab !== 'all' && { tab }), ...(q && { q }), ...(open && { c: open }), ...over });
+    const p = new URLSearchParams({ ...(tab !== 'all' && { tab }), ...(q && { q }), ...(tagFilter && { tag: tagFilter }), ...(open && { c: open }), ...over });
     for (const [k, v] of [...p]) if (!v) p.delete(k);
     return `/texts${p.size ? `?${p}` : ''}`;
   };
@@ -65,7 +73,9 @@ export default async function TextsPage({ searchParams }) {
   const mode = await botMode();
   const [draft] = lead && mode !== 'off' ? await sql`select id, body, kind from bot_drafts
     where lead_id = ${lead.id} and status = 'draft' order by id desc limit 1` : [];
-  const history = lead ? await sql`select outcome, notes, created_at from activities where lead_id = ${lead.id} order by created_at desc limit 6` : [];
+  const history = lead ? await sql`select outcome, notes, created_at from activities where lead_id = ${lead.id} and outcome <> 'note' order by created_at desc limit 5` : [];
+  const notes = lead ? await sql`select notes, by, created_at from activities where lead_id = ${lead.id} and outcome = 'note' order by created_at desc limit 12` : [];
+  const tags = lead ? await tagsOf(lead.id) : [];
   const name = lead?.business || (open ? pretty(open) : '');
   let lastDay = '';
 
@@ -84,8 +94,18 @@ export default async function TextsPage({ searchParams }) {
           </div>
           <form className="inbox-search">
             {tab !== 'all' && <input type="hidden" name="tab" value={tab} />}
+            {tagFilter && <input type="hidden" name="tag" value={tagFilter} />}
             <input name="q" defaultValue={q} placeholder="Search name, number or message" />
           </form>
+          {usedTags.length > 0 && (
+            <details className="tagfilter" open={Boolean(tagFilter)}>
+              <summary>{tagFilter ? <>Tag: <b>{tagFilter}</b></> : 'Filter by tag'}</summary>
+              <div>
+                <Link href={href({ tag: '' })} className={tagFilter ? '' : 'on'}>any</Link>
+                {usedTags.map((t) => <Link key={t} href={href({ tag: t })} className={tagFilter === t ? 'on' : ''}>{t}</Link>)}
+              </div>
+            </details>
+          )}
           <ul className="convos">
             {!rows.length && <li className="none">{all.length ? 'Nothing here.' : 'No texts yet. Conversations show up here once you or the bot send one.'}</li>}
             {rows.map((r) => (
@@ -97,7 +117,7 @@ export default async function TextsPage({ searchParams }) {
                     <span className="convo-sub">
                       <small>{r.direction === 'out' ? 'You: ' : ''}{r.body.slice(0, 90)}</small>
                       {r.unread > 0 && <span className="badge">{r.unread}</span>}
-                      {r.bot_hold && <span className="tag warn">Needs you</span>}
+                      {r.needs && <span className="tag warn">Needs you</span>}
                       {r.starred && <span className="star on" aria-label="Starred">★</span>}
                     </span>
                   </span>
@@ -157,7 +177,7 @@ export default async function TextsPage({ searchParams }) {
                 {!blocked && draft && !lead.bot_hold && (
                   <form action={approveDraft} className="botdraft">
                     <input type="hidden" name="draft_id" value={draft.id} />
-                    <span className="group-title">The bot wrote this {draft.kind === 'opener' ? 'first text' : 'reply'}. Edit it if you like.</span>
+                    <span className="group-title">The bot wrote this {KINDS[draft.kind] || 'text'}. Edit it if you like.</span>
                     <textarea name="body" rows={2} defaultValue={draft.body} />
                     <div className="row">
                       <button className="btn primary" name="do" value="send">Send the bot's text</button>
@@ -184,25 +204,54 @@ export default async function TextsPage({ searchParams }) {
                 </div>
                 <div className="tags">
                   {lead && <span className={`pill s-${lead.status}`}>{STATUSES[lead.status] || lead.status}</span>}
-                  {lead?.text_ok && <span className="tag good">OK to text</span>}
-                  {lead?.bot_hold && <span className="tag warn">Needs you</span>}
                   {lead?.source === 'import' && <span className="tag">Imported</span>}
-                  {blocked && <span className="tag bad">Do not contact</span>}
                   {!lead && <span className="tag">Not a lead</span>}
                 </div>
                 <dl>
                   <dt>Phone</dt><dd><a href={`tel:+1${open}`}>{pretty(open)}</a></dd>
                   {lead?.email && <><dt>Email</dt><dd>{lead.email}</dd></>}
                   {lead?.next_follow_up && <><dt>Follow up</dt><dd>{fmtDate(lead.next_follow_up)}</dd></>}
-                  {lead && <><dt>Bot</dt><dd>{mode === 'off' ? 'Off' : lead.bot_hold ? 'Stopped for this business' : mode === 'on' ? 'Answering by itself' : 'Writing drafts for you'}</dd></>}
+                  {lead && <><dt>Bot</dt><dd>{mode === 'off' ? 'Off' : blocked ? 'Stopped: they opted out' : lead.bot_hold ? 'Waiting for you' : !lead.text_ok ? 'Not its lead (no eligible tag)' : mode === 'on' ? 'Answering by itself' : 'Writing drafts for you'}</dd></>}
+                  <dt>Texts</dt><dd>{blocked ? 'Blocked (do not disturb)' : 'Allowed'}</dd>
                 </dl>
-                {lead && !blocked && (
-                  <form action={setTextOk} className="info-row">
-                    <input type="hidden" name="lead_id" value={lead.id} />
-                    <input type="hidden" name="ok" value={lead.text_ok ? 'no' : 'yes'} />
-                    <span className="muted">{lead.text_ok ? 'They said yes to texts.' : 'Not marked OK to text, so the bot will not text first.'}</span>
-                    <button className="link">{lead.text_ok ? 'Undo' : 'Mark OK to text'}</button>
-                  </form>
+                {lead && <EditDetails key={`e${lead.id}`} lead={lead} />}
+
+                {lead && (
+                  <>
+                    <h4>Tags</h4>
+                    <TagsBox leadId={lead.id} tags={tags} />
+                    <div className="info-actions">
+                      {!tags.includes('ai-outreach-eligible') && !blocked && (
+                        <form action={addLeadTag}>
+                          <input type="hidden" name="lead_id" value={lead.id} /><input type="hidden" name="tag" value="ai-outreach-eligible" />
+                          <button className="link">They said yes to texts: let the bot handle them</button>
+                        </form>
+                      )}
+                      <form action={blocked ? removeLeadTag : addLeadTag}>
+                        <input type="hidden" name="lead_id" value={lead.id} /><input type="hidden" name="tag" value="ai-opted-out" />
+                        <button className="link">{blocked ? 'Allow texts again (they asked to hear from you)' : 'Block texts to this number (do not disturb)'}</button>
+                      </form>
+                      {mode !== 'off' && kickOn() && tags.includes('ai-outreach-eligible') && !lead.bot_hold && !blocked && (
+                        <form action={answerNow}>
+                          <input type="hidden" name="phone" value={open} />
+                          <button className="link">Have the bot work on this lead now</button>
+                        </form>
+                      )}
+                    </div>
+
+                    <h4>Notes</h4>
+                    <form action={addLeadNote} className="addnote">
+                      <input type="hidden" name="lead_id" value={lead.id} />
+                      <textarea name="note" rows={2} placeholder="Add a note" required />
+                      <button className="btn">Save note</button>
+                    </form>
+                    <ul className="notes">
+                      {!notes.length && <li className="muted">No notes yet. The bot leaves one whenever it stops, tags or flags something.</li>}
+                      {notes.map((n, i) => (
+                        <li key={i}><p>{n.notes}</p><small className="muted">{n.by || 'You'} · {when(n.created_at)}</small></li>
+                      ))}
+                    </ul>
+                  </>
                 )}
                 {history.length > 0 && (
                   <>

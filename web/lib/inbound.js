@@ -1,0 +1,116 @@
+import { botMode, deliver, startBotRun } from './bot';
+import { sql, today } from './db';
+import { mailOwner } from './mail';
+import { recordOptOut } from './optout';
+import { asksNoFollowUp, CRISIS_REASON, escalationReasons, isCarrierOptOutKeyword, isResubscribeKeyword, stopNeedsPersonReasons, stopRequestReason } from './safety';
+import { addNote, addTag, funnel, tagsOf } from './tags';
+import { twilioOn } from './twilio';
+
+// What happens the moment a reply arrives, before any AI. Same order as the Kaizen bot's reply
+// handler: do-not-contact, not the bot's lead, already opted out, a stop request, a person
+// already has it, bot switched off, a reply a person must read, and only then the bot.
+
+export const STOP_CONFIRMATION = `got it, you won't get any more texts from ${process.env.TEXT_COMPANY || 'Wright AI Solutions'}.`;
+
+const markRead = (textId) => sql`update texts set seen = true where id = ${textId}`;
+const quote = (body) => `"${String(body).slice(0, 500)}"`;
+
+/** A request to stop, from a lead the bot works. Returns { confirmed, flaggedForPerson }. */
+async function handleStopRequest(lead, tags, body, textId, reason, { mode, source = 'reply', send }) {
+  const personHasThread = tags.includes('ai-needs-human');
+  const alsoNeeds = stopNeedsPersonReasons(body);
+  const ordered = tags.includes('ai-order-placed');
+  const flagged = alsoNeeds.length > 0 || ordered;
+  await recordOptOut(lead.id, { reason, said: body, source, needsHuman: flagged ? `stop request that also needs you: ${alsoNeeds[0] || 'they have an order'}` : null });
+  // One fixed confirmation for a stop request in everyday words. None when the phone company
+  // already answers (STOP and the other keywords), while a person has the conversation, while the
+  // bot is off, or for a possible crisis.
+  let confirmed = false;
+  if (mode !== 'off' && twilioOn() && !personHasThread && !isCarrierOptOutKeyword(body) && !alsoNeeds.includes(CRISIS_REASON)) {
+    const res = await deliver(lead.id, STOP_CONFIRMATION, { by: 'Bot', confirmStop: true, ...(send && { send }) });
+    confirmed = Boolean(res.ok);
+  }
+  if (flagged) {
+    await addNote(lead.id, `AI asked a person to read a stop request: ${quote(body)}. Texts to them are now stopped.`
+      + (alsoNeeds.length ? ` The same text was also flagged for: ${alsoNeeds.join('; ')}, so please read it and follow up another way if it needs an answer.` : '')
+      + (ordered ? ' They have an order from the website and may want to cancel it: please call them.' : ''));
+  } else if (!personHasThread && mode !== 'off') {
+    await markRead(textId);   // no reply is coming, so it shouldn't sit unread
+  }
+  return { confirmed, flaggedForPerson: flagged };
+}
+
+/** A text from a lead who already opted out. They get no AI reply, whatever they text next. */
+async function handleOptedOutText(lead, tags, body, textId, stopReason, mode) {
+  const alsoNeeds = stopNeedsPersonReasons(body);
+  const alsoLine = alsoNeeds.length ? ` The same text was also flagged for: ${alsoNeeds.join('; ')}, so please read it.` : '';
+  if (stopReason) {
+    if (alsoNeeds.length) await addTag(lead.id, 'ai-needs-human', { why: `stop request that also needs you: ${alsoNeeds[0]}` });
+    await addNote(lead.id, `Lead texted another stop request after opting out: ${quote(body)}. Nothing was sent.${alsoLine}`);
+    if (!alsoNeeds.length && !tags.includes('ai-needs-human') && mode !== 'off') await markRead(textId);
+    return;
+  }
+  await addTag(lead.id, 'ai-needs-human', { why: 'texted after opting out' });
+  await addNote(lead.id, (isResubscribeKeyword(body)
+    ? `Lead texted ${quote(body)} after opting out. The AI won't reply or undo the opt-out itself: if they want texts again, remove the ai-opted-out and ai-needs-human tags.`
+    : `Lead texted after opting out: ${quote(body)}. The AI won't reply to someone who asked to stop texts; a person should read it and decide whether to answer.`) + alsoLine);
+}
+
+/**
+ * Handles one reply that was just saved. `lead` is the matching lead or undefined.
+ * Returns a short word for what was done (used by the tests and the log).
+ */
+export async function handleInbound({ lead, phone, body, textId, send }) {
+  const stopReason = stopRequestReason(body);
+  if (!lead) {
+    // Not one of your leads: a stop request is still honoured, and START takes it back.
+    if (stopReason) await sql`insert into text_optouts (phone) values (${phone}) on conflict do nothing`;
+    else if (isResubscribeKeyword(body)) await sql`delete from text_optouts where phone = ${phone}`;
+    return stopReason ? 'opted_out_unknown_number' : 'unknown_number';
+  }
+  await funnel(lead.id, 'responded');
+  const tags = await tagsOf(lead.id);
+  const mode = await botMode().catch(() => 'off');
+  const usual = async () => {
+    await sql`insert into activities (lead_id, outcome, notes) values (${lead.id}, 'text_reply', ${body.slice(0, 200)})`;
+    // A reply puts the lead back at the top of today's queue.
+    await sql`update leads set next_follow_up = ${today()}, updated_at = now() where id = ${lead.id} and status <> 'do_not_call'`;
+    await mailOwner({ subject: `Text reply from ${lead.business}`, text: body });
+  };
+
+  // Marked Do not contact (by a call outcome, say): nothing is ever sent, but a stop request is still written down.
+  if (lead.status === 'do_not_call' && !tags.includes('ai-opted-out')) {
+    if (stopReason) await recordOptOut(lead.id, { reason: stopReason, said: body, source: 'reply while marked Do not contact' });
+    return 'skipped_do_not_contact';
+  }
+  if (tags.includes('ai-opted-out')) {
+    await handleOptedOutText(lead, tags, body, textId, stopReason, mode);
+    return 'skipped_opted_out';
+  }
+  const eligible = tags.includes('ai-outreach-eligible');
+  // Checked before the ai-needs-human lockout, so a stop request is recorded even while a person has the thread.
+  if (stopReason) {
+    await handleStopRequest(lead, tags, body, textId, stopReason, {
+      mode: eligible ? mode : 'off', send,
+      source: tags.includes('ai-needs-human') ? 'reply after a person took over' : mode === 'off' ? 'reply while the bot was off' : 'reply',
+    });
+    return 'opted_out';
+  }
+  await usual();
+  // Not the bot's lead: you answer it yourself.
+  if (!eligible) return 'skipped_not_eligible';
+  if (asksNoFollowUp(body) && !tags.includes('ai-followups-stopped')) {
+    await addTag(lead.id, 'ai-followups-stopped');
+    await addNote(lead.id, `AI stopped follow-ups: the lead asked not to be followed up with (${quote(body)}). The bot still answers if they text.`);
+  }
+  if (tags.includes('ai-needs-human')) return 'skipped_needs_human';
+  if (mode === 'off') return 'bot_off';
+  const reasons = escalationReasons(body);
+  if (reasons.length) {
+    await addTag(lead.id, 'ai-needs-human', { why: reasons[0] });
+    await addNote(lead.id, `AI escalated to human: ${reasons.join('; ')}. Lead said: ${quote(body)}`);
+    return 'escalated';
+  }
+  await startBotRun();
+  return 'bot_started';
+}

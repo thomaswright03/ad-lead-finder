@@ -289,3 +289,47 @@ main.inbox > section.pane { padding: 0; margin-top: 0; border-radius: 16px; }
 .clear input { width: 100%; letter-spacing: .2em; }
 .btn.danger { border-color: var(--bad); color: var(--bad); }
 section.card > .clear { border-top: 0; padding-top: 0; max-width: 420px; }
+
+/* Tags, notes and details (the GoHighLevel-style parts) */
+.tagsbox { display: grid; gap: 8px; margin: 8px 0; }
+form.tag { display: inline-flex; align-items: center; gap: 4px; margin: 0; }
+form.tag button { border: 0; background: none; color: inherit; opacity: .55; cursor: pointer; font-size: .95rem; line-height: 1; padding: 0 0 0 2px; }
+form.tag button:hover { opacity: 1; }
+.tagsbox, .tagsbox .tags { min-width: 0; }
+.addtag { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px; }
+.addtag input { width: 100%; min-width: 0; padding: 6px 10px; font-size: .9rem; }
+.addtag .btn { padding: 6px 12px; font-size: .88rem; }
+.card.lead > .tagsbox { max-width: 520px; }
+.info-actions { display: grid; gap: 6px; justify-items: start; margin: 4px 0 8px; }
+.info-actions .link { text-align: left; font-size: .88rem; }
+.addnote { display: grid; gap: 6px; }
+.addnote textarea { width: 100%; min-width: 0; box-sizing: border-box; font-size: .9rem; }
+.addnote .btn { justify-self: start; padding: 6px 12px; font-size: .88rem; }
+.notes { list-style: none; padding: 0; margin: 8px 0 0; display: grid; gap: 8px; }
+.notes li { background: var(--soft); border-radius: 10px; padding: 8px 10px; font-size: .88rem; overflow-wrap: anywhere; }
+.notes li p { margin: 0 0 2px; white-space: pre-wrap; }
+.edit { margin: 6px 0; }
+.edit summary { cursor: pointer; color: var(--muted); font-size: .9rem; }
+.edit form { display: grid; gap: 8px; margin-top: 8px; max-width: 420px; }
+.edit label { display: grid; gap: 3px; font-size: .82rem; color: var(--muted); }
+.edit input { width: 100%; }
+.tagfilter { padding: 0 16px 10px; font-size: .8rem; }
+.tagfilter summary { cursor: pointer; color: var(--muted); }
+.tagfilter div { display: flex; flex-wrap: wrap; gap: 4px 6px; margin-top: 6px; }
+.tagfilter a { padding: 2px 8px; border-radius: 999px; background: var(--soft); color: var(--ink); text-decoration: none; }
+.tagfilter a.on { background: var(--ink); color: #fff; }
+.tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); gap: 10px; margin: 10px 0; }
+.tiles div { background: var(--soft); border-radius: 12px; padding: 12px; display: grid; gap: 2px; }
+.tiles b { font-size: 1.5rem; } .tiles span { color: var(--muted); font-size: .84rem; }
+.checks { list-style: none; padding: 0; margin: 8px 0 0; display: grid; gap: 10px; }
+.checks li.ok > b { color: var(--good); } .checks li.bad > b { color: var(--bad); } .checks li.skip > b { color: var(--muted); }
+.finding { margin-top: 4px; padding: 8px 10px; background: var(--warn-bg); border-radius: 10px; font-size: .92rem; }
+.finding q { display: block; color: var(--muted); margin-top: 2px; }
+.grade { display: inline-block; min-width: 1.5em; text-align: center; font-weight: 700; border-radius: 6px; background: var(--soft); padding: 0 4px; }
+.grade.g-D, .grade.g-F { background: var(--warn-bg); color: var(--bad); }
+.daylinks { display: flex; flex-wrap: wrap; gap: 6px; }
+.daylinks a { padding: 2px 9px; border-radius: 999px; background: var(--soft); color: var(--ink); text-decoration: none; font-size: .86rem; }
+.daylinks a.on { background: var(--ink); color: #fff; }
+.taglist .list-main > span { display: flex; gap: 8px; align-items: center; }
+.taglist a.tag { text-decoration: none; }
+.info-actions .link { white-space: normal; max-width: 100%; }

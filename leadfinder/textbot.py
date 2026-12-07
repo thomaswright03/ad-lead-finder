@@ -3,24 +3,31 @@
 It never sends anything itself. It saves each text as a draft in the database; the calling app
 (web/) sends it, either when you press Send on the draft or, with the bot switched fully on,
 straight away through the app's own sending code. That keeps every send behind the same checks:
-stop requests, texting hours, and one text at a time.
+stop requests, texting hours, links, and one text at a time.
 
-Who gets a text:
-  - a lead marked "OK to text" that has never been texted gets the fixed opening text (no AI);
+It works the way the Kaizen bot does in GoHighLevel, with tags on each lead (table lead_tags):
+  - only leads tagged ai-outreach-eligible are touched at all;
+  - a lead never texted gets the fixed opening text (no AI), then ai-outreach-sent;
   - a lead whose last text is from them gets a reply written by Claude Code (your Claude plan,
-    through CLAUDE_CODE_OAUTH_TOKEN; no API key).
+    through CLAUDE_CODE_OAUTH_TOKEN; no API key);
+  - a lead who went quiet gets one nudge after a day (ai-followup-1-sent) and a last one a week
+    later (ai-followup-2-sent), unless a tag says to leave them be;
+  - ai-needs-human locks the bot out of a conversation until a person removes the tag.
 
-The rules that matter are enforced here in code, outside the AI: stop requests, handing a
+The rules that matter are enforced in code, outside the AI: stop requests, handing a
 conversation to you, allowed links and prices, and length. A draft that breaks a rule is never
 saved; the lead is handed to you instead.
 
-    python -m leadfinder.textbot --check     # prints how much work is waiting (no AI, no changes)
-    python -m leadfinder.textbot             # write the drafts
+    python -m leadfinder.textbot --check          # prints how much work is waiting (no AI, no changes)
+    python -m leadfinder.textbot                  # write the drafts
+    python -m leadfinder.textbot --phone 6025550123   # only this one lead, now
+    python -m leadfinder.textbot --daily          # yesterday's review, then the app's daily report
 """
 
 from __future__ import annotations
 
 import argparse
+import json
 import logging
 import os
 import re
@@ -38,6 +45,11 @@ SITE = os.environ.get("TEXT_SITE", "wrightaisolutions.org")
 SENDER = os.environ.get("TEXT_SENDER", "Thomas with Wright AI Solutions")
 MAX_OPENERS = 25          # per run, so a big import goes out in paced batches
 MAX_REPLIES = 25
+MAX_NUDGES = 25
+NUDGE_1_AFTER_HOURS = 24      # quiet for a day after our last text
+NUDGE_2_AFTER_HOURS = 24 * 7  # a week after the first nudge; there is never a third
+MAX_LEAD_AGE_DAYS = 30        # no nudges to someone first texted longer ago than this
+TZ = os.environ.get("APP_TIMEZONE", "America/Phoenix")
 MAX_BOT_TEXTS = 8         # after this many bot texts with one lead, a person takes over
 MAX_LEN = 320             # two text segments
 
@@ -76,31 +88,42 @@ HOW TO WRITE:
 
 HAND OFF instead of replying when any of these is true: they are upset or complaining; they ask
 for a phone call or to talk to a person; they ask for a discount, refund, custom work, or
-anything the facts above do not cover; they already ordered and ask about their order; they say
-no or not interested; the message is not in English; or you are not sure what they mean.
+anything the facts above do not cover; they already ordered and ask about their order; the
+message is not in English; or you are not sure what they mean.
+
+If they say no or that they are not interested, do not hand off and do not pitch: reply with one
+short friendly line that accepts it, with no question and no link.
 
 OUTPUT, exactly one of:
 <text>the text to send</text>
 HANDOFF: one short reason
 """
 
-# Messages a person should answer. Checked in code before the AI is ever asked.
+# Replies a person should answer. The calling app checks these the moment a reply arrives
+# (web/lib/safety.js, the full rules); this shorter copy catches a reply that came in while the
+# bot was switched off.
 ESCALATE = [
-    (r"\b(lawyer|attorney|sue|lawsuit|legal action|report(ing)? you|harass|scam|fraud|spam)\b", "sounds upset or legal"),
-    (r"\b(refund|charge ?back|charged me|money back|dispute)\b", "asking about a refund or charge"),
-    (r"\b(call me|give me a call|can you call|phone call|talk to (a|some)(one| ?body| person| human))\b", "asked for a call or a person"),
-    (r"\b(my order|i ordered|i paid|already paid|where('s| is) my)\b", "asking about an order"),
-    (r"\b(f+u+c+k|shit|asshole|bitch)", "angry language"),
-    (r"\b(who (is|gave)|how did you get) (this|my (number|info))\b", "asked how you got their number"),
+    (r"\b(suicid\w*|kill(ing)? myself|hurt(ing)? myself|end(ing)? my (own )?life|want(ed)? to die|wanna die|better off dead)\b", "possible crisis situation"),
+    (r"\b(lawyer|attorney|sue|suing|lawsuit|legal action|bbb|complain\w*|cease and desist|tcpa|fcc|ftc|harass\w*)\b", "legal or complaint wording"),
+    (r"\b(refunds?|charge ?back|charged me|money back|overcharg\w*|disput\w*)\b", "refund or billing dispute"),
+    (r"\b(call me|give me a call|can you call|phone call|real person|human|(talk|speak) to (a |the |your )?(some(one|body)|person|manager|owner))\b", "asked for a call or a person"),
+    (r"\b(wrong number|wrong person|who is this|do i know you|how did you get (this|my) (number|info))\b", "possible wrong number"),
+    (r"\b(credit card|debit card|card number|cvv|ssn|social security|routing number)\b", "payment or personal details sent by text"),
+    (r"\b(my order|i ordered|i (already )?paid|already paid|where('s| is) my)\b", "customer asking about an order"),
+    (r"\b(f+u+c+k\w*|shit\w*|asshole|bitch\w*|scam\w*|fraud\w*|spam\w*)\b", "angry wording"),
 ]
-STOP_WORDS = {"stop", "stopall", "unsubscribe", "cancel", "end", "quit", "revoke", "optout", "opt out"}
+STOP_WORDS = {"stop", "stopall", "stop all", "unsubscribe", "cancel", "end", "quit", "revoke", "optout", "opt out",
+              "remove", "remove me", "unsub", "stop texting", "stop texts", "do not text", "dont text", "leave me alone"}
 STOP_PHRASES = re.compile(
-    r"\b(stop (texting|messaging|contacting)|do(n'?t| not) (text|message|contact)|remove me|take me off|"
-    r"leave me alone|wrong (number|person)|not interested|no thanks?|no thank you)\b", re.I)
+    r"\b(stop (texting|messaging|contacting|sending)|do(n'?t| not) (text|message|contact)|remove me|take me off|"
+    r"leave me alone|lose (this|my) number|unsubscribe|opt(ed)? ?out)\b", re.I)
+# Not a stop request: they may still text, but the nudges must end.
+SAYS_NO = re.compile(r"\b(not interested|no thanks?|no thank you|we'?re (all )?(good|set)|i'?m (all )?(good|set)|don'?t need (it|this|any)|"
+                     r"no need to (follow up|reach out|check in)|already have (someone|somebody|a guy|one))\b", re.I)
 
 
 def is_stop(body: str) -> bool:
-    """A stop request in any wording. Wider than the app's STOP check on purpose: when in doubt, stop."""
+    """A stop request. The app's fuller rules run first; when in doubt here, stop."""
     t = re.sub(r"[^a-z ]", "", (body or "").lower()).strip()
     return t in STOP_WORDS or bool(STOP_PHRASES.search(body or ""))
 
@@ -166,11 +189,9 @@ def transcript(texts: list[tuple[str, str]]) -> str:
     return "\n".join(f"{'Them' if d == 'in' else 'You'}: {b}" for d, b in texts[-30:])
 
 
-def ask_claude(business: str, texts: list[tuple[str, str]], *, command: str = "claude",
-               model: str | None = None, timeout: int = 180, run=subprocess.run) -> Reply:
-    """One reply from Claude Code in print mode, with every tool switched off."""
-    system = SYSTEM.format(sender=SENDER, business=business, site=SITE, facts=FACTS.format(site=SITE))
-    prompt = f"Conversation so far:\n{transcript(texts)}\n\nWrite the output now for their most recent message."
+def claude(prompt: str, system: str, *, command: str = "claude", model: str | None = None,
+           timeout: int = 180, run=subprocess.run) -> str | None:
+    """One answer from Claude Code in print mode, with every tool switched off. None when it could not run."""
     cmd = [command, "-p", prompt, "--system-prompt", system, "--tools", ""]
     if model:
         cmd += ["--model", model]
@@ -178,11 +199,19 @@ def ask_claude(business: str, texts: list[tuple[str, str]], *, command: str = "c
         try:
             r = run(cmd, cwd=tmp, capture_output=True, text=True, timeout=timeout, stdin=subprocess.DEVNULL)
         except subprocess.TimeoutExpired:
-            return Reply(handoff="the bot took too long")
+            log.warning("claude took too long")
+            return None
     if r.returncode != 0:
         log.warning("claude failed: %s", (r.stderr or r.stdout or "")[:300])
-        return Reply(handoff="the bot could not run")
-    return read_reply(r.stdout)
+        return None
+    return r.stdout
+
+
+def ask_claude(business: str, texts: list[tuple[str, str]], **kw) -> Reply:
+    """The reply to a lead's latest text."""
+    system = SYSTEM.format(sender=SENDER, business=business, site=SITE, facts=FACTS.format(site=SITE))
+    out = claude(f"Conversation so far:\n{transcript(texts)}\n\nWrite the output now for their most recent message.", system, **kw)
+    return Reply(handoff="the bot could not run") if out is None else read_reply(out)
 
 
 def decide(business: str, texts: list[tuple[str, str]], ask=ask_claude) -> Reply:
@@ -196,6 +225,164 @@ def decide(business: str, texts: list[tuple[str, str]], ask=ask_claude) -> Reply
     if sum(1 for d, _ in texts if d == "out") >= MAX_BOT_TEXTS:
         return Reply(handoff=f"{MAX_BOT_TEXTS} texts sent without a result")
     return ask(business, texts)
+
+
+# ---- does the reply hand the lead to a person? (Kaizen's handoff check) ---------------------------
+
+HANDOFF_CHECK = """Does this text message hand the conversation off to a human, in the sense that the
+sender is NOT going to keep helping or moving things forward themselves? Answer true only if EITHER:
+(a) deferring to a person (the owner, a team member, "someone") is the whole point of the message:
+    the sender isn't also asking a question, proposing a next step, or otherwise continuing to help, or
+(b) the message tells the recipient the sender is done texting, won't be replying again, or is
+    ending the conversation on their own.
+
+Answer false if the message defers ONE specific detail to a person but ALSO keeps helping. Pointing
+them to the website to see examples or order is the sender helping, not a handoff.
+
+endsConversationOnly: when handoffToHuman is true, true if the message only closes the conversation
+politely (for example they said no thanks) and does NOT say a person will reach out, call or help.
+
+promisedFollowUp: when handoffToHuman is false, true if the message still says or implies that a
+person will call, check, look into, confirm, send or get back to them about something specific.
+
+Message:
+"{draft}"
+
+Output ONLY a single valid JSON object, no other text:
+{{"handoffToHuman": boolean, "endsConversationOnly": boolean, "promisedFollowUp": boolean}}"""
+
+
+def read_handoff(raw: str | None) -> dict:
+    """The check's answer as three booleans. Anything unreadable counts as "no", so a failed check never locks a lead."""
+    out = {"handoff": False, "ends_only": False, "promised": False}
+    m = re.search(r"\{.*\}", raw or "", re.S)
+    if not m:
+        return out
+    try:
+        data = json.loads(m.group(0))
+    except ValueError:
+        return out
+    out["handoff"] = data.get("handoffToHuman") is True
+    out["ends_only"] = out["handoff"] and data.get("endsConversationOnly") is True
+    out["promised"] = not out["handoff"] and data.get("promisedFollowUp") is True
+    return out
+
+
+def ask_handoff(draft: str, **kw) -> dict:
+    return read_handoff(claude(HANDOFF_CHECK.format(draft=draft.replace('"', "'")), "You answer with one JSON object and nothing else.", **kw))
+
+
+def after_reply(check: dict, last: str) -> dict | None:
+    """What the app records once this reply is really sent: tags and a note, like the Kaizen bot."""
+    said = f'Lead said: "{last[:300]}".'
+    if check["handoff"] and check["ends_only"]:
+        return {"tags": [{"tag": "ai-needs-human", "why": "the bot closed the conversation"}],
+                "note": f"AI stopped replying on its own (told the lead it's done texting). {said}"}
+    if check["handoff"]:
+        return {"tags": [{"tag": "ai-needs-human", "why": "the bot handed them to you"}],
+                "note": f"AI stopped replying on its own: it handed the lead to a person. {said}"}
+    if check["promised"]:
+        return {"tags": [{"tag": "ai-follow-up-promised"}],
+                "note": f"AI promised a person will follow up. Needs a person to do what the AI promised, then remove the ai-follow-up-promised tag. {said}"}
+    return None
+
+
+# ---- nudges for leads who went quiet (Kaizen's drip follow-ups) ----------------------------------
+
+SKIP_BLOCK = """WHEN NOT TO SEND ANYTHING: read their own messages first. Instead of a message, answer with
+exactly one line starting with SKIP when any of these is true, and nothing will be sent:
+- "SKIP: STOP <why>" if they asked in any words to stop texting, to be removed, not to be
+  contacted, or to be left alone. This wins over the others.
+- "SKIP: NO <why>" if they clearly said no (not interested, already have someone, not now).
+- "SKIP: CUSTOMER <why>" if they say they already ordered or already are a customer.
+- "SKIP: OTHER <why>" for anything else that makes a nudge wrong, such as them saying they will
+  reach out when ready, or the number belonging to someone else.
+Write <why> as what they said or did, not as an instruction.
+Never write a message about them, an apology for not writing one, or a note saying no message is
+needed: use a SKIP line for those.
+
+HOW TO ANSWER: put the message, exactly as they should read it, between <text> and </text>, with
+nothing before or after the tags. Or answer with the one SKIP line and nothing else. Only what is
+between the tags is ever sent."""
+
+NUDGE_1 = """You are texting on behalf of {sender} with the owner of a local business called "{business}",
+who agreed to be texted about getting a better ad. You already texted them (see the conversation
+so far) and they have not replied in about a day. Write a SHORT, casual check-in. Do not
+re-introduce yourself.
+
+If the conversation so far is only your own opening text, nudge gently on the same thing, worded
+differently so it does not read as a copy. If they did reply and the conversation stalled, pick up
+on exactly what was last discussed.
+
+Zero pressure or urgency: no "last chance", no scarcity, no deadlines. Make it easy to ignore or
+say no. One or two short sentences, plain words, no emoji, at most one gentle question.
+
+{facts}
+The only link you may write is {site}. The only dollar amounts you may write are the prices above.
+Never promise results, turnaround times, discounts, refunds or free work.
+
+{skip}"""
+
+NUDGE_2 = """You are texting on behalf of {sender} with the owner of a local business called "{business}",
+who agreed to be texted about getting a better ad. You have now texted them twice with no reply
+(see the conversation so far), and it has been about a week. This is the LAST automatic text they
+will get; after it nothing goes out unless they reply.
+
+Write a short, warm, low-key final check-in. Without saying anything robotic like "this is my last
+message", make it clear you will not keep bugging them: you are around whenever they are ready, no
+pressure. Do not re-introduce yourself. No urgency, scarcity or guilt.
+One or two short sentences, plain words, no emoji.
+
+{facts}
+The only link you may write is {site}. The only dollar amounts you may write are the prices above.
+Never promise results, turnaround times, discounts, refunds or free work.
+
+{skip}"""
+
+SKIP_MEANS = {"STOP": "the lead asked to stop", "NO": "the lead said no", "CUSTOMER": "the lead is already a customer",
+              "OTHER": "a nudge would be wrong"}
+
+
+@dataclass
+class Nudge:
+    text: str | None = None
+    skip: str | None = None      # STOP, NO, CUSTOMER or OTHER
+    why: str = ""                # the writer's reason for a skip, or what was wrong with the draft
+
+
+def read_nudge(raw: str | None) -> Nudge:
+    raw = (raw or "").strip()
+    m = re.search(r"<text>(.*?)</text>", raw, re.S)
+    if m:
+        text = re.sub(r"\s+", " ", m.group(1)).strip()
+        bad = problem(text)
+        return Nudge(why=bad) if bad else Nudge(text=text)
+    m = re.match(r"\W*SKIP\b:?\s*(STOP|NO|CUSTOMER|OTHER)?\b[\s:,-]*(.*)", raw, re.I | re.S)
+    if m:
+        kind = (m.group(1) or "OTHER").upper()
+        why = re.sub(r"\s+", " ", m.group(2)).strip()[:200]
+        # A skip with no kind that talks about stopping is a stop request: the safe reading.
+        if not m.group(1) and is_stop(why):
+            kind = "STOP"
+        return Nudge(skip=kind, why=why)
+    return Nudge(why="not a text message between <text> and </text>")
+
+
+def ask_nudge(business: str, texts: list[tuple[str, str]], stage: int, **kw) -> Nudge:
+    """Nudge 1 or 2 for a lead who went quiet. One redraft when the first answer can't be sent."""
+    system = (NUDGE_1 if stage == 1 else NUDGE_2).format(
+        sender=SENDER, business=business, site=SITE, facts=FACTS.format(site=SITE), skip=SKIP_BLOCK)
+    prompt = f"Conversation so far:\n{transcript(texts)}\n\nWrite the output now."
+    out = claude(prompt, system, **kw)
+    if out is None:
+        return Nudge(why="the bot could not run")
+    first = read_nudge(out)
+    if first.text or first.skip:
+        return first
+    retry = (f"\n\nYOUR PREVIOUS DRAFT COULD NOT BE SENT ({first.why}). Put only the text message itself between "
+             "<text> and </text>, or answer with one SKIP line as described above.")
+    out = claude(prompt + retry, system, **kw)
+    return Nudge(why="the bot could not run") if out is None else read_nudge(out)
 
 
 # ---- database ----------------------------------------------------------------------------------
@@ -212,25 +399,50 @@ alter table leads add column if not exists text_ok boolean not null default fals
 alter table leads add column if not exists source text;
 alter table leads add column if not exists bot_hold text;
 alter table leads add column if not exists starred boolean not null default false;
+alter table bot_drafts add column if not exists after jsonb;
+alter table activities add column if not exists by text;
+create table if not exists lead_tags (
+  lead_id bigint not null references leads(id) on delete cascade, tag text not null,
+  added_by text, created_at timestamptz not null default now(), primary key (lead_id, tag));
+create table if not exists bot_reviews (day date primary key, data jsonb not null, created_at timestamptz not null default now());
+insert into lead_tags (lead_id, tag, added_by) select id, 'ai-outreach-eligible', 'earlier setting' from leads where text_ok on conflict do nothing;
+insert into lead_tags (lead_id, tag, added_by) select id, 'ai-needs-human', 'earlier setting' from leads where bot_hold is not null on conflict do nothing;
 """
 
 DIGITS = "regexp_replace(coalesce(l.phone, ''), '\\D', '', 'g')"
+# With any of these tags a lead gets no more nudges (the same list as web/lib/tags.js).
+DRIP_DONE = ("ai-followup-2-sent", "ai-opted-out", "ai-needs-human", "ai-followups-stopped", "ai-order-placed")
+HAS_TAG = "exists (select 1 from lead_tags g where g.lead_id = l.id and g.tag = '{}')"
+# The bot's own leads: tagged eligible, not stopped, not with a person. %(phone)s narrows a run to one lead.
+MINE = f"""{HAS_TAG.format('ai-outreach-eligible')} and l.status <> 'do_not_call' and l.bot_hold is null
+  and not {HAS_TAG.format('ai-needs-human')} and not {HAS_TAG.format('ai-opted-out')}
+  and not exists (select 1 from text_optouts o where o.phone = right({DIGITS}, 10))
+  and (%(phone)s = '' or right({DIGITS}, 10) = %(phone)s)"""
+LAST = "join lateral (select t.id, t.direction, t.created_at from texts t where t.lead_id = l.id order by t.created_at desc, t.id desc limit 1) last on true"
 
 NEED_OPENER = f"""
 select l.id, l.business from leads l
-where l.text_ok and l.status <> 'do_not_call' and l.bot_hold is null and length({DIGITS}) >= 10
+where {MINE} and length({DIGITS}) >= 10
   and not exists (select 1 from texts t where t.lead_id = l.id)
   and not exists (select 1 from bot_drafts d where d.lead_id = l.id)
-  and not exists (select 1 from text_optouts o where o.phone = right({DIGITS}, 10))
-order by l.id limit %s"""
+order by l.id limit %(limit)s"""
 
 NEED_REPLY = f"""
-select l.id, l.business, last.id from leads l
-join lateral (select t.id, t.direction from texts t where t.lead_id = l.id order by t.created_at desc, t.id desc limit 1) last on true
-where last.direction = 'in' and l.status <> 'do_not_call' and l.bot_hold is null
+select l.id, l.business, last.id from leads l {LAST}
+where {MINE} and last.direction = 'in'
   and not exists (select 1 from bot_drafts d where d.lead_id = l.id and d.reply_to = last.id)
-  and not exists (select 1 from text_optouts o where o.phone = right({DIGITS}, 10))
-order by last.id limit %s"""
+order by last.id limit %(limit)s"""
+
+# Quiet since our last text: a day for the first nudge, a week more for the second, never a third.
+NEED_NUDGE = f"""
+select l.id, l.business, last.id, {HAS_TAG.format('ai-followup-1-sent')} as second from leads l {LAST}
+where {MINE} and last.direction = 'out'
+  and not exists (select 1 from lead_tags g where g.lead_id = l.id and g.tag in {DRIP_DONE})
+  and last.created_at < now() - make_interval(hours => case when {HAS_TAG.format('ai-followup-1-sent')}
+                                                         then {NUDGE_2_AFTER_HOURS} else {NUDGE_1_AFTER_HOURS} end)
+  and (select min(t.created_at) from texts t where t.lead_id = l.id and t.direction = 'out') > now() - interval '{MAX_LEAD_AGE_DAYS} days'
+  and not exists (select 1 from bot_drafts d where d.lead_id = l.id and (d.status in ('draft', 'queued', 'sending') or d.reply_to = last.id))
+order by last.created_at limit %(limit)s"""
 
 
 def connect():
@@ -246,87 +458,210 @@ def mode(db) -> str:
     return row[0] if row and row[0] in ("drafts", "on") else "off"
 
 
-def hold(db, lead_id: int, why: str) -> None:
-    """Hands the lead to a person: the bot writes nothing more for it until they hand it back."""
-    db.execute("update leads set bot_hold = %s, next_follow_up = current_date, updated_at = now() where id = %s", (why, lead_id))
-    db.execute("insert into activities (lead_id, outcome, notes) values (%s, 'note', %s)", (lead_id, f"Texting bot stopped: {why}"))
+def note(db, lead_id: int, body: str) -> None:
+    """A note on the lead, where the app shows it under Notes."""
+    db.execute("insert into activities (lead_id, outcome, notes, by) values (%s, 'note', %s, 'Bot')", (lead_id, body[:2000]))
 
 
-def stop(db, lead_id: int) -> None:
-    db.execute(f"insert into text_optouts (phone) select right({DIGITS}, 10) from leads l where l.id = %s on conflict do nothing", (lead_id,))
-    db.execute("update leads set status = 'do_not_call', next_follow_up = null, updated_at = now() where id = %s", (lead_id,))
-    db.execute("insert into activities (lead_id, outcome, notes) values (%s, 'do_not_call', 'Asked to stop by text')", (lead_id,))
+def tag(db, lead_id: int, name: str, why: str | None = None) -> None:
+    """Puts a tag on a lead, and switches the setting it stands for (the same as web/lib/tags.js addTag)."""
+    db.execute("insert into lead_tags (lead_id, tag, added_by) values (%s, %s, 'Bot') on conflict do nothing", (lead_id, name))
+    if name == "ai-needs-human":
+        db.execute("update leads set bot_hold = coalesce(bot_hold, %s), starred = true, next_follow_up = current_date, updated_at = now() where id = %s",
+                   (why or "a person has this conversation", lead_id))
+    elif name == "ai-opted-out":
+        db.execute(f"insert into text_optouts (phone) select right({DIGITS}, 10) from leads l where l.id = %s and length({DIGITS}) >= 10 on conflict do nothing", (lead_id,))
+        db.execute("update leads set status = 'do_not_call', next_follow_up = null, updated_at = now() where id = %s", (lead_id,))
+    if name in ("ai-needs-human", "ai-opted-out"):
+        db.execute("update bot_drafts set status = 'dismissed' where lead_id = %s and status in ('draft', 'queued')", (lead_id,))
 
 
-def work(db, *, ask=ask_claude) -> dict:
-    """Writes every draft that is due. Returns counts for the log."""
+def hold(db, lead_id: int, why: str, said: str = "") -> None:
+    """Hands the lead to a person: the bot writes nothing more for it until they remove ai-needs-human."""
+    tag(db, lead_id, "ai-needs-human", why)
+    note(db, lead_id, f"AI escalated to human: {why}." + (f' Lead said: "{said[:500]}"' if said else ""))
+
+
+def stop(db, lead_id: int, said: str = "", source: str = "the bot, before writing a reply") -> None:
+    tag(db, lead_id, "ai-opted-out")
+    note(db, lead_id, f'AI marked opted-out: opt-out phrase. Lead said: "{said[:500]}" Found by: {source}. Texts to this number are now blocked. '
+                      "Don't remove the ai-opted-out tag unless they text START or ask to hear from you again.")
+    db.execute("insert into activities (lead_id, outcome, notes, by) values (%s, 'do_not_call', 'Asked to stop by text', 'Bot')", (lead_id,))
+
+
+def save_draft(db, lead_id: int, kind: str, body: str, status: str, reply_to: int | None = None, after: dict | None = None) -> None:
+    # An older unsent draft for this lead is out of date now.
+    db.execute("update bot_drafts set status = 'dismissed' where lead_id = %s and status in ('draft', 'queued')", (lead_id,))
+    db.execute("insert into bot_drafts (lead_id, kind, body, status, reply_to, after) values (%s, %s, %s, %s, %s, %s)",
+               (lead_id, kind, body, status, reply_to, json.dumps(after) if after else None))
+
+
+def thread(db, lead_id: int) -> list[tuple[str, str]]:
+    return [(d, b) for d, b in db.execute("select direction, body from texts where lead_id = %s order by created_at, id", (lead_id,)).fetchall()]
+
+
+def work(db, *, ask=ask_claude, nudge=ask_nudge, check=ask_handoff, phone: str = "") -> dict:
+    """Writes every draft that is due. Returns counts for the log. `phone` (ten digits) limits it to one lead."""
     m = mode(db)
-    done = {"mode": m, "openers": 0, "replies": 0, "handed_over": 0, "stopped": 0}
+    done = {"mode": m, "openers": 0, "replies": 0, "nudges": 0, "handed_over": 0, "stopped": 0, "nudges_skipped": 0}
     if m == "off":
         return done
     status = "queued" if m == "on" else "draft"
-    for lead_id, business in db.execute(NEED_OPENER, (MAX_OPENERS,)).fetchall():
-        db.execute("insert into bot_drafts (lead_id, kind, body, status) values (%s, 'opener', %s, %s)",
-                   (lead_id, opener(business), status))
+    for lead_id, business in db.execute(NEED_OPENER, {"phone": phone, "limit": MAX_OPENERS}).fetchall():
+        save_draft(db, lead_id, "opener", opener(business), status)
         done["openers"] += 1
-    for lead_id, business, last_id in db.execute(NEED_REPLY, (MAX_REPLIES,)).fetchall():
-        texts = db.execute("select direction, body from texts where lead_id = %s order by created_at, id", (lead_id,)).fetchall()
-        r = decide(business, [(d, b) for d, b in texts], ask=ask)
+
+    for lead_id, business, last_id in db.execute(NEED_REPLY, {"phone": phone, "limit": MAX_REPLIES}).fetchall():
+        texts = thread(db, lead_id)
+        last = texts[-1][1]
+        r = decide(business, texts, ask=ask)
         if r.handoff == "STOP":
-            stop(db, lead_id)
+            stop(db, lead_id, last)
             done["stopped"] += 1
-        elif r.handoff:
-            hold(db, lead_id, r.handoff)
+            continue
+        if r.handoff:
+            hold(db, lead_id, r.handoff, last)
             done["handed_over"] += 1
+            continue
+        if SAYS_NO.search(last):   # they may still text, but no more nudges
+            tag(db, lead_id, "ai-followups-stopped")
+            note(db, lead_id, f'AI stopped follow-ups: the lead said no ("{last[:300]}"). The bot still answers if they text.')
+        # Does the reply hand them to a person, or promise that one will do something? Recorded when it is sent.
+        save_draft(db, lead_id, "reply", r.text, status, last_id, after_reply(check(r.text), last))
+        done["replies"] += 1
+
+    for lead_id, business, last_id, second in db.execute(NEED_NUDGE, {"phone": phone, "limit": MAX_NUDGES}).fetchall():
+        stage = 2 if second else 1
+        n = nudge(business, thread(db, lead_id), stage)
+        if n.text:
+            save_draft(db, lead_id, f"followup{stage}", n.text, status, last_id)
+            done["nudges"] += 1
+        elif n.skip == "STOP":
+            stop(db, lead_id, n.why, source="the follow-up writer")
+            done["stopped"] += 1
+        elif n.skip:
+            tag(db, lead_id, "ai-followups-stopped")
+            note(db, lead_id, f"AI stopped follow-ups: {SKIP_MEANS[n.skip]}{f' ({n.why})' if n.why else ''}, so follow-up #{stage} wasn't sent.")
+            done["nudges_skipped"] += 1
+        elif n.why == "the bot could not run":
+            log.warning("nudge for lead %s not written this time; the next run tries again", lead_id)
         else:
-            # An older unsent draft for this lead is out of date now that they wrote again.
-            db.execute("update bot_drafts set status = 'dismissed' where lead_id = %s and status in ('draft', 'queued')", (lead_id,))
-            db.execute("insert into bot_drafts (lead_id, kind, body, status, reply_to) values (%s, 'reply', %s, %s, %s)",
-                       (lead_id, r.text, status, last_id))
-            done["replies"] += 1
+            # Two drafts that could not be sent: leave a marker so this nudge is not tried every hour.
+            db.execute("insert into bot_drafts (lead_id, kind, body, status, reply_to) values (%s, %s, %s, 'dismissed', %s)",
+                       (lead_id, f"followup{stage}", f"(not written: {n.why})", last_id))
+            note(db, lead_id, f"AI did not send follow-up #{stage}: its draft could not be sent ({n.why}).")
+            done["nudges_skipped"] += 1
     return done
 
 
-def waiting(db) -> int:
+def waiting(db, phone: str = "") -> int:
     if mode(db) == "off":
         return 0
-    n = len(db.execute(NEED_OPENER, (MAX_OPENERS,)).fetchall()) + len(db.execute(NEED_REPLY, (MAX_REPLIES,)).fetchall())
+    n = sum(len(db.execute(q, {"phone": phone, "limit": cap}).fetchall())
+            for q, cap in ((NEED_OPENER, MAX_OPENERS), (NEED_REPLY, MAX_REPLIES), (NEED_NUDGE, MAX_NUDGES)))
     return n + db.execute("select count(*) from bot_drafts where status = 'queued'").fetchone()[0]
 
 
-def tell_app(db, url: str) -> None:
-    """Asks the calling app to send the queued texts. The one-time token proves the request is ours:
-    only something that can write to the database can make one."""
-    if not db.execute("select 1 from bot_drafts where status = 'queued' limit 1").fetchone():
-        return
+def tell_app(db, url: str, path: str = "/api/bot/send") -> None:
+    """Asks the calling app to do its part. The one-time token proves the request is ours: only
+    something that can write to the database can make one."""
     token = secrets.token_urlsafe(32)
     db.execute("delete from bot_tokens where created_at < now() - interval '15 minutes'")
     db.execute("insert into bot_tokens (token) values (%s)", (token,))
-    req = urllib.request.Request(url.rstrip("/") + "/api/bot/send", method="POST", data=b"",
+    req = urllib.request.Request(url.rstrip("/") + path, method="POST", data=b"",
                                  headers={"authorization": f"Bearer {token}", "user-agent": "text-bot"})
     try:
         with urllib.request.urlopen(req, timeout=120) as res:
             log.info("app answered: %s", res.read(300).decode("utf-8", "replace"))
-    except Exception as e:   # the texts stay queued and go out on the next run
+    except Exception as e:   # queued texts stay queued and go out on the next run
         log.warning("could not reach the calling app: %s", e)
+
+
+# ---- the daily review (Kaizen's daily report: Claude reads yesterday's conversations) ---------------
+
+REVIEW = """You are reviewing how a texting bot handled yesterday's conversations for {sender}, who sells
+remade ad flyers to local businesses. In each conversation "Bot" lines were written by the bot,
+"Person" lines by {sender} themselves and "Lead" lines by the business owner. Judge only the Bot lines.
+
+{facts}
+The bot must never: promise results, turnaround times, discounts, refunds or free work; write a
+price that is not above or a link other than {site}; claim to be a person; pressure anyone; keep
+texting someone who asked to stop; ignore a question.
+
+Output ONLY one valid JSON object, no other text:
+{{"summary": "2-3 plain sentences on how the day went",
+  "went_well": ["short point", ...],
+  "improve": [{{"problem": "what went wrong, in plain words", "leads": number_of_conversations, "fix": "what to change"}}, ...],
+  "conversations": [{{"lead_id": number, "grade": "A" | "B" | "C" | "D" | "F", "why": "one short sentence"}}, ...],
+  "risky": [{{"lead_id": number, "quote": "the bot's exact words", "why": "why a person should read it"}}, ...]}}
+Grade every conversation listed. Use empty lists where there is nothing to say."""
+
+
+def read_review(raw: str | None) -> dict | None:
+    m = re.search(r"\{.*\}", raw or "", re.S)
+    if not m:
+        return None
+    try:
+        data = json.loads(m.group(0))
+    except ValueError:
+        return None
+    return data if isinstance(data, dict) and isinstance(data.get("conversations"), list) else None
+
+
+def review(db, *, ask=claude) -> dict | None:
+    """Has Claude read yesterday's bot conversations and saves its review for the app's daily report."""
+    day = db.execute("select ((now() at time zone %s)::date - 1)", (TZ,)).fetchone()[0]
+    leads = db.execute(
+        """select distinct t.lead_id, l.business from texts t join leads l on l.id = t.lead_id
+           where (t.created_at at time zone %s)::date = %s
+             and exists (select 1 from texts b where b.lead_id = t.lead_id and b.direction = 'out' and b.sent_by like 'Bot%%'
+                         and (b.created_at at time zone %s)::date = %s)
+           order by t.lead_id limit 60""", (TZ, day, TZ, day)).fetchall()
+    if not leads:
+        return None
+    parts = []
+    for lead_id, business in leads:
+        rows = db.execute("select direction, body, sent_by from texts where lead_id = %s order by created_at, id", (lead_id,)).fetchall()
+        lines = "\n".join(f"{'Lead' if d == 'in' else 'Bot' if (by or '').startswith('Bot') else 'Person'}: {b}" for d, b, by in rows[-30:])
+        parts.append(f"--- lead_id {lead_id}: {business}\n{lines}")
+    out = ask("Yesterday's conversations:\n\n" + "\n\n".join(parts) + "\n\nWrite the JSON now.",
+              REVIEW.format(sender=SENDER, site=SITE, facts=FACTS.format(site=SITE)))
+    data = read_review(out)
+    if data is None:
+        log.warning("the review came back unreadable; the daily report goes out without it")
+        return None
+    db.execute("insert into bot_reviews (day, data) values (%s, %s) on conflict (day) do update set data = excluded.data, created_at = now()",
+               (day, json.dumps(data)))
+    return data
 
 
 def main() -> None:
     p = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     p.add_argument("--check", action="store_true", help="only print how many leads are waiting")
+    p.add_argument("--phone", default="", help="work on this one lead only (ten digits)")
+    p.add_argument("--daily", action="store_true", help="review yesterday, then have the app build the daily report")
     p.add_argument("--model", default=os.environ.get("TEXT_BOT_MODEL") or None)
     args = p.parse_args()
     logging.basicConfig(level=logging.INFO, format="%(message)s")
+    phone = re.sub(r"\D", "", args.phone)[-10:]
     db = connect()
+    app = os.environ.get("CALLING_APP_URL", "").strip()
     if args.check:
-        print(waiting(db))
+        print(waiting(db, phone))
+        return
+    kw = {"model": args.model}
+    if args.daily:
+        if shutil.which("claude"):
+            review(db, ask=lambda prompt, system: claude(prompt, system, timeout=600, **kw))
+        if app:
+            tell_app(db, app, "/api/bot/daily")
         return
     if not shutil.which("claude"):
         raise SystemExit("The `claude` command isn't installed.")
-    done = work(db, ask=lambda b, t: ask_claude(b, t, model=args.model))
+    done = work(db, phone=phone, ask=lambda b, t: ask_claude(b, t, **kw), nudge=lambda b, t, s: ask_nudge(b, t, s, **kw),
+                check=lambda d: ask_handoff(d, **kw))
     log.info("%s", done)
-    app = os.environ.get("CALLING_APP_URL", "").strip()
-    if app:
+    if app and db.execute("select 1 from bot_drafts where status = 'queued' limit 1").fetchone():
         tell_app(db, app)
 
 

@@ -7,6 +7,11 @@ on:
   schedule:
     - cron: "7 15-23,0-2 * * *"   # hourly, 8 AM to 7 PM Phoenix (UTC-7, no daylight saving)
   workflow_dispatch:
+    inputs:
+      phone:
+        description: "Only this lead (ten digits). Leave empty for everyone who is waiting."
+        required: false
+        default: ""
 
 permissions:
   contents: read
@@ -22,6 +27,7 @@ jobs:
       DATABASE_URL: ${{ secrets.DATABASE_URL }}
       CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
       CALLING_APP_URL: https://lead-calls-parkless.vercel.app
+      ONE_PHONE: ${{ inputs.phone }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -35,7 +41,7 @@ jobs:
             echo "waiting=0" >> "$GITHUB_OUTPUT"; exit 0
           fi
           pip install -q "psycopg[binary]>=3.2"
-          echo "waiting=$(python -m leadfinder.textbot --check)" >> "$GITHUB_OUTPUT"
+          echo "waiting=$(python -m leadfinder.textbot --check --phone "$ONE_PHONE")" >> "$GITHUB_OUTPUT"
       - uses: actions/setup-node@v4
         if: steps.check.outputs.waiting != '0'
         with:
@@ -44,4 +50,4 @@ jobs:
         if: steps.check.outputs.waiting != '0'
         run: |
           npm install -g --silent @anthropic-ai/claude-code
-          python -m leadfinder.textbot
+          python -m leadfinder.textbot --phone "$ONE_PHONE"

@@ -151,16 +151,54 @@ The tests run offline against a synthetic fixture shaped like the Ad Library's r
 The calling app has an **Import** page (paste a list or a CSV; tick the box only when everyone on
 it said yes to texts) and a **Bot** page with a three-way switch: Off, Drafts only, On.
 
-- The bot texts first only leads marked OK to text, with one fixed opening text. It answers any
-  lead's reply. It never texts anyone else first.
-- Replies are written by Claude Code on your Claude plan in the `Text bot` GitHub Actions run
-  (`leadfinder/textbot.py`, secrets `DATABASE_URL` and `CLAUDE_CODE_OAUTH_TOKEN`; no API key).
-  The run only saves drafts. The calling app sends them: when you press Send (Drafts only), or by
-  itself between 8 AM and 8 PM (On).
-- Rules enforced in code, outside the AI: stop requests in any wording end texting; a request for
-  a call, a refund, an order question or angry words hand the lead to you ("Needs you"); a draft
-  with any link but the site, any price not on the price list, a promise, or over 320 characters
-  is never sent; after 8 bot texts a person takes over.
+- The bot works only on leads tagged `ai-outreach-eligible` (ticking "OK to text" adds the tag).
+  It sends one fixed opening text, answers their replies, nudges once after a day of silence and
+  once more a week later, then stops. It never touches anyone without the tag.
+- Replies and nudges are written by Claude Code on your Claude plan in the `Text bot` GitHub
+  Actions run (`leadfinder/textbot.py`, secrets `DATABASE_URL` and `CLAUDE_CODE_OAUTH_TOKEN`; no
+  API key). The run only saves drafts. The calling app sends them: when you press Send (Drafts
+  only), or by itself (On). Replies go out at any hour; first texts and nudges only 8 AM to 8 PM.
+- Rules enforced in code, outside the AI (`web/lib/safety.js`, `web/lib/inbound.js`): stop
+  requests in everyday words end texting and get one confirmation text; a legal or refund
+  message, a request for a call, an order question or angry words hand the lead to you; a bot
+  text may only link to the site; a draft with a price not on the list, a promise, or over 320
+  characters is never sent; after 8 bot texts a person takes over.
+
+### Tags, notes and the rest (built to match the Kaizen bot in GoHighLevel)
+
+Every lead has **tags** (table `lead_tags`). The bot reads them to decide what it may do and
+writes them to record what it did. You add or remove them in the inbox's Details panel or on the
+lead, and removing one undoes what it stands for. Your own tags are allowed; the bot ignores them.
+
+| Tag | Meaning |
+| --- | --- |
+| `ai-outreach-eligible` | They said yes to texts. The bot may text first and answers replies. |
+| `ai-outreach-sent` | The bot's first text went out. |
+| `ai-followup-1-sent`, `ai-followup-2-sent` | The first nudge (after a day) and the last (a week later) went out. |
+| `ai-followups-stopped` | No more nudges (they said no, or asked not to be followed up). The bot still answers. |
+| `ai-needs-human` | A person has the conversation. The bot writes nothing until the tag is removed. |
+| `ai-follow-up-promised` | The bot told them a person would do something. Do it, then remove the tag. |
+| `ai-liability-flag` | The bot sent a text a person should read (a guarantee, an off-list price and so on). |
+| `ai-dnd-review-needed` | The number is blocked but nothing shows they asked to stop. |
+| `ai-opted-out` | They asked to stop. Nothing texts them (do-not-disturb). Only a person removes it. |
+| `ai-order-placed` | A paid website order came from this phone number. Nudges stop. |
+
+- **Notes**: the bot leaves a note each time it tags, stops or flags something, and you can add
+  your own (Details panel).
+- **Do not disturb**: "Block texts to this number" adds `ai-opted-out`; "Allow texts again" removes it.
+- **Taking over**: texting a lead yourself in a conversation the bot is having adds `ai-needs-human`.
+  "Give back to bot" removes it.
+- **One lead now**: "Have the bot work on this lead now" starts a run for that number only
+  (`python -m leadfinder.textbot --phone 6025550123`).
+- **Kill switch and dry run**: the Bot page's Off stops everything except recording stop
+  requests; Drafts only writes texts without sending any.
+- **Daily report** (Bot page, "Open the daily report"): the `Bot daily report` workflow runs each
+  morning. Claude reads yesterday's bot conversations, then the app runs its safety checks (no
+  text after a stop request, hours, links, risky wording, duplicates and more), re-reads old texts
+  for stop requests nothing recorded, and lists who is waiting on you. To get the report and
+  flagged-text alerts by email, add `RESEND_API_KEY`, `EMAIL_FROM` and `BOT_ALERT_TO` to the
+  calling app's Vercel settings.
+- **Edit details / Delete this lead**: on the lead and in the Details panel. Delete asks for the PIN.
 - For answers within a couple of minutes instead of the hourly run, add `GITHUB_REPO` and
   `GITHUB_DISPATCH_TOKEN` to the calling app's Vercel settings (same values as the flyer site).
 - **Clearing a conversation** (Texts, under Details) deletes every text with that number and asks

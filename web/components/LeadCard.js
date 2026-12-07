@@ -1,17 +1,19 @@
 import Link from 'next/link';
-import { logOutcome, savePhone } from '@/lib/actions';
+import { logOutcome } from '@/lib/actions';
 import { fmtDate, fmtTime, sql } from '@/lib/db';
 import { GROUPS, OUTCOMES, STATUSES, outcomesFor } from '@/lib/outcomes';
 import { callScript } from '@/lib/templates';
 import AdImage from './AdImage';
 import CopyButton from './CopyButton';
+import EditDetails from './EditDetails';
 import Flyer from './Flyer';
 import Step from './Step';
+import TagsBox from './TagsBox';
 import Texts from './Texts';
 
 export default async function LeadCard({ lead }) {
   const history = await sql`
-    select outcome, notes, created_at from activities where lead_id = ${lead.id} order by created_at desc`;
+    select outcome, notes, by, created_at from activities where lead_id = ${lead.id} order by created_at desc`;
   const isCall = lead.kind === 'call';
   const facts = [
     lead.trade, lead.city,
@@ -32,6 +34,8 @@ export default async function LeadCard({ lead }) {
         </div>
         <span className={`pill s-${lead.status}`}>{STATUSES[lead.status] || lead.status}</span>
       </header>
+      <TagsBox leadId={lead.id} />
+      <EditDetails key={`e${lead.id}`} lead={lead} />
       {(lead.attempts > 0 || lead.next_follow_up) && (
         <p className="sofar">
           {lead.attempts > 0 && <>Contacted {lead.attempts} time{lead.attempts === 1 ? '' : 's'}, last on {fmtTime(lead.last_contacted_at)}. </>}
@@ -65,15 +69,7 @@ export default async function LeadCard({ lead }) {
           {tel && !stopped && <a className="callbtn" href={tel}><span>Call</span>{lead.phone}</a>}
           {stopped && <p className="notice">This business asked not to be contacted. Do not call or text.</p>}
           {!stopped && <div className="say"><b>What to say</b><p>“{callScript(lead)}”</p></div>}
-          <details>
-            <summary>Wrong number? Fix it</summary>
-            <form action={savePhone} className="row">
-              <input type="hidden" name="lead_id" value={lead.id} />
-              <input name="phone" inputMode="tel" placeholder="602-555-0123" defaultValue={lead.phone || ''} />
-              <button className="btn">Save number</button>
-            </form>
-            {lead.phone && <p className="muted">Found in {lead.phone_source || 'the ad'}{lead.local_number ? ', Arizona number' : ''}.</p>}
-          </details>
+          {lead.phone && <p className="muted">Number found in {lead.phone_source || 'the ad'}{lead.local_number ? ', Arizona number' : ''}. Wrong number? Use "Edit details" at the top of this card.</p>}
         </Step>
       ) : (
         <Step n="2" title="Message them" hint="No phone number was found, so send this yourself on Messenger.">
@@ -154,7 +150,7 @@ export default async function LeadCard({ lead }) {
           <ul className="history">
             {history.map((h, i) => (
               <li key={i}>
-                <span className="muted">{fmtTime(h.created_at)}</span> <b>{OUTCOMES[h.outcome]?.label.replace('Save note only', 'Note') || h.outcome}</b>
+                <span className="muted">{fmtTime(h.created_at)}</span> <b>{OUTCOMES[h.outcome]?.label.replace('Save note only', 'Note') || h.outcome}</b>{h.by ? ` (${h.by})` : ''}
                 {h.notes && <> : {h.notes}</>}
               </li>
             ))}
