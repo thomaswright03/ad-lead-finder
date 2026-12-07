@@ -4,6 +4,33 @@ import { useFormStatus } from 'react-dom';
 import { PACKAGES, TIERS, SALE_LABEL, findPackage, money } from '@/lib/site';
 import { placeOrder } from './actions';
 
+// Phone photos are 5 to 10 MB each. Shrink them in the browser so the whole order sends quickly
+// and fits in one request; 1800 px on the long side is plenty for a 1080 px wide flyer.
+async function shrink(file, max = 1800) {
+  try {
+    const img = await createImageBitmap(file);
+    const scale = Math.min(1, max / Math.max(img.width, img.height));
+    const c = document.createElement('canvas');
+    c.width = Math.round(img.width * scale);
+    c.height = Math.round(img.height * scale);
+    c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+    const blob = await new Promise((r) => c.toBlob(r, 'image/jpeg', 0.82));
+    if (!blob || (blob.size >= file.size && scale === 1)) return file;
+    return new File([blob], file.name.replace(/\.[^.]+$/, '') + '.jpg', { type: 'image/jpeg' });
+  } catch {
+    return file; // a format the browser can't draw: send it as it is
+  }
+}
+
+async function shrinkInput(e, limit) {
+  const input = e.target;
+  const files = [...input.files].slice(0, limit);
+  if (!files.length || typeof DataTransfer === 'undefined') return;
+  const dt = new DataTransfer();
+  for (const f of await Promise.all(files.map((f) => shrink(f)))) dt.items.add(f);
+  input.files = dt.files;
+}
+
 function Submit({ label }) {
   const { pending } = useFormStatus();
   return <button className="btn" disabled={pending}>{pending ? 'Sending…' : label}</button>;
@@ -61,14 +88,14 @@ export default function OrderForm({ initialPackage, promo, payOn }) {
         <div className="fields">
           <div className="field full">
             <label htmlFor="ad">Screenshot of the ad or post you&apos;re boosting</label>
-            <input id="ad" name="ad" type="file" accept="image/*" multiple />
-            <small>Up to 3 images, 8 MB each. A phone screenshot is perfect.</small>
+            <input id="ad" name="ad" type="file" accept="image/*" multiple onChange={(e) => shrinkInput(e, 2)} />
+            <small>Up to 2 images. A phone screenshot is perfect.</small>
           </div>
           <Field name="page" type="url" label="Your Facebook page link" full v={v} placeholder="https://facebook.com/yourbusiness" />
           <div className="field full photo-ask">
             <label htmlFor="photos">A photo of a real job or the problem you fix <span className="rec">Strongly recommended</span></label>
-            <input id="photos" name="photos" type="file" accept="image/*" multiple />
-            <small>For example a green pool, a leaning fence or a dented garage door. Step back so the whole thing is in the shot. This becomes the background of your flyer. We never use AI people or fake before-and-afters.</small>
+            <input id="photos" name="photos" type="file" accept="image/*" multiple onChange={(e) => shrinkInput(e, 4)} />
+            <small>For example a green pool, a leaning fence or a dented garage door. Step back so the whole thing is in the shot. Up to 4. This becomes the background of your flyer. We never use AI people or fake before-and-afters.</small>
           </div>
         </div>
       </fieldset>

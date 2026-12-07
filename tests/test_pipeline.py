@@ -631,3 +631,40 @@ printf 'PROBLEMS: A1\\n'
     assert flyer and not flyer.needs_photo and flyer.photo_page == "customer"
     assert "data:image/jpeg;base64," in flyer.html
     assert remake.remake(d, command=str(fake), customer_photo=b"not an image") is None
+
+
+def test_a_website_order_becomes_a_flyer(tmp_path, monkeypatch):
+    import json as _json
+    import stat
+
+    from leadfinder import orders, remake
+
+    data = tmp_path / "data"
+    (data / "orders").mkdir(parents=True)
+    (data / "uploads" / "20261207-ab12cd" / "photos").mkdir(parents=True)
+    photo = _jpeg()[0] if isinstance(_jpeg(), tuple) else _jpeg()
+    (data / "uploads" / "20261207-ab12cd" / "photos" / "1.jpg").write_bytes(photo)
+    base = {"business": "Dunkwell Pool Care", "service": "pool cleaning", "area": "Phoenix", "phone": "602-555-0142",
+            "priceInfo": "$99 green pool clean-up", "deal": "", "package": "quality"}
+    (data / "orders" / "20261207-ab12cd.json").write_text(_json.dumps(
+        base | {"id": "20261207-ab12cd", "status": "paid", "photoFiles": ["../../../etc/passwd", "1.jpg"], "adFiles": []}))
+    (data / "orders" / "20261207-ffffff.json").write_text(_json.dumps(base | {"id": "20261207-ffffff", "status": "unpaid"}))
+
+    fake = tmp_path / "claude"
+    fake.write_text("""#!/bin/sh
+case "$2" in *"THIS IS A PAID ORDER"*"Price to show: \\$99 green pool clean-up"*"Deal to show: (not given)"*) ;; *) exit 3;; esac
+case "$2" in *"The customer sent no ad"*"THE CUSTOMER SENT THEIR OWN PHOTO"*) ;; *) exit 4;; esac
+[ -f photo.jpg ] || exit 5
+echo '<html>flyer url("photo.jpg")</html>' > flyer.html
+printf 'PROBLEMS: none\\n'
+""")
+    fake.chmod(fake.stat().st_mode | stat.S_IEXEC)
+    todo = orders.pending(data)
+    assert [o["id"] for o in todo] == ["20261207-ab12cd"]
+    assert orders.make(todo[0], data, command=str(fake), review_rounds=0) == "failed"   # no picture was drawn
+    monkeypatch.setattr(remake, "render", lambda html, png, wait_ms=0: Path(png).write_bytes(b"png") or True)
+    assert orders.make(todo[0], data, command=str(fake)) == "done"
+    out = data / "flyers" / "20261207-ab12cd"
+    assert "data:image/jpeg;base64," in (out / "flyer.html").read_text()
+    assert _json.loads((out / "status.json").read_text())["usedCustomerPhoto"] is True
+    assert orders.pending(data) == [] and len(orders.pending(data, include_unpaid=True)) == 1

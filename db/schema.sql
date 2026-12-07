@@ -58,3 +58,26 @@ alter table leads add column if not exists flyer_status text;          -- null, 
 alter table leads add column if not exists flyer_made_at timestamptz;
 alter table leads add column if not exists flyer_photo_url text;       -- the stock photo's page (free-licence proof, and never reused)
 alter table leads add column if not exists flyer_photo_by text;
+
+-- Orders from the website (site/). The order form's answers are kept whole in "data".
+create table if not exists orders (
+  id            text primary key,
+  created_at    timestamptz not null default now(),
+  status        text not null default 'unpaid',        -- 'unpaid' or 'paid'
+  data          jsonb not null,
+  flyer_status  text,                                   -- null, 'done', 'needs_photo' or 'failed'
+  flyer_html    text,
+  flyer_png     bytea,
+  flyer_notes   text,
+  flyer_caption text,
+  flyer_made_at timestamptz,
+  sent_at       timestamptz                             -- when the flyer was emailed to the customer
+);
+create table if not exists order_files (
+  order_id   text not null references orders(id) on delete cascade,
+  kind       text not null,                             -- 'ad' or 'photo'
+  name       text not null,
+  media_type text not null,
+  data       bytea not null,
+  primary key (order_id, kind, name)
+);

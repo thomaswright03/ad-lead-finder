@@ -2,11 +2,6 @@
 versions as images, side by side. Reads the database, never writes to it.
 
     python -m leadfinder.example --limit 2 --out example-out
-
-Or make a flyer from a pretend order with the customer's own photo (no database needed). Each
-folder under --orders holds order.json, the ad as ad.png or ad.jpg, and photo.jpg:
-
-    python -m leadfinder.example --orders example-in --out example-out
 """
 
 from __future__ import annotations
@@ -20,42 +15,14 @@ from .remake import remake, render
 log = logging.getLogger(__name__)
 
 
-def orders(src: Path, out: Path) -> None:
-    import json
-
-    from .scorer import _media_type
-
-    if not src.is_dir():
-        log.warning("No %s folder: add one with a pretend order in it first", src)
-        return
-    for folder in sorted(p for p in src.iterdir() if p.is_dir()):
-        d = json.loads((folder / "order.json").read_text())
-        ad = next(f for f in sorted(folder.iterdir()) if f.stem == "ad").read_bytes()
-        d["ad_image"] = (ad, _media_type(ad))
-        log.info("Order %s: %s", folder.name, d.get("business"))
-        flyer = remake(d, customer_photo=(folder / "photo.jpg").read_bytes())
-        if not flyer:
-            log.warning("  no flyer for %s", folder.name)
-            continue
-        (out / f"order-{folder.name}.html").write_text(flyer.html)
-        (out / f"order-{folder.name}-notes.md").write_text(f"{flyer.notes}\n\nCHECKS: {flyer.review}\n")
-        if flyer.png:
-            (out / f"order-{folder.name}.png").write_bytes(flyer.png)
-        log.info("  saved order %s (%s)", folder.name, flyer.review)
-
-
 def main() -> None:
     ap = argparse.ArgumentParser(prog="leadfinder.example")
     ap.add_argument("--limit", type=int, default=2)
     ap.add_argument("--out", default="example-out")
-    ap.add_argument("--orders", help="folder of pretend orders with the customer's own photo")
     args = ap.parse_args()
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s", datefmt="%H:%M:%S")
     out = Path(args.out)
     out.mkdir(parents=True, exist_ok=True)
-    if args.orders:
-        orders(Path(args.orders), out)
-        return
     from psycopg.rows import dict_row
 
     from .pgstore import PgStore

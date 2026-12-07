@@ -1,18 +1,12 @@
-import { readFile } from 'node:fs/promises';
-import path from 'node:path';
-import { UPLOADS } from '@/lib/store';
+import { signedIn } from '@/lib/auth';
+import { getFile } from '@/lib/store';
 
-const TYPES = { '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.webp': 'image/webp', '.gif': 'image/gif', '.heic': 'image/heic' };
-
+// A customer's upload, for the orders inbox only. "photos-1.jpg" is their own photo, "1.jpg" their ad.
 export async function GET(_req, { params }) {
-  if (process.env.NODE_ENV === 'production' && !process.env.SHOW_ORDERS) return new Response('Not found', { status: 404 });
+  if (!(await signedIn())) return new Response('Not found', { status: 404 });
   const { id, name } = await params;
-  if (!/^[0-9a-f-]+$/i.test(id) || !/^(photos-)?\d+\.[a-z0-9]+$/.test(name)) return new Response('Not found', { status: 404 });
-  const file = name.startsWith('photos-') ? path.join(UPLOADS, id, 'photos', name.slice(7)) : path.join(UPLOADS, id, name);
-  try {
-    const body = await readFile(file);
-    return new Response(body, { headers: { 'Content-Type': TYPES[path.extname(file)] || 'application/octet-stream' } });
-  } catch {
-    return new Response('Not found', { status: 404 });
-  }
+  const photo = name.startsWith('photos-');
+  const f = await getFile(id, photo ? 'photo' : 'ad', photo ? name.slice(7) : name);
+  if (!f) return new Response('Not found', { status: 404 });
+  return new Response(f.body, { headers: { 'Content-Type': f.type, 'Cache-Control': 'private, max-age=300', 'X-Content-Type-Options': 'nosniff' } });
 }

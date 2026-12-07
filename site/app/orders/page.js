@@ -1,41 +1,64 @@
-import { notFound } from 'next/navigation';
+import { requireAuth } from '@/lib/auth';
+import { draftMessage, emailOn } from '@/lib/email';
 import { findPackage, money } from '@/lib/site';
 import { listOrders } from '@/lib/store';
+import { markPaid } from './actions';
+import SendForm from './SendForm';
 
 export const dynamic = 'force-dynamic';
 export const metadata = { title: 'Orders · Wright AI Solutions', robots: { index: false } };
 
-// Local-only order inbox. Hidden in production until it has a login.
+const when = (d) => new Date(d).toLocaleString('en-US', { timeZone: 'America/Phoenix', dateStyle: 'short', timeStyle: 'short' });
+const FLYER = { needs_photo: 'Needs a photo from the customer', failed: 'Flyer failed, it will be tried again by hand' };
+
+// Order inbox: what came in, the flyer once it is made, and the button that emails it.
 export default async function Orders() {
-  if (process.env.NODE_ENV === 'production' && !process.env.SHOW_ORDERS) notFound();
+  await requireAuth();
   const orders = await listOrders();
+  const emailReady = emailOn();
   return (
     <main className="wrap page">
       <div className="kicker">Orders</div>
       <h2>{orders.length} order{orders.length === 1 ? '' : 's'}</h2>
-      {!orders.length ? <p className="muted">No orders yet. Place a test one at <a href="/order">/order</a>.</p> : (
-        <div style={{ overflowX: 'auto' }}>
-          <table>
-            <thead><tr><th>When</th><th>Business</th><th>Package</th><th>Contact</th><th>Details</th><th>Ad</th><th>Status</th></tr></thead>
-            <tbody>
-              {orders.map((o) => (
-                <tr key={o.id}>
-                  <td>{new Date(o.createdAt).toLocaleString('en-US', { timeZone: 'America/Phoenix', dateStyle: 'short', timeStyle: 'short' })}</td>
-                  <td><strong>{o.business}</strong><br /><span className="muted">{o.area}</span>{o.page && <><br /><a href={o.page} target="_blank" rel="noreferrer">FB page</a></>}</td>
-                  <td>{findPackage(o.package)?.name}<br /><span className="muted">{money(o.price)}{o.promo ? ` · ${o.promo}` : ''}</span></td>
-                  <td>{o.name}<br /><a href={`tel:${o.phone}`}>{o.phone}</a><br /><a href={`mailto:${o.email}`}>{o.email}</a></td>
-                  <td style={{ maxWidth: 280 }}>{o.service}{o.priceInfo && <><br /><span className="muted">Price: {o.priceInfo}</span></>}{o.deal && <><br /><span className="muted">Deal: {o.deal}</span></>}{o.notes && <><br /><span className="muted">{o.notes}</span></>}</td>
-                  <td><div className="thumbs">
-                    {(o.adFiles || []).map((f) => <a key={f} href={`/orders/file/${o.id}/${f}`} target="_blank"><img src={`/orders/file/${o.id}/${f}`} alt="" /></a>)}
-                    {(o.photoFiles || []).map((f) => <a key={'p' + f} href={`/orders/file/${o.id}/photos-${f}`} target="_blank"><img src={`/orders/file/${o.id}/photos-${f}`} alt="" /></a>)}
-                  </div></td>
-                  <td><span className={`status ${o.status}`}>{o.status}</span></td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      )}
+      {!orders.length && <p className="muted">No orders yet. Place a test one at <a href="/order">/order</a>.</p>}
+      {orders.map((o) => (
+        <section key={o.id} className="order">
+          <header>
+            <div>
+              <strong>{o.business}</strong> <span className="muted">· {o.area} · {when(o.createdAt)}</span><br />
+              <span className="muted">{findPackage(o.package)?.name} · {money(o.price)}{o.promo ? ` · ${o.promo}` : ''} · order {o.id}</span>
+            </div>
+            <div>
+              <span className={`status ${o.status}`}>{o.status}</span>
+              {o.status !== 'paid' && <form action={markPaid} style={{ display: 'inline' }}><input type="hidden" name="id" value={o.id} /> <button className="link">Mark paid</button></form>}
+            </div>
+          </header>
+          <div className="cols">
+            <div>
+              <p>{o.name} · <a href={`tel:${o.phone}`}>{o.phone}</a> · <a href={`mailto:${o.email}`}>{o.email}</a>{o.page && <> · <a href={o.page} target="_blank" rel="noreferrer">FB page</a></>}</p>
+              <p>{o.service}{o.priceInfo && <><br /><span className="muted">Price: {o.priceInfo}</span></>}{o.deal && <><br /><span className="muted">Deal: {o.deal}</span></>}{o.notes && <><br /><span className="muted">{o.notes}</span></>}</p>
+              <div className="thumbs">
+                {(o.adFiles || []).map((f) => <a key={f} href={`/orders/file/${o.id}/${f}`} target="_blank"><img src={`/orders/file/${o.id}/${f}`} alt="Their ad" /></a>)}
+                {(o.photoFiles || []).map((f) => <a key={'p' + f} href={`/orders/file/${o.id}/photos-${f}`} target="_blank"><img src={`/orders/file/${o.id}/photos-${f}`} alt="Their photo" /></a>)}
+              </div>
+            </div>
+            <div>
+              {!o.flyer && <p className="muted">{o.status === 'paid' ? 'Flyer not made yet. It is made on the next run.' : 'No flyer is made until the order is paid.'}</p>}
+              {o.flyer && o.flyer.status !== 'done' && <p className="notice">{FLYER[o.flyer.status] || o.flyer.status}</p>}
+              {o.flyer?.status === 'done' && (
+                <div className="made">
+                  <a href={`/orders/flyer/${o.id}`} target="_blank"><img src={`/orders/flyer/${o.id}`} alt="Finished flyer" /></a>
+                  <div>
+                    <p className="muted">Made {when(o.flyer.madeAt)}{o.sentAt ? ` · sent ${when(o.sentAt)}` : ' · not sent yet'}. Check the price and deal before sending.</p>
+                    <SendForm id={o.id} draft={draftMessage(o)} sentAt={o.sentAt} emailReady={emailReady} />
+                  </div>
+                </div>
+              )}
+              {o.flyer?.notes && <details><summary>Notes from the flyer maker</summary><p className="post">{o.flyer.notes}</p></details>}
+            </div>
+          </div>
+        </section>
+      ))}
     </main>
   );
 }

@@ -1,3 +1,3 @@
 export default {
-  experimental: { serverActions: { bodySizeLimit: '20mb' } },
+  experimental: { serverActions: { bodySizeLimit: '4mb' } },
 };

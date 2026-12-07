@@ -1,0 +1,25 @@
+import { BUSINESS } from './site';
+// Emails go out through Resend (https://resend.com) from the business's own domain.
+// Needs RESEND_API_KEY and EMAIL_FROM, e.g. "Wright AI Solutions <orders@wrightaisolutions.org>".
+export const emailOn = () => Boolean(process.env.RESEND_API_KEY && process.env.EMAIL_FROM);
+
+export async function sendEmail({ to, subject, text, attachments = [] }) {
+  const res = await fetch('https://api.resend.com/emails', {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${process.env.RESEND_API_KEY}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      from: process.env.EMAIL_FROM, to: [to], subject, text,
+      ...(process.env.EMAIL_REPLY_TO ? { reply_to: process.env.EMAIL_REPLY_TO } : {}),
+      attachments: attachments.map((a) => ({ filename: a.filename, content: Buffer.from(a.content).toString('base64') })),
+    }),
+  });
+  const json = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(json.message || `Email service error ${res.status}`);
+  return json;
+}
+
+/** The message the inbox offers before a flyer is sent; it can be edited there. */
+export function draftMessage(order) {
+  const first = (order.name || '').split(' ')[0] || 'there';
+  return `Hi ${first},\n\nYour new ad for ${order.business} is attached. Post it as a Story or Reel, or boost it in place of your current ad.\n\nCaption to paste with it:\n\n${order.flyer?.caption || ''}\n\nWant anything changed? Reply to this email and tell us what.\n\n${BUSINESS}`;
+}
