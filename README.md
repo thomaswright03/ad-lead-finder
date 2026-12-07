@@ -163,3 +163,6 @@ it said yes to texts) and a **Bot** page with a three-way switch: Off, Drafts on
   is never sent; after 8 bot texts a person takes over.
 - For answers within a couple of minutes instead of the hourly run, add `GITHUB_REPO` and
   `GITHUB_DISPATCH_TOKEN` to the calling app's Vercel settings (same values as the flyer site).
+- **Clearing a conversation** (Texts, under Details) deletes every text with that number and asks
+  for the owner's PIN each time: set a 4-digit `PIN` setting on the calling app in Vercel. Five
+  wrong tries lock it for 15 minutes. Stop requests are kept, and the lead is un-marked OK to text.
