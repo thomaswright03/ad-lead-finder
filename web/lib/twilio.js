@@ -1,0 +1,55 @@
+import { createHmac, timingSafeEqual } from 'node:crypto';
+
+// Texting through your own Twilio number. Settings (real environment variables, never in code):
+//   TWILIO_ACCOUNT_SID, TWILIO_AUTH_TOKEN   from the Twilio console
+//   TWILIO_FROM                             your approved number (+16025550123) or a Messaging Service id (MG...)
+// Without all three, the texting box is hidden and nothing is sent.
+export const twilioOn = () =>
+  Boolean(process.env.TWILIO_ACCOUNT_SID && process.env.TWILIO_AUTH_TOKEN && process.env.TWILIO_FROM);
+
+/** "602-555-0123" or "+1 (602) 555-0123" -> "6025550123"; anything else -> null. */
+export function tenDigits(phone) {
+  const m = String(phone || '').replace(/\D/g, '').match(/^1?(\d{10})$/);
+  return m ? m[1] : null;
+}
+
+/** Sends one text. Returns { sid, status } or throws an Error with Twilio's own explanation. */
+export async function sendSms(to, body, post = fetch) {
+  const digits = tenDigits(to);
+  if (!digits) throw new Error('That phone number is not a 10-digit US number.');
+  const from = process.env.TWILIO_FROM;
+  const form = new URLSearchParams({ To: `+1${digits}`, Body: body });
+  form.set(from.startsWith('MG') ? 'MessagingServiceSid' : 'From', from);
+  const sid = process.env.TWILIO_ACCOUNT_SID;
+  const res = await post(`https://api.twilio.com/2010-04-01/Accounts/${sid}/Messages.json`, {
+    method: 'POST',
+    headers: {
+      authorization: `Basic ${Buffer.from(`${sid}:${process.env.TWILIO_AUTH_TOKEN}`).toString('base64')}`,
+      'content-type': 'application/x-www-form-urlencoded',
+    },
+    body: form,
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    const e = new Error(data.message || `Twilio refused the text (${res.status}).`);
+    e.code = data.code;   // 21610 = this person replied STOP
+    throw e;
+  }
+  return { sid: data.sid, status: data.status };
+}
+
+/** Twilio signs each webhook: base64(HMAC-SHA1(token, url + every field's name and value, sorted by name)). */
+export function validSignature(url, params, header, token = process.env.TWILIO_AUTH_TOKEN) {
+  if (!token || !header) return false;
+  const data = Object.keys(params).sort().reduce((s, k) => s + k + params[k], url);
+  const want = Buffer.from(createHmac('sha1', token).update(data).digest('base64'));
+  const got = Buffer.from(String(header));
+  return want.length === got.length && timingSafeEqual(want, got);
+}
+
+// Words the carriers treat as "stop texting me" and "you may text me again".
+const STOP = new Set(['stop', 'stopall', 'unsubscribe', 'cancel', 'end', 'quit', 'revoke', 'optout']);
+const START = new Set(['start', 'unstop', 'yes']);
+const word = (body) => String(body || '').trim().toLowerCase().replace(/[^a-z]/g, '');
+export const isStop = (body) => STOP.has(word(body));
+export const isStart = (body) => START.has(word(body));

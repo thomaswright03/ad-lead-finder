@@ -77,3 +77,15 @@ th, td { padding: 8px 10px 8px 0; border-bottom: 1px solid var(--line); vertical
 @media (max-width: 700px) { .cols.flyercols { grid-template-columns: 1fr; } }
 .flyerbox { width: 270px; height: 480px; overflow: hidden; border-radius: 8px; border: 1px solid var(--line); margin-bottom: 8px; background: #000; }
 .flyerbox iframe { width: 1080px; height: 1920px; border: 0; transform: scale(.25); transform-origin: 0 0; }
+
+/* Texts on a lead */
+.texts { border-top: 1px solid var(--line); margin-top: 14px; padding-top: 14px; }
+.bubbles { display: grid; gap: 8px; margin-bottom: 12px; }
+.bubble { max-width: min(46ch, 85%); padding: 8px 12px; border-radius: 14px 14px 14px 3px; background: var(--soft); justify-self: start; }
+.bubble.out { justify-self: end; border-radius: 14px 14px 3px 14px; background: #2447d6; color: #fff; }
+.bubble.out .muted { color: #d5ddff; }
+.bubble p { margin: 0 0 2px; white-space: pre-wrap; overflow-wrap: anywhere; }
+.bubble .muted { font-size: .78rem; }
+.textbox { display: grid; gap: 8px; }
+.textbox .row { align-items: center; }
+.error { color: #b42318; margin: 0; }

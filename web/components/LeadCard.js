@@ -5,6 +5,7 @@ import { OUTCOMES, STATUSES, outcomesFor } from '@/lib/outcomes';
 import AdImage from './AdImage';
 import CopyButton from './CopyButton';
 import Flyer from './Flyer';
+import Texts from './Texts';
 
 export default async function LeadCard({ lead }) {
   const history = await sql`
@@ -96,6 +97,8 @@ export default async function LeadCard({ lead }) {
         </section>
       )}
       {lead.flyer_status === 'failed' && <p className="muted">The flyer remake failed for this lead. Run <code>python -m leadfinder.remake --retry-failed</code> to try again.</p>}
+
+      <Texts lead={lead} />
 
       <form action={logOutcome} className="outcome">
         <input type="hidden" name="lead_id" value={lead.id} />

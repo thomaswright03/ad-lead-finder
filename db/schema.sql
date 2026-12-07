@@ -82,3 +82,23 @@ create table if not exists order_files (
   data       bytea not null,
   primary key (order_id, kind, name)
 );
+
+-- Texts sent and received from the calling app (web/lib/texts.js makes these on first use too).
+create table if not exists texts (
+  id         bigserial primary key,
+  lead_id    bigint references leads(id) on delete set null,
+  phone      text not null,                             -- ten digits
+  direction  text not null,                             -- 'out' or 'in'
+  body       text not null,
+  sid        text,                                      -- Twilio's id for the message
+  status     text,
+  seen       boolean not null default false,            -- replies you have opened
+  created_at timestamptz not null default now()
+);
+create index if not exists texts_lead_idx on texts (lead_id, created_at);
+create unique index if not exists texts_sid_idx on texts (sid) where sid is not null;
+-- Numbers that replied STOP. Never texted again.
+create table if not exists text_optouts (
+  phone      text primary key,
+  created_at timestamptz not null default now()
+);
