@@ -108,7 +108,9 @@ jobs:
       - name: Remake and compare
         run: |
           if [ "$COUNT" = "order" ]; then
-            python -m leadfinder.example --orders example-in --out example-out 2>&1 | tee example-out.log
+            # Pretend website orders saved under example-in/ in the website's own layout.
+            python -m leadfinder.orders --dir example-in --include-unpaid 2>&1 | tee example-out.log
+            mkdir -p example-out && cp -r example-in/flyers example-out/order-flyers
             exit 0
           fi
           case "$COUNT" in ''|*[!0-9]*) COUNT=2;; esac
