@@ -1,0 +1,40 @@
+// The opening texts, from Thomas's four scripts. {business} and {problem} are filled in per lead.
+// Change the price or the wording here; nothing else needs to change.
+export const PRICE = process.env.TEXT_PRICE || '$14.99';
+export const SITE = process.env.TEXT_SITE || 'wrightaisolutions.org';
+
+export const TEMPLATES = [
+  { id: 'straight', name: '1. Straight pitch',
+    text: "Saw {business}'s ad while scrolling and noticed you're paying to run it on Meta. {problem} I made these for similar companies and they're {price}: {site}" },
+  { id: 'ask', name: '2. Ask first',
+    text: 'Hey, is this {business}?' },
+  { id: 'ask2', name: '2b. After they say yes',
+    text: 'Can I send you an ad like one I did for another company? Might get more traction than your current ad.' },
+  { id: 'ask3', name: '2c. After they say sure',
+    text: "It's {price}, but here's one I did for another company: {site}" },
+  { id: 'website', name: '3. Point to the website',
+    text: "Creating ads for your business sucks. You're a business owner, not a photographer. Get a proven ad from {site} for {price}." },
+  { id: 'chat', name: '4. Start the order in the chat',
+    text: 'Can I send an ad to you?' },
+  { id: 'chat2', name: '4b. After they say sure',
+    text: 'Great, just one question so it\'s something that works. Should the flyer explain the problem your service solves, or is the problem obvious and you just want to show what you do?' },
+];
+
+/** One short line on what is wrong with the lead's ad, taken from what the lead finder saved. */
+export function problemLine(lead) {
+  const first = String(lead.flyer_tags || lead.lazy_reasons || '').split(/[;\n]|, (?=[A-Z])/)[0].trim();
+  if (!first) return '';
+  const s = first.replace(/^[A-G]\d?[:.)]\s*/, '');
+  return /[.!?]$/.test(s) ? s : `${s}.`;
+}
+
+export function fill(text, lead) {
+  return text
+    .replaceAll('{business}', lead.business || 'your business')
+    .replaceAll('{problem}', problemLine(lead))
+    .replaceAll('{price}', PRICE)
+    .replaceAll('{site}', SITE)
+    .replace(/ {2,}/g, ' ').trim();
+}
+
+export const filled = (lead) => TEMPLATES.map((t) => ({ id: t.id, name: t.name, text: fill(t.text, lead) }));

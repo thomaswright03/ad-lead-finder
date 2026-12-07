@@ -12,6 +12,9 @@ export const OUTCOMES = {
   do_not_call:    { label: 'Do not contact',          status: 'do_not_call',    follow: null, kind: 'both', tone: 'bad' },
   message_sent:   { label: 'Message sent',            status: 'messaged',       follow: 3,    kind: 'message', tone: 'plain' },
   no_reply:       { label: 'Still no reply',          status: 'messaged',       follow: 4,    kind: 'message', tone: 'plain' },
+  // Logged by the app itself when a text goes out or comes in; never shown as a button.
+  text_sent:      { label: 'Text sent',               status: 'messaged',       follow: 3,    kind: 'auto', tone: 'plain' },
+  text_reply:     { label: 'They texted back',        status: null,             follow: null, kind: 'auto', tone: 'good' },
   note:           { label: 'Save note only',          status: null,             follow: null, kind: 'both', tone: 'quiet' },
 };
 
