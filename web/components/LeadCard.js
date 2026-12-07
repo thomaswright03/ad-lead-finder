@@ -79,9 +79,20 @@ export default async function LeadCard({ lead }) {
             <div>
               {lead.flyer_tags && <p><b>Problems found in their ad:</b> {lead.flyer_tags}</p>}
               <p className="muted">Check the price, offer and deadline with the owner before sending. They may be made up.</p>
+              {/^https:\/\//.test(lead.flyer_photo_url || '') && (
+                <p className="muted">Photo: <a href={lead.flyer_photo_url} target="_blank" rel="noopener noreferrer">{lead.flyer_photo_by || 'source'}</a></p>
+              )}
               {lead.flyer_notes && <details open><summary>Caption, hooks and notes</summary><p className="post">{lead.flyer_notes}</p></details>}
             </div>
           </div>
+        </section>
+      )}
+      {lead.flyer_status === 'needs_photo' && (
+        <section className="flyer">
+          <h3>Flyer needs a photo</h3>
+          <p className="muted">No free photo was good enough for this one, so no flyer was made. Ask the customer for a photo of a real job or the problem they fix.</p>
+          {lead.flyer_tags && <p><b>Problems found in their ad:</b> {lead.flyer_tags}</p>}
+          {lead.flyer_notes && <details><summary>Caption, hooks and notes</summary><p className="post">{lead.flyer_notes}</p></details>}
         </section>
       )}
       {lead.flyer_status === 'failed' && <p className="muted">The flyer remake failed for this lead. Run <code>python -m leadfinder.remake --retry-failed</code> to try again.</p>}
