@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import ClearConversation from '@/components/ClearConversation';
 import Nav from '@/components/Nav';
 import ScrollEnd from '@/components/ScrollEnd';
 import TextBox from '@/components/TextBox';
@@ -214,6 +215,7 @@ export default async function TextsPage({ searchParams }) {
                   </>
                 )}
                 {lead && <Link className="btn full" href={`/leads/${lead.id}`}>Open the full lead</Link>}
+                {msgs.length > 0 && <ClearConversation key={open} phone={open} name={name} />}
               </div>
             </>
           )}

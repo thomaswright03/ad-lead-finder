@@ -7,7 +7,9 @@ import { checkPassword, cleanName, requireAuth, signIn, signOut, who } from './a
 import { sql, today } from './db';
 import { parseList } from './importLeads';
 import { OUTCOMES } from './outcomes';
+import { checkPin } from './pin';
 import { textTables } from './texts';
+import { tenDigits } from './twilio';
 
 export async function login(_prev, form) {
   if (!checkPassword(String(form.get('password') || ''))) {
@@ -178,4 +180,33 @@ export async function toggleStar(form) {
   await botTables();
   await sql`update leads set starred = not starred where id = ${id}`;
   revalidatePath('/texts');
+}
+
+/** Deletes every text with one number, after the owner's PIN. Stop requests are kept. */
+export async function clearConversation(_prev, form) {
+  await requireAuth();
+  const phone = tenDigits(form.get('phone'));
+  if (!phone) return { error: 'No conversation picked.' };
+  const pin = await checkPin(form.get('pin'));
+  if (!pin.ok) return { error: pin.error };
+  await botTables();
+  const by = await who();
+  const count = await sql.begin(async (tx) => {
+    const leads = (await tx`select id from leads where regexp_replace(coalesce(phone, ''), '\\D', '', 'g') = ${phone}`).map((l) => l.id);
+    const gone = await tx`delete from texts where phone = ${phone} returning id`;
+    if (leads.length) {
+      await tx`delete from bot_drafts where lead_id in ${tx(leads)}`;
+      // The activity log repeats the start of each text, so those lines go too.
+      await tx`delete from activities where lead_id in ${tx(leads)} and outcome in ('text_sent', 'text_reply')`;
+      // With no texts left the bot would see a brand-new lead, so it must be told again that texting is OK.
+      await tx`update leads set text_ok = false, bot_hold = null, updated_at = now() where id in ${tx(leads)}`;
+      for (const id of leads) {
+        await tx`insert into activities (lead_id, outcome, notes) values (${id}, 'note', ${`Conversation cleared by ${by} (${gone.length} texts deleted)`})`;
+      }
+    }
+    return gone.length;
+  });
+  console.log(`Conversation cleared by ${by}: ${count} texts`);
+  revalidatePath('/', 'layout');
+  redirect('/texts');
 }

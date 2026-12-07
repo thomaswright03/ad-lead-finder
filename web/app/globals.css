@@ -284,3 +284,7 @@ main.inbox > section.pane { padding: 0; margin-top: 0; border-radius: 16px; }
 .me { display: flex; gap: 10px; align-items: baseline; white-space: nowrap; }
 .msg small .by { font-weight: 600; color: var(--ink); }
 .msg small .by.bot { color: var(--accent); }
+.clear { border-top: 1px solid var(--line); padding-top: 12px; margin: 0; }
+.clear form { display: grid; gap: 8px; margin-top: 8px; }
+.clear input { width: 100%; letter-spacing: .2em; }
+.btn.danger { border-color: var(--bad); color: var(--bad); }
