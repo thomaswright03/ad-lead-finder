@@ -25,7 +25,7 @@ Photos are shrunk in the browser before they are sent (1800 px on the long side)
 ## From order to flyer
 
 1. A customer orders. With Stripe on, the order becomes `paid` when Stripe confirms the payment (its webhook at `/api/stripe/webhook`, or the customer returning from checkout, whichever comes first). Without it, press **Mark paid** in the inbox.
-2. The flyer maker picks up paid orders: `python -m leadfinder.orders --db` (the daily GitHub run does this first; with `GITHUB_REPO` and `GITHUB_DISPATCH_TOKEN` set, the site starts a run the moment an order is paid). Locally: `python -m leadfinder.orders --dir site/data`.
+2. The flyer maker picks up paid orders (Basic: the plain template filled in from the form; Quality: written by Claude; Animated: a Quality flyer plus a 6-second looping video; a 3-pack still gets one version, the other two by hand): `python -m leadfinder.orders --db` (the daily GitHub run does this first; with `GITHUB_REPO` and `GITHUB_DISPATCH_TOKEN` set, the site starts a run the moment an order is paid). Locally: `python -m leadfinder.orders --dir site/data`.
 3. The flyer shows up in `/orders`. Check the price and deal, edit the message, and press **Send to customer**. Nothing is emailed until that button is pressed.
 
 ## Settings (environment variables, all optional)

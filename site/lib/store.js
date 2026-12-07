@@ -66,7 +66,7 @@ export async function saveOrder({ flyer, ...order }) {
 
 const fromRow = (r) => ({
   ...r.data, status: r.status,
-  flyer: r.flyer_status ? { status: r.flyer_status, caption: r.flyer_caption || '', notes: r.flyer_notes || '', madeAt: r.flyer_made_at } : null,
+  flyer: r.flyer_status ? { status: r.flyer_status, caption: r.flyer_caption || '', notes: r.flyer_notes || '', madeAt: r.flyer_made_at, hasVideo: Boolean(r.has_video) } : null,
   sentAt: r.sent_at,
 });
 
@@ -75,7 +75,8 @@ async function fileFlyer(id) {
     const dir = path.join(FLYERS, id);
     const s = JSON.parse(await readFile(path.join(dir, 'status.json'), 'utf8'));
     const read = (n) => readFile(path.join(dir, n), 'utf8').catch(() => '');
-    return { status: s.status, madeAt: s.madeAt, caption: await read('caption.txt'), notes: await read('notes.md') };
+    const hasVideo = await readFile(path.join(dir, 'flyer.mp4')).then(() => true, () => false);
+    return { status: s.status, madeAt: s.madeAt, caption: await read('caption.txt'), notes: await read('notes.md'), hasVideo };
   } catch {
     return null;
   }
@@ -85,7 +86,7 @@ export async function getOrder(id) {
   if (!okId(id)) return null;
   if (dbOn()) {
     await tables();
-    const [r] = await sql`select id, status, data, flyer_status, flyer_caption, flyer_notes, flyer_made_at, sent_at from orders where id = ${id}`;
+    const [r] = await sql`select id, status, data, flyer_status, flyer_caption, flyer_notes, flyer_made_at, sent_at, flyer_video is not null as has_video from orders where id = ${id}`;
     return r ? fromRow(r) : null;
   }
   try {
@@ -99,7 +100,7 @@ export async function getOrder(id) {
 export async function listOrders() {
   if (dbOn()) {
     await tables();
-    const rows = await sql`select id, status, data, flyer_status, flyer_caption, flyer_notes, flyer_made_at, sent_at
+    const rows = await sql`select id, status, data, flyer_status, flyer_caption, flyer_notes, flyer_made_at, sent_at, flyer_video is not null as has_video
                            from orders order by created_at desc limit 200`;
     return rows.map(fromRow);
   }
@@ -118,6 +119,17 @@ export async function getFlyerPng(id) {
     return r?.flyer_png || null;
   }
   return readFile(path.join(FLYERS, id, 'flyer.png')).catch(() => null);
+}
+
+/** The animated version (MP4), or null. */
+export async function getFlyerVideo(id) {
+  if (!okId(id)) return null;
+  if (dbOn()) {
+    await tables();
+    const [r] = await sql`select flyer_video from orders where id = ${id} and flyer_status = 'done'`;
+    return r?.flyer_video || null;
+  }
+  return readFile(path.join(FLYERS, id, 'flyer.mp4')).catch(() => null);
 }
 
 export async function markSent(id) {

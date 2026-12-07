@@ -681,3 +681,31 @@ def test_the_site_is_told_when_an_order_flyer_is_finished():
     def boom(url):
         raise OSError("down")
     assert tell_site("x", "https://example.test", boom) is False  # never fails the run
+
+
+def test_basic_flyer_shows_only_what_the_customer_typed():
+    from leadfinder import tiers
+
+    html = tiers.basic_html({"business": "A & B <Pools>", "service": "Pool cleaning", "area": "Mesa, AZ",
+                             "deal": "$75 OFF", "priceInfo": "from $99", "phone": "602-555-0142"})
+    assert "A &amp; B &lt;Pools&gt;" in html and "<Pools>" not in html      # typed text can't break the page
+    assert "$75 OFF" in html and "<small>from $99</small>" in html and "Pool cleaning in Mesa, AZ" in html
+    plain = tiers.basic_html({"business": "Joe's", "service": "Handyman", "phone": "480-555-0100"})
+    assert '<div class="o">Handyman</div>' in plain                          # no price or deal: nothing made up
+    assert "#poolcleaning" in tiers.basic_caption({"business": "A", "service": "Pool cleaning", "phone": "1"})
+
+
+def test_each_ordered_tier_gets_its_own_kind_of_flyer(monkeypatch):
+    from leadfinder import orders, tiers
+    from leadfinder.remake import Flyer
+
+    monkeypatch.setattr(tiers, "basic", lambda o: Flyer("<b>basic</b>", "", png=b"p"))
+    monkeypatch.setattr(orders, "remake", lambda d, customer_photo=None, **kw: Flyer("<i>q</i>", "n", png=b"p"))
+    monkeypatch.setattr(tiers, "animate", lambda html: b"mp4")
+    assert orders.build({"package": "basic"}, {}, None).html == "<b>basic</b>"
+    assert orders.build({"package": "quality-3"}, {}, None).video is None
+    assert orders.build({"package": "animated"}, {}, None).video == b"mp4"
+    monkeypatch.setattr(tiers, "animate", lambda html: None)                 # animation failed: still flyer kept
+    f = orders.build({"package": "animated"}, {}, None)
+    assert f.png and f.video is None and "animation could not be made" in f.notes
+    assert 'id="motion"' in tiers.add_motion("<body><div id='flyer'></div></body>")

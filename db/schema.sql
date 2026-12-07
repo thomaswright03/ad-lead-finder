@@ -73,6 +73,7 @@ create table if not exists orders (
   flyer_made_at timestamptz,
   sent_at       timestamptz                             -- when the flyer was emailed to the customer
 );
+alter table orders add column if not exists flyer_video bytea;   -- animated orders: the looping MP4
 create table if not exists order_files (
   order_id   text not null references orders(id) on delete cascade,
   kind       text not null,                             -- 'ad' or 'photo'

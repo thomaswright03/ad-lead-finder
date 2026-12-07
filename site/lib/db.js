@@ -17,6 +17,7 @@ export function tables() {
       id text primary key, created_at timestamptz not null default now(), status text not null default 'unpaid',
       data jsonb not null, flyer_status text, flyer_html text, flyer_png bytea, flyer_notes text,
       flyer_caption text, flyer_made_at timestamptz, sent_at timestamptz)`;
+    await sql`alter table orders add column if not exists flyer_video bytea`;
     await sql`create table if not exists order_files (
       order_id text not null references orders(id) on delete cascade, kind text not null, name text not null,
       media_type text not null, data bytea not null, primary key (order_id, kind, name))`;

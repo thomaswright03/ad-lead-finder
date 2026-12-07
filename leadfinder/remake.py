@@ -173,6 +173,7 @@ class Flyer:
     photo_by: str = ""
     caption: str = ""             # orders only: the caption alone, ready to send to the customer
     needs_photo: bool = False     # no candidate passed: a person has to pick the photo
+    video: bytes | None = None    # animated orders only: the flyer as a short looping MP4
 
 
 def available(command: str = "claude") -> bool:
