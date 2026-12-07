@@ -91,6 +91,12 @@ python -m leadfinder.remake --limit 5
 python -m leadfinder.remake --retry-failed
 ```
 
+**How a flyer is made.** Claude follows the flyer skill in `skills/flyer-remake/` (hooks by trade, a layout example, a checklist and the photo rules). Then the flyer is rendered to a picture, Claude looks at that picture and fixes what looks wrong (up to two passes).
+
+**The background photo.** A customer's own photo comes first: `remake(..., customer_photo=...)` uses it as the background and looks for nothing else. Without one, Claude proposes free-to-use photos (Pexels and Wikimedia Commons pages, plus search phrases run on Openverse; licences are checked, and share-alike or non-commercial ones are dropped). Each candidate is cropped to phone shape and graded on four tests in `skills/flyer-remake/photos.md`: a stranger can name the problem, the whole thing is in frame, the problem is big and obvious, and a normal homeowner could think "that looks like mine". The winner is baked into the flyer, and no photo is used for two businesses. In testing, free photos rarely pass all four, so expect most leads to be marked **needs photo** instead: the notes and problem tags are still saved, and the calling app shows that mark.
+
+To try changes on a side branch without touching the database, run the "Daily leads" workflow by hand on that branch with `example` set to a number (it remakes that many existing leads and saves old and new pictures to `example-out/` on the branch).
+
 Claude runs in an empty temporary folder with only read, write and web-search tools. The price, offer and deadline on a flyer may be made up; the notes list what to confirm with the owner. Edit `prompts/flyer-remake.md` to change how flyers are made.
 
 ## Running it

@@ -85,13 +85,26 @@ class PgStore:
             )
             return cur.fetchall()
 
+    def used_photos(self) -> set[str]:
+        """Stock photo pages that flyers already use, so no two businesses get the same photo."""
+        return {r[0] for r in self.db.execute("select flyer_photo_url from leads where flyer_photo_url is not null")}
+
     def save_flyer(self, page_id: str, flyer) -> None:
+        if flyer is not None and getattr(flyer, "needs_photo", False):
+            # No stock photo passed the tests: keep the notes and wait for a hand-picked photo.
+            self.db.execute(
+                """update leads set flyer_notes = %s, flyer_tags = %s, flyer_status = 'needs_photo',
+                     updated_at = now() where page_id = %s""",
+                (f"{flyer.notes}\n\nPHOTO: {flyer.review}", flyer.tags or None, page_id))
+            return
         if flyer is None:
             self.db.execute("update leads set flyer_status = 'failed', updated_at = now() where page_id = %s",
                             (page_id,))
             return
         self.db.execute(
             """update leads set flyer_html = %s, flyer_notes = %s, flyer_tags = %s, flyer_status = 'done',
+                 flyer_photo_url = %s, flyer_photo_by = %s,
                  flyer_made_at = now(), updated_at = now() where page_id = %s""",
-            (flyer.html, flyer.notes, flyer.tags or None, page_id),
+            (flyer.html, flyer.notes, flyer.tags or None, getattr(flyer, "photo_page", "") or None,
+             getattr(flyer, "photo_by", "") or None, page_id),
         )

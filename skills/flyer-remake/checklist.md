@@ -1,0 +1,19 @@
+# Finished-flyer checklist
+
+Look at the rendered image, not the code.
+
+1. Photo: the photo fills the whole canvas and the problem it shows is visible in the top half,
+   not hidden behind the text or the dark gradient.
+2. Hook: the biggest thing on the flyer, 2 or 3 lines, no line running off the right edge, no
+   single orphan word on its own line, readable against the photo.
+3. Order of size: hook, then the price or deal number, then everything else.
+4. Deal: one number, one label, one dated deadline. Nothing cut off.
+5. Safe zones: no text in the top 250px or bottom 340px.
+6. Nothing overlaps anything else. Margins are an even 64px left and right.
+7. Footer: business name and area on the left, the call to action on the right, matching the
+   ad's real button. Phone only when the button is "Call now", and small.
+8. Contrast: every line can be read at arm's length on a phone. Small gray text on a photo
+   fails.
+9. Color and type: two colors plus white and black, one family, heavy weight actually
+   rendered (thin headline letters mean the font did not load: fix the font stack).
+10. None of: owner names, years in business, badges, starbursts, emoji, social icons, AI art.

@@ -54,5 +54,7 @@ alter table leads add column if not exists button text;
 alter table leads add column if not exists flyer_html text;
 alter table leads add column if not exists flyer_notes text;
 alter table leads add column if not exists flyer_tags text;
-alter table leads add column if not exists flyer_status text;          -- null, 'done' or 'failed'
+alter table leads add column if not exists flyer_status text;          -- null, 'done', 'failed' or 'needs_photo'
 alter table leads add column if not exists flyer_made_at timestamptz;
+alter table leads add column if not exists flyer_photo_url text;       -- the stock photo's page (free-licence proof, and never reused)
+alter table leads add column if not exists flyer_photo_by text;

@@ -13,6 +13,9 @@ on:
       limit:
         description: "Check at most this many companies (blank = full run)"
         required: false
+      example:
+        description: "Test only: remake this many existing leads and save old vs new images to this branch (no database changes)"
+        required: false
 
 permissions:
   contents: read
@@ -23,6 +26,7 @@ concurrency:
 
 jobs:
   leads:
+    if: ${{ !inputs.example }}
     runs-on: ubuntu-latest
     timeout-minutes: 90
     env:
@@ -49,6 +53,10 @@ jobs:
           pip install -q -r requirements.txt pytesseract pillow
           python -m playwright install --with-deps chromium
           npm install -g --silent @anthropic-ai/claude-code
+          # Anthropic's public design skill, used alongside this repo's flyer skill when it is there.
+          git clone -q --depth 1 https://github.com/anthropics/skills "$RUNNER_TEMP/anthropic-skills" || true
+          design=$(find "$RUNNER_TEMP/anthropic-skills" -type d -name frontend-design 2>/dev/null | head -1)
+          if [ -n "$design" ]; then echo "FLYER_EXTRA_SKILLS=$design" >> "$GITHUB_ENV"; fi
       - name: Find leads and make flyers
         run: |
           cp config.example.yaml config.yaml
@@ -68,3 +76,47 @@ jobs:
           name: run-log
           path: run.log
           retention-days: 14
+
+  # One-off comparison for reviewing flyer changes before they go live. Reads leads, writes
+  # nothing to the database, and saves the images to example-out/ on the branch it ran from.
+  example:
+    if: ${{ inputs.example }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    permissions:
+      contents: write
+    env:
+      DATABASE_URL: ${{ secrets.DATABASE_URL }}
+      CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+      COUNT: ${{ inputs.example }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install
+        run: |
+          pip install -q -r requirements.txt pillow
+          python -m playwright install --with-deps chromium
+          npm install -g --silent @anthropic-ai/claude-code
+          git clone -q --depth 1 https://github.com/anthropics/skills "$RUNNER_TEMP/anthropic-skills" || true
+          design=$(find "$RUNNER_TEMP/anthropic-skills" -type d -name frontend-design 2>/dev/null | head -1)
+          if [ -n "$design" ]; then echo "FLYER_EXTRA_SKILLS=$design" >> "$GITHUB_ENV"; else echo "::warning::frontend-design skill not found"; fi
+      - name: Remake and compare
+        run: |
+          if [ "$COUNT" = "order" ]; then
+            python -m leadfinder.example --orders example-in --out example-out 2>&1 | tee example-out.log
+            exit 0
+          fi
+          case "$COUNT" in ''|*[!0-9]*) COUNT=2;; esac
+          python -m leadfinder.example --limit "$COUNT" --out example-out 2>&1 | tee example-out.log
+      - name: Save the images to this branch
+        run: |
+          mkdir -p example-out && mv example-out.log example-out/run.log
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -f example-out
+          git commit -q -m "Example flyers: old vs new" && git push -q origin "HEAD:${GITHUB_REF_NAME}"

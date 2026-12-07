@@ -136,13 +136,17 @@ class Run:
             return
         log.info("Remaking %d ad(s) into flyers with Claude Code...", len(leads))
         made = 0
+        used = self.store.used_photos() if hasattr(self.store, "used_photos") else set()
         for lead in leads:
             log.info("  remaking %s", lead.ad.page_name)
             flyer = remaker.remake(remaker.lead_details(lead), command=command, model=rc.get("model"),
-                                   timeout=rc.get("timeout_seconds", 600))
+                                   timeout=rc.get("timeout_seconds", 600), used_photos=used)
             if hasattr(self.store, "save_flyer"):
                 self.store.save_flyer(lead.ad.page_id, flyer)
-            if flyer:
+            if flyer and flyer.needs_photo:
+                log.info("    no photo passed the tests: marked for a hand-picked photo")
+            elif flyer:
+                used.add(flyer.photo_page)
                 made += 1
                 log.info("    flyer: %s (problems: %s)",
                          remaker.save_files(lead.ad.page_id, lead.ad.page_name, flyer), flyer.tags or "n/a")
