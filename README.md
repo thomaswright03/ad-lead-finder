@@ -64,6 +64,9 @@ cp config.example.yaml config.yaml
 
 `web/` is a small calling app (Next.js) that reads the leads from a free Neon Postgres database: a call queue (follow-ups due first, then new leads, Arizona numbers and laziest ads first), tap-to-call, one-tap outcomes with notes and a follow-up date, a message queue for companies with no phone, an all-leads list and a report.
 
+**Texting from the calling app (optional).** Each lead with a phone number gets a Texts box: pick one of the scripts in `web/lib/templates.js` or write your own, and send one text at a time through your own Twilio number. There is no way to text many leads at once. Replies show as a conversation, put the lead back in today's queue, and are emailed to `ORDER_ALERT_TO` when `RESEND_API_KEY` and `EMAIL_FROM` are set. A reply of STOP marks the lead Do not contact and removes the box. Set `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN` and `TWILIO_FROM` (the number, or its Messaging Service id starting `MG`) in the app's Vercel project, then in Twilio set the incoming-message webhook to `https://<the app>/api/twilio/sms` (HTTP POST). Without those settings the box does not appear. Only text people who agreed to be texted: the number's carrier registration covers that and nothing else.
+
+
 1. In Vercel, import this repo as a project and set its **Root Directory** to `web`.
 2. In the project's **Storage** tab, create a **Neon** database (free plan). Vercel adds `DATABASE_URL` to the project for you.
 3. Under Settings > Environment Variables, add `APP_PASSWORD` (the password for the site), then redeploy.
