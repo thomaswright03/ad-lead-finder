@@ -2,18 +2,21 @@
 
 import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
-import { checkPassword, requireAuth, signIn, signOut } from './auth';
+import { botMode, botTables, deliver, sendDraft, setMode, startBotRun } from './bot';
+import { checkPassword, cleanName, requireAuth, signIn, signOut, who } from './auth';
 import { sql, today } from './db';
+import { parseList } from './importLeads';
 import { OUTCOMES } from './outcomes';
-import { optedOut, textTables } from './texts';
-import { sendSms, tenDigits, twilioOn } from './twilio';
+import { textTables } from './texts';
 
 export async function login(_prev, form) {
   if (!checkPassword(String(form.get('password') || ''))) {
     await new Promise((r) => setTimeout(r, 800)); // slow down guessing
     return { error: 'Wrong password.' };
   }
-  await signIn();
+  const name = cleanName(form.get('name'));
+  if (!name) return { error: 'Type your name so your texts show who sent them.' };
+  await signIn(name);
   redirect('/');
 }
 
@@ -62,36 +65,13 @@ export async function sendText(_prev, form) {
   await requireAuth();
   const id = Number(form.get('lead_id'));
   const body = String(form.get('body') || '').trim().slice(0, 1200);
-  if (!twilioOn()) return { error: 'Texting is not set up yet (the Twilio settings are missing).' };
   if (!id || !body) return { error: 'Write a message first.' };
-  const [lead] = await sql`select id, phone, status from leads where id = ${id}`;
-  const phone = tenDigits(lead?.phone);
-  if (!phone) return { error: 'This lead has no usable phone number.' };
-  if (lead.status === 'do_not_call' || await optedOut(phone)) {
-    return { error: 'This number asked not to be contacted, so nothing was sent.' };
-  }
-  await textTables();
-  let sent;
-  try {
-    sent = await sendSms(phone, body);
-  } catch (e) {
-    if (e.code === 21610) {   // they replied STOP to this number at some point
-      await sql`insert into text_optouts (phone) values (${phone}) on conflict do nothing`;
-      await sql`update leads set status = 'do_not_call', next_follow_up = null, updated_at = now() where id = ${id}`;
-      revalidatePath('/', 'layout');
-      return { error: 'This number has opted out of texts. It is now marked Do not contact.' };
-    }
-    return { error: `The text was not sent: ${e.message}` };
-  }
-  await sql.begin(async (tx) => {
-    await tx`insert into texts (lead_id, phone, direction, body, sid, status, seen)
-             values (${id}, ${phone}, 'out', ${body}, ${sent.sid || null}, ${sent.status || 'sent'}, true)`;
-    await tx`insert into activities (lead_id, outcome, notes) values (${id}, 'text_sent', ${body.slice(0, 200)})`;
-    await tx`update leads set status = case when status in ('new', 'attempted') then 'messaged' else status end,
-               attempts = attempts + 1, next_follow_up = ${today(OUTCOMES.text_sent.follow)},
-               last_contacted_at = now(), updated_at = now() where id = ${id}`;
-  });
+  await botTables();
+  const res = await deliver(id, body, { by: await who() });
   revalidatePath('/', 'layout');
+  if (!res.ok) return { error: res.error };
+  // Your own text replaces anything the bot had ready for this lead.
+  await sql`update bot_drafts set status = 'dismissed' where lead_id = ${id} and status in ('draft', 'queued')`;
   return { sent: Date.now() };
 }
 
@@ -102,4 +82,100 @@ export async function markTextsSeen(form) {
   await textTables();
   await sql`update texts set seen = true where lead_id = ${id} and not seen`;
   revalidatePath('/', 'layout');
+}
+
+/** Adds a pasted list or CSV file as leads. A number already in the app is not added twice. */
+export async function importLeads(_prev, form) {
+  await requireAuth();
+  const file = form.get('file');
+  let text = String(form.get('list') || '');
+  if (file && typeof file === 'object' && file.size) {
+    if (file.size > 2_000_000) return { error: 'That file is over 2 MB. Split it into smaller lists.' };
+    text = `${await file.text()}\n${text}`;
+  }
+  const { rows, skipped } = parseList(text);
+  if (!rows.length) return { error: skipped.length ? 'No line had both a business name and a 10-digit phone number.' : 'Paste a list or choose a file first.', skipped };
+  if (rows.length > 2000) return { error: 'That is over 2,000 leads. Import it in smaller lists.' };
+  const ok = form.get('text_ok') === 'yes';
+  await textTables();
+  let added = 0;
+  let already = 0;
+  for (const r of rows) {
+    const [old] = await sql`select id from leads
+      where regexp_replace(coalesce(phone, ''), '\\D', '', 'g') = ${r.digits} limit 1`;
+    if (old) {
+      already += 1;
+      // "Said yes" can be added to a lead that is already here; it is never taken away by an import.
+      if (ok) await sql`update leads set text_ok = true, updated_at = now() where id = ${old.id}`;
+      continue;
+    }
+    await sql`insert into leads (page_id, business, kind, phone, phone_source, city, trade, source, text_ok)
+              values (${`import:${r.digits}`}, ${r.business}, 'call', ${r.phone}, 'imported', ${r.city}, ${r.trade}, 'import', ${ok})
+              on conflict (page_id) do nothing`;
+    added += 1;
+  }
+  if (ok && await botMode() !== 'off') await startBotRun();
+  revalidatePath('/', 'layout');
+  return { added, already, ok, skipped };
+}
+
+// ---- the texting bot ----
+
+export async function setBotMode(form) {
+  await requireAuth();
+  const mode = String(form.get('mode') || '');
+  await setMode(mode);
+  if (mode !== 'off') await startBotRun();
+  revalidatePath('/', 'layout');
+}
+
+/** Sends a draft the bot wrote, with any edits you made to it. */
+export async function approveDraft(form) {
+  await requireAuth();
+  const id = Number(form.get('draft_id'));
+  if (!id) return;
+  if (form.get('do') === 'dismiss') {
+    await botTables();
+    await sql`update bot_drafts set status = 'dismissed' where id = ${id} and status in ('draft', 'queued')`;
+  } else {
+    await sendDraft(id, String(form.get('body') || ''), { by: await who() });
+  }
+  revalidatePath('/', 'layout');
+}
+
+/** Gives a lead back to the bot after you dealt with whatever it stopped for. */
+export async function releaseHold(form) {
+  await requireAuth();
+  const id = Number(form.get('lead_id'));
+  if (!id) return;
+  await botTables();
+  await sql`update leads set bot_hold = null, updated_at = now() where id = ${id}`;
+  if (await botMode() !== 'off') await startBotRun();
+  revalidatePath('/', 'layout');
+}
+
+export async function setTextOk(form) {
+  await requireAuth();
+  const id = Number(form.get('lead_id'));
+  if (!id) return;
+  await botTables();
+  const ok = form.get('ok') === 'yes';
+  await sql`update leads set text_ok = ${ok}, updated_at = now() where id = ${id}`;
+  if (ok && await botMode() !== 'off') await startBotRun();
+  revalidatePath('/', 'layout');
+}
+
+export async function runBotNow() {
+  await requireAuth();
+  await startBotRun();
+  revalidatePath('/bot');
+}
+
+export async function toggleStar(form) {
+  await requireAuth();
+  const id = Number(form.get('lead_id'));
+  if (!id) return;
+  await botTables();
+  await sql`update leads set starred = not starred where id = ${id}`;
+  revalidatePath('/texts');
 }

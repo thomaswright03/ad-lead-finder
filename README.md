@@ -145,3 +145,21 @@ python -m pytest
 ```
 
 The tests run offline against a synthetic fixture shaped like the Ad Library's responses.
+
+## Texting bot (calling app)
+
+The calling app has an **Import** page (paste a list or a CSV; tick the box only when everyone on
+it said yes to texts) and a **Bot** page with a three-way switch: Off, Drafts only, On.
+
+- The bot texts first only leads marked OK to text, with one fixed opening text. It answers any
+  lead's reply. It never texts anyone else first.
+- Replies are written by Claude Code on your Claude plan in the `Text bot` GitHub Actions run
+  (`leadfinder/textbot.py`, secrets `DATABASE_URL` and `CLAUDE_CODE_OAUTH_TOKEN`; no API key).
+  The run only saves drafts. The calling app sends them: when you press Send (Drafts only), or by
+  itself between 8 AM and 8 PM (On).
+- Rules enforced in code, outside the AI: stop requests in any wording end texting; a request for
+  a call, a refund, an order question or angry words hand the lead to you ("Needs you"); a draft
+  with any link but the site, any price not on the price list, a promise, or over 320 characters
+  is never sent; after 8 bot texts a person takes over.
+- For answers within a couple of minutes instead of the hourly run, add `GITHUB_REPO` and
+  `GITHUB_DISPATCH_TOKEN` to the calling app's Vercel settings (same values as the flyer site).

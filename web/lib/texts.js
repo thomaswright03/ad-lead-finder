@@ -19,6 +19,10 @@ export function textTables() {
     await sql`create table if not exists text_optouts (
       phone      text primary key,
       created_at timestamptz not null default now())`;
+    await sql`alter table texts add column if not exists sent_by text`;   // who sent it: a person's name, or Bot
+    // Imported leads: who agreed to be texted, and where the lead came from.
+    await sql`alter table if exists leads add column if not exists text_ok boolean not null default false`;
+    await sql`alter table if exists leads add column if not exists source text`;
   })().catch((e) => { ready = null; throw e; }));
 }
 
@@ -30,7 +34,7 @@ export async function optedOut(phone) {
 
 export async function thread(leadId) {
   await textTables();
-  return sql`select direction, body, status, seen, created_at from texts where lead_id = ${leadId} order by created_at, id`;
+  return sql`select direction, body, status, seen, sent_by, created_at from texts where lead_id = ${leadId} order by created_at, id`;
 }
 
 /** Leads whose phone (stored as 602-555-0123) matches these ten digits. */

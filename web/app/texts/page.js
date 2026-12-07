@@ -1,49 +1,223 @@
 import Link from 'next/link';
 import Nav from '@/components/Nav';
+import ScrollEnd from '@/components/ScrollEnd';
+import TextBox from '@/components/TextBox';
+import { approveDraft, releaseHold, setTextOk, toggleStar } from '@/lib/actions';
 import { requireAuth } from '@/lib/auth';
-import { fmtTime, sql } from '@/lib/db';
-import { textTables } from '@/lib/texts';
+import { botMode, botTables } from '@/lib/bot';
+import { fmtDate, sql, TZ, today } from '@/lib/db';
+import { OUTCOMES, STATUSES } from '@/lib/outcomes';
+import { filled } from '@/lib/templates';
+import { tenDigits, twilioOn } from '@/lib/twilio';
 
 export const dynamic = 'force-dynamic';
 
-// Every conversation, newest first. Replies you have not opened yet are marked.
-export default async function TextsPage() {
+const TABS = { unread: 'Unread', all: 'All', starred: 'Starred', needs: 'Needs you' };
+
+const initials = (name) => String(name || '?').replace(/[^A-Za-z0-9 ]/g, ' ').split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0].toUpperCase()).join('') || '#';
+const hue = (s) => [...String(s)].reduce((n, c) => (n * 31 + c.charCodeAt(0)) % 360, 7);
+const Avatar = ({ name, id }) => <span className="avatar" style={{ '--h': hue(id) }}>{initials(name)}</span>;
+const pretty = (d) => `(${d.slice(0, 3)}) ${d.slice(3, 6)}-${d.slice(6)}`;
+const day = (d) => new Intl.DateTimeFormat('en-CA', { timeZone: TZ }).format(new Date(d));
+const clock = (d) => new Date(d).toLocaleTimeString('en-US', { timeZone: TZ, hour: 'numeric', minute: '2-digit' });
+const dayLabel = (d) => (d === today() ? 'Today' : d === today(-1) ? 'Yesterday'
+  : new Date(`${d}T12:00:00Z`).toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' }));
+const when = (d) => (day(d) === today() ? clock(d) : dayLabel(day(d)));
+
+// The texting inbox: every conversation on the left, the open one in the middle, the business on the right.
+export default async function TextsPage({ searchParams }) {
   await requireAuth();
-  const rows = await textTables().then(() => sql`
-    select distinct on (t.phone) t.phone, t.lead_id, t.direction, t.body, t.created_at, l.business,
+  await botTables();
+  const sp = await searchParams;
+  const tab = TABS[sp.tab] ? sp.tab : 'all';
+  const q = String(sp.q || '').trim().slice(0, 60);
+  const open = tenDigits(sp.c);
+  // Opening a conversation marks its replies as read.
+  if (open) await sql`update texts set seen = true where phone = ${open} and direction = 'in' and not seen`;
+
+  const all = await sql`
+    select distinct on (t.phone) t.phone, t.direction, t.body, t.created_at,
+           l.id as lead_id, l.business, l.bot_hold, l.starred,
            (select count(*)::int from texts u where u.phone = t.phone and u.direction = 'in' and not u.seen) as unread
-    from texts t left join leads l on l.id = t.lead_id
-    order by t.phone, t.created_at desc, t.id desc`).catch(() => []);
-  rows.sort((a, b) => new Date(b.created_at) - new Date(a.created_at));
+    from texts t
+    left join lateral (select * from leads x where regexp_replace(coalesce(x.phone, ''), '\\D', '', 'g') = t.phone
+                       order by x.id desc limit 1) l on true
+    order by t.phone, t.created_at desc, t.id desc`;
+  all.sort((a, b) => new Date(b.created_at) - new Date(a.created_at));
+  const counts = { unread: all.filter((r) => r.unread).length, needs: all.filter((r) => r.bot_hold).length };
+  const needle = q.toLowerCase();
+  const rows = all
+    .filter((r) => (tab === 'unread' ? r.unread || r.phone === open : tab === 'starred' ? r.starred : tab === 'needs' ? r.bot_hold : true))
+    .filter((r) => !needle || `${r.business || ''} ${r.phone} ${r.body}`.toLowerCase().includes(needle));
+  const href = (over) => {
+    const p = new URLSearchParams({ ...(tab !== 'all' && { tab }), ...(q && { q }), ...(open && { c: open }), ...over });
+    for (const [k, v] of [...p]) if (!v) p.delete(k);
+    return `/texts${p.size ? `?${p}` : ''}`;
+  };
+
+  const current = open ? all.find((r) => r.phone === open) : null;
+  const [lead] = current?.lead_id ? await sql`select * from leads where id = ${current.lead_id}` : [];
+  const msgs = open ? await sql`select id, direction, body, status, sent_by, created_at from texts where phone = ${open} order by created_at, id` : [];
+  const [optout] = open ? await sql`select 1 from text_optouts where phone = ${open}` : [];
+  const blocked = Boolean(optout) || lead?.status === 'do_not_call';
+  const mode = await botMode();
+  const [draft] = lead && mode !== 'off' ? await sql`select id, body, kind from bot_drafts
+    where lead_id = ${lead.id} and status = 'draft' order by id desc limit 1` : [];
+  const history = lead ? await sql`select outcome, notes, created_at from activities where lead_id = ${lead.id} order by created_at desc limit 6` : [];
+  const name = lead?.business || (open ? pretty(open) : '');
+  let lastDay = '';
+
   return (
     <>
-      <Nav current="texts" />
-      <main>
-        <h1>Texts</h1>
-        <p className="muted">Every text conversation, newest first. Tap one to open that business and reply.</p>
-        {!rows.length && <p className="empty">No texts yet. Texts you send from a business's page show up here, along with their replies.</p>}
-        {rows.length > 0 && (
-          <ul className="list">
+      <Nav current="texts" wide />
+      <main className={`inbox${open ? ' has-open' : ''}`}>
+        <aside className="pane inbox-list">
+          <div className="pane-head"><h1>Inbox</h1></div>
+          <div className="inbox-tabs">
+            {Object.entries(TABS).map(([key, label]) => (
+              <Link key={key} href={href({ tab: key === 'all' ? '' : key })} className={tab === key ? 'on' : ''}>
+                {label}{counts[key] ? <span className="count hot">{counts[key]}</span> : null}
+              </Link>
+            ))}
+          </div>
+          <form className="inbox-search">
+            {tab !== 'all' && <input type="hidden" name="tab" value={tab} />}
+            <input name="q" defaultValue={q} placeholder="Search name, number or message" />
+          </form>
+          <ul className="convos">
+            {!rows.length && <li className="none">{all.length ? 'Nothing here.' : 'No texts yet. Conversations show up here once you or the bot send one.'}</li>}
             {rows.map((r) => (
               <li key={r.phone}>
-                {r.lead_id ? (
-                  <Link href={`/leads/${r.lead_id}`}>
-                    <span className="list-main"><b>{r.business}</b><small>{r.direction === 'in' ? 'Them: ' : 'You: '}{r.body.slice(0, 110)}</small></span>
-                    <span className="list-side">
-                      <small>{fmtTime(r.created_at)}</small>
-                      {r.unread > 0 && <span className="pill new">{r.unread} new</span>}
+                <Link href={href({ c: r.phone })} className={`convo${r.phone === open ? ' on' : ''}${r.unread ? ' unread' : ''}`}>
+                  <Avatar name={r.business} id={r.phone} />
+                  <span className="convo-main">
+                    <span className="convo-top"><b>{r.business || pretty(r.phone)}</b><small>{when(r.created_at)}</small></span>
+                    <span className="convo-sub">
+                      <small>{r.direction === 'out' ? 'You: ' : ''}{r.body.slice(0, 90)}</small>
+                      {r.unread > 0 && <span className="badge">{r.unread}</span>}
+                      {r.bot_hold && <span className="tag warn">Needs you</span>}
+                      {r.starred && <span className="star on" aria-label="Starred">★</span>}
                     </span>
-                  </Link>
-                ) : (
-                  <div className="list-row">
-                    <span className="list-main"><b>Unknown number {r.phone}</b><small>Them: {r.body.slice(0, 110)}</small></span>
-                    <span className="list-side"><small>{fmtTime(r.created_at)}</small></span>
-                  </div>
-                )}
+                  </span>
+                </Link>
               </li>
             ))}
           </ul>
-        )}
+        </aside>
+
+        <section className="pane inbox-thread">
+          {!open && <div className="none big">Pick a conversation on the left.</div>}
+          {open && (
+            <>
+              <div className="pane-head">
+                <Link href={href({ c: '' })} className="back" aria-label="Back to the list">‹</Link>
+                <Avatar name={lead?.business} id={open} />
+                <h2>{name}</h2>
+                {lead && (
+                  <form action={toggleStar}>
+                    <input type="hidden" name="lead_id" value={lead.id} />
+                    <button className={`iconbtn star${lead.starred ? ' on' : ''}`} title={lead.starred ? 'Remove star' : 'Star this conversation'}>{lead.starred ? '★' : '☆'}</button>
+                  </form>
+                )}
+                {!blocked && <a className="btn" href={`tel:+1${open}`}>Call</a>}
+                {lead && <Link className="btn details-link" href={`/leads/${lead.id}`}>Details</Link>}
+              </div>
+              <div className="thread">
+                {msgs.map((m) => {
+                  const d = day(m.created_at);
+                  const sep = d !== lastDay;
+                  lastDay = d;
+                  return (
+                    <div key={m.id} className="msg-wrap">
+                      {sep && <div className="daysep"><span>{dayLabel(d)}</span></div>}
+                      <div className={`msg ${m.direction}`}>
+                        {m.direction === 'in' && <Avatar name={lead?.business} id={open} />}
+                        <div>
+                          <p className="bubble-text">{m.body}</p>
+                          <small>{m.direction === 'out' && <b className={/^Bot/.test(m.sent_by || '') ? 'by bot' : 'by'}>{m.sent_by || 'You'}</b>}{m.direction === 'out' ? ' · ' : ''}{clock(m.created_at)}</small>
+                        </div>
+                      </div>
+                    </div>
+                  );
+                })}
+                <ScrollEnd count={msgs.length} />
+              </div>
+              <div className="composer">
+                {blocked && <p className="notice">This number asked not to be contacted, so texting is off for it.</p>}
+                {!blocked && !lead && <p className="muted">This number is not one of your leads, so you can read it but not reply from here.</p>}
+                {!blocked && lead?.bot_hold && (
+                  <form action={releaseHold} className="notice row">
+                    <input type="hidden" name="lead_id" value={lead.id} />
+                    <span className="grow"><b>The bot left this one for you:</b> {lead.bot_hold}.</span>
+                    <button className="btn">Give back to bot</button>
+                  </form>
+                )}
+                {!blocked && draft && !lead.bot_hold && (
+                  <form action={approveDraft} className="botdraft">
+                    <input type="hidden" name="draft_id" value={draft.id} />
+                    <span className="group-title">The bot wrote this {draft.kind === 'opener' ? 'first text' : 'reply'}. Edit it if you like.</span>
+                    <textarea name="body" rows={2} defaultValue={draft.body} />
+                    <div className="row">
+                      <button className="btn primary" name="do" value="send">Send the bot's text</button>
+                      <button className="btn" name="do" value="dismiss">Dismiss</button>
+                    </div>
+                  </form>
+                )}
+                {!blocked && lead && (twilioOn()
+                  ? <TextBox key={lead.id} leadId={lead.id} templates={filled(lead)} rows={2} />
+                  : <p className="muted">Texting is not switched on yet.</p>)}
+              </div>
+            </>
+          )}
+        </section>
+
+        <aside className="pane inbox-info">
+          {open && (
+            <>
+              <div className="pane-head"><h3>Details</h3></div>
+              <div className="info">
+                <div className="info-top">
+                  <Avatar name={lead?.business} id={open} />
+                  <div><b>{name}</b>{lead && <small>{[lead.trade, lead.city].filter(Boolean).join(' · ') || 'Local business'}</small>}</div>
+                </div>
+                <div className="tags">
+                  {lead && <span className={`pill s-${lead.status}`}>{STATUSES[lead.status] || lead.status}</span>}
+                  {lead?.text_ok && <span className="tag good">OK to text</span>}
+                  {lead?.bot_hold && <span className="tag warn">Needs you</span>}
+                  {lead?.source === 'import' && <span className="tag">Imported</span>}
+                  {blocked && <span className="tag bad">Do not contact</span>}
+                  {!lead && <span className="tag">Not a lead</span>}
+                </div>
+                <dl>
+                  <dt>Phone</dt><dd><a href={`tel:+1${open}`}>{pretty(open)}</a></dd>
+                  {lead?.email && <><dt>Email</dt><dd>{lead.email}</dd></>}
+                  {lead?.next_follow_up && <><dt>Follow up</dt><dd>{fmtDate(lead.next_follow_up)}</dd></>}
+                  {lead && <><dt>Bot</dt><dd>{mode === 'off' ? 'Off' : lead.bot_hold ? 'Stopped for this business' : mode === 'on' ? 'Answering by itself' : 'Writing drafts for you'}</dd></>}
+                </dl>
+                {lead && !blocked && (
+                  <form action={setTextOk} className="info-row">
+                    <input type="hidden" name="lead_id" value={lead.id} />
+                    <input type="hidden" name="ok" value={lead.text_ok ? 'no' : 'yes'} />
+                    <span className="muted">{lead.text_ok ? 'They said yes to texts.' : 'Not marked OK to text, so the bot will not text first.'}</span>
+                    <button className="link">{lead.text_ok ? 'Undo' : 'Mark OK to text'}</button>
+                  </form>
+                )}
+                {history.length > 0 && (
+                  <>
+                    <h4>Recent activity</h4>
+                    <ul className="history">
+                      {history.map((h, i) => (
+                        <li key={i}><b>{OUTCOMES[h.outcome]?.label || h.outcome}</b> <span className="muted">{when(h.created_at)}</span>
+                          {h.notes && <div className="muted clip">{h.notes}</div>}</li>
+                      ))}
+                    </ul>
+                  </>
+                )}
+                {lead && <Link className="btn full" href={`/leads/${lead.id}`}>Open the full lead</Link>}
+              </div>
+            </>
+          )}
+        </aside>
       </main>
     </>
   );
