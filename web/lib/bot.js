@@ -1,5 +1,5 @@
 import { sql, today, TZ } from './db';
-import { mailOwner } from './mail';
+import { mailOwner, orderAgreedMail } from './mail';
 import { optOutAlreadyRecorded, recordOptOut } from './optout';
 import { consentFor, examplePictures } from './consent';
 import { textingHours } from './hours.js';
@@ -94,17 +94,15 @@ export async function startBotRun({ phone = '', post = fetch } = {}) {
 
 export { textingHours };
 
-/** The bot texted something a person should read: tag, note, star and (when email is set up) an alert. */
+/**
+ * The bot texted something a person should read: tag and note. The lead then shows under "Needs
+ * you" on the Bot page and in the daily report. No email: you are only emailed for orders.
+ */
 async function flagSentText(lead, text, flags) {
   try {
     await addTag(lead.id, 'ai-liability-flag');
     await addNote(lead.id, `AI liability flag: a text the bot sent should be read by a person. Why: ${describeFlags(flags)}. `
       + `Text sent: "${text.slice(0, 800)}". The bot was not stopped. If the text was wrong, correct it with the lead, then remove the ai-liability-flag tag.`);
-    await mailOwner({
-      subject: `Bot text flagged (${lead.business}): ${flags[0].why}`,
-      text: `The bot just sent ${lead.business} a text that a person should read.\n\nWhy it was flagged:\n${flags.map((f) => `- ${f.why} ("${f.quote}")`).join('\n')}\n\n`
-        + `The text:\n"${text}"\n\nThe bot was not stopped. The lead has the ai-liability-flag tag and a note. If the text was wrong, text or call them to correct it.`,
-    });
   } catch (e) {
     console.error('Could not flag a sent text:', e.message);
   }
@@ -240,7 +238,7 @@ export async function sendDraft(id, body, { by = null, send = sendSms } = {}) {
   const [draft] = await sql`update bot_drafts set status = 'sending'
     where id = ${id} and status in ('draft', 'queued') returning *`;
   if (!draft) return { error: 'That draft was already sent or dismissed.' };
-  const [lead] = await sql`select bot_hold from leads where id = ${draft.lead_id}`;
+  const [lead] = await sql`select bot_hold, business, phone from leads where id = ${draft.lead_id}`;
   const tags = await tagsOf(draft.lead_id);
   const nudge = draft.kind.startsWith('followup');
   if (lead?.bot_hold || await stale(draft) || (nudge && tags.some((t) => DRIP_DONE.includes(t)))) {
@@ -263,8 +261,11 @@ export async function sendDraft(id, body, { by = null, send = sendSms } = {}) {
   const after = draft.after || {};
   for (const t of after.tags || []) await addTag(draft.lead_id, t.tag, { why: t.why });
   if (after.note) await addNote(draft.lead_id, `${after.note} ${draft.kind === 'paid' ? 'Text' : 'Reply'} sent: "${text}"`);
+  // The text with the total and the pay link just went out: they agreed to buy. One email to you.
+  if ((after.tags || []).some((t) => t.tag === 'ai-order-link-sent')) await mailOwner(orderAgreedMail(lead, after.note, text));
   return res;
 }
+
 
 /**
  * Sends everything the bot queued (mode "On"). Called by the bot run through /api/bot/send.

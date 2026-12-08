@@ -76,7 +76,8 @@ export async function handleInbound({ lead, phone, body, textId, send }) {
     await sql`insert into activities (lead_id, outcome, notes) values (${lead.id}, 'text_reply', ${body.slice(0, 200) || '(a picture)'})`;
     // A reply puts the lead back at the top of today's queue.
     await sql`update leads set next_follow_up = ${today()}, updated_at = now() where id = ${lead.id} and status <> 'do_not_call'`;
-    await mailOwner({ subject: `Text reply from ${lead.business}`, text: body || '(They sent a picture. Open the inbox to see it.)' });
+    // No email for a reply: replies show in the inbox and on the Bot page. You are emailed when
+    // someone agrees to buy (lib/bot.js, the text with the pay link) and when they pay (the site).
   };
 
   // Marked Do not contact (by a call outcome, say): nothing is ever sent, but a stop request is still written down.
