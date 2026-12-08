@@ -120,9 +120,18 @@ jobs:
       - name: Build the order site
         working-directory: site
         run: npm ci && npm run build
+      # WebKit's system packages ask questions (a font licence) unless apt is told nobody is there,
+      # and without that the step waits until the job's time limit.
       - name: Install Playwright
         working-directory: e2e
-        run: npm ci && npx playwright install --with-deps chromium webkit
+        timeout-minutes: 10
+        env:
+          DEBIAN_FRONTEND: noninteractive
+        run: |
+          npm ci
+          echo "ttf-mscorefonts-installer msttcorefonts/accepted-mscorefonts-eula select true" | sudo debconf-set-selections
+          sudo DEBIAN_FRONTEND=noninteractive "$(command -v npx)" playwright install-deps chromium webkit
+          npx playwright install chromium webkit
       - name: Browser tests
         working-directory: e2e
         run: npx playwright test
