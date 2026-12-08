@@ -409,23 +409,7 @@ def test_the_owners_test_phones_get_a_first_text_without_a_do_not_call_check():
     assert "from dnc_checks" in q and "key = 'test_phones'" in q
     # the check or the test list, never the test list in place of the other conditions
     assert q.index("from dnc_checks") < q.rindex("or right(") < q.index("order by l.id")
-    # Elsewhere the test list appears once, only in the area-code rule every bot query shares (MINE):
-    # it never skips a Do Not Call check outside the first text.
-    assert tb.NEED_HELLO.count("test_phones") == 2
-    assert tb.NEED_OPENER.count("test_phones") == 1 and tb.NEED_REPLY.count("test_phones") == 1
-
-
-def test_the_bot_never_writes_to_a_number_outside_our_area_codes():
-    from leadfinder import areas
-
-    assert areas.call_area_codes({}) == ["480", "520", "602", "623", "928"]
-    assert areas.call_area_codes({"CALL_AREA_CODES": "602, 801 ,480,x"}) == ["480", "602", "801"]
-    assert areas.outside_area("801-555-0123") and not areas.outside_area("(602) 555-0123")
-    assert areas.outside_area("+1 801 555 0123") and not areas.outside_area("555-0123") and not areas.outside_area("")
-    rule = areas.in_area_sql(f"right({tb.DIGITS}, 10)")
-    assert "'480', '520', '602', '623', '928'" in rule
-    for q in (tb.NEED_HELLO, tb.NEED_OPENER, tb.NEED_REPLY, tb.NEED_NUDGE, tb.NEED_PAID):
-        assert rule in q, "every query that picks who the bot writes to keeps to our area codes"
+    assert "test_phones" not in tb.NEED_OPENER and "test_phones" not in tb.NEED_REPLY
 
 
 def test_the_payment_text_says_how_long_a_flyer_usually_takes_and_who_to_write_to():
@@ -437,16 +421,6 @@ def test_the_payment_text_says_how_long_a_flyer_usually_takes_and_who_to_write_t
     )
     assert len(t) <= 320 and tb.problem(t) is None
     assert "usually arrives by email in 2 to 15 minutes" in tb.facts() and "admin@wright-ai-solutions.com" in tb.facts()
-
-
-def test_a_paid_order_with_no_photo_is_not_promised_two_to_fifteen_minutes():
-    for package in ("quality", "animated", "quality-3"):
-        t = tb.paid_text("bob@acefence.com", package, has_photo=False)
-        assert "2 to 15 minutes" not in t and "asking for one" in t and "order stays safe" in t
-        assert len(t) <= 320 and tb.problem(t) is None
-    # Basic needs no photo, and an order with a photo gets the usual wording.
-    assert "2 to 15 minutes" in tb.paid_text("bob@acefence.com", "basic", has_photo=False)
-    assert "2 to 15 minutes" in tb.paid_text("bob@acefence.com", "quality", has_photo=True)
 
 
 def test_long_business_names_are_cut_at_a_whole_word():

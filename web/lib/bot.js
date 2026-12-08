@@ -5,7 +5,7 @@ import { consentFor, examplePictures } from './consent';
 import { textingHours } from './hours.js';
 import { OUTCOMES } from './outcomes';
 import { describeFlags, disallowedLinks, latestStopRequest, liabilityFlags } from './safety';
-import { addNote, addTag, DRIP_DONE, funnel, tagsOf } from './tags';
+import { addNote, addTag, DRIP_DONE, funnel, removeTag, tagsOf } from './tags';
 import { ensureSchema } from './schema';
 import { optedOut } from './texts';
 import { sendSms, tenDigits, twilioOn } from './twilio';
@@ -278,6 +278,12 @@ export async function sendDraft(id, body, { by = /** @type {string | null} */ (n
     pictures: draft.after?.pictures ? examplePictures() : [] });
   if (!res.ok) {
     await sql`update bot_drafts set status = ${res.stopped ? 'dismissed' : 'draft'} where id = ${id}`;
+    // A number outside the area codes we call: the bot stops choosing this lead to text (it picks
+    // leads tagged ai-outreach-eligible), and the lead page says why.
+    if (res.outside && tags.includes('ai-outreach-eligible')) {
+      await removeTag(draft.lead_id, 'ai-outreach-eligible');
+      await addNote(draft.lead_id, `The bot's text was not sent and the bot will not text this lead. ${outsideWhy()}`);
+    }
     return res;
   }
   await sql`update bot_drafts set status = 'sent', body = ${text}, sent_at = now() where id = ${id}`;

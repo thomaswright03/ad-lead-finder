@@ -32,7 +32,7 @@ test('outside leads stay in the database but out of the queue, the counts, the D
   for (const k of ['TWILIO_ACCOUNT_SID', 'TWILIO_AUTH_TOKEN', 'TWILIO_FROM']) process.env[k] = 'test-not-real';
   const { sql } = await import('../lib/db.js');
   const { dncDueSql, dncSummary, dncTable, isOutsideArea, outsideAreaSql, outsideByArea } = await import('../lib/dnc.js');
-  const { deliver } = await import('../lib/bot.js');
+  const { deliver, sendDraft } = await import('../lib/bot.js');
   const { OPEN } = await import('../lib/outcomes.js');
   const tag = `area-test-${Date.now()}`;
   const sent = [];
@@ -71,6 +71,17 @@ test('outside leads stay in the database but out of the queue, the counts, the D
       assert.equal(res.outside, true);
       assert.match(res.error, /outside the area codes we call/);
     }
+    assert.equal(sent.length, 0, 'nothing was sent');
+
+    // A bot text the bot queued for an outside lead: not sent, dismissed, and the bot stops picking the lead.
+    await sql`insert into lead_tags (lead_id, tag, added_by) values (${ut}, 'ai-outreach-eligible', 'test') on conflict do nothing`;
+    const [draft] = await sql`insert into bot_drafts (lead_id, kind, body, status) values (${ut}, 'hello', 'Hey is this Salt Lake Roofing?', 'queued') returning id`;
+    const res = await sendDraft(draft.id, null, { send });
+    assert.equal(res.outside, true);
+    const [{ status }] = await sql`select status from bot_drafts where id = ${draft.id}`;
+    assert.equal(status, 'dismissed');
+    const left = await sql`select 1 from lead_tags where lead_id = ${ut} and tag = 'ai-outreach-eligible'`;
+    assert.equal(left.length, 0, 'the bot no longer picks this lead');
     assert.equal(sent.length, 0, 'nothing was sent');
 
     // The owner's own test phone is never "outside", whatever its area code.
