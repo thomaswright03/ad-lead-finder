@@ -79,3 +79,12 @@ test('asking whether cards are accepted is for the bot, not a hand-off', () => {
   assert.deepEqual(escalationReasons('can I just give you my card number'), []);
   assert.deepEqual(escalationReasons('my cvv is 123'), ['payment or personal details sent by text']);
 });
+
+test('the bot may talk about the deal on their flyer without a flag', () => {
+  const said = ['$50 off any repair over $300', '10% off and free estimates'];
+  assert.deepEqual(liabilityFlags('What price or deal should it show, like a starting price or a discount you offer?'), []);
+  assert.deepEqual(liabilityFlags('Got it, fence repair with $50 off any repair over $300.', { leadTexts: said }), []);
+  assert.deepEqual(liabilityFlags('So the flyer says 10% off, right?', { leadTexts: said }).map((f) => f.code), []);
+  assert.deepEqual(liabilityFlags('Sure, I can give you a discount').map((f) => f.code), ['discount_not_approved']);
+  assert.deepEqual(liabilityFlags('You get 10% off', { leadTexts: ['can I get 10% off?'] }).map((f) => f.code), ['discount_not_approved']);
+});
