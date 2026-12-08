@@ -11,6 +11,8 @@ import { requireAuth, who } from '@/lib/auth';
 import { botMode, botTables, kickOn, KINDS } from '@/lib/bot';
 import { fmtDate, sql, TZ, today } from '@/lib/db';
 import { OUTCOMES, STATUSES } from '@/lib/outcomes';
+import { leadsAt } from '@/lib/pipeline';
+import { STEP_NAMES } from '@/lib/pipelineWords';
 import { NEEDS_PERSON, tagsOf } from '@/lib/tags';
 import { filled } from '@/lib/templates';
 import { codeOf } from '@/lib/people';
@@ -39,6 +41,9 @@ export default async function TextsPage({ searchParams }) {
   const q = String(sp.q || '').trim().slice(0, 60);
   const tagFilter = String(sp.tag || '').trim().slice(0, 40);
   const open = tenDigits(sp.c);
+  // A stop on the pipeline strip opens this page narrowed to the leads at that step.
+  const step = STEP_NAMES[sp.step] && sp.step !== 'new' ? sp.step : '';
+  const atStep = step ? new Set(await leadsAt(step)) : null;
   // Opening a conversation marks its replies as read.
   if (open) await sql`update texts set seen = true where phone = ${open} and direction = 'in' and not seen`;
 
@@ -59,9 +64,10 @@ export default async function TextsPage({ searchParams }) {
   const rows = all
     .filter((r) => (tab === 'unread' ? r.unread || r.phone === open : tab === 'starred' ? r.starred : tab === 'needs' ? r.needs : true))
     .filter((r) => !tagFilter || r.tags.includes(tagFilter))
+    .filter((r) => !atStep || atStep.has(Number(r.lead_id)))
     .filter((r) => !needle || `${r.business || ''} ${r.phone} ${r.body}`.toLowerCase().includes(needle));
   const href = (over) => {
-    const p = new URLSearchParams({ ...(tab !== 'all' && { tab }), ...(q && { q }), ...(tagFilter && { tag: tagFilter }), ...(open && { c: open }), ...over });
+    const p = new URLSearchParams({ ...(tab !== 'all' && { tab }), ...(q && { q }), ...(tagFilter && { tag: tagFilter }), ...(step && { step }), ...(open && { c: open }), ...over });
     for (const [k, v] of [...p]) if (!v) p.delete(k);
     return `/texts${p.size ? `?${p}` : ''}`;
   };
@@ -95,9 +101,16 @@ export default async function TextsPage({ searchParams }) {
               </Link>
             ))}
           </div>
+          {step && (
+            <p className="stepfilter">
+              <span>Pipeline step: <b>{STEP_NAMES[step]}</b> ({rows.length})</span>
+              <Link href={href({ step: '' })}>Show all</Link>
+            </p>
+          )}
           <form className="inbox-search">
             {tab !== 'all' && <input type="hidden" name="tab" value={tab} />}
             {tagFilter && <input type="hidden" name="tag" value={tagFilter} />}
+            {step && <input type="hidden" name="step" value={step} />}
             <input name="q" defaultValue={q} placeholder="Search name, number or message" />
           </form>
           {usedTags.length > 0 && (

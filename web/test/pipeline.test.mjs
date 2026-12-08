@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { dollars, stops, WHO } from '../lib/pipelineWords.js';
+import { dollars, stops, STEP_NAMES, WHO } from '../lib/pipelineWords.js';
 
 test('the strip has seven stops in the order a sale moves, and two of them are yours', () => {
   const s = stops({});
@@ -27,4 +27,12 @@ test('each stop says what is there now, and flags only what needs you', () => {
   assert.equal(stops({ owedCents: 500 }, { owner: false })[6].line, '$5 coming to you');
   assert.equal(dollars(0), '$0');
   assert.deepEqual([s.payout.value, s.payout.unit, s.call.value, s.call.unit], ['$12.96', 'to pay out', '1', 'to call']);
+});
+
+test('every stop opens its own place, and the three texting stops each open their own list', () => {
+  const s = stops({});
+  assert.deepEqual(s.map((x) => x.href), ['/leads?step=new', '/', '/texts?step=waiting', '/texts?step=talking', '/texts?step=pay',
+    'https://wrightaisolutions.org/orders', '/payouts']);
+  assert.equal(new Set(s.map((x) => x.href)).size, 7);
+  for (const x of s) { const step = /step=(\w+)/.exec(x.href)?.[1]; if (step) assert.ok(STEP_NAMES[step], step); }
 });

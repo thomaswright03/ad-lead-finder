@@ -417,3 +417,8 @@ main > section.pipeline {
 .stop-alert:hover { background: rgba(255, 149, 128, .18); }
 .pipeline .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 @media (prefers-reduced-motion: reduce) { .stop { transition: none; } }
+/* Shown on Texts and All leads when a stop on the strip opened the page narrowed to one step. */
+.stepfilter { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin: 0 0 10px; padding: 8px 12px; border-radius: 10px;
+  background: var(--soft); font-size: .88rem; }
+.inbox-list .stepfilter { margin: 10px 12px 0; flex: none; }
+.stepfilter a { white-space: nowrap; }

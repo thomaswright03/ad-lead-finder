@@ -15,13 +15,13 @@ const at = (value, unit) => ({ value: String(value), unit, line: `${value} ${uni
 export function stops(c = {}, { owner = true, site = 'wrightaisolutions.org' } = {}) {
   const z = (k) => Number(c[k]) || 0;
   return [
-    { key: 'find', name: 'Find leads', who: 'auto', href: '/leads', ...at(z('newToday'), 'new today'), alert: null },
+    { key: 'find', name: 'Find leads', who: 'auto', href: '/leads?step=new', ...at(z('newToday'), 'new today'), alert: null },
     { key: 'call', name: 'Call', who: 'you', href: '/', ...at(z('toCall'), 'to call'),
       alert: z('dncDue') ? { text: `${z('dncDue')} to check`, more: 'Not checked against the Do Not Call Registry in the last 31 days', href: '/dnc' } : null },
-    { key: 'text', name: 'First text', who: 'auto', href: '/texts', ...at(z('waiting'), 'waiting for an answer'), alert: null },
-    { key: 'order', name: 'Order by text', who: 'auto', href: '/texts', ...at(z('talking'), 'talking with the bot'),
+    { key: 'text', name: 'First text', who: 'auto', href: '/texts?step=waiting', ...at(z('waiting'), 'waiting for an answer'), alert: null },
+    { key: 'order', name: 'Order by text', who: 'auto', href: '/texts?step=talking', ...at(z('talking'), 'talking with the bot'),
       alert: z('needsYou') ? { text: n(z('needsYou'), 'needs you', 'need you'), href: '/bot' } : null },
-    { key: 'pay', name: 'Pay', who: 'them', href: '/texts?tag=ai-order-link-sent',
+    { key: 'pay', name: 'Pay', who: 'them', href: '/texts?step=pay',
       ...at(z('payLink'), z('payLink') === 1 ? 'has the pay link' : 'have the pay link'), alert: null },
     { key: 'flyer', name: 'Flyer made', who: 'auto', href: `https://${site}/orders`,
       ...(z('making') ? at(z('making'), 'being made') : at(z('sent'), 'sent in 30 days')),
@@ -30,5 +30,8 @@ export function stops(c = {}, { owner = true, site = 'wrightaisolutions.org' } =
       ...at(dollars(z('owedCents')), owner ? 'to pay out' : 'coming to you'), alert: null },
   ];
 }
+
+// What a list is called when a stop on the strip opened it.
+export const STEP_NAMES = { new: 'Found today', waiting: 'Waiting for an answer', talking: 'Talking with the bot', pay: 'Has the pay link' };
 
 export const WHO = { you: 'You', auto: 'Runs by itself', them: 'The customer' };

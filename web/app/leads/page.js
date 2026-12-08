@@ -3,6 +3,8 @@ import Nav from '@/components/Nav';
 import { requireAuth } from '@/lib/auth';
 import { fmtDate, fmtTime, safe, sql } from '@/lib/db';
 import { STATUSES } from '@/lib/outcomes';
+import { leadsAt } from '@/lib/pipeline';
+import { STEP_NAMES } from '@/lib/pipelineWords';
 
 export const dynamic = 'force-dynamic';
 
@@ -11,10 +13,14 @@ export default async function Leads({ searchParams }) {
   const sp = await searchParams;
   const status = STATUSES[sp.status] ? sp.status : '';
   const q = String(sp.q || '').trim().slice(0, 100);
+  // The Find leads stop on the pipeline strip opens this page showing only what was found today.
+  const step = sp.step === 'new' ? 'new' : '';
+  const atStep = step ? await leadsAt(step) : null;
   const like = `%${q.replace(/[%_\\]/g, '\\$&')}%`;
   const leads = await safe(sql`
     select * from leads
     where ${status ? sql`status = ${status}` : sql`true`}
+      and ${atStep ? sql`id in ${sql(atStep.length ? atStep : [0])}` : sql`true`}
       and ${q ? sql`(business ilike ${like} or phone ilike ${like} or city ilike ${like} or trade ilike ${like})` : sql`true`}
     order by found_at desc, id desc limit 500`, []);
 
@@ -23,7 +29,14 @@ export default async function Leads({ searchParams }) {
       <Nav current="leads" />
       <main>
         <h1>All leads</h1>
+        {step && (
+          <p className="stepfilter">
+            <span>Pipeline step: <b>{STEP_NAMES[step]}</b></span>
+            <Link href="/leads">Show all</Link>
+          </p>
+        )}
         <form className="row filter">
+          {step && <input type="hidden" name="step" value={step} />}
           <input name="q" className="grow" placeholder="Search by business, phone or city" defaultValue={q} />
           <select name="status" defaultValue={status}>
             <option value="">Any status</option>
