@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import postgres from 'postgres';
-import { heldBy, holdFirst } from '../lib/holds.js';
+import { heldBy, heldByOtherSql, holdFirst } from '../lib/holds.js';
 import { saveOutcome } from '../lib/outcomeSave.js';
 
 // Needs a throwaway Postgres (CI starts one): TEST_DATABASE_URL=postgresql://... npm test
@@ -35,6 +35,11 @@ test('two callers are given different leads; an outcome or the time running out 
     await sql`update leads set held_until = now() - interval '1 minute' where id = ${a}`;
     assert.equal(await holdFirst(sql, [a], 'Sam'), a);
     assert.equal(heldBy({ held_by: 'Sam', held_until: new Date(Date.now() - 1000) }, 'Thomas'), null);
+    // The queue's order: a free lead (no hold at all) is never put behind one this caller holds.
+    await sql`update leads set held_by = null, held_until = null where id = ${ids[0]}`;
+    await holdFirst(sql, [ids[1]], 'Thomas');
+    const order = await sql`select l.id from leads l where l.id in ${sql(ids)} order by ${heldByOtherSql(sql, 'Thomas')} asc, l.id asc`;
+    assert.deepEqual(order.map((r) => r.id), ids);
     await sql`delete from leads where page_id like ${`${tag}-%`}`;
   } finally {
     await sql.end();

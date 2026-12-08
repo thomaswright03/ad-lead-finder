@@ -6,7 +6,7 @@
 export const HOLD_MINUTES = 15;
 
 /** SQL text: true while someone other than `me` holds the lead (alias l). */
-export const heldByOtherSql = (sql, me) => sql`(l.held_until > now() and l.held_by is distinct from ${me || ''})`;
+export const heldByOtherSql = (sql, me) => sql`coalesce(l.held_until > now() and l.held_by is distinct from ${me || ''}, false)`;
 
 /** The name of whoever else is holding this lead right now, or null. */
 export function heldBy(lead, me, now = new Date()) {
