@@ -1,7 +1,7 @@
 'use server';
 import { headers } from 'next/headers';
 import { redirect } from 'next/navigation';
-import { findPackage } from '@/lib/site';
+import { findPackage, TERMS_VERSION } from '@/lib/site';
 import { newId, saveFiles, saveOrder } from '@/lib/store';
 import { createCheckout, stripeOn } from '@/lib/stripe';
 
@@ -30,6 +30,8 @@ export async function placeOrder(_prev, fd) {
     notes: text(fd, 'notes', 2000),
     promo: text(fd, 'promo', 40),
     status: 'unpaid',
+    // The button sits next to "By continuing you agree to our Terms...": which version, and when.
+    termsAccepted: { version: TERMS_VERSION, at: new Date().toISOString() },
   };
 
   const values = Object.fromEntries([...fd.entries()].filter(([, v]) => typeof v === 'string'));

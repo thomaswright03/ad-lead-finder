@@ -131,6 +131,7 @@ export default function OrderForm({ initialPackage, promo, payOn }) {
         </div>
         <Submit label={payOn ? `Continue to payment` : 'Place order'} />
       </div>
+      <p className="muted agree">By continuing you agree to our <a href="/terms" target="_blank">Terms of service</a> and <a href="/privacy" target="_blank">Privacy policy</a>. All sales are final once your flyer is delivered.</p>
       {!payOn && <p className="notice">Payments aren&apos;t connected yet, so this saves the order without charging a card.</p>}
     </form>
   );

@@ -1,0 +1,65 @@
+import Link from 'next/link';
+import { ADDRESS, CONTACT_EMAIL, LEGAL_NAME, TIERS, TURNAROUND, money } from '@/lib/site';
+
+export const metadata = { title: 'Terms of service · Wright AI Solutions' };
+
+const mail = <a href={`mailto:${CONTACT_EMAIL}`}>{CONTACT_EMAIL}</a>;
+
+export default function Terms() {
+  return (
+    <main className="wrap page legal">
+      <div className="kicker">Terms of service</div>
+      <h2>The agreement between you and us.</h2>
+      <p className="muted">Effective December 7, 2026</p>
+
+      <h3>1. Who this is between</h3>
+      <p>These terms are an agreement between you and {LEGAL_NAME} (&ldquo;we&rdquo;), {ADDRESS}. By placing an order or paying on a pay link, you agree to them and to our <Link href="/privacy">Privacy policy</Link>. You must be at least 18 and ordering for a business you own or are allowed to act for.</p>
+
+      <h3>2. What you get</h3>
+      <p>We make ad flyers for posting on Facebook and Instagram. Each order is for one of these packages, as one flyer or a 3-pack:</p>
+      <ul>
+        {TIERS.map((t) => <li key={t.id}><strong>{t.name}:</strong> {t.blurb} {money(t.single)}, or {money(t.pack)} for three.</li>)}
+      </ul>
+      <p>A flyer is a phone-shaped (9:16) picture, or a short looping video for Animated, with a caption. We deliver it by email, normally within {TURNAROUND} of your payment and of receiving what we need from you. Running or boosting the ad is not part of the service. We may change or stop offering the service, but we will finish or refund any order you have already paid for.</p>
+
+      <h3>3. Price and payment</h3>
+      <p>The price is the one shown when you order, in US dollars. It is a one-time charge. There is no subscription and nothing renews. Payment is taken by Stripe, and any tax that applies is shown before you pay.</p>
+
+      <h3>4. Refunds</h3>
+      <p>You can cancel for a full refund at any time before your flyer is delivered: email {mail} with your order number. <strong>Once your flyer has been delivered, the sale is final and there are no refunds.</strong> This does not take away any right the law gives you that cannot be waived.</p>
+
+      <h3>5. What you send us</h3>
+      <p>You keep ownership of the ad, photos, prices and other material you send. You confirm that you have the right to use it and to let us use it, and you allow us to use it to make your flyer. Do not send anything unlawful, misleading, or that belongs to someone else. We may decline an order for any reason, and if we do, we refund it in full.</p>
+
+      <h3>6. The finished flyer</h3>
+      <ul>
+        <li>When you have paid, the flyer is yours to post and boost for your business, and we give you whatever rights we hold in it.</li>
+        <li>Flyers and captions are made with AI tools. The law may not give copyright protection to AI-made work, so we cannot promise that nobody else can copy it.</li>
+        <li>If your flyer uses a stock photo, that photo stays under its own free licence: you may use it as part of the flyer, but not sell the photo on its own or suggest that anyone shown in it endorses your business.</li>
+        <li>AI output can contain mistakes. Check the flyer and caption before you post, especially your phone number, prices, deal and dates. You are responsible for what your ad says and for following Facebook&apos;s and Instagram&apos;s advertising rules and the laws that apply to your business.</li>
+      </ul>
+
+      <h3>7. No promise of results</h3>
+      <p>We build flyers to get attention and calls, but we do not promise any number of calls, customers or sales.</p>
+
+      <h3>8. Text messages</h3>
+      <p>We send marketing texts only to numbers that agreed to them in writing. Some texts are written by an AI assistant. Message and data rates may apply. Reply STOP at any time to stop them. Never send a card number by text: payment is only ever taken on our Stripe pay page.</p>
+
+      <h3>9. Our website and examples</h3>
+      <p>The website, its text and its example flyers belong to us. The examples show a made-up business. Please do not copy them or use automated tools to collect content from the site.</p>
+
+      <h3>10. Disclaimer and limit of liability</h3>
+      <p><strong>THE SERVICE AND THE FLYERS ARE PROVIDED &ldquo;AS IS&rdquo;, WITHOUT WARRANTIES OF ANY KIND, WHETHER EXPRESS OR IMPLIED, INCLUDING MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE. TO THE FULLEST EXTENT THE LAW ALLOWS, OUR TOTAL LIABILITY FOR ANYTHING CONNECTED WITH AN ORDER IS LIMITED TO THE AMOUNT YOU PAID FOR THAT ORDER, AND WE ARE NOT LIABLE FOR LOST PROFITS OR INDIRECT OR CONSEQUENTIAL LOSSES.</strong></p>
+      <p>If someone makes a claim against us because of material you sent us or because of how you used a flyer, you agree to cover our reasonable costs of dealing with it.</p>
+
+      <h3>11. Law and disputes</h3>
+      <p>Arizona law governs these terms. Any dispute will be heard in the state or federal courts located in Maricopa County, Arizona, unless it qualifies for small claims court.</p>
+
+      <h3>12. Changes to these terms</h3>
+      <p>We may update these terms by posting a new version here with a new effective date. The version in force when you placed your order applies to that order.</p>
+
+      <h3>13. Contact</h3>
+      <p>{LEGAL_NAME}, {ADDRESS}. Email {mail}.</p>
+    </main>
+  );
+}

@@ -47,6 +47,7 @@ export default async function Pay({ params, searchParams }) {
         </form>
       ) : <p className="notice">Payments aren&apos;t connected yet, so nothing can be charged.</p>}
       <p className="muted small">You pay on Stripe&apos;s secure page. We never see your card number. Something wrong with the order? Reply to our text and we&apos;ll fix it before you pay.</p>
+      <p className="muted agree">By paying you agree to our <Link href="/terms">Terms of service</Link> and <Link href="/privacy">Privacy policy</Link>. All sales are final once your flyer is delivered.</p>
     </main>
   );
 }
