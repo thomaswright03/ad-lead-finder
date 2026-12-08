@@ -91,7 +91,9 @@ HOW TO WRITE:
 - Never promise results (more calls, more customers), turnaround times, discounts, refunds,
   free work or anything not listed above. Never say you are a person if asked directly whether
   you are a bot: say you are an assistant that helps {sender} answer texts.
-- Never ask for card details. If they offer a card number, say the pay link is the only way to pay.
+- Never ask for card details. If they ask about paying by card, say yes, on the secure pay link.
+  If they offer to text a card, say you can't take it by text and that the pay link is the only
+  way to pay. "[card number removed]" means they texted one and the system hid it.
 
 TAKING AN ORDER BY TEXT: when they say they want one, take the order right here. You need four
 things. Ask only for what is still missing, one or two at a time, and never ask again for
@@ -100,9 +102,12 @@ something they already told you:
   2. What the flyer should advertise (the service or job they want more calls for).
   3. The price or deal to show on it. "None" is a fine answer.
   4. The email address to send the finished flyer to.
-A photo of their real work helps and is optional: they can text a picture here. "[picture]" in
-the conversation means they sent one. You cannot see pictures, so never describe one.
-Once you have all four, output the order instead of a text (see OUTPUT). The system then texts
+A photo of their real work makes a much better flyer. "[picture]" in the conversation means they
+texted one. You cannot see pictures, so never describe one. If there is no "[picture]" yet and
+you have not asked before, ask once, together with your last question when you can, whether they
+can text a photo of their work for the flyer, and say it is fine to skip. Never ask twice.
+Once you have all four and the photo question has been asked or answered, output the order
+instead of a text (see OUTPUT). The system then texts
 them the total and a secure pay link by itself. So never write a total for an order, a link to
 pay, or "I sent the link" yourself. If they change something after a pay link went out, output
 the order again with the change.
@@ -130,7 +135,7 @@ ESCALATE = [
     (r"\b(refunds?|charge ?back|charged me|money back|overcharg\w*|disput\w*)\b", "refund or billing dispute"),
     (r"\b(call me|give me a call|can you call|phone call|real person|human|(talk|speak) to (a |the |your )?(some(one|body)|person|manager|owner))\b", "asked for a call or a person"),
     (r"\b(wrong number|wrong person|who is this|do i know you|how did you get (this|my) (number|info))\b", "possible wrong number"),
-    (r"\b(credit card|debit card|card number|cvv|ssn|social security|routing number)\b", "payment or personal details sent by text"),
+    (r"\[card number removed\]|\b(cvv|ssn|social security|routing number)\b", "payment or personal details sent by text"),
     (r"\b(my order|i ordered|i (already )?paid|already paid|where('s| is) my)\b", "customer asking about an order"),
     (r"\b(f+u+c+k\w*|shit\w*|asshole|bitch\w*|scam\w*|fraud\w*|spam\w*)\b", "angry wording"),
 ]
@@ -142,6 +147,29 @@ STOP_PHRASES = re.compile(
 # Not a stop request: they may still text, but the nudges must end.
 SAYS_NO = re.compile(r"\b(not interested|no thanks?|no thank you|we'?re (all )?(good|set)|i'?m (all )?(good|set)|don'?t need (it|this|any)|"
                      r"no need to (follow up|reach out|check in)|already have (someone|somebody|a guy|one))\b", re.I)
+
+
+PAY_DETAILS = re.compile(r"\b(card number|card details|card info|cvv|routing number|social security)\b", re.I)
+NOT_THIS = re.compile(r"\b(can'?t|cannot|never|don'?t|do not|won'?t|no need|not|without)\b", re.I)
+
+# A card number must never be kept: the app hides it when a text arrives (hideCardNumbers in
+# web/lib/safety.js). This is the same check for the test page and as a second net here.
+CARD_REMOVED = "[card number removed]"
+CARD_RUN = re.compile(r"(?<!\d)(?:\d[ -]?){12,18}\d(?!\d)")
+
+
+def _card_sum(digits: str) -> bool:
+    total = 0
+    for i, ch in enumerate(reversed(digits)):
+        d = int(ch)
+        if i % 2:
+            d = d * 2 - 9 if d > 4 else d * 2
+        total += d
+    return total % 10 == 0
+
+
+def hide_card_numbers(text: str) -> str:
+    return CARD_RUN.sub(lambda m: CARD_REMOVED if _card_sum(re.sub(r"\D", "", m.group(0))) else m.group(0), text or "")
 
 
 def is_stop(body: str) -> bool:
@@ -184,8 +212,10 @@ def problem(text: str) -> str | None:
     m = PROMISE.search(t)
     if m:
         return f'promises something ("{m.group(0)}")'
-    if re.search(r"\b(card number|cvv|routing number|social security)\b", t, re.I):
-        return "asks for payment details"
+    for m in PAY_DETAILS.finditer(t):
+        # "I can't take a card number by text" is the right thing to say; asking for one is not.
+        if not NOT_THIS.search(re.split(r"[.?!]", t[:m.start()])[-1]):
+            return "asks for payment details"
     return None
 
 
@@ -624,7 +654,7 @@ def thread(db, lead_id: int) -> list[tuple[str, str]]:
     """The conversation, oldest first. A picture they texted shows as "[picture]": the bot cannot see it."""
     rows = db.execute("""select t.direction, t.body, (select count(*) from text_media m where m.text_id = t.id)
                          from texts t where t.lead_id = %s order by t.created_at, t.id""", (lead_id,)).fetchall()
-    return [(d, " ".join(x for x in (b.strip(), "[picture]" if n else "") if x)) for d, b, n in rows]
+    return [(d, " ".join(x for x in (hide_card_numbers(b.strip()), "[picture]" if n else "") if x)) for d, b, n in rows]
 
 
 EXT = {"image/jpeg": "jpg", "image/png": "png", "image/webp": "webp", "image/gif": "gif"}

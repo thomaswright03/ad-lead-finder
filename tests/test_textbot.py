@@ -246,3 +246,24 @@ def test_an_order_is_saved_the_way_the_website_saves_one():
     assert ("photo", "1.png", "image/png") in db.files and ("ad", "1.jpg", "image/jpeg") in db.files
     # An ad that can no longer be downloaded does not stop the order.
     assert tb.make_order(OrderDb(), 7, order, download=lambda url: None)
+
+
+def test_a_texted_card_number_is_hidden_and_handed_over():
+    for said in ["its 4111 1111 1111 1111", "card 4111-1111-1111-1111 exp 04/29", "378282246310005"]:
+        kept = tb.hide_card_numbers(said)
+        assert tb.CARD_REMOVED in kept and "1111 1111" not in kept and "3782" not in kept
+        assert tb.escalation(kept) == "payment or personal details sent by text"
+    for said in ["call me at 602-555-0120", "$50 off any repair over $300", "order 20261208-7e8cefd2", "1234 5678 9012 3456"]:
+        assert tb.hide_card_numbers(said) == said
+    assert tb.escalation("do you take credit card?") is None
+
+
+def test_the_bot_may_refuse_a_card_but_never_ask_for_one():
+    assert tb.problem("I can't take a card number by text. You pay by card on the secure pay link.") is None
+    assert tb.problem("Sure, what's your card number?") == "asks for payment details"
+    assert tb.problem("Thanks. Now text me the cvv.") == "asks for payment details"
+
+
+def test_the_bot_is_told_to_ask_for_a_photo_once():
+    told = tb.instructions("Ace Fence")
+    assert "ask once" in told and "photo of their work" in told and "[card number removed]" in told

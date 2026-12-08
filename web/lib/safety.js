@@ -376,11 +376,28 @@ const ESCALATION_PATTERNS = [
   { pattern: /\b(real person|human|talk to (?:someone|somebody|a person)|speak to (?:someone|somebody|a person)|call me|give me a call|can you call|phone call)\b/i, reason: 'asked for a call or a person' },
   { pattern: /\b(talk|speak)\s+(to|with)\s+(a|the|your)?\s*(manager|supervisor|owner)\b/i, reason: 'asked for a call or a person' },
   { pattern: /\b(wrong number|wrong person|who is this|who('s| is) texting|do i know you|how did you get (?:this|my) (?:number|info))\b/i, reason: 'possible wrong number' },
-  { pattern: /\b(credit card|debit card|card number|cvv|ssn|social security|routing number)\b/i, reason: 'payment or personal details sent by text' },
+  // A card number itself (hidden on arrival, see hideCardNumbers) or other details. Just asking "do you take cards?" is the bot's to answer.
+  { pattern: /\[card number removed\]|\b(cvv|ssn|social security|routing number)\b/i, reason: 'payment or personal details sent by text' },
   { pattern: /\b(my order|i ordered|i (?:already )?paid|already paid|where(?:'s| is) my|haven'?t (?:got|gotten|received)|never (?:got|received))\b/i, reason: 'customer asking about an order' },
   { pattern: /\bcancel (my |the |this )?(order|account|subscription|purchase)\b/i, reason: 'asked to cancel an order' },
   { pattern: /\b(f+u+c+k\w*|shit\w*|asshole|bitch\w*|scam\w*|fraud\w*|spam\w*)\b/i, reason: 'angry wording' },
 ];
+
+// A card number must never be kept. Every incoming text goes through this before it is saved, so the
+// number never reaches the inbox, a note, an email or the AI. 13 to 19 digits that pass the card check sum.
+export const CARD_REMOVED = '[card number removed]';
+const CARD_RUN = /(?<!\d)(?:\d[ -]?){12,18}\d(?!\d)/g;
+const cardSum = (digits) => {
+  let sum = 0;
+  for (let i = 0; i < digits.length; i += 1) {
+    let d = Number(digits[digits.length - 1 - i]);
+    if (i % 2) { d *= 2; if (d > 9) d -= 9; }
+    sum += d;
+  }
+  return sum % 10 === 0;
+};
+export const hideCardNumbers = (text) =>
+  String(text ?? '').replace(CARD_RUN, (run) => (cardSum(run.replace(/\D/g, '')) ? CARD_REMOVED : run));
 
 const straight = (text) => String(text ?? '').replace(/[‘’ʼ`´]/g, "'").replace(/[“”]/g, '"');
 

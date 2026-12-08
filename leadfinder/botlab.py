@@ -135,6 +135,7 @@ class Lab:
         body = " ".join((body or "").split())[:1000]
         if not body and not picture:
             return
+        body = tb.hide_card_numbers(body)   # as the app does when a text arrives
         self.items.append({"kind": "in", "body": body, "picture": picture})
         v = self._rules(body=body)
         self.simplified = v["simplified"]
