@@ -142,3 +142,17 @@ create table if not exists text_media (
   created_at timestamptz not null default now()
 );
 create index if not exists text_media_text_idx on text_media (text_id);
+
+-- Written permission to text, kept as proof: the exact words sent and their YES. Not tied to the
+-- lead row, so it survives when a lead or a conversation is deleted.
+create table if not exists text_consents (
+  phone       text primary key,                        -- ten digits
+  lead_id     bigint,
+  wording     text not null,                           -- the permission request as it was sent
+  asked_at    timestamptz not null default now(),
+  asked_by    text,
+  ask_sid     text,
+  yes_at      timestamptz,                             -- null until they reply YES
+  yes_body    text,
+  yes_text_id bigint
+);

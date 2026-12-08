@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import { findPackage, money } from '@/lib/site';
+import { findPackage, maskEmail, money } from '@/lib/site';
 import { getOrder } from '@/lib/store';
 import { stripeOn } from '@/lib/stripe';
 import { payNow } from './actions';
@@ -27,11 +27,11 @@ export default async function Pay({ params, searchParams }) {
       <main className="wrap page">
         <div className="kicker">Order {order.id}</div>
         <h2>Paid, thank you. <em>Your new ad is on the way.</em></h2>
-        <p className="muted">The flyer for <strong>{order.business}</strong> will be emailed to {order.email}.</p>
+        <p className="muted">The flyer for <strong>{order.business}</strong> will be emailed to {maskEmail(order.email)}.</p>
       </main>
     );
   }
-  const rows = [['Flyer', pkg.name], ['It advertises', order.service], ['Price to show', order.priceInfo], ['Deal to show', order.deal], ['Notes', order.notes], ['Emailed to', order.email]];
+  const rows = [['Flyer', pkg.name], ['It advertises', order.service], ['Price to show', order.priceInfo], ['Deal to show', order.deal], ['Notes', order.notes], ['Emailed to', maskEmail(order.email)]];
   return (
     <main className="wrap page pay">
       <div className="kicker">Order {order.id}</div>
@@ -47,6 +47,7 @@ export default async function Pay({ params, searchParams }) {
         </form>
       ) : <p className="notice">Payments aren&apos;t connected yet, so nothing can be charged.</p>}
       <p className="muted small">You pay on Stripe&apos;s secure page. We never see your card number. Something wrong with the order? Reply to our text and we&apos;ll fix it before you pay.</p>
+      <p className="muted agree">By paying you agree to our <Link href="/terms">Terms of service</Link> and <Link href="/privacy">Privacy policy</Link>. All sales are final once your flyer is delivered.</p>
     </main>
   );
 }

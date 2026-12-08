@@ -15,7 +15,8 @@ const dirFor = (id, kind) => (kind === 'photo' ? path.join(UPLOADS, id, 'photos'
 
 export function newId() {
   const d = new Date().toISOString().slice(0, 10).replace(/-/g, '');
-  return `${d}-${crypto.randomBytes(3).toString('hex')}`;
+  // Long and random on purpose: the id in a thank-you or pay link is the only key to that order.
+  return `${d}-${crypto.randomBytes(16).toString('hex')}`;
 }
 
 /** Save an order's uploads. kind is 'ad' or 'photo'. Call after saveOrder. Returns the file names. */

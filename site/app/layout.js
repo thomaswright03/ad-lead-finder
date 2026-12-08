@@ -1,5 +1,6 @@
 import './globals.css';
 import Link from 'next/link';
+import { CONTACT_EMAIL, LEGAL_NAME } from '@/lib/site';
 import { BUSINESS } from '@/lib/site';
 
 export const metadata = {
@@ -25,8 +26,12 @@ export default function RootLayout({ children }) {
         {children}
         <footer className="foot">
           <div className="wrap row">
-            <span>© {new Date().getFullYear()} {BUSINESS}. All rights reserved.</span>
-            <span>Flyers for local service businesses</span>
+            <span>© {new Date().getFullYear()} {LEGAL_NAME}. All rights reserved.</span>
+            <span className="foot-links">
+              <Link href="/terms">Terms</Link>
+              <Link href="/privacy">Privacy</Link>
+              <a href={`mailto:${CONTACT_EMAIL}`}>{CONTACT_EMAIL}</a>
+            </span>
           </div>
         </footer>
       </body>

@@ -157,7 +157,7 @@ export default function Home() {
             </details>
             <details>
               <summary>How fast will I get it?</summary>
-              <p>Within {TURNAROUND} of your order, by text and email.</p>
+              <p>Within {TURNAROUND} of your order, by email.</p>
             </details>
             <details>
               <summary>Why only real photos?</summary>

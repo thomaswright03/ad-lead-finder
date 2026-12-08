@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import LatestUpdate from '@/components/LatestUpdate';
 import Nav from '@/components/Nav';
 import { approveDraft, releaseHold, runBotNow, setBotMode } from '@/lib/actions';
 import { requireAuth } from '@/lib/auth';
@@ -48,7 +49,7 @@ export default async function Bot() {
       <Nav current="bot" />
       <main>
         <h1>Texting bot</h1>
-        <p className="muted">The bot works only on leads tagged <b>ai-outreach-eligible</b> (they said yes to texts). It texts them first, answers their replies, nudges once after a day and once more a week later, then stops.</p>
+        <p className="muted">The bot works only on leads tagged <b>ai-outreach-eligible</b> (they said yes on a call). It first sends one text asking them to reply YES, and writes nothing else until that YES is on file. Then it answers their replies, nudges once after a day and once more a week later, then stops.</p>
 
         <section className="card">
           <h3>The bot is: {MODES[mode]}</h3>
@@ -131,6 +132,7 @@ export default async function Bot() {
             </div></li>
           ))}
         </ul>
+        <LatestUpdate />
       </main>
     </>
   );

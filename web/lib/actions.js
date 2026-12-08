@@ -3,6 +3,7 @@
 import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
 import { botMode, botTables, deliver, sendDraft, setMode, startBotRun } from './bot';
+import { consentRequest } from './consent';
 import { checkPassword, cleanName, requireAuth, signIn, signOut, who } from './auth';
 import { runDaily } from './daily';
 import { sql, today } from './db';
@@ -175,9 +176,13 @@ export async function setTextOk(form) {
   if (!id) return;
   await botTables();
   const ok = form.get('ok') === 'yes';
-  if (ok) await addTag(id, 'ai-outreach-eligible', { by: await who() });
-  else await removeTag(id, 'ai-outreach-eligible');
-  if (ok && await botMode() !== 'off') await startBotRun();
+  if (ok) {
+    // They said yes on the call: the one text they get now asks for it in writing (reply YES).
+    await addTag(id, 'ai-outreach-eligible', { by: await who() });
+    const [lead] = await sql`select business from leads where id = ${id}`;
+    const res = await deliver(id, consentRequest(lead?.business), { by: await who(), consentRequest: true });
+    if (res.ok) await sql`update bot_drafts set status = 'dismissed' where lead_id = ${id} and kind = 'consent' and status in ('draft', 'queued')`;
+  } else await removeTag(id, 'ai-outreach-eligible');
   revalidatePath('/', 'layout');
 }
 

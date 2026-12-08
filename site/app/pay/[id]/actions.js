@@ -1,7 +1,7 @@
 'use server';
 import { headers } from 'next/headers';
 import { redirect } from 'next/navigation';
-import { findPackage } from '@/lib/site';
+import { findPackage, TERMS_VERSION } from '@/lib/site';
 import { getOrder, saveOrder } from '@/lib/store';
 import { createCheckout, getCheckout, stripeOn } from '@/lib/stripe';
 
@@ -24,7 +24,7 @@ export async function payNow(fd) {
       const h = await headers();
       const origin = process.env.SITE_URL || `${h.get('x-forwarded-proto') || 'http'}://${h.get('host')}`;
       const session = await createCheckout({ order, pkg, origin, cancelUrl: `${origin}/pay/${order.id}` });
-      await saveOrder({ ...order, checkoutId: session.id, checkoutIds: [...(order.checkoutIds || []), session.id].slice(-10) });
+      await saveOrder({ ...order, termsAccepted: order.termsAccepted || { version: TERMS_VERSION, at: new Date().toISOString() }, checkoutId: session.id, checkoutIds: [...(order.checkoutIds || []), session.id].slice(-10) });
       url = session.url;
     }
   } catch (e) {

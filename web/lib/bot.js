@@ -1,6 +1,8 @@
 import { sql, today, TZ } from './db';
 import { mailOwner } from './mail';
 import { optOutAlreadyRecorded, recordOptOut } from './optout';
+import { consentFor } from './consent';
+import { textingHours } from './hours.js';
 import { OUTCOMES } from './outcomes';
 import { describeFlags, disallowedLinks, latestStopRequest, liabilityFlags } from './safety';
 import { addNote, addTag, DRIP_DONE, funnel, tagsOf, tagTables } from './tags';
@@ -23,7 +25,7 @@ export const MODES = {
 };
 
 /** What each kind of bot text is called on screen. */
-export const KINDS = { opener: 'first text', reply: 'reply', followup1: 'nudge (a day with no answer)', followup2: 'last nudge (a week later)', paid: 'payment confirmation' };
+export const KINDS = { consent: 'permission request', opener: 'first text', reply: 'reply', followup1: 'nudge (a day with no answer)', followup2: 'last nudge (a week later)', paid: 'payment confirmation' };
 
 let ready;
 export function botTables() {
@@ -88,11 +90,7 @@ export async function startBotRun({ phone = '', post = fetch } = {}) {
   }
 }
 
-/** Texts only go out by themselves between 8 AM and 8 PM, app time zone. */
-export function textingHours(now = new Date()) {
-  const hour = Number(new Intl.DateTimeFormat('en-US', { timeZone: TZ, hour: 'numeric', hourCycle: 'h23' }).format(now));
-  return hour >= 8 && hour < 20;
-}
+export { textingHours };
 
 /** The bot texted something a person should read: tag, note, star and (when email is set up) an alert. */
 async function flagSentText(lead, text, flags) {
@@ -118,8 +116,12 @@ async function flagSentText(lead, text, flags) {
  * your own site, and the lead's earlier texts are read again for a request to stop that nothing
  * recorded. After it is sent, its wording is checked for anything a person should read.
  * `confirmStop` is only for the one fixed text that confirms a stop request.
+ *
+ * Permission: nothing goes to a number without a stored written YES (lib/consent.js), with two
+ * exceptions. `consentRequest` is the one fixed text that asks for it, sent once per number. And a
+ * person (never the bot) may answer a business that texted this number first.
  */
-export async function deliver(leadId, body, { by = null, send = sendSms, confirmStop = false } = {}) {
+export async function deliver(leadId, body, { by = null, send = sendSms, confirmStop = false, consentRequest = false } = {}) {
   if (!twilioOn()) return { error: 'Texting is not set up yet (the Twilio settings are missing).' };
   const [lead] = await sql`select id, business, phone, status from leads where id = ${leadId}`;
   const phone = tenDigits(lead?.phone);
@@ -129,6 +131,22 @@ export async function deliver(leadId, body, { by = null, send = sendSms, confirm
   }
   const fromBot = /^Bot/.test(by || '');
   const earlier = await sql`select direction, body, created_at from texts where lead_id = ${leadId} order by created_at, id`;
+  if (!confirmStop) {
+    const consent = await consentFor(phone);
+    if (consentRequest) {
+      if (consent) return { error: consent.yes_at ? 'They already said YES to texts.' : 'They were already asked once. Nothing more can be sent until they reply YES.', stopped: true };
+    } else if (!consent?.yes_at) {
+      const [theyTexted] = fromBot ? [] : await sql`select 1 from texts where phone = ${phone} and direction = 'in' limit 1`;
+      if (!theyTexted) {
+        return {
+          error: consent
+            ? 'Not sent: they have not replied YES to the permission request yet.'
+            : 'Not sent: there is no written permission to text this number. After they say yes on a call, send the permission request first.',
+          stopped: true,
+        };
+      }
+    }
+  }
   if (fromBot && !confirmStop) {
     const links = disallowedLinks(body);
     if (links.length) {
@@ -156,6 +174,10 @@ export async function deliver(leadId, body, { by = null, send = sendSms, confirm
     await tx`insert into texts (lead_id, phone, direction, body, sid, status, seen, sent_by)
              values (${leadId}, ${phone}, 'out', ${body}, ${sent.sid || null}, ${sent.status || 'sent'}, true, ${by})`;
     await tx`insert into activities (lead_id, outcome, notes) values (${leadId}, 'text_sent', ${body.slice(0, 200)})`;
+    if (consentRequest) {
+      await tx`insert into text_consents (phone, lead_id, wording, asked_by, ask_sid)
+               values (${phone}, ${leadId}, ${body}, ${by}, ${sent.sid || null}) on conflict (phone) do nothing`;
+    }
     if (!confirmStop) {
       await tx`update leads set status = case when status in ('new', 'attempted') then 'messaged' else status end,
                  attempts = attempts + 1, next_follow_up = ${today(OUTCOMES.text_sent.follow)},
@@ -179,6 +201,7 @@ const ANSWERS = ['reply', 'paid'];
 async function stale(draft) {
   const [last] = await sql`select id, direction from texts where lead_id = ${draft.lead_id}
                            order by created_at desc, id desc limit 1`;
+  if (draft.kind === 'consent') return false;   // deliver() refuses a second ask by itself
   if (draft.kind === 'opener') return Boolean(last);
   if (draft.kind === 'paid') return false;   // they paid: true whatever was texted since
   if (!last || String(last.id) !== String(draft.reply_to)) return true;
@@ -203,7 +226,7 @@ export async function sendDraft(id, body, { by = null, send = sendSms } = {}) {
   // Who the text is from: the bot when it went out by itself, the bot plus the person who pressed
   // Send when they sent it as written, and just the person when they changed the wording.
   const sender = !by ? 'Bot' : text === draft.body.trim() ? `Bot, sent by ${by}` : by;
-  const res = await deliver(draft.lead_id, text, { by: sender, send });
+  const res = await deliver(draft.lead_id, text, { by: sender, send, consentRequest: draft.kind === 'consent' });
   if (!res.ok) {
     await sql`update bot_drafts set status = ${res.stopped ? 'dismissed' : 'draft'} where id = ${id}`;
     return res;
@@ -220,17 +243,18 @@ export async function sendDraft(id, body, { by = null, send = sendSms } = {}) {
 /**
  * Sends everything the bot queued (mode "On"). Called by the bot run through /api/bot/send.
  * Replies go out at any hour: they texted you, so they are awake. Texts the bot starts by
- * itself (first texts and nudges) only go out between 8 AM and 8 PM.
+ * itself (permission requests and nudges) only go out between 8 AM and 8 PM where the business is.
  */
 export async function sendQueued(send = sendSms, wait = 1200) {
   await botTables();
   if (await botMode() !== 'on') return { sent: 0, why: 'the bot is not switched on' };
-  const daytime = textingHours();
-  const queued = await sql`select id, kind from bot_drafts where status = 'queued' order by id limit 60`;
+  const now = new Date();
+  const queued = await sql`select d.id, d.kind, l.phone from bot_drafts d join leads l on l.id = d.lead_id
+                           where d.status = 'queued' order by d.id limit 60`;
   let sent = 0;
   let waiting = 0;
   for (const d of queued) {
-    if (!ANSWERS.includes(d.kind) && !daytime) { waiting += 1; continue; }
+    if (!ANSWERS.includes(d.kind) && !textingHours(now, d.phone)) { waiting += 1; continue; }
     const res = await sendDraft(d.id, null, { send });
     if (res.ok) { sent += 1; if (wait) await new Promise((r) => setTimeout(r, wait)); }
   }

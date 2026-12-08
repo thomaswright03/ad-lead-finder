@@ -28,6 +28,18 @@ export function textTables() {
       data       bytea not null,
       created_at timestamptz not null default now())`;
     await sql`create index if not exists text_media_text_idx on text_media (text_id)`;
+    // Written permission to text, kept as proof: the exact words we sent, and their YES. Not tied
+    // to the lead row, so it survives when a lead or a conversation is deleted.
+    await sql`create table if not exists text_consents (
+      phone       text primary key,
+      lead_id     bigint,
+      wording     text not null,
+      asked_at    timestamptz not null default now(),
+      asked_by    text,
+      ask_sid     text,
+      yes_at      timestamptz,
+      yes_body    text,
+      yes_text_id bigint)`;
     await sql`alter table texts add column if not exists sent_by text`;   // who sent it: a person's name, or Bot
     // Imported leads: who agreed to be texted, and where the lead came from.
     await sql`alter table if exists leads add column if not exists text_ok boolean not null default false`;

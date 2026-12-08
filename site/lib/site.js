@@ -1,5 +1,12 @@
 // Everything a customer sees about the offer lives here, so prices and promises change in one place.
 export const BUSINESS = 'Wright AI Solutions';
+// Who the customer is dealing with, as shown in the terms, the privacy policy and the footer.
+export const LEGAL_NAME = 'Wright AI Solutions LLC';
+export const ADDRESS = '28 E 14 Street, Tempe, AZ 85281';
+export const CONTACT_EMAIL = 'admin@wright-ai-solutions.com';
+// Change this date whenever the terms or the privacy policy change: it is saved with each order
+// as the version the customer agreed to.
+export const TERMS_VERSION = '2026-12-07';
 
 // Thomas's rule: crossed-out list price = round sale price / 0.4 (prices end in .99, the list uses the whole dollar).
 const list = (sale) => Math.round(((Math.round(sale)) / 0.4) * 100) / 100;
@@ -43,6 +50,17 @@ export const SALE_LABEL = '40% off';
 
 // Placeholders for Thomas to confirm before the site goes public.
 export const TURNAROUND = '2 business days';
+
+/** "pat@example.com" -> "p•••@example.com": enough for the buyer to recognise, useless to anyone else. */
+export const maskEmail = (email) => {
+  const [name, domain] = String(email || '').split('@');
+  return name && domain ? `${name[0]}•••@${domain}` : '';
+};
+/** "602-555-0142" -> "the number ending in 42". */
+export const maskPhone = (phone) => {
+  const d = String(phone || '').replace(/\D/g, '');
+  return d.length >= 4 ? `the number ending in ${d.slice(-2)}` : '';
+};
 
 export const money = (n) => '$' + (Number.isInteger(n) ? n : n.toFixed(2));
 const ALIASES = { three: 'quality-3' }; // old link
