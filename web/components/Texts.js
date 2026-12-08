@@ -1,5 +1,6 @@
 import { approveDraft, markTextsSeen, releaseHold, setTextOk } from '@/lib/actions';
 import { botMode, KINDS } from '@/lib/bot';
+import { consentFor } from '@/lib/consent';
 import { sql } from '@/lib/db';
 import { fmtTime } from '@/lib/db';
 import { filled } from '@/lib/templates';
@@ -15,6 +16,8 @@ export default async function Texts({ lead }) {
   const mode = await botMode().catch(() => 'off');
   const [draft] = mode === 'off' ? [] : await sql`select id, body, kind from bot_drafts
     where lead_id = ${lead.id} and status = 'draft' order by id desc limit 1`.catch(() => []);
+  const consent = await consentFor(phone).catch(() => undefined);
+  const mayText = Boolean(consent?.yes_at) || msgs.some((m) => m.direction === 'in');
   const unseen = msgs.some((m) => m.direction === 'in' && m.seen === false);
   return (
     <div className="texts">
@@ -49,17 +52,25 @@ export default async function Texts({ lead }) {
         </form>
       )}
       {!blocked && (
-        <form action={setTextOk} className="row quiet">
-          <input type="hidden" name="lead_id" value={lead.id} />
-          <input type="hidden" name="ok" value={lead.text_ok ? 'no' : 'yes'} />
-          <span className="muted">{lead.text_ok ? 'Marked OK to text. The bot may text this business.' : 'Not marked OK to text, so the bot will not text first.'}</span>
-          <button className="link">{lead.text_ok ? 'Undo' : 'They said yes, mark OK to text'}</button>
-        </form>
+        consent?.yes_at
+          ? <p className="row quiet muted">Permission to text is on file: they replied YES on {fmtTime(consent.yes_at)}.</p>
+          : consent
+            ? <p className="row quiet muted">Permission request sent {fmtTime(consent.asked_at)}. Nothing else goes out until they reply YES.</p>
+            : (
+              <form action={setTextOk} className="row quiet">
+                <input type="hidden" name="lead_id" value={lead.id} />
+                <input type="hidden" name="ok" value="yes" />
+                <span className="muted">No permission to text on file. After they say yes on a call, they get one text asking them to reply YES.</span>
+                {twilioOn() && <button className="link">They said yes: text the permission request</button>}
+              </form>
+            )
       )}
       {blocked
         ? <p className="notice">This number asked not to be contacted, so texting is off for it.</p>
         : twilioOn()
-          ? <TextBox leadId={lead.id} templates={filled(lead)} />
+          ? (mayText
+            ? <TextBox leadId={lead.id} templates={filled(lead)} />
+            : <p className="muted">You can text this business once they reply YES, or if they text you first.</p>)
           : <p className="muted">Texting is not switched on yet.</p>}
     </div>
   );

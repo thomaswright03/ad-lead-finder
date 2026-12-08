@@ -44,6 +44,17 @@ export const SALE_LABEL = '40% off';
 // Placeholders for Thomas to confirm before the site goes public.
 export const TURNAROUND = '2 business days';
 
+/** "pat@example.com" -> "p•••@example.com": enough for the buyer to recognise, useless to anyone else. */
+export const maskEmail = (email) => {
+  const [name, domain] = String(email || '').split('@');
+  return name && domain ? `${name[0]}•••@${domain}` : '';
+};
+/** "602-555-0142" -> "the number ending in 42". */
+export const maskPhone = (phone) => {
+  const d = String(phone || '').replace(/\D/g, '');
+  return d.length >= 4 ? `the number ending in ${d.slice(-2)}` : '';
+};
+
 export const money = (n) => '$' + (Number.isInteger(n) ? n : n.toFixed(2));
 const ALIASES = { three: 'quality-3' }; // old link
 export const findPackage = (id) => PACKAGES.find((p) => p.id === (ALIASES[id] || id));

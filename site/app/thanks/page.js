@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import { findPackage, money, TURNAROUND } from '@/lib/site';
+import { findPackage, maskEmail, money, TURNAROUND } from '@/lib/site';
 import { getOrder } from '@/lib/store';
 import { getCheckout, isOrdersCheckout, stripeOn } from '@/lib/stripe';
 import { orderPaid } from '@/lib/paid';
@@ -31,10 +31,10 @@ export default async function Thanks({ searchParams }) {
   return (
     <main className="wrap page">
       <div className="kicker">Order {order.id}</div>
-      <h2>Got it{order.name ? `, ${order.name.split(' ')[0]}` : ''}. <em>Your new ad is on the way.</em></h2>
+      <h2>Got it. <em>Your new ad is on the way.</em></h2>
       <p className="muted" style={{ maxWidth: '36em' }}>
         We&apos;re remaking the ad for <strong>{order.business}</strong> ({pkg?.name}, {money(order.price)}).
-        You&apos;ll get it at {order.email} and by text at {order.phone} within {TURNAROUND}.
+        You&apos;ll get it by email at {maskEmail(order.email)} within {TURNAROUND}.
       </p>
       {order.status !== 'paid' && (
         <p className="notice">{stripeOn() ? 'We haven’t seen your payment come through yet. If you closed the checkout page, reply to our text and we’ll send a payment link.' : 'Payments aren’t connected yet, so no card was charged.'}</p>

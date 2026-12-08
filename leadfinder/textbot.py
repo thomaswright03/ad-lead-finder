@@ -67,6 +67,18 @@ OPENER = ("Hi, this is {sender}. You said I could text you about ads for {busine
           "Here are examples of flyers I make for local businesses, from {price}: {site} "
           "Any questions, just text me back. Reply STOP to opt out.")
 
+COMPANY = os.environ.get("TEXT_COMPANY") or "Wright AI Solutions"
+# The one text that may go to a number with no written permission on file. The same sentence as
+# consentRequest in web/lib/consent.js; the app stores it, with their YES, as the proof.
+CONSENT_REQUEST = ("{company}: you said we could text you about ad flyers for {business}. "
+                   "Reply YES to get marketing texts from us at this number. Some are written with automated help. "
+                   "Up to 4 msgs/month. Consent is not a condition of buying. Msg & data rates may apply. Reply STOP to opt out.")
+
+
+def consent_request(business: str) -> str:
+    return CONSENT_REQUEST.format(company=COMPANY, business=(business or "your business").strip()[:60])
+
+
 FACTS = """WHAT YOU SELL (the only facts you may state):
 - Wright AI Solutions remakes a local business's Facebook or Instagram ad into a clean,
   phone-sized flyer (1080x1920) that says the customer's problem, the price or deal, and how to call.
@@ -345,7 +357,7 @@ def ask_claude(business: str, texts: list[tuple[str, str]], *, system: str | Non
 # price comes from the list above, and paying happens on a Stripe page: never a card number by text.
 
 def new_order_id() -> str:
-    return f"{datetime.now(timezone.utc):%Y%m%d}-{secrets.token_hex(4)}"
+    return f"{datetime.now(timezone.utc):%Y%m%d}-{secrets.token_hex(16)}"   # long and random: the pay link is the only key to the order
 
 
 def pay_link(order_id: str) -> str:
@@ -563,6 +575,9 @@ create table if not exists lead_tags (
   lead_id bigint not null references leads(id) on delete cascade, tag text not null,
   added_by text, created_at timestamptz not null default now(), primary key (lead_id, tag));
 create table if not exists bot_reviews (day date primary key, data jsonb not null, created_at timestamptz not null default now());
+create table if not exists text_consents (
+  phone text primary key, lead_id bigint, wording text not null, asked_at timestamptz not null default now(),
+  asked_by text, ask_sid text, yes_at timestamptz, yes_body text, yes_text_id bigint);
 create table if not exists orders (
   id text primary key, created_at timestamptz not null default now(), status text not null default 'unpaid', data jsonb not null,
   flyer_status text, flyer_html text, flyer_png bytea, flyer_notes text, flyer_caption text, flyer_made_at timestamptz, sent_at timestamptz);
@@ -587,23 +602,28 @@ MINE = f"""{HAS_TAG.format('ai-outreach-eligible')} and l.status <> 'do_not_call
   and (%(phone)s = '' or right({DIGITS}, 10) = %(phone)s)"""
 LAST = "join lateral (select t.id, t.direction, t.created_at from texts t where t.lead_id = l.id order by t.created_at desc, t.id desc limit 1) last on true"
 
+# Written permission: the stored YES to the permission request (table text_consents). Without it
+# the bot writes nothing for a lead except that one request.
+SAID_YES = f"exists (select 1 from text_consents c where c.phone = right({DIGITS}, 10) and c.yes_at is not null)"
+
+# Tagged as having said yes on a call, never asked in writing yet: they get the permission request.
 NEED_OPENER = f"""
 select l.id, l.business from leads l
 where {MINE} and length({DIGITS}) >= 10
-  and not exists (select 1 from texts t where t.lead_id = l.id)
-  and not exists (select 1 from bot_drafts d where d.lead_id = l.id)
+  and not exists (select 1 from text_consents c where c.phone = right({DIGITS}, 10))
+  and not exists (select 1 from bot_drafts d where d.lead_id = l.id and d.kind = 'consent')
 order by l.id limit %(limit)s"""
 
 NEED_REPLY = f"""
 select l.id, l.business, last.id, extract(epoch from now() - last.created_at) / 3600 from leads l {LAST}
-where {MINE} and last.direction = 'in'
+where {MINE} and {SAID_YES} and last.direction = 'in'
   and not exists (select 1 from bot_drafts d where d.lead_id = l.id and d.reply_to = last.id)
 order by last.id limit %(limit)s"""
 
 # Quiet since our last text: a day for the first nudge, a week more for the second, never a third.
 NEED_NUDGE = f"""
 select l.id, l.business, last.id, {HAS_TAG.format('ai-followup-1-sent')} as second from leads l {LAST}
-where {MINE} and last.direction = 'out'
+where {MINE} and {SAID_YES} and last.direction = 'out'
   and not exists (select 1 from lead_tags g where g.lead_id = l.id and g.tag in {DRIP_DONE})
   and last.created_at < now() - make_interval(hours => case when {HAS_TAG.format('ai-followup-1-sent')}
                                                          then {NUDGE_2_AFTER_HOURS} else {NUDGE_1_AFTER_HOURS} end)
@@ -615,7 +635,7 @@ order by last.created_at limit %(limit)s"""
 # A text order that was paid and not yet confirmed by text. An order row keeps the lead it came from.
 NEED_PAID = f"""
 select l.id, o.id, o.data->>'email', o.data->>'package' from orders o join leads l on l.id::text = o.data->>'leadId'
-where o.status = 'paid' and o.data->>'source' = 'text' and o.data->>'textConfirmed' is null and {MINE}
+where o.status = 'paid' and o.data->>'source' = 'text' and o.data->>'textConfirmed' is null and {MINE} and {SAID_YES}
 order by o.created_at limit %(limit)s"""
 
 
@@ -721,7 +741,7 @@ def work(db, *, ask=ask_claude, nudge=ask_nudge, check=ask_handoff, phone: str =
         return done
     status = "queued" if m == "on" else "draft"
     for lead_id, business in db.execute(NEED_OPENER, {"phone": phone, "limit": MAX_OPENERS}).fetchall():
-        save_draft(db, lead_id, "opener", opener(business), status)
+        save_draft(db, lead_id, "consent", consent_request(business), status)
         done["openers"] += 1
 
     # An order taken by text was paid: one fixed confirmation, and the lead is tagged when it goes out.

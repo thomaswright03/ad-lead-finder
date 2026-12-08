@@ -1,4 +1,5 @@
 import { botMode, deliver, startBotRun } from './bot';
+import { afterYes, consentFor, recordYes, saysYes } from './consent';
 import { sql, today } from './db';
 import { mailOwner } from './mail';
 import { recordOptOut } from './optout';
@@ -97,8 +98,25 @@ export async function handleInbound({ lead, phone, body, textId, send }) {
     return 'opted_out';
   }
   await usual();
+  // Their YES to the permission request: stored as the written permission, then one fixed text
+  // with the examples. Until it is on file the bot writes nothing to this number.
+  const consent = await consentFor(phone);
+  if (consent && !consent.yes_at && saysYes(body) && await recordYes(phone, { body, textId })) {
+    await addTag(lead.id, 'ai-outreach-eligible');
+    await addNote(lead.id, `Written permission to text is on file: they replied ${quote(body)} to "${consent.wording}"`);
+    if (tags.includes('ai-needs-human') || mode === 'off') return 'consent_recorded';
+    if (mode === 'on') {
+      const res = await deliver(lead.id, afterYes(), { by: 'Bot', ...(send && { send }) });
+      if (res.ok) await addTag(lead.id, 'ai-outreach-sent');
+    } else {
+      await sql`insert into bot_drafts (lead_id, kind, body, status, reply_to) values (${lead.id}, 'reply', ${afterYes()}, 'draft', ${textId})`;
+    }
+    return 'consent_recorded';
+  }
   // Not the bot's lead: you answer it yourself.
   if (!eligible) return 'skipped_not_eligible';
+  // Said yes on a call but has not replied YES in writing: a person reads this one.
+  if (!consent?.yes_at) return 'skipped_no_written_consent';
   if (asksNoFollowUp(body) && !tags.includes('ai-followups-stopped')) {
     await addTag(lead.id, 'ai-followups-stopped');
     await addNote(lead.id, `AI stopped follow-ups: the lead asked not to be followed up with (${quote(body)}). The bot still answers if they text.`);

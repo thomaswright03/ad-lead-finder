@@ -21,7 +21,7 @@ export default function ImportForm() {
       <label className="check">
         <input type="checkbox" name="text_ok" value="yes" />
         <span><b>Everyone on this list said it is OK to text them.</b><br />
-          <span className="muted">Leave this off if they have not. Only leads marked OK to text can be texted first.</span></span>
+          <span className="muted">Leave this off if they have not. Each one first gets a single text asking them to reply YES. Nothing else is sent until they do.</span></span>
       </label>
       <div className="row">
         <button className="btn primary" disabled={busy}>{busy ? 'Importing…' : 'Import leads'}</button>

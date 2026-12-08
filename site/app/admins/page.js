@@ -2,6 +2,7 @@ import { requireAdmin } from '@/lib/adminAuth';
 import { runChecks } from '@/lib/health';
 import { findPackage, money } from '@/lib/site';
 import { adminLogout } from './actions';
+import LatestUpdate from './LatestUpdate';
 import Refresh from './Refresh';
 
 export const dynamic = 'force-dynamic';
@@ -105,6 +106,7 @@ export default async function Admin() {
         ))}
       </div>
       {h.deploy.commit && <p className="muted">Deployment: {h.deploy.env} · {h.deploy.commit} · {h.deploy.message.split('\n')[0]}</p>}
+      <LatestUpdate />
     </main>
   );
 }
