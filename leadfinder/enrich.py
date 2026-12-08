@@ -423,13 +423,26 @@ def website_phone(link_url: str, fetch=fetch_html) -> tuple[str, str]:
 MAPS_IMAGE = "gosom/google-maps-scraper@sha256:f77e7ca726750bf46dfad9a1e4713d52dcd7870afcec3e834f2859fa8eb8a05a"
 # Where fast mode searches around (lat,lon). A city not listed skips fast mode and uses the full search.
 CITY_GEO = {
-    "phoenix": "33.4484,-112.0740", "mesa": "33.4152,-111.8315", "scottsdale": "33.4942,-111.9261",
-    "tempe": "33.4255,-111.9400", "chandler": "33.3062,-111.8413", "gilbert": "33.3528,-111.7890",
-    "glendale": "33.5387,-112.1860", "peoria": "33.5806,-112.2374", "surprise": "33.6292,-112.3679",
-    "goodyear": "33.4353,-112.3577", "buckeye": "33.3703,-112.5838", "queen creek": "33.2487,-111.6343",
-    "tucson": "32.2226,-110.9747", "flagstaff": "35.1983,-111.6513", "prescott": "34.5400,-112.4685",
-    "yuma": "32.6927,-114.6277", "sierra vista": "31.5455,-110.2773", "casa grande": "32.8795,-111.7574",
-    "arizona": "33.4484,-112.0740", "az": "33.4484,-112.0740",
+    "phoenix": "33.4484,-112.0740",
+    "mesa": "33.4152,-111.8315",
+    "scottsdale": "33.4942,-111.9261",
+    "tempe": "33.4255,-111.9400",
+    "chandler": "33.3062,-111.8413",
+    "gilbert": "33.3528,-111.7890",
+    "glendale": "33.5387,-112.1860",
+    "peoria": "33.5806,-112.2374",
+    "surprise": "33.6292,-112.3679",
+    "goodyear": "33.4353,-112.3577",
+    "buckeye": "33.3703,-112.5838",
+    "queen creek": "33.2487,-111.6343",
+    "tucson": "32.2226,-110.9747",
+    "flagstaff": "35.1983,-111.6513",
+    "prescott": "34.5400,-112.4685",
+    "yuma": "32.6927,-114.6277",
+    "sierra vista": "31.5455,-110.2773",
+    "casa grande": "32.8795,-111.7574",
+    "arizona": "33.4484,-112.0740",
+    "az": "33.4484,-112.0740",
 }
 
 
@@ -504,7 +517,7 @@ def _maps_search(query: str, geo: str | None, timeout: int) -> list[dict] | None
         else:
             args += ["-exit-on-inactivity", "30s"]
         try:
-            subprocess.run(prefix + args, cwd=tmp, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=timeout)
+            subprocess.run(prefix + args, check=False, cwd=tmp, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=timeout)
         except subprocess.TimeoutExpired:
             pass  # use whatever it wrote before the time ran out
         except OSError as e:

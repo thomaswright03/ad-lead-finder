@@ -32,7 +32,7 @@ from pathlib import Path
 import yaml
 
 from . import remake as remaker
-from .enrich import DEFAULT_TEMPLATES, city_of, fill_message, find_phone, is_local, lazy_score, messenger_link, own_site, maps_phone, trade_of, valid_phone, website_phone
+from .enrich import DEFAULT_TEMPLATES, city_of, fill_message, find_phone, is_local, lazy_score, maps_phone, messenger_link, own_site, trade_of, valid_phone, website_phone
 from .filters import FilterConfig, check_page, prefilter, shortfall
 from .output import write_csv, write_hand_csv, write_sheet
 from .parse import Ad
