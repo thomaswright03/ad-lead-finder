@@ -390,3 +390,24 @@ def test_the_last_question_has_no_price_and_names_the_promo_code():
     assert "Last thing: one Animated flyer or the 3-pack? And we'll be sure to use your\n    promo code FLYER40." in told
     assert "promo code MIKE40." in tb.instructions("Ace Fence", "MIKE40")
     assert "with both prices" not in told and "if they\nask what something costs, answer in one line" in told
+
+
+def test_an_answer_without_its_tags_is_asked_for_once_more(monkeypatch):
+    plain = "Thanks. Last thing: one Animated flyer or the 3-pack? And we'll be sure to use your promo code FLYER40."
+    answers = [plain, f"<text>{plain}</text>"]
+    prompts = []
+
+    def fake(prompt, system, **kw):
+        prompts.append(prompt)
+        return answers.pop(0)
+    monkeypatch.setattr(tb, "claude", fake)
+    r = tb.ask_claude("Ace Fence", [("out", "x"), ("in", "tougheddie03@gmail.com")])
+    assert r.text == plain and r.handoff is None and len(prompts) == 2
+    assert "none of the three output forms" in prompts[1] and plain in prompts[1] and "asked again" in r.raw
+    # a second miss still goes to a person: nothing untagged is ever sent
+    answers[:] = [plain, plain]
+    r = tb.ask_claude("Ace Fence", [("out", "x"), ("in", "ok")])
+    assert r.text is None and r.handoff == tb.NO_ANSWER
+    # and a tagged answer costs no second run
+    answers[:] = ["<text>ok</text>"]; prompts.clear()
+    assert tb.ask_claude("Ace Fence", [("in", "hi")]).text == "ok" and len(prompts) == 1

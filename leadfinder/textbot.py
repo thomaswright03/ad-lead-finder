@@ -242,7 +242,8 @@ message is not in English; or you are not sure what they mean.
 If they say no or that they are not interested, do not hand off and do not pitch: reply with one
 short friendly line that accepts it, with no question and no link.
 
-OUTPUT, exactly one of:
+OUTPUT, exactly one of these three forms and nothing else. The example texts above show only the
+words: a text you send always goes between <text> and </text>, or it is not sent at all.
 <text>the text to send</text>
 <order>{{"package": "basic" or "basic-3" or "quality" or "quality-3" or "animated" or "animated-3", "service": "what the flyer advertises", "priceInfo": "the price to show, or empty", "deal": "the deal to show, or empty", "email": "their email", "notes": "anything else they asked for, or empty"}}</order>
 HANDOFF: one short reason
@@ -391,6 +392,9 @@ def read_order(raw: str) -> tuple[dict | None, str]:
     return order, ""
 
 
+NO_ANSWER = "the bot gave no usable answer"   # none of the three output forms
+
+
 def read_reply(raw: str, lead_texts=()) -> Reply:
     raw = (raw or "").strip()
     m = re.search(r"<order>(.*?)</order>", raw, re.S)
@@ -405,7 +409,7 @@ def read_reply(raw: str, lead_texts=()) -> Reply:
     m = re.search(r"HANDOFF:\s*(.+)", raw)
     if m:
         return Reply(handoff=m.group(1).strip()[:200].rstrip(". "))   # notes add their own full stop
-    return Reply(handoff="the bot gave no usable answer")
+    return Reply(handoff=NO_ANSWER)
 
 
 def transcript(texts: list[tuple[str, str]]) -> str:
@@ -469,12 +473,23 @@ def instructions(business: str = "{business}", code: str | None = None, trade: s
 def ask_claude(business: str, texts: list[tuple[str, str]], *, system: str | None = None, code: str | None = None,
                trade: str | None = None, ad: str | None = None, **kw) -> Reply:
     """The reply to a lead's latest text. `system` swaps in other instructions (the test page uses it)."""
-    out = claude(f"Conversation so far:\n{transcript(texts)}\n\nWrite the output now for their most recent message.",
-                 system or instructions(business, code, trade, ad), **kw)
+    prompt = f"Conversation so far:\n{transcript(texts)}\n\nWrite the output now for their most recent message."
+    system = system or instructions(business, code, trade, ad)
+    theirs = [b for d, b in texts if d == "in"]
+    out = claude(prompt, system, **kw)
     if out is None:
         return Reply(handoff=COULD_NOT_RUN)
-    r = read_reply(out, [b for d, b in texts if d == "in"])
+    r = read_reply(out, theirs)
     r.raw = out.strip()
+    if r.handoff == NO_ANSWER:
+        # A good answer written without its tags must not stall an order: it is asked for once more.
+        # A second miss still goes to a person, so nothing untagged is ever sent.
+        again = claude(f"{prompt}\n\nYou answered:\n{out.strip()[:1500]}\n\nThat was none of the three output forms, so "
+                       "nothing was sent. Write it again as exactly one of: <text>the text to send</text>, "
+                       "<order>{...}</order>, or HANDOFF: one short reason.", system, **kw)
+        if again is not None:
+            r = read_reply(again, theirs)
+            r.raw = f"{out.strip()}\n(asked again, because the output form was missing)\n{again.strip()}"
     return r
 
 
