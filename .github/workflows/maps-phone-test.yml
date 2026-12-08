@@ -1,0 +1,34 @@
+# Temporary test: can the Google Maps scraper (Thomas's "phone" folder tool) reach Google from a GitHub runner?
+name: Maps phone test
+on:
+  push:
+    branches: [claude/project-thread-qe0fso]
+    paths: [.github/workflows/maps-phone-test.yml]
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Fast mode (no browser)
+        run: |
+          mkdir -p w && cd w
+          printf '%s\n' "Arizona Fence Company Phoenix AZ" "Mister Sparky Phoenix AZ" "Paul's Hardware Phoenix AZ" > q.txt
+          time docker run --rm -v "$PWD:/w" gosom/google-maps-scraper -input /w/q.txt -results /w/fast.json -json -depth 1 \
+            -fast-mode -geo 33.4484,-112.0740 -radius 50000 -zoom 11 -exit-on-inactivity 20s 2>&1 | tail -20 || true
+          ls -la; python3 -c "
+          import json;t=open('fast.json').read().strip()
+          d=json.loads(t) if t.startswith('[') else [json.loads(l) for l in t.splitlines() if l.strip()]
+          print(len(d),'results')
+          [print(r.get('title'),'|',r.get('phone'),'|',r.get('address')) for r in d[:15]]" || true
+      - name: Full mode (browser)
+        run: |
+          mkdir -p w2 && cd w2
+          printf '%s\n' "Arizona Fence Company Phoenix AZ" > q.txt
+          time timeout 300 docker run --rm -v "$PWD:/w" gosom/google-maps-scraper -input /w/q.txt -results /w/full.json -json -depth 1 -exit-on-inactivity 45s 2>&1 | tail -20 || true
+          python3 -c "
+          import json
+          for l in open('full.json'):
+              l=l.strip()
+              if l: r=json.loads(l); print(r.get('title'),'|',r.get('phone'),'|',r.get('address'))" || true
