@@ -31,7 +31,8 @@ export default async function Pay({ params, searchParams }) {
       </main>
     );
   }
-  const rows = [['Flyer', pkg.name], ['It advertises', order.service], ['Price to show', order.priceInfo], ['Deal to show', order.deal], ['Notes', order.notes], ['Emailed to', maskEmail(order.email)]];
+  const rows = [['Flyer', pkg.name], ['It advertises', order.service], ['Price to show', order.priceInfo], ['Deal to show', order.deal], ['Notes', order.notes], ['Emailed to', maskEmail(order.email)],
+    ['Promo code', order.promo && order.fullPrice ? `${order.promo}: ${money(order.fullPrice)} regular price, you pay ${money(order.price)}` : '']];
   return (
     <main className="wrap page pay">
       <div className="kicker">Order {order.id}</div>

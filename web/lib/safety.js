@@ -354,6 +354,9 @@ export function latestStopRequest(history) {
 
 /** A stop request with this reason gets no automatic confirmation text, only a person. */
 export const CRISIS_REASON = 'possible crisis situation';
+// The one fixed text sent when a reply reads like a crisis, before it is handed to a person.
+// The same sentence is in leadfinder/botlab.py.
+export const CRISIS_REPLY = "I'm an automated assistant and can't help with this, but people can. Call or text 988 any time, or 911 in an emergency.";
 
 const ESCALATION_PATTERNS = [
   {
@@ -456,7 +459,8 @@ export function disallowedLinks(text) {
 // ---------------------------------------------------------------------------
 
 /** The service's real prices. The bot may write these dollar amounts and no others. */
-export const APPROVED_PRICES = [14.99, 30.99, 18.99, 38.99, 28.99, 58.99];
+// Full prices (the site) and the prices with the promo code (40% off), which is what leads are quoted.
+export const APPROVED_PRICES = [24.99, 51.99, 31.99, 64.99, 47.99, 97.99, 14.99, 31.19, 19.19, 38.99, 28.79, 58.79];
 
 const NEGATION_BEFORE = /\b(?:no|not|never|can'?t|cannot|won'?t|don'?t|doesn'?t|isn'?t|aren'?t|unable\s+to|without)\s+(?:\w+\s+){0,4}$/i;
 const negatedBefore = (text, index) => NEGATION_BEFORE.test(text.slice(Math.max(0, index - 60), index));

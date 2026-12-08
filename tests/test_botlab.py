@@ -7,7 +7,7 @@ from leadfinder import botlab as bl
 from leadfinder import textbot as tb
 
 
-def lab(reply="<text>The animated flyer is $28.99.</text>", check=None, nudge=None, rules=None):
+def lab(reply="<text>The animated flyer is $28.79.</text>", check=None, nudge=None, rules=None):
     def ask(business, texts, system):
         r = tb.read_reply(reply)
         r.raw = reply
@@ -31,7 +31,7 @@ def test_it_starts_with_the_real_opening_text():
 def test_a_price_question_gets_answered():
     l = lab()
     l.say("Ya how much for the animated ones")
-    assert outs(l)[-1] == "The animated flyer is $28.99." and l.status() == "answering"
+    assert outs(l)[-1] == "The animated flyer is $28.79." and l.status() == "answering"
 
 
 def test_a_stop_request_is_confirmed_once_and_then_nothing_is_sent():
@@ -97,7 +97,7 @@ ORDER = '<order>{"package": "animated", "service": "pool cleaning", "priceInfo":
 def test_an_order_gets_the_fixed_pay_link_text_and_then_a_paid_confirmation():
     l = lab(reply=ORDER)
     l.say("amy@falconpools.com")
-    assert "$28.99" in outs(l)[-1] and f"{tb.SITE}/pay/" in outs(l)[-1] and "ai-order-link-sent" in l.tags
+    assert "$28.79" in outs(l)[-1] and f"{tb.SITE}/pay/" in outs(l)[-1] and "ai-order-link-sent" in l.tags
     assert l.state()["order"]["paid"] is False
     l.pay()
     assert outs(l)[-1] == tb.paid_text("amy@falconpools.com") and "ai-order-placed" in l.tags

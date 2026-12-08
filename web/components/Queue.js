@@ -1,9 +1,12 @@
 import Link from 'next/link';
 import { requireAuth } from '@/lib/auth';
 import { TZ, fmtDate, safe, sql, today } from '@/lib/db';
+import { dncTable } from '@/lib/dnc';
 import { OPEN, STATUSES } from '@/lib/outcomes';
 import LeadCard from './LeadCard';
 import Nav from './Nav';
+
+const isCallKind = (kind) => kind === 'call';
 
 // Follow-ups that are due come first, then new leads: Arizona numbers, then the laziest ads.
 export default async function Queue({ kind }) {
@@ -21,6 +24,12 @@ export default async function Queue({ kind }) {
     select count(distinct a.lead_id)::int as n from activities a join leads l on l.id = a.lead_id
     where l.kind = ${kind} and a.outcome not in ('note', 'text_reply')
       and (a.created_at at time zone ${TZ})::date = ${t}`, []);
+  await dncTable().catch(() => {});
+  const [{ n: dncDue } = { n: 0 }] = !isCallKind(kind) ? [] : await sql`
+    select count(*)::int as n from leads l left join dnc_checks d
+      on d.phone = right(regexp_replace(coalesce(l.phone, ''), '\\D', '', 'g'), 10)
+    where l.kind = 'call' and l.status in ${sql(OPEN)} and length(regexp_replace(coalesce(l.phone, ''), '\\D', '', 'g')) >= 10
+      and (d.phone is null or d.checked_at < now() - interval '31 days')`.catch(() => []);
   const [next, ...rest] = leads;
   const isCall = kind === 'call';
   const total = done + leads.length;
@@ -44,6 +53,12 @@ export default async function Queue({ kind }) {
             <small>{done} done{later ? ` · ${later} scheduled for later` : ''}</small>
           </div>
         </div>
+        {isCall && dncDue > 0 && (
+          <p className="notice">
+            <b>{dncDue} lead{dncDue === 1 ? ' has' : 's have'} not been checked against the Do Not Call Registry in the last 31 days.</b>{' '}
+            Their Call button is hidden until they are. <Link href="/dnc">Run the check</Link>
+          </p>
+        )}
         {!next && <p className="empty"><b>All done for today.</b><br />New leads appear here each morning after the lead finder runs.</p>}
         {next && <LeadCard lead={next} />}
         {rest.length > 0 && (

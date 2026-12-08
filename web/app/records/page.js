@@ -1,0 +1,43 @@
+import Nav from '@/components/Nav';
+import DeleteOld from '@/components/DeleteOld';
+import { requireAuth } from '@/lib/auth';
+import { fmtDate } from '@/lib/db';
+import { pastDue } from '@/lib/records';
+
+export const dynamic = 'force-dynamic';
+
+export default async function Records() {
+  await requireAuth();
+  const groups = await pastDue();
+  const due = groups.filter((g) => g.count > 0);
+  return (
+    <>
+      <Nav current="dnc" />
+      <main>
+        <h1>Old records</h1>
+        <p className="muted">
+          The privacy policy on your site says how long each kind of record is kept. This page shows what is past its period.
+          Nothing is deleted by itself: you get an email on the first of each month, and you delete here with your PIN.
+        </p>
+        <section className="card">
+          <h2>{due.length ? 'Past their period now' : 'Nothing is past its period'}</h2>
+          <table>
+            <thead><tr><th>Records</th><th>Kept</th><th>Past the period</th><th>Oldest</th><th></th></tr></thead>
+            <tbody>
+              {groups.map((g) => (
+                <tr key={g.id}>
+                  <td><strong>{g.title}</strong><br /><span className="muted">{g.note}</span></td>
+                  <td>{g.rule}</td>
+                  <td>{g.count}</td>
+                  <td>{g.oldest ? fmtDate(g.oldest) : ''}</td>
+                  <td>{g.count > 0 && <DeleteOld group={g.id} count={g.count} />}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          <p className="muted">Deleting cannot be undone. If you need a record for a dispute or a tax question, save it first.</p>
+        </section>
+      </main>
+    </>
+  );
+}

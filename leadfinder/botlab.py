@@ -29,6 +29,8 @@ from . import textbot as tb
 
 RULES = Path(__file__).resolve().parent.parent / "web" / "scripts" / "rules.mjs"
 # The same sentence as STOP_CONFIRMATION in web/lib/inbound.js.
+# The same sentence as CRISIS_REPLY in web/lib/safety.js.
+CRISIS_REPLY = "I'm an automated assistant and can't help with this, but people can. Call or text 988 any time, or 911 in an emergency."
 STOP_CONFIRMATION = f"got it, you won't get any more texts from {os.environ.get('TEXT_COMPANY') or 'Wright AI Solutions'}."
 MODEL = os.environ.get("TEXT_BOT_MODEL") or None
 
@@ -166,6 +168,11 @@ class Lab:
             self.tag("ai-followups-stopped")
             self.note(f'AI stopped follow-ups: the lead asked not to be followed up with ("{body}"). The bot still answers if they text.')
             self.event("They asked not to be followed up with, so nudges are off. The bot still answers.", "info")
+        if (v["escalate"] or [""])[0] == "possible crisis situation":
+            self.send(CRISIS_REPLY, "Crisis text. Fixed wording, no AI.")
+            self.hand_over("possible crisis situation", body)
+            self.event("Reads like a crisis: the fixed text with 988 and 911 was sent, then it was handed to you. Decided by fixed rules, before any AI.", "warn")
+            return
         if "ai-needs-human" in self.tags:
             self.event("You have this conversation, so the bot stays quiet. Give it back to the bot to see it answer.", "warn")
             return

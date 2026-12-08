@@ -10,7 +10,7 @@ export default function Privacy() {
     <main className="wrap page legal">
       <div className="kicker">Privacy policy</div>
       <h2>What we collect and what we do with it.</h2>
-      <p className="muted">Effective December 7, 2026</p>
+      <p className="muted">Effective December 8, 2026</p>
 
       <h3>Who we are</h3>
       <p>{LEGAL_NAME} (&ldquo;we&rdquo;) runs this website and makes ad flyers for local businesses. Our mailing address is {ADDRESS}. For anything in this policy, email {mail}.</p>
@@ -33,7 +33,10 @@ export default function Privacy() {
       </ul>
 
       <h3>Artificial intelligence</h3>
-      <p>Your flyer and caption are written with the help of an AI model, and some of our text messages are written by an AI assistant. To do that, your order details, the pictures you send and the messages in your conversation are sent to our AI provider, Anthropic. We do not use your information to train AI models of our own.</p>
+      <p>Your flyer and caption are written with the help of an AI model, and some of our text messages are written by an AI assistant. To do that, your order details, the pictures you send and the messages in your conversation are sent to our AI provider, Anthropic. We do not use your information to train AI models of our own, and we have set our account with Anthropic so that what we send is not used to train its models.</p>
+
+      <h3>Please don&apos;t send sensitive information</h3>
+      <p>We only need what goes on a flyer. Please do not send health information, financial account or card numbers, Social Security or ID numbers, or anything about children, in the order form, by email or by text. If you send it by mistake, email {mail} and we will delete it.</p>
 
       <h3>Who receives it</h3>
       <p>We do not sell personal information, and we do not share it for targeted advertising. We pass it only to the companies that run parts of this service for us:</p>
@@ -48,7 +51,13 @@ export default function Privacy() {
       <p>We may also disclose information if the law requires it, or to a buyer if the business is sold.</p>
 
       <h3>How long we keep it</h3>
-      <p>We keep order records, messages and uploads for as long as we need them for the purposes above and for our business records. You can ask us to delete them sooner (see Your choices). We keep the list of numbers that asked us to stop contacting them, and the record of permission to text, for as long as we operate, so those choices keep being honored.</p>
+      <ul>
+        <li><strong>Orders and the files you upload:</strong> 2 years after the order.</li>
+        <li><strong>Businesses we contacted that never ordered:</strong> 1 year after our last contact.</li>
+        <li><strong>Text messages and the record of your permission to be texted:</strong> 5 years.</li>
+        <li><strong>The list of numbers that asked us to stop contacting them:</strong> 10 years, so that choice keeps being honored.</li>
+      </ul>
+      <p>We review what is past these periods once a month and delete it then, so a record can remain for a few weeks beyond its period. You can ask us to delete your information sooner (see Your choices). Stripe keeps its own record of your payment under its own policy.</p>
 
       <h3>Your choices</h3>
       <ul>

@@ -1,6 +1,9 @@
 // The opening texts, from Thomas's four scripts. {business} and {problem} are filled in per lead.
 // Change the price or the wording here; nothing else needs to change.
-export const PRICE = process.env.TEXT_PRICE || '$14.99';
+// The promo code handed to the businesses you contact. The site shows the full prices and no code;
+// the same code is checked by the site (site/lib/promo.js) and used by the bot (leadfinder/textbot.py).
+export const CODE = (process.env.PROMO_CODE || 'FLYER40').trim().toUpperCase();
+export const PRICE = process.env.TEXT_PRICE || `$14.99 with code ${CODE}`;
 export const SITE = process.env.TEXT_SITE || 'wrightaisolutions.org';
 
 export const TEMPLATES = [
@@ -9,11 +12,11 @@ export const TEMPLATES = [
   { id: 'ask', name: '2. Ask first',
     text: 'Hey, is this {business}?' },
   { id: 'ask2', name: '2b. After they say yes',
-    text: 'Can I send you an ad like one I did for another company? Might get more traction than your current ad.' },
+    text: 'Can I send you an example of the ads I make? Might get more traction than your current ad.' },
   { id: 'ask3', name: '2c. After they say sure',
-    text: "It's {price}, but here's one I did for another company: {site}" },
+    text: "It's {price}. Here's an example: {site}" },
   { id: 'website', name: '3. Point to the website',
-    text: "Creating ads for your business sucks. You're a business owner, not a photographer. Get a proven ad from {site} for {price}." },
+    text: "Creating ads for your business sucks. You're a business owner, not a photographer. Get a better ad from {site} for {price}." },
   { id: 'chat', name: '4. Start the order in the chat',
     text: 'Can I send an ad to you?' },
   { id: 'chat2', name: '4b. After they say sure',

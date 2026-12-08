@@ -156,3 +156,30 @@ create table if not exists text_consents (
   yes_body    text,
   yes_text_id bigint
 );
+
+-- National Do Not Call Registry: what the last check said about each lead's number (web/lib/dnc.js).
+-- The registry itself is never stored; the list is read in the browser and only lead numbers are kept.
+create table if not exists dnc_checks (
+  phone      text primary key,                        -- ten digits
+  listed     boolean not null,
+  checked_at timestamptz not null default now(),
+  checked_by text
+);
+
+-- Wrong sign-in tries, so five from one address in 15 minutes lock that address out (both apps).
+create table if not exists login_tries (
+  door    text not null,                               -- 'app', 'orders' or 'admins'
+  address text not null,
+  at      timestamptz not null default now()
+);
+
+-- Versions 2 and 3 of a 3-pack order. Version 1 is on the order's own row.
+create table if not exists order_flyers (
+  order_id text not null references orders(id) on delete cascade,
+  n        int not null,
+  html     text,
+  png      bytea not null,
+  video    bytea,
+  caption  text,
+  primary key (order_id, n)
+);

@@ -23,7 +23,7 @@ export function createCheckout({ order, pkg, origin, cancelUrl }) {
     mode: 'payment',
     'line_items[0][quantity]': '1',
     'line_items[0][price_data][currency]': 'usd',
-    'line_items[0][price_data][unit_amount]': String(Math.round(pkg.sale * 100)),
+    'line_items[0][price_data][unit_amount]': String(Math.round((order.price ?? pkg.price) * 100)),
     'line_items[0][price_data][product_data][name]': pkg.name,
     customer_email: order.email,
     client_reference_id: order.id,

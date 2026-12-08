@@ -1,24 +1,45 @@
-import { alertOwner } from '@/lib/email';
+import { emailFlyer } from '@/lib/deliver';
+import { alertOwner, draftMessage, emailOn } from '@/lib/email';
 import { getOrder, saveOrder } from '@/lib/store';
 
 export const dynamic = 'force-dynamic';
 
-const WHAT = {
-  done: 'is ready to review and send',
-  needs_photo: 'needs a photo before it can be made',
-  failed: 'could not be made and needs a look',
-};
-
-// The flyer maker calls this when it finishes an order. It takes no secret because all it can do
-// is email the owner once about a flyer result that really is saved on that order.
+// The flyer maker calls this when it finishes an order. A finished flyer on a paid order is emailed
+// to the customer straight away, once, and the owner is told. A 3-pack is finished only when all
+// three flyers are made, and they go in one email. Anything else (a photo is needed, it failed)
+// goes to the owner only.
+// It takes no secret because all it can do is that one email to the address already on the order,
+// about a flyer result that really is saved there.
 export async function POST(req) {
   const id = new URL(req.url).searchParams.get('id') || '';
-  const order = /^[\w-]{6,40}$/.test(id) ? await getOrder(id) : null;
-  if (!order?.flyer || order.flyerAlert === order.flyer.madeAt) return Response.json({ sent: false });
-  const sent = await alertOwner(
-    `Flyer for ${order.business} ${order.flyer.status === 'done' ? 'is ready' : 'needs you'}`,
-    `The flyer for ${order.business} (order ${order.id}) ${WHAT[order.flyer.status] || order.flyer.status}.\n\n${process.env.SITE_URL || ''}/orders`,
-  );
-  if (sent) await saveOrder({ ...order, flyerAlert: order.flyer.madeAt });
-  return Response.json({ sent });
+  const order = /^[\w-]{6,64}$/.test(id) ? await getOrder(id) : null;
+  const made = order?.flyer ? new Date(order.flyer.madeAt).toISOString() : '';
+  if (!made || order.flyerAlert === made) return Response.json({ sent: false });
+  // Claim this result first, so two calls at once cannot email the customer twice.
+  await saveOrder({ ...order, flyerAlert: made });
+
+  const orders = `${process.env.SITE_URL || ''}/orders`;
+  const about = `The flyer for ${order.business} (order ${order.id})`;
+  const status = order.flyer.status;
+  let delivered = false;
+  let subject = `Flyer for ${order.business} needs you`;
+  let text = `${about} ${status === 'needs_photo' ? 'needs a photo before it can be made' : status === 'failed' ? 'could not be made and needs a look' : status}.`;
+
+  if (status === 'done') {
+    if (order.sentAt) return Response.json({ sent: false });
+    if (order.status !== 'paid') text = `${about} is made, but the order is not marked paid, so it was not emailed.`;
+    else if (!emailOn()) text = `${about} is made, but email is not set up, so it was not sent.`;
+    else {
+      try {
+        await emailFlyer(order, draftMessage(order));
+        delivered = true;
+        subject = `Flyer for ${order.business} was emailed to the customer`;
+        text = `${about} is made and was emailed to ${order.email} just now. Nobody looked at it first, so have a look and send a corrected one if anything is off.`;
+      } catch (e) {
+        text = `${about} is made, but the email to the customer did not send (${e.message}). Send it from the orders page.`;
+      }
+    }
+  }
+  const sent = await alertOwner(subject, `${text}\n\n${orders}`);
+  return Response.json({ sent, delivered });
 }

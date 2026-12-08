@@ -28,7 +28,7 @@ def test_messages_a_person_should_answer():
 
 
 def test_drafts_that_break_a_rule_are_blocked():
-    ok = "The Quality flyer is $18.99. You can see examples and order at wrightaisolutions.org"
+    ok = "The Quality flyer is $19.19. You can see examples and order at wrightaisolutions.org"
     assert tb.problem(ok) is None
     assert "link" in tb.problem("See bit.ly/abc for more")
     assert "link" in tb.problem("Order at https://wrightaisolutions.com")
@@ -178,8 +178,19 @@ def test_the_price_list_matches_the_website():
     tiers = re.findall(r"id: '(\w+)',\s+name: '\w+',\s+single: ([\d.]+),\s+pack: ([\d.]+)", site)
     assert len(tiers) == 3
     for tier, single, pack in tiers:
-        assert tb.PACKAGES[tier][1] == single and tb.PACKAGES[f"{tier}-3"][1] == pack
-    assert {price for _, price in tb.PACKAGES.values()} == tb.PRICES
+        assert tb.FULL[tier][1] == single and tb.FULL[f"{tier}-3"][1] == pack
+    # The site shows full prices; a lead with the promo code pays 40% less, to the cent.
+    assert re.search(r"PROMO_PERCENT = (\d+)", site).group(1) == str(tb.PROMO_PERCENT)
+    assert {k: v[1] for k, v in tb.PACKAGES.items()} == {"basic": "14.99", "basic-3": "31.19", "quality": "19.19",
+                                                         "quality-3": "38.99", "animated": "28.79", "animated-3": "58.79"}
+    assert tb.PRICES == {p for _, p in tb.FULL.values()} | {p for _, p in tb.PACKAGES.values()}
+    # One promo code everywhere: the site checks it, the app's scripts and the bot hand it out.
+    root = Path(tb.__file__).parent.parent
+    codes = {re.search(r"PROMO_CODE \|\| '(\w+)'", (root / f).read_text()).group(1) for f in ("site/lib/promo.js", "web/lib/templates.js")}
+    assert codes == {tb.PROMO_CODE}
+    safety = (root / "web" / "lib" / "safety.js").read_text()
+    approved = set(re.search(r"APPROVED_PRICES = \[([^\]]+)\]", safety).group(1).replace(" ", "").split(","))
+    assert approved == tb.PRICES
 
 
 def test_reading_an_order():
@@ -195,11 +206,11 @@ def test_reading_an_order():
 def test_the_order_text_is_fixed_wording_with_our_price_and_our_link():
     order = tb.read_reply(f"<order>{GOOD_ORDER}</order>").order
     text = tb.order_text("Ace Fence", order, "20261207-ab12cd34")
-    assert "$18.99" in text and f"{tb.SITE}/pay/20261207-ab12cd34" in text and "bob@acefence.com" in text
+    assert "$19.19 with your code FLYER40 (regular $31.99)" in text and f"{tb.SITE}/pay/20261207-ab12cd34" in text and "bob@acefence.com" in text
     assert len(text) <= tb.MAX_LEN and tb.problem(text) is None
     assert tb.problem(tb.paid_text("bob@acefence.com")) is None
     # The price always comes from the list, whatever the bot was told.
-    assert "$58.99" in tb.order_text("Ace", {**order, "package": "animated-3"}, "x")
+    assert "$58.79" in tb.order_text("Ace", {**order, "package": "animated-3"}, "x")
 
 
 def test_an_email_address_is_not_a_link():
@@ -241,7 +252,7 @@ def test_an_order_is_saved_the_way_the_website_saves_one():
     saved = db.orders[oid]
     assert re.fullmatch(r"[0-9a-f-]+", oid)                      # the site only opens ids like this
     assert saved["status"] == "unpaid" and saved["source"] == "text" and saved["leadId"] == "7"
-    assert saved["price"] == 18.99 and saved["business"] == "Ace Fence" and saved["area"] == "Phoenix"
+    assert saved["price"] == 19.19 and saved["fullPrice"] == 31.99 and saved["promo"] == "FLYER40" and saved["business"] == "Ace Fence" and saved["area"] == "Phoenix"
     assert saved["photoFiles"] == ["1.png"] and saved["adFiles"] == ["1.jpg"]
     assert ("photo", "1.png", "image/png") in db.files and ("ad", "1.jpg", "image/jpeg") in db.files
     # An ad that can no longer be downloaded does not stop the order.
