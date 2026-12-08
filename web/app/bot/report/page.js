@@ -25,7 +25,7 @@ export default async function Report({ searchParams }) {
 
   return (
     <>
-      <Nav current="bot" />
+      <Nav current="botreport" />
       <main>
         <p><Link href="/bot">‹ Back to the bot</Link></p>
         <h1>Daily bot report</h1>

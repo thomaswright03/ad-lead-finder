@@ -12,7 +12,7 @@ export default async function Records() {
   const due = groups.filter((g) => g.count > 0);
   return (
     <>
-      <Nav current="dnc" />
+      <Nav current="records" />
       <main>
         <h1>Old records</h1>
         <p className="muted">

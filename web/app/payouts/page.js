@@ -4,11 +4,10 @@ import { requireAuth } from '@/lib/auth';
 import { giveOrderAction, markPaidOut, removeCredit } from '@/lib/actions';
 import { sql, today } from '@/lib/db';
 import { creditPaidOrders, listPeople, peopleTables } from '@/lib/people';
-import { dollars, nameKey } from '@/lib/payoutRules';
+import { dollars, nameKey, PACKAGES } from '@/lib/payoutRules';
 
 export const dynamic = 'force-dynamic';
 
-const PACKAGES = { basic: 'Basic flyer', 'basic-3': '3 basic flyers', quality: 'Quality flyer', 'quality-3': '3 quality flyers', animated: 'Animated flyer', 'animated-3': '3 animated flyers' };
 const monthName = (m) => new Date(`${m}-15T12:00:00Z`).toLocaleString('en-US', { month: 'long', year: 'numeric', timeZone: 'UTC' });
 const dayOf = (d) => new Date(d).toLocaleDateString('en-US', { timeZone: 'America/Phoenix', month: 'short', day: 'numeric' });
 const shift = (m, by) => { const d = new Date(`${m}-15T12:00:00Z`); d.setUTCMonth(d.getUTCMonth() + by); return d.toISOString().slice(0, 7); };

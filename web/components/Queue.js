@@ -1,10 +1,11 @@
 import Link from 'next/link';
-import { requireAuth } from '@/lib/auth';
+import { isOwner, requireAuth, who } from '@/lib/auth';
 import { TZ, fmtDate, safe, sql, today } from '@/lib/db';
 import { dncTable } from '@/lib/dnc';
 import { OPEN, STATUSES } from '@/lib/outcomes';
 import LeadCard from './LeadCard';
 import Nav from './Nav';
+import Pipeline from './Pipeline';
 
 const isCallKind = (kind) => kind === 'call';
 
@@ -38,6 +39,7 @@ export default async function Queue({ kind }) {
     <>
       <Nav current={isCall ? 'calls' : 'messages'} />
       <main>
+        {isCall && <Pipeline owner={await isOwner()} name={await who()} />}
         <div className="pagehead">
           <div>
             <h1>{isCall ? 'Call today' : 'No phone number'}</h1>

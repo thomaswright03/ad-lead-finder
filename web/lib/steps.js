@@ -1,0 +1,18 @@
+// The whole app is eight places: the seven pipeline steps (lib/pipelineWords.js) and Results.
+// Each older page lives under one of them as a tab: [key, label, href]. A page tells the menu
+// where it is with <Nav current="key" />.
+
+export const TABS = {
+  find: [['new', 'Found today', '/leads?step=new'], ['leads', 'All leads', '/leads'], ['import', 'Import', '/import']],
+  call: [['calls', 'Call today', '/'], ['messages', 'No phone', '/messages'], ['dnc', 'Do Not Call', '/dnc']],
+  text: [['waiting', 'Waiting for an answer', '/texts?step=waiting'], ['texts', 'All conversations', '/texts']],
+  order: [['talking', 'Talking with the bot', '/texts?step=talking'], ['bot', 'Bot and Needs you', '/bot']],
+  pay: [['pay', 'Has the pay link', '/texts?step=pay']],
+  flyer: [['flyers', 'Orders and flyers', '/flyers']],
+  payout: [['payouts', 'Payouts', '/payouts']],
+  results: [['report', 'Results', '/report'], ['botreport', 'Bot report', '/bot/report'], ['records', 'Old records', '/records']],
+};
+export const RESULTS = { key: 'results', name: 'Results', href: '/report' };
+
+/** Which of the eight places a page key belongs to; Call when the key is unknown. */
+export const placeOf = (current) => Object.keys(TABS).find((k) => TABS[k].some(([key]) => key === current)) || 'call';
