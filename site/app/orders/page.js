@@ -52,7 +52,7 @@ export default async function Orders() {
                     ? <video src={`/orders/flyer/${o.id}/video`} poster={`/orders/flyer/${o.id}`} controls loop muted playsInline />
                     : <a href={`/orders/flyer/${o.id}`} target="_blank"><img src={`/orders/flyer/${o.id}`} alt="Finished flyer" /></a>}
                   <div>
-                    <p className="muted">Made {when(o.flyer.madeAt)}{o.sentAt ? ` · sent ${when(o.sentAt)}` : ' · not sent yet'}. Check the price and deal before sending.{o.flyer.hasVideo && <> The email carries the video and the <a href={`/orders/flyer/${o.id}`} target="_blank">still picture</a>.</>}</p>
+                    <p className="muted">Made {when(o.flyer.madeAt)}{o.sentAt ? ` · sent ${when(o.sentAt)}` : ' · not sent yet'}. A finished flyer is emailed to the customer by itself; use this to send it again or with changes.{o.flyer.hasVideo && <> The email carries the video and the <a href={`/orders/flyer/${o.id}`} target="_blank">still picture</a>.</>}</p>
                     <SendForm id={o.id} draft={draftMessage(o)} sentAt={o.sentAt} emailReady={emailReady} />
                   </div>
                 </div>

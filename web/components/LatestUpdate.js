@@ -1,7 +1,7 @@
 // "Latest update": what changed in the most recent round of work, for a quick review without
 // reading code. Each round REPLACES this content (date, what you will notice, then everything).
 export const LATEST = {
-  date: 'December 7, 2026',
+  date: 'December 8, 2026',
   frontend: [
     'New page in the menu: "Do Not Call". It shows how many leads are checked, how many are on the National Do Not Call Registry, and how many still need a check, with the steps to run one.',
     'Running a check: you choose the list you downloaded from the registry and the page reads it on your computer in a few seconds. The list is not uploaded or stored.',
@@ -9,6 +9,7 @@ export const LATEST = {
     'Call today: a line at the top says how many leads still need the check.',
     'The menu shows a count next to "Do Not Call" when leads need a check.',
     'Text scripts: where a script said "$14.99" it now says "$14.99 with code FLYER40", because the site shows the full prices and the lower price needs the promo code.',
+    'Text scripts 2b and 2c no longer say "one I did for another company". 2b asks "Can I send you an example of the ads I make?" and 2c says "It\u2019s $14.99 with code FLYER40. Here\u2019s an example:" with the site link.',
   ],
   all: [
     'The permission request text is refused for a number that is on the registry or has not been checked in the last 31 days. The bot does not write one for those numbers either.',

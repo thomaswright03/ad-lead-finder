@@ -17,7 +17,7 @@ export async function orderPaid(order, paidBy) {
     `${order.business} paid for ${findPackage(order.package)?.name || order.package} (${money(order.price)}).\n\n`
       + `${[order.name, order.phone, order.email].filter(Boolean).join(' · ')}${order.source === 'text' ? ' · ordered by text' : ''}\n`
       + `Sells: ${order.service}\n\n`
-      + (started ? 'The flyer is being made now. You get another email when it is ready to review.' : 'The flyer is made on the next daily run.')
+      + (started ? 'The flyer is being made now. It is emailed to the customer as soon as it is made, and you get an email when that happens (or if it needs you).' : 'The flyer is made on the next daily run.')
       + `\n\n${site()}/orders`,
   );
   return paid;

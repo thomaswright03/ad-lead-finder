@@ -34,7 +34,7 @@ export default async function Thanks({ searchParams }) {
       <h2>Got it. <em>Your new ad is on the way.</em></h2>
       <p className="muted" style={{ maxWidth: '36em' }}>
         We&apos;re remaking the ad for <strong>{order.business}</strong> ({pkg?.name}, {money(order.price)}).
-        You&apos;ll get it by email at {maskEmail(order.email)} within {TURNAROUND}.
+        You&apos;ll get it by email at {maskEmail(order.email)} {TURNAROUND}.
       </p>
       {order.status !== 'paid' && (
         <p className="notice">{stripeOn() ? `We haven’t seen your payment come through yet. If you closed the checkout page, email ${CONTACT_EMAIL} with your order number and we’ll send a payment link.` : 'Payments aren’t connected yet, so no card was charged.'}</p>

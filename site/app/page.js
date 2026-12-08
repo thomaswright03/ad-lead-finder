@@ -18,7 +18,7 @@ export default function Home() {
             <Link href="/order?package=quality" className="btn">Fix my ad for {QUALITY}</Link>
             <Link href="#pricing" className="btn ghost">See pricing</Link>
           </div>
-          <p className="note muted">Ready to post in {TURNAROUND}. Static or animated. Caption and hashtags included.</p>
+          <p className="note muted">We start the moment you pay and email it {TURNAROUND}. Static or animated. Caption and hashtags included.</p>
         </div>
         <figure className="hero-ex">
           <div className="phone-frame">
@@ -157,7 +157,7 @@ export default function Home() {
             </details>
             <details>
               <summary>How fast will I get it?</summary>
-              <p>Within {TURNAROUND} of your order, by email.</p>
+              <p>We start making it the moment you pay and email it {TURNAROUND}. If we need a photo from you first, we email you to ask.</p>
             </details>
             <details>
               <summary>Why only real photos?</summary>
@@ -170,7 +170,7 @@ export default function Home() {
       <section className="final">
         <div className="wrap">
           <h2>Your next boost should bring calls.</h2>
-          <p>Send us your ad today. You&apos;ll have a new one in {TURNAROUND}.</p>
+          <p>Send us your ad today. We start on the new one the moment you pay.</p>
           <Link href="/order?package=quality" className="btn">Fix my ad for {QUALITY}</Link>
         </div>
       </section>

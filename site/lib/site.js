@@ -6,7 +6,7 @@ export const ADDRESS = '28 E 14 Street, Tempe, AZ 85281';
 export const CONTACT_EMAIL = 'admin@wright-ai-solutions.com';
 // Change this date whenever the terms or the privacy policy change: it is saved with each order
 // as the version the customer agreed to.
-export const TERMS_VERSION = '2026-12-07';
+export const TERMS_VERSION = '2026-12-08';
 
 // The prices below are the full prices: what anyone who finds the site pays. Businesses we reach
 // out to get a promo code (lib/promo.js) that takes PROMO_PERCENT off. No crossed-out prices: a
@@ -51,7 +51,9 @@ export const PACKAGES = TIERS.flatMap((t) => [
 ]);
 
 // Placeholders for Thomas to confirm before the site goes public.
-export const TURNAROUND = '2 business days';
+// What the site says about delivery. The flyer is made by an automatic job that starts when the
+// payment arrives and is emailed when that job finishes; no number of minutes or days is promised.
+export const TURNAROUND = 'as soon as it is made';
 
 /** "pat@example.com" -> "p•••@example.com": enough for the buyer to recognise, useless to anyone else. */
 export const maskEmail = (email) => {

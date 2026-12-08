@@ -10,7 +10,7 @@ export default function Terms() {
     <main className="wrap page legal">
       <div className="kicker">Terms of service</div>
       <h2>The agreement between you and us.</h2>
-      <p className="muted">Effective December 7, 2026</p>
+      <p className="muted">Effective December 8, 2026</p>
 
       <h3>1. Who this is between</h3>
       <p>These terms are an agreement between you and {LEGAL_NAME} (&ldquo;we&rdquo;), {ADDRESS}. By placing an order or paying on a pay link, you agree to them and to our <Link href="/privacy">Privacy policy</Link>. You must be at least 18 and ordering for a business you own or are allowed to act for.</p>
@@ -20,7 +20,7 @@ export default function Terms() {
       <ul>
         {TIERS.map((t) => <li key={t.id}><strong>{t.name}:</strong> {t.blurb} {money(t.single)}, or {money(t.pack)} for three.</li>)}
       </ul>
-      <p>A flyer is a phone-shaped (9:16) picture, or a short looping video for Animated, with a caption. We deliver it by email, normally within {TURNAROUND} of your payment and of receiving what we need from you. Running or boosting the ad is not part of the service. We may change or stop offering the service, but we will finish or refund any order you have already paid for.</p>
+      <p>A flyer is a phone-shaped (9:16) picture, or a short looping video for Animated, with a caption. We start making it when your payment arrives and deliver it by email {TURNAROUND}. If we need something from you first, such as a photo, we email you to ask, and the flyer is made once we have it. Running or boosting the ad is not part of the service. We may change or stop offering the service, but we will finish or refund any order you have already paid for.</p>
 
       <h3>3. Price and payment</h3>
       <p>The price is the one shown when you order, in US dollars. If you have a promo code, enter it on the order form and the lower price is shown before you pay. It is a one-time charge. There is no subscription and nothing renews. Payment is taken by Stripe, and any tax that applies is shown before you pay.</p>
