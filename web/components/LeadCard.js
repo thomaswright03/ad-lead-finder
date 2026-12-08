@@ -3,6 +3,9 @@ import { logOutcome } from '@/lib/actions';
 import { fmtDate, fmtTime, sql } from '@/lib/db';
 import { GROUPS, OUTCOMES, STATUSES, outcomesFor } from '@/lib/outcomes';
 import { callScript } from '@/lib/templates';
+import { consentFor } from '@/lib/consent';
+import { DNC_WHY, dncFor } from '@/lib/dnc';
+import { tenDigits } from '@/lib/twilio';
 import AdImage from './AdImage';
 import CopyButton from './CopyButton';
 import EditDetails from './EditDetails';
@@ -24,6 +27,19 @@ export default async function LeadCard({ lead }) {
   const choices = outcomesFor(lead.kind);
   const tel = lead.phone ? `tel:+1${lead.phone.replace(/\D/g, '')}` : null;
   const stopped = lead.status === 'do_not_call';
+  // Do Not Call Registry: no call unless the number passed the check in the last 31 days. A
+  // business that gave written permission, or texted first, may still be contacted.
+  const ten = tenDigits(lead.phone);
+  let dnc = 'clear';
+  if (isCall && ten && !stopped) {
+    dnc = await dncFor(ten).catch(() => 'clear');
+    if (dnc !== 'clear') {
+      const consent = await consentFor(ten).catch(() => null);
+      const [theyTexted] = consent?.yes_at ? [1] : await sql`select 1 from texts where phone = ${ten} and direction = 'in' limit 1`.catch(() => []);
+      if (theyTexted) dnc = 'clear';
+    }
+  }
+  const held = dnc !== 'clear';
 
   return (
     <article className="card lead">
@@ -66,9 +82,15 @@ export default async function LeadCard({ lead }) {
 
       {isCall ? (
         <Step n="2" title="Call them" hint="Ask if you can text them a couple of examples.">
-          {tel && !stopped && <a className="callbtn" href={tel}><span>Call</span>{lead.phone}</a>}
+          {tel && !stopped && !held && <a className="callbtn" href={tel}><span>Call</span>{lead.phone}</a>}
           {stopped && <p className="notice">This business asked not to be contacted. Do not call or text.</p>}
-          {!stopped && <div className="say"><b>What to say</b><p>“{callScript(lead)}”</p></div>}
+          {held && (
+            <p className="notice">
+              <b>{dnc === 'listed' ? 'Do not call or text.' : 'Do not call or text yet.'}</b> {DNC_WHY[dnc]}{' '}
+              {dnc === 'listed' ? 'It stays blocked unless they contact you first.' : <Link href="/dnc">Run the Do Not Call check</Link>}
+            </p>
+          )}
+          {!stopped && !held && <div className="say"><b>What to say</b><p>“{callScript(lead)}”</p></div>}
           {lead.phone && <p className="muted">Number found in {lead.phone_source || 'the ad'}{lead.local_number ? ', Arizona number' : ''}. Wrong number? Use "Edit details" at the top of this card.</p>}
         </Step>
       ) : (

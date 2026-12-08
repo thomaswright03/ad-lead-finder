@@ -2,6 +2,7 @@ import Link from 'next/link';
 import { logout } from '@/lib/actions';
 import { who } from '@/lib/auth';
 import { safe, sql, today } from '@/lib/db';
+import { dncTable } from '@/lib/dnc';
 import { OPEN } from '@/lib/outcomes';
 
 export default async function Nav({ current, wide }) {
@@ -14,6 +15,12 @@ export default async function Nav({ current, wide }) {
   const [{ n: bot } = { n: 0 }] = await safe(sql`
     select (select count(*) from bot_drafts where status = 'draft')::int
          + (select count(*) from leads where bot_hold is not null)::int as n`, []).catch(() => []);
+  await dncTable().catch(() => {});
+  const [{ n: dncDue } = { n: 0 }] = await sql`
+    select count(*)::int as n from leads l left join dnc_checks d
+      on d.phone = right(regexp_replace(coalesce(l.phone, ''), '\\D', '', 'g'), 10)
+    where l.kind = 'call' and l.status in ${sql(OPEN)} and length(regexp_replace(coalesce(l.phone, ''), '\\D', '', 'g')) >= 10
+      and (d.phone is null or d.checked_at < now() - interval '31 days')`.catch(() => []);
   const item = (href, key, label, count, hot) => (
     <Link href={href} className={current === key ? 'on' : ''}>
       {label}{count ? <span className={`count${hot ? ' hot' : ''}`}>{count}</span> : null}
@@ -30,6 +37,7 @@ export default async function Nav({ current, wide }) {
           {item('/leads', 'leads', 'All leads')}
           {item('/bot', 'bot', 'Bot', bot, true)}
           {item('/import', 'import', 'Import')}
+          {item('/dnc', 'dnc', 'Do Not Call', dncDue, true)}
           {item('/report', 'report', 'Results')}
         </div>
         <form action={logout} className="me"><span className="muted">{await who()}</span><button className="link">Sign out</button></form>

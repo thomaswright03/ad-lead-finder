@@ -156,3 +156,12 @@ create table if not exists text_consents (
   yes_body    text,
   yes_text_id bigint
 );
+
+-- National Do Not Call Registry: what the last check said about each lead's number (web/lib/dnc.js).
+-- The registry itself is never stored; the list is read in the browser and only lead numbers are kept.
+create table if not exists dnc_checks (
+  phone      text primary key,                        -- ten digits
+  listed     boolean not null,
+  checked_at timestamptz not null default now(),
+  checked_by text
+);

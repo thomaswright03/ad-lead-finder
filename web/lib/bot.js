@@ -8,6 +8,7 @@ import { describeFlags, disallowedLinks, latestStopRequest, liabilityFlags } fro
 import { addNote, addTag, DRIP_DONE, funnel, tagsOf, tagTables } from './tags';
 import { optedOut } from './texts';
 import { sendSms, tenDigits, twilioOn } from './twilio';
+import { DNC_WHY, dncFor } from './dnc';
 
 // The texting bot's side of the calling app. The bot itself (leadfinder/textbot.py, a GitHub
 // Actions run on your Claude plan) only writes drafts into the database. Everything that actually
@@ -134,6 +135,13 @@ export async function deliver(leadId, body, { by = null, send = sendSms, confirm
   if (!confirmStop) {
     const consent = await consentFor(phone);
     if (consentRequest) {
+      // Asking for permission is itself a sales contact, so the number must have passed the
+      // Do Not Call check in the last 31 days. A business that texted us first is an inquiry.
+      const dnc = await dncFor(phone);
+      if (dnc !== 'clear') {
+        const [theyTexted] = await sql`select 1 from texts where phone = ${phone} and direction = 'in' limit 1`;
+        if (!theyTexted) return { error: `Not sent. ${DNC_WHY[dnc]}${dnc === 'listed' ? '' : ' Run the Do Not Call check first.'}`, stopped: true, dnc };
+      }
       if (consent) return { error: consent.yes_at ? 'They already said YES to texts.' : 'They were already asked once. Nothing more can be sent until they reply YES.', stopped: true };
     } else if (!consent?.yes_at) {
       const [theyTexted] = fromBot ? [] : await sql`select 1 from texts where phone = ${phone} and direction = 'in' limit 1`;

@@ -28,7 +28,7 @@ code { background: var(--soft); padding: 1px 5px; border-radius: 4px; font-size:
 
 /* Menu */
 nav { position: sticky; top: 0; z-index: 5; background: var(--card); border-bottom: 1px solid var(--line); }
-.nav-in { max-width: 860px; margin: 0 auto; padding: 0 16px; display: flex; align-items: center; gap: 18px; }
+.nav-in { max-width: 1000px; margin: 0 auto; padding: 0 16px; display: flex; align-items: center; gap: 18px; }
 .brand { font-weight: 800; letter-spacing: -.01em; color: var(--ink); text-decoration: none; white-space: nowrap; }
 .tabs { display: flex; gap: 4px; overflow-x: auto; flex: 1; scrollbar-width: none; }
 .tabs::-webkit-scrollbar { display: none; }
@@ -336,3 +336,14 @@ form.tag button:hover { opacity: 1; }
 
 /* A picture a lead texted */
 .bubble-pic { display: block; max-width: min(260px, 100%); max-height: 320px; border-radius: 14px; border: 1px solid var(--line); margin: 0 0 4px; }
+
+/* Do Not Call check */
+.dnc-stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin: 10px 0; }
+.dnc-stats div { border: 1px solid var(--line); border-radius: 12px; padding: 12px; }
+.dnc-stats b { display: block; font-size: 1.8rem; line-height: 1.1; }
+.dnc-stats span { color: var(--muted); font-size: .9rem; }
+.dnc-stats .hot { border-color: var(--warn-ink); background: var(--warn-bg); }
+.dnc-stats .hot span { color: var(--warn-ink); }
+.steps-plain { padding-left: 20px; display: grid; gap: 6px; margin: 8px 0 14px; }
+.dnc-check .btn { display: inline-block; cursor: pointer; }
+@media (max-width: 640px) { .dnc-stats { grid-template-columns: 1fr; } }

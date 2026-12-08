@@ -1,6 +1,7 @@
 import { approveDraft, markTextsSeen, releaseHold, setTextOk } from '@/lib/actions';
 import { botMode, KINDS } from '@/lib/bot';
 import { consentFor } from '@/lib/consent';
+import { DNC_WHY, dncFor } from '@/lib/dnc';
 import { sql } from '@/lib/db';
 import { fmtTime } from '@/lib/db';
 import { filled } from '@/lib/templates';
@@ -18,6 +19,8 @@ export default async function Texts({ lead }) {
     where lead_id = ${lead.id} and status = 'draft' order by id desc limit 1`.catch(() => []);
   const consent = await consentFor(phone).catch(() => undefined);
   const mayText = Boolean(consent?.yes_at) || msgs.some((m) => m.direction === 'in');
+  // Asking for permission needs a Do Not Call check that passed in the last 31 days, unless they texted first.
+  const dnc = consent || msgs.some((m) => m.direction === 'in') ? 'clear' : await dncFor(phone).catch(() => 'clear');
   const unseen = msgs.some((m) => m.direction === 'in' && m.seen === false);
   return (
     <div className="texts">
@@ -61,7 +64,8 @@ export default async function Texts({ lead }) {
                 <input type="hidden" name="lead_id" value={lead.id} />
                 <input type="hidden" name="ok" value="yes" />
                 <span className="muted">No permission to text on file. After they say yes on a call, they get one text asking them to reply YES.</span>
-                {twilioOn() && <button className="link">They said yes: text the permission request</button>}
+                {twilioOn() && dnc === 'clear' && <button className="link">They said yes: text the permission request</button>}
+                {dnc !== 'clear' && <span className="notice">The permission request cannot be sent. {DNC_WHY[dnc]}</span>}
               </form>
             )
       )}

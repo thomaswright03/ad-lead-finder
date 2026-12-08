@@ -44,6 +44,7 @@ log = logging.getLogger(__name__)
 PRICE = os.environ.get("TEXT_PRICE", "$14.99")
 SITE = os.environ.get("TEXT_SITE", "wrightaisolutions.org")
 SENDER = os.environ.get("TEXT_SENDER", "Thomas with Wright AI Solutions")
+DNC_MAX_AGE_DAYS = 31     # the Do Not Call Registry must be re-checked at least this often
 MAX_OPENERS = 25          # per run, so a big import goes out in paced batches
 MAX_REPLIES = 25
 MAX_NUDGES = 25
@@ -575,6 +576,8 @@ create table if not exists lead_tags (
   lead_id bigint not null references leads(id) on delete cascade, tag text not null,
   added_by text, created_at timestamptz not null default now(), primary key (lead_id, tag));
 create table if not exists bot_reviews (day date primary key, data jsonb not null, created_at timestamptz not null default now());
+create table if not exists dnc_checks (phone text primary key, listed boolean not null,
+  checked_at timestamptz not null default now(), checked_by text);
 create table if not exists text_consents (
   phone text primary key, lead_id bigint, wording text not null, asked_at timestamptz not null default now(),
   asked_by text, ask_sid text, yes_at timestamptz, yes_body text, yes_text_id bigint);
@@ -607,11 +610,16 @@ LAST = "join lateral (select t.id, t.direction, t.created_at from texts t where 
 SAID_YES = f"exists (select 1 from text_consents c where c.phone = right({DIGITS}, 10) and c.yes_at is not null)"
 
 # Tagged as having said yes on a call, never asked in writing yet: they get the permission request.
+# Only after the number passed the Do Not Call Registry check (the app's Do Not Call page) in the
+# last 31 days, or the business texted first. The app checks the same thing again before sending.
 NEED_OPENER = f"""
 select l.id, l.business from leads l
 where {MINE} and length({DIGITS}) >= 10
   and not exists (select 1 from text_consents c where c.phone = right({DIGITS}, 10))
   and not exists (select 1 from bot_drafts d where d.lead_id = l.id and d.kind = 'consent')
+  and (exists (select 1 from dnc_checks k where k.phone = right({DIGITS}, 10) and not k.listed
+                 and k.checked_at > now() - interval '{DNC_MAX_AGE_DAYS} days')
+       or exists (select 1 from texts t where t.lead_id = l.id and t.direction = 'in'))
 order by l.id limit %(limit)s"""
 
 NEED_REPLY = f"""

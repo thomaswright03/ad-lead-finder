@@ -3,17 +3,17 @@
 export const LATEST = {
   date: 'December 7, 2026',
   frontend: [
-    'Each lead\u2019s Texts box: "They said yes, mark OK to text" is now "They said yes: text the permission request". It sends one fixed text asking them to reply YES.',
-    'Each lead\u2019s Texts box: a line shows whether permission is on file, asked and waiting, or missing. The text box only appears once they replied YES or texted you first.',
-    'Import page: the "said it is OK to text" tick now explains that each lead first gets the reply-YES text.',
-    'Bot page: the intro explains the permission step, and this Latest update section is new.',
-    'A bot draft can now be a "permission request".',
+    'New page in the menu: "Do Not Call". It shows how many leads are checked, how many are on the National Do Not Call Registry, and how many still need a check, with the steps to run one.',
+    'Running a check: you choose the list you downloaded from the registry and the page reads it on your computer in a few seconds. The list is not uploaded or stored.',
+    'Each lead\u2019s "Call them" step: the Call button and the script are hidden, with the reason, when the number is on the registry or has not been checked in the last 31 days.',
+    'Call today: a line at the top says how many leads still need the check.',
+    'The menu shows a count next to "Do Not Call" when leads need a check.',
   ],
   all: [
-    'No text leaves the app for a number without a stored written YES, except the one permission request and your own answer to someone who texted first. The request and their YES are kept as proof, even if the lead is deleted.',
-    'The bot\u2019s first text is the permission request. After a YES it sends one fixed text with the examples, then works as before. Without a YES it sends no replies and no nudges.',
-    'Texts the bot starts go out 8 AM to 8 PM by the lead\u2019s area code (Arizona, Hawaii and Alaska by their own time; every other number only while both coasts are inside those hours).',
-    'Order numbers are now long and random, including orders taken by text.',
+    'The permission request text is refused for a number that is on the registry or has not been checked in the last 31 days. The bot does not write one for those numbers either.',
+    'Two exceptions: a business that replied YES to the permission request, and a business that texted you first.',
+    'The result of each check is kept by phone number, so deleting a lead and importing it again does not lose it.',
+    'A number that asked you to stop stays blocked whatever the check says.',
   ],
 };
 
