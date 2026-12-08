@@ -354,6 +354,9 @@ export function latestStopRequest(history) {
 
 /** A stop request with this reason gets no automatic confirmation text, only a person. */
 export const CRISIS_REASON = 'possible crisis situation';
+// The one fixed text sent when a reply reads like a crisis, before it is handed to a person.
+// The same sentence is in leadfinder/botlab.py.
+export const CRISIS_REPLY = "I'm an automated assistant and can't help with this, but people can. Call or text 988 any time, or 911 in an emergency.";
 
 const ESCALATION_PATTERNS = [
   {

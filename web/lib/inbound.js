@@ -3,7 +3,7 @@ import { afterYes, consentFor, recordYes, saysYes } from './consent';
 import { sql, today } from './db';
 import { mailOwner } from './mail';
 import { recordOptOut } from './optout';
-import { asksNoFollowUp, CRISIS_REASON, escalationReasons, isCarrierOptOutKeyword, isResubscribeKeyword, stopNeedsPersonReasons, stopRequestReason } from './safety';
+import { asksNoFollowUp, CRISIS_REASON, CRISIS_REPLY, escalationReasons, isCarrierOptOutKeyword, isResubscribeKeyword, stopNeedsPersonReasons, stopRequestReason } from './safety';
 import { addNote, addTag, funnel, tagsOf } from './tags';
 import { twilioOn } from './twilio';
 
@@ -98,6 +98,22 @@ export async function handleInbound({ lead, phone, body, textId, send }) {
     return 'opted_out';
   }
   await usual();
+  // A text that reads like a crisis: one fixed text with 988 and 911 goes out right away, whatever
+  // the bot's setting, and the conversation is handed to a person. At most once a day per number.
+  // Never to a number that asked to stop (those returned above).
+  if (escalationReasons(body)[0] === CRISIS_REASON) {
+    let sent = false;
+    let earlier = false;
+    if (twilioOn()) {
+      const [already] = await sql`select 1 from texts where phone = ${phone} and direction = 'out' and body = ${CRISIS_REPLY} and created_at > now() - interval '1 day' limit 1`;
+      earlier = Boolean(already);
+      if (!already) sent = Boolean((await deliver(lead.id, CRISIS_REPLY, { by: 'Bot', safety: true, ...(send && { send }) })).ok);
+    }
+    await addTag(lead.id, 'ai-needs-human', { why: CRISIS_REASON });
+    await addNote(lead.id, `AI escalated to human: ${CRISIS_REASON}. Lead said: ${quote(body)}. ${sent ? 'The fixed text with 988 and 911 was sent.' : earlier ? 'They already got the fixed text with 988 and 911 in the last day, so it was not sent again.' : 'The fixed text with 988 and 911 was NOT sent.'} Please read this one now.`);
+    await mailOwner({ subject: `READ NOW: ${lead.business} sent a text that reads like a crisis`, text: `${body}\n\n${sent ? 'They were sent the fixed text with 988 and 911.' : earlier ? 'They already got the fixed text with 988 and 911 in the last day.' : 'No text was sent to them.'}` });
+    return 'escalated_crisis';
+  }
   // Their YES to the permission request: stored as the written permission, then one fixed text
   // with the examples. Until it is on file the bot writes nothing to this number.
   const consent = await consentFor(phone);

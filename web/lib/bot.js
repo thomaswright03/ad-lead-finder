@@ -122,7 +122,7 @@ async function flagSentText(lead, text, flags) {
  * exceptions. `consentRequest` is the one fixed text that asks for it, sent once per number. And a
  * person (never the bot) may answer a business that texted this number first.
  */
-export async function deliver(leadId, body, { by = null, send = sendSms, confirmStop = false, consentRequest = false } = {}) {
+export async function deliver(leadId, body, { by = null, send = sendSms, confirmStop = false, consentRequest = false, safety = false } = {}) {
   if (!twilioOn()) return { error: 'Texting is not set up yet (the Twilio settings are missing).' };
   const [lead] = await sql`select id, business, phone, status from leads where id = ${leadId}`;
   const phone = tenDigits(lead?.phone);
@@ -132,7 +132,9 @@ export async function deliver(leadId, body, { by = null, send = sendSms, confirm
   }
   const fromBot = /^Bot/.test(by || '');
   const earlier = await sql`select direction, body, created_at from texts where lead_id = ${leadId} order by created_at, id`;
-  if (!confirmStop) {
+  // `safety` is the one fixed crisis text (988 and 911): it answers a text they just sent, is not
+  // marketing, and so does not wait for written permission. A number that asked to stop still gets nothing.
+  if (!confirmStop && !safety) {
     const consent = await consentFor(phone);
     if (consentRequest) {
       // Asking for permission is itself a sales contact, so the number must have passed the
@@ -186,14 +188,14 @@ export async function deliver(leadId, body, { by = null, send = sendSms, confirm
       await tx`insert into text_consents (phone, lead_id, wording, asked_by, ask_sid)
                values (${phone}, ${leadId}, ${body}, ${by}, ${sent.sid || null}) on conflict (phone) do nothing`;
     }
-    if (!confirmStop) {
+    if (!confirmStop && !safety) {
       await tx`update leads set status = case when status in ('new', 'attempted') then 'messaged' else status end,
                  attempts = attempts + 1, next_follow_up = ${today(OUTCOMES.text_sent.follow)},
                  last_contacted_at = now(), updated_at = now() where id = ${leadId}`;
     }
   });
   await funnel(leadId, 'reached');
-  if (fromBot) {
+  if (fromBot && !safety) {
     const flags = liabilityFlags(body, { leadTexts: earlier.filter((t) => t.direction === 'in').map((t) => t.body) });
     if (flags.length) await flagSentText(lead, body, flags);
   }

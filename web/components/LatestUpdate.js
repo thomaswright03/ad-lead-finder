@@ -20,6 +20,8 @@ export const LATEST = {
     'A number that asked you to stop stays blocked whatever the check says.',
     'Promo code: the text sent after a YES now gives the code FLYER40 and the price with it ($14.99, regular $24.99). The bot quotes prices with the code and names the regular price, and an order taken by text has the code applied.',
     'The dollar amounts the bot may write are now the six full prices and the six prices with the code.',
+    'When someone asks the bot whether it is a bot, AI or a real person, it now answers: "I\u2019m an AI assistant that helps Thomas answer texts. Thomas reads these too and can jump in." Before, it said "assistant" without the word AI.',
+    'A text that reads like a crisis now gets one fixed text right away: "I\u2019m an automated assistant and can\u2019t help with this, but people can. Call or text 988 any time, or 911 in an emergency." Then it is handed to you and you get an email marked READ NOW. It goes out even when the bot is off or in review mode, at most once a day per number, and never to a number that asked to stop.',
   ],
 };
 
