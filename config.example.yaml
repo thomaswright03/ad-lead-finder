@@ -124,9 +124,12 @@ filters:
   # No phone in the ad? First its other ads (already loaded), then the website its ads link to
   # (a plain web request, which Facebook can't block), then its public Facebook page (logged out;
   # from GitHub's runners Facebook sometimes shows a login wall instead).
-  # Set GOOGLE_PLACES_API_KEY in your environment to also try Google Places (optional, paid).
+  # Still none? Google Maps, with the free gosom/google-maps-scraper (Thomas's phone tool; no key,
+  # no account): the phone of the listing whose name matches. Needs Docker (GitHub's runners have it)
+  # or MAPS_SCRAPER set to the scraper's path.
   lookup_website: true
   lookup_contact: true
+  lookup_maps: true
   # Still no phone? Put it on the "Message by hand" list instead of dropping it.
   message_by_hand: true
   # A company that failed (too many ads, a video ad, ads too new) is looked at again after this many

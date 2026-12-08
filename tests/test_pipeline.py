@@ -428,7 +428,7 @@ def test_no_phone_routing_page_lookup_then_message_by_hand(tmp_path, monkeypatch
     from leadfinder.store import Store
 
     monkeypatch.chdir(tmp_path)
-    monkeypatch.delenv("GOOGLE_PLACES_API_KEY", raising=False)
+    monkeypatch.setattr(m, "maps_phone", lambda name, city: "")
     monkeypatch.setattr(m, "find_phone", lambda ad, use_ocr=True: ("", ""))  # nothing in the ad
     monkeypatch.setattr(m, "phone_from_text", lambda text: "")  # nor in the company's other ads
     contact = _contact({"https://www.facebook.com/DesertPipePros": ("602-555-0100", "hi@dpp.com", "ok")})
@@ -462,7 +462,7 @@ def test_no_phone_dropped_when_message_by_hand_is_off(tmp_path, monkeypatch):
     monkeypatch.chdir(tmp_path)
     monkeypatch.setattr(m, "find_phone", lambda ad, use_ocr=True: ("", ""))
     monkeypatch.setattr(m, "phone_from_text", lambda text: "")
-    monkeypatch.setattr(m, "places_phone", lambda name, city: "")
+    monkeypatch.setattr(m, "maps_phone", lambda name, city: "")
     args = SimpleNamespace(limit=None, dry_run=False, no_sheet=True)
     cfg = {"filters": {**STRICT, "message_by_hand": False}}
     run = m.Run(cfg, args, Store(tmp_path / "leads.db"), fetch_page_ads=_fake_fetch(_by_page()), fetch_page_contact=_contact({}))
@@ -482,12 +482,22 @@ def test_contact_from_page_text_reads_only_the_intro_box():
     assert contact_from_page_text("Log In\nEmail or phone number\nPassword") == ("", "")
 
 
-def test_places_fallback_is_skipped_without_a_key_and_needs_a_name_match(monkeypatch):
+def test_maps_lookup_reads_the_scraper_output_and_needs_a_name_match(monkeypatch):
     from leadfinder import enrich
 
-    monkeypatch.delenv("GOOGLE_PLACES_API_KEY", raising=False)
-    monkeypatch.setattr("urllib.request.urlopen", lambda *a, **k: (_ for _ in ()).throw(AssertionError("no call")))
-    assert enrich.places_phone("Radiant Wall LLC", "Phoenix") == ""
+    # Fast mode writes arrays, full mode one object per line; sometimes both back to back.
+    out = '[{"title": "Radiant Walls & Doors Inc", "phone": "(480) 555-0101"}]\n[{"title": "JR\'s Painting", "phone": "+1 602-555-0199"}]\n{"title": "x"}\n'
+    assert [r["title"] for r in enrich.maps_results(out)] == ["Radiant Walls & Doors Inc", "JR's Painting", "x"]
+    calls = []
+    monkeypatch.setattr(enrich, "_maps_search", lambda q, geo, timeout: calls.append(geo) or enrich.maps_results(out))
+    assert enrich.maps_phone("JR'S Painting LLC", "Phoenix") == "602-555-0199"
+    assert calls == ["33.4484,-112.0740"]  # fast search around Phoenix found it
+    calls.clear()
+    assert enrich.maps_phone("Radiant Wall LLC", "Tucson") == ""  # nearest listing is a different business
+    assert calls == ["32.2226,-110.9747", None]  # fast search, then the full search
+    calls.clear()
+    monkeypatch.setattr(enrich, "_maps_search", lambda q, geo, timeout: calls.append(geo) or None)
+    assert enrich.maps_phone("JR'S Painting LLC", "Nowhere") == "" and calls == [None]  # no scraper: skipped
     assert enrich.names_match("JR'S Painting LLC", "JR's Painting")
     assert not enrich.names_match("Radiant Wall LLC", "Radiant Walls & Doors Inc")
 

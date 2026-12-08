@@ -119,7 +119,7 @@ def _run(monkeypatch, tmp_path, page_ads, website=None, page_contact=("", "", "n
 
     monkeypatch.chdir(tmp_path)
     monkeypatch.setattr(m, "find_phone", lambda ad, use_ocr=True: ("", ""))
-    monkeypatch.setattr(m, "places_phone", lambda name, city: "")
+    monkeypatch.setattr(m, "maps_phone", lambda name, city: "")
     if website is not None:
         monkeypatch.setattr(m, "website_phone", website)
 
