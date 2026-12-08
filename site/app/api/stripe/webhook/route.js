@@ -1,6 +1,6 @@
 import { orderPaid } from '@/lib/paid';
 import { getOrder } from '@/lib/store';
-import { verifyWebhook } from '@/lib/stripe';
+import { isOrdersCheckout, verifyWebhook } from '@/lib/stripe';
 
 export const dynamic = 'force-dynamic';
 
@@ -15,7 +15,7 @@ export async function POST(req) {
     && s?.payment_status === 'paid';
   if (paid) {
     const order = await getOrder(s.metadata?.order_id || s.client_reference_id || '');
-    if (order && order.status !== 'paid' && (!order.checkoutId || order.checkoutId === s.id)) {
+    if (order && order.status !== 'paid' && (!order.checkoutId || isOrdersCheckout(order, s.id))) {
       await orderPaid(order, 'stripe');
     }
   }

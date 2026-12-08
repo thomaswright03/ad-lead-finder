@@ -1,7 +1,7 @@
 import Link from 'next/link';
 import { findPackage, money, TURNAROUND } from '@/lib/site';
 import { getOrder } from '@/lib/store';
-import { getCheckout, stripeOn } from '@/lib/stripe';
+import { getCheckout, isOrdersCheckout, stripeOn } from '@/lib/stripe';
 import { orderPaid } from '@/lib/paid';
 
 export const metadata = { title: 'Order received · Wright AI Solutions' };
@@ -18,7 +18,7 @@ export default async function Thanks({ searchParams }) {
     );
   }
 
-  if (stripeOn() && sp.session && order.checkoutId === sp.session && order.status !== 'paid') {
+  if (stripeOn() && sp.session && isOrdersCheckout(order, sp.session) && order.status !== 'paid') {
     try {
       const s = await getCheckout(sp.session);
       if (s.payment_status === 'paid') {
@@ -31,7 +31,7 @@ export default async function Thanks({ searchParams }) {
   return (
     <main className="wrap page">
       <div className="kicker">Order {order.id}</div>
-      <h2>Got it, {order.name.split(' ')[0]}. <em>Your new ad is on the way.</em></h2>
+      <h2>Got it{order.name ? `, ${order.name.split(' ')[0]}` : ''}. <em>Your new ad is on the way.</em></h2>
       <p className="muted" style={{ maxWidth: '36em' }}>
         We&apos;re remaking the ad for <strong>{order.business}</strong> ({pkg?.name}, {money(order.price)}).
         You&apos;ll get it at {order.email} and by text at {order.phone} within {TURNAROUND}.

@@ -72,10 +72,10 @@ export async function handleInbound({ lead, phone, body, textId, send }) {
   const tags = await tagsOf(lead.id);
   const mode = await botMode().catch(() => 'off');
   const usual = async () => {
-    await sql`insert into activities (lead_id, outcome, notes) values (${lead.id}, 'text_reply', ${body.slice(0, 200)})`;
+    await sql`insert into activities (lead_id, outcome, notes) values (${lead.id}, 'text_reply', ${body.slice(0, 200) || '(a picture)'})`;
     // A reply puts the lead back at the top of today's queue.
     await sql`update leads set next_follow_up = ${today()}, updated_at = now() where id = ${lead.id} and status <> 'do_not_call'`;
-    await mailOwner({ subject: `Text reply from ${lead.business}`, text: body });
+    await mailOwner({ subject: `Text reply from ${lead.business}`, text: body || '(They sent a picture. Open the inbox to see it.)' });
   };
 
   // Marked Do not contact (by a call outcome, say): nothing is ever sent, but a stop request is still written down.

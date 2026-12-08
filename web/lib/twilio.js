@@ -38,6 +38,29 @@ export async function sendSms(to, body, post = fetch) {
   return { sid: data.sid, status: data.status };
 }
 
+const PICTURES = ['image/jpeg', 'image/png', 'image/gif', 'image/webp'];
+const MAX_PICTURE = 5 * 1024 * 1024;
+
+/**
+ * Downloads one picture from a picture text. Twilio keeps it behind your account's password, so
+ * it is fetched once, here, and stored. Returns { type, data } or null (not a picture, too big,
+ * or not a Twilio address: the password is never sent anywhere else).
+ */
+export async function fetchMedia(url, get = fetch) {
+  if (!/^https:\/\/api\.twilio\.com\//.test(String(url || ''))) return null;
+  try {
+    const sid = process.env.TWILIO_ACCOUNT_SID;
+    const res = await get(url, { headers: { authorization: `Basic ${Buffer.from(`${sid}:${process.env.TWILIO_AUTH_TOKEN}`).toString('base64')}` } });
+    const type = String(res.headers.get('content-type') || '').split(';')[0].trim().toLowerCase();
+    if (!res.ok || !PICTURES.includes(type)) return null;
+    const data = Buffer.from(await res.arrayBuffer());
+    return data.length && data.length <= MAX_PICTURE ? { type, data } : null;
+  } catch (e) {
+    console.error('Could not download a texted picture:', e.message);
+    return null;
+  }
+}
+
 /** Twilio signs each webhook: base64(HMAC-SHA1(token, url + every field's name and value, sorted by name)). */
 export function validSignature(url, params, header, token = process.env.TWILIO_AUTH_TOKEN) {
   if (!token || !header) return false;

@@ -74,12 +74,15 @@ class Lab:
         self.items: list[dict] = []
         self.tags: list[str] = []
         self.notes: list[str] = []
+        self.order: dict | None = None     # an order taken in this conversation: {"id", "order", "paid"}
         self.tag("ai-outreach-eligible")
         self.send(tb.opener(self.business), "Opening text. Fixed wording, no AI.")
         self.tag("ai-outreach-sent")
 
     def texts(self) -> list[tuple[str, str]]:
-        return [(i["kind"], i["body"]) for i in self.items if i["kind"] in ("in", "out")]
+        # A picture reads as "[picture]" to the bot, exactly as in the live conversation.
+        return [(i["kind"], " ".join(x for x in (i["body"], "[picture]" if i.get("picture") else "") if x))
+                for i in self.items if i["kind"] in ("in", "out")]
 
     def tag(self, name: str) -> None:
         if name not in self.tags:
@@ -127,12 +130,12 @@ class Lab:
 
     # ---- what can happen -----------------------------------------------------------------------
 
-    def say(self, body: str) -> None:
-        """The lead texts something. Same order as handleInbound in web/lib/inbound.js."""
+    def say(self, body: str, picture: bool = False) -> None:
+        """The lead texts something, or a picture. Same order as handleInbound in web/lib/inbound.js."""
         body = " ".join((body or "").split())[:1000]
-        if not body:
+        if not body and not picture:
             return
-        self.items.append({"kind": "in", "body": body})
+        self.items.append({"kind": "in", "body": body, "picture": picture})
         v = self._rules(body=body)
         self.simplified = v["simplified"]
         if "ai-opted-out" in self.tags:
@@ -190,6 +193,17 @@ class Lab:
             raw = r.raw if r.raw and r.handoff not in r.raw else ""
             self.event(f"Handed to you: {r.handoff}.", "warn", f"What Claude wrote: {raw}" if raw else "")
             return
+        if r.order:
+            # Live, this saves an unpaid order and the link opens Stripe checkout. Here it is pretend.
+            oid = tb.new_order_id()
+            if self.deliver(tb.order_text(self.business, r.order, oid), "Order total and pay link. Fixed wording, no AI.", time.monotonic() - began):
+                self.order = {"id": oid, "order": r.order, "paid": False}
+                self.tag("ai-order-link-sent")
+                self.note(f"AI took an order by text: {tb.order_summary(r.order, oid)}. Waiting for payment.")
+                self.event("Order taken. On the live app this saves an unpaid order and the link opens the pay page. "
+                           "Here the link is pretend: press \"Pretend they paid\" to see what happens next.", "good",
+                           "What the bot gathered: " + json.dumps(r.order, indent=1))
+            return
         if tb.SAYS_NO.search(last):
             self.tag("ai-followups-stopped")
             self.note(f'AI stopped follow-ups: the lead said no ("{last[:300]}"). The bot still answers if they text.')
@@ -239,6 +253,20 @@ class Lab:
             self.note(f"AI did not send follow-up #{stage}: its draft could not be sent ({n.why}).")
             self.event(f"No nudge: what the bot wrote could not be sent ({n.why}).", "warn")
 
+    def pay(self) -> None:
+        """They pay on the pay link: one fixed confirmation text, and the flyer gets made."""
+        if not self.order or self.order["paid"]:
+            return
+        self.order["paid"] = True
+        self.event("They pay on the pay link (pretend). Live, Stripe tells the site, the flyer run starts and you get the paid-order email.", "time")
+        if self.status() == "blocked":
+            self.event("No confirmation text: they opted out.", "stop")
+        elif self.status() == "waiting":
+            self.event("No confirmation text: you have this conversation.", "warn")
+        elif self.deliver(tb.paid_text(self.order["order"]["email"]), "Payment confirmation. Fixed wording, no AI.", 0):
+            self.tag("ai-order-placed")
+            self.note(f"Order {self.order['id']} was paid on the pay link. The flyer is being made.")
+
     def give_back(self) -> None:
         """You remove ai-needs-human: the bot answers again, starting with a text still waiting."""
         if "ai-needs-human" not in self.tags:
@@ -250,10 +278,10 @@ class Lab:
 
     def state(self) -> dict:
         return {"business": self.business, "items": self.items, "tags": self.tags, "notes": self.notes,
-                "status": self.status(), "instructions": self.system or tb.instructions(),
+                "status": self.status(), "order": self.order, "instructions": self.system or tb.instructions(),
                 "changed": bool(self.system), "simplified": self.simplified,
                 "claude": bool(shutil.which("claude")), "node": bool(shutil.which("node")),
-                "suggestions": ["how much for the animated ones", "what do I get for the basic one", "can you do it for $10",
+                "suggestions": ["how much for the animated ones", "ok I want the quality one", "can you do it for $10",
                                 "do you guarantee more calls", "can you call me", "not interested", "please stop texting me"]}
 
 
@@ -304,6 +332,10 @@ def handler(lab: Lab, port: int):
                     lab.start(str(data.get("business") or ""))
                 elif self.path == "/api/say":
                     lab.say(str(data.get("body") or ""))
+                elif self.path == "/api/picture":
+                    lab.say(str(data.get("body") or ""), picture=True)
+                elif self.path == "/api/pay":
+                    lab.pay()
                 elif self.path == "/api/quiet":
                     lab.quiet()
                 elif self.path == "/api/giveback":

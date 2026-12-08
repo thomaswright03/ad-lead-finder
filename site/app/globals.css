@@ -194,3 +194,14 @@ th, td { padding: 12px 12px 12px 0; border-bottom: 1px solid var(--line); vertic
 .settings span { color: var(--muted); flex: 1; }
 .settings .on b { color: var(--good); } .settings .missing b { color: #f5b942; }
 .settings .opt b { color: var(--muted); }
+
+/* Pay link from a text order */
+.pay { max-width: 640px; }
+.pay-rows { margin: 18px 0 24px; border: 1px solid var(--line); border-radius: 14px; overflow: hidden; }
+.pay-rows div { display: grid; grid-template-columns: 140px 1fr; gap: 12px; padding: 12px 16px; border-top: 1px solid var(--line); }
+.pay-rows div:first-child { border-top: 0; }
+.pay-rows dt { color: var(--muted); font-size: .92rem; }
+.pay-rows dd { margin: 0; overflow-wrap: anywhere; }
+.pay .btn { width: 100%; font-size: 1.15rem; }
+.pay .small { font-size: .9rem; margin-top: 14px; }
+@media (max-width: 480px) { .pay-rows div { grid-template-columns: 1fr; gap: 2px; } }

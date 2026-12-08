@@ -22,7 +22,8 @@ export default async function Texts({ lead }) {
         <div className="bubbles">
           {msgs.map((m, i) => (
             <div key={i} className={`bubble ${m.direction}`}>
-              <p>{m.body}</p>
+              {(m.media || []).map((id) => <a key={id} href={`/api/texts/media/${id}`} target="_blank" rel="noreferrer"><img className="bubble-pic" src={`/api/texts/media/${id}`} alt="Picture they texted" /></a>)}
+              {m.body && <p>{m.body}</p>}
               <span>{m.direction === 'in' ? 'Them' : m.sent_by || 'You'} · {fmtTime(m.created_at)}</span>
             </div>
           ))}

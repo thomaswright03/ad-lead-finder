@@ -36,7 +36,7 @@ export default async function Orders() {
           </header>
           <div className="cols">
             <div>
-              <p>{o.name} · <a href={`tel:${o.phone}`}>{o.phone}</a> · <a href={`mailto:${o.email}`}>{o.email}</a>{o.page && <> · <a href={o.page} target="_blank" rel="noreferrer">FB page</a></>}</p>
+              <p>{o.name ? `${o.name} · ` : ''}{o.source === 'text' && <span className="muted">Ordered by text · </span>}<a href={`tel:${o.phone}`}>{o.phone}</a> · <a href={`mailto:${o.email}`}>{o.email}</a>{o.page && <> · <a href={o.page} target="_blank" rel="noreferrer">FB page</a></>}</p>
               <p>{o.service}{o.priceInfo && <><br /><span className="muted">Price: {o.priceInfo}</span></>}{o.deal && <><br /><span className="muted">Deal: {o.deal}</span></>}{o.notes && <><br /><span className="muted">{o.notes}</span></>}</p>
               <div className="thumbs">
                 {(o.adFiles || []).map((f) => <a key={f} href={`/orders/file/${o.id}/${f}`} target="_blank"><img src={`/orders/file/${o.id}/${f}`} alt="Their ad" /></a>)}

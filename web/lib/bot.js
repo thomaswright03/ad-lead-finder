@@ -23,7 +23,7 @@ export const MODES = {
 };
 
 /** What each kind of bot text is called on screen. */
-export const KINDS = { opener: 'first text', reply: 'reply', followup1: 'nudge (a day with no answer)', followup2: 'last nudge (a week later)' };
+export const KINDS = { opener: 'first text', reply: 'reply', followup1: 'nudge (a day with no answer)', followup2: 'last nudge (a week later)', paid: 'payment confirmation' };
 
 let ready;
 export function botTables() {
@@ -171,13 +171,16 @@ export async function deliver(leadId, body, { by = null, send = sendSms, confirm
 }
 
 /** What sending each kind of bot text records on the lead. */
-const SENT_TAG = { opener: 'ai-outreach-sent', followup1: 'ai-followup-1-sent', followup2: 'ai-followup-2-sent' };
+const SENT_TAG = { opener: 'ai-outreach-sent', followup1: 'ai-followup-1-sent', followup2: 'ai-followup-2-sent', paid: 'ai-order-placed' };
+/** Texts that answer something the lead just did, so they go out at any hour. */
+const ANSWERS = ['reply', 'paid'];
 
 /** A draft is out of date once anything was texted, either way, after the text it was written for. */
 async function stale(draft) {
   const [last] = await sql`select id, direction from texts where lead_id = ${draft.lead_id}
                            order by created_at desc, id desc limit 1`;
   if (draft.kind === 'opener') return Boolean(last);
+  if (draft.kind === 'paid') return false;   // they paid: true whatever was texted since
   if (!last || String(last.id) !== String(draft.reply_to)) return true;
   return draft.kind === 'reply' ? last.direction !== 'in' : last.direction !== 'out';
 }
@@ -210,7 +213,7 @@ export async function sendDraft(id, body, { by = null, send = sendSms } = {}) {
   if (SENT_TAG[draft.kind]) await addTag(draft.lead_id, SENT_TAG[draft.kind]);
   const after = draft.after || {};
   for (const t of after.tags || []) await addTag(draft.lead_id, t.tag, { why: t.why });
-  if (after.note) await addNote(draft.lead_id, `${after.note} Reply sent: "${text}"`);
+  if (after.note) await addNote(draft.lead_id, `${after.note} ${draft.kind === 'paid' ? 'Text' : 'Reply'} sent: "${text}"`);
   return res;
 }
 
@@ -227,7 +230,7 @@ export async function sendQueued(send = sendSms, wait = 1200) {
   let sent = 0;
   let waiting = 0;
   for (const d of queued) {
-    if (d.kind !== 'reply' && !daytime) { waiting += 1; continue; }
+    if (!ANSWERS.includes(d.kind) && !daytime) { waiting += 1; continue; }
     const res = await sendDraft(d.id, null, { send });
     if (res.ok) { sent += 1; if (wait) await new Promise((r) => setTimeout(r, wait)); }
   }
