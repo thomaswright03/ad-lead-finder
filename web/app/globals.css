@@ -28,14 +28,14 @@ code { background: var(--soft); padding: 1px 5px; border-radius: 4px; font-size:
 
 /* Menu */
 nav { position: sticky; top: 0; z-index: 5; background: var(--card); border-bottom: 1px solid var(--line); }
-.nav-in { max-width: 1000px; margin: 0 auto; padding: 0 16px; display: flex; align-items: center; gap: 18px; }
+.nav-in { max-width: 1100px; margin: 0 auto; padding: 0 16px; display: flex; align-items: center; gap: 14px; }
 .brand { font-weight: 800; letter-spacing: -.01em; color: var(--ink); text-decoration: none; white-space: nowrap; }
-.tabs { display: flex; gap: 4px; overflow-x: auto; flex: 1; scrollbar-width: none; }
+.tabs { display: flex; gap: 0; overflow-x: auto; flex: 1; scrollbar-width: none; }
 .tabs::-webkit-scrollbar { display: none; }
-.tabs a { white-space: nowrap; text-decoration: none; color: var(--muted); padding: 14px 10px 12px; border-bottom: 3px solid transparent; font-weight: 600; font-size: .95rem; }
+.tabs a { white-space: nowrap; text-decoration: none; color: var(--muted); padding: 14px 8px 12px; border-bottom: 3px solid transparent; font-weight: 600; font-size: .9rem; }
 .tabs a:hover { color: var(--ink); }
 .tabs a.on { color: var(--ink); border-color: var(--accent); }
-.count { margin-left: 6px; background: var(--soft); border-radius: 999px; padding: 1px 8px; font-size: .78rem; color: var(--ink); }
+.count { margin-left: 4px; background: var(--soft); border-radius: 999px; padding: 1px 8px; font-size: .78rem; color: var(--ink); }
 .count.hot { background: var(--accent); color: var(--accent-ink); }
 .link { background: none; border: 0; padding: 0; color: var(--muted); cursor: pointer; font: inherit; font-size: .92rem; text-decoration: underline; text-underline-offset: 3px; white-space: nowrap; }
 @media (max-width: 640px) {
@@ -347,3 +347,32 @@ form.tag button:hover { opacity: 1; }
 .steps-plain { padding-left: 20px; display: grid; gap: 6px; margin: 8px 0 14px; }
 .dnc-check .btn { display: inline-block; cursor: pointer; }
 @media (max-width: 640px) { .dnc-stats { grid-template-columns: 1fr; } }
+
+/* Payouts: each person's share of the flyers they sold */
+.month-pick { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 12px; margin: 16px 0 4px; }
+.month-pick > :last-child { text-align: right; }
+.month-pick b { font-size: 1.1rem; }
+.payout-head { display: flex; justify-content: space-between; align-items: baseline; gap: 6px 16px; flex-wrap: wrap; }
+.payout-head h2 { margin: 0; display: flex; align-items: center; gap: 8px; }
+.payout .tiles .hot { background: var(--warn-bg); } .payout .tiles .hot b { color: var(--warn-ink); }
+.payout-scroll { overflow-x: auto; margin: 12px 0; }
+.payout-rows { width: 100%; border-collapse: collapse; font-size: .9rem; }
+.payout-rows th { text-align: left; color: var(--muted); font-weight: 600; font-size: .8rem; white-space: nowrap; }
+.payout-rows th, .payout-rows td { padding: 8px 12px 8px 0; border-bottom: 1px solid var(--line); vertical-align: middle; }
+.payout-rows th:last-child, .payout-rows td:last-child { padding-right: 0; }
+.payout-rows .num, .payout-rows .day { white-space: nowrap; }
+.payout-rows .num { text-align: right; font-variant-numeric: tabular-nums; }
+.payout-rows tr.gone td { color: var(--muted); } .payout-rows tr.gone .num { text-decoration: line-through; }
+.payout > form.row { margin: 12px 0 4px; }
+form.inline { display: flex; gap: 8px; align-items: center; }
+input.tiny { padding: 4px 8px; font-size: .85rem; width: 9em; }
+.chip.quiet { font-size: .75rem; font-weight: 600; padding: 2px 8px; border-radius: 999px; background: var(--soft); color: var(--muted); }
+.people-form { display: grid; gap: 10px; max-width: 420px; margin-top: 10px; }
+.people-form label { display: grid; gap: 3px; grid-template-columns: 1fr; font-size: .85rem; color: var(--muted); }
+.people-form input { width: 100%; }
+.people-form .btn { justify-self: start; }
+.edit .people-form + .people-form { border-top: 1px solid var(--line); padding-top: 12px; }
+input.wide-input { width: 100%; font-family: ui-monospace, Menlo, monospace; font-size: .85rem; margin-top: 6px; }
+.workedby { margin: 6px 0; font-size: .9rem; }
+.workedby .edit form { display: flex; max-width: none; }
+.workedby select { padding: 6px 10px; }

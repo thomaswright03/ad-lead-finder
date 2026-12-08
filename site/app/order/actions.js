@@ -2,7 +2,7 @@
 import { headers } from 'next/headers';
 import { redirect } from 'next/navigation';
 import { cleanSignature, signedNow } from '@/lib/agreement';
-import { promoFor } from '@/lib/promo';
+import { promoForAnyone } from '@/lib/promo';
 import { findPackage, TERMS_VERSION, withPromo } from '@/lib/site';
 import { newId, saveFiles, saveOrder } from '@/lib/store';
 import { createCheckout, stripeOn } from '@/lib/stripe';
@@ -15,14 +15,14 @@ const text = (fd, k, max = 500) => String(fd.get(k) || '').trim().slice(0, max);
 
 /** The promo box's Apply button: is this code good, and for how much off? */
 export async function checkPromo(code) {
-  const promo = promoFor(code);
+  const promo = await promoForAnyone(code);
   return promo ? { ok: true, code: promo.code, percent: promo.percent } : { ok: false };
 }
 
 export async function placeOrder(_prev, fd) {
   const pkg = findPackage(text(fd, 'package'));
   const typed = text(fd, 'promo', 40);
-  const promo = promoFor(typed);
+  const promo = await promoForAnyone(typed);
   const signature = cleanSignature(fd.get('signature'));
   const order = {
     id: newId(),

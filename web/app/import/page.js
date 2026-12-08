@@ -1,11 +1,11 @@
 import ImportForm from '@/components/ImportForm';
 import Nav from '@/components/Nav';
-import { requireAuth } from '@/lib/auth';
+import { requireOwner } from '@/lib/auth';
 
 export const dynamic = 'force-dynamic';
 
 export default async function Import() {
-  await requireAuth();
+  await requireOwner();
   return (
     <>
       <Nav current="import" />
