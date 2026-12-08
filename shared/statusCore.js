@@ -45,9 +45,16 @@ export const dueSlot = (job, now = new Date()) => slotsAround(job, now).filter((
  * The state of one scheduled job from its recorded runs (newest first). A job that has not run
  * since its last due start is Down: "missed". A failed last run is Down. No record at all is Unknown.
  */
+/**
+ * A run that really worked. A daily lead run recorded as a success but with no lead count did not
+ * finish (the lead finder crashed while its step still looked green, before runs.py treated a
+ * missing summary as a failure), so it never counts as a success.
+ */
+export const succeeded = (job, r) => r.result === 'success' && !(job === 'daily-leads' && r.leads == null && !(r.counts && r.counts.limit != null));
+
 export function jobState(job, runs, now = new Date()) {
   const last = runs[0];
-  const lastOk = runs.find((r) => r.result === 'success');
+  const lastOk = runs.find((r) => succeeded(job, r));
   const due = dueSlot(job, now);
   const base = { last_run: iso(last?.finished_at), last_success: iso(lastOk?.finished_at), next_expected_run: iso(nextRun(job, now)) };
   if (!last) return { ...base, status: 'unknown', detail: 'No run has been recorded yet. Runs are recorded from the first one after this version went live.' };
@@ -57,6 +64,9 @@ export function jobState(job, runs, now = new Date()) {
   }
   if (last.result !== 'success') {
     return { ...base, status: 'down', detail: `The last run (${phoenix(last.finished_at)}) ended in ${last.result}. Open it on GitHub to see the failed step${last.url ? `: ${last.url}` : ''}.` };
+  }
+  if (!succeeded(job, last)) {
+    return { ...base, status: 'down', detail: `The last run (${phoenix(last.finished_at)}) recorded no lead count, so the lead finder did not finish. Open it on GitHub to see the error${last.url ? `: ${last.url}` : ''}.` };
   }
   return { ...base, status: 'ok', detail: last.detail || '' };
 }
@@ -99,8 +109,8 @@ export async function databaseRows(sql, now = new Date()) {
     const daily = of('daily-leads');
     const s = jobState('daily-leads', daily, now);
     const [{ n } = { n: 0 }] = await sql`select count(*)::int as n from leads where found_at > now() - interval '26 hours' and kind = 'call'`;
-    const last = daily.find((r) => r.result === 'success');
-    const hit = daily.find((r) => r.result === 'success' && r.target != null && r.leads >= r.target);
+    const last = daily.find((r) => succeeded('daily-leads', r));
+    const hit = daily.find((r) => succeeded('daily-leads', r) && r.target != null && r.leads >= r.target);
     if (s.status !== 'ok') return { ...s, last_success: iso(hit?.finished_at), detail: `${s.detail} ${n} leads to call were saved in the last 26 hours.` };
     if (last && last.target != null && last.leads < last.target) {
       return { ...s, status: 'warning', last_success: iso(hit?.finished_at), detail: `The last run saved ${last.leads} leads to call; the daily target is ${last.target}. ${last.detail || ''}`.trim() };
@@ -164,6 +174,17 @@ export async function databaseRows(sql, now = new Date()) {
       : { ...base, status: 'down', detail: `The last flyer run (${phoenix(orders[0].finished_at)}) ended in ${orders[0].result}.${orders[0].url ? ` ${orders[0].url}` : ''}` };
   });
 
+  // Key: the AI quality check (golden set), run every Monday and on bot or model changes; only runs
+  // on main are recorded (golden.yml), so a red check on a pull request does not show here.
+  out.golden = await timed(async () => {
+    const g = of('golden');
+    if (!g.length) return { status: 'unknown', detail: 'No golden set run on main recorded in the last 8 days. It runs every Monday (GitHub > Actions > Golden set).' };
+    const ok = g.find((r) => r.result === 'success');
+    const base = { last_run: iso(g[0].finished_at), last_success: iso(ok?.finished_at) };
+    return g[0].result === 'success' ? { ...base, status: 'ok', detail: `Every sample text and flyer passed ${ago(g[0].finished_at, now)}.` }
+      : { ...base, status: 'down', detail: `The last golden set run (${phoenix(g[0].finished_at)}) failed: the pinned model wrote a text or flyer that is off. Open it to see which case${g[0].url ? `: ${g[0].url}` : ''}.` };
+  });
+
   // Key: the Claude Code sign-in the flyers and the bot use (recorded by each run).
   out.claude = await timed(async () => {
     const withToken = runs.filter((r) => r.counts?.claude);
@@ -179,11 +200,14 @@ export async function databaseRows(sql, now = new Date()) {
   // Basic: backup. Neon keeps a point-in-time restore window; a nightly pg_dump (db-backup.yml)
   // keeps copies for 30+ days; the owner records each restore test. OK only with all of them.
   out.backup = await timed(async () => {
-    const tested = settings.backup_restore_tested;
+    // The latest restore test: the nightly one (each backup run restores its copy into a scratch
+    // database and compares row counts) or one recorded by hand in Settings, whichever is newer.
+    const nightly = of('db-backup').find((r) => r.result === 'success' && r.counts?.restore_ok);
+    const tested = [settings.backup_restore_tested, iso(nightly?.finished_at)].filter(Boolean).sort((a, b) => new Date(a).getTime() - new Date(b).getTime()).pop();
     const days = tested ? (now.getTime() - new Date(tested).getTime()) / (24 * HOUR) : Infinity;
     const copy = jobState('db-backup', of('db-backup'), now);
     const copyLine = copy.last_success ? `Latest database copy ${phoenix(copy.last_success)}.` : 'No nightly database copy is recorded yet.';
-    const testLine = tested ? `Last restore test ${phoenix(tested)}.` : 'No restore test is recorded yet: do one to a scratch branch and record it in Settings.';
+    const testLine = tested ? `Last restore test ${phoenix(tested)}${nightly && iso(nightly.finished_at) === tested ? ` (all ${nightly.counts.rows} rows restored into a scratch database)` : ''}.` : 'No restore test is recorded yet: the nightly backup run does one from tonight, or record one done by hand in Settings.';
     const base = { last_success: copy.last_success, last_run: copy.last_run, next_expected_run: copy.next_expected_run };
     const detail = `${copyLine} ${testLine}`;
     if (copy.status === 'down') return { ...base, status: 'warning', detail: `${copy.detail} ${testLine}` };
@@ -210,6 +234,7 @@ export const DB_ROWS = [
   ['job_textbot', 'key', JOBS['text-bot'].name],
   ['job_report', 'key', JOBS['bot-daily'].name],
   ['job_orders', 'key', 'Flyer runs on GitHub'],
+  ['golden', 'key', 'AI quality check (golden set)'],
   ['claude', 'key', 'Claude Code sign-in (flyers and bot texts)'],
   ['database', 'basic', 'Database (Neon)'],
   ['backup', 'basic', 'Database backup and restore'],

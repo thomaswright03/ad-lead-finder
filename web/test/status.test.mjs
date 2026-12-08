@@ -14,10 +14,22 @@ test('the daily lead run is due at 13:17 UTC and missed 3 hours later', () => {
   const yesterday = [{ result: 'success', started_at: at('2026-12-07T13:25:00Z'), finished_at: at('2026-12-07T13:50:00Z') }];
   assert.equal(jobState('daily-leads', yesterday, now).status, 'down');
   assert.match(jobState('daily-leads', yesterday, now).detail, /^Missed/);
-  const today = [{ result: 'success', started_at: at('2026-12-08T13:24:00Z'), finished_at: at('2026-12-08T14:10:00Z'), detail: 'Saved 22 leads' }];
+  const today = [{ result: 'success', started_at: at('2026-12-08T13:24:00Z'), finished_at: at('2026-12-08T14:10:00Z'), leads: 22, target: 20, detail: 'Saved 22 leads' }];
   assert.equal(jobState('daily-leads', today, now).status, 'ok');
   assert.equal(jobState('daily-leads', [], now).status, 'unknown');
   assert.equal(jobState('daily-leads', [{ ...today[0], result: 'failure' }], now).status, 'down');
+});
+
+test('a daily lead run recorded as a success with no lead count is never OK', () => {
+  // What a crash that left its step green used to record (runs.py now records it as a failure).
+  const now = at('2026-12-08T17:00:00Z');
+  const crashed = [{ result: 'success', started_at: at('2026-12-08T13:24:00Z'), finished_at: at('2026-12-08T13:30:00Z'), leads: null, target: null }];
+  const s = jobState('daily-leads', crashed, now);
+  assert.equal(s.status, 'down');
+  assert.match(s.detail, /no lead count/);
+  assert.equal(s.last_success, null);
+  // A test run limited to a few companies has a count and no target: that is a real success.
+  assert.equal(jobState('daily-leads', [{ ...crashed[0], leads: 2, counts: { limit: 5 } }], now).status, 'ok');
 });
 
 test('the hourly text bot is only expected 8 AM to 7 PM Phoenix', () => {

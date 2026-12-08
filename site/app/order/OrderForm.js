@@ -1,8 +1,12 @@
 'use client';
-import { startTransition, useActionState, useEffect, useRef, useState } from 'react';
+import { startTransition, useActionState, useDeferredValue, useEffect, useRef, useState } from 'react';
 import { PACKAGES, TIERS, TURNAROUND, findPackage, money, priceOf } from '@/lib/site';
 import { checkPromo, placeOrder } from './actions';
+import FlyerPreview from './FlyerPreview';
 import PicturePicker from './PicturePicker';
+
+// The boxes the example flyer beside the form shows as the customer types.
+const PREVIEWED = ['business', 'service', 'priceInfo', 'deal', 'area', 'phone'];
 
 function Submit({ label, pending }) {
   return <button className="btn" disabled={pending} aria-busy={pending}>{pending ? 'Sending…' : label}</button>;
@@ -62,6 +66,23 @@ export default function OrderForm({ initialPackage, promo, payOn }) {
   }, [state]);
   // Sent from here rather than by the browser, so nothing is cleared when the order comes back with
   // a problem: every box keeps what was typed, and the chosen pictures stay chosen.
+  // The example flyer: what they typed in the previewed boxes, and their first photo. Read from the
+  // form as they type (one listener for the whole form), drawn in the browser only, and deferred so
+  // typing never waits for it.
+  const [typed, setTyped] = useState(() => Object.fromEntries(PREVIEWED.map((k) => [k, v?.[k] || ''])));
+  const shown = useDeferredValue(typed);
+  const onInput = (e) => {
+    const el = e.target;
+    if (PREVIEWED.includes(el.name)) setTyped((t) => (t[el.name] === el.value ? t : { ...t, [el.name]: el.value }));
+  };
+  const [photoFile, setPhotoFile] = useState(/** @type {File | null} */ (null));
+  const [photo, setPhoto] = useState(/** @type {string | null} */ (null));
+  useEffect(() => {
+    if (!photoFile) { setPhoto(null); return undefined; }
+    const url = URL.createObjectURL(photoFile);
+    setPhoto(url);
+    return () => URL.revokeObjectURL(url);
+  }, [photoFile]);
   const submit = (e) => {
     e.preventDefault();
     const fd = new FormData(e.currentTarget);
@@ -69,7 +90,7 @@ export default function OrderForm({ initialPackage, promo, payOn }) {
   };
 
   return (
-    <form action={action} onSubmit={submit} className="form" ref={form} noValidate>
+    <form action={action} onSubmit={submit} onInput={onInput} className="form with-preview" ref={form} noValidate>
       {state?.error && <div className="err" ref={err} role="alert">{state.error}</div>}
 
       <fieldset>
@@ -105,7 +126,7 @@ export default function OrderForm({ initialPackage, promo, payOn }) {
           <Field name="page" type="url" label="Your Facebook page link" full v={v} errors={errors} placeholder="https://facebook.com/yourbusiness" />
           <div className={`field full photo-ask${errors.photos ? ' has-err' : ''}`}>
             <PicturePicker id="photos" name="photos" limit={4} label="A photo of a real job or the problem you fix" extra={<span className="rec">Strongly recommended</span>}
-              cta="Add a photo of a real job" error={errors.photos} invalid={Boolean(errors.photos)}
+              cta="Add a photo of a real job" error={errors.photos} onFiles={(f) => setPhotoFile(f[0] || null)} invalid={Boolean(errors.photos)}
               hint="For example a green pool, a leaning fence or a dented garage door. Step back so the whole thing is in the shot. Up to 4. This becomes the background of your flyer. We never use AI people or fake before-and-afters." />
           </div>
         </div>
@@ -122,6 +143,8 @@ export default function OrderForm({ initialPackage, promo, payOn }) {
           <Field errors={errors} name="notes" type="textarea" label="Anything else we should know?" full v={v} hint="Please don't include health, financial or ID information. We only need what goes on the flyer." />
         </div>
       </fieldset>
+
+      <FlyerPreview values={shown} photo={photo} />
 
       <fieldset>
         <legend>4. Where to send it</legend>

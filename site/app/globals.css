@@ -358,3 +358,48 @@ dialog.confirm h3 { margin-bottom: var(--space-3); }
 dialog.confirm .field { margin: var(--space-4) 0; }
 .confirm-actions { display: flex; gap: var(--space-3); justify-content: flex-end; flex-wrap: wrap; }
 .oops p.fine { margin-top: var(--space-6); font-size: var(--fs-md); }
+
+/* Order form: the live example flyer (app/order/FlyerPreview.js). Drawn from what is typed, in the
+   browser only; sized with container units so it is the same design at any width. */
+.preview { border: 1px solid var(--line); border-radius: 18px; padding: var(--space-5); background: var(--panel); }
+.preview h3 { font-size: var(--fs-lg); margin: 0 0 var(--space-1); }
+.preview-note, .pv-tip { font-size: var(--fs-xs); margin: 0 0 var(--space-4); }
+.pv-tip { margin: var(--space-3) 0 0; }
+.pv-flyer { container-type: inline-size; position: relative; aspect-ratio: 9 / 16; width: 100%; max-width: 300px; margin: 0 auto; overflow: hidden;
+  border-radius: 14px; background: #08090c; color: var(--white); font-family: Inter, system-ui, sans-serif; box-shadow: 0 18px 40px rgba(0,0,0,.45); }
+.pv-photo { position: absolute; inset: 0 0 38% 0; background: repeating-linear-gradient(135deg, #1b2029 0 12px, #161a22 12px 24px); background-size: cover; background-position: center 30%;
+  transition: opacity var(--t-slow) var(--ease); }
+.pv-nophoto { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2.5cqw; padding: 8cqw 9cqw 18cqw; text-align: center; color: var(--ink-soft); }
+.pv-nophoto b { font-size: 6cqw; color: var(--white); }
+.pv-nophoto span:last-child { font-size: 4.4cqw; line-height: 1.35; }
+.pv-cam { width: 14cqw; height: 10cqw; border: 2px solid var(--muted); border-radius: 2.5cqw; position: relative; }
+.pv-cam::after { content: ""; position: absolute; left: 50%; top: 50%; width: 5cqw; height: 5cqw; border: 2px solid var(--muted); border-radius: 50%; transform: translate(-50%, -50%); }
+.pv-shade { position: absolute; inset: 0; background: linear-gradient(to bottom, transparent 30%, rgba(8,9,12,.85) 52%, #08090c 64%); pointer-events: none; }
+.pv-text { position: absolute; inset: auto 0 0 0; padding: 0 6.5cqw 8cqw; display: grid; gap: 4cqw; }
+.pv-head { margin: 0; font-weight: 900; line-height: 1.02; letter-spacing: -.02em; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden; }
+.pv-l { font-size: 13cqw; } .pv-m { font-size: 10.5cqw; } .pv-s { font-size: 8.4cqw; } .pv-xs { font-size: 6.8cqw; }
+.pv-offer { display: flex; align-items: center; gap: 3.5cqw; min-width: 0; }
+.pv-deal { color: #ffd23f; font-weight: 900; font-size: 8.5cqw; line-height: 1.05; overflow-wrap: anywhere; max-width: 60%; }
+.pv-price { font-size: 4.6cqw; font-weight: 600; line-height: 1.25; color: var(--ink-soft); overflow-wrap: anywhere; min-width: 0; }
+.pv-deal + .pv-price { border-left: 2px solid #ffd23f; padding-left: 3cqw; }
+.pv-foot { display: flex; justify-content: space-between; align-items: center; gap: 3cqw; border-top: 1px solid #2a2f38; padding-top: 4cqw; }
+.pv-foot > span:first-child { min-width: 0; }
+.pv-foot b { display: block; font-size: 5cqw; overflow-wrap: anywhere; }
+.pv-foot small { display: block; font-size: 3.8cqw; color: var(--muted); }
+.pv-call { flex: none; background: #3ecf7a; color: #06210f; font-weight: 800; font-size: 4.6cqw; border-radius: 2.5cqw; padding: 2.4cqw 3.6cqw; text-align: center; }
+.pv-call small { color: #0b3a1d; font-size: 3.2cqw; font-weight: 600; }
+.pv-mark { position: absolute; top: 4cqw; right: 4cqw; background: rgba(0,0,0,.62); color: var(--white); border: 1px solid rgba(255,255,255,.35); font-weight: 800;
+  font-size: 3.6cqw; letter-spacing: .14em; text-transform: uppercase; padding: 1.2cqw 2.8cqw; border-radius: 999px; }
+.pv-flyer::after { content: "EXAMPLE"; position: absolute; left: 50%; top: 34%; transform: translate(-50%, -50%) rotate(-28deg); font-weight: 900; font-size: 15cqw; letter-spacing: .08em;
+  color: rgba(255,255,255,.13); pointer-events: none; white-space: nowrap; }
+.pv-flyer:not(.has-photo)::after { top: 12%; left: 38%; font-size: 9cqw; transform: translate(-50%, -50%) rotate(-12deg); }
+.pv-head, .pv-deal, .pv-price { transition: font-size var(--t-med) var(--ease); }
+@media (min-width: 1000px) {
+  .form.with-preview { max-width: none; grid-template-columns: minmax(0, 760px) 320px; column-gap: var(--space-8); row-gap: 0; align-items: start; }
+  .form.with-preview > * { grid-column: 1; }
+  .form.with-preview > * + * { margin-top: var(--space-6); }
+  .form.with-preview > .preview { grid-column: 2; grid-row: 1 / span 30; margin-top: 0; position: sticky; top: 84px; }
+}
+@media (max-width: 420px) { .preview { padding: var(--space-4); } .pv-flyer { max-width: 260px; } }
+/* Phones and touch screens: the questions are at least 44px tall to tap. */
+@media (pointer: coarse), (max-width: 760px) { .faq summary { padding-block: 10px; } }

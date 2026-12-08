@@ -97,6 +97,7 @@ The score ranks leads. The gate is Claude's quality rating: an ad must be rated 
 
 **Texting from the calling app (optional).** Each lead with a phone number gets a Texts box: pick one of the scripts in `web/lib/templates.js` or write your own, and send one text at a time through your own Twilio number. There is no way to text many leads at once. Replies show as a conversation and put the lead back in today's queue. They are not emailed: you get an email only when a lead agrees to buy by text, when they pay, or when a text reads like a crisis (see "Texting bot"). A reply of STOP marks the lead Do not contact and removes the box. Set `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN` and `TWILIO_FROM` (the number, or its Messaging Service id starting `MG`) in the app's Vercel project, then in Twilio set the incoming-message webhook to `https://<the app>/api/twilio/sms` (HTTP POST). Without those settings the box does not appear. Only text people who agreed to be texted: the number's carrier registration covers that and nothing else.
 
+### Setting up the calling app and the database
 
 1. In Vercel, import this repo as a project and set its **Root Directory** to `web`.
 2. In the project's **Storage** tab, create a **Neon** database (free plan). Vercel adds `DATABASE_URL` to the project for you.
@@ -109,9 +110,11 @@ With `DATABASE_URL` set, every run saves its leads and its "never check twice" m
 
 To run the app locally: `cd web && npm install`, export `DATABASE_URL` (a throwaway local Postgres, never the production one) and `APP_PASSWORD` in your shell, then `npm run dev`.
 
-## Step 2: remake each lead's ad into a flyer (Claude Code, no API key)
+## Step 2: flyers (Claude Code, no API key)
 
-After a run finds its leads, it hands each one's ad (the image plus the caption, button, phone and city) to Claude Code with the prompt in `prompts/flyer-remake.md`. Claude tags what's wrong with the ad, finds a real photo of the customer's problem, and writes a 9:16 flyer plus a caption with hashtags. The flyer and notes are saved to `output/flyers/`, and with `DATABASE_URL` set they also show up on the lead's page in the calling app, with a "flyer ready" mark in the queue.
+**Lead flyers are switched off** (`remake.enabled: false` in `config.example.yaml`, and the daily run passes `--no-remake`): a lead never sees a flyer before paying, and a paid order gets its own flyer made from the order form, so a flyer for every new lead used the Claude plan on pictures nobody received. Flyers are made for paid orders (below). The rest of this section describes how a flyer is made, which is the same for both, and how to turn lead flyers back on if you ever want them.
+
+When lead flyers are on, after a run finds its leads it hands each one's ad (the image plus the caption, button, phone and city) to Claude Code with the prompt in `prompts/flyer-remake.md`. Claude tags what's wrong with the ad, finds a real photo of the customer's problem, and writes a 9:16 flyer plus a caption with hashtags. The flyer and notes are saved to `output/flyers/`, and with `DATABASE_URL` set they also show up on the lead's page in the calling app, with a "flyer ready" mark in the queue.
 
 This uses your Claude subscription through the `claude` command line, not an Anthropic API key:
 
@@ -273,8 +276,9 @@ are kept in `text_media` and shown in the inbox. The test page has **Send a pict
 
 ### Try the bot without sending anything (test page on your own computer)
 
+From the top folder of your copy of this repository (wherever you cloned it):
+
 ```
-cd ~/repos/ad-lead-finder
 python3 -m leadfinder.botlab
 ```
 
@@ -372,11 +376,17 @@ Sunday copy 35 days, so copies always reach back at least 30 days. With the `BAC
 secret set, the copy is encrypted (gpg, AES-256). The status page's "Database backup and restore"
 row shows the latest copy and the last restore test; a missed night emails you.
 
+**Every night's copy is restore-tested automatically.** The backup run restores the fresh copy into
+a scratch PostgreSQL 18 database on the runner (thrown away afterwards) and compares the row count of
+every table with the live database (`leadfinder/restorecheck.py`, read only). If a table is missing
+or short, the run fails and you are emailed; when it passes, the status page shows it as the latest
+restore test ("all N rows restored into a scratch database").
+
 To restore from a nightly copy: Actions > Database backup > the run > Artifacts, download it, then
 (after `gpg --decrypt` if it is encrypted) `pg_restore --no-owner --dbname=<a new Neon branch's
 connection string> leads-YYYY-MM-DD.dump`. Check it on that branch before switching anything over.
 
-To test a restore (every 3 months; the status page warns when it is overdue):
+To test Neon's own restore window by hand as well (optional now that every copy is restore-tested):
 
 1. In Neon, open the project, then Branches > Create branch, and pick "Past point in time" (for
    example an hour ago). Name it `restore-test`.

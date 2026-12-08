@@ -2,11 +2,13 @@ name: Golden set
 
 # The AI quality check: makes the sample bot replies and flyers in tests/golden/set.json with
 # exactly what claude.json pins, and fails if any is off (each case is listed on the run's summary
-# page). Never touches the database and never sends anything. Needs CLAUDE_CODE_OAUTH_TOKEN.
+# page). Never sends anything, and its only database write is the run record below. Needs CLAUDE_CODE_OAUTH_TOKEN.
 # Runs by itself on every pull request that changes what customers get from Claude: the pinned
 # model or version (claude.json), the flyer prompt and skill (prompts/, skills/) or the bot
 # (leadfinder/textbot.py). The flyers are only made when the flyer side changed (they take a while
-# and use more of the Claude plan). Can also be started by hand (Actions > Golden set > Run workflow).
+# and use more of the Claude plan). Also runs every Monday on main, and can be started by hand
+# (Actions > Golden set > Run workflow). Runs on main (scheduled or by hand) are recorded in job_runs:
+# the /admin "AI quality check" row shows the latest, and a failure emails the owner.
 on:
   pull_request:
     paths:
@@ -14,6 +16,8 @@ on:
       - prompts/**
       - skills/**
       - leadfinder/textbot.py
+  schedule:
+    - cron: "0 16 * * 1"   # every Monday 9 AM Phoenix: the whole set (texts and flyers) on main
   workflow_dispatch:
     inputs:
       only_bot:
@@ -28,6 +32,12 @@ concurrency:
   group: golden-${{ github.ref }}
   cancel-in-progress: true
 
+# Every run step uses `bash -eo pipefail`: a step fails when any command in a pipe fails, so
+# `python ... | tee run.log` is red when Python crashes (without it, tee's success hid the crash).
+defaults:
+  run:
+    shell: bash
+
 jobs:
   golden:
     name: Golden set
@@ -36,7 +46,7 @@ jobs:
     env:
       CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0
       - name: Which parts to check
@@ -48,10 +58,10 @@ jobs:
           else
             echo "bot=${{ inputs.only_bot && '--bot' || '' }}" >> "$GITHUB_OUTPUT"
           fi
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v7
         with:
           python-version: "3.12"
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: 22
       - name: Secret present?
@@ -70,6 +80,19 @@ jobs:
           python -m playwright install --with-deps chromium
           npm install -g --silent "@anthropic-ai/claude-code@$(python -m leadfinder.pins cli)"   # pinned in claude.json
           python -m leadfinder.pins
+      - name: Note the start time
+        run: echo "RUN_STARTED_AT=$(date -u +%Y-%m-%dT%H:%M:%SZ)" >> "$GITHUB_ENV"
       - name: Run the golden set
         if: steps.ok.outputs.run == '1'
         run: python -m leadfinder.golden ${{ steps.what.outputs.bot }}
+      # Only for runs on main: the result goes on the status page, and a failure emails the owner.
+      # Writes one job_runs row and nothing else.
+      - name: Record the run (and email the owner if it failed)
+        if: always() && steps.ok.outputs.run == '1' && github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+          CALLING_APP_URL: https://lead-calls-parkless.vercel.app
+        run: |
+          if [ -z "$DATABASE_URL" ]; then exit 0; fi
+          python -m leadfinder.runs --job golden --result "${{ job.status }}" || echo "::warning::The run could not be recorded."
+

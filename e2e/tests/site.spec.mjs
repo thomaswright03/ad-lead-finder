@@ -20,7 +20,8 @@ for (const width of [375, 390, 768, 1440, 2560]) {
   });
 }
 
-test('order form: every problem at once, the promo code, and one order for a double click', async ({ page }) => {
+test('order form: every problem at once, the promo code, and one order for a double click', async ({ page }, info) => {
+  const business = `E2E Pool Co (${info.project.name})`;   // each browser places its own order
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto(`${SITE}/order?package=quality`);
   await page.getByRole('button', { name: /place order|continue to payment/i }).click();
@@ -32,7 +33,7 @@ test('order form: every problem at once, the promo code, and one order for a dou
   await expect(page.locator('.promo-ok')).toContainText('40% off');
   await expect(page.locator('.summary .total')).toHaveText('$19.19');
 
-  await page.fill('#business', 'E2E Pool Co');
+  await page.fill('#business', business);
   await page.fill('#service', 'Green pool cleanup');
   await page.fill('#name', 'Pat Example');
   await page.fill('#phone', '6025550100');
@@ -44,7 +45,7 @@ test('order form: every problem at once, the promo code, and one order for a dou
   await expect(page.locator('.kicker').first()).toHaveText(/Order WAS-\d+/i);
   const sql = db();
   try {
-    const rows = await sql`select data->>'business' as b from orders where data->>'business' = 'E2E Pool Co'`;
+    const rows = await sql`select data->>'business' as b from orders where data->>'business' = ${business}`;
     expect(rows.length).toBe(1);
   } finally { await sql.end(); }
 });
@@ -56,3 +57,42 @@ test('unknown order pages answer 404 with a friendly page', async ({ page }) => 
     await expect(page.getByText("We couldn't find that order.")).toBeVisible();
   }
 });
+
+// The example flyer beside the order form shows the customer's own words as they type, drawn in
+// the browser only (nothing is sent to the server per keystroke), marked "Example", with a photo
+// space that explains why a real photo is better until they choose one.
+for (const width of [390, 1440]) {
+  test(`order form: live example flyer at ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto(`${SITE}/order`, { waitUntil: 'networkidle' });
+    const pv = page.getByTestId('flyer-preview');
+    await expect(pv).toBeVisible();
+    await expect(pv.locator('.pv-mark')).toHaveText(/example/i);
+    await expect(pv.getByText('Your photo goes here')).toBeVisible();
+    await expect(page.getByTestId('pv-business')).toHaveText('Dunkwell Pool Care');
+
+    const requests = [];
+    page.on('request', (r) => { if (!r.url().startsWith('data:') && !r.url().startsWith('blob:')) requests.push(r.url()); });
+    await page.locator('#business').pressSequentially('Saguaro Pool Pros', { delay: 5 });
+    await page.fill('#service', 'Weekly pool cleaning');
+    await page.fill('#priceInfo', '$129 a month');
+    await page.fill('#deal', 'First week free');
+    await expect(page.getByTestId('pv-business')).toHaveText('Saguaro Pool Pros');
+    await expect(page.getByTestId('pv-head')).toHaveText('Weekly pool cleaning');
+    await expect(page.getByTestId('pv-price')).toHaveText('$129 a month');
+    await expect(page.getByTestId('pv-deal')).toHaveText('First week free');
+    expect(requests, 'typing must not call the server').toEqual([]);
+
+    // A chosen photo goes behind the words and the "why a photo" space goes away.
+    const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGP4z8AAAAMBAQDJ/pLvAAAAAElFTkSuQmCC', 'base64');
+    await page.setInputFiles('#photos', { name: 'pool.png', mimeType: 'image/png', buffer: png });
+    await expect(pv.locator('.pv-flyer.has-photo')).toBeVisible();
+    await expect(pv.getByText('Your photo goes here')).toHaveCount(0);
+
+    // The flyer keeps its 9:16 shape and nothing spills sideways.
+    const box = await pv.locator('.pv-flyer').boundingBox();
+    expect(Math.abs(box.width / box.height - 0.5625)).toBeLessThan(0.01);
+    const { scrollWidth, clientWidth } = await page.evaluate(() => ({ scrollWidth: document.documentElement.scrollWidth, clientWidth: document.documentElement.clientWidth }));
+    expect(scrollWidth).toBeLessThanOrEqual(clientWidth);
+  });
+}

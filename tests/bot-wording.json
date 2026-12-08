@@ -1,0 +1,22 @@
+{
+  "_about": "One list of bot texts, judged by BOTH sets of wording rules: the bot's own check before a draft is sent (leadfinder/textbot.py, problem()) and the calling app's check of every sent text (web/lib/safety.js, liabilityFlags()). tests/test_textbot.py and web/test/safety.test.mjs each run every case, so a rule changed on one side only fails a test. 'blocked' is the verdict both must give. Add a case whenever you change a wording rule.",
+  "cases": [
+    {"text": "I can't guarantee more customers, no one honestly can. What the flyer does is make your ad clear so people know what you do and how to call.", "blocked": false},
+    {"text": "I can’t guarantee results, but the flyer makes your price and phone number easy to see.", "blocked": false},
+    {"text": "We cannot promise more calls, but a clear photo and price help people act.", "blocked": false},
+    {"text": "We guarantee you more calls with this flyer.", "blocked": true},
+    {"text": "It's guaranteed to work.", "blocked": true},
+    {"text": "I promise you'll love it.", "blocked": true},
+    {"text": "If you don't like it we'll give you a refund.", "blocked": true},
+    {"text": "I can do a discount for you.", "blocked": true},
+    {"text": "Take 40% off today.", "blocked": true},
+    {"text": "It's only $5 for you.", "blocked": true},
+    {"text": "Here is the link: bit.ly/flyer123", "blocked": true},
+    {"text": "You can see examples and order at wrightaisolutions.org", "blocked": false},
+    {"text": "The Quality flyer is $19.19 with your promo code FLYER40.", "blocked": false},
+    {"text": "Should the flyer advertise your pool cleaning, or something else? And is there a price or deal you want on it?", "blocked": false},
+    {"text": "Got it. What email should I send the finished flyer to?", "blocked": false},
+    {"text": "Is there a discount you offer your customers that should go on the flyer?", "blocked": false},
+    {"text": "Your flyer will be ready within 2 hours.", "blocked": true}
+  ]
+}

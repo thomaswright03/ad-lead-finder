@@ -83,8 +83,10 @@ scrape:
   page_lookup_pause: [2, 4]
   scroll_delay: [1.2, 2.5]
   # Stop starting new searches after this many minutes (a search plus its company checks takes
-  # about half a minute). Keeps the daily run inside its GitHub Actions time limit.
-  search_minutes: 45
+  # about half a minute: 112 searches in 45 minutes on 2026-12-08). Keeps the daily run inside its
+  # GitHub Actions time limit. 70 since lead flyers stopped (the 25 minutes they took go to searching,
+  # so the run uses about the same Actions minutes as before).
+  search_minutes: 70
   # Only fetch ads that started this many days ago (newest, oldest), so brand-new
   # ads never use up the per-search limit. Match filters.min/max_days_running.
   start_date_window_days: [10, 300]
@@ -148,11 +150,13 @@ daily_target: 20
 # Stop the run once this many leads are found (above the target, so a good day is not cut short).
 target_leads: 40
 
-# Step 2: remake each new lead's ad into a 9:16 flyer + caption with Claude Code (prompts/flyer-remake.md).
-# Uses your Claude subscription, not an API key: the login on this computer, or a token from
-# `claude setup-token` saved as the CLAUDE_CODE_OAUTH_TOKEN secret. Skipped if `claude` isn't installed.
+# Lead flyers: remaking each new lead's ad into a flyer with Claude Code (prompts/flyer-remake.md).
+# Off: a lead never sees a flyer before paying, and a paid order gets its own flyer made from the
+# order form (leadfinder/orders.py), so lead flyers used the Claude plan's usage on pictures nobody
+# received. The daily run passes --no-remake as well. "Make the flyer again" on an older lead with a
+# failed flyer still works.
 remake:
-  enabled: true
+  enabled: false
   max_per_run: 10          # each flyer takes a few minutes and uses your Claude plan's usage
   timeout_seconds: 600
   # The model and the Claude Code version are pinned in claude.json at the top of the repository.

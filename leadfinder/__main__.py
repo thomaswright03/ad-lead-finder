@@ -182,6 +182,12 @@ class Run:
             "limit": self.args.limit,
         }
 
+    def _save_now(self, lead, kind: str) -> None:
+        """Save a lead the moment it is found, so a run that breaks later keeps what it found (a
+        lead already saved is never changed; write_leads saves them all again at the end)."""
+        if not self.args.dry_run and hasattr(self.store, "save_lead"):
+            self.store.save_lead(lead, kind)
+
     def _remember(self, ad: Ad, listed: bool, score: int = 0) -> None:
         if not self.args.dry_run:
             self.store.record(ad.page_id, ad.page_name, score, listed=listed)
@@ -195,6 +201,7 @@ class Run:
         template = self.templates[len(self.to_message) % len(self.templates)]  # rotate
         row.message = fill_message(template, ad.page_name, row.trade, row.city)
         self.to_message.append(row)
+        self._save_now(row, "message")
         self.by_query[ad.search_query]["message by hand"] += 1
         self._remember(ad, listed=True)
         log.info("    HAND  %s: no phone found; message on %s", ad.page_name, messenger_link(ad.page_profile_uri, ad.page_id))
@@ -280,6 +287,7 @@ class Run:
                 ad.ad_library_url,
             )
             if self.scorer is None:
+                self._save_now(lead, "call")
                 self._remember(ad, listed=True)
                 self.leads.append(lead)
                 self.by_query[ad.search_query]["leads"] += 1
@@ -311,6 +319,8 @@ class Run:
                 else:
                     self.failed["error" if s.error else f"AI: {s.quality or 'other'}"] += 1
             self.judged += len(scored)
+            for lead in new_leads:
+                self._save_now(lead, "call")
             self.leads.extend(new_leads)
             for l in new_leads:
                 self.by_query[l.ad.search_query]["leads"] += 1

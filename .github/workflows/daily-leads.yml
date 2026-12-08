@@ -1,4 +1,4 @@
-# Daily run: find new leads (step 1), remake their ads into flyers (step 2), save both to Neon.
+# Daily run: make any paid-order flyers still waiting, then find new leads and save them to Neon.
 # Settings come from GitHub secrets only; there is no .env file and nothing to run on a laptop.
 # Every run is recorded in the database at the end (leadfinder/runs.py), and the owner is emailed
 # when it fails or saves fewer leads than daily_target in config.example.yaml.
@@ -28,6 +28,12 @@ on:
 permissions:
   contents: read
 
+# Every run step uses `bash -eo pipefail`: a step fails when any command in a pipe fails, so
+# `python ... | tee run.log` is red when Python crashes (without it, tee's success hid the crash).
+defaults:
+  run:
+    shell: bash
+
 jobs:
   # Started by the website the moment an order is paid, so the customer is not waiting for 6 AM.
   orders:
@@ -45,11 +51,11 @@ jobs:
     steps:
       - name: Note the start time
         run: echo "RUN_STARTED_AT=$(date -u +%Y-%m-%dT%H:%M:%SZ)" >> "$GITHUB_ENV"
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
         with:
           python-version: "3.12"
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: 22
       - name: Install
@@ -80,11 +86,11 @@ jobs:
       DATABASE_URL: ${{ secrets.DATABASE_URL }}
       CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
         with:
           python-version: "3.12"
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: 22
       - name: Install
@@ -102,7 +108,7 @@ jobs:
   leads:
     if: ${{ !inputs.example && !inputs.orders && !inputs.remake }}
     runs-on: ubuntu-latest
-    # Searching stops after scrape.search_minutes (45); up to 10 flyers follow, a few minutes each.
+    # Searching stops after scrape.search_minutes; paid-order flyers come first (rarely more than a few).
     timeout-minutes: 150
     concurrency:
       group: daily-leads
@@ -122,11 +128,11 @@ jobs:
             echo "::error::Add the DATABASE_URL secret (Settings > Secrets and variables > Actions) before running."
             exit 1
           fi
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
         with:
           python-version: "3.12"
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: 22
       - name: Install
@@ -140,29 +146,34 @@ jobs:
           git clone -q --depth 1 https://github.com/anthropics/skills "$RUNNER_TEMP/anthropic-skills" || true
           design=$(find "$RUNNER_TEMP/anthropic-skills" -type d -name frontend-design 2>/dev/null | head -1)
           if [ -n "$design" ]; then echo "FLYER_EXTRA_SKILLS=$design" >> "$GITHUB_ENV"; fi
+      # A paid order whose flyer fails must not stop the lead search, so this step may fail without
+      # failing the job; its own result is recorded as an "orders" run (the status page's flyer-run
+      # row goes Down and the owner is emailed).
       - name: Make flyers for paid website orders
+        id: orders
         if: env.CLAUDE_CODE_OAUTH_TOKEN != ''
+        continue-on-error: true
         run: python -m leadfinder.orders --db 2>&1 | tee orders.log
-      - name: Find leads and make flyers
+      - name: Record the paid-order flyer run if it failed
+        if: steps.orders.outcome == 'failure'
+        run: python -m leadfinder.runs --job orders --result failure || echo "::warning::The run could not be recorded."
+      # Lead flyers are no longer made here (remake.enabled is false in config.example.yaml): a lead
+      # never sees a flyer before paying, and a paid order gets its own flyer, so they used the
+      # Claude plan for pictures nobody received. The whole run is spent finding leads instead.
+      - name: Find leads
         run: |
           cp config.example.yaml config.yaml
           args="--no-sheet"
           if [ -n "$LIMIT" ]; then args="$args --limit $LIMIT"; fi
-          if [ -z "$CLAUDE_CODE_OAUTH_TOKEN" ]; then
-            echo "::warning::No CLAUDE_CODE_OAUTH_TOKEN secret, so flyers are skipped this run."
-            args="$args --no-remake"
-          fi
+          args="$args --no-remake"
           python -m leadfinder $args 2>&1 | tee run.log
-      - name: Catch up on flyers that were missed or failed earlier
-        if: env.CLAUDE_CODE_OAUTH_TOKEN != ''
-        run: python -m leadfinder.remake --retry-failed --limit 5 2>&1 | tee -a run.log
       - name: Record the run (and email the owner if it failed or saved too few leads)
         if: always()
         run: |
           if [ -z "$DATABASE_URL" ]; then exit 0; fi
           python -m leadfinder.runs --job daily-leads --result "${{ job.status }}" --summary output/run-summary.json \
             || echo "::warning::The run could not be recorded."
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: run-log
@@ -182,11 +193,11 @@ jobs:
       CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
       COUNT: ${{ inputs.example }}
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
         with:
           python-version: "3.12"
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: 22
       - name: Install

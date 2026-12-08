@@ -1,5 +1,6 @@
 import json
 import re
+from pathlib import Path
 
 from leadfinder import textbot as tb
 
@@ -430,3 +431,19 @@ def test_long_business_names_are_cut_at_a_whole_word():
     assert tb.hello(name) == f"Hey is this {short} or the owner of {short}?"
     assert tb.short_name("Bob & Sons Plumbing, Inc.") == "Bob & Sons Plumbing"
     assert tb.short_name("") == "your business" and tb.short_name("Supercalifragilisticexpialidociousandmore Co", 20) == "Supercalifragilistic"
+
+
+def test_wording_rules_match_the_app():
+    """The same bot texts as web/test/safety.test.mjs: the draft check here and the app's check of
+    sent texts must give the same verdict, so a rule changed on one side only fails a test."""
+    cases = json.loads((Path(__file__).parent / "bot-wording.json").read_text())["cases"]
+    assert len(cases) >= 10
+    for c in cases:
+        assert bool(tb.problem(c["text"])) == c["blocked"], c["text"]
+
+
+def test_an_honest_no_guarantee_answer_can_be_sent():
+    assert tb.problem("I can't guarantee more customers, no one honestly can. The flyer makes your ad clear.") is None
+    assert tb.problem("Nobody can promise results, but a real photo helps.") is None
+    assert tb.problem("We guarantee more customers.")
+    assert tb.problem("No discount, but your promo code works.")  # we never say discount, negated or not

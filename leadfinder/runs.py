@@ -25,17 +25,36 @@ from pathlib import Path
 
 log = logging.getLogger("leadfinder.runs")
 
-JOBS = {"daily-leads", "orders", "text-bot", "bot-daily", "db-backup"}
+JOBS = {"daily-leads", "orders", "text-bot", "bot-daily", "db-backup", "golden"}
 # Jobs that never use Claude, so their runs say nothing about the Claude sign-in.
 NO_CLAUDE = {"db-backup"}
 
 
+# The daily lead run writes output/run-summary.json as its very last step. A "success" without it
+# means the lead finder stopped before the end (a crash that still left the step green, or a step
+# skipped), so it is recorded as a failure: never as a good run with no counts.
+NO_SUMMARY = "no-summary"
+
+
+def outcome(job: str, result: str, summary: dict | None) -> str:
+    """The result to record: GitHub's job.status, except that a daily lead run with no summary failed."""
+    result = (result or "").strip().lower() or "failure"
+    if job == "daily-leads" and result == "success" and not summary:
+        return NO_SUMMARY
+    return result
+
+
 def describe(job: str, result: str, summary: dict | None) -> tuple[str, int | None, int | None]:
     """(one-line detail, leads, target) for this run."""
+    if result == NO_SUMMARY:
+        return "The lead finder stopped before writing its run summary, so it crashed or did not run. Open the run on GitHub to see the error.", None, None
     if result != "success":
         return f"The run ended in {result}. Open the run on GitHub to see which step failed.", None, None
     if job == "db-backup":
-        return "A copy of the whole database was saved as a private artifact of this run.", None, None
+        line = "A copy of the whole database was saved as a private artifact of this run."
+        if summary and summary.get("restore_ok"):
+            line += f" It was restored into a scratch database and all {summary.get('rows', 0)} rows in {summary.get('tables', 0)} tables were there."
+        return line, None, None
     if job != "daily-leads" or not summary:
         return "", None, None
     leads, target = int(summary.get("leads") or 0), int(summary.get("target") or 0)
@@ -59,6 +78,7 @@ def describe(job: str, result: str, summary: dict | None) -> tuple[str, int | No
 
 def record(db, *, job: str, result: str, started: str | None, run_id: str | None, url: str | None, summary: dict | None, claude: str | None = None) -> int:
     detail, leads, target = describe(job, result, summary)
+    result = "failure" if result == NO_SUMMARY else result
     counts = {**(summary or {}), **({"claude": claude} if claude else {})}
     row = db.execute(
         """insert into job_runs (job, run_id, url, started_at, finished_at, result, leads, target, counts, detail)
@@ -82,7 +102,6 @@ def main() -> None:
     )
     args = ap.parse_args()
     logging.basicConfig(level=logging.INFO, format="%(message)s")
-    result = args.result.strip().lower() or "failure"
     summary = None
     if args.summary and Path(args.summary).exists():
         try:
@@ -92,6 +111,7 @@ def main() -> None:
     if summary and summary.get("dry_run"):
         log.info("A dry run: nothing recorded.")
         return
+    result = outcome(args.job, args.result, summary)
     server, repo, run_id = (os.environ.get(k, "") for k in ("GITHUB_SERVER_URL", "GITHUB_REPOSITORY", "GITHUB_RUN_ID"))
     url = f"{server}/{repo}/actions/runs/{run_id}" if server and repo and run_id else None
     detail, *_ = describe(args.job, result, summary)
