@@ -13,7 +13,9 @@ test('each stop says what is there now, and flags only what needs you', () => {
   const s = Object.fromEntries(stops({ newToday: 9, toCall: 1, dncDue: 3, waiting: 2, talking: 1, needsYou: 1, payLink: 1, making: 0, stuck: 2, sent: 4, owedCents: 1296 }).map((x) => [x.key, x]));
   assert.equal(s.find.line, '9 new today');
   assert.equal(s.call.line, '1 to call');
-  assert.deepEqual(s.call.alert, { text: '3 need the Do Not Call check', href: '/dnc' });
+  assert.equal(s.call.alert.text, '3 to check');
+  assert.equal(s.call.alert.href, '/dnc');
+  assert.match(s.call.alert.more, /Do Not Call/);
   assert.equal(s.text.line, '2 waiting for an answer');
   assert.equal(s.order.line, '1 talking with the bot');
   assert.deepEqual(s.order.alert, { text: '1 needs you', href: '/bot' });
@@ -24,4 +26,5 @@ test('each stop says what is there now, and flags only what needs you', () => {
   assert.equal(stops({ making: 1, owedCents: 500 }, { owner: false })[5].line, '1 being made');
   assert.equal(stops({ owedCents: 500 }, { owner: false })[6].line, '$5 coming to you');
   assert.equal(dollars(0), '$0');
+  assert.deepEqual([s.payout.value, s.payout.unit, s.call.value, s.call.unit], ['$12.96', 'to pay out', '1', 'to call']);
 });
