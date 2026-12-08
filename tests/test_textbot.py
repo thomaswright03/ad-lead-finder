@@ -367,3 +367,13 @@ def test_what_we_know_comes_from_the_leads_row():
                     return ("Fencing", "  ")
             return R()
     assert tb.known_for(Db(), 1) == {"trade": "Fencing"}
+
+
+def test_the_bot_takes_the_hint_and_the_text_limit_is_only_a_backstop():
+    told = tb.instructions("Ace Fence")
+    assert "TAKE THE HINT" in told and "never ask for the price or deal\nor the photo more than once" in told
+    assert 'that means none. Put it down as empty and never ask again' in told
+    assert '"ya" or "ok" to "one flyer or the 3-pack?" means one flyer' in told
+    assert tb.MAX_BOT_TEXTS >= 30
+    order_long = [("out", "x")] * 12 + [("in", "one")]
+    assert tb.decide("Ace Fence", order_long, ask=lambda b, t: tb.Reply(text="ok")).text == "ok"

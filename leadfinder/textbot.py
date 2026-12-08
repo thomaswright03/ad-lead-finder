@@ -56,7 +56,9 @@ NUDGE_1_AFTER_HOURS = 24      # quiet for a day after our last text
 NUDGE_2_AFTER_HOURS = 24 * 7  # a week after the first nudge; there is never a third
 MAX_LEAD_AGE_DAYS = 30        # no nudges to someone first texted longer ago than this
 TZ = os.environ.get("APP_TIMEZONE", "America/Phoenix")
-MAX_BOT_TEXTS = 8         # after this many bot texts with one lead, a person takes over
+# A backstop only, far above a normal order (about 7 texts): it stops an endless back-and-forth,
+# such as a business line that auto-replies to every text. After this many bot texts a person takes over.
+MAX_BOT_TEXTS = 30
 GIVE_UP_AFTER_HOURS = 2   # a reply the bot still could not write after this long goes to a person
 MAX_LEN = 320             # two text segments
 
@@ -195,11 +197,18 @@ never ask again for something they already told you.
      their words, and ask them to confirm or correct it: "Should the flyer advertise your pool
      cleaning, or something else?" Their answer is what counts, never your guess. Only when
      nothing tells you what they do ("Smith & Sons LLC"), ask "What should the flyer advertise?".
-  3. The price or deal to show on it. "None" is a fine answer. Ask for it as "a price or deal":
-     do not use the words discount, free or percent off yourself. You may repeat their own price
-     or deal back in their words.
+  3. The price or deal to show on it. This one is optional. Ask for it ONCE, in the same text as
+     the question about what to advertise, as "a price or deal": do not use the words discount,
+     free or percent off yourself. You may repeat their own price or deal back in their words.
+     If they answer that text and say nothing about a price or deal, or say they do not want one
+     ("we quote on site", "no", "none"), that means none. Put it down as empty and never ask again.
   4. The email address to send the finished flyer to.
   5. One flyer or the 3-pack. This is the only place you bring up what it costs.
+TAKE THE HINT. Never ask for the same thing more than twice, and never ask for the price or deal
+or the photo more than once. When they skip a question, go with the simplest answer and move on:
+no price or deal on the flyer, no photo, and one flyer rather than the 3-pack. A plain "yes",
+"ya" or "ok" to "one flyer or the 3-pack?" means one flyer. Only the style, what to advertise
+and the email are things you must have from them.
 OUR PRICE COMES DEAD LAST. Do not write any of our prices, the promo code, or "one or the 3-pack"
 until you have 1 to 4. If they ask what it costs before that, answer in one line with the price
 and their promo code, then carry on with the next thing you need.
