@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { dollars, stops, STEP_NAMES, WHO } from '../lib/pipelineWords.js';
+import { placeOf, TABS } from '../lib/steps.js';
 
 test('the strip has seven stops in the order a sale moves, and two of them are yours', () => {
   const s = stops({});
@@ -21,7 +22,7 @@ test('each stop says what is there now, and flags only what needs you', () => {
   assert.deepEqual(s.order.alert, { text: '1 needs you', href: '/bot' });
   assert.equal(s.pay.line, '1 has the pay link');
   assert.equal(s.flyer.line, '4 sent in 30 days');
-  assert.deepEqual(s.flyer.alert, { text: '2 orders need you', href: 'https://wrightaisolutions.org/orders' });
+  assert.deepEqual(s.flyer.alert, { text: '2 orders need you', href: '/flyers' });
   assert.equal(s.payout.line, '$12.96 to pay out');
   assert.equal(stops({ making: 1, owedCents: 500 }, { owner: false })[5].line, '1 being made');
   assert.equal(stops({ owedCents: 500 }, { owner: false })[6].line, '$5 coming to you');
@@ -31,8 +32,17 @@ test('each stop says what is there now, and flags only what needs you', () => {
 
 test('every stop opens its own place, and the three texting stops each open their own list', () => {
   const s = stops({});
-  assert.deepEqual(s.map((x) => x.href), ['/leads?step=new', '/', '/texts?step=waiting', '/texts?step=talking', '/texts?step=pay',
-    'https://wrightaisolutions.org/orders', '/payouts']);
+  assert.deepEqual(s.map((x) => x.href), ['/leads?step=new', '/', '/texts?step=waiting', '/texts?step=talking', '/texts?step=pay', '/flyers', '/payouts']);
   assert.equal(new Set(s.map((x) => x.href)).size, 7);
   for (const x of s) { const step = /step=(\w+)/.exec(x.href)?.[1]; if (step) assert.ok(STEP_NAMES[step], step); }
+});
+
+test('the app is the seven steps plus Results, and every older page sits under one of them', () => {
+  assert.deepEqual(Object.keys(TABS), [...stops({}).map((x) => x.key), 'results']);
+  for (const x of stops({})) assert.ok(TABS[x.key].some(([, , href]) => href === x.href), `${x.name} opens one of its own tabs`);
+  const keys = Object.values(TABS).flat().map(([key]) => key);
+  assert.equal(new Set(keys).size, keys.length);
+  assert.deepEqual(['calls', 'messages', 'dnc', 'leads', 'import', 'texts', 'bot', 'payouts', 'report', 'records'].map(placeOf),
+    ['call', 'call', 'call', 'find', 'find', 'text', 'order', 'payout', 'results', 'results']);
+  assert.equal(placeOf('nothing'), 'call');
 });

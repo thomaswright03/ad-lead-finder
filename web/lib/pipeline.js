@@ -1,3 +1,4 @@
+import { cache } from 'react';
 import { TZ, safe, sql, today } from './db';
 import { OPEN } from './outcomes';
 import { NEEDS_PERSON } from './tags';
@@ -34,11 +35,19 @@ export async function leadsAt(step) {
   return (await safe(sql`select l.id ${AT[step]()}`, [])).map((r) => Number(r.id));
 }
 
-/** `toCall` and `dncDue` are already counted by the page, so they are passed in. */
-export async function pipelineCounts({ toCall = 0, dncDue = 0, owner = true, name = '' } = {}) {
+// Open call leads that are due today, and how many of the open ones still need the Do Not Call check.
+const TO_CALL = () => sql`from leads l where l.kind = 'call' and l.status in ${sql(OPEN)} and (l.next_follow_up is null or l.next_follow_up <= ${today()})`;
+const DNC_DUE = () => sql`from leads l left join dnc_checks d on d.phone = ${DIGITS}
+  where l.kind = 'call' and l.status in ${sql(OPEN)} and length(regexp_replace(coalesce(l.phone, ''), '\\D', '', 'g')) >= 10
+    and (d.phone is null or d.checked_at < now() - interval '31 days')`;
+
+// Counted once for a page, however many parts of it (the menu, the strip) ask.
+const counted = cache(async (owner, name) => {
   const person = owner ? null : await personByName(name).catch(() => null);
-  const [newToday, waiting, talking, payLink, needsYou, making, stuck, sent, owedCents] = await Promise.all([
+  const [newToday, toCall, dncDue, waiting, talking, payLink, needsYou, making, stuck, sent, owedCents] = await Promise.all([
     one(sql`select count(*)::int as n ${AT.new()}`),
+    one(sql`select count(*)::int as n ${TO_CALL()}`),
+    one(sql`select count(*)::int as n ${DNC_DUE()}`),
     one(sql`select count(*)::int as n ${AT.waiting()}`),
     one(sql`select count(*)::int as n ${AT.talking()}`),
     one(sql`select count(*)::int as n ${AT.pay()}`),
@@ -51,4 +60,6 @@ export async function pipelineCounts({ toCall = 0, dncDue = 0, owner = true, nam
       : person ? one(sql`select coalesce(sum(cents), 0)::int as n from payouts where paid_out_at is null and removed_at is null and person = ${person.key}`) : 0,
   ]);
   return { newToday, toCall, dncDue, waiting, talking, needsYou, payLink, making, stuck, sent, owedCents };
-}
+});
+
+export const pipelineCounts = ({ owner = true, name = '' } = {}) => counted(Boolean(owner), String(name || ''));

@@ -1,48 +1,76 @@
 import Link from 'next/link';
+import { cookies } from 'next/headers';
 import { logout } from '@/lib/actions';
-import { who } from '@/lib/auth';
+import { isOwner, who } from '@/lib/auth';
 import { safe, sql, today } from '@/lib/db';
 import { dncTable } from '@/lib/dnc';
 import { OPEN } from '@/lib/outcomes';
+import { pipelineCounts } from '@/lib/pipeline';
+import { stops, WHO } from '@/lib/pipelineWords';
+import { placeOf, RESULTS, TABS } from '@/lib/steps';
+import SideShell from './SideShell';
 
+// The menu. On the left, the seven pipeline steps in order with what is at each one now, then
+// Results. Across the top, the step you are in and its tabs: every older page is a tab of a step
+// (lib/steps.js). `current` is the tab key of the page being shown.
 export default async function Nav({ current, wide }) {
-  const rows = await safe(sql`
-    select kind, count(*)::int as n from leads
-    where status in ${sql(OPEN)} and (next_follow_up is null or next_follow_up <= ${today()})
-    group by kind`, []);
-  const n = Object.fromEntries(rows.map((r) => [r.kind, r.n]));
+  const [owner, name] = [await isOwner(), await who()];
+  await dncTable().catch(() => {});
+  const list = stops(await pipelineCounts({ owner, name }), { owner });
+  const [{ n: noPhone } = { n: 0 }] = await safe(sql`
+    select count(*)::int as n from leads
+    where kind = 'message' and status in ${sql(OPEN)} and (next_follow_up is null or next_follow_up <= ${today()})`, []);
   const [{ n: unread } = { n: 0 }] = await safe(sql`select count(*)::int as n from texts where direction = 'in' and not seen`, []);
   const [{ n: bot } = { n: 0 }] = await safe(sql`
     select (select count(*) from bot_drafts where status = 'draft')::int
          + (select count(*) from leads where bot_hold is not null)::int as n`, []).catch(() => []);
-  await dncTable().catch(() => {});
-  const [{ n: dncDue } = { n: 0 }] = await sql`
-    select count(*)::int as n from leads l left join dnc_checks d
-      on d.phone = right(regexp_replace(coalesce(l.phone, ''), '\\D', '', 'g'), 10)
-    where l.kind = 'call' and l.status in ${sql(OPEN)} and length(regexp_replace(coalesce(l.phone, ''), '\\D', '', 'g')) >= 10
-      and (d.phone is null or d.checked_at < now() - interval '31 days')`.catch(() => []);
-  const item = (href, key, label, count, hot) => (
-    <Link href={href} className={current === key ? 'on' : ''}>
-      {label}{count ? <span className={`count${hot ? ' hot' : ''}`}>{count}</span> : null}
-    </Link>
-  );
+  const call = list.find((s) => s.key === 'call');
+  const badge = { calls: [Number(call.value)], messages: [noPhone], dnc: [call.alert ? parseInt(call.alert.text, 10) : 0, true], texts: [unread, true], bot: [bot, true] };
+
+  const place = placeOf(current);
+  const at = list.findIndex((s) => s.key === place);
+  const title = at < 0 ? RESULTS.name : list[at].name;
+  const closed = (await cookies()).get('side')?.value === 'closed';
+
   return (
-    <nav>
-      <div className={`nav-in${wide ? ' wide' : ''}`}>
-        <Link href="/" className="brand">Lead calls</Link>
-        <div className="tabs">
-          {item('/', 'calls', 'Call today', n.call)}
-          {item('/messages', 'messages', 'No phone', n.message)}
-          {item('/texts', 'texts', 'Texts', unread, true)}
-          {item('/leads', 'leads', 'All leads')}
-          {item('/bot', 'bot', 'Bot', bot, true)}
-          {item('/import', 'import', 'Import')}
-          {item('/dnc', 'dnc', 'Do Not Call', dncDue, true)}
-          {item('/report', 'report', 'Results')}
-          {item('/payouts', 'payouts', 'Payouts')}
+    <>
+      <SideShell startClosed={closed}>
+        <p className="side-label">Pipeline</p>
+        <ol className="side-steps">
+          {list.map((s) => (
+            <li key={s.key} className={`${s.who}${s.key === place ? ' on' : ''}`}>
+              <Link href={s.href} className="side-link" title={`${s.name}: ${s.line} (${WHO[s.who]})`} aria-current={s.key === place ? 'page' : undefined}>
+                <span className="side-dot"><i /></span>
+                <span className="side-name">{s.name}</span>
+                <span className="side-n">{s.value}</span>
+                {s.alert && <span className="side-alert" title={s.alert.text} />}
+              </Link>
+            </li>
+          ))}
+        </ol>
+        <div className={`side-rest${place === RESULTS.key ? ' on' : ''}`}>
+          <Link href={RESULTS.href} className="side-link" title="Results: the numbers" aria-current={place === RESULTS.key ? 'page' : undefined}>
+            <span className="side-dot bars"><i /><i /><i /></span>
+            <span className="side-name">{RESULTS.name}</span>
+          </Link>
         </div>
-        <form action={logout} className="me"><span className="muted">{await who()}</span><button className="link">Sign out</button></form>
-      </div>
-    </nav>
+        <form action={logout} className="side-me"><span className="side-name">{name}</span><button>Sign out</button></form>
+      </SideShell>
+      <header className="stephead">
+        <div className={`stephead-in${wide ? ' wide' : ''}`}>
+          <b className="stephead-name">{at >= 0 && <i>{at + 1}</i>}{title}</b>
+          <div className="tabs">
+            {TABS[place].map(([key, label, href]) => {
+              const [count, hot] = badge[key] || [];
+              return (
+                <Link key={key} href={href} className={current === key ? 'on' : ''}>
+                  {label}{count ? <span className={`count${hot ? ' hot' : ''}`}>{count}</span> : null}
+                </Link>
+              );
+            })}
+          </div>
+        </div>
+      </header>
+    </>
   );
 }

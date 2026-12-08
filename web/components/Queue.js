@@ -39,7 +39,7 @@ export default async function Queue({ kind }) {
     <>
       <Nav current={isCall ? 'calls' : 'messages'} />
       <main>
-        {isCall && <Pipeline toCall={leads.length} dncDue={dncDue} owner={await isOwner()} name={await who()} />}
+        {isCall && <Pipeline owner={await isOwner()} name={await who()} />}
         <div className="pagehead">
           <div>
             <h1>{isCall ? 'Call today' : 'No phone number'}</h1>

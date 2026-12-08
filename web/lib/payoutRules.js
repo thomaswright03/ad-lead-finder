@@ -51,3 +51,6 @@ export const monthOf = (d, timeZone = 'America/Phoenix') =>
   new Intl.DateTimeFormat('en-CA', { timeZone, year: 'numeric', month: '2-digit' }).format(new Date(d)).slice(0, 7);
 
 export const dollars = (cents) => `$${(Math.round(cents) / 100).toFixed(2)}`;
+
+// What each package is called on a page.
+export const PACKAGES = { basic: 'Basic flyer', 'basic-3': '3 basic flyers', quality: 'Quality flyer', 'quality-3': '3 quality flyers', animated: 'Animated flyer', 'animated-3': '3 animated flyers' };

@@ -1,14 +1,12 @@
 import Link from 'next/link';
-import { SITE } from '@/lib/templates';
 import { pipelineCounts } from '@/lib/pipeline';
 import { stops, WHO } from '@/lib/pipelineWords';
 
 // One horizontal line at the top of Call today: the seven stops a sale goes through on one rail,
 // the number at each stop right now, and which stops are yours. Each stop links to where that
 // work is done. It has its own dark look on purpose (see .pipeline in globals.css).
-export default async function Pipeline({ toCall, dncDue, owner, name, here = 'call' }) {
-  const counts = await pipelineCounts({ toCall, dncDue, owner, name });
-  const list = stops(counts, { owner, site: SITE });
+export default async function Pipeline({ owner, name, here = 'call' }) {
+  const list = stops(await pipelineCounts({ owner, name }), { owner });
   const link = (href, cls, children, title) => (/^https?:/.test(href)
     ? <a href={href} className={cls} title={title} target="_blank" rel="noreferrer">{children}</a>
     : <Link href={href} className={cls} title={title}>{children}</Link>);

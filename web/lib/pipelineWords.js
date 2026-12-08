@@ -12,7 +12,7 @@ const at = (value, unit) => ({ value: String(value), unit, line: `${value} ${uni
  * value + unit (line is both together): what is at that stop right now.
  * alert: something there that needs you, or null.
  */
-export function stops(c = {}, { owner = true, site = 'wrightaisolutions.org' } = {}) {
+export function stops(c = {}, { owner = true } = {}) {
   const z = (k) => Number(c[k]) || 0;
   return [
     { key: 'find', name: 'Find leads', who: 'auto', href: '/leads?step=new', ...at(z('newToday'), 'new today'), alert: null },
@@ -23,9 +23,9 @@ export function stops(c = {}, { owner = true, site = 'wrightaisolutions.org' } =
       alert: z('needsYou') ? { text: n(z('needsYou'), 'needs you', 'need you'), href: '/bot' } : null },
     { key: 'pay', name: 'Pay', who: 'them', href: '/texts?step=pay',
       ...at(z('payLink'), z('payLink') === 1 ? 'has the pay link' : 'have the pay link'), alert: null },
-    { key: 'flyer', name: 'Flyer made', who: 'auto', href: `https://${site}/orders`,
+    { key: 'flyer', name: 'Flyer made', who: 'auto', href: '/flyers',
       ...(z('making') ? at(z('making'), 'being made') : at(z('sent'), 'sent in 30 days')),
-      alert: z('stuck') ? { text: n(z('stuck'), 'order needs you', 'orders need you'), href: `https://${site}/orders` } : null },
+      alert: z('stuck') ? { text: n(z('stuck'), 'order needs you', 'orders need you'), href: '/flyers' } : null },
     { key: 'payout', name: 'Payout', who: 'you', href: '/payouts',
       ...at(dollars(z('owedCents')), owner ? 'to pay out' : 'coming to you'), alert: null },
   ];
