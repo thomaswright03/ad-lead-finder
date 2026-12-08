@@ -130,7 +130,7 @@ jobs:
         run: |
           npm ci
           echo "ttf-mscorefonts-installer msttcorefonts/accepted-mscorefonts-eula select true" | sudo debconf-set-selections
-          sudo DEBIAN_FRONTEND=noninteractive "$(command -v npx)" playwright install-deps chromium webkit
+          sudo env "PATH=$PATH" DEBIAN_FRONTEND=noninteractive npx playwright install-deps chromium webkit
           npx playwright install chromium webkit
       - name: Browser tests
         working-directory: e2e
