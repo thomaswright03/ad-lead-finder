@@ -10,7 +10,7 @@ import { sql, today } from './db';
 import { parseList } from './importLeads';
 import { OUTCOMES } from './outcomes';
 import { lockedFor, lockedWords, wrongTry } from './loginLimit';
-import { addPerson, creditPaidOrders, newSetupToken, passwordMatches, peopleTables, personByName, reassign, setPasswordWithToken, worked } from './people';
+import { addPerson, creditPaidOrders, giveOrder, newSetupToken, passwordMatches, peopleTables, personByName, reassign, setPasswordWithToken, worked } from './people';
 import { checkPin } from './pin';
 import { deleteOld, GROUPS } from './records';
 import { addNote, addTag, cleanTag, removeTag } from './tags';
@@ -65,8 +65,8 @@ export async function logOutcome(form) {
                where id = ${id}`;
     }
   });
-  // A logged call or message makes the lead this person's (the first one to work it keeps it).
-  if (o.status && o.kind !== 'auto') await worked(id, by);
+  // Kept under their name with the time: a sale paid after this counts for them (lib/people.js).
+  if (o.kind !== 'auto') await worked(id, by, o.status ? 'call' : 'note');
   revalidatePath('/', 'layout');
 }
 
@@ -79,6 +79,7 @@ export async function savePhone(form) {
   // A message-only lead with a phone number moves to the call queue.
   await sql`update leads set phone = ${phone}, phone_source = 'entered by hand', kind = 'call',
               updated_at = now() where id = ${id}`;
+  await worked(id, await who(), 'edit');
   revalidatePath('/', 'layout');
 }
 
@@ -92,7 +93,7 @@ export async function sendText(_prev, form) {
   const res = await deliver(id, body, { by: await who() });
   revalidatePath('/', 'layout');
   if (!res.ok) return { error: res.error };
-  await worked(id, await who());
+  await worked(id, await who(), 'text');
   // Your own text replaces anything the bot had ready for this lead.
   await sql`update bot_drafts set status = 'dismissed' where lead_id = ${id} and status in ('draft', 'queued')`;
   // Stepping into a conversation the bot is having takes it over: the bot never talks over a person.
@@ -116,7 +117,7 @@ export async function markTextsSeen(form) {
 
 /** Adds a pasted list or CSV file as leads. A number already in the app is not added twice. */
 export async function importLeads(_prev, form) {
-  await requireOwner();
+  await requireAuth();
   const file = form.get('file');
   let text = String(form.get('list') || '');
   if (file && typeof file === 'object' && file.size) {
@@ -144,6 +145,8 @@ export async function importLeads(_prev, form) {
               values (${`import:${r.digits}`}, ${r.business}, 'call', ${r.phone}, 'imported', ${r.city}, ${r.trade}, 'import')
               on conflict (page_id) do nothing returning id`;
     if (made && ok) await addTag(made.id, 'ai-outreach-eligible', { by });
+    // Whoever imports a lead has their name on it from this moment, whatever happens next.
+    if (made) await worked(made.id, by, 'import');
     added += 1;
   }
   if (ok && await botMode() !== 'off') await startBotRun();
@@ -170,7 +173,9 @@ export async function approveDraft(form) {
     await botTables();
     await sql`update bot_drafts set status = 'dismissed' where id = ${id} and status in ('draft', 'queued')`;
   } else {
-    await sendDraft(id, String(form.get('body') || ''), { by: await who() });
+    const [draft] = await sql`select lead_id from bot_drafts where id = ${id}`;
+    const res = await sendDraft(id, String(form.get('body') || ''), { by: await who() });
+    if (draft && !res?.error) await worked(draft.lead_id, await who(), 'text');
   }
   revalidatePath('/', 'layout');
 }
@@ -182,6 +187,7 @@ export async function releaseHold(form) {
   if (!id) return;
   await removeTag(id, 'ai-needs-human');
   await addNote(id, 'Given back to the bot.', { by: await who() });
+  await worked(id, await who(), 'takeover');
   if (await botMode() !== 'off') await startBotRun();
   revalidatePath('/', 'layout');
 }
@@ -198,7 +204,7 @@ export async function setTextOk(form) {
     const [lead] = await sql`select business from leads where id = ${id}`;
     const res = await deliver(id, consentRequest(lead?.business), { by: await who(), consentRequest: true });
     if (res.ok) await sql`update bot_drafts set status = 'dismissed' where lead_id = ${id} and kind = 'consent' and status in ('draft', 'queued')`;
-    if (res.ok) await worked(id, await who());
+    if (res.ok) await worked(id, await who(), 'text');
   } else await removeTag(id, 'ai-outreach-eligible');
   revalidatePath('/', 'layout');
 }
@@ -281,6 +287,7 @@ export async function addLeadNote(form) {
   const id = Number(form.get('lead_id'));
   if (!id) return;
   await addNote(id, form.get('note'), { by: await who() });
+  if (String(form.get('note') || '').trim()) await worked(id, await who(), 'note');
   revalidatePath('/', 'layout');
 }
 
@@ -320,6 +327,7 @@ export async function saveDetails(_prev, form) {
               phone_source = case when ${changed} then 'entered by hand' else phone_source end, updated_at = now()
             where id = ${id}`;
   if (changed) await addNote(id, `Phone number changed from ${old.phone || 'none'} to ${phone || 'none'}.`, { by: await who() });
+  await worked(id, await who(), 'edit');
   revalidatePath('/', 'layout');
   return { saved: Date.now() };
 }
@@ -420,14 +428,15 @@ export async function choosePassword(_prev, form) {
   redirect('/login?ready=1');
 }
 
-/** The owner gives a lead to someone else, or to nobody. */
+/** The owner gives a lead to one of the people. */
 export async function reassignLead(form) {
   await requireOwner();
   const id = Number(form.get('lead_id'));
   if (!id) return;
-  const to = cleanName(form.get('owner'));
+  const to = (await personByName(form.get('owner')))?.name;
+  if (!to) return;
   await reassign(id, to);
-  await addNote(id, to ? `Lead given to ${to}.` : 'Lead no longer belongs to anyone.', { by: await who() });
+  await addNote(id, `Lead given to ${to}. Sales paid from now on count for them.`, { by: await who() });
   revalidatePath('/', 'layout');
 }
 
@@ -441,6 +450,11 @@ export async function markPaidOut(form) {
   await sql`update payouts set paid_out_at = now(), paid_out_by = ${await who()}
             where person = ${person} and paid_out_at is null and removed_at is null
               and to_char(paid_at at time zone 'America/Phoenix', 'YYYY-MM') = ${month}`;
+  // The amount on the button already had the refunds on paid-out orders taken off: they are settled now.
+  if (form.get('take_back') === 'yes') {
+    await sql`update payouts set taken_back_at = now() where person = ${person} and removed_at is not null
+                and paid_out_at is not null and taken_back_at is null`;
+  }
   revalidatePath('/payouts');
 }
 
@@ -450,11 +464,21 @@ export async function removeCredit(form) {
   await peopleTables();
   const id = String(form.get('order_id') || '');
   if (!id) return;
-  if (form.get('do') === 'back') await sql`update payouts set removed_at = null, removed_why = null where order_id = ${id}`;
+  if (form.get('do') === 'back') await sql`update payouts set removed_at = null, removed_why = null where order_id = ${id} and taken_back_at is null`;
   else {
     const why = String(form.get('why') || '').trim().slice(0, 200) || 'refunded';
-    await sql`update payouts set removed_at = now(), removed_why = ${why} where order_id = ${id} and paid_out_at is null`;
+    // An order that was already paid out can be removed too: its share comes off the next payout.
+    await sql`update payouts set removed_at = now(), removed_why = ${why} where order_id = ${id} and removed_at is null`;
   }
+  revalidatePath('/payouts');
+}
+
+/** The owner credits a paid order to a person by hand, whatever the rule said. */
+export async function giveOrderAction(form) {
+  await requireOwner();
+  const id = String(form.get('order_id') || '');
+  const person = String(form.get('person') || '');
+  if (id && person) await giveOrder(id, person, await who());
   revalidatePath('/payouts');
 }
 
