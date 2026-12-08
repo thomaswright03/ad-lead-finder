@@ -5,6 +5,8 @@ import { DNC_WHY, dncFor } from '@/lib/dnc';
 import { sql } from '@/lib/db';
 import { fmtTime } from '@/lib/db';
 import { filled } from '@/lib/templates';
+import { codeOf } from '@/lib/people';
+import { who } from '@/lib/auth';
 import { optedOut, thread } from '@/lib/texts';
 import { tenDigits, twilioOn } from '@/lib/twilio';
 import TextBox from './TextBox';
@@ -73,7 +75,7 @@ export default async function Texts({ lead }) {
         ? <p className="notice">This number asked not to be contacted, so texting is off for it.</p>
         : twilioOn()
           ? (mayText
-            ? <TextBox leadId={lead.id} templates={filled(lead)} />
+            ? <TextBox leadId={lead.id} templates={filled(lead, await codeOf(await who()))} />
             : <p className="muted">You can text this business once they reply YES, or if they text you first.</p>)
           : <p className="muted">Texting is not switched on yet.</p>}
     </div>

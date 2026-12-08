@@ -4,12 +4,13 @@ import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
 import { botMode, botTables, deliver, sendDraft, setMode, startBotRun } from './bot';
 import { consentRequest } from './consent';
-import { checkPassword, cleanName, requireAuth, signIn, signOut, who } from './auth';
+import { checkPassword, cleanName, requireAuth, requireOwner, signIn, signOut, who } from './auth';
 import { runDaily } from './daily';
 import { sql, today } from './db';
 import { parseList } from './importLeads';
 import { OUTCOMES } from './outcomes';
 import { lockedFor, lockedWords, wrongTry } from './loginLimit';
+import { addPerson, creditPaidOrders, newSetupToken, passwordMatches, peopleTables, personByName, reassign, setPasswordWithToken, worked } from './people';
 import { checkPin } from './pin';
 import { deleteOld, GROUPS } from './records';
 import { addNote, addTag, cleanTag, removeTag } from './tags';
@@ -19,14 +20,21 @@ import { tenDigits } from './twilio';
 export async function login(_prev, form) {
   const locked = await lockedFor('app');
   if (locked) return { error: lockedWords(locked) };
-  if (!checkPassword(String(form.get('password') || ''))) {
-    await wrongTry('app');
-    await new Promise((r) => setTimeout(r, 800)); // slow down guessing
-    return { error: 'Wrong password.' };
-  }
   const name = cleanName(form.get('name'));
   if (!name) return { error: 'Type your name so your texts show who sent them.' };
-  await signIn(name);
+  const password = String(form.get('password') || '');
+  // Someone with a password of their own signs in with that one. The app's password never signs
+  // anyone in under their name, so what they did stays theirs.
+  const person = await personByName(name).catch(() => null);
+  const right = person
+    ? Boolean(person.active && person.pass_hash && passwordMatches(password, person.pass_hash))
+    : checkPassword(password);
+  if (!right) {
+    await wrongTry('app');
+    await new Promise((r) => setTimeout(r, 800)); // slow down guessing
+    return { error: person ? 'Wrong name or password.' : 'Wrong password.' };
+  }
+  await signIn(person ? person.name : name, person ? 'person' : 'owner');
   redirect('/');
 }
 
@@ -57,6 +65,8 @@ export async function logOutcome(form) {
                where id = ${id}`;
     }
   });
+  // A logged call or message makes the lead this person's (the first one to work it keeps it).
+  if (o.status && o.kind !== 'auto') await worked(id, by);
   revalidatePath('/', 'layout');
 }
 
@@ -82,6 +92,7 @@ export async function sendText(_prev, form) {
   const res = await deliver(id, body, { by: await who() });
   revalidatePath('/', 'layout');
   if (!res.ok) return { error: res.error };
+  await worked(id, await who());
   // Your own text replaces anything the bot had ready for this lead.
   await sql`update bot_drafts set status = 'dismissed' where lead_id = ${id} and status in ('draft', 'queued')`;
   // Stepping into a conversation the bot is having takes it over: the bot never talks over a person.
@@ -105,7 +116,7 @@ export async function markTextsSeen(form) {
 
 /** Adds a pasted list or CSV file as leads. A number already in the app is not added twice. */
 export async function importLeads(_prev, form) {
-  await requireAuth();
+  await requireOwner();
   const file = form.get('file');
   let text = String(form.get('list') || '');
   if (file && typeof file === 'object' && file.size) {
@@ -143,7 +154,7 @@ export async function importLeads(_prev, form) {
 // ---- the texting bot ----
 
 export async function setBotMode(form) {
-  await requireAuth();
+  await requireOwner();
   const mode = String(form.get('mode') || '');
   await setMode(mode);
   if (mode !== 'off') await startBotRun();
@@ -187,6 +198,7 @@ export async function setTextOk(form) {
     const [lead] = await sql`select business from leads where id = ${id}`;
     const res = await deliver(id, consentRequest(lead?.business), { by: await who(), consentRequest: true });
     if (res.ok) await sql`update bot_drafts set status = 'dismissed' where lead_id = ${id} and kind = 'consent' and status in ('draft', 'queued')`;
+    if (res.ok) await worked(id, await who());
   } else await removeTag(id, 'ai-outreach-eligible');
   revalidatePath('/', 'layout');
 }
@@ -348,7 +360,106 @@ export async function deleteLead(_prev, form) {
 
 /** Builds yesterday's report now, without waiting for the morning run (and without emailing it). */
 export async function runDailyNow() {
-  await requireAuth();
+  await requireOwner();
   await runDaily({ email: false });
   revalidatePath('/bot', 'layout');
+}
+
+// ---- people and their share of sales (the Payouts page) ----
+
+/** The owner adds someone who works leads. They get a one-time link to choose their own password. */
+export async function addPersonAction(_prev, form) {
+  await requireOwner();
+  const pin = await checkPin(form.get('pin'));
+  if (!pin.ok) return { error: pin.error };
+  const name = cleanName(form.get('name'));
+  if (name.toLowerCase() === (await who()).toLowerCase()) return { error: 'That is your own name. Add the other person.' };
+  const made = await addPerson({ name, rate: Number(form.get('rate')), code: form.get('code') });
+  if (made.error) return { error: made.error };
+  revalidatePath('/payouts');
+  return { link: `/join/${made.token}`, name };
+}
+
+/** A fresh setup link (they forgot their password, or the first link ran out). */
+export async function newSetupLink(_prev, form) {
+  await requireOwner();
+  const pin = await checkPin(form.get('pin'));
+  if (!pin.ok) return { error: pin.error };
+  const person = await personByName(form.get('person'));
+  if (!person) return { error: 'That person is no longer here.' };
+  // The old password stops working until they choose a new one from the link.
+  await sql`update people set pass_hash = null, active = true where key = ${person.key}`;
+  revalidatePath('/payouts');
+  return { link: `/join/${await newSetupToken(person.key)}`, name: person.name };
+}
+
+/** Turns a person's sign-in off or on, or changes their share. What they already earned stays. */
+export async function changePerson(_prev, form) {
+  await requireOwner();
+  const pin = await checkPin(form.get('pin'));
+  if (!pin.ok) return { error: pin.error };
+  const person = await personByName(form.get('person'));
+  if (!person) return { error: 'That person is no longer here.' };
+  if (form.get('do') === 'off') await sql`update people set active = false where key = ${person.key}`;
+  else if (form.get('do') === 'on') await sql`update people set active = true where key = ${person.key}`;
+  else {
+    const rate = Number(form.get('rate'));
+    if (!Number.isInteger(rate) || rate < 0 || rate > 90) return { error: 'The share is a whole number from 0 to 90.' };
+    await sql`update people set rate = ${rate} where key = ${person.key}`;
+  }
+  revalidatePath('/payouts');
+  return { saved: Date.now() };
+}
+
+/** The person chooses their own password from their setup link. No sign-in needed: the link is the key. */
+export async function choosePassword(_prev, form) {
+  const password = String(form.get('password') || '');
+  if (password !== String(form.get('again') || '')) return { error: 'The two passwords are not the same.' };
+  const res = await setPasswordWithToken(String(form.get('token') || ''), password);
+  if (res.error) return { error: res.error };
+  redirect('/login?ready=1');
+}
+
+/** The owner gives a lead to someone else, or to nobody. */
+export async function reassignLead(form) {
+  await requireOwner();
+  const id = Number(form.get('lead_id'));
+  if (!id) return;
+  const to = cleanName(form.get('owner'));
+  await reassign(id, to);
+  await addNote(id, to ? `Lead given to ${to}.` : 'Lead no longer belongs to anyone.', { by: await who() });
+  revalidatePath('/', 'layout');
+}
+
+/** Marks everything still owed to one person for one month as paid out. */
+export async function markPaidOut(form) {
+  await requireOwner();
+  await peopleTables();
+  const person = String(form.get('person') || '');
+  const month = String(form.get('month') || '');
+  if (!person || !/^\d{4}-\d{2}$/.test(month)) return;
+  await sql`update payouts set paid_out_at = now(), paid_out_by = ${await who()}
+            where person = ${person} and paid_out_at is null and removed_at is null
+              and to_char(paid_at at time zone 'America/Phoenix', 'YYYY-MM') = ${month}`;
+  revalidatePath('/payouts');
+}
+
+/** Takes one order out of what is owed (a refund, a test, a mistake), or puts it back. */
+export async function removeCredit(form) {
+  await requireOwner();
+  await peopleTables();
+  const id = String(form.get('order_id') || '');
+  if (!id) return;
+  if (form.get('do') === 'back') await sql`update payouts set removed_at = null, removed_why = null where order_id = ${id}`;
+  else {
+    const why = String(form.get('why') || '').trim().slice(0, 200) || 'refunded';
+    await sql`update payouts set removed_at = now(), removed_why = ${why} where order_id = ${id} and paid_out_at is null`;
+  }
+  revalidatePath('/payouts');
+}
+
+export async function refreshCredits() {
+  await requireAuth();
+  await creditPaidOrders();
+  revalidatePath('/payouts');
 }

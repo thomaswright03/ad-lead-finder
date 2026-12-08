@@ -7,12 +7,13 @@ import ScrollEnd from '@/components/ScrollEnd';
 import TagsBox from '@/components/TagsBox';
 import TextBox from '@/components/TextBox';
 import { addLeadNote, addLeadTag, answerNow, approveDraft, releaseHold, removeLeadTag, toggleStar } from '@/lib/actions';
-import { requireAuth } from '@/lib/auth';
+import { requireAuth, who } from '@/lib/auth';
 import { botMode, botTables, kickOn, KINDS } from '@/lib/bot';
 import { fmtDate, sql, TZ, today } from '@/lib/db';
 import { OUTCOMES, STATUSES } from '@/lib/outcomes';
 import { NEEDS_PERSON, tagsOf } from '@/lib/tags';
 import { filled } from '@/lib/templates';
+import { codeOf } from '@/lib/people';
 import { tenDigits, twilioOn } from '@/lib/twilio';
 
 export const dynamic = 'force-dynamic';
@@ -189,7 +190,7 @@ export default async function TextsPage({ searchParams }) {
                   </form>
                 )}
                 {!blocked && lead && (twilioOn()
-                  ? <TextBox key={lead.id} leadId={lead.id} templates={filled(lead)} rows={2} />
+                  ? <TextBox key={lead.id} leadId={lead.id} templates={filled(lead, await codeOf(await who()))} rows={2} />
                   : <p className="muted">Texting is not switched on yet.</p>)}
               </div>
             </>

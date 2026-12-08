@@ -13,6 +13,7 @@ import Flyer from './Flyer';
 import Step from './Step';
 import TagsBox from './TagsBox';
 import Texts from './Texts';
+import WorkedBy from './WorkedBy';
 
 export default async function LeadCard({ lead }) {
   const history = await sql`
@@ -52,6 +53,7 @@ export default async function LeadCard({ lead }) {
       </header>
       <TagsBox leadId={lead.id} />
       <EditDetails key={`e${lead.id}`} lead={lead} />
+      <WorkedBy leadId={lead.id} />
       {(lead.attempts > 0 || lead.next_follow_up) && (
         <p className="sofar">
           {lead.attempts > 0 && <>Contacted {lead.attempts} time{lead.attempts === 1 ? '' : 's'}, last on {fmtTime(lead.last_contacted_at)}. </>}

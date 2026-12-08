@@ -249,3 +249,15 @@ lead, and removing one undoes what it stands for. Your own tags are allowed; the
 - **Clearing a conversation** (Texts, under Details) deletes every text with that number and asks
   for the owner's PIN each time: set a 4-digit `PIN` setting on the calling app in Vercel. Five
   wrong tries lock it for 15 minutes. Stop requests are kept, and the lead is un-marked OK to text.
+
+## People and payouts (calling app)
+
+For someone who works leads and is paid a share of the flyers they sell.
+
+- **Add them** on the Payouts page (owner only, needs the PIN): a name, a share in percent (45 by default) and, if you want, a promo code of their own. You get a one-time link to send them. They choose their own password there, so nobody else ever sees it. Do not give them the app's own password: with it, anyone can sign in under any name.
+- **Whose lead it is.** The first person to log a call or send a text to a lead owns it ("Worked by" on the lead). Later contact by the same person keeps the claim fresh. The owner of the app can hand a lead to someone else on the lead's card. The bot's own texts never claim a lead.
+- **Whose sale it is.** A paid order counts for a person when it comes from a lead they own and their last call or text was within 60 days before the payment (`WINDOW_DAYS` in `web/lib/payoutRules.js`), or when the customer typed that person's own promo code on the site. A personal code gives the same price as the general one; the text scripts of whoever is signed in hand out their own code. Orders are matched to a lead by the lead id (orders by text) or by phone number (orders on the site).
+- **The Payouts page** lists each person's orders for a month, what the customers paid, the share, and what is still owed. "I paid ..." only records the payout; no money moves. Refunds are not seen automatically: press Remove on an order you refunded. A credit keeps the percentage it was made with, so changing someone's share only affects later sales.
+- **What a person can do.** Everything in the app except Import, switching the bot's mode and anything that asks for the PIN. They see only their own payouts. Turning their sign-in off stops their password and their promo code at once, and new sales are no longer credited to them.
+
+The rules are in `web/lib/payoutRules.js` (tested in `web/test/payoutRules.test.mjs`); the tables `people` and `payouts` and the sign-in are in `web/lib/people.js` and `web/lib/auth.js`.
