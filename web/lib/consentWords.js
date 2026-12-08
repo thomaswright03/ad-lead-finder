@@ -1,4 +1,4 @@
-import { PRICE, SITE } from './templates.js';
+import { CODE, SITE } from './templates.js';
 
 // The fixed wording of the permission step, with nothing else in this file so it can be tested
 // on its own. See lib/consent.js for what it is for.
@@ -13,7 +13,8 @@ export const consentRequest = (business) =>
 
 /** What they get right after their YES. Fixed wording, no AI. */
 export const afterYes = () =>
-  `Thanks, you're set. Here are examples of the flyers we make for local businesses, from ${PRICE}: ${SITE} `
+  `Thanks, you're set. Here are examples of the flyers we make for local businesses: ${SITE} `
+  + `Your promo code ${CODE} brings a flyer down to $14.99 (regular $24.99). `
   + 'Any questions, just text back. Reply STOP to opt out.';
 
 /** A whole-message yes: "YES", "Yes.", "yes please", "yep", "ok". Not "yes but call me first". */

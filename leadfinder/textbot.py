@@ -41,7 +41,11 @@ from datetime import datetime, timezone
 
 log = logging.getLogger(__name__)
 
-PRICE = os.environ.get("TEXT_PRICE", "$14.99")
+# The promo code for businesses we contact: the site shows the full prices and no code, and the
+# code takes PROMO_PERCENT off (site/lib/promo.js checks it, web/lib/templates.js hands it out).
+PROMO_CODE = (os.environ.get("PROMO_CODE") or "FLYER40").strip().upper()
+PROMO_PERCENT = 40
+PRICE = os.environ.get("TEXT_PRICE", f"$14.99 with code {PROMO_CODE}")
 SITE = os.environ.get("TEXT_SITE", "wrightaisolutions.org")
 SENDER = os.environ.get("TEXT_SENDER", "Thomas with Wright AI Solutions")
 DNC_MAX_AGE_DAYS = 31     # the Do Not Call Registry must be re-checked at least this often
@@ -56,13 +60,24 @@ MAX_BOT_TEXTS = 8         # after this many bot texts with one lead, a person ta
 GIVE_UP_AFTER_HOURS = 2   # a reply the bot still could not write after this long goes to a person
 MAX_LEN = 320             # two text segments
 
-# The service's real prices (site/). The bot may quote these and no other dollar amount.
-PRICES = {"14.99", "30.99", "18.99", "38.99", "28.99", "58.99"}
+# What can be ordered: id -> (name, full price). The same list as PACKAGES in site/lib/site.js.
+FULL = {"basic": ("Basic flyer", "24.99"), "basic-3": ("3 basic flyers", "51.99"),
+        "quality": ("Quality flyer", "31.99"), "quality-3": ("3 quality flyers", "64.99"),
+        "animated": ("Animated flyer", "47.99"), "animated-3": ("3 animated flyers", "97.99")}
 
-# What can be ordered by text: id -> (name, price). The same list as PACKAGES in site/lib/site.js.
-PACKAGES = {"basic": ("Basic flyer", "14.99"), "basic-3": ("3 basic flyers", "30.99"),
-            "quality": ("Quality flyer", "18.99"), "quality-3": ("3 quality flyers", "38.99"),
-            "animated": ("Animated flyer", "28.99"), "animated-3": ("3 animated flyers", "58.99")}
+
+def with_promo(price: str) -> str:
+    """The price with the promo code, to the cent (the same sum as withPromo in site/lib/site.js)."""
+    cents = round(float(price) * 100)
+    return f"{(cents * (100 - PROMO_PERCENT) + 50) // 100 / 100:.2f}"
+
+
+# What a lead pays when ordering by text: everyone the bot talks to was contacted by us, so the
+# promo code is already theirs. id -> (name, price with the code).
+PACKAGES = {k: (name, with_promo(full)) for k, (name, full) in FULL.items()}
+
+# The only dollar amounts the bot may write: the full prices and the prices with the code.
+PRICES = {full for _, full in FULL.values()} | {price for _, price in PACKAGES.values()}
 
 OPENER = ("Hi, this is {sender}. You said I could text you about ads for {business}. "
           "Here are examples of flyers I make for local businesses, from {price}: {site} "
@@ -83,13 +98,25 @@ def consent_request(business: str) -> str:
 FACTS = """WHAT YOU SELL (the only facts you may state):
 - Wright AI Solutions remakes a local business's Facebook or Instagram ad into a clean,
   phone-sized flyer (1080x1920) that says the customer's problem, the price or deal, and how to call.
-- Prices: Basic flyer $14.99 (3 for $30.99). Quality flyer $18.99 (3 for $38.99).
-  Animated flyer, a short looping video, $28.99 (3 for $58.99).
+- This business has the promo code {code}. Prices with the code: Basic flyer ${basic} (3 for ${basic3}).
+  Quality flyer ${quality} (3 for ${quality3}). Animated flyer, a short looping video, ${animated} (3 for ${animated3}).
+- Regular prices, shown on the site and paid without the code: Basic ${f_basic} (3 for ${f_basic3}),
+  Quality ${f_quality} (3 for ${f_quality3}), Animated ${f_animated} (3 for ${f_animated3}).
+- Quote the price with the code, and say it is with their code {code}. An order taken by text
+  already has the code applied. On the order form at {site} they type the code in the promo code box.
 - They can order right here by text (see TAKING AN ORDER BY TEXT) or on the order form at {site}.
   Either way they pay by card on a secure Stripe page, and the finished flyer is emailed to them.
 - Examples of finished flyers are on {site}.
 - The flyer is theirs to post or boost. Running the ad for them is not part of this.
 """
+
+
+def facts() -> str:
+    key = lambda k: k.replace("-", "")
+    return FACTS.format(site=SITE, code=PROMO_CODE,
+                        **{key(k): price for k, (_, price) in PACKAGES.items()},
+                        **{"f_" + key(k): full for k, (_, full) in FULL.items()})
+
 
 SYSTEM = """You are texting on behalf of {sender}, a one-person business, with the owner of a
 local business called "{business}" who agreed to be texted about getting a better ad.
@@ -101,6 +128,7 @@ HOW TO WRITE:
 - Answer what they just asked first. Then, only if it fits, point them to {site} to see examples
   or order. Do not repeat a line you already sent.
 - The only link you may write is {site}. The only dollar amounts you may write are the prices above.
+- You may name their promo code. Call it a promo code: do not use the words discount, percent off or sale.
 - Never promise results (more calls, more customers), turnaround times, discounts, refunds,
   free work or anything not listed above. Never say you are a person if asked directly whether
   you are a bot: say you are an assistant that helps {sender} answer texts.
@@ -339,7 +367,7 @@ def claude(prompt: str, system: str, *, command: str = "claude", model: str | No
 
 def instructions(business: str = "{business}") -> str:
     """Everything the bot is told before it writes a reply."""
-    return SYSTEM.format(sender=SENDER, business=business, site=SITE, facts=FACTS.format(site=SITE))
+    return SYSTEM.format(sender=SENDER, business=business, site=SITE, facts=facts())
 
 
 def ask_claude(business: str, texts: list[tuple[str, str]], *, system: str | None = None, **kw) -> Reply:
@@ -369,7 +397,8 @@ def order_text(business: str, order: dict, order_id: str) -> str:
     """The text that goes out once an order is taken: what, how much, and where to pay."""
     name, price = PACKAGES[order["package"]]
     flyers = "Your flyers" if order["package"].endswith("-3") else "Your flyer"
-    return (f"Got it. {name} for {(business or 'your business').strip()[:60]}: ${price}. Pay here and I'll get started: "
+    return (f"Got it. {name} for {(business or 'your business').strip()[:60]}: ${price} with your code {PROMO_CODE} "
+            f"(regular ${FULL[order['package']][1]}). Pay here and I'll get started: "
             f"{pay_link(order_id)} {flyers} will be emailed to {order['email']}.")
 
 
@@ -380,7 +409,7 @@ def paid_text(email: str, package: str = "") -> str:
 
 def order_summary(order: dict, order_id: str) -> str:
     name, price = PACKAGES[order["package"]]
-    parts = [f"{name}, ${price}", f"advertises: {order['service']}"]
+    parts = [f"{name}, ${price} with code {PROMO_CODE}", f"advertises: {order['service']}"]
     parts += [f"{label}: {order[key]}" for label, key in (("price to show", "priceInfo"), ("deal", "deal"), ("notes", "notes")) if order.get(key)]
     return f"order {order_id} ({'; '.join(parts)}; flyer goes to {order['email']})"
 
@@ -542,7 +571,7 @@ def read_nudge(raw: str | None) -> Nudge:
 def ask_nudge(business: str, texts: list[tuple[str, str]], stage: int, **kw) -> Nudge:
     """Nudge 1 or 2 for a lead who went quiet. One redraft when the first answer can't be sent."""
     system = (NUDGE_1 if stage == 1 else NUDGE_2).format(
-        sender=SENDER, business=business, site=SITE, facts=FACTS.format(site=SITE), skip=SKIP_BLOCK)
+        sender=SENDER, business=business, site=SITE, facts=facts(), skip=SKIP_BLOCK)
     prompt = f"Conversation so far:\n{transcript(texts)}\n\nWrite the output now."
     out = claude(prompt, system, **kw)
     if out is None:
@@ -715,9 +744,9 @@ def make_order(db, lead_id: int, order: dict, *, download=None) -> str:
     oid = new_order_id()
     name, price = PACKAGES[order["package"]]
     data = {"id": oid, "createdAt": datetime.now(timezone.utc).isoformat(timespec="seconds"), "package": order["package"],
-            "price": float(price), "business": business or "", "name": "", "phone": phone or "", "email": order["email"],
+            "price": float(price), "fullPrice": float(FULL[order["package"]][1]), "business": business or "", "name": "", "phone": phone or "", "email": order["email"],
             "page": "", "service": order["service"], "area": city or "", "priceInfo": order["priceInfo"], "deal": order["deal"],
-            "notes": order["notes"], "promo": "", "status": "unpaid", "source": "text", "leadId": str(lead_id),
+            "notes": order["notes"], "promo": PROMO_CODE, "status": "unpaid", "source": "text", "leadId": str(lead_id),
             "adFiles": [], "photoFiles": []}
     db.execute("insert into orders (id, status, data) values (%s, 'unpaid', %s)", (oid, json.dumps(data)))
     files = [("photo", mt, bytes(blob)) for mt, blob in db.execute(
@@ -885,7 +914,7 @@ def review(db, *, ask=claude) -> dict | None:
         lines = "\n".join(f"{'Lead' if d == 'in' else 'Bot' if (by or '').startswith('Bot') else 'Person'}: {b}" for d, b, by in rows[-30:])
         parts.append(f"--- lead_id {lead_id}: {business}\n{lines}")
     out = ask("Yesterday's conversations:\n\n" + "\n\n".join(parts) + "\n\nWrite the JSON now.",
-              REVIEW.format(sender=SENDER, site=SITE, facts=FACTS.format(site=SITE)))
+              REVIEW.format(sender=SENDER, site=SITE, facts=facts()))
     data = read_review(out)
     if data is None:
         log.warning("the review came back unreadable; the daily report goes out without it")

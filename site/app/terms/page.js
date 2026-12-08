@@ -23,7 +23,7 @@ export default function Terms() {
       <p>A flyer is a phone-shaped (9:16) picture, or a short looping video for Animated, with a caption. We deliver it by email, normally within {TURNAROUND} of your payment and of receiving what we need from you. Running or boosting the ad is not part of the service. We may change or stop offering the service, but we will finish or refund any order you have already paid for.</p>
 
       <h3>3. Price and payment</h3>
-      <p>The price is the one shown when you order, in US dollars. It is a one-time charge. There is no subscription and nothing renews. Payment is taken by Stripe, and any tax that applies is shown before you pay.</p>
+      <p>The price is the one shown when you order, in US dollars. If you have a promo code, enter it on the order form and the lower price is shown before you pay. It is a one-time charge. There is no subscription and nothing renews. Payment is taken by Stripe, and any tax that applies is shown before you pay.</p>
 
       <h3>4. Refunds</h3>
       <p>You can cancel for a full refund at any time before your flyer is delivered: email {mail} with your order number. <strong>Once your flyer has been delivered, the sale is final and there are no refunds.</strong> This does not take away any right the law gives you that cannot be waived.</p>

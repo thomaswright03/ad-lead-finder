@@ -215,3 +215,11 @@ th, td { padding: 12px 12px 12px 0; border-bottom: 1px solid var(--line); vertic
 .legal a, .agree a, .foot-links a { color: inherit; text-decoration: underline; }
 .foot-links { display: flex; gap: 18px; flex-wrap: wrap; }
 .agree { font-size: .9rem; margin-top: 10px; }
+
+/* Promo code box on the order form */
+.field.promo { max-width: 420px; margin: 4px 0 18px; }
+.promo-row { display: flex; gap: 10px; }
+.promo-row input { flex: 1; text-transform: uppercase; }
+.promo-row .btn { padding: 10px 18px; }
+.field small.promo-ok { color: #0a7a4b; font-weight: 600; }
+.field small.promo-bad { color: #b3261e; font-weight: 600; }

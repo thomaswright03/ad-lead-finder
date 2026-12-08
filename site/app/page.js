@@ -1,5 +1,7 @@
 import Link from 'next/link';
-import { TIERS, SALE_LABEL, TURNAROUND, money } from '@/lib/site';
+import { TIERS, TURNAROUND, money } from '@/lib/site';
+
+const QUALITY = money(TIERS.find((t) => t.id === 'quality').single);
 
 export default function Home() {
   return (
@@ -13,7 +15,7 @@ export default function Home() {
             customer&apos;s problem, your price and one real deal, on a real photo.
           </p>
           <div className="cta">
-            <Link href="/order?package=quality" className="btn">Fix my ad for $18.99</Link>
+            <Link href="/order?package=quality" className="btn">Fix my ad for {QUALITY}</Link>
             <Link href="#pricing" className="btn ghost">See pricing</Link>
           </div>
           <p className="note muted">Ready to post in {TURNAROUND}. Static or animated. Caption and hashtags included.</p>
@@ -116,7 +118,6 @@ export default function Home() {
 
       <section id="pricing">
         <div className="wrap">
-          <span className="sale-banner">Sale: {SALE_LABEL}</span>
           <h2>Pick your flyer.</h2>
           <p className="muted">One-time price. No subscription.</p>
           <div className="prices">
@@ -124,12 +125,11 @@ export default function Home() {
               <div key={t.id} className={'price' + (t.popular ? ' popular' : '')}>
                 {t.popular && <span className="tag">Most popular</span>}
                 <h3>{t.name} flyer</h3>
-                <div className="amt"><b>{money(t.single)}</b><s>{money(t.singleList)}</s></div>
-                <div className="off">{SALE_LABEL}</div>
+                <div className="amt"><b>{money(t.single)}</b></div>
                 <p>{t.blurb}</p>
                 <ul>{t.includes.map((i) => <li key={i}>{i}</li>)}</ul>
                 <div className="pack">
-                  <div><strong>3-pack: {money(t.pack)}</strong> <s>{money(t.packList)}</s></div>
+                  <div><strong>3-pack: {money(t.pack)}</strong></div>
                   <span>About {money(Math.round(t.pack / 3 * 100) / 100)} each. Three different versions to test.</span>
                 </div>
                 <div className="two">
@@ -171,7 +171,7 @@ export default function Home() {
         <div className="wrap">
           <h2>Your next boost should bring calls.</h2>
           <p>Send us your ad today. You&apos;ll have a new one in {TURNAROUND}.</p>
-          <Link href="/order?package=quality" className="btn">Fix my ad for $18.99</Link>
+          <Link href="/order?package=quality" className="btn">Fix my ad for {QUALITY}</Link>
         </div>
       </section>
     </main>

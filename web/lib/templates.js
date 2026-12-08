@@ -1,6 +1,9 @@
 // The opening texts, from Thomas's four scripts. {business} and {problem} are filled in per lead.
 // Change the price or the wording here; nothing else needs to change.
-export const PRICE = process.env.TEXT_PRICE || '$14.99';
+// The promo code handed to the businesses you contact. The site shows the full prices and no code;
+// the same code is checked by the site (site/lib/promo.js) and used by the bot (leadfinder/textbot.py).
+export const CODE = (process.env.PROMO_CODE || 'FLYER40').trim().toUpperCase();
+export const PRICE = process.env.TEXT_PRICE || `$14.99 with code ${CODE}`;
 export const SITE = process.env.TEXT_SITE || 'wrightaisolutions.org';
 
 export const TEMPLATES = [

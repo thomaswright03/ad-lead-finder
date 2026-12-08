@@ -8,12 +8,15 @@ export const LATEST = {
     'Each lead\u2019s "Call them" step: the Call button and the script are hidden, with the reason, when the number is on the registry or has not been checked in the last 31 days.',
     'Call today: a line at the top says how many leads still need the check.',
     'The menu shows a count next to "Do Not Call" when leads need a check.',
+    'Text scripts: where a script said "$14.99" it now says "$14.99 with code FLYER40", because the site shows the full prices and the lower price needs the promo code.',
   ],
   all: [
     'The permission request text is refused for a number that is on the registry or has not been checked in the last 31 days. The bot does not write one for those numbers either.',
     'Two exceptions: a business that replied YES to the permission request, and a business that texted you first.',
     'The result of each check is kept by phone number, so deleting a lead and importing it again does not lose it.',
     'A number that asked you to stop stays blocked whatever the check says.',
+    'Promo code: the text sent after a YES now gives the code FLYER40 and the price with it ($14.99, regular $24.99). The bot quotes prices with the code and names the regular price, and an order taken by text has the code applied.',
+    'The dollar amounts the bot may write are now the six full prices and the six prices with the code.',
   ],
 };
 

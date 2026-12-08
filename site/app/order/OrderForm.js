@@ -1,8 +1,8 @@
 'use client';
 import { useActionState, useEffect, useRef, useState } from 'react';
 import { useFormStatus } from 'react-dom';
-import { PACKAGES, TIERS, SALE_LABEL, findPackage, money } from '@/lib/site';
-import { placeOrder } from './actions';
+import { PACKAGES, TIERS, findPackage, money, withPromo } from '@/lib/site';
+import { checkPromo, placeOrder } from './actions';
 
 // Phone photos are 5 to 10 MB each. Shrink them in the browser so the whole order sends quickly
 // and fits in one request; 1800 px on the long side is plenty for a 1080 px wide flyer.
@@ -55,6 +55,16 @@ export default function OrderForm({ initialPackage, promo, payOn }) {
   const [tier, setTier] = useState(start.tier);
   const [qty, setQty] = useState(start.qty);
   const pkg = findPackage(qty === 3 ? `${tier}-3` : tier);
+  // Promo code: checked on the server (the code itself is not in this page), and checked again when the order is placed.
+  const [code, setCode] = useState(v?.promo ?? promo ?? '');
+  const [applied, setApplied] = useState(null);   // { code, percent } | false (not valid) | null (not checked)
+  const apply = async (c = code) => {
+    if (!c.trim()) { setApplied(null); return; }
+    const r = await checkPromo(c);
+    setApplied(r.ok ? r : false);
+  };
+  useEffect(() => { if (code.trim()) apply(code); }, []);   // a code that came in the link, or after a failed submit
+  const total = applied ? withPromo(pkg.price, applied.percent) : pkg.price;
   // The message sits at the top of a long form; bring it into view or the button seems to do nothing.
   const err = useRef(null);
   useEffect(() => { if (state?.error) err.current?.scrollIntoView({ behavior: 'smooth', block: 'center' }); }, [state]);
@@ -62,7 +72,6 @@ export default function OrderForm({ initialPackage, promo, payOn }) {
   return (
     <form action={action} className="form">
       {state?.error && <div className="err" ref={err} role="alert">{state.error}</div>}
-      <input type="hidden" name="promo" value={promo || ''} />
 
       <fieldset>
         <legend>1. Pick your flyer</legend>
@@ -72,7 +81,7 @@ export default function OrderForm({ initialPackage, promo, payOn }) {
             <label key={t.id}>
               <input type="radio" name="tier" value={t.id} checked={tier === t.id} onChange={() => setTier(t.id)} />
               <strong>{t.name}</strong>
-              <div className="p"><b>{money(qty === 3 ? t.pack : t.single)}</b><s>{money(qty === 3 ? t.packList : t.singleList)}</s></div>
+              <div className="p"><b>{money(qty === 3 ? t.pack : t.single)}</b></div>
             </label>
           ))}
         </div>
@@ -124,10 +133,22 @@ export default function OrderForm({ initialPackage, promo, payOn }) {
         </div>
       </fieldset>
 
+      <div className="field promo">
+        <label htmlFor="promo">Promo code <span className="muted">(optional)</span></label>
+        <div className="promo-row">
+          <input id="promo" name="promo" type="text" value={code} autoCapitalize="characters" autoComplete="off" maxLength={40}
+            onChange={(e) => { setCode(e.target.value); setApplied(null); }}
+            onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); apply(); } }} />
+          <button type="button" className="btn ghost" onClick={() => apply()}>Apply</button>
+        </div>
+        {applied && <small className="promo-ok">Code {applied.code} applied: {applied.percent}% off.</small>}
+        {applied === false && <small className="promo-bad">That code is not valid, or it has ended.</small>}
+      </div>
+
       <div className="summary">
         <div>
-          <div className="muted">{pkg.name} · {SALE_LABEL}</div>
-          <b>{money(pkg.sale)}</b> <s className="muted">{money(pkg.list)}</s>
+          <div className="muted">{pkg.name}{applied ? ` · code ${applied.code}, ${applied.percent}% off` : ''}</div>
+          <b>{money(total)}</b>{applied && <> <s className="muted">{money(pkg.price)}</s></>}
         </div>
         <Submit label={payOn ? `Continue to payment` : 'Place order'} />
       </div>

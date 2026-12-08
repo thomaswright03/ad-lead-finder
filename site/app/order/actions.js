@@ -1,7 +1,8 @@
 'use server';
 import { headers } from 'next/headers';
 import { redirect } from 'next/navigation';
-import { findPackage, TERMS_VERSION } from '@/lib/site';
+import { promoFor } from '@/lib/promo';
+import { findPackage, TERMS_VERSION, withPromo } from '@/lib/site';
 import { newId, saveFiles, saveOrder } from '@/lib/store';
 import { createCheckout, stripeOn } from '@/lib/stripe';
 
@@ -11,13 +12,23 @@ const MAX_FILE = 3 * 1024 * 1024;
 const MAX_TOTAL = 3.9 * 1024 * 1024;
 const text = (fd, k, max = 500) => String(fd.get(k) || '').trim().slice(0, max);
 
+/** The promo box's Apply button: is this code good, and for how much off? */
+export async function checkPromo(code) {
+  const promo = promoFor(code);
+  return promo ? { ok: true, code: promo.code, percent: promo.percent } : { ok: false };
+}
+
 export async function placeOrder(_prev, fd) {
   const pkg = findPackage(text(fd, 'package'));
+  const typed = text(fd, 'promo', 40);
+  const promo = promoFor(typed);
   const order = {
     id: newId(),
     createdAt: new Date().toISOString(),
     package: pkg?.id,
-    price: pkg?.sale,
+    // The amount charged. With a good promo code it is the discounted price; fullPrice is kept beside it.
+    price: pkg && (promo ? withPromo(pkg.price, promo.percent) : pkg.price),
+    fullPrice: pkg?.price,
     business: text(fd, 'business', 120),
     name: text(fd, 'name', 120),
     phone: text(fd, 'phone', 40),
@@ -28,7 +39,7 @@ export async function placeOrder(_prev, fd) {
     priceInfo: text(fd, 'priceInfo', 300),
     deal: text(fd, 'deal', 300),
     notes: text(fd, 'notes', 2000),
-    promo: text(fd, 'promo', 40),
+    promo: promo?.code || '',
     status: 'unpaid',
     // The button sits next to "By continuing you agree to our Terms...": which version, and when.
     termsAccepted: { version: TERMS_VERSION, at: new Date().toISOString() },
@@ -38,6 +49,7 @@ export async function placeOrder(_prev, fd) {
   const fail = (error) => ({ error, values });
 
   if (!pkg) return fail('Pick a flyer package.');
+  if (typed && !promo) return fail('That promo code is not valid, or it has ended. Clear the promo code box to order at the regular price.');
   if (!order.business) return fail('Add your business name.');
   if (!order.name) return fail('Add your name.');
   if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(order.email)) return fail('Add an email we can send your flyer to.');

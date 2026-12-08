@@ -3,17 +3,17 @@
 export const LATEST = {
   date: 'December 7, 2026',
   frontend: [
-    'Thank-you page: no longer shows the buyer\u2019s first name or phone number, and shows the email partly hidden (p\u2022\u2022\u2022@example.com). It now says "by email" only.',
-    'Pay page (the link sent by text): the "Emailed to" line shows the email partly hidden.',
-    'New pages: Terms of service (/terms) and Privacy policy (/privacy), linked in the footer of every page with the contact email. The footer now shows the legal name, Wright AI Solutions LLC.',
-    'Order form and pay page: a line under the button says "By continuing you agree to our Terms of service and Privacy policy. All sales are final once your flyer is delivered."',
-    'Home page, order page and thank-you page now say the flyer comes by email (they said "by text and email", but the site only emails). An unpaid thank-you page now says to email us instead of "reply to our text".',
-    'Admin page: this Latest update section is new.',
+    'Prices: the site now shows the full prices with nothing crossed out. Basic $24.99 (3 for $51.99), Quality $31.99 (3 for $64.99), Animated $47.99 (3 for $97.99). The "Sale: 40% off" banner and labels are gone.',
+    'Order form: a new "Promo code" box with an Apply button, above the total. A good code shows the lower price with the regular price crossed out beside it. A wrong code shows a message and the order is not placed until it is fixed or cleared.',
+    'A link ending in ?code=YOURCODE opens the order form with the code already filled in.',
+    'Pay page (the link sent by text): shows the promo code, the regular price and the price being paid.',
+    'The two "Fix my ad" buttons on the home page now show the Quality flyer\u2019s full price.',
+    'Terms of service: one sentence added about promo codes.',
   ],
   all: [
-    'Each order now records which version of the terms the buyer agreed to, and when.',
-    'Refund rule as written in the terms: full refund on request before delivery, no refunds after delivery.',
-    'Order numbers are now long and random, so nobody can open someone else\u2019s thank-you or pay page by guessing. Older short order numbers still open, with the contact details hidden.',
+    'The promo code is FLYER40 and takes 40% off: $14.99, $19.19 and $28.79 for one flyer, $31.19, $38.99 and $58.79 for three. It is never shown on the site, only given to businesses you contact.',
+    'To change the code, add the setting PROMO_CODE in Vercel (here and in the calling app) and in the GitHub secrets. To end it on a date, add PROMO_ENDS, for example 2027-03-31.',
+    'Each order saves the code used, the regular price and the price paid. Stripe charges the price paid.',
   ],
 };
 
