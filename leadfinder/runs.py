@@ -40,20 +40,24 @@ def describe(job: str, result: str, summary: dict | None) -> tuple[str, int | No
         return "", None, None
     leads, target = int(summary.get("leads") or 0), int(summary.get("target") or 0)
     hand = int(summary.get("to_message") or 0)
-    funnel = summary.get("funnel") or {}
-    top = ", ".join(f"{n} {why}" for why, n in sorted(funnel.items(), key=lambda kv: -kv[1])[:3])
-    line = (f"Saved {leads} leads to call and {hand} to message by hand from {summary.get('ads_seen', 0)} ads in "
-            f"{summary.get('searches', 0)} searches ({summary.get('checked', 0)} companies looked up).")
+    outside = int(summary.get("outside_area") or 0)
+    line = (
+        f"Saved {leads} leads to call and {hand} to message by hand from {summary.get('ads_seen', 0)} ads in "
+        f"{summary.get('searches', 0)} searches ({summary.get('checked', 0)} companies looked up)."
+    )
+    if outside:
+        line += f" {outside} more had a number outside our area codes and were saved for later."
     if summary.get("limit") is not None:
         line += f" A test run limited to {summary['limit']} companies, so the target does not apply."
         target = None
     elif target and leads < target:
-        line += f" Below the daily target of {target}. Most ads were set aside for: {top or 'no ads found'}."
+        from .filters import shortfall
+
+        line += f" Below the daily target of {target}. {shortfall(summary)}"
     return line, leads, target
 
 
-def record(db, *, job: str, result: str, started: str | None, run_id: str | None, url: str | None,
-           summary: dict | None, claude: str | None = None) -> int:
+def record(db, *, job: str, result: str, started: str | None, run_id: str | None, url: str | None, summary: dict | None, claude: str | None = None) -> int:
     detail, leads, target = describe(job, result, summary)
     counts = {**(summary or {}), **({"claude": claude} if claude else {})}
     row = db.execute(
@@ -70,9 +74,12 @@ def main() -> None:
     ap.add_argument("--result", required=True, help="success, failure or cancelled (GitHub's job.status)")
     ap.add_argument("--summary", help="output/run-summary.json from the lead finder")
     ap.add_argument("--started", default=os.environ.get("RUN_STARTED_AT"))
-    ap.add_argument("--claude", choices=["set", "missing"],
-                    default="set" if os.environ.get("CLAUDE_CODE_OAUTH_TOKEN", "").strip() else "missing",
-                    help="whether the run had the Claude Code token (the status page's Claude row)")
+    ap.add_argument(
+        "--claude",
+        choices=["set", "missing"],
+        default="set" if os.environ.get("CLAUDE_CODE_OAUTH_TOKEN", "").strip() else "missing",
+        help="whether the run had the Claude Code token (the status page's Claude row)",
+    )
     args = ap.parse_args()
     logging.basicConfig(level=logging.INFO, format="%(message)s")
     result = args.result.strip().lower() or "failure"
@@ -96,11 +103,10 @@ def main() -> None:
     from .textbot import tell_app
 
     db = PgStore().db
-    record(db, job=args.job, result=result, started=args.started, run_id=run_id or None, url=url, summary=summary,
-           claude=None if args.job in NO_CLAUDE else args.claude)
+    record(db, job=args.job, result=result, started=args.started, run_id=run_id or None, url=url, summary=summary, claude=None if args.job in NO_CLAUDE else args.claude)
     app = os.environ.get("CALLING_APP_URL", "").strip()
     if app:
-        tell_app(db, app, "/api/watchdog")   # emails the owner about this run or any missed run
+        tell_app(db, app, "/api/watchdog")  # emails the owner about this run or any missed run
     else:
         log.info("No CALLING_APP_URL, so no alert email can be asked for.")
 

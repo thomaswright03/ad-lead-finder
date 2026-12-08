@@ -3,8 +3,14 @@ import { BUSINESS } from './site';
 // Needs RESEND_API_KEY and EMAIL_FROM, e.g. "Wright AI Solutions <orders@wrightaisolutions.org>".
 export const emailOn = () => Boolean(process.env.RESEND_API_KEY && process.env.EMAIL_FROM);
 
+/** Resend gets this long; a flyer with a video attached is the biggest request. */
+export const EMAIL_TIMEOUT_MS = 20_000;
+
+/** @param {{ to: string, subject: string, text: string, attachments?: { filename: string, content: any }[] }} mail */
 export async function sendEmail({ to, subject, text, attachments = [] }) {
-  const res = await fetch('https://api.resend.com/emails', {
+  let res;
+  try {
+    res = await fetch('https://api.resend.com/emails', {
     method: 'POST',
     headers: { Authorization: `Bearer ${process.env.RESEND_API_KEY}`, 'Content-Type': 'application/json' },
     body: JSON.stringify({
@@ -12,7 +18,13 @@ export async function sendEmail({ to, subject, text, attachments = [] }) {
       ...(process.env.EMAIL_REPLY_TO ? { reply_to: process.env.EMAIL_REPLY_TO } : {}),
       attachments: attachments.map((a) => ({ filename: a.filename, content: Buffer.from(a.content).toString('base64') })),
     }),
-  });
+      signal: AbortSignal.timeout(EMAIL_TIMEOUT_MS),
+    });
+  } catch (e) {
+    const why = e.name === 'TimeoutError' ? `no answer in ${EMAIL_TIMEOUT_MS / 1000} seconds` : e.cause?.code || e.message;
+    console.error(`Resend (email): failed: ${why}`);
+    throw new Error(`The email service did not answer (${why}).`);
+  }
   const json = await res.json().catch(() => ({}));
   if (!res.ok) throw new Error(json.message || `Email service error ${res.status}`);
   return json;

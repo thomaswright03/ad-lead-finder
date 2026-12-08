@@ -5,6 +5,7 @@ import { requireAuth } from '@/lib/auth';
 import { fmtTime, sql } from '@/lib/db';
 import { DIGITS, MAX_AGE_DAYS, dncSummary, dncTable } from '@/lib/dnc';
 import { OPEN } from '@/lib/outcomes';
+import { callAreaCodes, listAreas, OUTSIDE_LABEL } from '@/lib/areas';
 
 export const dynamic = 'force-dynamic';
 export const metadata = { title: 'Do Not Call' };
@@ -18,6 +19,9 @@ export default async function Dnc() {
     where d.listed order by d.checked_at desc, l.business limit 200`;
   const due = s.unchecked + s.stale;
   const dueAreas = s.byArea.filter((a) => a.due > 0);
+  const areas = callAreaCodes();
+  const outside = s.outside || [];
+  const outsideTotal = outside.reduce((n, a) => n + a.n, 0);
   return (
     <>
       <Nav current="dnc" />
@@ -26,6 +30,7 @@ export default async function Dnc() {
         <p className="muted">
           Before a business is called or sent its first text, its number is checked against the National Do Not Call Registry.
           The check has to be repeated at least every {MAX_AGE_DAYS} days, so this page tells you when it is due.
+          We call and text only the area codes {listAreas(areas)}; other numbers are saved for later (see the bottom of this page).
         </p>
 
         <section className="card">
@@ -45,7 +50,7 @@ export default async function Dnc() {
           <h2>Run the check</h2>
           <ol className="steps-plain">
             <li>Sign in at <a href="https://telemarketing.donotcall.gov" target="_blank" rel="noreferrer">telemarketing.donotcall.gov</a> (the registry&apos;s site for businesses). The first time, create a profile for the company and pick your area codes.</li>
-            <li>Download the full list for each area code your leads are in, as a text file.</li>
+            <li>Download the full list for each of our area codes ({listAreas(areas)}), as a text file.</li>
             <li>Choose those files here. It takes a few seconds per file.</li>
           </ol>
           <DncCheck />
@@ -74,6 +79,36 @@ export default async function Dnc() {
             </ul>
           </section>
         )}
+        <section className="card" id="outside">
+          <h2>Saved for later: numbers outside our area codes</h2>
+          <p className="muted">
+            Leads whose number is not in {listAreas(areas)} are kept, marked &ldquo;{OUTSIDE_LABEL}&rdquo;, and are never called or texted.
+            They are not in Call today and need no Do Not Call list. If you start paying for one of these area codes, add it to the list
+            (area-codes.json, or the CALL_AREA_CODES setting) and its leads join the queue after their Do Not Call check.
+          </p>
+          {outside.length === 0 ? (
+            <p className="empty">No leads outside our area codes yet.</p>
+          ) : (
+            <>
+              <p><b>{outsideTotal}</b> lead{outsideTotal === 1 ? '' : 's'} saved, in {outside.length} area code{outside.length === 1 ? '' : 's'}. Adding an area code would add its open leads to the call queue.</p>
+              <table className="area-table">
+                <thead><tr><th scope="col">Area code</th><th scope="col">Leads saved</th><th scope="col">Still open</th><th scope="col">Newest</th></tr></thead>
+                <tbody>
+                  {outside.map((a) => (
+                    <tr key={a.area}>
+                      <th scope="row">{a.area}</th>
+                      <td className="num">{a.n}</td>
+                      <td className="num">{a.open}</td>
+                      <td className="muted">{fmtTime(a.latest)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+              <p className="muted"><Link href="/leads?status=outside">See these leads</Link></p>
+            </>
+          )}
+        </section>
+
         <p className="muted">Also here: <Link href="/records">Old records</Link>, the monthly check of what is past its keeping period.</p>
       </main>
     </>

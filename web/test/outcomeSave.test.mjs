@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import postgres from 'postgres';
 import { REPEAT_SECONDS, saveOutcome } from '../lib/outcomeSave.js';
+import { MAX_TRIES, OPEN } from '../lib/outcomes.js';
 
 // Needs a throwaway Postgres (CI starts one): TEST_DATABASE_URL=postgresql://... npm test
 const url = process.env.TEST_DATABASE_URL;
@@ -27,6 +28,38 @@ test('a double tap, two tabs or a retry log one outcome and one attempt', { skip
     assert.equal(m, 3);
     assert.ok(REPEAT_SECONDS >= 5 && REPEAT_SECONDS <= 30);
     await sql`delete from leads where id = ${id}`;
+  } finally {
+    await sql.end();
+  }
+});
+
+test('a lead tried five times and never reached leaves the queue', { skip: !url && 'TEST_DATABASE_URL not set' }, async () => {
+  const sql = postgres(url, { max: 2, onnotice: () => {} });
+  try {
+    const [{ id }] = await sql`insert into leads (page_id, business, phone) values (${`tries-test-${Date.now()}`}, 'Never Home Co', '602-555-0102') returning id`;
+    const tries = ['no_answer', 'voicemail', 'no_answer', 'no_answer'];
+    for (const key of tries) {
+      await sql`update activities set created_at = created_at - interval '1 minute' where lead_id = ${id}`;   // not a repeat tap
+      await saveOutcome(sql, { id, key, status: 'attempted', follow: '2026-12-09' });
+    }
+    assert.equal((await sql`select status from leads where id = ${id}`)[0].status, 'attempted');
+    await sql`update activities set created_at = created_at - interval '1 minute' where lead_id = ${id}`;
+    await saveOutcome(sql, { id, key: 'voicemail', status: 'attempted', follow: '2026-12-11' });
+    const [lead] = await sql`select status, next_follow_up, attempts from leads where id = ${id}`;
+    assert.equal(lead.status, 'unreached');
+    assert.equal(lead.next_follow_up, null);
+    assert.equal(lead.attempts, MAX_TRIES);
+    assert.ok(!OPEN.includes('unreached'), 'not in the queue');
+
+    // A lead someone once talked to is never given up on by this rule.
+    const [{ id: talked }] = await sql`insert into leads (page_id, business, phone) values (${`tries-test-b-${Date.now()}`}, 'Busy Co', '602-555-0103') returning id`;
+    await saveOutcome(sql, { id: talked, key: 'callback', status: 'callback', follow: '2026-12-09' });
+    for (let i = 0; i < MAX_TRIES; i += 1) {
+      await sql`update activities set created_at = created_at - interval '1 minute' where lead_id = ${talked}`;
+      await saveOutcome(sql, { id: talked, key: 'no_answer', status: 'attempted', follow: '2026-12-09' });
+    }
+    assert.equal((await sql`select status from leads where id = ${talked}`)[0].status, 'attempted');
+    await sql`delete from leads where id in ${sql([id, talked])}`;
   } finally {
     await sql.end();
   }

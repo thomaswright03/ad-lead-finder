@@ -35,8 +35,7 @@ class Store:
         if not recheck_after_days:
             return {r[0] for r in self.db.execute("SELECT page_id FROM pages")}
         cutoff = (datetime.now(UTC) - timedelta(days=recheck_after_days)).isoformat()
-        return {r[0] for r in self.db.execute(
-            "SELECT page_id FROM pages WHERE listed = 1 OR COALESCE(checked_at, first_seen) > ?", (cutoff,))}
+        return {r[0] for r in self.db.execute("SELECT page_id FROM pages WHERE listed = 1 OR COALESCE(checked_at, first_seen) > ?", (cutoff,))}
 
     def order_queries(self, queries: list[str]) -> list[str]:
         """Searches never run first, then the ones run longest ago; among equals, the ones that found leads."""
@@ -50,7 +49,8 @@ class Store:
                 """INSERT INTO searches (query, last_run, runs, ads, leads) VALUES (?, ?, 1, ?, ?)
                    ON CONFLICT(query) DO UPDATE SET last_run = excluded.last_run, runs = runs + 1,
                      ads = ads + excluded.ads, leads = leads + excluded.leads""",
-                (q, now, c.get("ads", 0), c.get("leads", 0) + c.get("message by hand", 0)))
+                (q, now, c.get("ads", 0), c.get("leads", 0) + c.get("message by hand", 0)),
+            )
         self.db.commit()
 
     def record(self, page_id: str, page_name: str, score: int, listed: bool) -> None:

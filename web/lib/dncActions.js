@@ -11,6 +11,7 @@ export async function dncLeadPhones() {
 }
 
 /** The browser read the registry file(s): save which lead numbers were on it. */
+/** @param {{ areas?: string[], found?: string[] }} result */
 export async function saveDncCheck({ areas = [], found = [] } = {}) {
   await requireAuth();
   if (!Array.isArray(areas) || !Array.isArray(found) || areas.length > 400 || found.length > 20000) return { error: 'That result could not be saved.' };

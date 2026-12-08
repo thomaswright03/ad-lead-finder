@@ -3,7 +3,7 @@ import Nav from '@/components/Nav';
 import TestNumbers from '@/components/TestNumbers';
 import { approveDraft, releaseHold, runBotNow, setBotMode } from '@/lib/actions';
 import { isOwner, requireAuth } from '@/lib/auth';
-import { botMode, botTables, kickOn, KINDS, MODES, textingHours } from '@/lib/bot';
+import { botMode, botTables, kickOn, kindLabel, MODES, textingHours } from '@/lib/bot';
 import { tagOrders } from '@/lib/daily';
 import { NEEDS_PERSON, TAGS, tagLabel } from '@/lib/tags';
 import { tenDigits } from '@/lib/twilio';
@@ -118,7 +118,7 @@ export default async function Bot() {
             <input type="hidden" name="draft_id" value={d.id} />
             <div className="lead-head">
               <b><Link href={`/leads/${d.lead_id}`}>{d.business}</Link></b>
-              <span className="muted">{KINDS[d.kind] || d.kind} · written {fmtTime(d.created_at)}</span>
+              <span className="muted">{kindLabel(d.kind)} · written {fmtTime(d.created_at)}</span>
             </div>
             {d.answers && <div className="bubble in"><p>{d.answers}</p><span>Them</span></div>}
             <textarea name="body" rows={3} defaultValue={d.body} />

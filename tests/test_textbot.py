@@ -63,6 +63,7 @@ def test_reading_the_ai_answer():
 def test_code_decides_before_the_ai_is_asked():
     def never(*_):
         raise AssertionError("the AI must not be asked")
+
     assert tb.decide("Ace", [("out", "hi"), ("in", "STOP")], ask=never).handoff == "STOP"
     assert tb.decide("Ace", [("out", "hi"), ("in", "call me")], ask=never).handoff
     many = [("out", "x")] * tb.MAX_BOT_TEXTS + [("in", "ok")]
@@ -82,6 +83,7 @@ def test_claude_runs_with_no_tools():
     def run(cmd, **kw):
         seen["cmd"] = cmd
         return R()
+
     r = tb.ask_claude("Ace Fence", [("out", "hi"), ("in", "price?")], run=run)
     assert r.text == "It starts at $14.99."
     i = seen["cmd"].index("--tools")
@@ -92,11 +94,11 @@ def test_reading_a_nudge():
     assert tb.read_nudge("<text>Still happy to show you examples whenever you like.</text>").text
     assert tb.read_nudge("SKIP: NO said they already have a guy").skip == "NO"
     assert tb.read_nudge("SKIP: STOP asked to be left alone").skip == "STOP"
-    assert tb.read_nudge("SKIP they said stop texting me").skip == "STOP"       # no kind given: the safe reading
+    assert tb.read_nudge("SKIP they said stop texting me").skip == "STOP"  # no kind given: the safe reading
     assert tb.read_nudge("skip: customer ordered yesterday").skip == "CUSTOMER"
     bad = tb.read_nudge("I can't write this message because the lead opted out.")
-    assert bad.text is None and bad.skip is None and bad.why                     # a note about the lead is never sent
-    assert tb.read_nudge("<text>Last chance, $5 today</text>").text is None      # breaks the price rule
+    assert bad.text is None and bad.skip is None and bad.why  # a note about the lead is never sent
+    assert tb.read_nudge("<text>Last chance, $5 today</text>").text is None  # breaks the price rule
 
 
 def test_a_nudge_is_redrafted_once():
@@ -112,6 +114,7 @@ def test_a_nudge_is_redrafted_once():
         r = R()
         r.stdout = next(answers)
         return r
+
     n = tb.ask_nudge("Ace Fence", [("out", "hi")], 2, run=run)
     assert n.text.startswith("No rush") and len(seen) == 2 and "COULD NOT BE SENT" in seen[1]
 
@@ -148,6 +151,7 @@ def test_a_token_with_a_line_break_is_cleaned(monkeypatch):
     def run(cmd, **kw):
         seen.update(kw)
         return R()
+
     assert tb.claude("hi", "system", run=run) == "<text>ok</text>"
     assert seen["env"]["CLAUDE_CODE_OAUTH_TOKEN"] == "abcdef"
 
@@ -175,7 +179,7 @@ def test_a_bot_that_could_not_run_does_not_hand_the_lead_over():
     db = FakeDb(waited=0.1)
     done = tb.work(db, ask=broken, nudge=None, check=None)
     assert done["not_written"] == 1 and done["handed_over"] == 0
-    assert not any(q.startswith(("insert", "update")) for q in db.sql)   # nothing recorded: the next run tries again
+    assert not any(q.startswith(("insert", "update")) for q in db.sql)  # nothing recorded: the next run tries again
     # Still broken two hours later: now a person should see it.
     db = FakeDb(waited=tb.GIVE_UP_AFTER_HOURS + 0.5)
     assert tb.work(db, ask=broken, nudge=None, check=None)["handed_over"] == 1
@@ -188,10 +192,8 @@ GOOD_ORDER = '{"package": "Quality", "service": "fence repair", "priceInfo": "$9
 
 def test_the_bot_uses_the_one_price_list():
     # Thomas's prices, written out (prices.json). The bot quotes the promo prices and may write only these amounts.
-    assert {k: v[1] for k, v in tb.FULL.items()} == {"basic": "24.99", "basic-3": "51.99", "quality": "31.99",
-                                                     "quality-3": "64.99", "animated": "47.99", "animated-3": "97.99"}
-    assert {k: v[1] for k, v in tb.PACKAGES.items()} == {"basic": "14.99", "basic-3": "31.19", "quality": "19.19",
-                                                         "quality-3": "38.99", "animated": "28.79", "animated-3": "58.79"}
+    assert {k: v[1] for k, v in tb.FULL.items()} == {"basic": "24.99", "basic-3": "51.99", "quality": "31.99", "quality-3": "64.99", "animated": "47.99", "animated-3": "97.99"}
+    assert {k: v[1] for k, v in tb.PACKAGES.items()} == {"basic": "14.99", "basic-3": "31.19", "quality": "19.19", "quality-3": "38.99", "animated": "28.79", "animated-3": "58.79"}
     assert tb.PRICES == {p for _, p in tb.FULL.values()} | {p for _, p in tb.PACKAGES.values()}
     assert tb.PROMO_CODE == "FLYER40" and tb.PRICE.startswith("$14.99 with code")
 
@@ -253,7 +255,7 @@ def test_an_order_is_saved_the_way_the_website_saves_one():
     order = tb.read_reply(f"<order>{GOOD_ORDER}</order>").order
     oid = tb.make_order(db, 7, order, download=lambda url: (b"\xff\xd8\xff-ad", "image/jpeg"))
     saved = db.orders[oid]
-    assert re.fullmatch(r"[0-9a-f-]+", oid)                      # the site only opens ids like this
+    assert re.fullmatch(r"[0-9a-f-]+", oid)  # the site only opens ids like this
     assert saved["status"] == "unpaid" and saved["source"] == "text" and saved["leadId"] == "7"
     assert saved["price"] == 19.19 and saved["fullPrice"] == 31.99 and saved["promo"] == "FLYER40" and saved["business"] == "Ace Fence" and saved["area"] == "Phoenix"
     assert saved["photoFiles"] == ["1.png"] and saved["adFiles"] == ["1.jpg"]
@@ -286,10 +288,15 @@ def test_the_bot_is_told_to_ask_for_a_photo_once():
 def test_the_bot_may_talk_about_the_deal_on_their_flyer():
     said = ["just one. fence repair", "$50 off any repair over $300. email is test@example.com"]
     # The two real replies a first test blocked.
-    assert tb.problem("Got it, one Quality flyer for fence repair. What price or deal should it show, like a starting "
-                      "price or a discount you offer? It's fine to say none.", said[:1]) is None
-    assert tb.problem("Got it, one Quality flyer for fence repair with $50 off any repair over $300, sent to "
-                      "test@example.com. Can you text a photo of a fence you repaired for the flyer?", said) is None
+    assert (
+        tb.problem("Got it, one Quality flyer for fence repair. What price or deal should it show, like a starting price or a discount you offer? It's fine to say none.", said[:1]) is None
+    )
+    assert (
+        tb.problem(
+            "Got it, one Quality flyer for fence repair with $50 off any repair over $300, sent to test@example.com. Can you text a photo of a fence you repaired for the flyer?", said
+        )
+        is None
+    )
     assert tb.problem("So the flyer says 10% off and free estimates, right?", ["10% off and free estimates"]) is None
     # Still blocked: a price or discount of ours, and a deal they only asked us for.
     assert "price" in tb.problem("I can do it for $50", ["just one. fence repair"])
@@ -345,14 +352,16 @@ def test_what_we_know_comes_from_the_leads_row():
             class R:
                 def fetchone(self):
                     return ("Fencing", "  ")
+
             return R()
+
     assert tb.known_for(Db(), 1) == {"trade": "Fencing"}
 
 
 def test_the_bot_takes_the_hint_and_the_text_limit_is_only_a_backstop():
     told = tb.instructions("Ace Fence")
     assert "TAKE THE HINT" in told and "never ask for the price or deal\nor the photo more than once" in told
-    assert 'that means none. Put it down as empty and never ask again' in told
+    assert "that means none. Put it down as empty and never ask again" in told
     assert '"ya" or "ok" to "one flyer or the 3-pack?" means one flyer' in told
     assert tb.MAX_BOT_TEXTS >= 30
     order_long = [("out", "x")] * 12 + [("in", "one")]
@@ -380,6 +389,7 @@ def test_an_answer_without_its_tags_is_asked_for_once_more(monkeypatch):
     def fake(prompt, system, **kw):
         prompts.append(prompt)
         return answers.pop(0)
+
     monkeypatch.setattr(tb, "claude", fake)
     r = tb.ask_claude("Ace Fence", [("out", "x"), ("in", "tougheddie03@gmail.com")])
     assert r.text == plain and r.handoff is None and len(prompts) == 2
@@ -399,16 +409,44 @@ def test_the_owners_test_phones_get_a_first_text_without_a_do_not_call_check():
     assert "from dnc_checks" in q and "key = 'test_phones'" in q
     # the check or the test list, never the test list in place of the other conditions
     assert q.index("from dnc_checks") < q.rindex("or right(") < q.index("order by l.id")
-    assert "test_phones" not in tb.NEED_OPENER and "test_phones" not in tb.NEED_REPLY
+    # Elsewhere the test list appears once, only in the area-code rule every bot query shares (MINE):
+    # it never skips a Do Not Call check outside the first text.
+    assert tb.NEED_HELLO.count("test_phones") == 2
+    assert tb.NEED_OPENER.count("test_phones") == 1 and tb.NEED_REPLY.count("test_phones") == 1
+
+
+def test_the_bot_never_writes_to_a_number_outside_our_area_codes():
+    from leadfinder import areas
+
+    assert areas.call_area_codes({}) == ["480", "520", "602", "623", "928"]
+    assert areas.call_area_codes({"CALL_AREA_CODES": "602, 801 ,480,x"}) == ["480", "602", "801"]
+    assert areas.outside_area("801-555-0123") and not areas.outside_area("(602) 555-0123")
+    assert areas.outside_area("+1 801 555 0123") and not areas.outside_area("555-0123") and not areas.outside_area("")
+    rule = areas.in_area_sql(f"right({tb.DIGITS}, 10)")
+    assert "'480', '520', '602', '623', '928'" in rule
+    for q in (tb.NEED_HELLO, tb.NEED_OPENER, tb.NEED_REPLY, tb.NEED_NUDGE, tb.NEED_PAID):
+        assert rule in q, "every query that picks who the bot writes to keeps to our area codes"
 
 
 def test_the_payment_text_says_how_long_a_flyer_usually_takes_and_who_to_write_to():
     t = tb.paid_text("bob@acefence.com", "animated")
-    assert t == ("Payment received, thank you. Your flyer is being made and will be emailed to bob@acefence.com. "
-                 "Flyers usually arrive in 2 to 15 minutes. If you haven't received yours by then, please reach out to "
-                 "our help team at admin@wright-ai-solutions.com and we'll be sure to take your inquiry.")
+    assert t == (
+        "Payment received, thank you. Your flyer is being made and will be emailed to bob@acefence.com. "
+        "Flyers usually arrive in 2 to 15 minutes. If you haven't received yours by then, please reach out to "
+        "our help team at admin@wright-ai-solutions.com and we'll be sure to take your inquiry."
+    )
     assert len(t) <= 320 and tb.problem(t) is None
     assert "usually arrives by email in 2 to 15 minutes" in tb.facts() and "admin@wright-ai-solutions.com" in tb.facts()
+
+
+def test_a_paid_order_with_no_photo_is_not_promised_two_to_fifteen_minutes():
+    for package in ("quality", "animated", "quality-3"):
+        t = tb.paid_text("bob@acefence.com", package, has_photo=False)
+        assert "2 to 15 minutes" not in t and "asking for one" in t and "order stays safe" in t
+        assert len(t) <= 320 and tb.problem(t) is None
+    # Basic needs no photo, and an order with a photo gets the usual wording.
+    assert "2 to 15 minutes" in tb.paid_text("bob@acefence.com", "basic", has_photo=False)
+    assert "2 to 15 minutes" in tb.paid_text("bob@acefence.com", "quality", has_photo=True)
 
 
 def test_long_business_names_are_cut_at_a_whole_word():

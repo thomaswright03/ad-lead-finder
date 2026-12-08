@@ -14,6 +14,10 @@ function FieldError({ errors, name }) {
   return errors?.[name] ? <p className="field-err" id={`${name}-err`}>{errors[name]}</p> : null;
 }
 
+/**
+ * @param {{ name: string, label: string, hint?: string, type?: string, full?: boolean, required?: boolean,
+ *   v?: any, errors?: any, [key: string]: any }} props
+ */
 function Field({ name, label, hint, type = 'text', full, required, v, errors, ...rest }) {
   return (
     <div className={'field' + (full ? ' full' : '') + (errors?.[name] ? ' has-err' : '')}>
@@ -28,16 +32,16 @@ function Field({ name, label, hint, type = 'text', full, required, v, errors, ..
 }
 
 export default function OrderForm({ initialPackage, promo, payOn }) {
-  const [state, action, pending] = useActionState(placeOrder, null);
+  const [state, action, pending] = useActionState(/** @type {(prev: any, fd: FormData) => Promise<any>} */ (placeOrder), null);
   const v = state?.values;
   const errors = state?.errors || {};
   const start = findPackage(v?.package || initialPackage) || PACKAGES[2];
   const [tier, setTier] = useState(start.tier);
   const [qty, setQty] = useState(start.qty);
-  const pkg = findPackage(qty === 3 ? `${tier}-3` : tier);
+  const pkg = findPackage(qty === 3 ? `${tier}-3` : tier) || start;
   // Promo code: checked on the server (the code itself is not in this page), and checked again when the order is placed.
   const [code, setCode] = useState(v?.promo ?? promo ?? '');
-  const [applied, setApplied] = useState(null);   // { code, percent } | false (not valid) | null (not checked)
+  const [applied, setApplied] = useState(/** @type {any} */ (null));   // { code, percent } | false (not valid) | null (not checked)
   const apply = async (c = code) => {
     if (!c.trim()) { setApplied(null); return; }
     const r = await checkPromo(c);
@@ -47,11 +51,11 @@ export default function OrderForm({ initialPackage, promo, payOn }) {
   const total = priceOf(pkg, applied);
   // After a failed try, bring the first marked box into view (or the message, when no box is marked)
   // and put the cursor in it, or the button seems to do nothing.
-  const form = useRef(null);
-  const err = useRef(null);
+  const form = useRef(/** @type {HTMLFormElement | null} */ (null));
+  const err = useRef(/** @type {HTMLDivElement | null} */ (null));
   useEffect(() => {
     if (!state?.error) return;
-    const first = form.current?.querySelector('[aria-invalid="true"]');
+    const first = /** @type {HTMLElement | null | undefined} */ (form.current?.querySelector('[aria-invalid="true"]'));
     const smooth = !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     (first || err.current)?.scrollIntoView({ behavior: smooth ? 'smooth' : 'auto', block: 'center' });
     first?.focus({ preventScroll: true });

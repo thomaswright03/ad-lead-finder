@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 // Facebook's image links expire after a while, so fall back to the Ad Library link.
 export default function AdImage({ src, href }) {
   const [broken, setBroken] = useState(false);
-  const ref = useRef(null);
+  const ref = useRef(/** @type {HTMLImageElement | null} */ (null));
   useEffect(() => {
     // The image may have failed before the page became interactive.
     if (ref.current?.complete && ref.current.naturalWidth === 0) setBroken(true);

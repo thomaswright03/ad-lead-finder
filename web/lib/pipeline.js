@@ -4,7 +4,7 @@ import { OPEN } from './outcomes';
 import { NEEDS_PERSON } from './tags';
 import { personByName } from './people';
 import { logged } from './log.js';
-import { dncDueSql, listedSql } from './dnc';
+import { dncDueSql, listedSql, outsideAreaSql } from './dnc';
 
 // Live numbers for the pipeline strip (components/Pipeline.js). Every count is "how many are at
 // this stop right now". Each query is on its own and falls back to 0, so a table that does not
@@ -37,9 +37,10 @@ export async function leadsAt(step) {
   return (await safe(sql`select l.id ${AT[step]()}`, [])).map((r) => Number(r.id));
 }
 
-// Open call leads that are due today (a number on the Do Not Call list is never one of them), and
+// Open call leads that are due today (a number on the Do Not Call list, or outside the area codes
+// we call, is never one of them), and
 // how many of those still need the Do Not Call check. The same rules as the Call today queue.
-const TO_CALL = () => sql`from leads l where l.kind = 'call' and l.status in ${sql(OPEN)} and (l.next_follow_up is null or l.next_follow_up <= ${today()}) and not ${listedSql()}`;
+const TO_CALL = () => sql`from leads l where l.kind = 'call' and l.status in ${sql(OPEN)} and (l.next_follow_up is null or l.next_follow_up <= ${today()}) and not ${listedSql()} and not ${outsideAreaSql()}`;
 const DNC_DUE = () => sql`from leads l where l.kind = 'call' and l.status in ${sql(OPEN)} and ${dncDueSql()} and not ${listedSql()}`;
 
 // Counted once for a page, however many parts of it (the menu, the strip) ask.

@@ -12,9 +12,30 @@ from .scorer import ScoredLead
 log = logging.getLogger(__name__)
 
 HEADERS = [
-    "Found", "Lazy score", "Score", "Ad quality", "Business", "Phone", "Local number", "Phone source", "Email", "Trade", "City", "What's wrong", "Pitch angle",
-    "Days running", "Active ads", "Page likes", "Ad image", "Ad Library link", "Facebook page",
-    "Post text", "Score breakdown", "Lazy reasons", "Status", "Notes",
+    "Found",
+    "Lazy score",
+    "Score",
+    "Ad quality",
+    "Business",
+    "Phone",
+    "Local number",
+    "Phone source",
+    "Email",
+    "Trade",
+    "City",
+    "What's wrong",
+    "Pitch angle",
+    "Days running",
+    "Active ads",
+    "Page likes",
+    "Ad image",
+    "Ad Library link",
+    "Facebook page",
+    "Post text",
+    "Score breakdown",
+    "Lazy reasons",
+    "Status",
+    "Notes",
 ]
 
 
@@ -51,18 +72,42 @@ def lead_row(lead: ScoredLead, for_sheet: bool) -> list:
 
 
 HAND_HEADERS = [
-    "Found", "Business", "Trade", "City", "Lazy score", "Days running", "Active ads", "Email",
-    "Messenger link", "Facebook page", "Ad Library link", "Message", "Status", "Notes",
+    "Found",
+    "Business",
+    "Trade",
+    "City",
+    "Lazy score",
+    "Days running",
+    "Active ads",
+    "Email",
+    "Messenger link",
+    "Facebook page",
+    "Ad Library link",
+    "Message",
+    "Status",
+    "Notes",
 ]
 
 
 def hand_row(lead: ScoredLead) -> list:
     from .enrich import messenger_link
+
     ad = lead.ad
     return [
-        date.today().isoformat(), ad.page_name, lead.trade, lead.city, lead.lazy_score, ad.days_running,
-        lead.page_active_ads, lead.email, messenger_link(ad.page_profile_uri, ad.page_id), ad.page_url,
-        ad.ad_library_url, lead.message, "", "",
+        date.today().isoformat(),
+        ad.page_name,
+        lead.trade,
+        lead.city,
+        lead.lazy_score,
+        ad.days_running,
+        lead.page_active_ads,
+        lead.email,
+        messenger_link(ad.page_profile_uri, ad.page_id),
+        ad.page_url,
+        ad.ad_library_url,
+        lead.message,
+        "",
+        "",
     ]
 
 
@@ -93,8 +138,7 @@ def write_csv(leads: list[ScoredLead], out_dir: str | Path = "output") -> Path:
     return path
 
 
-def write_sheet(leads: list[ScoredLead], sheet_id: str, credentials_file: str, tab: str = "Leads",
-                hand_list: bool = False) -> str:
+def write_sheet(leads: list[ScoredLead], sheet_id: str, credentials_file: str, tab: str = "Leads", hand_list: bool = False) -> str:
     import gspread  # imported here so CSV-only runs don't need Google libraries
 
     headers = HAND_HEADERS if hand_list else HEADERS

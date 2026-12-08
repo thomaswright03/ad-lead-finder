@@ -1,8 +1,9 @@
 import Link from 'next/link';
 import { ViewTransition } from 'react';
+import CountUp from './CountUp';
 import { isOwner, requireAuth, who } from '@/lib/auth';
 import { TZ, fmtDate, safe, sql, today } from '@/lib/db';
-import { dncDueSql, dncTable, listedSql } from '@/lib/dnc';
+import { dncDueSql, dncTable, listedSql, outsideAreaSql } from '@/lib/dnc';
 import { OPEN, STATUSES } from '@/lib/outcomes';
 import LeadCard from './LeadCard';
 import Nav from './Nav';
@@ -18,7 +19,8 @@ export default async function Queue({ kind }) {
   await dncTable().catch(logged('Queue: dncTable()', {}));
   // A number on the Do Not Call Registry never enters the call queue (it is on the Do Not Call
   // page instead). A number that still needs its check stays, marked, with its Call button hidden.
-  const held = isCallKind(kind) ? sql`and not ${listedSql()}` : sql``;
+  // A number outside the area codes we call (lib/areas.js) is kept for later but never enters the queue.
+  const held = isCallKind(kind) ? sql`and not ${listedSql()} and not ${outsideAreaSql()}` : sql``;
   const leads = await safe(sql`
     select l.*, ${isCallKind(kind) ? dncDueSql() : sql`false`} as dnc_due from leads l
     where l.kind = ${kind} and l.status in ${sql(OPEN)} and (l.next_follow_up is null or l.next_follow_up <= ${t}) ${held}
@@ -34,6 +36,8 @@ export default async function Queue({ kind }) {
   const [{ n: dncDue } = { n: 0 }] = !isCallKind(kind) ? [] : await sql`
     select count(*)::int as n from leads l
     where l.kind = 'call' and l.status in ${sql(OPEN)} and ${dncDueSql()} and not ${listedSql()}`.catch(logged('Queue: Do Not Call checks', []));
+  const [{ n: outside } = { n: 0 }] = !isCallKind(kind) ? [] : await sql`
+    select count(*)::int as n from leads l where l.kind = 'call' and l.status in ${sql(OPEN)} and ${outsideAreaSql()}`.catch(logged('Queue: outside area codes', []));
   const [{ n: listed } = { n: 0 }] = !isCallKind(kind) ? [] : await sql`
     select count(*)::int as n from leads l where l.kind = 'call' and l.status in ${sql(OPEN)} and ${listedSql()}`.catch(logged('Queue: Do Not Call listed', []));
   const [next, ...rest] = leads;
@@ -55,7 +59,7 @@ export default async function Queue({ kind }) {
             </p>
           </div>
           <div className="progress" aria-label="Progress today">
-            <b key={leads.length} className="bump">{leads.length}</b><span>left today</span>
+            <CountUp value={leads.length} /><span>left today</span>
             <div className="track"><i style={{ width: `${total ? (done / total) * 100 : 0}%` }} /></div>
             <small>{done} done{later ? ` · ${later} scheduled for later` : ''}</small>
           </div>
@@ -71,14 +75,20 @@ export default async function Queue({ kind }) {
             {listed} lead{listed === 1 ? ' is' : 's are'} on the Do Not Call list and left out of this queue. <Link href="/dnc">See them on the Do Not Call page</Link>.
           </p>
         )}
+        {isCall && outside > 0 && (
+          <p className="muted">
+            {outside} lead{outside === 1 ? ' has a number' : 's have numbers'} outside our area codes, saved for later and left out of this queue. <Link href="/dnc#outside">See them by area code</Link>.
+          </p>
+        )}
         {!next && <p className="empty"><b>All done for today.</b><br />New leads appear here each morning after the lead finder runs.</p>}
-        {next && <ViewTransition key={next.id}><div className="lead-in"><LeadCard lead={next} /></div></ViewTransition>}
+        {/* The next lead grows out of its Up next row: both carry the same view-transition name. */}
+        {next && <ViewTransition key={next.id} name={`lead-${next.id}`} share="morph"><div className="lead-in"><LeadCard lead={next} /></div></ViewTransition>}
         {rest.length > 0 && (
           <>
             <h3 className="sub">Up next</h3>
             <ul className="list">
               {rest.map((l) => (
-                <ViewTransition key={l.id}><li>
+                <ViewTransition key={l.id} name={`lead-${l.id}`} share="morph"><li>
                   <Link href={`/leads/${l.id}`}>
                     <span className="list-main"><b>{l.business}</b><small>{[l.trade, l.city].filter(Boolean).join(', ')}</small></span>
                     <span className="list-side">

@@ -106,9 +106,7 @@ Your final message is one line: "PICK: <number>" or "PICK: NONE".
 """
 
 # A 1x1 blank image that stands in when a customer ordered without sending their current ad.
-NO_AD_PNG = bytes.fromhex(
-    "89504e470d0a1a0a0000000d4948445200000001000000010802000000907753de"
-    "0000000c49444154789c63f8ffff3f0005fe02fea7359d510000000049454e44ae426082")
+NO_AD_PNG = bytes.fromhex("89504e470d0a1a0a0000000d4948445200000001000000010802000000907753de0000000c49444154789c63f8ffff3f0005fe02fea7359d510000000049454e44ae426082")
 
 NO_AD = """  The customer sent no ad, so the "screenshot" is a blank image: skip the steps about judging
   the old ad (write "PROBLEMS: none (no ad sent)") and build the flyer from the order alone.
@@ -167,13 +165,13 @@ class Flyer:
     html: str
     notes: str
     tags: str = ""
-    png: bytes | None = None      # the flyer as a 1080x1920 image, when it could be rendered
-    review: str = ""              # what the look-and-fix passes found
-    photo_page: str = ""          # the stock photo's own page (proof of the free licence)
+    png: bytes | None = None  # the flyer as a 1080x1920 image, when it could be rendered
+    review: str = ""  # what the look-and-fix passes found
+    photo_page: str = ""  # the stock photo's own page (proof of the free licence)
     photo_by: str = ""
-    caption: str = ""             # orders only: the caption alone, ready to send to the customer
-    needs_photo: bool = False     # no candidate passed: a person has to pick the photo
-    video: bytes | None = None    # animated orders only: the flyer as a short looping MP4
+    caption: str = ""  # orders only: the caption alone, ready to send to the customer
+    needs_photo: bool = False  # no candidate passed: a person has to pick the photo
+    video: bytes | None = None  # animated orders only: the flyer as a short looping MP4
 
 
 def available(command: str = "claude") -> bool:
@@ -184,11 +182,11 @@ def available(command: str = "claude") -> bool:
 # added to the prompt for versions 2 and 3 so the three do not come out alike.
 VARIATIONS = {
     2: "the PRICE or DEAL. The headline is the customer's price or deal exactly as they wrote it "
-       "(if they gave neither, the headline is the single strongest reason to call), in a different "
-       "layout and different colours from a problem-first flyer.",
+    "(if they gave neither, the headline is the single strongest reason to call), in a different "
+    "layout and different colours from a problem-first flyer.",
     3: "WHAT THE BUSINESS DOES and WHERE, said plainly and confidently, like a sign on a truck: "
-       "the service and the area as the headline, in a different layout and different colours from "
-       "a problem-first flyer and from a price-first flyer.",
+    "the service and the area as the headline, in a different layout and different colours from "
+    "a problem-first flyer and from a price-first flyer.",
 }
 
 VARIATION = """
@@ -200,18 +198,21 @@ VARIATION = """
 
 
 def order_facts(o: dict) -> str:
-    rows = [("What they sell", "service"), ("Area they serve", "area"), ("Price to show", "priceInfo"),
-            ("Deal to show", "deal"), ("Their notes", "notes"), ("Promo code", "promo")]
+    rows = [("What they sell", "service"), ("Area they serve", "area"), ("Price to show", "priceInfo"), ("Deal to show", "deal"), ("Their notes", "notes"), ("Promo code", "promo")]
     return "\n".join(f"{label}: {str(o.get(key) or '').strip()[:2000] or '(not given)'}" for label, key in rows)
 
 
 def build_prompt(d: dict, image_name: str, used: set[str] = frozenset()) -> str:
     return WRAPPER.format(
         used=", ".join(sorted(used)[-60:]) or "(none yet)",
-        prompt=PROMPT_FILE.read_text().strip(), image=image_name,
-        business=d.get("business") or "unknown", trade=d.get("trade") or "unknown",
-        city=d.get("city") or "unknown", phone=d.get("phone") or "none found",
-        button=d.get("button") or "none", days=d.get("days_running") or "unknown",
+        prompt=PROMPT_FILE.read_text().strip(),
+        image=image_name,
+        business=d.get("business") or "unknown",
+        trade=d.get("trade") or "unknown",
+        city=d.get("city") or "unknown",
+        phone=d.get("phone") or "none found",
+        button=d.get("button") or "none",
+        days=d.get("days_running") or "unknown",
         caption=(d.get("post_text") or "(none)")[:2000],
     )
 
@@ -241,7 +242,7 @@ def render(html: str | Path, png: str | Path, wait_ms: int = 2500) -> bool:
             browser = pw.chromium.launch()
             page = browser.new_page(viewport={"width": 1080, "height": 1920})
             page.goto(Path(html).resolve().as_uri(), wait_until="load", timeout=30000)
-            page.wait_for_timeout(wait_ms)      # photo and font finish loading
+            page.wait_for_timeout(wait_ms)  # photo and font finish loading
             target = page.locator("#flyer")
             if target.count():
                 target.first.screenshot(path=str(png))
@@ -257,16 +258,13 @@ def render(html: str | Path, png: str | Path, wait_ms: int = 2500) -> bool:
 def _claude(command: str, prompt: str, tmp: str, env: dict, model: str | None, timeout: int):
     from .pins import FLYER_MODEL
 
-    cmd = [command, "-p", prompt, "--allowedTools", *TOOLS, "--permission-mode", "acceptEdits",
-           "--model", model or FLYER_MODEL]   # pinned in claude.json
+    cmd = [command, "-p", prompt, "--allowedTools", *TOOLS, "--permission-mode", "acceptEdits", "--model", model or FLYER_MODEL]  # pinned in claude.json
     # Runs inside a temp folder that holds only the ad image, the flyer and the skills,
     # with read, write and web tools and no shell.
-    return subprocess.run(cmd, cwd=tmp, capture_output=True, text=True, timeout=timeout,
-                          stdin=subprocess.DEVNULL, env=env, check=False)   # the caller reads the return code
+    return subprocess.run(cmd, cwd=tmp, capture_output=True, text=True, timeout=timeout, stdin=subprocess.DEVNULL, env=env, check=False)  # the caller reads the return code
 
 
-def look_and_fix(tmp: str, *, command: str, env: dict, model: str | None, timeout: int,
-                 rounds: int = 2) -> tuple[bytes | None, str]:
+def look_and_fix(tmp: str, *, command: str, env: dict, model: str | None, timeout: int, rounds: int = 2) -> tuple[bytes | None, str]:
     """Render the flyer, have Claude look at the image and fix what's off. Up to ``rounds`` passes."""
     html, png, found, shown = Path(tmp) / "flyer.html", Path(tmp) / "flyer.png", [], None
     for n in range(1, rounds + 1):
@@ -279,18 +277,17 @@ def look_and_fix(tmp: str, *, command: str, env: dict, model: str | None, timeou
             found.append(f"pass {n}: timed out")
             break
         if not html.exists() or not html.read_text().strip():
-            html.write_text(shown)              # never lose a flyer to a bad edit
+            html.write_text(shown)  # never lose a flyer to a bad edit
         last = (r.stdout or "").strip().splitlines()[-1:] or [""]
         found.append(f"pass {n}: {last[0][:300]}")
         if html.read_text() == shown:
             break
-    if html.read_text() != shown:               # the image must match the final flyer
+    if html.read_text() != shown:  # the image must match the final flyer
         render(html, png)
     return (png.read_bytes() if png.exists() else None), "; ".join(found)
 
 
-def choose_photo(tmp: str, *, command: str, env: dict, model: str | None, timeout: int,
-                 rounds: int = 2, used: set[str] = frozenset()):
+def choose_photo(tmp: str, *, command: str, env: dict, model: str | None, timeout: int, rounds: int = 2, used: set[str] = frozenset()):
     """Download the candidates, have Claude look at each one cropped to phone shape and grade it,
     and copy the winner to photo.jpg. Up to ``rounds`` sets of candidates. Returns (Candidate or
     None, a short log)."""
@@ -302,9 +299,9 @@ def choose_photo(tmp: str, *, command: str, env: dict, model: str | None, timeou
         offered += cands
         seen |= {photos.photo_key(c.page) for c in cands}
         start += len(cands)
-        (folder / "offered.json").write_text(json.dumps(
-            [{"n": c.n, "page": c.page, "by": c.by, "size": f"{c.width}x{c.height}"} for c in offered]
-            + [{"rejected_before_looking": b} for b in bad], indent=1))
+        (folder / "offered.json").write_text(
+            json.dumps([{"n": c.n, "page": c.page, "by": c.by, "size": f"{c.width}x{c.height}"} for c in offered] + [{"rejected_before_looking": b} for b in bad], indent=1)
+        )
         if not cands:
             notes.append(f"round {n}: no usable candidates ({len(bad)} rejected before looking)")
             break
@@ -312,8 +309,7 @@ def choose_photo(tmp: str, *, command: str, env: dict, model: str | None, timeou
         (folder / "photos.json").unlink(missing_ok=True)
         more = MORE.format(offered=", ".join(c.page for c in offered)) if n < rounds else ""
         try:
-            _claude(command, PICK.format(crops=", ".join("./" + c.crop for c in cands), more=more),
-                    tmp, env, model, timeout)
+            _claude(command, PICK.format(crops=", ".join("./" + c.crop for c in cands), more=more), tmp, env, model, timeout)
         except subprocess.TimeoutExpired:
             notes.append(f"round {n}: timed out")
             break
@@ -327,10 +323,18 @@ def choose_photo(tmp: str, *, command: str, env: dict, model: str | None, timeou
     return None, "; ".join(notes)
 
 
-def remake(d: dict, *, command: str = "claude", model: str | None = None,
-           timeout: int = 600, review_rounds: int = 2, photo_rounds: int = 2,
-           used_photos: set[str] = frozenset(), debug_dir: str | Path | None = None,
-           customer_photo: bytes | None = None) -> Flyer | None:
+def remake(
+    d: dict,
+    *,
+    command: str = "claude",
+    model: str | None = None,
+    timeout: int = 600,
+    review_rounds: int = 2,
+    photo_rounds: int = 2,
+    used_photos: set[str] = frozenset(),
+    debug_dir: str | Path | None = None,
+    customer_photo: bytes | None = None,
+) -> Flyer | None:
     """Make one flyer. ``d`` has business, trade, city, phone, button, days_running,
     post_text and ad_image_url. Returns None (and logs why) if it can't. ``used_photos`` are
     photo pages earlier flyers used. If no photo passes, the Flyer comes back with
@@ -356,8 +360,7 @@ def remake(d: dict, *, command: str = "claude", model: str | None = None,
             env["CLAUDE_CODE_OAUTH_TOKEN"] = "".join(env["CLAUDE_CODE_OAUTH_TOKEN"].split())
         prompt = build_prompt(d, name, set(used_photos))
         if d.get("order"):
-            prompt += ORDER.format(facts=order_facts(d["order"]),
-                                   ad="" if d.get("ad_image") else NO_AD)
+            prompt += ORDER.format(facts=order_facts(d["order"]), ad="" if d.get("ad_image") else NO_AD)
         if d.get("version") in VARIATIONS:
             prompt += VARIATION.format(n=d["version"], lead=VARIATIONS[d["version"]])
         if customer_photo:
@@ -385,21 +388,18 @@ def remake(d: dict, *, command: str = "claude", model: str | None = None,
             if customer_photo:
                 photo, photo_log = photos.Candidate(0, "customer", str(d.get("business", ""))[:80]), "customer's own photo"
             else:
-                photo, photo_log = choose_photo(tmp, command=command, env=env, model=model, timeout=timeout,
-                                                rounds=photo_rounds, used=set(used_photos))
+                photo, photo_log = choose_photo(tmp, command=command, env=env, model=model, timeout=timeout, rounds=photo_rounds, used=set(used_photos))
             log.info("  photo: %s", photo_log)
             if photo is None:
                 return Flyer(flyer.read_text(), notes, tags, review=photo_log, needs_photo=True)
-            png, review = (look_and_fix(tmp, command=command, env=env, model=model, timeout=timeout,
-                                        rounds=review_rounds) if review_rounds else (None, ""))
+            png, review = look_and_fix(tmp, command=command, env=env, model=model, timeout=timeout, rounds=review_rounds) if review_rounds else (None, "")
             if review:
                 log.info("  look-and-fix: %s", review)
             html = photos.embed(flyer.read_text(), (Path(tmp) / "photo.jpg").read_bytes())
             cap = Path(tmp) / "caption.txt"
-            return Flyer(html, notes, tags, png, "; ".join(x for x in (photo_log, review) if x),
-                         photo.page, photo.by, caption=cap.read_text().strip()[:4000] if cap.is_file() else "")
+            return Flyer(html, notes, tags, png, "; ".join(x for x in (photo_log, review) if x), photo.page, photo.by, caption=cap.read_text().strip()[:4000] if cap.is_file() else "")
         finally:
-            if debug_dir:      # keep the candidates and grades so a person can see what was rejected
+            if debug_dir:  # keep the candidates and grades so a person can see what was rejected
                 Path(debug_dir).mkdir(parents=True, exist_ok=True)
                 for f in Path(tmp).glob("*"):
                     if f.is_file() and (f.name.startswith(("crop-", "pick", "photos")) or f.name == "offered.json"):
@@ -410,9 +410,14 @@ def lead_details(lead) -> dict:
     """The fields ``remake`` needs, from a ScoredLead."""
     ad = lead.ad
     return {
-        "business": ad.page_name, "trade": lead.trade, "city": lead.city, "phone": lead.phone,
-        "button": ad.cta_text or ad.cta_type, "days_running": ad.days_running,
-        "post_text": ad.body_text, "ad_image_url": ad.image_urls[0] if ad.image_urls else "",
+        "business": ad.page_name,
+        "trade": lead.trade,
+        "city": lead.city,
+        "phone": lead.phone,
+        "button": ad.cta_text or ad.cta_type,
+        "days_running": ad.days_running,
+        "post_text": ad.body_text,
+        "ad_image_url": ad.image_urls[0] if ad.image_urls else "",
     }
 
 

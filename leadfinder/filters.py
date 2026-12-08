@@ -12,12 +12,12 @@ from .parse import Ad
 
 @dataclass
 class FilterConfig:
-    min_days_running: int = 10        # longest-running active ad must be up this long
+    min_days_running: int = 10  # longest-running active ad must be up this long
     max_active_ads_per_page: int = 4  # dropped at 5+ active ads
-    allow_video: bool = False         # skip companies running any video ad
+    allow_video: bool = False  # skip companies running any video ad
     max_page_likes: int = 5000
     require_image: bool = True
-    max_days_running: int = 300       # skip companies whose longest ad is older than this
+    max_days_running: int = 300  # skip companies whose longest ad is older than this
     skip_personal_pages: bool = True  # drop pages that are a person ("Liz Garcia")
     # Added to the built-in lists in leadfinder/names.py, to tune the person check.
     extra_person_categories: list[str] = field(default_factory=list)
@@ -29,18 +29,20 @@ class FilterConfig:
     allow_uncategorized: bool = True  # keep pages with no (or only generic) categories
     # Phone number: post text first, then free on-device OCR of the ad image.
     require_phone: bool = True
-    # Phones with these area codes rank first (Arizona). Other numbers are kept, just lower.
-    local_area_codes: list[int] = field(default_factory=lambda: [602, 480, 623, 520, 928])
+    # Area codes that rank first. Empty (the default) means the area codes we call, from
+    # area-codes.json (leadfinder/areas.py), which is the one place they are set.
+    local_area_codes: list[int | str] = field(default_factory=list)
     ocr_images: bool = True
-    lookup_contact: bool = True       # no phone in the ad? read it off the public Facebook page
-    message_by_hand: bool = True      # still no phone? list it to message by hand instead of dropping it
+    lookup_contact: bool = True  # no phone in the ad? read it off the public Facebook page
+    message_by_hand: bool = True  # still no phone? list it to message by hand instead of dropping it
     # A company that failed the check (too many ads, a video ad, ...) may have changed since: check it
     # again after this many days. A company that was listed as a lead is never listed twice. 0 = never.
     recheck_after_days: int = 30
 
     def is_person(self, ad: Ad) -> bool:
         return looks_like_person(
-            ad.page_name, ad.page_categories,
+            ad.page_name,
+            ad.page_categories,
             blocked_categories=PERSONAL_CATEGORIES | {c.lower() for c in self.extra_person_categories},
             business_words=BUSINESS_WORDS | {w.lower() for w in self.extra_business_words},
         )
@@ -48,8 +50,7 @@ class FilterConfig:
     def business_type_problem(self, ad: Ad) -> str | None:
         if not self.check_business_type:
             return None
-        return check_category(ad.page_categories, ALLOWED_CATEGORIES + self.extra_allowed_categories,
-                              BLOCKED_CATEGORIES + self.extra_blocked_categories, self.allow_uncategorized)
+        return check_category(ad.page_categories, ALLOWED_CATEGORIES + self.extra_allowed_categories, BLOCKED_CATEGORIES + self.extra_blocked_categories, self.allow_uncategorized)
 
 
 def active_ads_per_page(ads: list[Ad]) -> dict[str, int]:
@@ -61,9 +62,7 @@ def active_ads_per_page(ads: list[Ad]) -> dict[str, int]:
     return dict(counts)
 
 
-def prefilter(
-    ads: list[Ad], cfg: FilterConfig, all_ads: list[Ad] | None = None
-) -> tuple[list[Ad], dict[str, int], Counter]:
+def prefilter(ads: list[Ad], cfg: FilterConfig, all_ads: list[Ad] | None = None) -> tuple[list[Ad], dict[str, int], Counter]:
     """Return (kept ads, one per page), page ad counts, and why others were dropped.
     ``all_ads`` is everything seen so far this run, used to count ads per page."""
     counts = active_ads_per_page(all_ads if all_ads is not None else ads)
@@ -123,3 +122,40 @@ def check_page(page_ads: list[Ad], cfg: FilterConfig) -> tuple[str, str] | None:
     if longest > cfg.max_days_running:
         return f"running > {cfg.max_days_running} days", f"longest ad up {longest} days"
     return None
+
+
+# Which setting in config.example.yaml widens each reason a candidate was set aside, in plain words.
+# The run's log, the below-target email and the /admin status page name the biggest one, so the
+# owner can widen it without reading code.
+WIDEN = (
+    ("page has >", "raise filters.max_active_ads_per_page (it now drops a company with more ads than that)"),
+    ("too many ads", "raise filters.max_active_ads_per_page (it now drops a company with more ads than that)"),
+    ("likes", "raise filters.max_page_likes"),
+    ("running >", "raise filters.max_days_running (and the second number of scrape.start_date_window_days)"),
+    ("running <", "lower filters.min_days_running"),
+    ("ads too new", "lower filters.min_days_running"),
+    ("person's name", "add the words those businesses use to filters.extra_business_words, or set filters.skip_personal_pages: false"),
+    ("business type", "add the Facebook categories you want to filters.extra_allowed_categories"),
+    ("local service", "add the Facebook categories you want to filters.extra_allowed_categories"),
+    ("runs a video", "set filters.allow_video: true"),
+    ("no image", "set filters.require_image: false"),
+    ("no phone", "set filters.message_by_hand: true so these are listed to message by hand"),
+    ("already checked", "add keywords or cities, so the run reaches companies it has not seen (a company is never listed twice)"),
+)
+
+
+def shortfall(summary: dict) -> str:
+    """One plain sentence for a run below its target: what removed the most candidates, and the
+    setting that would let more through. ``summary`` is the run summary (Run.summary)."""
+    reasons: Counter[str] = Counter()
+    for why, n in (summary.get("funnel") or {}).items():
+        if why not in ("companies to look up", "duplicate page", "inactive"):
+            reasons[why] += int(n or 0)
+    for why, n in (summary.get("failed") or {}).items():
+        reasons[why] += int(n or 0)
+    if not reasons:
+        return "No ads were found to check: add keywords or cities in config.example.yaml."
+    top, n = reasons.most_common(1)[0]
+    fix = next((f for key, f in WIDEN if key in top), "look at the filters in config.example.yaml")
+    others = ", ".join(f"{m} {why}" for why, m in reasons.most_common(3)[1:])
+    return f'The filter that removed the most candidates: "{top}" ({n}). To let more through, {fix} in config.example.yaml.{f" Next: {others}." if others else ""}'

@@ -1,16 +1,18 @@
 import Link from 'next/link';
 import { logOutcome, savePhone } from '@/lib/actions';
 import { fmtDate, fmtTime, sql } from '@/lib/db';
-import { GROUPS, OUTCOMES, STATUSES, outcomesFor } from '@/lib/outcomes';
+import { GROUPS, MAX_TRIES, MAX_TRIES_WHY, OUTCOMES, STATUSES, outcomesFor } from '@/lib/outcomes';
 import { callScript } from '@/lib/templates';
 import { consentFor } from '@/lib/consent';
-import { DNC_WHY, dncFor } from '@/lib/dnc';
+import { DNC_WHY, dncFor, isOutsideArea } from '@/lib/dnc';
+import { OUTSIDE_LABEL, outsideWhy } from '@/lib/areas';
 import { tenDigits } from '@/lib/twilio';
 import AdImage from './AdImage';
 import CopyButton from './CopyButton';
 import EditDetails from './EditDetails';
 import OutcomeButtons from './OutcomeButtons';
 import Flyer from './Flyer';
+import RemakeFlyer from './RemakeFlyer';
 import Step from './Step';
 import TagsBox from './TagsBox';
 import Texts from './Texts';
@@ -33,8 +35,10 @@ export default async function LeadCard({ lead }) {
   // Do Not Call Registry: no call unless the number passed the check in the last 31 days. A
   // business that gave written permission, or texted first, may still be contacted.
   const ten = tenDigits(lead.phone);
+  // A number outside the area codes we call: kept for later, never called or texted (lib/areas.js).
+  const outside = Boolean(isCall && ten && !stopped && await isOutsideArea(ten).catch(logged('LeadCard: isOutsideArea()', false)));
   let dnc = 'clear';
-  if (isCall && ten && !stopped) {
+  if (isCall && ten && !stopped && !outside) {
     dnc = await dncFor(ten).catch(logged('LeadCard: dncFor()', 'clear'));
     if (dnc !== 'clear') {
       const consent = await consentFor(ten).catch(logged('LeadCard: consentFor()', null));
@@ -42,7 +46,7 @@ export default async function LeadCard({ lead }) {
       if (theyTexted) dnc = 'clear';
     }
   }
-  const held = dnc !== 'clear';
+  const held = dnc !== 'clear' || outside;
 
   return (
     <article className="card lead">
@@ -51,7 +55,10 @@ export default async function LeadCard({ lead }) {
           <h2><Link href={`/leads/${lead.id}`}>{lead.business}</Link></h2>
           <p className="muted">{facts.join(' · ')}</p>
         </div>
-        <span className={`pill s-${lead.status}`}>{STATUSES[lead.status] || lead.status}</span>
+        <span className="pills">
+          {outside && <span className="pill outside">{OUTSIDE_LABEL}</span>}
+          <span className={`pill s-${lead.status}`}>{STATUSES[lead.status] || lead.status}</span>
+        </span>
       </header>
       <TagsBox leadId={lead.id} />
       <EditDetails key={`e${lead.id}`} lead={lead} />
@@ -59,7 +66,9 @@ export default async function LeadCard({ lead }) {
       {(lead.attempts > 0 || lead.next_follow_up) && (
         <p className="sofar">
           {lead.attempts > 0 && <>Contacted {lead.attempts} time{lead.attempts === 1 ? '' : 's'}, last on {fmtTime(lead.last_contacted_at)}. </>}
-          {lead.next_follow_up && <>Follow up on {fmtDate(lead.next_follow_up)}.</>}
+          {lead.next_follow_up && <>Follow up on {fmtDate(lead.next_follow_up)}. </>}
+          {lead.status === 'attempted' && isCall && <>After {MAX_TRIES} tries with no answer it leaves the queue.</>}
+          {lead.status === 'unreached' && <>{MAX_TRIES_WHY} It is out of the queue; tap an outcome below if you reach them after all.</>}
         </p>
       )}
 
@@ -88,7 +97,10 @@ export default async function LeadCard({ lead }) {
         <Step n="2" title="Call them" hint="Ask if you can text them a couple of examples.">
           {tel && !stopped && !held && <a className="callbtn" href={tel}><span>Call</span>{lead.phone}</a>}
           {stopped && <p className="notice">This business asked not to be contacted. Do not call or text.</p>}
-          {held && (
+          {outside && (
+            <p className="notice"><b>Do not call or text.</b> {outsideWhy()} <Link href="/dnc#outside">See how many are saved by area code</Link></p>
+          )}
+          {held && !outside && (
             <p className="notice">
               <b>{dnc === 'listed' ? 'Do not call or text.' : 'Do not call or text yet.'}</b> {DNC_WHY[dnc]}{' '}
               {dnc === 'listed' ? 'It stays blocked unless they contact you first.' : <Link href="/dnc">Run the Do Not Call check</Link>}
@@ -125,7 +137,7 @@ export default async function LeadCard({ lead }) {
         <form action={logOutcome} className="outcome">
           <input type="hidden" name="lead_id" value={lead.id} />
           <textarea name="notes" rows={2} placeholder="Add a note first if you want (who you spoke to, what they said)" />
-          <OutcomeButtons groups={GROUPS.map((g) => ({ id: g.id, title: g.title, items: choices.filter(([, o]) => o.group === g.id).map(([key, o]) => [key, o.label]) })).filter((g) => g.items.length)} />
+          <OutcomeButtons groups={GROUPS.filter((g) => !outside || g.id === 'end').map((g) => ({ id: g.id, title: g.title, items: choices.filter(([, o]) => o.group === g.id).map(([key, o]) => [key, o.label]) })).filter((g) => g.items.length)} />
         </form>
       </Step>
 
@@ -153,7 +165,7 @@ export default async function LeadCard({ lead }) {
           {lead.flyer_notes && <p className="post">{lead.flyer_notes}</p>}
         </details>
       )}
-      {lead.flyer_status === 'failed' && <p className="muted">The flyer remake failed for this lead. Run <code>python -m leadfinder.remake --retry-failed</code> to try again.</p>}
+      {lead.flyer_status === 'failed' && <RemakeFlyer leadId={lead.id} />}
 
       {history.length > 0 && (
         <details className="more">

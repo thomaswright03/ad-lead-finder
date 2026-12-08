@@ -15,22 +15,33 @@ export function tenDigits(phone) {
 
 /** Sends one text. `pictures` are public web addresses of images to send with it (a picture text).
  *  Returns { sid, status } or throws an Error with Twilio's own explanation. */
+/** Twilio gets this long to take a text before the caller is told it was not sent. */
+export const TWILIO_TIMEOUT_MS = 10_000;
+
 export async function sendSms(to, body, post = fetch, pictures = []) {
   const digits = tenDigits(to);
   if (!digits) throw new Error('That phone number is not a 10-digit US number.');
-  const from = process.env.TWILIO_FROM;
+  const from = process.env.TWILIO_FROM || '';
   const form = new URLSearchParams({ To: `+1${digits}`, Body: body });
   form.set(from.startsWith('MG') ? 'MessagingServiceSid' : 'From', from);
   for (const url of (pictures || []).slice(0, 4)) form.append('MediaUrl', url);
   const sid = process.env.TWILIO_ACCOUNT_SID;
-  const res = await post(`https://api.twilio.com/2010-04-01/Accounts/${sid}/Messages.json`, {
-    method: 'POST',
-    headers: {
-      authorization: `Basic ${Buffer.from(`${sid}:${process.env.TWILIO_AUTH_TOKEN}`).toString('base64')}`,
-      'content-type': 'application/x-www-form-urlencoded',
-    },
-    body: form,
-  });
+  let res;
+  try {
+    res = await post(`https://api.twilio.com/2010-04-01/Accounts/${sid}/Messages.json`, {
+      method: 'POST',
+      headers: {
+        authorization: `Basic ${Buffer.from(`${sid}:${process.env.TWILIO_AUTH_TOKEN}`).toString('base64')}`,
+        'content-type': 'application/x-www-form-urlencoded',
+      },
+      body: form,
+      signal: AbortSignal.timeout(TWILIO_TIMEOUT_MS),
+    });
+  } catch (e) {
+    const why = e.name === 'TimeoutError' ? `no answer in ${TWILIO_TIMEOUT_MS / 1000} seconds` : e.cause?.code || e.message;
+    console.error(`Twilio: sending a text failed: ${why}`);
+    throw new Error(`Twilio did not answer (${why}). Nothing was sent; try again in a minute.`);
+  }
   const data = await res.json().catch(() => ({}));
   if (!res.ok) {
     const e = /** @type {Error & { code?: number }} */ (new Error(data.message || `Twilio refused the text (${res.status}).`));
@@ -52,7 +63,7 @@ export async function fetchMedia(url, get = fetch) {
   if (!/^https:\/\/api\.twilio\.com\//.test(String(url || ''))) return null;
   try {
     const sid = process.env.TWILIO_ACCOUNT_SID;
-    const res = await get(url, { headers: { authorization: `Basic ${Buffer.from(`${sid}:${process.env.TWILIO_AUTH_TOKEN}`).toString('base64')}` } });
+    const res = await get(url, { headers: { authorization: `Basic ${Buffer.from(`${sid}:${process.env.TWILIO_AUTH_TOKEN}`).toString('base64')}` }, signal: AbortSignal.timeout(15_000) });
     const type = String(res.headers.get('content-type') || '').split(';')[0].trim().toLowerCase();
     if (!res.ok || !PICTURES.includes(type)) return null;
     const data = Buffer.from(await res.arrayBuffer());

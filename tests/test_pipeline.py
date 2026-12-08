@@ -1,5 +1,6 @@
 """Offline tests. The fixture is a synthetic response shaped like the Ad Library's
 GraphQL payload (made-up businesses and numbers), not real scraped data."""
+
 from datetime import UTC
 from pathlib import Path
 from types import SimpleNamespace
@@ -63,10 +64,19 @@ def test_scoring_math_with_mocked_claude(monkeypatch):
     monkeypatch.setattr(scorer_mod, "download_image", lambda url: (b"\xff\xd8\xff" + b"0" * 10, "image/jpeg"))
     s = Scorer.__new__(Scorer)
     s._ask = lambda content: {
-        "creative_quality": "terrible", "is_local_service_business": True, "screenshot_flyer_or_ai_slop": True,
-        "no_clear_offer_or_cta": True, "text_heavy_or_unreadable": False, "not_vertical_format": True,
-        "low_quality_image": True, "high_ticket_service": False, "phone_number": "",
-        "trade": "plumbing", "city": "Phoenix, AZ", "what_is_wrong": "Blurry flyer.", "pitch_angle": "More calls.",
+        "creative_quality": "terrible",
+        "is_local_service_business": True,
+        "screenshot_flyer_or_ai_slop": True,
+        "no_clear_offer_or_cta": True,
+        "text_heavy_or_unreadable": False,
+        "not_vertical_format": True,
+        "low_quality_image": True,
+        "high_ticket_service": False,
+        "phone_number": "",
+        "trade": "plumbing",
+        "city": "Phoenix, AZ",
+        "what_is_wrong": "Blurry flyer.",
+        "pitch_angle": "More calls.",
     }
     lead = s.score(ad, page_active_ads=2)
     # data: 2 (days) + 1 (ads)  ai: 2 + 1 + 0 + 1 + 1 + 0
@@ -81,8 +91,9 @@ def test_scoring_math_with_mocked_claude(monkeypatch):
 def _fake_scorer(quality_by_page):
     def score_many(kept, counts, workers=4):
         from leadfinder.scorer import ScoredLead
-        return [ScoredLead(a, counts.get(a.page_id, 1), 7, {}, "", "", "", "bad", "", True,
-                           quality=quality_by_page[a.page_name]) for a in kept]
+
+        return [ScoredLead(a, counts.get(a.page_id, 1), 7, {}, "", "", "", "bad", "", True, quality=quality_by_page[a.page_name]) for a in kept]
+
     return SimpleNamespace(score_many=score_many)
 
 
@@ -93,6 +104,7 @@ def _fake_fetch(by_page):
     async def fetch(page, page_id, country="US", pause=None):
         calls.append(page_id)
         return by_page.get(page_id, [])
+
     fetch.calls = calls
     return fetch
 
@@ -109,6 +121,7 @@ def test_only_terrible_ads_become_leads_and_accounts_never_repeat(tmp_path, monk
 
     from leadfinder.__main__ import Run
     from leadfinder.store import Store
+
     monkeypatch.chdir(tmp_path)
     args = SimpleNamespace(limit=None, dry_run=False, no_sheet=True)
     scorer = _fake_scorer({"Desert Pipe Pros": "terrible", "Valley Pool Guys": "decent"})
@@ -134,21 +147,21 @@ def _page(*specs):
     """Ads for one company: each spec is (days_running, has_video, collation_count)."""
     from dataclasses import replace
     from datetime import datetime, timedelta
+
     base = next(a for a in ads() if a.ad_archive_id == "1008")
-    return [replace(base, ad_archive_id=f"x{i}", has_video=v, collation_count=c,
-                    start_date=datetime.now(UTC) - timedelta(days=d))
-            for i, (d, v, c) in enumerate(specs)]
+    return [replace(base, ad_archive_id=f"x{i}", has_video=v, collation_count=c, start_date=datetime.now(UTC) - timedelta(days=d)) for i, (d, v, c) in enumerate(specs)]
 
 
 def test_page_check_rules():
     from leadfinder.filters import check_page
+
     cfg = FilterConfig()  # fewer than 5 ads, no video, longest ad up 10-300 days
-    assert check_page(_page((30, False, 1), (5, False, 1)), cfg) is None          # 2 ads, oldest 30 days
-    assert check_page(_page((30, False, 1), (20, False, 1), (15, False, 2)), cfg) is None   # 4 ads
+    assert check_page(_page((30, False, 1), (5, False, 1)), cfg) is None  # 2 ads, oldest 30 days
+    assert check_page(_page((30, False, 1), (20, False, 1), (15, False, 2)), cfg) is None  # 4 ads
     assert check_page(_page((30, False, 1), (20, False, 2), (15, False, 2)), cfg)[0] == "too many ads"  # 5
-    assert check_page(_page((30, False, 5)), cfg)[0] == "too many ads"            # 5 versions of one ad
+    assert check_page(_page((30, False, 5)), cfg)[0] == "too many ads"  # 5 versions of one ad
     assert check_page(_page((30, False, 1), (20, True, 1)), cfg)[0] == "runs a video ad"
-    assert check_page(_page((10, False, 1), (3, False, 1)), cfg) is None          # 10 days is enough
+    assert check_page(_page((10, False, 1), (3, False, 1)), cfg) is None  # 10 days is enough
     assert check_page(_page((9, False, 1), (3, False, 1)), cfg)[0] == "ads too new"
     assert check_page([], cfg)[0] == "couldn't load its ads"
 
@@ -158,15 +171,16 @@ def test_no_ai_run_lists_page_check_passes_and_remembers_failures(tmp_path, monk
 
     from leadfinder.__main__ import Run
     from leadfinder.store import Store
+
     monkeypatch.chdir(tmp_path)
     args = SimpleNamespace(limit=None, dry_run=False, no_sheet=True)
     pages = _by_page()
-    pages["p7"] = pages["p7"] + _page((40, True, 1))   # Valley Pool Guys also runs a video ad
+    pages["p7"] = pages["p7"] + _page((40, True, 1))  # Valley Pool Guys also runs a video ad
     fetch = _fake_fetch(pages)
     run = Run({"filters": STRICT}, args, Store(tmp_path / "leads.db"), scorer=None, fetch_page_ads=fetch)
     asyncio.run(run.handle(boosted_ads()))
     assert [l.ad.page_name for l in run.leads] == ["Desert Pipe Pros"]
-    assert run.leads[0].phone == "602-555-0142"        # from the post text, no AI
+    assert run.leads[0].phone == "602-555-0142"  # from the post text, no AI
     assert run.failed == {"runs a video ad": 1}
     row = lead_row(run.leads[0], for_sheet=False)
     assert len(row) == len(HEADERS)
@@ -181,6 +195,7 @@ def test_dry_run_remembers_nothing(tmp_path, monkeypatch):
 
     from leadfinder.__main__ import Run
     from leadfinder.store import Store
+
     monkeypatch.chdir(tmp_path)
     args = SimpleNamespace(limit=None, dry_run=True, no_sheet=True)
     run = Run({"filters": STRICT}, args, Store(tmp_path / "leads.db"), fetch_page_ads=_fake_fetch(_by_page()))
@@ -193,12 +208,14 @@ def test_dry_run_remembers_nothing(tmp_path, monkeypatch):
 def test_ai_off_never_imports_anthropic():
     import subprocess
     import sys
+
     code = "import sys, leadfinder.__main__; sys.exit('anthropic' in sys.modules)"
     assert subprocess.run([sys.executable, "-c", code], check=False).returncode == 0
 
 
 def test_person_named_pages_are_dropped_businesses_kept():
     from leadfinder.names import looks_like_person
+
     keep = [
         ("Phoenix Iron Fence and Gate", ["Construction"]),
         ("Radiant Wall LLC", ["business", "Construction", "Home Repair"]),
@@ -216,8 +233,8 @@ def test_person_named_pages_are_dropped_businesses_kept():
         ("Liz Garcia", ["Profile"]),
         ("Angel Chao", ["Profile"]),
         ("Jerry Trafny", ["Profile"]),
-        ("Peregrine Ball", ["Profile"]),   # not a common first name: caught by category
-        ("Liz Garcia", []),                # caught by name alone
+        ("Peregrine Ball", ["Profile"]),  # not a common first name: caught by category
+        ("Liz Garcia", []),  # caught by name alone
         ("Patricia Watkins", ["Food & Drink"]),
         ("John Q. Smith", []),
         ("Some Realtor", ["Real Estate Agent"]),
@@ -230,6 +247,7 @@ def test_person_named_pages_are_dropped_businesses_kept():
 
 def test_prefilter_drops_person_pages_and_config_can_tune_it():
     from dataclasses import replace
+
     pool = next(a for a in ads() if a.page_name == "Valley Pool Guys")
     liz = replace(pool, ad_archive_id="liz", page_id="liz", page_name="Liz Garcia", page_categories=[])
     kept, _, reasons = prefilter([pool, liz], FilterConfig())
@@ -246,29 +264,36 @@ def test_business_type_categories():
     from leadfinder.enrich import ALLOWED_CATEGORIES as A
     from leadfinder.enrich import BLOCKED_CATEGORIES as B
     from leadfinder.enrich import check_category
+
     assert check_category(["Construction"], A, B) is None
     assert check_category(["business", "Construction", "Home Repair"], A, B) is None
     assert check_category(["Pest Control"], A, B) is None
     assert check_category(["Day Spa"], A, B) is None
-    assert check_category([], A, B) is None                         # uncategorized: kept
-    assert check_category(["business"], A, B) is None                # generic only: kept
+    assert check_category([], A, B) is None  # uncategorized: kept
+    assert check_category(["business"], A, B) is None  # generic only: kept
     assert check_category(["business"], A, B, allow_uncategorized=False) == "no business category"
     assert check_category(["Apartment & condo building"], A, B) == "blocked business type"
     assert check_category(["Media/news company"], A, B) == "blocked business type"
     assert check_category(["Health & wellness website"], A, B) == "blocked business type"
     assert check_category(["Space Station"], A, B) == "not a local service business"  # "spa" is a whole word
-    assert check_category(["Wellness Center"], A, B + [], ) == "not a local service business"
-    assert check_category(["Wellness Center"], A + ["wellness*"], B) is None             # tunable
+    assert (
+        check_category(
+            ["Wellness Center"],
+            A,
+            B + [],
+        )
+        == "not a local service business"
+    )
+    assert check_category(["Wellness Center"], A + ["wellness*"], B) is None  # tunable
 
 
 def test_prefilter_drops_blocked_business_types_and_too_old_ads():
     from dataclasses import replace
     from datetime import datetime, timedelta
+
     pool = next(a for a in ads() if a.page_name == "Valley Pool Guys")
-    apt = replace(pool, ad_archive_id="apt", page_id="apt", page_name="Ivy Apartments",
-                  page_categories=["Apartment & condo building"])
-    old = replace(pool, ad_archive_id="old", page_id="old", page_name="Old Pools",
-                  start_date=datetime.now(UTC) - timedelta(days=400))
+    apt = replace(pool, ad_archive_id="apt", page_id="apt", page_name="Ivy Apartments", page_categories=["Apartment & condo building"])
+    old = replace(pool, ad_archive_id="old", page_id="old", page_name="Old Pools", start_date=datetime.now(UTC) - timedelta(days=400))
     kept, _, reasons = prefilter([pool, apt, old], FilterConfig())
     assert [a.page_name for a in kept] == ["Valley Pool Guys"]
     assert reasons["blocked business type"] == 1 and reasons["running > 300 days"] == 1
@@ -276,6 +301,7 @@ def test_prefilter_drops_blocked_business_types_and_too_old_ads():
 
 def test_page_check_days_ceiling():
     from leadfinder.filters import check_page
+
     assert check_page(_page((301, False, 1)), FilterConfig())[0] == "running > 300 days"
     assert check_page(_page((301, False, 1)), FilterConfig(max_days_running=400)) is None
 
@@ -284,6 +310,7 @@ def test_phone_from_text_then_image(monkeypatch):
     from dataclasses import replace
 
     from leadfinder import enrich
+
     ad = next(a for a in ads() if a.ad_archive_id == "1001")
     assert enrich.find_phone(ad) == ("602-555-0142", "text")
     blank = replace(ad, body_text="Best plumbing in town", title="")
@@ -300,13 +327,12 @@ def test_lazy_score_and_ranking():
 
     from leadfinder.__main__ import plain_lead, ranked
     from leadfinder.enrich import lazy_score
+
     ad = next(a for a in ads() if a.ad_archive_id == "1001")
     lazy = replace(ad, body_text="WE FIX PIPES CALL US", title="", cta_type="NO_BUTTON")
     z = lazy_score(lazy, "image")
-    assert z.score == 5 and z.reasons == ["short post text", "mostly ALL CAPS", "no offer",
-                                          "phone only in the image", "no button"]
-    polished = replace(ad, body_text="Spring special: 20% off every drain cleaning this month. " * 4,
-                       cta_type="GET_QUOTE", link_url="https://example-plumbing.com/quote")
+    assert z.score == 5 and z.reasons == ["short post text", "mostly ALL CAPS", "no offer", "phone only in the image", "no button"]
+    polished = replace(ad, body_text="Spring special: 20% off every drain cleaning this month. " * 4, cta_type="GET_QUOTE", link_url="https://example-plumbing.com/quote")
     assert lazy_score(polished, "text").score == 0
     leads = [plain_lead(polished, 1, "1", "text"), plain_lead(lazy, 1, "2", "image")]
     assert [l.lazy_score for l in ranked(leads)] == [5, 0]
@@ -318,6 +344,7 @@ def _contact(by_url):
     async def fetch(page, url, pause=None):
         calls.append(url)
         return by_url.get(url, ("", "", "none"))
+
     fetch.calls = calls
     return fetch
 
@@ -328,18 +355,17 @@ def test_no_phone_routing_page_lookup_then_message_by_hand(tmp_path, monkeypatch
 
     from leadfinder import __main__ as m
     from leadfinder.store import Store
+
     monkeypatch.chdir(tmp_path)
     monkeypatch.delenv("GOOGLE_PLACES_API_KEY", raising=False)
     monkeypatch.setattr(m, "find_phone", lambda ad, use_ocr=True: ("", ""))  # nothing in the ad
     contact = _contact({"https://www.facebook.com/DesertPipePros": ("602-555-0100", "hi@dpp.com", "ok")})
     args = SimpleNamespace(limit=None, dry_run=False, no_sheet=True)
     cfg = {"cities": ["Phoenix"], "filters": STRICT}
-    run = m.Run(cfg, args, Store(tmp_path / "leads.db"), fetch_page_ads=_fake_fetch(_by_page()),
-                fetch_page_contact=contact)
+    run = m.Run(cfg, args, Store(tmp_path / "leads.db"), fetch_page_ads=_fake_fetch(_by_page()), fetch_page_contact=contact)
     asyncio.run(run.handle(boosted_ads()))
     # Desert Pipe Pros: phone found on its Facebook page -> a normal lead
-    assert [(l.ad.page_name, l.phone, l.phone_source, l.email) for l in run.leads] == [
-        ("Desert Pipe Pros", "602-555-0100", "facebook page", "hi@dpp.com")]
+    assert [(l.ad.page_name, l.phone, l.phone_source, l.email) for l in run.leads] == [("Desert Pipe Pros", "602-555-0100", "facebook page", "hi@dpp.com")]
     # Valley Pool Guys: no phone anywhere -> message by hand, not dropped
     assert [r.ad.page_name for r in run.to_message] == ["Valley Pool Guys"]
     assert "Phoenix" in run.to_message[0].message and "plumbing" in run.to_message[0].message
@@ -357,22 +383,23 @@ def test_no_phone_dropped_when_message_by_hand_is_off(tmp_path, monkeypatch):
 
     from leadfinder import __main__ as m
     from leadfinder.store import Store
+
     monkeypatch.chdir(tmp_path)
     monkeypatch.setattr(m, "find_phone", lambda ad, use_ocr=True: ("", ""))
     monkeypatch.setattr(m, "places_phone", lambda name, city: "")
     args = SimpleNamespace(limit=None, dry_run=False, no_sheet=True)
     cfg = {"filters": {**STRICT, "message_by_hand": False}}
-    run = m.Run(cfg, args, Store(tmp_path / "leads.db"), fetch_page_ads=_fake_fetch(_by_page()),
-                fetch_page_contact=_contact({}))
+    run = m.Run(cfg, args, Store(tmp_path / "leads.db"), fetch_page_ads=_fake_fetch(_by_page()), fetch_page_contact=_contact({}))
     asyncio.run(run.handle(boosted_ads()))
     assert run.leads == [] and run.to_message == [] and run.failed["no phone number"] == 2
 
 
 def test_contact_from_page_text_reads_only_the_intro_box():
     from leadfinder.enrich import contact_from_page_text
-    text = "\n".join(["Log In", "Intro", "We build greens.", "Page · Landscape Company",
-                      "(480) 666-0288", "info@celebritygreens.com", "See all photos", "Privacy",
-                      "Post: call my cousin 602-111-2222"])
+
+    text = "\n".join(
+        ["Log In", "Intro", "We build greens.", "Page · Landscape Company", "(480) 666-0288", "info@celebritygreens.com", "See all photos", "Privacy", "Post: call my cousin 602-111-2222"]
+    )
     assert contact_from_page_text(text) == ("480-666-0288", "info@celebritygreens.com")
     about = "\n".join(["About", "Contact info", "Mesa, AZ", "(480) 530-5350", "Mobile", "Basic info"])
     assert contact_from_page_text(about) == ("480-530-5350", "")
@@ -381,6 +408,7 @@ def test_contact_from_page_text_reads_only_the_intro_box():
 
 def test_places_fallback_is_skipped_without_a_key_and_needs_a_name_match(monkeypatch):
     from leadfinder import enrich
+
     monkeypatch.delenv("GOOGLE_PLACES_API_KEY", raising=False)
     monkeypatch.setattr("urllib.request.urlopen", lambda *a, **k: (_ for _ in ()).throw(AssertionError("no call")))
     assert enrich.places_phone("Radiant Wall LLC", "Phoenix") == ""
@@ -390,13 +418,14 @@ def test_places_fallback_is_skipped_without_a_key_and_needs_a_name_match(monkeyp
 
 def test_message_templates_messenger_links_and_trade():
     from leadfinder.enrich import DEFAULT_TEMPLATES, fill_message, messenger_link, trade_of
+
     assert trade_of(["Fence & Gate Contractor"]) == "fence & gate"
     assert trade_of(["business", "Construction"]) == "construction"
     assert trade_of([]) == "home service"
     msg = fill_message(DEFAULT_TEMPLATES[0], "Phoenix Iron Fence", "fence & gate", "Phoenix")
     assert msg.startswith("Hi! I saw your fence & gate ad running in Phoenix.")
     assert "http" not in msg  # no link in a first message
-    assert fill_message(DEFAULT_TEMPLATES[2], "X", "", "") .count("your area") == 1
+    assert fill_message(DEFAULT_TEMPLATES[2], "X", "", "").count("your area") == 1
     assert messenger_link("https://www.facebook.com/sundevilshuttersaz/", "1") == "https://m.me/sundevilshuttersaz"
     assert messenger_link("https://www.facebook.com/people/Radiant-Wall-LLC/615/", "615") == "https://m.me/615"
     assert messenger_link("", "615") == "https://m.me/615"
@@ -406,7 +435,8 @@ def test_website_links_have_no_effect():
     from dataclasses import replace
 
     from leadfinder.enrich import lazy_score
-    shiny = next(a for a in ads() if a.page_name == "Shiny Store")   # links to shinystore.com
+
+    shiny = next(a for a in ads() if a.page_name == "Shiny Store")  # links to shinystore.com
     assert shiny.has_external_link
     assert [a.page_name for a in prefilter([shiny], FilterConfig())[0]] == ["Shiny Store"]
     boosted = replace(shiny, link_url="")
@@ -418,6 +448,7 @@ def test_search_url_start_date_window():
     from urllib.parse import parse_qs, urlparse
 
     from leadfinder.scraper import search_url
+
     q = parse_qs(urlparse(search_url("fence Phoenix", start_window_days=(10, 300))).query)
     assert q["start_date[max]"] == [(date.today() - timedelta(days=10)).isoformat()]
     assert q["start_date[min]"] == [(date.today() - timedelta(days=300)).isoformat()]
@@ -427,6 +458,7 @@ def test_search_url_start_date_window():
 def test_local_area_codes_rank_first_but_nothing_is_dropped():
     from leadfinder.__main__ import plain_lead, ranked
     from leadfinder.enrich import is_local
+
     az = [602, 480, 623, 520, 928]
     assert is_local("480-712-3762", az) and is_local("+1 (602) 555-0100", az)
     assert not is_local("925-775-8029", az) and not is_local("800-767-5747", az) and not is_local("", az)
@@ -459,11 +491,27 @@ def test_pgstore_remembers_pages_and_never_overwrites_a_lead():
     store = PgStore(url)
     store.db.execute("delete from leads where page_id = 'pgtest'")
     store.db.execute("delete from checked_pages where page_id = 'pgtest'")
-    ad = Ad(ad_archive_id="1", page_id="pgtest", page_name="Test Fence Co", is_active=True,
-            start_date=datetime.now(UTC) - timedelta(days=30), body_text="CALL NOW", title="",
-            link_url="", cta_type="", cta_text="", page_like_count=10, page_profile_uri="",
-            page_categories=[], image_urls=[], platforms=[], display_format="IMAGE", collation_count=1,
-            search_query="fence Phoenix", has_video=False)
+    ad = Ad(
+        ad_archive_id="1",
+        page_id="pgtest",
+        page_name="Test Fence Co",
+        is_active=True,
+        start_date=datetime.now(UTC) - timedelta(days=30),
+        body_text="CALL NOW",
+        title="",
+        link_url="",
+        cta_type="",
+        cta_text="",
+        page_like_count=10,
+        page_profile_uri="",
+        page_categories=[],
+        image_urls=[],
+        platforms=[],
+        display_format="IMAGE",
+        collation_count=1,
+        search_query="fence Phoenix",
+        has_video=False,
+    )
     store.record("pgtest", "Test Fence Co", 0, listed=True)
     assert "pgtest" in store.seen_page_ids()
     store.save_lead(plain_lead(ad, 1, "602-555-0100", "text"), "call")
@@ -545,9 +593,11 @@ def test_remake_runs_claude_code_and_reads_the_flyer(tmp_path, monkeypatch):
     flyer = remake.remake(d, command=str(fake), used_photos=used, debug_dir=debug)
     # Round 1 offers one usable photo (the used one, the non-stock page and the tiny one are dropped
     # before anyone looks) and it fails; round 2 finds the winner.
-    assert fetched == ["https://unsplash.com/photos/AAAAAAAAAAA/download?w=1440",
-                       "https://images.pexels.com/photos/12345/pexels-photo-12345.jpeg?auto=compress&w=1440",
-                       "https://unsplash.com/photos/CCCCCCCCCCC/download?w=1440"]
+    assert fetched == [
+        "https://unsplash.com/photos/AAAAAAAAAAA/download?w=1440",
+        "https://images.pexels.com/photos/12345/pexels-photo-12345.jpeg?auto=compress&w=1440",
+        "https://unsplash.com/photos/CCCCCCCCCCC/download?w=1440",
+    ]
     assert flyer.photo_page.endswith("CCCCCCCCCCC") and flyer.photo_by == "C" and not flyer.needs_photo
     # The photo is baked into the flyer, and the look-and-fix pass ran on top.
     assert "data:image/jpeg;base64," in flyer.html and "photo.jpg" not in flyer.html and "fixed" in flyer.html
@@ -567,11 +617,15 @@ def test_remake_runs_claude_code_and_reads_the_flyer(tmp_path, monkeypatch):
 def test_only_free_stock_photo_pages_are_accepted():
     from leadfinder.photos import download_url, photo_key
 
-    assert download_url("https://unsplash.com/photos/a-green-pool-AbC_dEf-123") == \
-        "https://unsplash.com/photos/AbC_dEf-123/download?w=1440"
+    assert download_url("https://unsplash.com/photos/a-green-pool-AbC_dEf-123") == "https://unsplash.com/photos/AbC_dEf-123/download?w=1440"
     assert download_url("https://www.pexels.com/photo/green-pool-998877/").startswith("https://images.pexels.com/photos/998877/")
-    for bad in ("https://plus.unsplash.com/premium_photo-1", "https://evil.example/unsplash.com/photos/AAAAAAAAAAA",
-                "http://169.254.169.254/latest", "https://unsplash.com/s/photos/pool", ""):
+    for bad in (
+        "https://plus.unsplash.com/premium_photo-1",
+        "https://evil.example/unsplash.com/photos/AAAAAAAAAAA",
+        "http://169.254.169.254/latest",
+        "https://unsplash.com/s/photos/pool",
+        "",
+    ):
         assert download_url(bad) is None
     assert photo_key("https://unsplash.com/photos/a-green-pool-AAAAAAAAAAA?utm=x") == photo_key("https://unsplash.com/photos/AAAAAAAAAAA")
 
@@ -594,9 +648,9 @@ def test_commons_photos_need_a_licence_that_allows_ads(tmp_path):
 
     from leadfinder import photos
 
-    (tmp_path / "photos.json").write_text(_json.dumps([
-        {"page": "https://commons.wikimedia.org/wiki/File:Leaning_fence.jpg", "by": "x"},
-        {"page": "https://commons.wikimedia.org/wiki/File:Share_alike.jpg", "by": "y"}]))
+    (tmp_path / "photos.json").write_text(
+        _json.dumps([{"page": "https://commons.wikimedia.org/wiki/File:Leaning_fence.jpg", "by": "x"}, {"page": "https://commons.wikimedia.org/wiki/File:Share_alike.jpg", "by": "y"}])
+    )
     asked = []
 
     def lookup(title):
@@ -616,13 +670,14 @@ def test_search_phrases_become_candidates(tmp_path):
     from leadfinder import photos
 
     (tmp_path / "photos.json").write_text(_json.dumps([{"search": "dented garage door"}, {"search": "nothing"}]))
-    hits = [{"page": "https://www.flickr.com/photos/a/1", "url": "https://live.staticflickr.com/1.jpg", "by": "A (CC BY 2.0, flickr)"},
-            {"page": "https://www.flickr.com/photos/a/2", "url": "https://live.staticflickr.com/2.jpg", "by": "B (CC0, flickr)"}]
+    hits = [
+        {"page": "https://www.flickr.com/photos/a/1", "url": "https://live.staticflickr.com/1.jpg", "by": "A (CC BY 2.0, flickr)"},
+        {"page": "https://www.flickr.com/photos/a/2", "url": "https://live.staticflickr.com/2.jpg", "by": "B (CC0, flickr)"},
+    ]
     fetched = []
     good, bad = photos.fetch_candidates(
-        tmp_path, used={"https://www.flickr.com/photos/a/2"},
-        fetch=lambda url: fetched.append(url) or (_jpeg(), "image/jpeg"),
-        search=lambda q: hits if "garage" in q else [])
+        tmp_path, used={"https://www.flickr.com/photos/a/2"}, fetch=lambda url: fetched.append(url) or (_jpeg(), "image/jpeg"), search=lambda q: hits if "garage" in q else []
+    )
     assert fetched == ["https://live.staticflickr.com/1.jpg"]
     assert [c.page for c in good] == ["https://www.flickr.com/photos/a/1"] and "CC BY 2.0" in good[0].by
     assert any("already used" in b for b in bad) and any("nothing free" in b for b in bad)
@@ -660,10 +715,16 @@ def test_a_website_order_becomes_a_flyer(tmp_path, monkeypatch):
     (data / "uploads" / "20261207-ab12cd" / "photos").mkdir(parents=True)
     photo = _jpeg()[0] if isinstance(_jpeg(), tuple) else _jpeg()
     (data / "uploads" / "20261207-ab12cd" / "photos" / "1.jpg").write_bytes(photo)
-    base = {"business": "Dunkwell Pool Care", "service": "pool cleaning", "area": "Phoenix", "phone": "602-555-0142",
-            "priceInfo": "$99 green pool clean-up", "deal": "", "package": "quality"}
-    (data / "orders" / "20261207-ab12cd.json").write_text(_json.dumps(
-        base | {"id": "20261207-ab12cd", "status": "paid", "photoFiles": ["../../../etc/passwd", "1.jpg"], "adFiles": []}))
+    base = {
+        "business": "Dunkwell Pool Care",
+        "service": "pool cleaning",
+        "area": "Phoenix",
+        "phone": "602-555-0142",
+        "priceInfo": "$99 green pool clean-up",
+        "deal": "",
+        "package": "quality",
+    }
+    (data / "orders" / "20261207-ab12cd.json").write_text(_json.dumps(base | {"id": "20261207-ab12cd", "status": "paid", "photoFiles": ["../../../etc/passwd", "1.jpg"], "adFiles": []}))
     (data / "orders" / "20261207-ffffff.json").write_text(_json.dumps(base | {"id": "20261207-ffffff", "status": "unpaid"}))
 
     fake = tmp_path / "claude"
@@ -677,7 +738,7 @@ printf 'PROBLEMS: none\\n'
     fake.chmod(fake.stat().st_mode | stat.S_IEXEC)
     todo = orders.pending(data)
     assert [o["id"] for o in todo] == ["20261207-ab12cd"]
-    assert orders.make(todo[0], data, command=str(fake), review_rounds=0) == "failed"   # no picture was drawn
+    assert orders.make(todo[0], data, command=str(fake), review_rounds=0) == "failed"  # no picture was drawn
     monkeypatch.setattr(remake, "render", lambda html, png, wait_ms=0: Path(png).write_bytes(b"png") or True)
     assert orders.make(todo[0], data, command=str(fake)) == "done"
     out = data / "flyers" / "20261207-ab12cd"
@@ -696,18 +757,18 @@ def test_the_site_is_told_when_an_order_flyer_is_finished():
 
     def boom(url):
         raise OSError("down")
+
     assert tell_site("x", "https://example.test", boom) is False  # never fails the run
 
 
 def test_basic_flyer_shows_only_what_the_customer_typed():
     from leadfinder import tiers
 
-    html = tiers.basic_html({"business": "A & B <Pools>", "service": "Pool cleaning", "area": "Mesa, AZ",
-                             "deal": "$75 OFF", "priceInfo": "from $99", "phone": "602-555-0142"})
-    assert "A &amp; B &lt;Pools&gt;" in html and "<Pools>" not in html      # typed text can't break the page
+    html = tiers.basic_html({"business": "A & B <Pools>", "service": "Pool cleaning", "area": "Mesa, AZ", "deal": "$75 OFF", "priceInfo": "from $99", "phone": "602-555-0142"})
+    assert "A &amp; B &lt;Pools&gt;" in html and "<Pools>" not in html  # typed text can't break the page
     assert "$75 OFF" in html and "<small>from $99</small>" in html and "Pool cleaning in Mesa, AZ" in html
     plain = tiers.basic_html({"business": "Joe's", "service": "Handyman", "phone": "480-555-0100"})
-    assert '<div class="o">Handyman</div>' in plain                          # no price or deal: nothing made up
+    assert '<div class="o">Handyman</div>' in plain  # no price or deal: nothing made up
     assert "#poolcleaning" in tiers.basic_caption({"business": "A", "service": "Pool cleaning", "phone": "1"})
 
 
@@ -721,7 +782,7 @@ def test_each_ordered_tier_gets_its_own_kind_of_flyer(monkeypatch):
     assert orders.build({"package": "basic"}, {}, None).html == "<b>basic</b>"
     assert orders.build({"package": "quality-3"}, {}, None).video is None
     assert orders.build({"package": "animated"}, {}, None).video == b"mp4"
-    monkeypatch.setattr(tiers, "animate", lambda html: None)                 # animation failed: still flyer kept
+    monkeypatch.setattr(tiers, "animate", lambda html: None)  # animation failed: still flyer kept
     f = orders.build({"package": "animated"}, {}, None)
     assert f.png and f.video is None and "animation could not be made" in f.notes
     assert 'id="motion"' in tiers.add_motion("<body><div id='flyer'></div></body>")
@@ -740,7 +801,7 @@ def test_a_3_pack_is_three_different_flyers_or_nothing(monkeypatch):
     monkeypatch.setattr(orders, "remake", fake)
     status, flyers = orders.build_all({"package": "quality-3"}, {}, None)
     assert status == "done" and [f.caption for f in flyers] == ["c1", "c2", "c3"]
-    assert seen == [(1, set()), (2, {"photo1"}), (3, {"photo1", "photo2"})]      # later versions avoid earlier photos
+    assert seen == [(1, set()), (2, {"photo1"}), (3, {"photo1", "photo2"})]  # later versions avoid earlier photos
     assert set(VARIATIONS) == {2, 3}
     assert orders.build_all({"package": "quality"}, {}, None)[0] == "done" and len(seen) == 4
     # Version 3 fails twice: the order is not finished, so nothing is sent.
@@ -757,11 +818,12 @@ def test_run_counts_why_ads_were_set_aside_and_reports_the_target(tmp_path, monk
 
     from leadfinder.__main__ import Run
     from leadfinder.store import Store
+
     monkeypatch.chdir(tmp_path)
     args = SimpleNamespace(limit=None, dry_run=False, no_sheet=True)
     run = Run({"filters": STRICT, "daily_target": 20}, args, Store(tmp_path / "leads.db"), fetch_page_ads=_fake_fetch(_by_page()))
     asyncio.run(run.handle(boosted_ads()))
-    asyncio.run(run.handle(boosted_ads()))   # the same ads again: counted as already checked
+    asyncio.run(run.handle(boosted_ads()))  # the same ads again: counted as already checked
     s = run.summary(ads_seen=len(boosted_ads()))
     assert s["leads"] == len(run.leads) and s["target"] == 20 and s["searches"] == 2
     assert s["funnel"]["companies to look up"] >= 1 and s["funnel"]["account already checked"] >= 1
@@ -771,6 +833,7 @@ def test_failed_companies_are_checked_again_after_the_recheck_days(tmp_path):
     from datetime import datetime, timedelta
 
     from leadfinder.store import Store
+
     store = Store(tmp_path / "leads.db")
     store.record("lead", "A lead", 0, listed=True)
     store.record("fail", "Too many ads", 0, listed=False)
@@ -782,6 +845,39 @@ def test_failed_companies_are_checked_again_after_the_recheck_days(tmp_path):
 
 def test_searches_run_longest_ago_go_first(tmp_path):
     from leadfinder.store import Store
+
     store = Store(tmp_path / "leads.db")
     store.record_searches({"plumbing Mesa": {"ads": 5, "leads": 1}})
     assert store.order_queries(["plumbing Mesa", "roofing Tucson"]) == ["roofing Tucson", "plumbing Mesa"]
+
+
+def test_only_leads_in_our_area_codes_count_towards_the_daily_target(monkeypatch):
+    """The area codes we call live in one place (area-codes.json). A lead outside them is still
+    saved, for later, but the run's 'leads to call' and its daily target count only ours."""
+    from types import SimpleNamespace
+
+    from leadfinder.__main__ import Run, plain_lead
+    from leadfinder.enrich import is_local
+    from leadfinder.filters import shortfall
+
+    monkeypatch.delenv("CALL_AREA_CODES", raising=False)
+    assert is_local("602-555-0100") and is_local("928-555-0100", []) and not is_local("801-555-0100")
+    monkeypatch.setenv("CALL_AREA_CODES", "801")
+    assert is_local("801-555-0100") and not is_local("602-555-0100")
+    monkeypatch.delenv("CALL_AREA_CODES")
+
+    class S:
+        def seen_page_ids(self, *_):
+            return set()
+
+    run = Run({"daily_target": 2, "target_leads": 2}, SimpleNamespace(dry_run=True, limit=None), S())
+    base = next(a for a in ads() if a.ad_archive_id == "1001")
+    for phone in ("602-555-0100", "801-555-0100", "801-555-0101"):
+        lead = plain_lead(base, 1, phone, "text")
+        lead.local_number = is_local(phone)
+        run.leads.append(lead)
+    s = run.summary(10)
+    assert (s["leads"], s["outside_area"]) == (1, 2)
+    assert not run._stop(), "two leads outside our area codes do not reach a target of two"
+    line = shortfall({"funnel": {"page has > 4 ads": 9, "duplicate page": 50}, "failed": {"runs a video ad": 2}})
+    assert '"page has > 4 ads" (9)' in line and "filters.max_active_ads_per_page" in line and "2 runs a video ad" in line

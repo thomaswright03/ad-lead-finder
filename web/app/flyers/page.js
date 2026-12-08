@@ -63,7 +63,7 @@ export default async function Flyers() {
             </table>
           </div>
         )}
-        <p className="muted" style={{ marginTop: 14 }}><a href={orders} target="_blank" rel="noreferrer">Open the orders page on the website</a> to see each flyer or make one again.</p>
+        <p className="muted" style={{ marginTop: 'var(--space-4)' }}><a href={orders} target="_blank" rel="noreferrer">Open the orders page on the website</a> to see each flyer or make one again.</p>
       </main>
     </>
   );

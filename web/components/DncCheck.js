@@ -7,7 +7,8 @@ import { coveredAreas, newScan, scanLines } from '@/lib/dncWords';
 // Reads the registry file(s) here in the browser. They never leave this computer: only the leads'
 // own numbers that were found in them are sent to the app.
 export default function DncCheck() {
-  const [state, setState] = useState({ step: 'idle' });
+  /** @typedef {{ step: string, note?: string, lines?: number, saved?: any }} CheckState */
+  const [state, setState] = useState(/** @type {CheckState} */ ({ step: 'idle' }));
 
   async function run(e) {
     const files = [...e.target.files];
@@ -26,7 +27,7 @@ export default function DncCheck() {
           if (done) break;
           read += value.length;
           const lines = (rest + value).split(/\r?\n|(?=<ph\s)/);
-          rest = lines.pop();
+          rest = lines.pop() ?? '';
           scanLines(lines, wanted, acc);
           setState({ step: 'reading', note: `Reading ${file.name}: ${Math.min(100, Math.round((read / file.size) * 100))}%` });
         }
@@ -59,7 +60,7 @@ export default function DncCheck() {
       {state.step === 'error' && <p className="notice">{state.note}</p>}
       {state.step === 'done' && (
         <p className="notice ok">
-          Done. Read {state.lines.toLocaleString('en-US')} registry numbers for area code{state.saved.areas.length === 1 ? '' : 's'} {state.saved.areas.join(', ')}.
+          Done. Read {(state.lines || 0).toLocaleString('en-US')} registry numbers for area code{state.saved.areas.length === 1 ? '' : 's'} {state.saved.areas.join(', ')}.
           {' '}{state.saved.checked} of your leads were checked: {state.saved.listed} on the list, {state.saved.checked - state.saved.listed} not on it.
         </p>
       )}

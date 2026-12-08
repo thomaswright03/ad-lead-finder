@@ -1,5 +1,8 @@
 """Score each ad against the 8-point "bad ad" rubric with Claude (vision).
 
+NOT USED IN PRODUCTION: only with ai.enabled: true in config.yaml, which is off. It is the one part
+that would use an Anthropic API key, and its package is in requirements-ai.txt, not requirements.txt.
+
 Points that come straight from the data (days running, number of ads) are scored
 in code. Claude judges the visual and business points and reads the phone number
 off the image. The total is always computed in code, so it's consistent.
@@ -102,11 +105,11 @@ class ScoredLead:
     is_local_service_business: bool
     quality: str = ""
     error: str = ""
-    phone_source: str = ""        # "text", "image" (OCR), "facebook page" or "google"
+    phone_source: str = ""  # "text", "image" (OCR), "facebook page" or "google"
     email: str = ""
-    local_number: bool = False    # phone has a local (e.g. Arizona) area code; ranks first
-    message: str = ""             # ready-to-paste note, for the "Message by hand" list
-    lazy_score: int = 0           # 0-5, how little effort went into the ad (ranks leads)
+    local_number: bool = False  # phone has a local (e.g. Arizona) area code; ranks first
+    message: str = ""  # ready-to-paste note, for the "Message by hand" list
+    lazy_score: int = 0  # 0-5, how little effort went into the ad (ranks leads)
     lazy_reasons: list[str] = field(default_factory=list)
 
 
@@ -143,7 +146,12 @@ def download_image(url: str, max_bytes: int = 5_000_000) -> tuple[bytes, str] | 
 
 class Scorer:
     def __init__(self, model: str = "claude-opus-5-5", effort: str = "low", use_refusal_fallback: bool = True):
-        import anthropic  # only AI runs need the package and a key
+        try:
+            import anthropic  # only AI runs need the package and a key
+        except ImportError as e:
+            raise SystemExit(
+                "AI judging (ai.enabled: true) needs: pip install -r requirements-ai.txt, and an Anthropic API key. It is off in production; set ai.enabled: false to run without it."
+            ) from e
 
         self.client = anthropic.Anthropic()
         self.model = model
@@ -160,9 +168,7 @@ class Scorer:
         )
         if self.use_refusal_fallback:
             # On a safety decline, the API re-runs the request on a fallback model.
-            resp = self.client.beta.messages.create(
-                betas=["server-side-fallback-2026-07-01"], fallbacks="default", **kwargs
-            )
+            resp = self.client.beta.messages.create(betas=["server-side-fallback-2026-07-01"], fallbacks="default", **kwargs)
         else:
             resp = self.client.messages.create(**kwargs)
         if resp.stop_reason == "refusal":
@@ -179,8 +185,7 @@ class Scorer:
         }
         img = download_image(ad.image_urls[0]) if ad.image_urls else None
         if img is None:
-            return ScoredLead(ad, page_active_ads, sum(data_points.values()), data_points,
-                              phone_from_text(ad.body_text), "", "", "", "", False, error="no image")
+            return ScoredLead(ad, page_active_ads, sum(data_points.values()), data_points, phone_from_text(ad.body_text), "", "", "", "", False, error="no image")
         b64 = base64.standard_b64encode(img[0]).decode()
         text = (
             f"Business page: {ad.page_name}\n"
@@ -197,8 +202,7 @@ class Scorer:
             r = self._ask(content)
         except Exception as e:  # noqa: BLE001 -- optional AI judging: any API failure keeps the lead unscored; logged
             log.warning("Scoring failed for %s: %s", ad.page_name, e)
-            return ScoredLead(ad, page_active_ads, sum(data_points.values()), data_points,
-                              phone_from_text(ad.body_text), "", "", "", "", False, error=str(e))
+            return ScoredLead(ad, page_active_ads, sum(data_points.values()), data_points, phone_from_text(ad.body_text), "", "", "", "", False, error=str(e))
         ai_points = {
             "screenshot/flyer/AI slop (+2)": 2 if r["screenshot_flyer_or_ai_slop"] else 0,
             "no offer or CTA (+1)": int(r["no_clear_offer_or_cta"]),

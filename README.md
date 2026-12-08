@@ -67,12 +67,12 @@ The rest of this file explains each part, then how to run the lead finder on you
    Then it needs a **phone number**: from the post text, or else read off the ad image with free on-device OCR (Apple Vision via `ocrmac` on a Mac; `pytesseract` also works). If neither has one, it opens the company's public Facebook page (logged out, never signed in) and reads the phone and email from its Intro / About box; with `GOOGLE_PLACES_API_KEY` set in your environment it also tries Google Places, accepting only a close name match. The "Phone source" column says `text`, `image`, `facebook page` or `google`. Settings: `require_phone`, `ocr_images`, `lookup_contact`.
 
    **Message by hand.** A company that passes everything but has no phone anywhere isn't dropped: it goes to `output/message-by-hand-YYYY-MM-DD.csv` (and a "Message by hand" tab in the Sheet) with a Messenger link (m.me) and a ready-to-paste first message from `message_templates` in `config.yaml` (rotated, no links). You send these yourself; the tool never logs in or messages anyone.
-4. **Optional: Claude judges** (`leadfinder/scorer.py`, off by default). With `ai.enabled: true` and Claude credentials, Claude also rates each surviving ad image and only `terrible` ones become leads (see the rubric below). With it off, no Anthropic key is needed and the phone number comes from the post text.
-5. **Rank and output** (`leadfinder/output.py`). Leads with a local phone number (`filters.local_area_codes`, Arizona by default) are listed first; other numbers are kept, just lower, with a "Local number" column. Within each group, each lead gets a 0-5 **lazy score** (not a filter, just the sort order): post text under 150 characters, mostly ALL CAPS, no offer (free/%/$/off/special...), phone number only in the image, no button. At the end of the run, leads are appended to your Google Sheet (with an ad thumbnail) and to `output/leads-YYYY-MM-DD.csv`, laziest first, with the reasons. AI columns stay blank when AI is off. There's no button requirement: everything in the Ad Library is already a paid ad. The run stops once it has `target_leads`.
+4. **Optional, not used in production: Claude judges** (`leadfinder/scorer.py`, off by default; its package is in `requirements-ai.txt`, which production never installs). With `ai.enabled: true` and Claude credentials, Claude also rates each surviving ad image and only `terrible` ones become leads (see the rubric below). With it off, no Anthropic key is needed and the phone number comes from the post text.
+5. **Rank and output** (`leadfinder/output.py`). Leads with a number in one of the area codes we call (`area-codes.json`, see "Area codes we call") are listed first; other numbers are kept, just lower, with a "Local number" column. Within each group, each lead gets a 0-5 **lazy score** (not a filter, just the sort order): post text under 150 characters, mostly ALL CAPS, no offer (free/%/$/off/special...), phone number only in the image, no button. At the end of the run, leads are appended to your Google Sheet (with an ad thumbnail) and to `output/leads-YYYY-MM-DD.csv`, laziest first, with the reasons. AI columns stay blank when AI is off. There's no button requirement: everything in the Ad Library is already a paid ad. The run stops once it has `target_leads`.
 
 **No account twice.** Every company whose ad list is checked, lead or not, is saved in `data/leads.db` and skipped forever after. Keep that file; deleting it resets the memory. (`--dry-run` runs the same checks but saves nothing.)
 
-### The rubric (only with `ai.enabled: true`, max 10)
+### The rubric (not used in production: only with `ai.enabled: true` and `pip install -r requirements-ai.txt`, max 10)
 
 | Points | Check | Scored by |
 |---|---|---|
@@ -90,6 +90,10 @@ The score ranks leads. The gate is Claude's quality rating: an ad must be rated 
 ## Calling app and database (Neon + Vercel)
 
 `web/` is a small calling app (Next.js) that reads the leads from a free Neon Postgres database: a call queue (follow-ups due first, then new leads, Arizona numbers and laziest ads first), tap-to-call, one-tap outcomes with notes and a follow-up date, a message queue for companies with no phone, an all-leads list and a report.
+
+**Area codes we call.** We only call and text numbers in the five Arizona area codes 480, 520, 602, 623 and 928. The list is in one place, `area-codes.json` at the top of the repository (copied into the calling app by `node scripts/sync-shared.mjs` and read by the lead finder). To add an area code without a code change, set `CALL_AREA_CODES` (for example `480,520,602,623,928,505`) in the calling app's Vercel project and as a GitHub Actions variable or secret. A lead with a number outside the list is still saved, marked "Outside our area codes — saved for later", and is never called or texted. The server refuses a call outcome or any text to it, and the bot's lists of who to text leave it out. It is not in Call today, Up next or any "to call" count, it doesn't count toward the daily target, and it gets no flyer. The Do Not Call page (`/dnc#outside`) shows how many are saved for each area code, and All leads has an "Outside our area codes" filter. Adding an area code to the list puts its open leads in the queue after their Do Not Call check.
+
+**Stopped after 5 tries.** After 5 tries with no answer or a voicemail, and no other contact, a lead leaves Call today with the status "Stopped after 5 tries" (`MAX_TRIES` in `web/lib/outcomes.js`). It stays in All leads, and logging any outcome on it brings it back.
 
 **Texting from the calling app (optional).** Each lead with a phone number gets a Texts box: pick one of the scripts in `web/lib/templates.js` or write your own, and send one text at a time through your own Twilio number. There is no way to text many leads at once. Replies show as a conversation and put the lead back in today's queue. They are not emailed: you get an email only when a lead agrees to buy by text, when they pay, or when a text reads like a crisis (see "Texting bot"). A reply of STOP marks the lead Do not contact and removes the box. Set `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN` and `TWILIO_FROM` (the number, or its Messaging Service id starting `MG`) in the app's Vercel project, then in Twilio set the incoming-message webhook to `https://<the app>/api/twilio/sms` (HTTP POST). Without those settings the box does not appear. Only text people who agreed to be texted: the number's carrier registration covers that and nothing else.
 
@@ -121,9 +125,11 @@ python -m leadfinder.remake --limit 5
 python -m leadfinder.remake --retry-failed
 ```
 
+In the calling app, a lead whose flyer failed has a **Make the flyer again** button. It clears the failure and starts the "Daily leads" workflow with `remake` set, which makes up to 3 missing flyers. It needs `GITHUB_REPO` and `GITHUB_DISPATCH_TOKEN` in the app's Vercel project, the same as "Run the bot now".
+
 **How a flyer is made.** Claude follows the flyer skill in `skills/flyer-remake/` (hooks by trade, a layout example, a checklist and the photo rules). Then the flyer is rendered to a picture, Claude looks at that picture and fixes what looks wrong (up to two passes).
 
-**The background photo.** A customer's own photo comes first: `remake(..., customer_photo=...)` uses it as the background and looks for nothing else. Without one, Claude proposes free-to-use photos (Pexels and Wikimedia Commons pages, plus search phrases run on Openverse; licences are checked, and share-alike or non-commercial ones are dropped). Each candidate is cropped to phone shape and graded on four tests in `skills/flyer-remake/photos.md`: a stranger can name the problem, the whole thing is in frame, the problem is big and obvious, and a normal homeowner could think "that looks like mine". The winner is baked into the flyer, and no photo is used for two businesses. In testing, free photos rarely pass all four, so expect most leads to be marked **needs photo** instead: the notes and problem tags are still saved, and the calling app shows that mark.
+**The background photo.** A customer's own photo comes first: `remake(..., customer_photo=...)` uses it as the background and looks for nothing else. Without one, Claude proposes free-to-use photos (Pexels and Wikimedia Commons pages, plus search phrases run on Openverse; licences are checked, and share-alike or non-commercial ones are dropped). Each candidate is cropped to phone shape and graded on four tests in `skills/flyer-remake/photos.md`: a stranger can name the problem, the whole thing is in frame, the problem is big and obvious, and a normal homeowner could think "that looks like mine". The winner is baked into the flyer, and no photo is used for two businesses. In testing, free photos rarely pass all four, so expect most leads to be marked **needs photo** instead: the notes and problem tags are still saved, and the calling app shows that mark. A paid website order that ends in needs photo emails the customer straight away with a link to `/photo/<order id>` on the order site, where they send a photo. That restarts the flyer. The thank-you and pay pages don't promise 2 to 15 minutes when a Quality or Animated order has no photo.
 
 **Orders from the website.** `python -m leadfinder.orders --dir site/data` makes the flyer for every paid order the website has saved and puts it in `site/data/flyers/<order id>/` (the flyer, a picture of it, the notes, and a small status file). The price and deal come from the order form and are used exactly as typed; anything the customer left blank is left off the flyer and listed in the notes under "ASK THE CUSTOMER". Their own photo is the background when they sent one. `--include-unpaid` also makes flyers for orders not marked paid, and `--id` remakes a single order.
 
@@ -192,6 +198,7 @@ Meta changes the Ad Library from time to time. Run `python -m leadfinder --dry-r
 ```bash
 pip install -r requirements.txt ruff
 ruff check .                           # Python lint (rules in ruff.toml)
+ruff format --check .                  # Python formatting (run `ruff format .` to fix)
 python -m pytest                       # the lead finder, text bot and flyer maker (offline)
 cd web && npm ci && npm run lint && npm run typecheck && npm test && npm run build    # the calling app
 cd site && npm ci && npm run lint && npm run typecheck && npm test && npm run build   # the order site
@@ -204,14 +211,16 @@ The database tests (the Postgres store, run records, and the call-outcome guard 
 production database). The browser tests (`e2e/`) start both built apps on a throwaway Postgres
 (`E2E_DATABASE_URL`) with every outside service unset, and check the home page's example flyers keep
 their 9:16 shape, the order form, the call queue, paging, and that `/admin` shows Down without a
-database. All of this runs on every pull request (`.github/workflows/ci.yml`, no secrets; CI starts
+database. `npm run typecheck` checks `lib/`, `app/` and `components/` in both apps with strict null
+checks (JSDoc types, `tsconfig.check.json`). All of this runs on every pull request (`.github/workflows/ci.yml`, no secrets; CI starts
 its own Postgres). Ask GitHub to require the "Python tests", "web (lint, test, build)", "site (lint,
 test, build)" and "Browser tests (both apps)" checks before merging (Settings > Branches), so a red
 build cannot ship.
 
 **Shared files.** A few files are written once and copied into both apps, because Vercel builds
 each app from its own folder: `prices.json` (the one price list), `db/schema.sql` (every table),
-`shared/statusCore.js` and `shared/StatusView.js` (the status page) and `shared/eslint.config.mjs`.
+`shared/statusCore.js` and `shared/StatusView.js` (the status page), `shared/eslint.config.mjs` and
+`area-codes.json` (the area codes we call, copied to `web/lib/areaCodes.js`).
 After changing one, run `node scripts/sync-shared.mjs`. Tests and CI fail when a copy is out of date.
 
 **The AI model and Claude Code version** are pinned in `claude.json` and used by every workflow.
@@ -409,8 +418,15 @@ There is no `.env` file to keep. "Required" means that part does nothing without
 | `ADMIN_USER`, `ADMIN_PASSWORD` | Sign-in for `/admin`. Without both it stays closed. |
 | `ADMIN_STATUS_TOKEN` | Lets a monitor, or the other app, read `/admin/status.json`. The same value in both apps, at least 16 characters (a shorter one is refused; Settings and `/admin` say so). |
 | `CRON_SECRET` | Optional. Vercel sends it with the daily watchdog cron; set it so nobody else can trigger it. |
+| `CALL_AREA_CODES` | Optional. The area codes we call and text, comma-separated (for example `480,520,602,623,928,801`). Overrides `area-codes.json`; set the same value as a GitHub Actions variable or secret for the lead finder and the bot. |
 
 **Order site (`site/`)**: see `site/README.md`, "Settings".
+
+**Trying the calling app on your own computer** (a throwaway test only; production never uses a
+file of settings): start a scratch Postgres, then set the variables in the same terminal and run it,
+for example `export DATABASE_URL=postgresql://localhost:5432/leads_test APP_PASSWORD=test` and
+`npm run dev` in `web/`. Leave Twilio, Resend and GitHub unset so nothing can be sent. Never point
+it at the real database.
 
 **GitHub Actions secrets**: `DATABASE_URL`, `CLAUDE_CODE_OAUTH_TOKEN` (from `claude setup-token`),
 and optionally `GOOGLE_PLACES_API_KEY`. The workflows also read `TEXT_HELP_EMAIL`,

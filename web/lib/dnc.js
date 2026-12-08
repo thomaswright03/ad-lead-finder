@@ -2,6 +2,8 @@ import { sql } from './db';
 import { ensureSchema } from './schema';
 import { MAX_AGE_DAYS, dncState } from './dncWords.js';
 import { isTestPhone } from './testNumbers';
+import { callAreaCodes, outsideArea } from './areas.js';
+import { OPEN } from './outcomes';
 
 // National Do Not Call Registry: what the last check said about each lead's number. Kept by phone
 // number, not by lead, so it survives a lead being deleted and imported again.
@@ -26,8 +28,19 @@ export const listedSql = () => sql`exists (
     and not exists (select 1 from texts t where t.phone = d.phone and t.direction = 'in')
     and not exists (select 1 from bot_settings s where s.key = 'test_phones' and d.phone = any(string_to_array(s.value, ','))))`;
 
-/** SQL: true when the lead `l` has a number that has not been checked in the last 31 days. */
-export const dncDueSql = () => sql`(length(${DIGITS}) = 10 and not exists (
+const TEST_PHONE = () => sql`exists (select 1 from bot_settings s where s.key = 'test_phones' and ${DIGITS} = any(string_to_array(s.value, ',')))`;
+
+/**
+ * SQL: true when the lead `l` has a full number in an area code we do not call (lib/areas.js).
+ * Such a lead is kept but never called or texted. The owner's own test phones never count as outside.
+ */
+export const outsideAreaSql = () => sql`(length(${DIGITS}) = 10 and not (left(${DIGITS}, 3) = any(${callAreaCodes()}::text[])) and not ${TEST_PHONE()})`;
+
+/**
+ * SQL: true when the lead `l` has a number that has not been checked in the last 31 days. A number
+ * outside our area codes is never "due": it is not called at all, so it needs no check.
+ */
+export const dncDueSql = () => sql`(length(${DIGITS}) = 10 and not ${outsideAreaSql()} and not exists (
   select 1 from dnc_checks d where d.phone = ${DIGITS} and d.checked_at >= now() - make_interval(days => ${MAX_AGE_DAYS}))
   and not exists (select 1 from bot_settings s where s.key = 'test_phones' and ${DIGITS} = any(string_to_array(s.value, ','))))`;
 
@@ -54,7 +67,7 @@ export async function leadPhones() {
  * numbers that were in it. Every lead number in those area codes gets today's result; numbers in
  * other area codes are left as they were.
  */
-export async function saveCheck({ areas, found }, by = null) {
+export async function saveCheck({ areas, found }, by = /** @type {string | null} */ (null)) {
   await dncTable();
   const codes = [...new Set(areas)].filter((a) => /^\d{3}$/.test(a));
   if (!codes.length) return { checked: 0, listed: 0, areas: [] };
@@ -78,12 +91,33 @@ export async function dncSummary(openStatuses) {
            count(*) filter (where not d.listed and d.checked_at >= now() - make_interval(days => ${MAX_AGE_DAYS}))::int as clear,
            max(d.checked_at) as last
     from leads l left join dnc_checks d on d.phone = ${DIGITS}
-    where l.kind = 'call' and l.status in ${sql(openStatuses)} and length(${DIGITS}) = 10`;
+    where l.kind = 'call' and l.status in ${sql(openStatuses)} and length(${DIGITS}) = 10 and not ${outsideAreaSql()}`;
   const byArea = await sql`
     select left(${DIGITS}, 3) as area, count(*)::int as n,
            count(*) filter (where d.phone is null or d.checked_at < now() - make_interval(days => ${MAX_AGE_DAYS}))::int as due
     from leads l left join dnc_checks d on d.phone = ${DIGITS}
-    where l.kind = 'call' and l.status in ${sql(openStatuses)} and length(${DIGITS}) = 10
+    where l.kind = 'call' and l.status in ${sql(openStatuses)} and length(${DIGITS}) = 10 and not ${outsideAreaSql()}
     group by 1 order by 3 desc, 2 desc`;
-  return { ...row, byArea };
+  return { ...row, byArea, outside: await outsideByArea() };
+}
+
+/**
+ * Leads kept because their number is outside our area codes, counted by area code, biggest first:
+ * what adding that area code (and buying its Do Not Call list) would add to the call queue.
+ * `open` is how many of them have not been closed (sold, not interested, wrong number, do not contact).
+ */
+export async function outsideByArea() {
+  await dncTable();
+  return sql`
+    select left(${DIGITS}, 3) as area, count(*)::int as n,
+           count(*) filter (where l.status in ${sql(OPEN)})::int as open,
+           max(l.found_at) as latest
+    from leads l where l.kind = 'call' and ${outsideAreaSql()}
+    group by 1 order by 2 desc, 1`;
+}
+
+/** True when this one number is outside our area codes (and is not one of the owner's test phones). */
+export async function isOutsideArea(phone) {
+  if (!outsideArea(phone)) return false;
+  return !(await isTestPhone(phone));
 }

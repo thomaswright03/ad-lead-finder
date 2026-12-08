@@ -5,6 +5,9 @@ import { fmtDate, fmtTime, safe, sql } from '@/lib/db';
 import { STATUSES } from '@/lib/outcomes';
 import { leadsAt } from '@/lib/pipeline';
 import { STEP_NAMES } from '@/lib/pipelineWords';
+import { OUTSIDE_LABEL } from '@/lib/areas';
+import { dncDueSql, dncTable, listedSql, outsideAreaSql } from '@/lib/dnc';
+import { logged } from '@/lib/log';
 
 export const dynamic = 'force-dynamic';
 export const metadata = { title: 'All leads' };
@@ -13,22 +16,27 @@ const PER_PAGE = 100;
 export default async function Leads({ searchParams }) {
   await requireAuth();
   const sp = await searchParams;
-  const status = STATUSES[sp.status] ? sp.status : '';
+  // "outside" is not a status: it is every lead whose number is outside the area codes we call.
+  const outsideOnly = sp.status === 'outside';
+  const status = STATUSES[sp.status] || outsideOnly ? sp.status : '';
+  await dncTable().catch(logged('leads: dncTable()', null));
   const q = String(sp.q || '').trim().slice(0, 100);
   // The Find leads stop on the pipeline strip opens this page showing only what was found today.
   const step = sp.step === 'new' ? 'new' : '';
   const atStep = step ? await leadsAt(step) : null;
   const like = `%${q.replace(/[%_\\]/g, '\\$&')}%`;
   const where = sql`
-    where ${status ? sql`status = ${status}` : sql`true`}
-      and ${atStep ? sql`id in ${sql(atStep.length ? atStep : [0])}` : sql`true`}
-      and ${q ? sql`(business ilike ${like} or phone ilike ${like} or city ilike ${like} or trade ilike ${like})` : sql`true`}`;
-  const [{ n: total } = { n: 0 }] = await safe(sql`select count(*)::int as n from leads ${where}`, []);
+    where ${outsideOnly ? outsideAreaSql() : status ? sql`l.status = ${status}` : sql`true`}
+      and ${atStep ? sql`l.id in ${sql(atStep.length ? atStep : [0])}` : sql`true`}
+      and ${q ? sql`(l.business ilike ${like} or l.phone ilike ${like} or l.city ilike ${like} or l.trade ilike ${like})` : sql`true`}`;
+  const [{ n: total } = { n: 0 }] = await safe(sql`select count(*)::int as n from leads l ${where}`, []);
   const pages = Math.max(1, Math.ceil(total / PER_PAGE));
   const page = Math.min(pages, Math.max(1, Number.parseInt(sp.page, 10) || 1));
   const leads = await safe(sql`
-    select * from leads ${where}
-    order by found_at desc, id desc limit ${PER_PAGE} offset ${(page - 1) * PER_PAGE}`, []);
+    select l.*, l.kind = 'call' and ${outsideAreaSql()} as outside,
+           (l.kind = 'call' and l.status <> 'do_not_call' and not ${outsideAreaSql()} and not ${dncDueSql()} and not ${listedSql()}) as callable
+    from leads l ${where}
+    order by l.found_at desc, l.id desc limit ${PER_PAGE} offset ${(page - 1) * PER_PAGE}`, []);
   const first = total ? (page - 1) * PER_PAGE + 1 : 0;
   const last = (page - 1) * PER_PAGE + leads.length;
   // Every link keeps the search, the status and the step, so paging never loses a filter.
@@ -52,13 +60,32 @@ export default async function Leads({ searchParams }) {
           <select name="status" defaultValue={status}>
             <option value="">Any status</option>
             {Object.entries(STATUSES).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+            <option value="outside">{OUTSIDE_LABEL}</option>
           </select>
           <button className="btn primary">Search</button>
         </form>
         <p className="muted" aria-live="polite">
           {total ? <>Showing {n(first)}–{n(last)} of {n(total)} lead{total === 1 ? '' : 's'}</> : 'No leads match.'}
         </p>
-        <div className="scroll">
+        {/* A phone gets a list of cards (one per lead); a wider screen gets the full table. */}
+        <ul className="list lead-cards">
+          {leads.map((l) => (
+            <li key={l.id}>
+              <div className="lead-card-row">
+                <Link href={`/leads/${l.id}`} className="list-main">
+                  <b>{l.business}</b>
+                  <small>{[l.trade, l.city].filter(Boolean).join(', ') || ' '}</small>
+                </Link>
+                <span className="list-side">
+                  {l.outside ? <span className="pill outside">Outside our area codes</span> : <span className={`pill s-${l.status}`}>{STATUSES[l.status] || l.status}</span>}
+                  {l.next_follow_up && <small>follow up {fmtDate(l.next_follow_up)}</small>}
+                </span>
+              </div>
+              <div className="lead-card-foot"><Phone lead={l} /></div>
+            </li>
+          ))}
+        </ul>
+        <div className="scroll lead-table">
           <table>
             <thead>
               <tr><th>Business</th><th>Phone</th><th>Trade, city</th><th>Status</th><th>Tries</th><th>Last contact</th><th>Follow up</th><th>Found</th></tr>
@@ -67,9 +94,9 @@ export default async function Leads({ searchParams }) {
               {leads.map((l) => (
                 <tr key={l.id}>
                   <td><Link href={`/leads/${l.id}`}>{l.business}</Link></td>
-                  <td>{l.phone || <span className="muted">no phone</span>}</td>
+                  <td className="nowrap">{l.phone || <span className="muted">no phone</span>}</td>
                   <td className="muted">{[l.trade, l.city].filter(Boolean).join(', ')}</td>
-                  <td><span className={`pill s-${l.status}`}>{STATUSES[l.status] || l.status}</span></td>
+                  <td>{l.outside ? <span className="pill outside" title={OUTSIDE_LABEL}>Outside our area codes</span> : <span className={`pill s-${l.status}`}>{STATUSES[l.status] || l.status}</span>}</td>
                   <td>{l.attempts}</td>
                   <td className="muted">{fmtTime(l.last_contacted_at)}</td>
                   <td className="muted">{fmtDate(l.next_follow_up)}</td>
@@ -91,4 +118,16 @@ export default async function Leads({ searchParams }) {
       </main>
     </>
   );
+}
+
+/**
+ * The phone number on one line: a tap to call when the lead may be called now (the same rules as
+ * the lead card: not outside our area codes, checked against the Do Not Call list in the last 31
+ * days and not on it, not marked Do not contact), plain text when it may not.
+ */
+function Phone({ lead }) {
+  if (!lead.phone) return <span className="lead-card-phone muted">No phone number</span>;
+  return lead.callable
+    ? <a className="lead-card-phone" href={`tel:+1${lead.phone.replace(/\D/g, '').slice(-10)}`}>{lead.phone}</a>
+    : <span className="lead-card-phone muted">{lead.phone}</span>;
 }

@@ -14,8 +14,8 @@ export default async function ResultList({ searchParams }) {
   const sp = await searchParams;
   const what = STEPS.some(([k]) => k === sp?.what) ? sp.what : 'found';
   const days = WINDOWS.some(([d]) => String(d) === sp?.days) ? Number(sp.days) : 7;
-  const label = STEPS.find(([k]) => k === what)[1];
-  const when = WINDOWS.find(([d]) => d === days)[1].toLowerCase();
+  const label = STEPS.find(([k]) => k === what)?.[1] || '';
+  const when = String(WINDOWS.find(([d]) => d === days)?.[1] || '').toLowerCase();
   const { kind, rows } = await listFor(what, days);
   return (
     <>

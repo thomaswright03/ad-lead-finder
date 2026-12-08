@@ -28,8 +28,16 @@ export const STATUSES = {
   sold: 'Sold',
   not_interested: 'Not interested',
   bad_number: 'Wrong number',
+  unreached: 'Stopped after 5 tries',
   do_not_call: 'Do not contact',
 };
+
+// A call lead that was tried this many times with no answer or only a voicemail, and never
+// reached, leaves the queue as "Stopped after 5 tries" (Thomas can change the number here). It can
+// still be opened, called by hand from its page and given any outcome, which puts it back.
+export const MAX_TRIES = 5;
+export const MISSES = ['no_answer', 'voicemail'];
+export const MAX_TRIES_WHY = `A lead that was tried ${MAX_TRIES} times with no answer or only a voicemail leaves the queue as "Stopped after 5 tries".`;
 
 // Statuses that still need work, so they show up in the queues.
 export const OPEN = ['new', 'attempted', 'messaged', 'callback', 'interested', 'mockup_sent'];

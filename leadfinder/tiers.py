@@ -6,6 +6,7 @@ the price stamps in, the rest slides up), saved as a short looping video.
 
 Both need the same browser the still flyers are rendered with; Animated also needs ffmpeg.
 """
+
 from __future__ import annotations
 
 import html as _html
@@ -115,8 +116,15 @@ def basic_html(order: dict, version: int = 1) -> str:
     offer, small = (deal, price) if deal else (price, "") if price else (service, "")
     line = f"{service} in {area}" if area and offer != service else (service if offer != service else area)
     return BASIC.format(
-        bg=BASIC_COLOURS.get(version, BASIC_COLOURS[1]), business=business, line=line, offer=offer, small=f"<small>{small}</small>" if small else "",
-        phone=e(order.get("phone")), name_px=_fit(business, 92, 56, 20), offer_px=_fit(offer, 108, 64, 12))
+        bg=BASIC_COLOURS.get(version, BASIC_COLOURS[1]),
+        business=business,
+        line=line,
+        offer=offer,
+        small=f"<small>{small}</small>" if small else "",
+        phone=e(order.get("phone")),
+        name_px=_fit(business, 92, 56, 20),
+        offer_px=_fit(offer, 108, 64, 12),
+    )
 
 
 def basic_caption(order: dict) -> str:
@@ -156,8 +164,7 @@ def basic(order: dict, version: int = 1) -> Flyer | None:
     except Exception as e:  # noqa: BLE001
         log.warning("  couldn't render the basic flyer: %s", str(e).splitlines()[0][:200])
         return None
-    return Flyer(page_html, "Basic template, filled in from the order form. Nothing was written or added by AI.",
-                 png=png, review="basic template", caption=basic_caption(order))
+    return Flyer(page_html, "Basic template, filled in from the order form. Nothing was written or added by AI.", png=png, review="basic template", caption=basic_caption(order))
 
 
 def add_motion(flyer_html: str) -> str:
@@ -183,19 +190,39 @@ def animate(flyer_html: str, *, seconds: int = SECONDS, fps: int = FPS) -> bytes
             browser = _launch(pw)
             page = browser.new_page(viewport={"width": 1080, "height": 1920})
             page.goto(src.as_uri(), wait_until="load", timeout=30000)
-            page.wait_for_timeout(1500)     # photo and font finish loading
+            page.wait_for_timeout(1500)  # photo and font finish loading
             for i in range(seconds * fps):
                 # Step every animation to this frame's exact time, so the video is smooth however
                 # slow the machine taking the pictures is.
-                page.evaluate("t => document.getAnimations().forEach(a => { a.pause(); a.currentTime = t })",
-                              i * 1000 / fps)
+                page.evaluate("t => document.getAnimations().forEach(a => { a.pause(); a.currentTime = t })", i * 1000 / fps)
                 _shot(page, str(Path(tmp) / f"f-{i:04d}.png"))
             browser.close()
             out = Path(tmp) / "flyer.mp4"
             r = subprocess.run(
-                [ffmpeg, "-y", "-loglevel", "error", "-framerate", str(fps), "-i", str(Path(tmp) / "f-%04d.png"),
-                 "-c:v", "libx264", "-pix_fmt", "yuv420p", "-crf", "20", "-movflags", "+faststart", str(out)],
-                capture_output=True, text=True, timeout=300, check=False)
+                [
+                    ffmpeg,
+                    "-y",
+                    "-loglevel",
+                    "error",
+                    "-framerate",
+                    str(fps),
+                    "-i",
+                    str(Path(tmp) / "f-%04d.png"),
+                    "-c:v",
+                    "libx264",
+                    "-pix_fmt",
+                    "yuv420p",
+                    "-crf",
+                    "20",
+                    "-movflags",
+                    "+faststart",
+                    str(out),
+                ],
+                capture_output=True,
+                text=True,
+                timeout=300,
+                check=False,
+            )
             if r.returncode != 0 or not out.is_file():
                 log.warning("  no animation: ffmpeg failed: %s", (r.stderr or "").strip()[-200:])
                 return None

@@ -106,3 +106,80 @@ test('with flyer emails on hold, the flyer waits for the owner', async () => {
   assert.equal(log.delivered, 0);
   assert.match(log.alerts[0], /waiting for you/);
 });
+
+test('no photo was good enough: the customer is emailed straight away with a link to send one', async () => {
+  const order = { id: '20261208-abc123', number: 1042, name: 'Pat Doe', business: 'Dunkwell Pools', email: 'pat@example.com', status: 'paid', package: 'quality', flyer: { status: 'needs_photo', madeAt: '2026-12-08T15:00:00Z' } };
+  const sent = [];
+  const alerts = [];
+  const deps = {
+    get: async () => order, claim: async () => true, held: async () => false, deliver: async () => { throw new Error('no flyer to send'); },
+    alert: async (subject, text) => { alerts.push([subject, text]); return true; }, mailOn: () => true,
+    send: async (mail) => { sent.push(mail); return { id: 'em_1' }; },
+  };
+  process.env.SITE_URL = 'https://shop.example';
+  await flyerDone(order.id, deps);
+  assert.equal(sent.length, 1);
+  assert.equal(sent[0].to, 'pat@example.com');
+  assert.match(sent[0].subject, /One photo needed for your flyer \(order WAS-1042\)/);
+  assert.match(sent[0].text, /https:\/\/shop\.example\/photo\/20261208-abc123/);
+  assert.match(sent[0].text, /order is safe/);
+  assert.match(sent[0].text, /real job/);
+  assert.match(alerts[0][0], /the customer was asked for a photo/);
+  // Without email set up the owner is told plainly that the customer could not be asked.
+  sent.length = 0; alerts.length = 0;
+  await flyerDone(order.id, { ...deps, mailOn: () => false });
+  assert.equal(sent.length, 0);
+  assert.match(alerts[0][1], /could not be emailed/);
+});
+
+test('the thank-you text does not promise 2 to 15 minutes when a Quality or Animated order has no photo', async () => {
+  const { NO_PHOTO_WAIT, USUAL_WAIT, photoMissing, waitFor } = await import('../lib/site.js');
+  assert.equal(photoMissing({ package: 'quality' }), true);
+  assert.equal(photoMissing({ package: 'animated-3', photoFiles: [] }), true);
+  assert.equal(photoMissing({ package: 'quality', photoFiles: ['1.jpg'] }), false);
+  assert.equal(photoMissing({ package: 'basic' }), false);
+  assert.equal(waitFor({ package: 'quality' }), NO_PHOTO_WAIT);
+  assert.ok(!NO_PHOTO_WAIT.includes('2 to 15'));
+  assert.equal(waitFor({ package: 'basic' }), USUAL_WAIT);
+});
+
+test('a photo from the customer replaces the old ones and starts the flyer again', async () => {
+  const { photoProblem, remakeRefused, remakeWith } = await import('../lib/remake.js');
+  const order = { id: 'o-1', status: 'paid', business: 'Dunkwell', flyer: { status: 'needs_photo' }, sentAt: null, photoFiles: [] };
+  assert.equal(remakeRefused(order), '');
+  assert.match(remakeRefused({ ...order, flyer: { status: 'done' } }), /already has a finished flyer/);
+  assert.match(remakeRefused({ ...order, status: 'unpaid' }), /not paid/);
+  assert.match(photoProblem([{ name: 'a.pdf', type: 'application/pdf', size: 10 }]), /isn't a picture/);
+  const calls = [];
+  const started = await remakeWith(order, [{ name: 'job.jpg', type: 'image/jpeg', size: 1000 }], {}, {
+    clear: async (id, kind) => calls.push(['clear', id, kind]),
+    save: async () => { calls.push(['save']); return ['1.jpg']; },
+    store: async (o) => calls.push(['store', o.photoFiles, 'flyer' in o]),
+    reset: async (id) => calls.push(['reset', id]),
+    start: async () => { calls.push(['start']); return true; },
+  });
+  assert.equal(started, true);
+  assert.deepEqual(calls, [['clear', 'o-1', 'photo'], ['save'], ['store', ['1.jpg'], false], ['reset', 'o-1'], ['start']]);
+});
+
+test('Stripe that never answers gives up within the timeout with a plain error, and nothing hangs', async () => {
+  const http = await import('node:http');
+  const server = http.createServer(() => {});   // takes the request and never answers
+  await new Promise((r) => server.listen(0, '127.0.0.1', r));
+  process.env.STRIPE_API_URL = `http://127.0.0.1:${server.address().port}/v1`;
+  process.env.STRIPE_SECRET_KEY = 'sk_test_not_real';
+  const { createCheckout } = await import('../lib/stripe.js');
+  const t = Date.now();
+  try {
+    await assert.rejects(
+      createCheckout({ order: { id: 'o1', price: 14.99, email: 'p@example.com' }, pkg: { id: 'basic', name: 'Basic flyer', price: 24.99 }, origin: 'https://x', timeoutMs: 300 }),
+      /Stripe did not answer \(no answer in 0\.3 seconds\)/,
+    );
+    assert.ok(Date.now() - t < 3000);
+  } finally {
+    delete process.env.STRIPE_API_URL;
+    delete process.env.STRIPE_SECRET_KEY;
+    server.closeAllConnections();
+    server.close();
+  }
+});

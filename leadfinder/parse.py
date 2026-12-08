@@ -75,7 +75,7 @@ def loads_fb(text: str) -> list[Any]:
     newline-delimited multi-object bodies. Returns every JSON object found."""
     text = text.strip()
     if text.startswith("for (;;);"):
-        text = text[len("for (;;);"):]
+        text = text[len("for (;;);") :]
     out: list[Any] = []
     try:
         out.append(json.loads(text))
@@ -159,8 +159,7 @@ def _images(snap: dict) -> list[str]:
 def _has_video(snap: dict) -> bool:
     if (snap.get("display_format") or "").upper() == "VIDEO" or snap.get("videos"):
         return True
-    return any(c.get("video_hd_url") or c.get("video_sd_url") or c.get("video_preview_image_url")
-               for c in snap.get("cards") or [])
+    return any(c.get("video_hd_url") or c.get("video_sd_url") or c.get("video_preview_image_url") for c in snap.get("cards") or [])
 
 
 def node_to_ad(node: dict, search_query: str = "") -> Ad | None:

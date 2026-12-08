@@ -15,10 +15,12 @@ export default function RootLayout({ children }) {
       <body>
         <header className="top">
           <div className="wrap row">
-            <Link href="/" className="logo">Wright <span>AI</span> Solutions</Link>
+            {/* Links to the home page are not prefetched: a prefetch brings the home page's hero flyer
+                preload with it, and the browser warns on every other page that it went unused. */}
+            <Link href="/" className="logo" prefetch={false}>Wright <span>AI</span> Solutions</Link>
             <nav>
-              <Link href="/#how">How it works</Link>
-              <Link href="/#pricing">Pricing</Link>
+              <Link href="/#how" prefetch={false}>How it works</Link>
+              <Link href="/#pricing" prefetch={false}>Pricing</Link>
               <Link href="/order" className="btn small">Order</Link>
             </nav>
           </div>

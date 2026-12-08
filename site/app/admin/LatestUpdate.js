@@ -2,24 +2,18 @@
 // reading code. Each round REPLACES this content: the date, the frontend changes first (what you
 // will see and where), then everything that changed.
 export const LATEST = {
-  date: 'December 8, 2026 (second round)',
+  date: "December 8, 2026 (third round)",
   frontend: [
-    "Home page: the example flyers (the hero, \"Our remake\", and the Basic, Quality and Animated examples) now show whole, in their 9:16 shape, at every screen size. Before, they were drawn 1,280 pixels tall and cut off at the sides. The page is much shorter on a phone, with no blank stretches.",
-    "Order form: the two picture boxes are now tap-or-drop areas that show a thumbnail of each chosen picture with a × to remove it. Chosen pictures stay chosen if the order comes back with a problem.",
-    "Customers now see a short order number like WAS-1001 on the thank-you page, the pay page and in emails, instead of the long internal id.",
-    "Orders inbox: \"Mark paid\" opens a confirmation naming the business, the flyer and the amount, says a flyer will be made and emailed, asks your name, and the button reads \"Mark paid and make the flyer\". Who marked it and when is shown on the order.",
-    "Orders inbox: a search box (order number, business, email or phone), dates like \"Tue, Dec 8, 10:22 AM\" in Arizona time, empty fields left out, and the payment state as a badge in plain words (\"Waiting for payment\" / \"Paid\"). The admin page's orders table uses the same words.",
-    "Pay links and thank-you pages for an order that does not exist still show the friendly \"We couldn't find that order\" page, now with a proper \"not found\" status.",
-    "Admin page settings: ADMIN_STATUS_TOKEN shows \"Too short\" with the reason when it is under 16 characters.",
-    "Motion: pages fade in, the Mark paid box rises in, and chosen pictures grow in. Off for anyone who asks their device for less motion.",
+    "New page for sending a photo (/photo/<order id>): when a paid Quality or Animated flyer needs a real photo, the customer gets an email linking here. They choose a photo with the same picture box as the order form, and the flyer is made again with it. The page says plainly when the photo is no longer needed (already delivered, not paid yet).",
+    "Thank-you and pay pages: when a Quality or Animated order has no photo yet, they no longer say \"usually 2 to 15 minutes\". They explain that the flyer may need a photo and that an email will say how to send one.",
+    "Home page: the hero flyer no longer asks the browser to preload it on every page, so /order has no preload warning.",
+    "Spacing: every padding, margin and gap now comes from one spacing scale (4, 8, 12, 16, 20, 24, 32, 40, 48, 64, 80px), so a few gaps moved by a pixel or two.",
   ],
   all: [
-    "Order numbers come from a new column added to the orders table (existing orders are numbered too); the long id stays the private key in links.",
-    "The calling app: double-tapped call outcomes are recorded once, Do Not Call numbers left the call queue, All leads pages through every lead, /admins works there too, and the status page links back to the app.",
-    "Nightly database copy kept on GitHub for at least 30 days, shown on both status pages.",
-    "AI quality check (golden set) grown to 11 conversations and run by itself on pull requests that change the bot, the flyer prompt or the pinned model.",
-    "Automatic checks now include Python lint with a full rule set, type checks, database tests on a throwaway database, and browser tests of both apps (including the home page's example shapes).",
-    "README rewritten to open with how the system runs in production. Unused code removed. Colours and font sizes come from named values.",
+    "Paid orders that need a photo: the customer is emailed straight away with a link to send one (the owner alert says the customer was asked). Sending a photo saves it on the order and starts the flyer again, with the same size and count limits as the order form.",
+    "Payments: if Stripe doesn't answer within 10 seconds, the customer sees \"We saved your order but couldn't open the payment page, and nothing was charged\", and the order stays saved and unpaid. Resend emails give up after 20 seconds and GitHub starts after 10.",
+    "Type checking now covers app/ as well as lib/, with strict null checks, and CI runs it.",
+    "The calling app: numbers outside our five area codes are saved but never called or texted, and are counted by area code on /dnc. All leads is a list of cards on a phone. Failed flyers have a \"Make the flyer again\" button. Leads tried 5 times with no answer leave the queue. Its status page has a new Important \"Texts to leads go out\" row.",
     "Prices and the promo code are unchanged.",
   ],
 };

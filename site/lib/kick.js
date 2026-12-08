@@ -18,12 +18,13 @@ async function startRun(workflow, inputs, what) {
           'User-Agent': 'flyer-site',
         },
         body: JSON.stringify({ ref: process.env.GITHUB_REF_NAME || 'main', inputs }),
+        signal: AbortSignal.timeout(10_000),
       },
     );
     if (!res.ok) console.error(`Could not start the ${what}:`, res.status, (await res.text()).slice(0, 200));
     return res.ok;
   } catch (e) {
-    console.error(`Could not start the ${what}:`, e.message);
+    console.error(`GitHub: could not start the ${what}:`, e.name === 'TimeoutError' ? 'no answer in 10 seconds' : e.message);
     return false;
   }
 }

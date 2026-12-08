@@ -12,10 +12,14 @@ def lab(reply="<text>The animated flyer is $28.79.</text>", check=None, nudge=No
         r = tb.read_reply(reply)
         r.raw = reply
         return r
-    l = bl.Lab(ask=ask, check=lambda d: check or {"handoff": False, "ends_only": False, "promised": False},
-               nudge=nudge or (lambda b, t, s: tb.Nudge(text=f"nudge {s}")),
-               rules=rules or (lambda **kw: bl.app_rules(**kw)))
-    l.say("Yes")   # every test below starts after the lead answered text 1
+
+    l = bl.Lab(
+        ask=ask,
+        check=lambda d: check or {"handoff": False, "ends_only": False, "promised": False},
+        nudge=nudge or (lambda b, t, s: tb.Nudge(text=f"nudge {s}")),
+        rules=rules or (lambda **kw: bl.app_rules(**kw)),
+    )
+    l.say("Yes")  # every test below starts after the lead answered text 1
     return l
 
 
@@ -72,7 +76,7 @@ def test_a_call_request_goes_to_a_person_and_can_be_given_back():
     l.say("can you call me")
     assert l.status() == "waiting" and len(outs(l)) == 2
     l.say("hello, anyone")
-    assert len(outs(l)) == 2                      # a person has it: the bot stays quiet
+    assert len(outs(l)) == 2  # a person has it: the bot stays quiet
     l.give_back()
     assert l.status() == "answering" and len(outs(l)) == 3
 
@@ -95,6 +99,7 @@ def test_other_instructions_are_used_only_when_set():
     def ask(business, texts, system):
         seen.append(system)
         return tb.Reply(text="ok")
+
     l = bl.Lab(ask=ask, check=lambda d: {"handoff": False, "ends_only": False, "promised": False})
     l.say("Yes")
     l.say("price?")
@@ -120,10 +125,10 @@ def test_an_order_gets_the_fixed_pay_link_text_and_then_a_paid_confirmation():
     assert l.state()["order"]["paid"] is False
     l.pay()
     assert outs(l)[-1] == tb.paid_text("amy@falconpools.com") and "ai-order-placed" in l.tags
-    l.pay()                                       # pressing it twice texts nothing more
+    l.pay()  # pressing it twice texts nothing more
     assert outs(l).count(tb.paid_text("amy@falconpools.com")) == 1
     l.quiet()
-    assert len(outs(l)) == 4                      # a paid order ends the nudges
+    assert len(outs(l)) == 4  # a paid order ends the nudges
 
 
 def test_a_picture_reads_as_a_picture_to_the_bot():
@@ -132,6 +137,7 @@ def test_a_picture_reads_as_a_picture_to_the_bot():
     def ask(business, texts, system):
         seen.append(texts[-1])
         return tb.Reply(text="Thanks, got the photo.")
+
     l = bl.Lab(ask=ask, check=lambda d: {"handoff": False, "ends_only": False, "promised": False})
     l.say("Yes")
     l.say("", picture=True)

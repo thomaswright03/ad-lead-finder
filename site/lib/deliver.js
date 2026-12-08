@@ -10,6 +10,7 @@ const flyersOf = (order) => [{ n: 1, caption: order.flyer?.caption || '', hasVid
 export async function emailFlyer(order, message) {
   const all = flyersOf(order);
   const base = `${order.business.replace(/[^a-z0-9]+/gi, '-').toLowerCase()}-flyer`;
+  /** @type {{ filename: string, content: any }[]} */
   const attachments = [];
   for (const f of all) {
     const file = all.length > 1 ? `${base}-${f.n}` : base;

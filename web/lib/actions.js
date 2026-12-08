@@ -2,13 +2,14 @@
 
 import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
-import { botMode, botTables, deliver, sendDraft, setMode, startBotRun } from './bot';
+import { botMode, botTables, deliver, kickOn, sendDraft, setMode, startBotRun, startFlyerRemake } from './bot';
 import { hello } from './consent';
 import { checkPassword, cleanName, requireAuth, requireOwner, signIn, signOut, who } from './auth';
 import { runDaily } from './daily';
 import { sql, today } from './db';
 import { parseList } from './importLeads';
 import { OUTCOMES } from './outcomes';
+import { isOutsideArea } from './dnc';
 import { saveOutcome } from './outcomeSave.js';
 import { lockedFor, lockedWords, wrongTry } from './loginLimit';
 import { addPerson, giveOrder, newSetupToken, passwordMatches, peopleTables, personByName, reassign, setPasswordWithToken, worked } from './people';
@@ -62,6 +63,12 @@ export async function logOutcome(form) {
     : /^\d{4}-\d{2}-\d{2}$/.test(picked) ? picked : today(o.follow);
   await botTables();
   const by = await who();
+  // A number outside the area codes we call cannot be called (lib/areas.js), so only a note or a
+  // dead end (not interested, wrong number, do not contact) can be recorded on it.
+  if (['miss', 'talk'].includes(o.group) && o.kind !== 'message') {
+    const [lead] = await sql`select phone, kind from leads where id = ${id}`;
+    if (lead?.kind === 'call' && await isOutsideArea(lead.phone)) return;
+  }
 
   // A double tap, a second tab or a network retry records the outcome once (lib/outcomeSave.js).
   const saved = await saveOutcome(sql, { id, key, notes, by, status: o.status, follow });
@@ -132,26 +139,31 @@ export async function importLeads(_prev, form) {
   const by = await who();
   let added = 0;
   let already = 0;
+  let outside = 0;
   for (const r of rows) {
+    // Kept, but never offered to the bot: a number outside the area codes we call is not texted.
+    const far = await isOutsideArea(r.digits);
+    if (far) outside += 1;
+    const eligible = ok && !far;
     const [old] = await sql`select id from leads
       where regexp_replace(coalesce(phone, ''), '\\D', '', 'g') = ${r.digits} limit 1`;
     if (old) {
       already += 1;
       // "Said yes" can be added to a lead that is already here; it is never taken away by an import.
-      if (ok && await addTag(old.id, 'ai-outreach-eligible', { by })) await addNote(old.id, SAID_YES_ON_IMPORT, { by });
+      if (eligible && await addTag(old.id, 'ai-outreach-eligible', { by })) await addNote(old.id, SAID_YES_ON_IMPORT, { by });
       continue;
     }
     const [made] = await sql`insert into leads (page_id, business, kind, phone, phone_source, city, trade, source)
               values (${`import:${r.digits}`}, ${r.business}, 'call', ${r.phone}, 'imported', ${r.city}, ${r.trade}, 'import')
               on conflict (page_id) do nothing returning id`;
-    if (made && ok && await addTag(made.id, 'ai-outreach-eligible', { by })) await addNote(made.id, SAID_YES_ON_IMPORT, { by });
+    if (made && eligible && await addTag(made.id, 'ai-outreach-eligible', { by })) await addNote(made.id, SAID_YES_ON_IMPORT, { by });
     // Whoever imports a lead has their name on it from this moment, whatever happens next.
     if (made) await worked(made.id, by, 'import');
     added += 1;
   }
   if (ok && await botMode() !== 'off') await startBotRun();
   revalidatePath('/', 'layout');
-  return { added, already, ok, skipped };
+  return { added, already, ok, skipped, outside };
 }
 
 // ---- the texting bot ----
@@ -198,6 +210,8 @@ export async function setTextOk(form) {
   if (!id) return;
   await botTables();
   const ok = form.get('ok') === 'yes';
+  const [where] = await sql`select phone from leads where id = ${id}`;
+  if (ok && await isOutsideArea(where?.phone)) return;   // never texted: outside our area codes
   if (ok) {
     // They said yes to texts on the call. Who marked it and when is kept with the tag and in a
     // note. Then text 1 goes out ("Hey is this ...?"); the examples follow when they answer.
@@ -289,6 +303,11 @@ export async function addLeadTag(form) {
   const tag = cleanTag(tagFromLabel(form.get('tag')));
   if (!id || !tag) return;
   const by = await who();
+  if (tag === 'ai-outreach-eligible') {
+    // The bot never texts a number outside the area codes we call (lib/areas.js), so it is not offered to it.
+    const [lead] = await sql`select phone from leads where id = ${id}`;
+    if (await isOutsideArea(lead?.phone)) return;
+  }
   if (await addTag(id, tag, { by, why: 'you added the tag' }) && tag === 'ai-opted-out') {
     await addNote(id, `${by} blocked texts to this number (added the ai-opted-out tag).`, { by });
   }
@@ -391,6 +410,29 @@ export async function deleteLead(_prev, form) {
   console.log(`Lead deleted by ${await who()}: ${lead.business}`);
   revalidatePath('/', 'layout');
   redirect('/leads');
+}
+
+/**
+ * "Make the flyer again" on a lead whose flyer could not be made. Forgets the failed try, so the
+ * flyer maker takes the lead again, and starts that run now when the GitHub link is set up;
+ * otherwise the next morning's run makes it.
+ */
+export async function remakeFlyer(_prev, form) {
+  await requireAuth();
+  const id = Number(form.get('lead_id'));
+  if (!id) return { error: 'No lead picked.' };
+  const [lead] = await sql`update leads set flyer_status = null, updated_at = now()
+                           where id = ${id} and flyer_status = 'failed' returning id`;
+  if (!lead) return { ok: 'The flyer is already being made again.' };
+  const by = await who();
+  await addNote(id, `${by} asked for the flyer to be made again.`, { by });
+  const started = kickOn() && await startFlyerRemake();
+  revalidatePath(`/leads/${id}`);
+  return {
+    ok: started
+      ? 'Started. The new flyer usually shows on this lead within 15 minutes.'
+      : "Done. The flyer will be made again on tomorrow morning's run.",
+  };
 }
 
 /** Builds yesterday's report now, without waiting for the morning run (and without emailing it). */

@@ -31,7 +31,7 @@ import yaml
 
 from . import remake as remaker
 from .enrich import DEFAULT_TEMPLATES, city_of, fill_message, find_phone, is_local, lazy_score, messenger_link, places_phone, trade_of
-from .filters import FilterConfig, check_page, prefilter
+from .filters import FilterConfig, check_page, prefilter, shortfall
 from .output import write_csv, write_hand_csv, write_sheet
 from .parse import Ad
 from .pgstore import PgStore, database_url, load_dotenv
@@ -52,32 +52,24 @@ def build_queries(cfg: dict) -> list[str]:
 
 def qualifies(lead, accept_quality: list[str], min_score: int) -> bool:
     """With AI on, a lead must be a local business whose ad Claude rated as bad enough."""
-    return (
-        not lead.error
-        and lead.is_local_service_business
-        and lead.quality in accept_quality
-        and lead.score >= min_score
-    )
+    return not lead.error and lead.is_local_service_business and lead.quality in accept_quality and lead.score >= min_score
 
 
 def plain_lead(ad: Ad, page_active_ads: int, phone: str = "", phone_source: str = "") -> ScoredLead:
     """A lead with no AI fields, ranked by its lazy score."""
     lazy = lazy_score(ad, phone_source)
-    return ScoredLead(ad, page_active_ads, 0, {}, phone, "", "", "", "", True,
-                      phone_source=phone_source, lazy_score=lazy.score, lazy_reasons=lazy.reasons)
+    return ScoredLead(ad, page_active_ads, 0, {}, phone, "", "", "", "", True, phone_source=phone_source, lazy_score=lazy.score, lazy_reasons=lazy.reasons)
 
 
 def ranked(leads: list[ScoredLead]) -> list[ScoredLead]:
     """Local (Arizona) numbers first; then laziest ads, AI score (if any), longest running."""
-    return sorted(leads, key=lambda l: (l.local_number, l.lazy_score, l.score, l.ad.days_running or 0),
-                  reverse=True)
+    return sorted(leads, key=lambda l: (l.local_number, l.lazy_score, l.score, l.ad.days_running or 0), reverse=True)
 
 
 class Run:
     """Holds one run's state; ``handle`` is called with the new ads from each search."""
 
-    def __init__(self, cfg: dict, args, store: Store, scorer=None, fetch_page_ads=fetch_page_ads,
-                 fetch_page_contact=fetch_page_contact):
+    def __init__(self, cfg: dict, args, store: Store, scorer=None, fetch_page_ads=fetch_page_ads, fetch_page_contact=fetch_page_contact):
         self.cfg, self.args, self.store, self.scorer = cfg, args, store, scorer
         self.fetch_page_ads = fetch_page_ads
         self.fetch_page_contact = fetch_page_contact
@@ -110,6 +102,11 @@ class Run:
         self.failed: Counter[str] = Counter()
         self.by_query: dict[str, Counter] = defaultdict(Counter)  # per search: ads, looked up, leads, hand
 
+    def callable_leads(self) -> list:
+        """This run's leads in the area codes we call (area-codes.json). Only these count towards
+        the daily target; the others are saved for later but never called or texted."""
+        return [lead for lead in self.leads if lead.local_number]
+
     def write_leads(self) -> None:
         """Write this run's leads to the CSV (and Sheet), laziest ads first."""
         new_leads = ranked(self.leads)
@@ -121,26 +118,30 @@ class Run:
                 self.store.save_lead(lead, "call")
             for lead in hand:
                 self.store.save_lead(lead, "message")
-            log.info("Saved %d leads to call and %d to message to the database", len(new_leads), len(hand))
+            outside = len(new_leads) - len(self.callable_leads())
+            log.info(
+                "Saved %d leads to call%s and %d to message to the database",
+                len(new_leads) - outside,
+                f" (plus {outside} outside our area codes, saved for later)" if outside else "",
+                len(hand),
+            )
         if hand:
             log.info("Message by hand: %s", write_hand_csv(hand))
         sheet = self.cfg.get("google_sheet", {})
         if hand and not self.args.no_sheet and sheet.get("sheet_id"):
-            write_sheet(hand, sheet["sheet_id"], sheet.get("credentials_file", "google-service-account.json"),
-                        "Message by hand", hand_list=True)
+            write_sheet(hand, sheet["sheet_id"], sheet.get("credentials_file", "google-service-account.json"), "Message by hand", hand_list=True)
         if not new_leads:
             return
         write_csv(new_leads)
         sheet = self.cfg.get("google_sheet", {})
         if not self.args.no_sheet and sheet.get("sheet_id"):
-            write_sheet(new_leads, sheet["sheet_id"],
-                        sheet.get("credentials_file", "google-service-account.json"),
-                        sheet.get("tab", "Leads"))
+            write_sheet(new_leads, sheet["sheet_id"], sheet.get("credentials_file", "google-service-account.json"), sheet.get("tab", "Leads"))
 
     def remake_ads(self) -> None:
         """Step 2: remake each new lead's ad into a flyer with Claude Code (see remake.py)."""
         rc = self.cfg.get("remake", {})
-        leads = (ranked(self.leads) + ranked(self.to_message))[: rc.get("max_per_run", 10)]
+        # Leads outside our area codes are saved for later but not called, so they get no flyer now.
+        leads = (ranked(self.callable_leads()) + ranked(self.to_message))[: rc.get("max_per_run", 10)]
         if self.args.dry_run or self.args.no_remake or not rc.get("enabled", True) or not leads:
             return
         command = rc.get("command", "claude")
@@ -154,8 +155,7 @@ class Run:
         used = self.store.used_photos() if hasattr(self.store, "used_photos") else set()
         for lead in leads:
             log.info("  remaking %s", lead.ad.page_name)
-            flyer = remaker.remake(remaker.lead_details(lead), command=command, model=rc.get("model"),
-                                   timeout=rc.get("timeout_seconds", 600), used_photos=used)
+            flyer = remaker.remake(remaker.lead_details(lead), command=command, model=rc.get("model"), timeout=rc.get("timeout_seconds", 600), used_photos=used)
             if hasattr(self.store, "save_flyer"):
                 self.store.save_flyer(lead.ad.page_id, flyer)
             if flyer and flyer.needs_photo:
@@ -163,16 +163,24 @@ class Run:
             elif flyer:
                 used.add(flyer.photo_page)
                 made += 1
-                log.info("    flyer: %s (problems: %s)",
-                         remaker.save_files(lead.ad.page_id, lead.ad.page_name, flyer), flyer.tags or "n/a")
+                log.info("    flyer: %s (problems: %s)", remaker.save_files(lead.ad.page_id, lead.ad.page_name, flyer), flyer.tags or "n/a")
         log.info("Flyers made: %d of %d", made, len(leads))
 
     def summary(self, ads_seen: int) -> dict:
         """What this run did, for leadfinder/runs.py (the status page and the below-target email)."""
-        return {"leads": len(self.leads), "to_message": len(self.to_message), "target": self.daily_target,
-                "ads_seen": ads_seen, "searches": self.searches, "checked": self.checked,
-                "funnel": dict(self.funnel), "failed": dict(self.failed), "dry_run": bool(self.args.dry_run),
-                "limit": self.args.limit}
+        return {
+            "leads": len(self.callable_leads()),
+            "outside_area": len(self.leads) - len(self.callable_leads()),
+            "to_message": len(self.to_message),
+            "target": self.daily_target,
+            "ads_seen": ads_seen,
+            "searches": self.searches,
+            "checked": self.checked,
+            "funnel": dict(self.funnel),
+            "failed": dict(self.failed),
+            "dry_run": bool(self.args.dry_run),
+            "limit": self.args.limit,
+        }
 
     def _remember(self, ad: Ad, listed: bool, score: int = 0) -> None:
         if not self.args.dry_run:
@@ -189,11 +197,10 @@ class Run:
         self.to_message.append(row)
         self.by_query[ad.search_query]["message by hand"] += 1
         self._remember(ad, listed=True)
-        log.info("    HAND  %s: no phone found; message on %s", ad.page_name,
-                 messenger_link(ad.page_profile_uri, ad.page_id))
+        log.info("    HAND  %s: no phone found; message on %s", ad.page_name, messenger_link(ad.page_profile_uri, ad.page_id))
 
     def _stop(self) -> bool:
-        if len(self.leads) >= self.target_leads:
+        if len(self.callable_leads()) >= self.target_leads:
             log.info("Reached %d leads; stopping.", self.target_leads)
             return True
         if self.search_seconds and time.monotonic() - self.started > self.search_seconds:
@@ -228,8 +235,7 @@ class Run:
             self.seen_pages.add(ad.page_id)  # never look at this account again
             self.checked += 1
             self.by_query[ad.search_query]["looked up"] += 1
-            page_ads = await self.fetch_page_ads(page, ad.page_id, country=self.country,
-                                                 pause=self.lookup_pause)
+            page_ads = await self.fetch_page_ads(page, ad.page_id, country=self.country, pause=self.lookup_pause)
             fail = check_page(page_ads, self.filter_cfg)
             if fail and fail[0] == "couldn't load its ads":
                 self.seen_pages.discard(ad.page_id)  # try again on a later run
@@ -247,8 +253,7 @@ class Run:
                 phone, email, status = await self.fetch_page_contact(page, ad.page_url, pause=self.lookup_pause)
                 self.lookups["found" if phone else status] += 1
                 source = "facebook page" if phone else ""
-                if not phone and (phone := await asyncio.to_thread(
-                        places_phone, ad.page_name, city_of(ad.search_query, self.cities))):
+                if not phone and (phone := await asyncio.to_thread(places_phone, ad.page_name, city_of(ad.search_query, self.cities))):
                     source = "google"
             if self.filter_cfg.require_phone and not phone:
                 if self.filter_cfg.message_by_hand:
@@ -263,9 +268,17 @@ class Run:
             lead.email = email
             lead.trade = trade_of(ad.page_categories)
             lead.city = city_of(ad.search_query, self.cities)
-            log.info("    PASS  %s: %d ad(s), longest up %d days, phone %s (%s%s), lazy %d | %s",
-                     ad.page_name, n_ads, longest, phone or "none", source or "-",
-                     ", local" if lead.local_number else ", not local", lead.lazy_score, ad.ad_library_url)
+            log.info(
+                "    PASS  %s: %d ad(s), longest up %d days, phone %s (%s%s), lazy %d | %s",
+                ad.page_name,
+                n_ads,
+                longest,
+                phone or "none",
+                source or "-",
+                ", local" if lead.local_number else ", not local",
+                lead.lazy_score,
+                ad.ad_library_url,
+            )
             if self.scorer is None:
                 self._remember(ad, listed=True)
                 self.leads.append(lead)
@@ -344,9 +357,14 @@ def main() -> None:
     run = Run(cfg, args, store, scorer)
     if hasattr(store, "order_queries"):  # the searches run longest ago go first
         queries = store.order_queries(queries)
-    log.info("Up to %d searches (%s minutes of search time); %d accounts not to check again; target %d leads; AI judging %s",
-             len(queries), cfg.get("scrape", {}).get("search_minutes") or "no limit on", len(run.seen_pages),
-             run.daily_target, "on" if scorer else "off")
+    log.info(
+        "Up to %d searches (%s minutes of search time); %d accounts not to check again; target %d leads; AI judging %s",
+        len(queries),
+        cfg.get("scrape", {}).get("search_minutes") or "no limit on",
+        len(run.seen_pages),
+        run.daily_target,
+        "on" if scorer else "off",
+    )
 
     sc = cfg.get("scrape", {})
     started = time.monotonic()
@@ -372,35 +390,54 @@ def main() -> None:
     summary = run.summary(len(ads))
     Path("output/run-summary.json").write_text(json.dumps(summary, indent=1))
 
-    log.info("%s: %d ads seen, %d companies checked, %d leads, %d to message by hand. Failed: %s. "
-             "Facebook-page phone lookups: %s",
-             "Dry run (nothing saved)" if args.dry_run else "Done", len(ads), run.checked, len(run.leads),
-             len(run.to_message), dict(run.failed) or "none", dict(run.lookups) or "none")
+    log.info(
+        "%s: %d ads seen, %d companies checked, %d leads, %d to message by hand. Failed: %s. Facebook-page phone lookups: %s",
+        "Dry run (nothing saved)" if args.dry_run else "Done",
+        len(ads),
+        run.checked,
+        len(run.leads),
+        len(run.to_message),
+        dict(run.failed) or "none",
+        dict(run.lookups) or "none",
+    )
     log.info("Per search (delete keywords that never produce leads):")
     log.info("  %-40s %5s %10s %6s %6s", "search", "ads", "looked up", "leads", "hand")
     for q in build_queries(cfg):
         if q in run.by_query:
             c = run.by_query[q]
             log.info("  %-40s %5d %10d %6d %6d", q, c["ads"], c["looked up"], c["leads"], c["message by hand"])
-    log.info("Where the ads went (before any company was looked up): %s",
-             ", ".join(f"{n} {why}" for why, n in run.funnel.most_common()) or "no ads")
-    log.info("Companies looked up: %d. Failed: %s. Leads: %d to call, %d to message by hand.",
-             run.checked, dict(run.failed) or "none", len(run.leads), len(run.to_message))
+    log.info("Where the ads went (before any company was looked up): %s", ", ".join(f"{n} {why}" for why, n in run.funnel.most_common()) or "no ads")
+    log.info("Companies looked up: %d. Failed: %s. Leads: %d to call, %d to message by hand.", run.checked, dict(run.failed) or "none", len(run.leads), len(run.to_message))
     if run.daily_target and args.limit is None:
-        if len(run.leads) < run.daily_target:
+        saved = len(run.callable_leads())
+        if saved < run.daily_target:
             # Shown in yellow on the run's page in GitHub; leadfinder/runs.py emails it to the owner.
-            print(f"::warning::Saved {len(run.leads)} leads to call, below the daily target of {run.daily_target}.")
-        log.info("Target: %d leads saved of %d wanted (%s).", len(run.leads), run.daily_target,
-                 "met" if len(run.leads) >= run.daily_target else "BELOW TARGET")
+            print(f"::warning::Saved {saved} leads to call, below the daily target of {run.daily_target}. {shortfall(summary)}")
+        log.info("Target: %d leads to call saved of %d wanted (%s).", saved, run.daily_target, "met" if saved >= run.daily_target else "BELOW TARGET")
+        if saved < run.daily_target:
+            log.info("%s", shortfall(summary))
     total = time.monotonic() - started
     from .scraper import waited
-    log.info("Run time %dm%02ds: %dm%02ds deliberate waiting, %dm%02ds loading pages and working",
-             *divmod(int(total), 60), *divmod(int(waited[0]), 60), *divmod(int(max(total - waited[0], 0)), 60))
+
+    log.info(
+        "Run time %dm%02ds: %dm%02ds deliberate waiting, %dm%02ds loading pages and working",
+        *divmod(int(total), 60),
+        *divmod(int(waited[0]), 60),
+        *divmod(int(max(total - waited[0], 0)), 60),
+    )
     for lead in ranked(run.leads):
-        log.info("  %s | lazy %d | %s | %s (%s) | %d ad(s) | %s days | %s | %s",
-                 "local" if lead.local_number else "not local", lead.lazy_score, lead.ad.page_name,
-                 lead.phone or "no phone", lead.phone_source or "-", lead.page_active_ads,
-                 lead.ad.days_running, ", ".join(lead.lazy_reasons) or "-", lead.ad.ad_library_url)
+        log.info(
+            "  %s | lazy %d | %s | %s (%s) | %d ad(s) | %s days | %s | %s",
+            "local" if lead.local_number else "not local",
+            lead.lazy_score,
+            lead.ad.page_name,
+            lead.phone or "no phone",
+            lead.phone_source or "-",
+            lead.page_active_ads,
+            lead.ad.days_running,
+            ", ".join(lead.lazy_reasons) or "-",
+            lead.ad.ad_library_url,
+        )
 
 
 if __name__ == "__main__":

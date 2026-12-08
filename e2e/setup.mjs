@@ -14,6 +14,10 @@ export default async function setup() {
               from generate_series(1, 30) g`;
     await sql`insert into dnc_checks (phone, listed) select '602555' || lpad(g::text, 4, '0'), g in (2, 3) from generate_series(1, 30) g`;
     await sql`update leads set status = 'callback' where page_id in ('e2e-2', 'e2e-3')`;   // would be first in the queue if not held back
+    // Two numbers outside the area codes we call (505 New Mexico, 212 New York): saved, never called.
+    await sql`insert into leads (page_id, business, kind, phone, trade, city, found_at, status)
+              values ('e2e-out-1', 'E2E Faraway Pools', 'call', '505-555-0101', 'pool cleaning', 'Albuquerque', now() - interval '40 hours', 'callback'),
+                     ('e2e-out-2', 'E2E Big Apple Plumbing', 'call', '212-555-0102', 'plumbing', 'New York', now() - interval '41 hours', 'new')`;
   } finally {
     await sql.end();
   }

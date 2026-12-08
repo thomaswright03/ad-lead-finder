@@ -7,7 +7,7 @@ export const dbOn = () => Boolean(process.env.DATABASE_URL);
 
 const g = globalThis;
 export const sql = dbOn()
-  ? (g.__siteSql ?? (g.__siteSql = postgres(process.env.DATABASE_URL, { prepare: false, max: 3, idle_timeout: 20, onnotice: () => {} })))
+  ? (g.__siteSql ?? (g.__siteSql = postgres(process.env.DATABASE_URL || '', { prepare: false, max: 3, idle_timeout: 20, onnotice: () => {} })))
   : null;
 
 // The database schema lives in one place: db/schema.sql (copied here as lib/schemaSql.js by

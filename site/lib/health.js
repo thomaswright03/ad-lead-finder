@@ -22,7 +22,7 @@ export async function timed(fn) {
 async function getJson(url, headers) {
   let res;
   try {
-    res = await fetch(url, { headers, cache: 'no-store' });
+    res = await fetch(url, { headers, cache: 'no-store', signal: AbortSignal.timeout(8_000) });
   } catch (e) {
     throw new Error(`Couldn\u2019t reach ${new URL(url).host}: ${e.cause?.code || e.message}`);
   }

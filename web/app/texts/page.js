@@ -1,3 +1,4 @@
+import { ViewTransition } from 'react';
 import Link from 'next/link';
 import ClearConversation from '@/components/ClearConversation';
 import DeleteLead from '@/components/DeleteLead';
@@ -25,7 +26,7 @@ const TABS = { unread: 'Unread', all: 'All', starred: 'Starred', needs: 'Needs y
 
 const initials = (name) => String(name || '?').replace(/[^A-Za-z0-9 ]/g, ' ').split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0].toUpperCase()).join('') || '#';
 const hue = (s) => [...String(s)].reduce((n, c) => (n * 31 + c.charCodeAt(0)) % 360, 7);
-const Avatar = ({ name, id }) => <span className="avatar" style={{ '--h': hue(id) }}>{initials(name)}</span>;
+const Avatar = ({ name, id }) => <span className="avatar" style={/** @type {import('react').CSSProperties} */ ({ '--h': hue(id) })}>{initials(name)}</span>;
 const pretty = (d) => `(${d.slice(0, 3)}) ${d.slice(3, 6)}-${d.slice(6)}`;
 const day = (d) => new Intl.DateTimeFormat('en-CA', { timeZone: TZ }).format(new Date(d));
 const clock = (d) => new Date(d).toLocaleTimeString('en-US', { timeZone: TZ, hour: 'numeric', minute: '2-digit' });
@@ -57,7 +58,7 @@ export default async function TextsPage({ searchParams }) {
     left join lateral (select * from leads x where regexp_replace(coalesce(x.phone, ''), '\\D', '', 'g') = t.phone
                        order by x.id desc limit 1) l on true
     order by t.phone, t.created_at desc, t.id desc`;
-  all.sort((a, b) => new Date(b.created_at) - new Date(a.created_at));
+  all.sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime());
   for (const r of all) r.needs = r.tags.some((t) => NEEDS_PERSON.includes(t));
   const counts = { unread: all.filter((r) => r.unread).length, needs: all.filter((r) => r.needs).length };
   const usedTags = [...new Set(all.flatMap((r) => r.tags))].sort();
@@ -128,7 +129,8 @@ export default async function TextsPage({ searchParams }) {
             {rows.map((r) => (
               <li key={r.phone}>
                 <Link href={href({ c: r.phone })} className={`convo${r.phone === open ? ' on' : ''}${r.unread ? ' unread' : ''}`}>
-                  <Avatar name={r.business} id={r.phone} />
+                  {/* The picture flies between the list and the open conversation (same view-transition name). */}
+                  {r.phone === open ? <Avatar name={r.business} id={r.phone} /> : <ViewTransition name={`convo-${r.phone}`} share="morph" default="none"><Avatar name={r.business} id={r.phone} /></ViewTransition>}
                   <span className="convo-main">
                     <span className="convo-top"><b>{r.business || pretty(r.phone)}</b><small>{when(r.created_at)}</small></span>
                     <span className="convo-sub">
@@ -150,7 +152,7 @@ export default async function TextsPage({ searchParams }) {
             <>
               <div className="pane-head">
                 <Link href={href({ c: '' })} className="back" aria-label="Back to the list">‹</Link>
-                <Avatar name={lead?.business} id={open} />
+                <ViewTransition name={`convo-${open}`} share="morph" default="none"><Avatar name={lead?.business} id={open} /></ViewTransition>
                 <h2>{name}</h2>
                 {lead && (
                   <form action={toggleStar}>

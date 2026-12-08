@@ -9,8 +9,10 @@ import { addNote, addTag, DRIP_DONE, funnel, tagsOf } from './tags';
 import { ensureSchema } from './schema';
 import { optedOut } from './texts';
 import { sendSms, tenDigits, twilioOn } from './twilio';
-import { DNC_WHY, dncFor } from './dnc';
+import { DNC_WHY, dncFor, isOutsideArea } from './dnc';
+import { outsideWhy } from './areas.js';
 import { testPhones } from './testNumbers';
+import { logged } from './log.js';
 
 // The texting bot's side of the calling app. The bot itself (leadfinder/textbot.py, a GitHub
 // Actions run on your Claude plan) only writes drafts into the database. Everything that actually
@@ -28,7 +30,13 @@ export const MODES = {
 };
 
 /** What each kind of bot text is called on screen. */
-export const KINDS = { hello: 'first text', consent: 'permission request', opener: 'first text', reply: 'reply', followup1: 'nudge (a day with no answer)', followup2: 'last nudge (a week later)', paid: 'payment confirmation' };
+// What each kind of bot draft is, in the words the owner sees on the Bot page and on a lead.
+export const KINDS = {
+  hello: 'First text', consent: 'Asking permission to text', opener: 'First text', reply: 'Answer to their text',
+  followup1: 'First nudge (a day with no answer)', followup2: 'Last nudge (a week later)', paid: 'Payment received',
+};
+/** The plain label for a draft's kind; never the internal name. */
+export const kindLabel = (kind) => KINDS[kind] || 'Text';
 
 // The bot's tables are in db/schema.sql, applied once per version by lib/schema.js.
 export const botTables = () => ensureSchema();
@@ -50,15 +58,18 @@ export async function setMode(mode) {
 
 export const kickOn = () => Boolean(process.env.GITHUB_REPO && process.env.GITHUB_DISPATCH_TOKEN);
 
+/** How long a call to GitHub may take before it is given up (it then counts as "could not start"). */
+export const GITHUB_TIMEOUT_MS = 10_000;
+
 /**
- * Starts a bot run on GitHub now. Never throws: the hourly run picks the work up if this fails.
- * With `phone` (ten digits) the run works on that one lead only.
+ * Starts a GitHub Actions workflow of this repository now. Never throws and never waits more than
+ * GITHUB_TIMEOUT_MS: the scheduled run picks the work up if this fails.
  */
-export async function startBotRun({ phone = '', post = fetch } = {}) {
+export async function startWorkflow(workflow, inputs, what, { post = fetch, timeoutMs = GITHUB_TIMEOUT_MS } = {}) {
   if (!kickOn()) return false;
   try {
     const res = await post(
-      `https://api.github.com/repos/${process.env.GITHUB_REPO}/actions/workflows/text-bot.yml/dispatches`,
+      `https://api.github.com/repos/${process.env.GITHUB_REPO}/actions/workflows/${workflow}/dispatches`,
       {
         method: 'POST',
         headers: {
@@ -67,16 +78,25 @@ export async function startBotRun({ phone = '', post = fetch } = {}) {
           'X-GitHub-Api-Version': '2022-11-28',
           'User-Agent': 'lead-calls',
         },
-        body: JSON.stringify({ ref: 'main', ...(phone && { inputs: { phone } }) }),
+        body: JSON.stringify({ ref: 'main', ...(inputs && { inputs }) }),
+        signal: AbortSignal.timeout(timeoutMs),
       },
     );
-    if (!res.ok) console.error('Could not start the bot run:', res.status, (await res.text()).slice(0, 200));
+    if (!res.ok) console.error(`GitHub: could not start the ${what}:`, res.status, (await res.text()).slice(0, 200));
     return res.ok;
   } catch (e) {
-    console.error('Could not start the bot run:', e.message);
+    console.error(`GitHub: could not start the ${what}:`, e.name === 'TimeoutError' ? `no answer in ${timeoutMs / 1000} seconds` : e.message);
     return false;
   }
 }
+
+/** Starts a bot run on GitHub now. With `phone` (ten digits) the run works on that one lead only. */
+export const startBotRun = ({ phone = '', post = fetch } = {}) =>
+  startWorkflow('text-bot.yml', phone ? { phone } : null, 'bot run', { post });
+
+/** Starts the flyer maker for leads whose flyer failed or is missing (daily-leads.yml, input remake). */
+export const startFlyerRemake = ({ post = fetch } = {}) =>
+  startWorkflow('daily-leads.yml', { remake: 'yes' }, 'flyer remake run', { post });
 
 export { textingHours };
 
@@ -95,6 +115,17 @@ async function flagSentText(lead, text, flags) {
 }
 
 /**
+ * A text Twilio did not take: remembered (when, why, who) so the /admin row "Texts to leads go
+ * out" turns Down until a text goes out again. Returns the error for the person who pressed Send.
+ */
+async function noteSendFailure(e, by) {
+  const why = String(e?.message || e).slice(0, 300);
+  await sql`insert into bot_settings (key, value) values ('text_send_failed', ${JSON.stringify({ at: new Date().toISOString(), why, by: by || null })})
+            on conflict (key) do update set value = excluded.value`.catch(logged('deliver: record a failed text', null));
+  return { error: `The text was not sent: ${why}` };
+}
+
+/**
  * Sends one text to one lead and records it. The only place a text leaves the app.
  * Returns { ok: true } or { error: 'why nothing was sent' }.
  *
@@ -109,13 +140,18 @@ async function flagSentText(lead, text, flags) {
  * the bot's 'consent' drafts for a business that texted first, written by leadfinder/textbot.py). And a
  * person (never the bot) may answer a business that texted this number first.
  */
-export async function deliver(leadId, body, { by = null, send = sendSms, confirmStop = false, consentRequest = false, hello = false, safety = false, pictures = [] } = {}) {
+export async function deliver(leadId, body, { by = /** @type {string | null} */ (null), send = sendSms, confirmStop = false, consentRequest = false, hello = false, safety = false, pictures = /** @type {string[]} */ ([]) } = {}) {
   if (!twilioOn()) return { error: 'Texting is not set up yet (the Twilio settings are missing).' };
   const [lead] = await sql`select id, business, phone, status from leads where id = ${leadId}`;
   const phone = tenDigits(lead?.phone);
   if (!phone) return { error: 'This lead has no usable phone number.' };
   if (!confirmStop && (lead.status === 'do_not_call' || await optedOut(phone))) {
     return { error: 'This number asked not to be contacted, so nothing was sent.', stopped: true };
+  }
+  // A number outside the area codes we call is kept for later and never texted (lib/areas.js), by a
+  // person or the bot. Only the confirmation of a stop request and the crisis text still go out.
+  if (!confirmStop && !safety && await isOutsideArea(phone)) {
+    return { error: `Not sent. ${outsideWhy()}`, stopped: true, outside: true };
   }
   const fromBot = /^Bot/.test(by || '');
   const earlier = await sql`select direction, body, created_at from texts where lead_id = ${leadId} order by created_at, id`;
@@ -169,16 +205,18 @@ export async function deliver(leadId, body, { by = null, send = sendSms, confirm
   } catch (e) {
     const out = await carrierSaysStopped(e);
     if (out) return out;
-    if (!withPictures.length) return { error: `The text was not sent: ${e.message}` };
+    if (!withPictures.length) return noteSendFailure(e, by);
     // The pictures were refused (a number that cannot send picture texts, say): the words still go.
     try {
       sent = await send(phone, body);
     } catch (e2) {
-      return (await carrierSaysStopped(e2)) || { error: `The text was not sent: ${e2.message}` };
+      return (await carrierSaysStopped(e2)) || noteSendFailure(e2, by);
     }
     await addNote(leadId, `The example pictures could not be sent with a text (${e.message}), so it went out as words only.`);
     withPictures = [];
   }
+  await sql`insert into bot_settings (key, value) values ('text_send_ok', ${new Date().toISOString()})
+            on conflict (key) do update set value = excluded.value`.catch(logged('deliver: record a sent text', null));
   await sql.begin(async (tx) => {
     await tx`insert into texts (lead_id, phone, direction, body, sid, status, seen, sent_by, pictures)
              values (${leadId}, ${phone}, 'out', ${body}, ${sent.sid || null}, ${sent.status || 'sent'}, true, ${by},
@@ -219,7 +257,7 @@ async function stale(draft) {
 }
 
 /** Sends one bot draft (after you pressed Send, or from the queue). */
-export async function sendDraft(id, body, { by = null, send = sendSms } = {}) {
+export async function sendDraft(id, body, { by = /** @type {string | null} */ (null), send = sendSms } = {}) {
   await botTables();
   // Claimed first, so two requests can never send the same draft twice.
   const [draft] = await sql`update bot_drafts set status = 'sending'

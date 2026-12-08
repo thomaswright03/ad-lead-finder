@@ -1,0 +1,5 @@
+# NOT USED IN PRODUCTION. Only for the optional AI judging of ads (ai.enabled: true in config.yaml,
+# leadfinder/scorer.py), which needs an Anthropic API key. Production runs with it off and never
+# installs this: the daily run, the bot and the flyers use the Claude Code CLI with the plan token.
+#   pip install -r requirements.txt -r requirements-ai.txt
+anthropic>=2.17
