@@ -1,0 +1,42 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import postgres from 'postgres';
+import { heldBy, holdFirst } from '../lib/holds.js';
+import { saveOutcome } from '../lib/outcomeSave.js';
+
+// Needs a throwaway Postgres (CI starts one): TEST_DATABASE_URL=postgresql://... npm test
+const url = process.env.TEST_DATABASE_URL;
+
+test('two callers are given different leads; an outcome or the time running out releases the hold', { skip: !url && 'TEST_DATABASE_URL not set' }, async () => {
+  const sql = postgres(url, { max: 4, onnotice: () => {} });
+  try {
+    await sql.unsafe(readFileSync(new URL('../../db/schema.sql', import.meta.url), 'utf8'));
+    const tag = `hold-test-${Date.now()}`;
+    const ids = [];
+    for (const n of [1, 2, 3]) {
+      const [{ id }] = await sql`insert into leads (page_id, business, phone) values (${`${tag}-${n}`}, ${`Hold Co ${n}`}, '602-555-0110') returning id`;
+      ids.push(id);
+    }
+    // Both open Call today at the same moment, with the same order of leads.
+    const [a, b] = await Promise.all([holdFirst(sql, ids, 'Thomas'), holdFirst(sql, ids, 'Sam')]);
+    assert.notEqual(a, b);
+    assert.deepEqual([a, b].sort(), ids.slice(0, 2).sort());
+    // Opening it again keeps your own lead; the other caller's lead shows who has it.
+    assert.equal(await holdFirst(sql, ids, 'Thomas'), a);
+    const [leadB] = await sql`select * from leads where id = ${b}`;
+    assert.equal(heldBy(leadB, 'Thomas'), 'Sam');
+    assert.equal(heldBy(leadB, 'Sam'), null);
+    // Sam logs an outcome: the hold ends and the lead is free.
+    await saveOutcome(sql, { id: b, key: 'no_answer', status: 'attempted', follow: '2026-12-09', by: 'Sam' });
+    const [afterB] = await sql`select held_by, held_until from leads where id = ${b}`;
+    assert.deepEqual(afterB, { held_by: null, held_until: null });
+    // Thomas walks away: once the time runs out, Sam can have that lead.
+    await sql`update leads set held_until = now() - interval '1 minute' where id = ${a}`;
+    assert.equal(await holdFirst(sql, [a], 'Sam'), a);
+    assert.equal(heldBy({ held_by: 'Sam', held_until: new Date(Date.now() - 1000) }, 'Thomas'), null);
+    await sql`delete from leads where page_id like ${`${tag}-%`}`;
+  } finally {
+    await sql.end();
+  }
+});

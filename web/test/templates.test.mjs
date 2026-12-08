@@ -1,0 +1,30 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { fill, PROBLEM_SENTENCES, TEMPLATES } from '../lib/templates.js';
+
+// Every weak point the lead finder can store (leadfinder/enrich.py, lazy_score), in its order.
+const REASONS = ['short post text', 'mostly ALL CAPS', 'no offer', 'phone only in the image', 'no button'];
+const INTERNAL = /short post text|ALL CAPS|no offer\b|phone only in the image|no button\b/;
+
+function combos(list) {
+  return list.reduce((all, r) => all.concat(all.map((c) => [...c, r])), [[]]);
+}
+
+test('every script reads as natural sentences for every stored weak-point combination', () => {
+  assert.equal(combos(REASONS).length, 32);
+  for (const reasons of [...combos(REASONS).map((c) => c.join(', ')), 'something new, unknown', null]) {
+    for (const t of TEMPLATES) {
+      const out = fill(t.text, { business: 'Valley Tree Service', lazy_reasons: reasons, flyer_tags: 'A1: busy layout, no offer' });
+      assert.doesNotMatch(out, INTERNAL, `${t.id} with "${reasons}": ${out}`);
+      assert.doesNotMatch(out, /[{}]/, out);
+      for (const sentence of out.split(/(?<=[.!?])\s+/)) assert.match(sentence, /^[A-Z0-9"']/, `${t.id}: "${sentence}" in ${out}`);
+    }
+  }
+});
+
+test('the straight pitch names one real weak point as a sentence', () => {
+  const out = fill(TEMPLATES[0].text, { business: 'Valley Tree Service', lazy_reasons: 'short post text, mostly ALL CAPS, no offer' });
+  assert.ok(out.includes(PROBLEM_SENTENCES['no offer']), out);
+  const none = fill(TEMPLATES[0].text, { business: 'Valley Tree Service', lazy_reasons: '' });
+  assert.match(none, /on Meta\. I made these/);
+});

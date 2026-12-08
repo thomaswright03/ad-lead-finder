@@ -359,6 +359,8 @@ class Run:
                 s.lazy_score, s.lazy_reasons = p.lazy_score, p.lazy_reasons
                 s.local_number = is_local(s.phone, self.filter_cfg.local_area_codes)
                 ok = qualifies(s, self.accept_quality, self.min_score)
+                if ok:
+                    self._save_now(s, "call")  # saved before it is marked listed
                 if not s.error:
                     self._remember(s.ad, listed=ok, score=s.score)
                 verdict = "LEAD" if ok else ("error" if s.error else f"pass ({s.quality or 'n/a'})")
@@ -368,8 +370,6 @@ class Run:
                 else:
                     self.failed["error" if s.error else f"AI: {s.quality or 'other'}"] += 1
             self.judged += len(scored)
-            for lead in new_leads:
-                self._save_now(lead, "call")
             self.leads.extend(new_leads)
             for l in new_leads:
                 self.by_query[l.ad.search_query]["leads"] += 1
@@ -470,6 +470,8 @@ def main() -> None:
             log.info("  %-40s %5d %10d %6d %6d", q, c["ads"], c["looked up"], c["leads"], c["message by hand"])
     log.info("Where the ads went (before any company was looked up): %s", ", ".join(f"{n} {why}" for why, n in run.funnel.most_common()) or "no ads")
     log.info("Companies looked up: %d. Failed: %s. Leads: %d to call, %d to message by hand.", run.checked, dict(run.failed) or "none", len(run.leads), len(run.to_message))
+    removed = (run.funnel + run.failed) - Counter({"companies to look up": 10**9, "account already checked": 10**9})
+    log.info("Filters that removed the most companies (for deciding which to loosen): %s", ", ".join(f"{why} ({n})" for why, n in removed.most_common(3)) or "none")
     if run.daily_target and args.limit is None:
         # The target is per day and the search runs twice a day, so earlier runs today count too.
         saved = len(run.callable_leads())

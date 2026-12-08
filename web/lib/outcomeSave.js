@@ -35,8 +35,10 @@ export async function logOne(db, { id, key, notes = /** @type {string | null} */
     const { since, ...was } = before;
     const [{ id: activityId }] = await tx`insert into activities (lead_id, outcome, notes, by) values (${id}, ${key}, ${notes}, ${by}) returning id`;
     if (status) {
+      // An outcome ends the caller's hold on the lead (lib/holds.js).
       await tx`update leads set status = ${status}, attempts = attempts + 1,
-                 next_follow_up = ${follow}, last_contacted_at = now(), updated_at = now()
+                 next_follow_up = ${follow}, last_contacted_at = now(), updated_at = now(),
+                 held_by = null, held_until = null
                where id = ${id}`;
       // Tried MAX_TRIES times and never reached (only no answers and voicemails, no conversation):
       // it leaves the queue for good instead of coming back every day or two.

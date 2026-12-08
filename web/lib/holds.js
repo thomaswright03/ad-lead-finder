@@ -1,0 +1,35 @@
+// Call today holds: the lead a caller has open in Call today is theirs for HOLD_MINUTES, so two
+// callers working at the same time are given different businesses. The hold ends when they log
+// an outcome (lib/outcomeSave.js) or when the time runs out; nothing has to release it by hand.
+// Given its database client, so a test can run it against a throwaway Postgres (test/holds.test.mjs).
+
+export const HOLD_MINUTES = 15;
+
+/** SQL text: true while someone other than `me` holds the lead (alias l). */
+export const heldByOtherSql = (sql, me) => sql`(l.held_until > now() and l.held_by is distinct from ${me || ''})`;
+
+/** The name of whoever else is holding this lead right now, or null. */
+export function heldBy(lead, me, now = new Date()) {
+  if (!lead?.held_by || !lead.held_until || lead.held_by === (me || '')) return null;
+  return new Date(lead.held_until) > now ? lead.held_by : null;
+}
+
+/**
+ * Holds the first of `ids` (in order) that nobody else holds, for `me`, and lets go of any other
+ * lead `me` was holding. Atomic per lead: two callers asking at the same moment can never both
+ * get the same one. Returns the id held, or null when every one is held by someone else.
+ */
+export async function holdFirst(db, ids, me) {
+  const name = me || '';
+  for (const id of ids) {
+    const [row] = await db`
+      update leads set held_by = ${name}, held_until = now() + make_interval(mins => ${HOLD_MINUTES})
+      where id = ${id} and (held_until is null or held_until <= now() or held_by = ${name})
+      returning id`;
+    if (row) {
+      await db`update leads set held_by = null, held_until = null where held_by = ${name} and id <> ${id}`;
+      return id;
+    }
+  }
+  return null;
+}

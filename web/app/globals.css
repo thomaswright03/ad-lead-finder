@@ -628,6 +628,7 @@ main { animation: rise .22s var(--ease-out) both; }
 /* A lead whose number is outside the area codes we call: kept for later, never called or texted. */
 .pills { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: var(--space-1); }
 .pill.outside { color: var(--warn-ink); background: var(--warn-bg); white-space: normal; text-align: right; }
+.pill.busy { color: var(--warn-ink); background: var(--warn-bg); }
 .area-table { margin: var(--space-3) 0; font-variant-numeric: tabular-nums; }
 .area-table th[scope="row"] { font-weight: 700; }
 .flyer-failed .grow { flex: 1 1 16em; }
