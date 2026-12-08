@@ -1,0 +1,89 @@
+// An order taken on a call ("Wants to buy now" on the call card). The caller fills in the order
+// while the customer is on the phone; it is saved as an ordinary unpaid order, the same shape the
+// website's order form and the texting bot save (make_order in leadfinder/textbot.py), and the
+// customer pays on the site's pay link. Card numbers are never taken on the phone.
+// No database here, so the rules can be tested on their own (test/callOrder.test.mjs).
+import { randomBytes } from 'node:crypto';
+import { PRICE_LIST } from './prices.js';
+import { CODE, SITE } from './templates.js';
+
+/** What can be ordered, with the price with the promo code (what a contacted business pays). */
+export const CALL_PACKAGES = PRICE_LIST.packages.map((p) => ({ id: p.id, name: p.name, qty: p.qty, tier: p.tier, price: p.promo.toFixed(2), full: p.full.toFixed(2) }));
+
+/** The package with this id. Throws for an id that is not on the price list: nothing is ever priced by guess. */
+export function callPackage(id) {
+  const pkg = CALL_PACKAGES.find((p) => p.id === id);
+  if (!pkg) throw new Error(`Not on the price list: ${id}`);
+  return pkg;
+}
+
+/** Long and random: the pay link is the only key to the order. */
+export const newOrderId = (now = new Date()) => `${now.toISOString().slice(0, 10).replaceAll('-', '')}-${randomBytes(16).toString('hex')}`;
+
+export const payLink = (orderId) => `https://${SITE}/pay/${orderId}`;
+
+/** The number a customer can read out ("WAS-1001"), as the website shows it. */
+export const orderNo = (number, id = '') => (number ? `WAS-${number}` : id);
+
+const line = (v, max) => String(v ?? '').replace(/\s+/g, ' ').trim().slice(0, max);
+const isEmail = (v) => /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(v) && v.length <= 200;
+
+/**
+ * Reads the order form. Returns { order } or { error, field }. A card number typed into any box
+ * is refused: nobody takes one on the phone.
+ * @returns {{ order: { package: string, email: string, service: string, priceInfo: string, deal: string, notes: string }, error?: undefined, field?: undefined } | { order?: undefined, error: string, field: string }}
+ */
+export function readCallOrder(form) {
+  const get = (k) => (typeof form.get === 'function' ? form.get(k) : form[k]);
+  const order = {
+    package: line(get('package'), 20),
+    email: line(get('email'), 200).toLowerCase(),
+    service: line(get('service'), 300),
+    priceInfo: line(get('priceInfo'), 200),
+    deal: line(get('deal'), 200),
+    notes: line(get('notes'), 600),
+  };
+  if (!CALL_PACKAGES.some((p) => p.id === order.package)) return { error: 'Pick which flyer they want.', field: 'package' };
+  if (!isEmail(order.email)) return { error: 'Type the email address their flyer should go to.', field: 'email' };
+  if (!order.service) return { error: 'Type what the flyer should advertise.', field: 'service' };
+  const digits = [order.service, order.priceInfo, order.deal, order.notes].join(' ').replace(/[ -]/g, '');
+  if (/\d{13,19}/.test(digits)) return { error: 'That looks like a card number. Never take one on the phone: they pay on the pay link.', field: 'notes' };
+  return { order };
+}
+
+/** The order row's saved answers. `code` is the caller's own promo code, when they have one. */
+export function callOrderData({ id, lead, order, code, by, now = new Date() }) {
+  const pkg = callPackage(order.package);
+  return {
+    id,
+    createdAt: now.toISOString().replace(/\.\d+Z$/, '+00:00'),
+    package: pkg.id,
+    price: Number(pkg.price),
+    fullPrice: Number(pkg.full),
+    business: lead.business || '',
+    name: '',
+    phone: lead.phone || '',
+    email: order.email,
+    page: lead.page_url || '',
+    service: order.service,
+    area: lead.city || '',
+    priceInfo: order.priceInfo,
+    deal: order.deal,
+    notes: order.notes,
+    promo: String(code || CODE).toUpperCase(),
+    status: 'unpaid',
+    source: 'call',
+    takenBy: by || '',
+    leadId: String(lead.id),
+    adFiles: [],
+    photoFiles: [],
+  };
+}
+
+/** One line for the lead's history and the owner's email. */
+export function callOrderSummary(data, number) {
+  const pkg = callPackage(data.package);
+  const parts = [`${pkg.name}, $${Number(data.price).toFixed(2)} with code ${data.promo}`, `advertises: ${data.service}`];
+  for (const [label, key] of [['price to show', 'priceInfo'], ['deal', 'deal'], ['notes', 'notes']]) if (data[key]) parts.push(`${label}: ${data[key]}`);
+  return `order ${orderNo(number, data.id)} (${parts.join('; ')}; flyer goes to ${data.email})`;
+}

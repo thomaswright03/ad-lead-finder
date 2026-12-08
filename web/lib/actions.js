@@ -8,15 +8,16 @@ import { checkPassword, cleanName, requireAuth, requireOwner, signIn, signOut, w
 import { runDaily } from './daily';
 import { sql, today } from './db';
 import { parseList } from './importLeads';
+import { callOrderData, callOrderSummary, callPackage, newOrderId, orderNo, payLink, readCallOrder } from './callOrder';
+import { callOrderMail, mailCustomer, mailOwner, payLinkMail } from './mail';
 import { OUTCOMES } from './outcomes';
 import { isOutsideArea } from './dnc';
 import { saveOutcome } from './outcomeSave.js';
 import { lockedFor, lockedWords, wrongTry } from './loginLimit';
-import { addPerson, giveOrder, newSetupToken, passwordMatches, peopleTables, personByName, reassign, setPasswordWithToken, worked } from './people';
+import { addPerson, codeOf, giveOrder, newSetupToken, passwordMatches, peopleTables, personByName, reassign, setPasswordWithToken, worked } from './people';
 import { checkPin } from './pin';
 import { deleteOld, GROUPS } from './records';
 import { addNote, addTag, cleanTag, removeTag, tagFromLabel } from './tags';
-import { textTables } from './texts';
 import { tenDigits } from './twilio';
 import { isTestPhone, MAX_TEST_PHONES, readTestPhones, saveTestPhones } from './testNumbers';
 import { logged } from './log.js';
@@ -74,7 +75,77 @@ export async function logOutcome(form) {
   const saved = await saveOutcome(sql, { id, key, notes, by, status: o.status, follow });
   // Kept under their name with the time: a sale paid after this counts for them (lib/people.js).
   if (saved && o.kind !== 'auto') await worked(id, by, o.status ? 'call' : 'note');
+  // Interested on a call: they are open to texts, so the lead goes to the bot and its first text
+  // goes out now, not on the next hourly run.
+  if (saved && key === 'interested') {
+    const [lead] = await sql`select kind from leads where id = ${id}`;
+    if (lead?.kind === 'call') await saidYes(id, by);
+  }
   revalidatePath('/', 'layout');
+}
+
+/**
+ * They said yes on the call to being texted. Who marked it and when is kept with the tag and in a
+ * note. Then text 1 goes out ("Hey is this ...?") and the bot takes it from their answer. When the
+ * text cannot go out (the Do Not Call check is due, texting is not set up), the reason is left as
+ * a note and the tag stays, so nothing is lost.
+ */
+async function saidYes(id, by) {
+  const [lead] = await sql`select business, phone from leads where id = ${id}`;
+  if (!lead || await isOutsideArea(lead.phone)) return;   // never texted: outside our area codes
+  if (await addTag(id, 'ai-outreach-eligible', { by })) await addNote(id, 'Marked: they said yes on a call to being texted.', { by });
+  const res = await deliver(id, hello(lead.business), { by, hello: true });
+  if (res.ok) {
+    await sql`update bot_drafts set status = 'dismissed' where lead_id = ${id} and kind in ('hello', 'consent') and status in ('draft', 'queued')`;
+    await worked(id, by, 'text');
+  } else if (!/already/i.test(res.error || '')) {
+    await addNote(id, `The first text did not go out: ${res.error}`);
+  }
+}
+
+/**
+ * "Wants to buy now" on the call card: saves the order the caller typed in as an unpaid order
+ * (lib/callOrder.js), emails the customer their pay link, and gives the link back to show on the
+ * card. Nothing is charged here: they pay on the site's pay link, on Stripe's page.
+ */
+export async function buyNow(_prev, form) {
+  await requireAuth();
+  const id = Number(form.get('lead_id'));
+  const values = Object.fromEntries(['package', 'email', 'service', 'priceInfo', 'deal', 'notes'].map((k) => [k, String(form.get(k) || '')]));
+  if (!id) return { error: 'This lead could not be found. Reload the page.', values };
+  const read = readCallOrder(form);
+  if (!read.order) return { error: read.error, field: read.field, values };
+  await botTables();
+  const [lead] = await sql`select id, business, phone, city, page_url, kind, status from leads where id = ${id}`;
+  if (!lead) return { error: 'This lead could not be found. Reload the page.', values };
+  if (lead.status === 'do_not_call') return { error: 'This business asked not to be contacted, so no order was made.', values };
+  const by = await who();
+  // Pressed twice: the order made a moment ago is shown again instead of a second one.
+  const [recent] = await sql`select id, number, data from orders
+    where data->>'leadId' = ${String(id)} and data->>'source' = 'call' and status = 'unpaid'
+      and data->>'package' = ${read.order.package} and data->>'email' = ${read.order.email}
+      and created_at > now() - interval '2 minutes' order by created_at desc limit 1`;
+  const data = recent?.data || callOrderData({ id: newOrderId(), lead, order: read.order, code: await codeOf(by), by });
+  let number = recent?.number ?? null;
+  if (!recent) {
+    [{ number }] = await sql`insert into orders (id, status, data) values (${data.id}, 'unpaid', ${sql.json(data)}) returning number`;
+    await sql`update leads set email = ${data.email}, updated_at = now() where id = ${id} and coalesce(email, '') = ''`;
+  }
+  const link = payLink(data.id);
+  const pkg = callPackage(data.package);
+  const result = { ok: true, link, order: orderNo(number, data.id), name: pkg.name, price: pkg.price, code: data.promo, email: data.email };
+  if (recent) return { ...result, emailed: null };
+  const emailed = await mailCustomer(payLinkMail(data, { number, link, name: pkg.name, price: pkg.price, full: pkg.full }));
+  const summary = callOrderSummary(data, number);
+  await addNote(id, `Took an order on the call: ${summary}. ${emailed ? 'Pay link emailed to them.' : 'Pay link not emailed.'} Waiting for payment.`, { by });
+  // Kept under their name now, before any payment: a sale paid after this counts for them.
+  await worked(id, by, 'call');
+  await addTag(id, 'ai-order-link-sent', { by });   // shows under Pay until the payment arrives
+  await mailOwner(callOrderMail(lead, summary, { by, link, emailed }));
+  // The lead itself is not moved on here, and nothing is revalidated, on purpose: the card stays on
+  // this lead so the caller can read out or copy the link. "Done" on the card logs the outcome
+  // (buy_now, through logOutcome) and brings up the next lead.
+  return { ...result, emailed };
 }
 
 export async function savePhone(form) {
@@ -111,15 +182,6 @@ export async function sendText(_prev, form) {
     await addNote(id, 'AI stopped: a person replied in this conversation. Remove the ai-needs-human tag (or press "Give back to bot") when the bot should answer again.');
   }
   return { sent: Date.now() };
-}
-
-export async function markTextsSeen(form) {
-  await requireAuth();
-  const id = Number(form.get('lead_id'));
-  if (!id) return;
-  await textTables();
-  await sql`update texts set seen = true where lead_id = ${id} and not seen`;
-  revalidatePath('/', 'layout');
 }
 
 /** Adds a pasted list or CSV file as leads. A number already in the app is not added twice. */
@@ -201,27 +263,6 @@ export async function releaseHold(form) {
   await addNote(id, 'Given back to the bot.', { by: await who() });
   await worked(id, await who(), 'takeover');
   if (await botMode() !== 'off') await startBotRun();
-  revalidatePath('/', 'layout');
-}
-
-export async function setTextOk(form) {
-  await requireAuth();
-  const id = Number(form.get('lead_id'));
-  if (!id) return;
-  await botTables();
-  const ok = form.get('ok') === 'yes';
-  const [where] = await sql`select phone from leads where id = ${id}`;
-  if (ok && await isOutsideArea(where?.phone)) return;   // never texted: outside our area codes
-  if (ok) {
-    // They said yes to texts on the call. Who marked it and when is kept with the tag and in a
-    // note. Then text 1 goes out ("Hey is this ...?"); the examples follow when they answer.
-    const by = await who();
-    if (await addTag(id, 'ai-outreach-eligible', { by })) await addNote(id, 'Marked: they said yes on a call to being texted.', { by });
-    const [lead] = await sql`select business from leads where id = ${id}`;
-    const res = await deliver(id, hello(lead?.business), { by, hello: true });
-    if (res.ok) await sql`update bot_drafts set status = 'dismissed' where lead_id = ${id} and kind in ('hello', 'consent') and status in ('draft', 'queued')`;
-    if (res.ok) await worked(id, by, 'text');
-  } else await removeTag(id, 'ai-outreach-eligible');
   revalidatePath('/', 'layout');
 }
 

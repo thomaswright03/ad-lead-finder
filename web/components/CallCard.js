@@ -1,0 +1,131 @@
+import Link from 'next/link';
+import { who } from '@/lib/auth';
+import { CALL_PACKAGES } from '@/lib/callOrder';
+import { consentFor } from '@/lib/consent';
+import { fmtDate, fmtTime, sql } from '@/lib/db';
+import { DNC_WHY, dncFor, isOutsideArea } from '@/lib/dnc';
+import { OUTSIDE_LABEL, outsideWhy } from '@/lib/areas';
+import { logged } from '@/lib/log';
+import { CALL_FLOW, CALL_HINTS, CLOSING, MAX_TRIES, MAX_TRIES_WHY, OUTCOMES, STATUSES } from '@/lib/outcomes';
+import { codeOf } from '@/lib/people';
+import { CODE, callScript } from '@/lib/templates';
+import { tenDigits } from '@/lib/twilio';
+import AdImage from './AdImage';
+import CallOutcome from './CallOutcome';
+import EditDetails from './EditDetails';
+import LeadMore from './LeadMore';
+import TagsBox from './TagsBox';
+import WorkedBy from './WorkedBy';
+
+const button = (key) => ({ key, label: OUTCOMES[key].label, hint: CALL_HINTS[key] || '', tone: OUTCOMES[key].tone });
+
+// The Call step's card. On top: who to call (the business, the link to its ads, the phone number).
+// Under it two cards, Answered and Didn't Answer, and each opens the few things that can have
+// happened. All texting is the bot's: "Interested" hands the lead to it and its first text goes
+// out at once, and "Wants to buy now" opens the order form and makes the pay link. Everything
+// else about the lead is folded away under "More about this lead".
+export default async function CallCard({ lead }) {
+  const history = await sql`
+    select outcome, notes, by, created_at from activities where lead_id = ${lead.id} order by created_at desc`;
+  const tel = lead.phone ? `tel:+1${lead.phone.replace(/\D/g, '')}` : null;
+  const stopped = lead.status === 'do_not_call';
+  // Do Not Call Registry: no call unless the number passed the check in the last 31 days. A
+  // business that gave written permission, or texted first, may still be contacted.
+  const ten = tenDigits(lead.phone);
+  // A number outside the area codes we call: kept for later, never called or texted (lib/areas.js).
+  const outside = Boolean(ten && !stopped && await isOutsideArea(ten).catch(logged('CallCard: isOutsideArea()', false)));
+  let dnc = 'clear';
+  if (ten && !stopped && !outside) {
+    dnc = await dncFor(ten).catch(logged('CallCard: dncFor()', 'clear'));
+    if (dnc !== 'clear') {
+      const consent = await consentFor(ten).catch(logged('CallCard: consentFor()', null));
+      const [theyTexted] = consent?.yes_at ? [1] : await sql`select 1 from texts where phone = ${ten} and direction = 'in' limit 1`.catch(logged('CallCard: database read', []));
+      if (theyTexted) dnc = 'clear';
+    }
+  }
+  const held = dnc !== 'clear' || outside;
+  const canCall = Boolean(tel && !stopped && !held);
+  const [{ n: texts } = { n: 0 }] = ten ? await sql`select count(*)::int as n from texts where lead_id = ${lead.id}`.catch(logged('CallCard: texts', [])) : [];
+  const code = canCall ? (await codeOf(await who()).catch(logged('CallCard: codeOf()', null)) || CODE) : CODE;
+  const facts = [
+    lead.days_running != null && `ad running ${lead.days_running} days`,
+    lead.active_ads != null && `${lead.active_ads} ad${lead.active_ads === 1 ? '' : 's'}`,
+    lead.page_likes != null && `${lead.page_likes.toLocaleString('en-US')} page likes`,
+  ].filter(Boolean);
+
+  return (
+    <article className="card lead callcard">
+      <header className="cc-head">
+        <div>
+          <h2><Link href={`/leads/${lead.id}`}>{lead.business}</Link></h2>
+          <p className="muted">{[lead.trade, lead.city].filter(Boolean).join(' · ')}</p>
+        </div>
+        <span className="pills">
+          {outside && <span className="pill outside">{OUTSIDE_LABEL}</span>}
+          <span className={`pill s-${lead.status}`}>{STATUSES[lead.status] || lead.status}</span>
+        </span>
+      </header>
+
+      <div className="cc-reach">
+        {canCall && tel
+          ? <a className="callbtn" href={tel}><span>Call</span>{lead.phone}</a>
+          : lead.phone && <span className="cc-phone">{lead.phone}</span>}
+        {lead.ad_library_url
+          ? <a className="cc-ads" href={lead.ad_library_url} target="_blank" rel="noreferrer">See their ads <span aria-hidden="true">↗</span></a>
+          : <span className="cc-ads none">From your own list, no ad saved</span>}
+      </div>
+
+      {stopped && <p className="notice">This business asked not to be contacted. Do not call or text.</p>}
+      {outside && (
+        <p className="notice"><b>Do not call or text.</b> {outsideWhy()} <Link href="/dnc#outside">See how many are saved by area code</Link></p>
+      )}
+      {held && !outside && (
+        <p className="notice">
+          <b>{dnc === 'listed' ? 'Do not call or text.' : 'Do not call or text yet.'}</b> {DNC_WHY[dnc]}{' '}
+          {dnc === 'listed' ? 'It stays blocked unless they contact you first.' : <Link href="/dnc">Run the Do Not Call check</Link>}
+        </p>
+      )}
+      {(lead.attempts > 0 || lead.next_follow_up) && (
+        <p className="sofar">
+          {lead.attempts > 0 && <>Contacted {lead.attempts} time{lead.attempts === 1 ? '' : 's'}, last on {fmtTime(lead.last_contacted_at)}. </>}
+          {lead.next_follow_up && <>Follow up on {fmtDate(lead.next_follow_up)}. </>}
+          {lead.status === 'attempted' && <>After {MAX_TRIES} tries without reaching a person it leaves the queue.</>}
+          {lead.status === 'unreached' && <>{MAX_TRIES_WHY} It is out of the queue; tap what happened below if you reach them after all.</>}
+        </p>
+      )}
+
+      <CallOutcome
+        key={`o${lead.id}`}
+        leadId={lead.id}
+        flows={canCall ? CALL_FLOW.map((f) => ({ id: f.id, title: f.title, hint: f.hint, items: f.items.map(button) })) : []}
+        closing={stopped ? [] : CLOSING.map(button)}
+        buy={{ packages: [...CALL_PACKAGES].sort((a, b) => a.qty - b.qty).map((p) => ({ id: p.id, name: p.name, price: p.price, qty: p.qty })), code, service: lead.trade || '', email: lead.email || '', business: lead.business }}
+      />
+
+      <details className="more cc-more">
+        <summary>More about this lead</summary>
+        {canCall && <div className="say"><b>What to say</b><p>“{callScript(lead)}”</p></div>}
+        {(lead.ad_image_url || lead.lazy_reasons || lead.page_url || lead.post_text) && (
+          <div className="adrow">
+            <AdImage src={lead.ad_image_url} href={lead.ad_library_url} />
+            <div>
+              {lead.lazy_reasons && <p className="weak"><b>What is weak about their ad</b>{lead.lazy_reasons}</p>}
+              {facts.length > 0 && <p className="muted">{facts.join(' · ')}</p>}
+              <p className="links">
+                {lead.page_url && <a href={lead.page_url} target="_blank" rel="noreferrer">Facebook page</a>}
+                {lead.messenger_url && <a href={lead.messenger_url} target="_blank" rel="noreferrer">Messenger</a>}
+                {texts > 0 && <Link href={`/texts?c=${ten}`}>Their texts ({texts})</Link>}
+              </p>
+              {lead.post_text && <details><summary>Read the ad&apos;s text</summary><p className="post">{lead.post_text}</p></details>}
+            </div>
+          </div>
+        )}
+        {lead.phone && <p className="muted">Number found in {lead.phone_source || 'the ad'}{lead.local_number ? ', Arizona number' : ''}. Wrong details? Use &ldquo;Edit details&rdquo; below.</p>}
+        <TagsBox leadId={lead.id} />
+        <EditDetails key={`e${lead.id}`} lead={lead} />
+        <WorkedBy leadId={lead.id} />
+      </details>
+      <LeadMore lead={lead} history={history} />
+    </article>
+  );
+}

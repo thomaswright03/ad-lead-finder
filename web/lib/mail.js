@@ -1,6 +1,7 @@
-// Emails to you (never to leads): a lead agreed to buy by text (orderAgreedMail, sent from
-// lib/bot.js when the pay-link text goes out), a text that reads like a crisis, the daily report
-// and the monthly records reminder. Not for ordinary replies or flagged bot texts: those are in
+// Emails to you: a lead agreed to buy by text (orderAgreedMail, sent from lib/bot.js when the
+// pay-link text goes out) or on a call (callOrderMail), a text that reads like a crisis, the daily
+// report and the monthly records reminder. One email goes to a customer: the pay link for an order
+// they just placed on a call (payLinkMail, mailCustomer), because they asked for it. Not for ordinary replies or flagged bot texts: those are in
 // the inbox and on the Bot page. The "paid" email comes from the website, not from here.
 // Settings, real environment variables on this app:
 //   RESEND_API_KEY, EMAIL_FROM   your Resend key and a sender on your verified domain
@@ -32,7 +33,7 @@ export async function mailOwner({ subject, text, html }, post = fetch) {
 /** The email for "a lead agreed to buy by text and got the pay link". `note` is the bot's order summary. */
 export function orderAgreedMail(lead, note, text) {
   const business = lead?.business || 'A lead';
-  const app = (process.env.APP_URL || process.env.CALLING_APP_URL || 'https://lead-calls-parkless.vercel.app').replace(/\/$/, '');
+  const app = appUrl();
   const digits = String(lead?.phone || '').replace(/\D/g, '').slice(-10);
   const phone = digits.length === 10 ? digits : '';
   return {
@@ -42,4 +43,52 @@ export function orderAgreedMail(lead, note, text) {
       + `The text they got:\n"${text}"\n\n`
       + `${phone ? `${app}/texts?c=${phone}` : app}`,
   };
+}
+
+const appUrl = () => (process.env.APP_URL || process.env.CALLING_APP_URL || 'https://lead-calls-parkless.vercel.app').replace(/\/$/, '');
+
+/** The email to you for "a lead ordered on a call and has the pay link". `summary` is callOrderSummary(). */
+export function callOrderMail(lead, summary, { by = '', link = '', emailed = false } = {}) {
+  const business = lead?.business || 'A lead';
+  return {
+    subject: `Order agreed: ${business} (waiting for payment)`,
+    text: `${business} ordered on a call${by ? ` with ${by}` : ''} and has the pay link. Nothing is charged until they pay there; you get another email when they do.\n\n`
+      + `The order: ${summary}\n\n`
+      + `${emailed ? 'The pay link was emailed to them' : 'The pay link was NOT emailed to them (the caller has it to pass on)'}: ${link}\n\n`
+      + `${lead?.id ? `${appUrl()}/leads/${lead.id}` : appUrl()}`,
+  };
+}
+
+/** The one email a customer gets from this app: the pay link for the order they placed on a call. */
+export function payLinkMail(data, { number = null, link, name, price, full }) {
+  const flyers = String(data.package || '').endsWith('-3') ? 'Your flyers are' : 'Your flyer is';
+  return {
+    to: data.email,
+    subject: `Your pay link from Wright AI Solutions${number ? ` (order WAS-${number})` : ''}`,
+    text: 'Thank you for your order on the phone just now.\n\n'
+      + `${name} for ${data.business || 'your business'}: $${price} with your promo code ${data.promo} (regular $${full}).\n\n`
+      + `Pay here: ${link}\n\n`
+      + "You pay on Stripe's secure page. We never ask for a card number by phone, text or email. "
+      + `${flyers} made once the payment arrives and emailed to this address.\n\n`
+      + 'Wright AI Solutions',
+  };
+}
+
+/** Sends one email to a customer. Never throws; false when it did not go out. */
+/** @param {{ to: string, subject: string, text: string }} mail */
+export async function mailCustomer({ to: address, subject, text }, post = fetch) {
+  if (!process.env.RESEND_API_KEY || !process.env.EMAIL_FROM || !address) return false;
+  try {
+    const res = await post('https://api.resend.com/emails', {
+      method: 'POST',
+      headers: { authorization: `Bearer ${process.env.RESEND_API_KEY}`, 'content-type': 'application/json' },
+      body: JSON.stringify({ from: process.env.EMAIL_FROM, to: [address], subject: String(subject).slice(0, 200), text, ...(process.env.EMAIL_REPLY_TO ? { reply_to: process.env.EMAIL_REPLY_TO } : {}) }),
+      signal: AbortSignal.timeout(15_000),
+    });
+    if (!res.ok) console.error('Pay link email not sent:', res.status, (await res.text()).slice(0, 200));
+    return res.ok;
+  } catch (e) {
+    console.error('Pay link email not sent:', e.message);
+    return false;
+  }
 }

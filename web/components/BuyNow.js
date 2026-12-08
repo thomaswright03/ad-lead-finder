@@ -1,0 +1,87 @@
+'use client';
+
+import { useActionState } from 'react';
+import { useFormStatus } from 'react-dom';
+import { buyNow, logOutcome } from '@/lib/actions';
+import CopyButton from './CopyButton';
+
+function Done() {
+  const { pending } = useFormStatus();
+  return <button className="btn primary" disabled={pending}>{pending ? 'Saving…' : 'Done'}</button>;
+}
+
+// "Wants to buy now" on the call card: the order form, filled in while the customer is on the
+// phone, then their pay link. The customer pays on that link (Stripe's page); a card number is
+// never taken on the phone. The card stays on this lead until "Done" so the link can be copied.
+/** @param {{ leadId: number, packages: { id: string, name: string, price: string, qty: number }[], code: string, service: string, email: string, business: string, onBack: () => void }} props */
+export default function BuyNow({ leadId, packages, code, service, email, business, onBack }) {
+  const [state, action, pending] = useActionState(buyNow, null);
+  if (state?.ok) {
+    return (
+      <div className="cc-buy cc-done" role="status">
+        <p className="cc-kicker">Order {state.order} saved</p>
+        <h3>{state.name} for {business}: ${state.price}</h3>
+        <p className="muted">With promo code {state.code}. Nothing is charged until they pay on the link.</p>
+        <label htmlFor={`link-${leadId}`}>Their pay link</label>
+        <div className="cc-link">
+          <input id={`link-${leadId}`} readOnly value={state.link} onFocus={(e) => e.currentTarget.select()} />
+          <CopyButton text={state.link} label="Copy link" />
+        </div>
+        <p className={state.emailed === false ? 'notice' : 'muted'}>
+          {state.emailed === true && <>Emailed to <b>{state.email}</b> just now. Ask them to open it while you are on the phone.</>}
+          {state.emailed === false && <>The email to {state.email} did not go out. Copy the link and send it to them yourself.</>}
+          {state.emailed === null && <>This order was already made a moment ago, and its link was emailed to {state.email} then.</>}
+        </p>
+        <p className="muted small">They pay on Stripe&apos;s secure page. Never take a card number on the phone.</p>
+        {/* Done logs the outcome and moves the lead on; on the call queue the next lead comes up. */}
+        <form action={async (fd) => { await logOutcome(fd); onBack(); }}>
+          <input type="hidden" name="lead_id" value={leadId} />
+          <input type="hidden" name="outcome" value="buy_now" />
+          <Done />
+        </form>
+      </div>
+    );
+  }
+  const v = state?.values || { package: '', email, service, priceInfo: '', deal: '', notes: '' };
+  return (
+    <form action={action} className="cc-buy">
+      <input type="hidden" name="lead_id" value={leadId} />
+      <div className="cc-buy-head">
+        <div>
+          <p className="cc-kicker">Wants to buy now</p>
+          <h3>Take the order</h3>
+        </div>
+        <button type="button" className="link" onClick={onBack} disabled={pending}>Back</button>
+      </div>
+      <fieldset className="cc-pkgs">
+        <legend>Which flyer? <span className="muted">Prices with promo code {code}</span></legend>
+        {packages.map((p) => (
+          <label key={p.id} className="cc-pkg">
+            <input type="radio" name="package" value={p.id} defaultChecked={v.package === p.id} required />
+            <span><b>{p.name}</b><small>${p.price}</small></span>
+          </label>
+        ))}
+      </fieldset>
+      <div className="cc-fields">
+        <label><span>Their email <em className="muted">(the pay link and the flyer go here)</em></span>
+          <input name="email" type="email" required autoComplete="off" defaultValue={v.email} placeholder="owner@business.com" />
+        </label>
+        <label><span>What should the flyer advertise?</span>
+          <input name="service" required maxLength={300} defaultValue={v.service} placeholder="Weekly pool cleaning" />
+        </label>
+        <label><span>Price to show <em className="muted">(optional)</em></span>
+          <input name="priceInfo" maxLength={200} defaultValue={v.priceInfo} placeholder="From $99 a month" />
+        </label>
+        <label><span>Deal to show <em className="muted">(optional)</em></span>
+          <input name="deal" maxLength={200} defaultValue={v.deal} placeholder="First clean half price" />
+        </label>
+        <label className="wide"><span>Anything else they asked for <em className="muted">(optional)</em></span>
+          <input name="notes" maxLength={600} defaultValue={v.notes} />
+        </label>
+      </div>
+      {state?.error && <p className="error" role="alert">{state.error}</p>}
+      <button className="btn primary cc-make" disabled={pending}>{pending ? 'Making the pay link…' : 'Create pay link'}</button>
+      <p className="muted small">Saves the order, emails them the link and shows it here. They pay on Stripe&apos;s page: never take a card number on the phone.</p>
+    </form>
+  );
+}

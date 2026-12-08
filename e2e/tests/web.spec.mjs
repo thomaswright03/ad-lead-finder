@@ -19,7 +19,13 @@ test('call queue: Do Not Call numbers stay out, an outcome is logged once, the n
   await expect(main).not.toContainText(/E2E Business 3\b/);
   await expect(main).toContainText('on the Do Not Call list and left out of this queue');
   const first = (await page.locator('article.lead h2').innerText()).trim();
-  await page.locator('button.choice', { hasText: 'No answer' }).dblclick();
+  // Only who to call and the two cards: no texting box, and no outcome buttons until one is opened.
+  await expect(page.locator('article.lead a[href^="tel:"]')).toHaveCount(1);
+  await expect(page.locator('article.lead textarea')).toHaveCount(0);
+  await expect(page.locator('button.choice')).toHaveCount(0);
+  await page.getByRole('button', { name: /Didn't Answer/ }).click();
+  await expect(page.locator('button.choice b')).toHaveText(['Disconnected Number', 'Rang and no answer', "Didn't ring (straight to voicemail)"]);
+  await page.locator('button.choice', { hasText: 'Rang and no answer' }).dblclick();
   await expect(page.locator('article.lead h2')).not.toHaveText(first, { timeout: 15_000 });
   const sql = db();
   try {
@@ -27,6 +33,37 @@ test('call queue: Do Not Call numbers stay out, an outcome is logged once, the n
     const [{ attempts }] = await sql`select attempts from leads where business = ${first}`;
     expect(n).toBe(1);
     expect(attempts).toBe(1);
+  } finally { await sql.end(); }
+});
+
+test('call card: "Wants to buy now" saves the order and shows the pay link until Done', async ({ page }) => {
+  await signIn(page);
+  const first = (await page.locator('article.lead h2').innerText()).trim();
+  await page.getByRole('button', { name: /^Answered/ }).click();
+  await expect(page.locator('button.choice b')).toHaveText(['Wants to buy now', 'Interested', 'Not Interested', 'Wrong Number', 'AI/Robot answered', 'DO NOT CONTACT AGAIN']);
+  await page.locator('button.choice', { hasText: 'Wants to buy now' }).click();
+  const form = page.locator('form.cc-buy');
+  await form.locator('.cc-pkg', { hasText: 'Quality flyer' }).first().click();
+  await form.locator('input[name=email]').fill('owner@e2e-business.example');
+  await form.locator('input[name=notes]').fill('card 4242 4242 4242 4242');
+  await form.getByRole('button', { name: 'Create pay link' }).click();
+  await expect(form.getByRole('alert')).toContainText('card number');
+  await form.locator('input[name=notes]').fill('');
+  await form.getByRole('button', { name: 'Create pay link' }).click();
+  const done = page.locator('.cc-done');
+  await expect(done).toContainText(/Order WAS-\d+ saved/);
+  await expect(done.locator('.cc-link input')).toHaveValue(/^https:\/\/wrightaisolutions\.org\/pay\/\d{8}-[0-9a-f]{32}$/);
+  await expect(done).toContainText('did not go out');   // no email service in these tests
+  await expect(page.locator('article.lead h2')).toHaveText(first);   // still on this lead
+  const sql = db();
+  try {
+    const [order] = await sql`select status, data from orders where data->>'business' = ${first}`;
+    expect(order.status).toBe('unpaid');
+    expect([order.data.source, order.data.package, order.data.email, order.data.promo]).toEqual(['call', 'quality', 'owner@e2e-business.example', 'FLYER40']);
+    await done.getByRole('button', { name: 'Done' }).click();
+    await expect(page.locator('article.lead h2')).not.toHaveText(first, { timeout: 15_000 });
+    const [lead] = await sql`select status, (select count(*)::int from lead_tags t where t.lead_id = l.id and t.tag = 'ai-order-link-sent') as tagged from leads l where business = ${first}`;
+    expect([lead.status, lead.tagged]).toEqual(['interested', 1]);
   } finally { await sql.end(); }
 });
 
@@ -76,7 +113,9 @@ test('numbers outside our area codes are saved, never queued or callable, and co
   await expect(card).toContainText('Outside our area codes — saved for later');
   await expect(card).toContainText('Do not call or text.');
   await expect(card.locator('a[href^="tel:"]')).toHaveCount(0);
-  await expect(card.locator('button.choice', { hasText: 'No answer' })).toHaveCount(0);
+  // It can only be closed: no Answered / Didn't Answer cards, so no way to log a call.
+  await expect(card.locator('.cc-big')).toHaveCount(0);
+  await expect(card.locator('button.choice b')).toHaveText(['Not Interested', 'Wrong Number', 'DO NOT CONTACT AGAIN']);
 });
 
 test('all leads on a phone: a card per lead, every phone number on one line', async ({ page }) => {

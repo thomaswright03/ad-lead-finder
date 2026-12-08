@@ -54,7 +54,7 @@ export default async function Queue({ kind }) {
             <h1>{isCall ? 'Call today' : 'No phone number'}</h1>
             <p className="muted">
               {isCall
-                ? 'One business at a time. Follow the steps, tap what happened, and the next one appears.'
+                ? 'One business at a time. Call, tap what happened, and the next one appears.'
                 : 'These businesses had no phone number. Message each one yourself; nothing here sends by itself.'}
             </p>
           </div>
