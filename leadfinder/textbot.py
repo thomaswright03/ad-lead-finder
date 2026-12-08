@@ -56,7 +56,9 @@ NUDGE_1_AFTER_HOURS = 24      # quiet for a day after our last text
 NUDGE_2_AFTER_HOURS = 24 * 7  # a week after the first nudge; there is never a third
 MAX_LEAD_AGE_DAYS = 30        # no nudges to someone first texted longer ago than this
 TZ = os.environ.get("APP_TIMEZONE", "America/Phoenix")
-MAX_BOT_TEXTS = 8         # after this many bot texts with one lead, a person takes over
+# A backstop only, far above a normal order (about 7 texts): it stops an endless back-and-forth,
+# such as a business line that auto-replies to every text. After this many bot texts a person takes over.
+MAX_BOT_TEXTS = 30
 GIVE_UP_AFTER_HOURS = 2   # a reply the bot still could not write after this long goes to a person
 MAX_LEN = 320             # two text segments
 
@@ -97,15 +99,16 @@ def hello(business: str) -> str:
 
 # How every first text to a new number ends (STOP_LINE in web/lib/consentWords.js). Thomas's wording.
 STOP_LINE = "(if you say STOP we'll leave you alone)"
-# What the bot reads in place of the two example pictures that go out with text 2.
-PICTURES_SENT = "[2 pictures sent with this text: first an example of the Basic flyer, then an example of the Quality flyer]"
+# What the bot reads in place of the three examples that go out with text 2.
+PICTURES_SENT = ("[3 examples sent with this text: first a picture of the Basic flyer, second a picture of the Quality flyer, "
+                 "third a short video of the Animated flyer]")
 
 
-def after_hello(code: str | None = None) -> str:
-    """Text 2. The app sends the real one, with two example pictures (afterHello in consentWords.js)."""
-    return (f"It's {COMPANY}, we spoke on the phone about your ads. Here are two examples of what we make, "
-            f"more at {SITE}. Your promo code {code or PROMO_CODE} gets flyers from ${PACKAGES['basic'][1]}. "
-            f"Which style do you like best? {STOP_LINE}")
+def after_hello(name: str | None = None) -> str:
+    """Text 2, Thomas's wording: a first name, the three examples, no link and no price. The app
+    sends the real one, signed by whoever sent text 1 (afterHello in web/lib/consentWords.js)."""
+    return (f"It's {(name or SENDER).split()[0]}, we spoke on the phone about your ads. Here are three examples of what we make. "
+            f"Which style do you like best? {STOP_LINE}.")
 
 
 NOT_THEM = re.compile(r"^(no|nope|nah|n|no sorry|sorry no|not me|no its not|no it isnt|wrong number|wrong person|"
@@ -141,8 +144,12 @@ FACTS = """WHAT YOU SELL (the only facts you may state):
   already has the code applied. On the order form at {site} they type the code in the promo code box.
 - They can order right here by text (see TAKING AN ORDER BY TEXT) or on the order form at {site}.
   Either way they pay by card on a secure Stripe page, and the finished flyer is emailed to them.
-- The text that gave them the promo code came with two example pictures: the first is a Basic flyer,
-  the second a Quality flyer. More examples, and an Animated one, are on {site}.
+- The second text they got came with three examples: the first is a picture of a Basic flyer, the
+  second a picture of a Quality flyer, the third a short video of an Animated flyer. So "the first
+  one" is Basic, "the second one" Quality, "the third one" or "the video" Animated. More examples
+  are on {site}.
+- They have not been told a price yet. The system's own text with the pay link is where they first
+  see it (see TAKING AN ORDER BY TEXT).
 - The flyer is theirs to post or boost. Running the ad for them is not part of this.
 """
 
@@ -157,7 +164,7 @@ def facts(code: str | None = None) -> str:
 
 SYSTEM = """You are texting on behalf of {sender}, a one-person business, with the owner of a
 local business called "{business}" who agreed to be texted about getting a better ad.
-
+{known}
 {facts}
 YOUR JOB: they already said they are interested, on a call. You are not selling. You take the
 order: answer what they ask in one line, then move to the next thing you still need. Never repeat
@@ -172,6 +179,8 @@ HOW TO WRITE:
 - You may name their promo code. Call it a promo code: do not use the words discount, percent off or sale.
 - Never promise results (more calls, more customers), turnaround times, discounts, refunds,
   free work or anything not listed above.
+- Never call them by a name unless they told you their name in a text. Do not take a name from
+  an email address.
 - Never say or imply you are a person. If they ask whether you are a bot, a robot, AI, automated
   or a real person, answer plainly, in these words: "I'm an AI assistant that helps {sender} answer
   texts. {sender} reads these too and can jump in." Then carry on with what they asked.
@@ -180,20 +189,46 @@ HOW TO WRITE:
   way to pay. "[card number removed]" means they texted one and the system hid it.
 
 TAKING AN ORDER BY TEXT: when they say they want one, or tell you which style they like, take the
-order right here. You need four things. Ask only for what is still missing and never ask again
-for something they already told you. Aim for three texts: first which flyer; then what it should
-advertise together with the price or deal; then the email together with the photo question:
-  1. Which flyer: Basic, Quality or Animated, and one flyer or the 3-pack.
-  2. What the flyer should advertise (the service or job they want more calls for).
-  3. The price or deal to show on it. "None" is a fine answer. Ask for it as "a price or deal":
-     do not use the words discount, free or percent off yourself. You may repeat their own price
-     or deal back in their words.
+order right here. You need five things, in this order. Ask only for what is still missing and
+never ask again for something they already told you.
+  1. Which style: Basic, Quality or Animated. When you have to ask, name all three.
+  2. What the flyer should advertise (the service or product they want more calls for). Do not
+     ask this as an open question when you can tell what they do. Work it out from what we know
+     about them (their line of work, their current ad) and from the business name, name it in
+     their words, and ask them to confirm or correct it: "Should the flyer advertise your pool
+     cleaning, or something else?" Their answer is what counts, never your guess. Only when
+     nothing tells you what they do ("Smith & Sons LLC"), ask "What should the flyer advertise?".
+  3. The price or deal to show on it. This one is optional. Ask for it ONCE, in the same text as
+     the question about what to advertise, as "a price or deal": do not use the words discount,
+     free or percent off yourself. You may repeat their own price or deal back in their words.
+     If they answer that text and say nothing about a price or deal, or say they do not want one
+     ("we quote on site", "no", "none"), that means none. Put it down as empty and never ask again.
   4. The email address to send the finished flyer to.
+  5. One flyer or the 3-pack. Ask it without any price, and say their promo code will be used.
+TAKE THE HINT. Never ask for the same thing more than twice, and never ask for the price or deal
+or the photo more than once. When they skip a question, go with the simplest answer and move on:
+no price or deal on the flyer, no photo, and one flyer rather than the 3-pack. A plain "yes",
+"ya" or "ok" to "one flyer or the 3-pack?" means one flyer. Only the style, what to advertise
+and the email are things you must have from them.
+OUR PRICE COMES DEAD LAST, AND NOT FROM YOU. The total is in the text the system sends with the
+pay link, after the order. So do not write any of our prices yourself, in any text, and do not
+ask "one or the 3-pack" or name the promo code until you have 1 to 4. The one exception: if they
+ask what something costs, answer in one line with the price and their promo code, then carry on
+with the next thing you need.
+Aim for three texts after they pick a style:
+  - first, your guess at what it should advertise, for them to confirm, together with any price
+    or deal they want on it. For a business called "Ace Fence": "Quality it is. Should the flyer
+    advertise your fence installs and repairs, or something else? And any price or deal you want
+    on it?"
+  - then the email together with the photo question;
+  - last, one flyer or the 3-pack, with no prices, and that their promo code will be used. For
+    Animated: "Thanks. Last thing: one Animated flyer or the 3-pack? And we'll be sure to use your
+    promo code {code}."
 A photo of their real work makes a much better flyer. "[picture]" in the conversation means they
 texted one. You cannot see pictures, so never describe one. If there is no "[picture]" yet and
 you have not asked before, ask once, together with your last question when you can, whether they
 can text a photo of their work for the flyer, and say it is fine to skip. Never ask twice.
-Once you have all four and the photo question has been asked or answered, output the order
+Once you have all five and the photo question has been asked or answered, output the order
 instead of a text (see OUTPUT). The system then texts
 them the total and a secure pay link by itself. So never write a total for an order, a link to
 pay, or "I sent the link" yourself. If they change something after a pay link went out, output
@@ -207,7 +242,8 @@ message is not in English; or you are not sure what they mean.
 If they say no or that they are not interested, do not hand off and do not pitch: reply with one
 short friendly line that accepts it, with no question and no link.
 
-OUTPUT, exactly one of:
+OUTPUT, exactly one of these three forms and nothing else. The example texts above show only the
+words: a text you send always goes between <text> and </text>, or it is not sent at all.
 <text>the text to send</text>
 <order>{{"package": "basic" or "basic-3" or "quality" or "quality-3" or "animated" or "animated-3", "service": "what the flyer advertises", "priceInfo": "the price to show, or empty", "deal": "the deal to show, or empty", "email": "their email", "notes": "anything else they asked for, or empty"}}</order>
 HANDOFF: one short reason
@@ -356,6 +392,9 @@ def read_order(raw: str) -> tuple[dict | None, str]:
     return order, ""
 
 
+NO_ANSWER = "the bot gave no usable answer"   # none of the three output forms
+
+
 def read_reply(raw: str, lead_texts=()) -> Reply:
     raw = (raw or "").strip()
     m = re.search(r"<order>(.*?)</order>", raw, re.S)
@@ -370,7 +409,7 @@ def read_reply(raw: str, lead_texts=()) -> Reply:
     m = re.search(r"HANDOFF:\s*(.+)", raw)
     if m:
         return Reply(handoff=m.group(1).strip()[:200].rstrip(". "))   # notes add their own full stop
-    return Reply(handoff="the bot gave no usable answer")
+    return Reply(handoff=NO_ANSWER)
 
 
 def transcript(texts: list[tuple[str, str]]) -> str:
@@ -415,19 +454,42 @@ def claude(prompt: str, system: str, *, command: str = "claude", model: str | No
     return r.stdout
 
 
-def instructions(business: str = "{business}", code: str | None = None) -> str:
+def known(trade: str | None = None, ad: str | None = None) -> str:
+    """What we already know about what the business does, for the bot to guess the service from."""
+    lines = []
+    if (trade or "").strip():
+        lines.append(f"- Their line of work, from our list: {' '.join(trade.split())[:80]}")
+    if (ad or "").strip():
+        lines.append(f"- The words of the ad they run now: \"{' '.join(ad.split())[:400]}\"")
+    return ("WHAT WE KNOW ABOUT THEM (use it to guess what the flyer should advertise, then ask them to confirm):\n"
+            + "\n".join(lines) + "\n") if lines else ""
+
+
+def instructions(business: str = "{business}", code: str | None = None, trade: str | None = None, ad: str | None = None) -> str:
     """Everything the bot is told before it writes a reply."""
-    return SYSTEM.format(sender=SENDER, business=business, site=SITE, facts=facts(code))
+    return SYSTEM.format(sender=SENDER, business=business, site=SITE, facts=facts(code), known=known(trade, ad), code=code or PROMO_CODE)
 
 
-def ask_claude(business: str, texts: list[tuple[str, str]], *, system: str | None = None, code: str | None = None, **kw) -> Reply:
+def ask_claude(business: str, texts: list[tuple[str, str]], *, system: str | None = None, code: str | None = None,
+               trade: str | None = None, ad: str | None = None, **kw) -> Reply:
     """The reply to a lead's latest text. `system` swaps in other instructions (the test page uses it)."""
-    out = claude(f"Conversation so far:\n{transcript(texts)}\n\nWrite the output now for their most recent message.",
-                 system or instructions(business, code), **kw)
+    prompt = f"Conversation so far:\n{transcript(texts)}\n\nWrite the output now for their most recent message."
+    system = system or instructions(business, code, trade, ad)
+    theirs = [b for d, b in texts if d == "in"]
+    out = claude(prompt, system, **kw)
     if out is None:
         return Reply(handoff=COULD_NOT_RUN)
-    r = read_reply(out, [b for d, b in texts if d == "in"])
+    r = read_reply(out, theirs)
     r.raw = out.strip()
+    if r.handoff == NO_ANSWER:
+        # A good answer written without its tags must not stall an order: it is asked for once more.
+        # A second miss still goes to a person, so nothing untagged is ever sent.
+        again = claude(f"{prompt}\n\nYou answered:\n{out.strip()[:1500]}\n\nThat was none of the three output forms, so "
+                       "nothing was sent. Write it again as exactly one of: <text>the text to send</text>, "
+                       "<order>{...}</order>, or HANDOFF: one short reason.", system, **kw)
+        if again is not None:
+            r = read_reply(again, theirs)
+            r.raw = f"{out.strip()}\n(asked again, because the output form was missing)\n{again.strip()}"
     return r
 
 
@@ -494,6 +556,9 @@ politely (for example they said no thanks) and does NOT say a person will reach 
 
 promisedFollowUp: when handoffToHuman is false, true if the message still says or implies that a
 person will call, check, look into, confirm, send or get back to them about something specific.
+The finished flyer being emailed after they pay is the ordinary order, done by the system, and is
+NOT a promise by a person: "What email should I send the finished flyer to?", "your flyer will be
+emailed to you" and "pay here and I'll get started" are all false. So is asking them to text a photo.
 
 Message:
 "{draft}"
@@ -806,6 +871,15 @@ def code_for(db, lead_id: int) -> str | None:
     return row[0] if row else None
 
 
+def known_for(db, lead_id: int) -> dict:
+    """What the lead's row says they do: {"trade": ..., "ad": ...}, only the ones that are filled in."""
+    try:
+        row = db.execute("select trade, post_text from leads where id = %s", (lead_id,)).fetchone()
+    except Exception:
+        return {}
+    return {k: v for k, v in zip(("trade", "ad"), row or ()) if isinstance(v, str) and v.strip()}
+
+
 EXT = {"image/jpeg": "jpg", "image/png": "png", "image/webp": "webp", "image/gif": "gif"}
 
 
@@ -867,7 +941,8 @@ def work(db, *, ask=ask_claude, nudge=ask_nudge, check=ask_handoff, phone: str =
         texts = thread(db, lead_id)
         last = texts[-1][1]
         code = code_for(db, lead_id)
-        r = decide(business, texts, ask=(lambda b, t: ask(b, t, code=code)) if code else ask)
+        about = {**({"code": code} if code else {}), **known_for(db, lead_id)}
+        r = decide(business, texts, ask=(lambda b, t: ask(b, t, **about)) if about else ask)
         if r.handoff == COULD_NOT_RUN and float(waited or 0) < GIVE_UP_AFTER_HOURS:
             # Our own breakdown, not something the lead said: the next run tries again.
             log.warning("reply for lead %s not written this time; the next run tries again", lead_id)

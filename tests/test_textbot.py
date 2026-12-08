@@ -13,10 +13,9 @@ def test_opener_is_fixed_and_passes_its_own_checks():
 def test_first_text_asks_if_it_is_them_and_the_second_sends_the_examples():
     assert tb.hello("Ace Fence") == "Hey is this Ace Fence or the owner of Ace Fence?"
     after = tb.after_hello()
-    assert after.startswith("It's Wright AI Solutions, we spoke on the phone about your ads. Here are two examples of what we make,")
-    assert tb.SITE in after and tb.PROMO_CODE in after and "$14.99" in after
-    assert after.endswith("(if you say STOP we'll leave you alone)") and len(after) <= 320 and tb.problem(after) is None
-    assert "promo code MIKE40 gets" in tb.after_hello("MIKE40") and tb.PROMO_CODE not in tb.after_hello("MIKE40")
+    assert after == "It's Thomas, we spoke on the phone about your ads. Here are three examples of what we make. Which style do you like best? (if you say STOP we'll leave you alone)."
+    assert tb.SITE not in after and tb.PROMO_CODE not in after and "$" not in after and tb.problem(after) is None
+    assert tb.after_hello("Mike Jones").startswith("It's Mike, we spoke")
     for no in ("No", "nope.", "Wrong number", "not me", "you have the wrong number"):
         assert tb.says_no(no), no
     for yes in ("Yes", "yeah who is this", "This is Bob", "?", "speaking", "no problem, yes"):
@@ -339,5 +338,76 @@ def test_a_persons_own_promo_code_replaces_the_usual_one_everywhere_the_bot_uses
 
 
 def test_the_bot_is_told_which_pictures_went_out():
-    assert "Basic" in tb.PICTURES_SENT and "Quality" in tb.PICTURES_SENT
-    assert "two example pictures" in tb.instructions("Ace Fence")
+    assert "Basic" in tb.PICTURES_SENT and "Quality" in tb.PICTURES_SENT and "video of the Animated" in tb.PICTURES_SENT
+    told = tb.instructions("Ace Fence")
+    assert "came with three examples" in told and '"the third one" or "the video" Animated' in told and "name all three" in told
+
+
+def test_the_bot_is_told_that_our_price_comes_last():
+    told = tb.instructions("Ace Fence")
+    assert "OUR PRICE COMES DEAD LAST" in told and "5. One flyer or the 3-pack" in told
+    assert told.index("4. The email address") < told.index("5. One flyer or the 3-pack")
+    assert "Should the flyer\n    advertise your fence installs and repairs, or something else?" in told
+
+
+def test_the_bot_guesses_the_service_and_asks_them_to_confirm():
+    told = tb.instructions("Ace Fence")
+    assert "ask them to confirm or correct it" in told and "or something else?" in told
+    assert "WHAT WE KNOW ABOUT THEM" not in told
+    told = tb.instructions("Smith & Sons LLC", trade="Roofer", ad="New roofs  and leak repair.\nCall today")
+    assert "WHAT WE KNOW ABOUT THEM" in told and "from our list: Roofer" in told and '"New roofs and leak repair. Call today"' in told
+    assert "Never call them by a name unless they told you their name" in told
+
+
+def test_what_we_know_comes_from_the_leads_row():
+    class Db:
+        def execute(self, q, args):
+            class R:
+                def fetchone(self):
+                    return ("Fencing", "  ")
+            return R()
+    assert tb.known_for(Db(), 1) == {"trade": "Fencing"}
+
+
+def test_the_bot_takes_the_hint_and_the_text_limit_is_only_a_backstop():
+    told = tb.instructions("Ace Fence")
+    assert "TAKE THE HINT" in told and "never ask for the price or deal\nor the photo more than once" in told
+    assert 'that means none. Put it down as empty and never ask again' in told
+    assert '"ya" or "ok" to "one flyer or the 3-pack?" means one flyer' in told
+    assert tb.MAX_BOT_TEXTS >= 30
+    order_long = [("out", "x")] * 12 + [("in", "one")]
+    assert tb.decide("Ace Fence", order_long, ask=lambda b, t: tb.Reply(text="ok")).text == "ok"
+
+
+def test_asking_where_to_email_the_flyer_is_not_called_a_promise():
+    assert 'NOT a promise by a person: "What email should I send the finished flyer to?"' in tb.HANDOFF_CHECK
+    assert "{draft}" in tb.HANDOFF_CHECK and tb.HANDOFF_CHECK.format(draft="x")
+
+
+def test_the_last_question_has_no_price_and_names_the_promo_code():
+    told = tb.instructions("Ace Fence")
+    assert "OUR PRICE COMES DEAD LAST, AND NOT FROM YOU" in told
+    assert "Last thing: one Animated flyer or the 3-pack? And we'll be sure to use your\n    promo code FLYER40." in told
+    assert "promo code MIKE40." in tb.instructions("Ace Fence", "MIKE40")
+    assert "with both prices" not in told and "if they\nask what something costs, answer in one line" in told
+
+
+def test_an_answer_without_its_tags_is_asked_for_once_more(monkeypatch):
+    plain = "Thanks. Last thing: one Animated flyer or the 3-pack? And we'll be sure to use your promo code FLYER40."
+    answers = [plain, f"<text>{plain}</text>"]
+    prompts = []
+
+    def fake(prompt, system, **kw):
+        prompts.append(prompt)
+        return answers.pop(0)
+    monkeypatch.setattr(tb, "claude", fake)
+    r = tb.ask_claude("Ace Fence", [("out", "x"), ("in", "tougheddie03@gmail.com")])
+    assert r.text == plain and r.handoff is None and len(prompts) == 2
+    assert "none of the three output forms" in prompts[1] and plain in prompts[1] and "asked again" in r.raw
+    # a second miss still goes to a person: nothing untagged is ever sent
+    answers[:] = [plain, plain]
+    r = tb.ask_claude("Ace Fence", [("out", "x"), ("in", "ok")])
+    assert r.text is None and r.handoff == tb.NO_ANSWER
+    # and a tagged answer costs no second run
+    answers[:] = ["<text>ok</text>"]; prompts.clear()
+    assert tb.ask_claude("Ace Fence", [("in", "hi")]).text == "ok" and len(prompts) == 1

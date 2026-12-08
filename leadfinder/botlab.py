@@ -29,7 +29,7 @@ from . import textbot as tb
 
 RULES = Path(__file__).resolve().parent.parent / "web" / "scripts" / "rules.mjs"
 PICTURES = Path(__file__).resolve().parent.parent / "web" / "public" / "examples"
-EXAMPLES = ("basic", "quality")   # the same two, in the same order, as examplePictures in web/lib/consentWords.js
+EXAMPLES = ("basic.jpg", "quality.jpg", "animated.mp4")   # the same three, in the same order, as examplePictures in web/lib/consentWords.js
 # The same sentence as STOP_CONFIRMATION in web/lib/inbound.js.
 # The same sentence as CRISIS_REPLY in web/lib/safety.js.
 CRISIS_REPLY = "I'm an automated assistant and can't help with this, but people can. Call or text 988 any time, or 911 in an emergency."
@@ -190,8 +190,8 @@ class Lab:
                 return
             self.awaiting = False
             self.note(f'Texting is open for this number: they answered "{body[:500]}" to the first text.')
-            self.send(tb.after_hello(), "Sent as soon as they answer the first text, with two example pictures. Fixed wording, no AI.",
-                      pictures=[f"/examples/{n}.jpg" for n in EXAMPLES])
+            self.send(tb.after_hello(), "Sent as soon as they answer the first text, with the three examples. Fixed wording, no AI. Live, it is signed by whoever sent the first text.",
+                      pictures=[f"/examples/{n}" for n in EXAMPLES])
             self.tag("ai-outreach-sent")
             return
         if v["escalate"]:
@@ -345,9 +345,9 @@ def handler(lab: Lab, port: int):
             if self.path == "/api/state":
                 return self.state()
             # The example flyers that go out as pictures with text 2 (the calling app's own files).
-            name = self.path.removeprefix("/examples/").removesuffix(".jpg")
+            name = self.path.removeprefix("/examples/")
             if self.path.startswith("/examples/") and name in EXAMPLES:
-                return self.answer(200, (PICTURES / f"{name}.jpg").read_bytes(), "image/jpeg")
+                return self.answer(200, (PICTURES / name).read_bytes(), "video/mp4" if name.endswith(".mp4") else "image/jpeg")
             self.answer(404, b"{}")
 
         def do_POST(self):

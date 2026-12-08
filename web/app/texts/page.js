@@ -159,7 +159,9 @@ export default async function TextsPage({ searchParams }) {
                         {m.direction === 'in' && <Avatar name={lead?.business} id={open} />}
                         <div>
                           {m.media.map((id) => <a key={id} href={`/api/texts/media/${id}`} target="_blank" rel="noreferrer"><img className="bubble-pic" src={`/api/texts/media/${id}`} alt="Picture they texted" /></a>)}
-                          {(m.pictures || []).map((url) => <a key={url} href={url} target="_blank" rel="noreferrer"><img className="bubble-pic ours" src={url} alt="Example flyer sent with this text" /></a>)}
+                          {(m.pictures || []).map((url) => (/\.mp4$/.test(url)
+                ? <video key={url} className="bubble-pic ours" src={url} controls muted loop playsInline preload="metadata" />
+                : <a key={url} href={url} target="_blank" rel="noreferrer"><img className="bubble-pic ours" src={url} alt="Example flyer sent with this text" /></a>))}
                           {m.body && <p className="bubble-text">{m.body}</p>}
                           <small>{m.direction === 'out' && <b className={/^Bot/.test(m.sent_by || '') ? 'by bot' : 'by'}>{m.sent_by || 'You'}</b>}{m.direction === 'out' ? ' · ' : ''}{clock(m.created_at)}</small>
                         </div>

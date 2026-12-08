@@ -4,7 +4,7 @@ export const LATEST = {
   date: 'December 8, 2026',
   frontend: [
     'The button on a lead now reads "They said yes on the call: send the first text". It sends "Hey is this [business] or the owner of [business]?".',
-    'When they answer, two example flyers go out as pictures with the promo code, by themselves. There is no "Reply YES" step any more.',
+    'When they answer, three examples go out by themselves (a Basic picture, a Quality picture and a short Animated video), in a text signed with the first name of whoever sent the first text. There is no "Reply YES" step any more.',
     'Pictures you sent show in the conversation.',
     'The import box says "Everyone on this list said yes on a call to being texted". Leads imported without it are never texted until someone marks the yes on the lead.',
   ],
@@ -14,6 +14,7 @@ export const LATEST = {
     'An answer of "no" or "wrong number" is handed to you and nothing more is sent. STOP still blocks the number.',
     'The first text still needs a Do Not Call check from the last 31 days and only goes out 8 AM to 8 PM.',
     'The text with the examples ends "(if you say STOP we\'ll leave you alone)".',
+    'The bot now asks what the flyer should advertise first and brings up our price, the 3-pack and the promo code last.',
     'On a lead that belongs to one of your people, the bot uses that person\'s own promo code in its texts and on the order. Otherwise it uses the usual code.',
     'If the phone company refuses the pictures, the words still go out and a note says so.',
     'The test page (botlab) starts with the same first text and waits for your answer.',

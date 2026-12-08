@@ -158,7 +158,11 @@ function draw(pending) {
     } else {
       const m = el('div', 'msg ' + i.kind);
       if (i.picture) m.append(el('span', 'pic', 'A picture (pretend)'));
-      for (const src of i.pictures || []) { const img = el('img', 'sentpic'); img.src = src; img.alt = 'Example flyer sent with this text'; m.append(img); }
+      for (const src of i.pictures || []) {
+        const pic = el(src.endsWith('.mp4') ? 'video' : 'img', 'sentpic'); pic.src = src;
+        if (src.endsWith('.mp4')) { pic.controls = true; pic.muted = true; pic.loop = true; pic.autoplay = true; pic.playsInline = true; } else pic.alt = 'Example flyer sent with this text';
+        m.append(pic);
+      }
       if (i.body) m.append(el('p', '', i.body));
       const sm = el('small');
       if (i.kind === 'out') {
