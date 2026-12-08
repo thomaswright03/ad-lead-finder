@@ -43,7 +43,7 @@ export default function Terms() {
       <p>We build flyers to get attention and calls, but we do not promise any number of calls, customers or sales.</p>
 
       <h3>8. Text messages</h3>
-      <p>We send marketing texts only to numbers that agreed to them in writing. Some texts are written by an AI assistant. Message and data rates may apply. Reply STOP at any time to stop them. Never send a card number by text: payment is only ever taken on our Stripe pay page.</p>
+      <p>We send marketing texts only to numbers whose owner agreed to them, on a call with us or in writing. Some texts are written by an AI assistant. Message and data rates may apply. Reply STOP at any time to stop them. Never send a card number by text: payment is only ever taken on our Stripe pay page.</p>
 
       <h3>9. Our website and examples</h3>
       <p>The website, its text and its example flyers belong to us. The examples show a made-up business. Please do not copy them or use automated tools to collect content from the site.</p>

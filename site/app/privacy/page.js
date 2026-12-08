@@ -27,7 +27,7 @@ export default function Privacy() {
       <h3>Why we use it</h3>
       <ul>
         <li>To make and deliver the flyer you ordered, take payment and answer your questions.</li>
-        <li>To contact businesses about our service. We send marketing texts only to a number that has agreed to them in writing.</li>
+        <li>To contact businesses about our service. We send marketing texts only to a number whose owner agreed to them, on a call with us or in writing.</li>
         <li>To keep records of orders, and of who has asked us not to contact them.</li>
         <li>To keep the site working and stop misuse.</li>
       </ul>
