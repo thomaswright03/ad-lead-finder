@@ -444,7 +444,14 @@ def names_match(a: str, b: str, threshold: float = 0.85) -> bool:
     from difflib import SequenceMatcher
 
     na, nb = _norm(a), _norm(b)
-    return bool(na and nb) and (na == nb or SequenceMatcher(None, na, nb).ratio() >= threshold)
+    if not (na and nb):
+        return False
+    if na == nb or SequenceMatcher(None, na, nb).ratio() >= threshold:
+        return True
+    # A listing that adds the trade or town to the same name ("Mister Sparky" / "Mister Sparky
+    # Electrician Tucson"), whole words only and not for short names that could be anyone's.
+    short, long_ = sorted((na, nb), key=len)
+    return len(short) >= 12 and " " in short and f" {short} " in f" {long_} "
 
 
 def _maps_command(workdir: str) -> tuple[list[str], str] | None:
@@ -493,7 +500,7 @@ def _maps_search(query: str, geo: str | None, timeout: int) -> list[dict] | None
             f.write(query + "\n")
         args = ["-input", f"{seen_as}/q.txt", "-results", f"{seen_as}/out.json", "-json", "-depth", "1"]
         if geo:
-            args += ["-fast-mode", "-geo", geo, "-radius", "50000", "-zoom", "11", "-exit-on-inactivity", "15s"]
+            args += ["-fast-mode", "-geo", geo, "-radius", "50000", "-zoom", "11", "-exit-on-inactivity", "10s"]
         else:
             args += ["-exit-on-inactivity", "30s"]
         try:

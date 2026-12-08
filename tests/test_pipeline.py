@@ -498,6 +498,9 @@ def test_maps_lookup_reads_the_scraper_output_and_needs_a_name_match(monkeypatch
     calls.clear()
     monkeypatch.setattr(enrich, "_maps_search", lambda q, geo, timeout: calls.append(geo) or None)
     assert enrich.maps_phone("JR'S Painting LLC", "Nowhere") == "" and calls == [None]  # no scraper: skipped
+    assert enrich.names_match("Mister Sparky", "Mister Sparky Electrician Tucson")
+    assert not enrich.names_match("Pro Fence", "Pro Fence Supply Wholesale")  # too short to trust
+    assert not enrich.names_match("Desert Pipe Co", "Desert Pipeline Services")  # whole words only
     assert enrich.names_match("JR'S Painting LLC", "JR's Painting")
     assert not enrich.names_match("Radiant Wall LLC", "Radiant Walls & Doors Inc")
 
