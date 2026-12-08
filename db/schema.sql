@@ -183,3 +183,37 @@ create table if not exists order_flyers (
   caption  text,
   primary key (order_id, n)
 );
+
+-- People who work leads and earn a share of the sales they bring in (web/lib/people.js; the
+-- calling app's Payouts page). A lead belongs to the first person who calls or texts it.
+create table if not exists people (
+  key           text primary key,                       -- the name in lower case
+  name          text not null,
+  rate          int not null default 45,                -- percent of what the customer paid
+  code          text,                                   -- their own promo code, if any
+  pass_hash     text,                                   -- their own password (scrypt); null until they set it
+  setup_hash    text,                                   -- one-time setup link
+  setup_expires timestamptz,
+  active        boolean not null default true,
+  created_at    timestamptz not null default now()
+);
+create unique index if not exists people_code_idx on people (upper(code)) where code is not null;
+alter table leads add column if not exists owner text;
+alter table leads add column if not exists owner_since timestamptz;
+alter table leads add column if not exists owner_at timestamptz;
+-- One row per paid order that someone earned a share on.
+create table if not exists payouts (
+  order_id     text primary key,
+  person       text not null,
+  lead_id      bigint,
+  basis        text not null,                           -- 'lead' or 'code'
+  amount_cents int not null,
+  rate         int not null,
+  cents        int not null,
+  paid_at      timestamptz not null,
+  credited_at  timestamptz not null default now(),
+  paid_out_at  timestamptz,
+  paid_out_by  text,
+  removed_at   timestamptz,
+  removed_why  text
+);

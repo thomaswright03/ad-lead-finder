@@ -31,16 +31,18 @@ export function problemLine(lead) {
   return /[.!?]$/.test(s) ? s : `${s}.`;
 }
 
-export function fill(text, lead) {
+/** code: the promo code to hand out, when the person texting has one of their own. */
+export function fill(text, lead, code) {
+  const own = String(code || '').trim().toUpperCase();
   return text
     .replaceAll('{business}', lead.business || 'your business')
     .replaceAll('{problem}', problemLine(lead))
-    .replaceAll('{price}', PRICE)
+    .replaceAll('{price}', own ? PRICE.replaceAll(CODE, own) : PRICE)
     .replaceAll('{site}', SITE)
     .replace(/ {2,}/g, ' ').trim();
 }
 
-export const filled = (lead) => TEMPLATES.map((t) => ({ id: t.id, name: t.name, text: fill(t.text, lead) }));
+export const filled = (lead, code) => TEMPLATES.map((t) => ({ id: t.id, name: t.name, text: fill(t.text, lead, code) }));
 
 // What to say when they pick up. The goal of the call is permission to text the examples.
 export const callScript = (lead) =>
