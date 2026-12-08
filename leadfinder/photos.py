@@ -60,17 +60,32 @@ def commons_lookup(title: str) -> tuple[str, str, str] | None:
     return info.get("thumburl") or info.get("url") or "", by, licence
 
 
+def _worth_retrying(e: Exception) -> bool:
+    """A timeout or a server-side error (5xx, 429), not a bad request."""
+    code = getattr(e, "code", None)
+    return code is None or code == 429 or (isinstance(code, int) and code >= 500)
+
+
+_pause = time.sleep
+
+
 def openverse_search(phrase: str) -> list[dict]:
     """Photos for a search phrase from Openverse, limited to public domain, CC0 and CC BY.
     Each is {"page", "url", "by"}; an empty list on any failure."""
     q = urllib.parse.urlencode({"q": phrase, "license": "cc0,pdm,by", "page_size": 20})
-    try:
-        req = urllib.request.Request("https://api.openverse.org/v1/images/?" + q, headers={"User-Agent": _UA})
-        with urllib.request.urlopen(req, timeout=20) as r:
-            results = json.load(r).get("results") or []
-    except Exception as e:  # noqa: BLE001
-        log.warning("Openverse search failed for %r: %s", phrase, e)
-        return []
+    results = None
+    for attempt in (1, 2):   # the site answers 504 now and then; a second try a moment later usually works
+        try:
+            req = urllib.request.Request("https://api.openverse.org/v1/images/?" + q, headers={"User-Agent": _UA})
+            with urllib.request.urlopen(req, timeout=20) as r:
+                results = json.load(r).get("results") or []
+            break
+        except Exception as e:  # noqa: BLE001
+            log.warning("Openverse search failed for %r (try %d): %s", phrase, attempt, e)
+            if attempt == 1 and _worth_retrying(e):
+                _pause(3)
+                continue
+            return []
     out = []
     for x in results:
         licence = str(x.get("license", "")).lower()

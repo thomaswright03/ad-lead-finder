@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import { TIERS, TURNAROUND, money } from '@/lib/site';
+import { CONTACT_EMAIL, TIERS, TURNAROUND, USUAL_TIME, money } from '@/lib/site';
 
 const QUALITY = money(TIERS.find((t) => t.id === 'quality').single);
 
@@ -157,7 +157,7 @@ export default function Home() {
             </details>
             <details>
               <summary>How fast will I get it?</summary>
-              <p>We start making it the moment you pay and email it {TURNAROUND}. If we need a photo from you first, we email you to ask.</p>
+              <p>We start making it the moment you pay and email it {TURNAROUND}, {USUAL_TIME}. If you haven&apos;t received yours by then, please reach out to our help team at <a href={`mailto:${CONTACT_EMAIL}`}>{CONTACT_EMAIL}</a> and we&apos;ll be sure to take your inquiry. If we need a photo from you first, we email you to ask.</p>
             </details>
             <details>
               <summary>Why only real photos?</summary>

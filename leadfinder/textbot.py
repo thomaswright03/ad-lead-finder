@@ -86,6 +86,11 @@ OPENER = ("Hi, this is {sender}. You said I could text you about ads for {busine
           "Any questions, just text me back. Reply STOP to opt out.")
 
 COMPANY = os.environ.get("TEXT_COMPANY") or "Wright AI Solutions"
+# How long a flyer usually takes and who to write to when it is late (Thomas's wording, 2026-12-07).
+# The website shows the same sentence (USUAL_WAIT in site/lib/site.js), so change both together.
+HELP_EMAIL = os.environ.get("TEXT_HELP_EMAIL") or "admin@wright-ai-solutions.com"
+USUAL_WAIT = (f"Flyers usually arrive in 2 to 15 minutes. If you haven't received yours by then, please reach out "
+              f"to our help team at {HELP_EMAIL} and we'll be sure to take your inquiry.")
 # The first texts (Thomas, 2026-12-07). A business says yes to texts on a call and is tagged
 # ai-outreach-eligible. Text 1 only asks if it is them. When they answer, the app sends text 2: who
 # we are, the examples and the promo code (afterHello in web/lib/consentWords.js; after_hello here
@@ -144,6 +149,9 @@ FACTS = """WHAT YOU SELL (the only facts you may state):
   already has the code applied. On the order form at {site} they type the code in the promo code box.
 - They can order right here by text (see TAKING AN ORDER BY TEXT) or on the order form at {site}.
   Either way they pay by card on a secure Stripe page, and the finished flyer is emailed to them.
+- After they pay, the flyer usually arrives by email in 2 to 15 minutes. If they ask how long it
+  takes, say exactly that, with the word "usually". If theirs has not arrived by then, they can
+  email our help team at {help}; you may write that address.
 - The second text they got came with three examples: the first is a picture of a Basic flyer, the
   second a picture of a Quality flyer, the third a short video of an Animated flyer. So "the first
   one" is Basic, "the second one" Quality, "the third one" or "the video" Animated. More examples
@@ -157,7 +165,7 @@ FACTS = """WHAT YOU SELL (the only facts you may state):
 def facts(code: str | None = None) -> str:
     """code: the promo code this lead was given (the own code of the person whose lead it is)."""
     key = lambda k: k.replace("-", "")
-    return FACTS.format(site=SITE, code=code or PROMO_CODE,
+    return FACTS.format(site=SITE, code=code or PROMO_CODE, help=HELP_EMAIL,
                         **{key(k): price for k, (_, price) in PACKAGES.items()},
                         **{"f_" + key(k): full for k, (_, full) in FULL.items()})
 
@@ -177,8 +185,8 @@ HOW TO WRITE:
   or order. Do not repeat a line you already sent.
 - The only link you may write is {site}. The only dollar amounts you may write are the prices above.
 - You may name their promo code. Call it a promo code: do not use the words discount, percent off or sale.
-- Never promise results (more calls, more customers), turnaround times, discounts, refunds,
-  free work or anything not listed above.
+- Never promise results (more calls, more customers), turnaround times (saying "usually 2 to 15
+  minutes" is fine, a guaranteed time is not), discounts, refunds, free work or anything not listed above.
 - Never call them by a name unless they told you their name in a text. Do not take a name from
   an email address.
 - Never say or imply you are a person. If they ask whether you are a bot, a robot, AI, automated
@@ -516,7 +524,7 @@ def order_text(business: str, order: dict, order_id: str, code: str | None = Non
 
 def paid_text(email: str, package: str = "") -> str:
     flyers = "Your flyers are" if (package or "").endswith("-3") else "Your flyer is"
-    return f"Payment received, thank you. {flyers} being made and will be emailed to {email}. Any questions, just text me back."
+    return f"Payment received, thank you. {flyers} being made and will be emailed to {email}. {USUAL_WAIT}"
 
 
 def order_summary(order: dict, order_id: str, code: str | None = None) -> str:
