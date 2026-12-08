@@ -4,13 +4,14 @@ import { draftMessage, emailOn } from '@/lib/email';
 import { findPackage, money } from '@/lib/site';
 import { listOrders } from '@/lib/store';
 import { markPaid } from './actions';
+import RetryForm from './RetryForm';
 import SendForm from './SendForm';
 
 export const dynamic = 'force-dynamic';
 export const metadata = { title: 'Orders · Wright AI Solutions', robots: { index: false } };
 
 const when = (d) => new Date(d).toLocaleString('en-US', { timeZone: 'America/Phoenix', dateStyle: 'short', timeStyle: 'short' });
-const FLYER = { needs_photo: 'Needs a photo from the customer', failed: 'Flyer failed, it will be tried again by hand' };
+const FLYER = { needs_photo: 'No flyer yet: it needs a photo. Add one below, or try again without.', failed: 'The flyer could not be made. Try again below.' };
 
 // Order inbox: what came in, the flyer once it is made, and the button that emails it.
 export default async function Orders() {
@@ -46,6 +47,9 @@ export default async function Orders() {
             <div>
               {!o.flyer && <p className="muted">{o.status === 'paid' ? (kickOn() ? 'Flyer is being made. It usually shows up here within ten minutes.' : 'Flyer not made yet. It is made on the next daily run.') : 'No flyer is made until the order is paid.'}</p>}
               {o.flyer && o.flyer.status !== 'done' && <p className="notice">{FLYER[o.flyer.status] || o.flyer.status}</p>}
+              {o.flyer && o.flyer.status !== 'done' && o.status === 'paid' && (
+                <RetryForm order={{ id: o.id, business: o.business, area: o.area, priceInfo: o.priceInfo, deal: o.deal }} />
+              )}
               {o.flyer?.status === 'done' && (
                 <div className="made">
                   <div className="made-pics">

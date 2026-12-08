@@ -228,3 +228,9 @@ th, td { padding: 12px 12px 12px 0; border-bottom: 1px solid var(--line); vertic
 
 .field.sign { max-width: 520px; margin: 4px 0 18px; }
 .pay h3 { margin-top: 22px; }
+
+.order .retry { display: grid; gap: 10px; margin: 12px 0; }
+.order .retry label { display: grid; gap: 4px; font-size: .9rem; }
+.order .retry input:not([type="file"]) { font: inherit; padding: 8px 10px; border-radius: 8px; border: 1px solid var(--line, #2a2a2a); background: transparent; color: inherit; width: 100%; }
+.order .retry-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+@media (max-width: 800px) { .order .retry-row { grid-template-columns: 1fr; } }

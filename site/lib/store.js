@@ -1,6 +1,6 @@
 // Orders and their uploads. With DATABASE_URL set they live in the Neon database (needed online,
 // where files don't stick around); without it they are JSON files under site/data for local use.
-import { mkdir, readFile, readdir, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, readdir, rm, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { dbOn, sql, tables } from './db';
@@ -37,6 +37,23 @@ export async function saveFiles(id, kind, files) {
     names.push(name);
   }
   return names;
+}
+
+/** Remove an order's uploads of one kind ('ad' or 'photo'), before saving new ones in their place. */
+export async function clearFiles(id, kind) {
+  if (!okId(id) || !['ad', 'photo'].includes(kind)) return;
+  if (dbOn()) await sql`delete from order_files where order_id = ${id} and kind = ${kind}`;
+  else if (kind === 'photo') await rm(dirFor(id, kind), { recursive: true, force: true });
+}
+
+/**
+ * Forget a flyer that was not finished ("needs a photo" or "failed"), so the flyer maker takes
+ * the order again on its next run. A finished flyer is never touched.
+ */
+export async function resetFlyer(id) {
+  if (!okId(id)) return;
+  if (dbOn()) await sql`update orders set flyer_status = null, flyer_notes = null where id = ${id} and flyer_status is distinct from 'done'`;
+  else await rm(path.join(FLYERS, id), { recursive: true, force: true });
 }
 
 export async function getFile(id, kind, name) {
