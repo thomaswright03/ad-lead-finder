@@ -34,18 +34,24 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - name: Install pg_dump (PostgreSQL 17 client, reads 17 and older servers)
+      - name: Install pg_dump (PostgreSQL 18 client, reads 18 and older servers)
         run: |
           sudo apt-get install -y -q postgresql-common >/dev/null
           sudo /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y >/dev/null
-          sudo apt-get install -y -q postgresql-client-17 >/dev/null
+          sudo apt-get install -y -q postgresql-client-18 >/dev/null
       - name: Dump the database
         run: |
           if [ -z "$DATABASE_URL" ]; then echo "::error::The DATABASE_URL secret is missing."; exit 1; fi
           mkdir -p backup
           file="backup/leads-$(date -u +%Y-%m-%d).dump"
-          /usr/lib/postgresql/17/bin/pg_dump --format=custom --compress=9 --no-owner --no-privileges --dbname="$DATABASE_URL" --file="$file"
-          /usr/lib/postgresql/17/bin/pg_restore --list "$file" > /dev/null   # the file opens and lists every table
+          # Never dump through Neon's pooler: pg_dump empties search_path for its session, and on a
+          # pooled connection that setting stays on the shared server connection, so every later
+          # client handed that connection fails with "no schema has been selected to create in"
+          # (this took the lead finder and the text bot down on 2026-12-08). The direct address is
+          # the same host without "-pooler".
+          direct_url="${DATABASE_URL/-pooler./.}"
+          /usr/lib/postgresql/18/bin/pg_dump --format=custom --compress=9 --no-owner --no-privileges --dbname="$direct_url" --file="$file"
+          /usr/lib/postgresql/18/bin/pg_restore --list "$file" > /dev/null   # the file opens and lists every table
           if [ -n "$BACKUP_PASSPHRASE" ]; then
             gpg --batch --yes --pinentry-mode loopback --passphrase "$BACKUP_PASSPHRASE" --symmetric --cipher-algo AES256 "$file" && rm "$file"
           fi
