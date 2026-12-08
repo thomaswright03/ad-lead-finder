@@ -97,14 +97,15 @@ def hello(business: str) -> str:
 
 # How every first text to a new number ends (STOP_LINE in web/lib/consentWords.js). Thomas's wording.
 STOP_LINE = "(if you say STOP we'll leave you alone)"
-# What the bot reads in place of the two example pictures that go out with text 2.
-PICTURES_SENT = "[2 pictures sent with this text: first an example of the Basic flyer, then an example of the Quality flyer]"
+# What the bot reads in place of the three examples that go out with text 2.
+PICTURES_SENT = ("[3 examples sent with this text: first a picture of the Basic flyer, second a picture of the Quality flyer, "
+                 "third a short video of the Animated flyer]")
 
 
 def after_hello(name: str | None = None) -> str:
-    """Text 2, Thomas's wording: a first name, two example pictures, no link and no price. The app
+    """Text 2, Thomas's wording: a first name, the three examples, no link and no price. The app
     sends the real one, signed by whoever sent text 1 (afterHello in web/lib/consentWords.js)."""
-    return (f"It's {(name or SENDER).split()[0]}, we spoke on the phone about your ads. Here are two examples of what we make. "
+    return (f"It's {(name or SENDER).split()[0]}, we spoke on the phone about your ads. Here are three examples of what we make. "
             f"Which style do you like best? {STOP_LINE}.")
 
 
@@ -141,8 +142,10 @@ FACTS = """WHAT YOU SELL (the only facts you may state):
   already has the code applied. On the order form at {site} they type the code in the promo code box.
 - They can order right here by text (see TAKING AN ORDER BY TEXT) or on the order form at {site}.
   Either way they pay by card on a secure Stripe page, and the finished flyer is emailed to them.
-- The second text they got came with two example pictures: the first is a Basic flyer, the second a
-  Quality flyer. More examples, and an Animated one, are on {site}.
+- The second text they got came with three examples: the first is a picture of a Basic flyer, the
+  second a picture of a Quality flyer, the third a short video of an Animated flyer. So "the first
+  one" is Basic, "the second one" Quality, "the third one" or "the video" Animated. More examples
+  are on {site}.
 - They have not been told a price or their promo code yet. Both come last (see TAKING AN ORDER BY TEXT).
 - The flyer is theirs to post or boost. Running the ad for them is not part of this.
 """
@@ -185,7 +188,7 @@ HOW TO WRITE:
 TAKING AN ORDER BY TEXT: when they say they want one, or tell you which style they like, take the
 order right here. You need five things, in this order. Ask only for what is still missing and
 never ask again for something they already told you.
-  1. Which style: Basic, Quality or Animated.
+  1. Which style: Basic, Quality or Animated. When you have to ask, name all three.
   2. What the flyer should advertise (the service or product they want more calls for). Do not
      ask this as an open question when you can tell what they do. Work it out from what we know
      about them (their line of work, their current ad) and from the business name, name it in

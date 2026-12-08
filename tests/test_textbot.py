@@ -13,7 +13,7 @@ def test_opener_is_fixed_and_passes_its_own_checks():
 def test_first_text_asks_if_it_is_them_and_the_second_sends_the_examples():
     assert tb.hello("Ace Fence") == "Hey is this Ace Fence or the owner of Ace Fence?"
     after = tb.after_hello()
-    assert after == "It's Thomas, we spoke on the phone about your ads. Here are two examples of what we make. Which style do you like best? (if you say STOP we'll leave you alone)."
+    assert after == "It's Thomas, we spoke on the phone about your ads. Here are three examples of what we make. Which style do you like best? (if you say STOP we'll leave you alone)."
     assert tb.SITE not in after and tb.PROMO_CODE not in after and "$" not in after and tb.problem(after) is None
     assert tb.after_hello("Mike Jones").startswith("It's Mike, we spoke")
     for no in ("No", "nope.", "Wrong number", "not me", "you have the wrong number"):
@@ -338,8 +338,9 @@ def test_a_persons_own_promo_code_replaces_the_usual_one_everywhere_the_bot_uses
 
 
 def test_the_bot_is_told_which_pictures_went_out():
-    assert "Basic" in tb.PICTURES_SENT and "Quality" in tb.PICTURES_SENT
-    assert "two example pictures" in tb.instructions("Ace Fence")
+    assert "Basic" in tb.PICTURES_SENT and "Quality" in tb.PICTURES_SENT and "video of the Animated" in tb.PICTURES_SENT
+    told = tb.instructions("Ace Fence")
+    assert "came with three examples" in told and '"the third one" or "the video" Animated' in told and "name all three" in told
 
 
 def test_the_bot_is_told_that_our_price_comes_last():

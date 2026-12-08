@@ -21,20 +21,21 @@ export const isHello = (wording) => /^Hey is this /.test(String(wording || ''));
 /** How every first text to a new number ends. Thomas's wording, 2026-12-07. */
 export const STOP_LINE = "(if you say STOP we'll leave you alone)";
 
-/** The example flyers that go out as pictures with text 2: Basic first, then Quality. They are
- *  files of this app (public/examples), so the address always matches the version that is live. */
+/** The example flyers that go out with text 2: a picture of Basic, a picture of Quality, then a
+ *  short video of Animated (about 330 KB, small enough for a picture text). They are files of this
+ *  app (public/examples), so the address always matches the version that is live. */
 export const examplePictures = () => {
   const app = (process.env.APP_URL || process.env.CALLING_APP_URL || 'https://lead-calls-parkless.vercel.app').replace(/\/$/, '');
-  return ['basic', 'quality'].map((n) => `${app}/examples/${n}.jpg`);
+  return ['basic.jpg', 'quality.jpg', 'animated.mp4'].map((n) => `${app}/examples/${n}`);
 };
 
-/** Text 2, sent when they answer text 1, with two example pictures. Thomas's wording (2026-12-07):
+/** Text 2, sent when they answer text 1, with the three examples. Thomas's wording (2026-12-07):
  *  a first name, no company, no link, no price. The price comes last, when the order is taken.
  *  from: whoever sent text 1. owner: whose lead it is, used when the bot sent text 1 itself.
  *  With neither, the first name in TEXT_SENDER (Thomas). */
 export const afterHello = (from, owner) => {
   const name = firstName(from) || firstName(owner) || firstName(process.env.TEXT_SENDER || 'Thomas') || COMPANY();
-  return `It's ${name}, we spoke on the phone about your ads. Here are two examples of what we make. Which style do you like best? ${STOP_LINE}.`;
+  return `It's ${name}, we spoke on the phone about your ads. Here are three examples of what we make. Which style do you like best? ${STOP_LINE}.`;
 };
 
 /** An answer to text 1 that means "not me": a person reads it and nothing more is sent. */
