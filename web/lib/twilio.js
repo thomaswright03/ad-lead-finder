@@ -13,13 +13,15 @@ export function tenDigits(phone) {
   return m ? m[1] : null;
 }
 
-/** Sends one text. Returns { sid, status } or throws an Error with Twilio's own explanation. */
-export async function sendSms(to, body, post = fetch) {
+/** Sends one text. `pictures` are public web addresses of images to send with it (a picture text).
+ *  Returns { sid, status } or throws an Error with Twilio's own explanation. */
+export async function sendSms(to, body, post = fetch, pictures = []) {
   const digits = tenDigits(to);
   if (!digits) throw new Error('That phone number is not a 10-digit US number.');
   const from = process.env.TWILIO_FROM;
   const form = new URLSearchParams({ To: `+1${digits}`, Body: body });
   form.set(from.startsWith('MG') ? 'MessagingServiceSid' : 'From', from);
+  for (const url of (pictures || []).slice(0, 4)) form.append('MediaUrl', url);
   const sid = process.env.TWILIO_ACCOUNT_SID;
   const res = await post(`https://api.twilio.com/2010-04-01/Accounts/${sid}/Messages.json`, {
     method: 'POST',

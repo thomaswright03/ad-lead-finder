@@ -29,6 +29,8 @@ def test_it_starts_the_way_a_live_conversation_does():
     l.say("Yes who is this")
     assert outs(l) == [tb.hello("Ace Fence"), tb.after_hello()] and l.tags == ["ai-outreach-eligible", "ai-outreach-sent"]
     assert [i["kind"] for i in l.items] == ["out", "in", "out"] and l.status() == "answering"
+    assert l.items[2]["pictures"] == ["/examples/basic.jpg", "/examples/quality.jpg"] and all((bl.PICTURES / f"{n}.jpg").exists() for n in bl.EXAMPLES)
+    assert l.texts()[2][1].endswith(tb.PICTURES_SENT) and not l.items[0]["pictures"]
     l.start("Gila Landscaping")
     assert "Gila Landscaping" in outs(l)[0] and len(l.items) == 1
 

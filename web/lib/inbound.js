@@ -1,7 +1,8 @@
 import { botMode, deliver, startBotRun } from './bot';
-import { afterHello, afterYes, consentFor, isHello, recordYes, saysNo, saysYes } from './consent';
+import { afterHello, afterYes, consentFor, examplePictures, isHello, recordYes, saysNo, saysYes } from './consent';
 import { sql, today } from './db';
 import { mailOwner } from './mail';
+import { codeForLead } from './people';
 import { recordOptOut } from './optout';
 import { asksNoFollowUp, CRISIS_REASON, CRISIS_REPLY, escalationReasons, isCarrierOptOutKeyword, isResubscribeKeyword, stopNeedsPersonReasons, stopRequestReason } from './safety';
 import { addNote, addTag, funnel, tagsOf } from './tags';
@@ -136,12 +137,14 @@ export async function handleInbound({ lead, phone, body, textId, send }) {
         ? `Texting is open for this number: they answered ${quote(body)} to the first text "${consent.wording}"`
         : `Written permission to text is on file: they replied ${quote(body)} to "${consent.wording}"`);
       if (tags.includes('ai-needs-human') || mode === 'off') return 'consent_recorded';
-      const next = first ? afterHello(consent.asked_by) : afterYes();
+      // Text 2 carries the example flyers as pictures, and the promo code of whoever's lead it is.
+      const next = first ? afterHello(consent.asked_by, await codeForLead(lead.id)) : afterYes();
       if (mode === 'on') {
-        const res = await deliver(lead.id, next, { by: 'Bot', ...(send && { send }) });
+        const res = await deliver(lead.id, next, { by: 'Bot', pictures: first ? examplePictures() : [], ...(send && { send }) });
         if (res.ok) await addTag(lead.id, 'ai-outreach-sent');
       } else {
-        await sql`insert into bot_drafts (lead_id, kind, body, status, reply_to) values (${lead.id}, 'reply', ${next}, 'draft', ${textId})`;
+        await sql`insert into bot_drafts (lead_id, kind, body, status, reply_to, after)
+                  values (${lead.id}, 'reply', ${next}, 'draft', ${textId}, ${first ? sql.json({ pictures: true }) : null})`;
       }
       return 'consent_recorded';
     }

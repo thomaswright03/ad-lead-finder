@@ -1,7 +1,7 @@
 import { sql, today, TZ } from './db';
 import { mailOwner } from './mail';
 import { optOutAlreadyRecorded, recordOptOut } from './optout';
-import { consentFor } from './consent';
+import { consentFor, examplePictures } from './consent';
 import { textingHours } from './hours.js';
 import { OUTCOMES } from './outcomes';
 import { describeFlags, disallowedLinks, latestStopRequest, liabilityFlags } from './safety';
@@ -123,7 +123,7 @@ async function flagSentText(lead, text, flags) {
  * that said yes on a call; `consentRequest` is the older "reply YES" wording, also once. And a
  * person (never the bot) may answer a business that texted this number first.
  */
-export async function deliver(leadId, body, { by = null, send = sendSms, confirmStop = false, consentRequest = false, hello = false, safety = false } = {}) {
+export async function deliver(leadId, body, { by = null, send = sendSms, confirmStop = false, consentRequest = false, hello = false, safety = false, pictures = [] } = {}) {
   if (!twilioOn()) return { error: 'Texting is not set up yet (the Twilio settings are missing).' };
   const [lead] = await sql`select id, business, phone, status from leads where id = ${leadId}`;
   const phone = tenDigits(lead?.phone);
@@ -172,18 +172,31 @@ export async function deliver(leadId, body, { by = null, send = sendSms, confirm
     }
   }
   let sent;
+  let withPictures = (pictures || []).filter(Boolean);
+  const carrierSaysStopped = async (e) => {
+    if (e.code !== 21610) return null;   // 21610: they replied STOP to this number at some point
+    await recordOptOut(leadId, { reason: 'the phone company says this number replied STOP', said: '', source: 'the phone company refusing a text' });
+    return { error: 'This number has opted out of texts. It is now marked Do not contact.', stopped: true };
+  };
   try {
-    sent = await send(phone, body);
+    sent = await (withPictures.length ? send(phone, body, undefined, withPictures) : send(phone, body));
   } catch (e) {
-    if (e.code === 21610) {   // they replied STOP to this number at some point
-      await recordOptOut(leadId, { reason: 'the phone company says this number replied STOP', said: '', source: 'the phone company refusing a text' });
-      return { error: 'This number has opted out of texts. It is now marked Do not contact.', stopped: true };
+    const out = await carrierSaysStopped(e);
+    if (out) return out;
+    if (!withPictures.length) return { error: `The text was not sent: ${e.message}` };
+    // The pictures were refused (a number that cannot send picture texts, say): the words still go.
+    try {
+      sent = await send(phone, body);
+    } catch (e2) {
+      return (await carrierSaysStopped(e2)) || { error: `The text was not sent: ${e2.message}` };
     }
-    return { error: `The text was not sent: ${e.message}` };
+    await addNote(leadId, `The example pictures could not be sent with a text (${e.message}), so it went out as words only.`);
+    withPictures = [];
   }
   await sql.begin(async (tx) => {
-    await tx`insert into texts (lead_id, phone, direction, body, sid, status, seen, sent_by)
-             values (${leadId}, ${phone}, 'out', ${body}, ${sent.sid || null}, ${sent.status || 'sent'}, true, ${by})`;
+    await tx`insert into texts (lead_id, phone, direction, body, sid, status, seen, sent_by, pictures)
+             values (${leadId}, ${phone}, 'out', ${body}, ${sent.sid || null}, ${sent.status || 'sent'}, true, ${by},
+                     ${withPictures.length ? sql.json(withPictures) : null})`;
     await tx`insert into activities (lead_id, outcome, notes) values (${leadId}, 'text_sent', ${body.slice(0, 200)})`;
     if (consentRequest || hello) {
       await tx`insert into text_consents (phone, lead_id, wording, asked_by, ask_sid)
@@ -237,7 +250,8 @@ export async function sendDraft(id, body, { by = null, send = sendSms } = {}) {
   // Who the text is from: the bot when it went out by itself, the bot plus the person who pressed
   // Send when they sent it as written, and just the person when they changed the wording.
   const sender = !by ? 'Bot' : text === draft.body.trim() ? `Bot, sent by ${by}` : by;
-  const res = await deliver(draft.lead_id, text, { by: sender, send, consentRequest: draft.kind === 'consent', hello: draft.kind === 'hello' });
+  const res = await deliver(draft.lead_id, text, { by: sender, send, consentRequest: draft.kind === 'consent', hello: draft.kind === 'hello',
+    pictures: draft.after?.pictures ? examplePictures() : [] });
   if (!res.ok) {
     await sql`update bot_drafts set status = ${res.stopped ? 'dismissed' : 'draft'} where id = ${id}`;
     return res;

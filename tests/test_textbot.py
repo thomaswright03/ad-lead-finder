@@ -13,9 +13,10 @@ def test_opener_is_fixed_and_passes_its_own_checks():
 def test_first_text_asks_if_it_is_them_and_the_second_sends_the_examples():
     assert tb.hello("Ace Fence") == "Hey is this Ace Fence or the owner of Ace Fence?"
     after = tb.after_hello()
-    assert after.startswith("It's Wright AI Solutions, we spoke on the phone about your ads.")
-    assert tb.SITE in after and tb.PROMO_CODE in after and "$14.99" in after and "Msg frequency varies" in after
-    assert after.endswith("Reply STOP to opt out.") and len(after) <= 320 and tb.problem(after) is None
+    assert after.startswith("It's Wright AI Solutions, we spoke on the phone about your ads. Here are two examples of what we make,")
+    assert tb.SITE in after and tb.PROMO_CODE in after and "$14.99" in after
+    assert after.endswith("(if you say STOP we'll leave you alone)") and len(after) <= 320 and tb.problem(after) is None
+    assert "promo code MIKE40 gets" in tb.after_hello("MIKE40") and tb.PROMO_CODE not in tb.after_hello("MIKE40")
     for no in ("No", "nope.", "Wrong number", "not me", "you have the wrong number"):
         assert tb.says_no(no), no
     for yes in ("Yes", "yeah who is this", "This is Bob", "?", "speaking", "no problem, yes"):
@@ -29,8 +30,8 @@ def test_permission_request_is_a_follow_up_with_the_fine_print_last():
     for part in ("marketing texts", "some automated", "Not required to buy", "STOP to opt out"):
         assert part in text
     after = tb.after_yes()
-    assert tb.SITE in after and tb.PROMO_CODE in after and "$14.99" in after and "Msg frequency varies" in after
-    assert after.endswith("Reply STOP to opt out.") and len(after) <= 320 and tb.problem(after) is None
+    assert tb.SITE in after and tb.PROMO_CODE in after and "$14.99" in after
+    assert after.endswith(tb.STOP_LINE) and len(after) <= 320 and tb.problem(after) is None
 
 
 def test_stop_in_any_wording():
@@ -326,3 +327,17 @@ def test_a_three_pack_is_called_flyers_and_a_hand_off_reason_has_one_full_stop()
     assert "Your flyers are being made" in tb.paid_text("a@b.co", "animated-3")
     assert "Your flyer is being made" in tb.paid_text("a@b.co", "quality") and "Your flyer is being made" in tb.paid_text("a@b.co")
     assert tb.read_reply("HANDOFF: They asked for a discount, which needs Thomas to answer.").handoff.endswith("answer")
+
+
+def test_a_persons_own_promo_code_replaces_the_usual_one_everywhere_the_bot_uses_it():
+    order = {"package": "quality", "service": "fence repair", "priceInfo": "", "deal": "", "notes": "", "email": "a@b.co"}
+    assert "with your code MIKE40 " in tb.order_text("Ace Fence", order, "x", "MIKE40")
+    assert "with code MIKE40" in tb.order_summary(order, "x", "MIKE40")
+    told = tb.instructions("Ace Fence", "MIKE40")
+    assert "MIKE40" in told and tb.PROMO_CODE not in told
+    assert tb.PROMO_CODE in tb.instructions("Ace Fence") and tb.PROMO_CODE in tb.order_text("Ace Fence", order, "x")
+
+
+def test_the_bot_is_told_which_pictures_went_out():
+    assert "Basic" in tb.PICTURES_SENT and "Quality" in tb.PICTURES_SENT
+    assert "two example pictures" in tb.instructions("Ace Fence")

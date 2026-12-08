@@ -18,12 +18,24 @@ export const hello = (business) => {
 /** True for a stored first text (as against the written permission request). */
 export const isHello = (wording) => /^Hey is this /.test(String(wording || ''));
 
-/** Text 2, sent when they answer text 1: who is texting, the examples, their promo code, and how
- *  to stop. from: the person who sent text 1, so it is signed by whoever made the call. */
-export const afterHello = (from) => {
+/** How every first text to a new number ends. Thomas's wording, 2026-12-07. */
+export const STOP_LINE = "(if you say STOP we'll leave you alone)";
+
+/** The example flyers that go out as pictures with text 2: Basic first, then Quality. They are
+ *  files of this app (public/examples), so the address always matches the version that is live. */
+export const examplePictures = () => {
+  const app = (process.env.APP_URL || process.env.CALLING_APP_URL || 'https://lead-calls-parkless.vercel.app').replace(/\/$/, '');
+  return ['basic', 'quality'].map((n) => `${app}/examples/${n}.jpg`);
+};
+
+/** Text 2, sent when they answer text 1: who is texting, two example pictures, their promo code,
+ *  and how to stop. from: the person who sent text 1, so it is signed by whoever made the call.
+ *  code: that person's own promo code when they have one. */
+export const afterHello = (from, code) => {
   const name = firstName(from);
-  return `It's ${name ? `${name} with ${COMPANY()}` : COMPANY()}, we spoke on the phone about your ads. Here's what we make: ${SITE} `
-    + `Your promo code ${CODE} gets flyers from $14.99. Which style do you like best? Msg frequency varies. Reply STOP to opt out.`;
+  const own = String(code || '').trim().toUpperCase() || CODE;
+  return `It's ${name ? `${name} with ${COMPANY()}` : COMPANY()}, we spoke on the phone about your ads. Here are two examples of what we make, `
+    + `more at ${SITE}. Your promo code ${own} gets flyers from $14.99. Which style do you like best? ${STOP_LINE}`;
 };
 
 /** An answer to text 1 that means "not me": a person reads it and nothing more is sent. */
@@ -53,7 +65,7 @@ export const consentRequest = (business, from) => {
  *  thing they do is answer it, and carries the "how often" line the first text has no room for. */
 export const afterYes = () =>
   `Perfect. Here's what we make: ${SITE} Your promo code ${CODE} gets flyers from $14.99. `
-  + 'Take a look and tell me which style you like best. Msg frequency varies. Reply STOP to opt out.';
+  + `Take a look and tell me which style you like best. ${STOP_LINE}`;
 
 /** A whole-message yes: "YES", "Yes.", "yes please", "ya", "send them", "go ahead".
  *  Not "yes but call me first": anything with more in it is read by a person. */

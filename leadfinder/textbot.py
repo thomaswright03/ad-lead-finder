@@ -95,10 +95,17 @@ def hello(business: str) -> str:
     return HELLO.format(business=(business or "your business").strip()[:60])
 
 
-def after_hello() -> str:
-    return (f"It's {COMPANY}, we spoke on the phone about your ads. Here's what we make: {SITE} "
-            f"Your promo code {PROMO_CODE} gets flyers from ${PACKAGES['basic'][1]}. Which style do you like best? "
-            "Msg frequency varies. Reply STOP to opt out.")
+# How every first text to a new number ends (STOP_LINE in web/lib/consentWords.js). Thomas's wording.
+STOP_LINE = "(if you say STOP we'll leave you alone)"
+# What the bot reads in place of the two example pictures that go out with text 2.
+PICTURES_SENT = "[2 pictures sent with this text: first an example of the Basic flyer, then an example of the Quality flyer]"
+
+
+def after_hello(code: str | None = None) -> str:
+    """Text 2. The app sends the real one, with two example pictures (afterHello in consentWords.js)."""
+    return (f"It's {COMPANY}, we spoke on the phone about your ads. Here are two examples of what we make, "
+            f"more at {SITE}. Your promo code {code or PROMO_CODE} gets flyers from ${PACKAGES['basic'][1]}. "
+            f"Which style do you like best? {STOP_LINE}")
 
 
 NOT_THEM = re.compile(r"^(no|nope|nah|n|no sorry|sorry no|not me|no its not|no it isnt|wrong number|wrong person|"
@@ -134,14 +141,16 @@ FACTS = """WHAT YOU SELL (the only facts you may state):
   already has the code applied. On the order form at {site} they type the code in the promo code box.
 - They can order right here by text (see TAKING AN ORDER BY TEXT) or on the order form at {site}.
   Either way they pay by card on a secure Stripe page, and the finished flyer is emailed to them.
-- Examples of finished flyers are on {site}.
+- The text that gave them the promo code came with two example pictures: the first is a Basic flyer,
+  the second a Quality flyer. More examples, and an Animated one, are on {site}.
 - The flyer is theirs to post or boost. Running the ad for them is not part of this.
 """
 
 
-def facts() -> str:
+def facts(code: str | None = None) -> str:
+    """code: the promo code this lead was given (the own code of the person whose lead it is)."""
     key = lambda k: k.replace("-", "")
-    return FACTS.format(site=SITE, code=PROMO_CODE,
+    return FACTS.format(site=SITE, code=code or PROMO_CODE,
                         **{key(k): price for k, (_, price) in PACKAGES.items()},
                         **{"f_" + key(k): full for k, (_, full) in FULL.items()})
 
@@ -266,7 +275,7 @@ def escalation(body: str) -> str | None:
 def after_yes() -> str:
     """What a business that texted first gets after its YES (afterYes in web/lib/consentWords.js sends the real one)."""
     return (f"Perfect. Here's what we make: {SITE} Your promo code {PROMO_CODE} gets flyers from ${PACKAGES['basic'][1]}. "
-            "Take a look and tell me which style you like best. Msg frequency varies. Reply STOP to opt out.")
+            f"Take a look and tell me which style you like best. {STOP_LINE}")
 
 
 def opener(business: str) -> str:
@@ -406,15 +415,15 @@ def claude(prompt: str, system: str, *, command: str = "claude", model: str | No
     return r.stdout
 
 
-def instructions(business: str = "{business}") -> str:
+def instructions(business: str = "{business}", code: str | None = None) -> str:
     """Everything the bot is told before it writes a reply."""
-    return SYSTEM.format(sender=SENDER, business=business, site=SITE, facts=facts())
+    return SYSTEM.format(sender=SENDER, business=business, site=SITE, facts=facts(code))
 
 
-def ask_claude(business: str, texts: list[tuple[str, str]], *, system: str | None = None, **kw) -> Reply:
+def ask_claude(business: str, texts: list[tuple[str, str]], *, system: str | None = None, code: str | None = None, **kw) -> Reply:
     """The reply to a lead's latest text. `system` swaps in other instructions (the test page uses it)."""
     out = claude(f"Conversation so far:\n{transcript(texts)}\n\nWrite the output now for their most recent message.",
-                 system or instructions(business), **kw)
+                 system or instructions(business, code), **kw)
     if out is None:
         return Reply(handoff=COULD_NOT_RUN)
     r = read_reply(out, [b for d, b in texts if d == "in"])
@@ -434,11 +443,11 @@ def pay_link(order_id: str) -> str:
     return f"{SITE}/pay/{order_id}"
 
 
-def order_text(business: str, order: dict, order_id: str) -> str:
+def order_text(business: str, order: dict, order_id: str, code: str | None = None) -> str:
     """The text that goes out once an order is taken: what, how much, and where to pay."""
     name, price = PACKAGES[order["package"]]
     flyers = "Your flyers" if order["package"].endswith("-3") else "Your flyer"
-    return (f"Got it. {name} for {(business or 'your business').strip()[:60]}: ${price} with your code {PROMO_CODE} "
+    return (f"Got it. {name} for {(business or 'your business').strip()[:60]}: ${price} with your code {code or PROMO_CODE} "
             f"(regular ${FULL[order['package']][1]}). Pay here and I'll get started: "
             f"{pay_link(order_id)} {flyers} will be emailed to {order['email']}.")
 
@@ -448,9 +457,9 @@ def paid_text(email: str, package: str = "") -> str:
     return f"Payment received, thank you. {flyers} being made and will be emailed to {email}. Any questions, just text me back."
 
 
-def order_summary(order: dict, order_id: str) -> str:
+def order_summary(order: dict, order_id: str, code: str | None = None) -> str:
     name, price = PACKAGES[order["package"]]
-    parts = [f"{name}, ${price} with code {PROMO_CODE}", f"advertises: {order['service']}"]
+    parts = [f"{name}, ${price} with code {code or PROMO_CODE}", f"advertises: {order['service']}"]
     parts += [f"{label}: {order[key]}" for label, key in (("price to show", "priceInfo"), ("deal", "deal"), ("notes", "notes")) if order.get(key)]
     return f"order {order_id} ({'; '.join(parts)}; flyer goes to {order['email']})"
 
@@ -609,10 +618,10 @@ def read_nudge(raw: str | None) -> Nudge:
     return Nudge(why="not a text message between <text> and </text>")
 
 
-def ask_nudge(business: str, texts: list[tuple[str, str]], stage: int, **kw) -> Nudge:
+def ask_nudge(business: str, texts: list[tuple[str, str]], stage: int, *, code: str | None = None, **kw) -> Nudge:
     """Nudge 1 or 2 for a lead who went quiet. One redraft when the first answer can't be sent."""
     system = (NUDGE_1 if stage == 1 else NUDGE_2).format(
-        sender=SENDER, business=business, site=SITE, facts=facts(), skip=SKIP_BLOCK)
+        sender=SENDER, business=business, site=SITE, facts=facts(code), skip=SKIP_BLOCK)
     prompt = f"Conversation so far:\n{transcript(texts)}\n\nWrite the output now."
     out = claude(prompt, system, **kw)
     if out is None:
@@ -641,6 +650,7 @@ alter table leads add column if not exists source text;
 alter table leads add column if not exists bot_hold text;
 alter table leads add column if not exists starred boolean not null default false;
 alter table bot_drafts add column if not exists after jsonb;
+alter table if exists texts add column if not exists pictures jsonb;
 alter table activities add column if not exists by text;
 create table if not exists lead_tags (
   lead_id bigint not null references leads(id) on delete cascade, tag text not null,
@@ -779,15 +789,27 @@ def save_draft(db, lead_id: int, kind: str, body: str, status: str, reply_to: in
 
 def thread(db, lead_id: int) -> list[tuple[str, str]]:
     """The conversation, oldest first. A picture they texted shows as "[picture]": the bot cannot see it."""
-    rows = db.execute("""select t.direction, t.body, (select count(*) from text_media m where m.text_id = t.id)
+    rows = db.execute("""select t.direction, t.body, (select count(*) from text_media m where m.text_id = t.id), t.pictures is not null
                          from texts t where t.lead_id = %s order by t.created_at, t.id""", (lead_id,)).fetchall()
-    return [(d, " ".join(x for x in (hide_card_numbers(b.strip()), "[picture]" if n else "") if x)) for d, b, n in rows]
+    return [(d, " ".join(x for x in (hide_card_numbers(b.strip()), "[picture]" if n else "", PICTURES_SENT if any(ours) else "") if x))
+            for d, b, n, *ours in rows]
+
+
+def code_for(db, lead_id: int) -> str | None:
+    """The promo code this lead's texts carry: the own code of the person whose lead it is
+    (codeForLead in web/lib/people.js), or None for the usual one."""
+    try:
+        row = db.execute("""select upper(p.code) from leads l join people p on p.key = lower(l.owner)
+                            where l.id = %s and p.active and p.code is not null""", (lead_id,)).fetchone()
+    except Exception:   # the people table is made by the app the first time Payouts is opened
+        return None
+    return row[0] if row else None
 
 
 EXT = {"image/jpeg": "jpg", "image/png": "png", "image/webp": "webp", "image/gif": "gif"}
 
 
-def make_order(db, lead_id: int, order: dict, *, download=None) -> str:
+def make_order(db, lead_id: int, order: dict, *, download=None, code: str | None = None) -> str:
     """Saves an order taken by text as an unpaid order, the same shape the website's order form
     saves, with the pictures they texted and (when we have it) their current ad. Returns its id."""
     business, phone, city, ad_url = db.execute("select business, phone, city, ad_image_url from leads where id = %s", (lead_id,)).fetchone()
@@ -796,7 +818,7 @@ def make_order(db, lead_id: int, order: dict, *, download=None) -> str:
     data = {"id": oid, "createdAt": datetime.now(timezone.utc).isoformat(timespec="seconds"), "package": order["package"],
             "price": float(price), "fullPrice": float(FULL[order["package"]][1]), "business": business or "", "name": "", "phone": phone or "", "email": order["email"],
             "page": "", "service": order["service"], "area": city or "", "priceInfo": order["priceInfo"], "deal": order["deal"],
-            "notes": order["notes"], "promo": PROMO_CODE, "status": "unpaid", "source": "text", "leadId": str(lead_id),
+            "notes": order["notes"], "promo": code or PROMO_CODE, "status": "unpaid", "source": "text", "leadId": str(lead_id),
             "adFiles": [], "photoFiles": []}
     db.execute("insert into orders (id, status, data) values (%s, 'unpaid', %s)", (oid, json.dumps(data)))
     files = [("photo", mt, bytes(blob)) for mt, blob in db.execute(
@@ -844,7 +866,8 @@ def work(db, *, ask=ask_claude, nudge=ask_nudge, check=ask_handoff, phone: str =
     for lead_id, business, last_id, waited in db.execute(NEED_REPLY, {"phone": phone, "limit": MAX_REPLIES}).fetchall():
         texts = thread(db, lead_id)
         last = texts[-1][1]
-        r = decide(business, texts, ask=ask)
+        code = code_for(db, lead_id)
+        r = decide(business, texts, ask=(lambda b, t: ask(b, t, code=code)) if code else ask)
         if r.handoff == COULD_NOT_RUN and float(waited or 0) < GIVE_UP_AFTER_HOURS:
             # Our own breakdown, not something the lead said: the next run tries again.
             log.warning("reply for lead %s not written this time; the next run tries again", lead_id)
@@ -860,9 +883,9 @@ def work(db, *, ask=ask_claude, nudge=ask_nudge, check=ask_handoff, phone: str =
             continue
         if r.order:
             # The order becomes an unpaid order now; the text with the total and the pay link is fixed wording.
-            oid = make_order(db, lead_id, r.order)
-            save_draft(db, lead_id, "reply", order_text(business, r.order, oid), status, last_id,
-                       {"tags": [{"tag": "ai-order-link-sent"}], "note": f"AI took an order by text: {order_summary(r.order, oid)}. Waiting for payment."})
+            oid = make_order(db, lead_id, r.order, code=code)
+            save_draft(db, lead_id, "reply", order_text(business, r.order, oid, code), status, last_id,
+                       {"tags": [{"tag": "ai-order-link-sent"}], "note": f"AI took an order by text: {order_summary(r.order, oid, code)}. Waiting for payment."})
             done["orders"] += 1
             continue
         if SAYS_NO.search(last):   # they may still text, but no more nudges
@@ -874,7 +897,8 @@ def work(db, *, ask=ask_claude, nudge=ask_nudge, check=ask_handoff, phone: str =
 
     for lead_id, business, last_id, second in db.execute(NEED_NUDGE, {"phone": phone, "limit": MAX_NUDGES}).fetchall():
         stage = 2 if second else 1
-        n = nudge(business, thread(db, lead_id), stage)
+        code = code_for(db, lead_id)
+        n = nudge(business, thread(db, lead_id), stage, code=code) if code else nudge(business, thread(db, lead_id), stage)
         if n.text:
             save_draft(db, lead_id, f"followup{stage}", n.text, status, last_id)
             done["nudges"] += 1
