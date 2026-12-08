@@ -377,3 +377,8 @@ def test_the_bot_takes_the_hint_and_the_text_limit_is_only_a_backstop():
     assert tb.MAX_BOT_TEXTS >= 30
     order_long = [("out", "x")] * 12 + [("in", "one")]
     assert tb.decide("Ace Fence", order_long, ask=lambda b, t: tb.Reply(text="ok")).text == "ok"
+
+
+def test_asking_where_to_email_the_flyer_is_not_called_a_promise():
+    assert 'NOT a promise by a person: "What email should I send the finished flyer to?"' in tb.HANDOFF_CHECK
+    assert "{draft}" in tb.HANDOFF_CHECK and tb.HANDOFF_CHECK.format(draft="x")
