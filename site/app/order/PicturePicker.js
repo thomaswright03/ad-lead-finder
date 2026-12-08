@@ -8,9 +8,9 @@ import { shrink } from '@/lib/shrink';
 // shown, so the order sends exactly these pictures, and they stay chosen after a failed try.
 /**
  * @param {{ id: string, name: string, limit: number, label: string, cta: string, hint?: string,
- *   error?: any, invalid?: boolean, extra?: any }} props
+ *   error?: any, invalid?: boolean, extra?: any, onFiles?: (files: File[]) => void }} props
  */
-export default function PicturePicker({ id, name, limit, label, cta, hint, error, invalid, extra = null }) {
+export default function PicturePicker({ id, name, limit, label, cta, hint, error, invalid, extra = null, onFiles }) {
   const input = useRef(/** @type {HTMLInputElement | null} */ (null));
   const [files, setFiles] = useState(/** @type {File[]} */ ([]));
   const [urls, setUrls] = useState(/** @type {string[]} */ ([]));
@@ -31,6 +31,7 @@ export default function PicturePicker({ id, name, limit, label, cta, hint, error
       input.current.files = dt.files;
     }
     setFiles(next);
+    onFiles?.(next);
   };
   const add = async (picked) => {
     const pics = [...picked].filter((f) => f.type.startsWith('image/'));

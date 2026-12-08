@@ -654,3 +654,11 @@ main { animation: rise .22s var(--ease-out) both; }
   .funnel-n { min-width: 36px; }
   .funnel-money th[scope="row"] { background: var(--soft); }
 }
+
+/* Phones and touch screens: every control has at least a 44x44px area to tap. */
+@media (pointer: coarse), (max-width: 760px) {
+  .side-toggle, .side-menu { width: 44px; height: 44px; }
+  .side-me button { min-height: 44px; padding-inline: var(--space-3); }
+  .link { min-height: 44px; display: inline-flex; align-items: center; }
+  .edit summary, .more summary { padding-block: 12px; }
+}

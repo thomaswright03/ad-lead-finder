@@ -5,8 +5,12 @@ Used when DATABASE_URL is set. Same interface as the SQLite Store, plus save_lea
 
 from __future__ import annotations
 
+import logging
 import os
+import re
 from pathlib import Path
+
+log = logging.getLogger(__name__)
 
 SCHEMA = Path(__file__).resolve().parent.parent / "db" / "schema.sql"
 
@@ -20,8 +24,13 @@ SCHEMA_LOCK = 72024001
 def apply_schema(db) -> None:
     """Applies db/schema.sql (safe to run again) in one transaction holding the shared schema lock.
     A transaction lock, not a session lock: Neon's pooled address may hand each statement outside a
-    transaction to a different server connection, and a session lock could then never be released."""
+    transaction to a different server connection, and a session lock could then never be released.
+    The schema is applied with search_path set to public for this transaction only, so it works even
+    on a connection whose search_path someone emptied (pg_dump does that; on 2026-12-08 a dump
+    through the pooler left it empty on a shared connection and every job failed with "no schema
+    has been selected to create in")."""
     with db.transaction():
+        db.execute("set local search_path = public")
         db.execute("set local lock_timeout = '30s'")
         db.execute("select pg_advisory_xact_lock(%s)", (SCHEMA_LOCK,))
         db.execute(SCHEMA.read_text())
@@ -29,6 +38,73 @@ def apply_schema(db) -> None:
 
 def database_url() -> str:
     return os.environ.get("DATABASE_URL", "").strip()
+
+
+def direct_url(url: str) -> str:
+    """Neon's direct address for a connection string: the same host without "-pooler". Any other
+    address is returned as it is."""
+    return re.sub(r"(@[^/?#]*?)-pooler\.", r"\1.", url, count=1)
+
+
+def _open(url: str):
+    import psycopg  # only needed when DATABASE_URL is set
+
+    # keepalives: a long search (the lead run spends most of its time on Facebook) must not let a
+    # network box in between forget the connection.
+    db = psycopg.connect(direct_url(url), autocommit=True, prepare_threshold=None, keepalives=1, keepalives_idle=60, keepalives_interval=20, keepalives_count=3)
+    db.execute("set search_path = public")
+    return db
+
+
+class Reconnecting:
+    """A job's database connection that survives being dropped. The daily lead run holds one
+    connection for its whole 45-minute search; on 2026-12-08 the server closed it ("SSL connection
+    has been closed unexpectedly") and the run lost the leads it had found. A statement that fails
+    because the connection is gone is tried once more on a new connection, unless it was inside a
+    transaction (that could only be retried as a whole). Everything else is the psycopg connection's."""
+
+    def __init__(self, url: str):
+        self._url = url
+        self._conn = _open(url)
+
+    def execute(self, *args, **kwargs):
+        import psycopg
+        from psycopg import pq
+
+        idle = self._conn.info.transaction_status == pq.TransactionStatus.IDLE
+        try:
+            return self._conn.execute(*args, **kwargs)
+        except psycopg.OperationalError:
+            if not idle or not (self._conn.closed or self._conn.broken):
+                raise
+            log.warning("The database connection was dropped; connecting again and retrying.")
+            try:
+                self._conn.close()
+            finally:
+                self._conn = _open(self._url)
+            return self._conn.execute(*args, **kwargs)
+
+    def __getattr__(self, name):
+        return getattr(self._conn, name)
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *exc):
+        self._conn.close()
+
+
+def connect(url: str | None = None):
+    """A connection for the scheduled jobs (lead finder, text bot, flyer runs, run records).
+
+    Each job is one long-lived connection, so it uses Neon's direct address, never the pooler: a
+    pooled server connection is shared, and a session setting someone else left on it (an empty
+    search_path after a pg_dump, as on 2026-12-08) would break every statement. On its own session
+    the job then sets search_path itself, so a changed setting can never reach it. The calling app
+    and the order site (many short serverless requests) stay on the pooled address."""
+    db = Reconnecting(url or database_url())
+    apply_schema(db)
+    return db
 
 
 def load_dotenv(path: str | Path = ".env") -> None:
@@ -45,10 +121,7 @@ def load_dotenv(path: str | Path = ".env") -> None:
 
 class PgStore:
     def __init__(self, url: str | None = None):
-        import psycopg  # only needed when DATABASE_URL is set
-
-        self.db = psycopg.connect(url or database_url(), autocommit=True, prepare_threshold=None)  # Neon's pooled address can't use prepared statements
-        apply_schema(self.db)
+        self.db = connect(url)
 
     def seen_page_ids(self, recheck_after_days: int = 0) -> set[str]:
         """Accounts not to check this run: every lead, and failures checked in the last N days (0 = all)."""
@@ -71,10 +144,18 @@ class PgStore:
         )
 
     def order_queries(self, queries: list[str]) -> list[str]:
-        """Searches never run first, then the ones run longest ago; among equals, the ones that found leads."""
-        known = {q: (last, leads) for q, last, leads in self.db.execute("select query, last_run, leads from lead_searches")}
-        far = (0, 0)
-        return sorted(queries, key=lambda q: (q in known, known[q][0].timestamp() if q in known else far[0], -(known[q][1] if q in known else 0)))
+        """Searches never run first, then the ones run longest ago; among equals, the ones that found
+        leads. A search that has come back empty (no ads at all) on two or more runs goes to the end,
+        so the run's time goes to searches that show ads (about 1 search in 5 found none on 2026-12-08)."""
+        known = {q: (last, leads, runs, ads) for q, last, leads, runs, ads in self.db.execute("select query, last_run, leads, runs, ads from lead_searches")}
+
+        def key(q):
+            if q not in known:
+                return (False, False, 0.0, 0)
+            last, leads, runs, ads = known[q]
+            return (True, (runs or 0) >= 2 and not ads, last.timestamp(), -(leads or 0))
+
+        return sorted(queries, key=key)
 
     def record_searches(self, by_query: dict) -> None:
         for q, c in by_query.items():

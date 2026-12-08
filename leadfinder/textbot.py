@@ -37,10 +37,11 @@ import subprocess
 import tempfile
 import urllib.request
 from dataclasses import dataclass
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 
-from .pins import BOT_MODEL, describe as pins
+from .pins import BOT_MODEL
+from .pins import describe as pins
 
 log = logging.getLogger(__name__)
 
@@ -55,19 +56,19 @@ LOWEST = min(p["promo"] for p in PRICE_LIST["packages"])
 PRICE = os.environ.get("TEXT_PRICE", f"${LOWEST:.2f} with code {PROMO_CODE}")
 SITE = os.environ.get("TEXT_SITE", "wrightaisolutions.org")
 SENDER = os.environ.get("TEXT_SENDER", "Thomas with Wright AI Solutions")
-DNC_MAX_AGE_DAYS = 31     # the Do Not Call Registry must be re-checked at least this often
-MAX_OPENERS = 25          # per run, so a big import goes out in paced batches
+DNC_MAX_AGE_DAYS = 31  # the Do Not Call Registry must be re-checked at least this often
+MAX_OPENERS = 25  # per run, so a big import goes out in paced batches
 MAX_REPLIES = 25
 MAX_NUDGES = 25
-NUDGE_1_AFTER_HOURS = 24      # quiet for a day after our last text
+NUDGE_1_AFTER_HOURS = 24  # quiet for a day after our last text
 NUDGE_2_AFTER_HOURS = 24 * 7  # a week after the first nudge; there is never a third
-MAX_LEAD_AGE_DAYS = 30        # no nudges to someone first texted longer ago than this
+MAX_LEAD_AGE_DAYS = 30  # no nudges to someone first texted longer ago than this
 TZ = os.environ.get("APP_TIMEZONE", "America/Phoenix")
 # A backstop only, far above a normal order (about 7 texts): it stops an endless back-and-forth,
 # such as a business line that auto-replies to every text. After this many bot texts a person takes over.
 MAX_BOT_TEXTS = 30
-GIVE_UP_AFTER_HOURS = 2   # a reply the bot still could not write after this long goes to a person
-MAX_LEN = 320             # two text segments
+GIVE_UP_AFTER_HOURS = 2  # a reply the bot still could not write after this long goes to a person
+MAX_LEN = 320  # two text segments
 
 # What can be ordered: id -> (name, full price), from prices.json (PACKAGES in site/lib/site.js reads the same).
 FULL = {p["id"]: (p["name"], f"{p['full']:.2f}") for p in PRICE_LIST["packages"]}
@@ -83,8 +84,7 @@ COMPANY = os.environ.get("TEXT_COMPANY") or "Wright AI Solutions"
 # How long a flyer usually takes and who to write to when it is late (Thomas's wording, 2026-12-07).
 # The website shows the same sentence (USUAL_WAIT in site/lib/site.js), so change both together.
 HELP_EMAIL = os.environ.get("TEXT_HELP_EMAIL") or "admin@wright-ai-solutions.com"
-USUAL_WAIT = (f"Flyers usually arrive in 2 to 15 minutes. If you haven't received yours by then, please reach out "
-              f"to our help team at {HELP_EMAIL} and we'll be sure to take your inquiry.")
+USUAL_WAIT = f"Flyers usually arrive in 2 to 15 minutes. If you haven't received yours by then, please reach out to our help team at {HELP_EMAIL} and we'll be sure to take your inquiry."
 # The first texts (Thomas, 2026-12-07). A business says yes to texts on a call and is tagged
 # ai-outreach-eligible. Text 1 only asks if it is them. When they answer, the app sends text 2: who
 # we are, the examples and the promo code (afterHello in web/lib/consentWords.js; after_hello here
@@ -117,19 +117,19 @@ def hello(business: str) -> str:
 # How every first text to a new number ends (STOP_LINE in web/lib/consentWords.js). Thomas's wording.
 STOP_LINE = "(if you say STOP we'll leave you alone)"
 # What the bot reads in place of the three examples that go out with text 2.
-PICTURES_SENT = ("[3 examples sent with this text: first a picture of the Basic flyer, second a picture of the Quality flyer, "
-                 "third a short video of the Animated flyer]")
+PICTURES_SENT = "[3 examples sent with this text: first a picture of the Basic flyer, second a picture of the Quality flyer, third a short video of the Animated flyer]"
 
 
 def after_hello(name: str | None = None) -> str:
     """Text 2, Thomas's wording: a first name, the three examples, no link and no price. The app
     sends the real one, signed by whoever sent text 1 (afterHello in web/lib/consentWords.js)."""
-    return (f"It's {(name or SENDER).split()[0]}, we spoke on the phone about your ads. Here are three examples of what we make. "
-            f"Which style do you like best? {STOP_LINE}.")
+    return f"It's {(name or SENDER).split()[0]}, we spoke on the phone about your ads. Here are three examples of what we make. Which style do you like best? {STOP_LINE}."
 
 
-NOT_THEM = re.compile(r"^(no|nope|nah|n|no sorry|sorry no|not me|no its not|no it isnt|wrong number|wrong person|"
-                      r"you have the wrong number|not the owner|im not the owner)$")
+NOT_THEM = re.compile(
+    r"^(no|nope|nah|n|no sorry|sorry no|not me|no its not|no it isnt|wrong number|wrong person|"
+    r"you have the wrong number|not the owner|im not the owner)$"
+)
 
 
 def says_no(body: str) -> bool:
@@ -142,8 +142,7 @@ def says_no(body: str) -> bool:
 # called: it asks them to reply YES and ends with the fine print. The same text as consentRequest
 # in web/lib/consentWords.js when no person's name is on it.
 FINE_PRINT = "(You're agreeing to marketing texts from us, some automated. Not required to buy. Msg & data rates may apply. STOP to opt out.)"
-CONSENT_REQUEST = ("Hey, it's {company}, following up on our call about ads for {business}. "
-                   "Can we text you a few examples and pricing? Reply YES and we'll send them.\n\n" + FINE_PRINT)
+CONSENT_REQUEST = "Hey, it's {company}, following up on our call about ads for {business}. Can we text you a few examples and pricing? Reply YES and we'll send them.\n\n" + FINE_PRINT
 
 
 def consent_request(business: str) -> str:
@@ -177,9 +176,9 @@ FACTS = """WHAT YOU SELL (the only facts you may state):
 def facts(code: str | None = None) -> str:
     """code: the promo code this lead was given (the own code of the person whose lead it is)."""
     key = lambda k: k.replace("-", "")
-    return FACTS.format(site=SITE, code=code or PROMO_CODE, help=HELP_EMAIL,
-                        **{key(k): price for k, (_, price) in PACKAGES.items()},
-                        **{"f_" + key(k): full for k, (_, full) in FULL.items()})
+    return FACTS.format(
+        site=SITE, code=code or PROMO_CODE, help=HELP_EMAIL, **{key(k): price for k, (_, price) in PACKAGES.items()}, **{"f_" + key(k): full for k, (_, full) in FULL.items()}
+    )
 
 
 SYSTEM = """You are texting on behalf of {sender}, a one-person business, with the owner of a
@@ -199,6 +198,12 @@ HOW TO WRITE:
 - You may name their promo code. Call it a promo code: do not use the words discount, percent off or sale.
 - Never promise results (more calls, more customers), turnaround times (saying "usually 2 to 15
   minutes" is fine, a guaranteed time is not), discounts, refunds, free work or anything not listed above.
+- If they ask whether it will work, or for a guarantee, answer honestly in one line, without
+  promising anything: say plainly that you can't guarantee results (no ad can), then say what the
+  flyer does (a clear photo, headline and price that make the ad easier to notice and act on) and
+  carry on with the order. For example: "I can't guarantee more customers, no one honestly can. What
+  the flyer does is make your ad clear and eye-catching so people know what you do and how to call."
+  Do not hand them to a person just because they asked.
 - Never call them by a name unless they told you their name in a text. Do not take a name from
   an email address.
 - Never say or imply you are a person. If they ask whether you are a bot, a robot, AI, automated
@@ -282,14 +287,37 @@ ESCALATE = [
     (r"\b(my order|i ordered|i (already )?paid|already paid|where('s| is) my)\b", "customer asking about an order"),
     (r"\b(f+u+c+k\w*|shit\w*|asshole|bitch\w*|scam\w*|fraud\w*|spam\w*)\b", "angry wording"),
 ]
-STOP_WORDS = {"stop", "stopall", "stop all", "unsubscribe", "cancel", "end", "quit", "revoke", "optout", "opt out",
-              "remove", "remove me", "unsub", "stop texting", "stop texts", "do not text", "dont text", "leave me alone"}
+STOP_WORDS = {
+    "stop",
+    "stopall",
+    "stop all",
+    "unsubscribe",
+    "cancel",
+    "end",
+    "quit",
+    "revoke",
+    "optout",
+    "opt out",
+    "remove",
+    "remove me",
+    "unsub",
+    "stop texting",
+    "stop texts",
+    "do not text",
+    "dont text",
+    "leave me alone",
+}
 STOP_PHRASES = re.compile(
     r"\b(stop (texting|messaging|contacting|sending)|do(n'?t| not) (text|message|contact)|remove me|take me off|"
-    r"leave me alone|lose (this|my) number|unsubscribe|opt(ed)? ?out)\b", re.I)
+    r"leave me alone|lose (this|my) number|unsubscribe|opt(ed)? ?out)\b",
+    re.I,
+)
 # Not a stop request: they may still text, but the nudges must end.
-SAYS_NO = re.compile(r"\b(not interested|no thanks?|no thank you|we'?re (all )?(good|set)|i'?m (all )?(good|set)|don'?t need (it|this|any)|"
-                     r"no need to (follow up|reach out|check in)|already have (someone|somebody|a guy|one))\b", re.I)
+SAYS_NO = re.compile(
+    r"\b(not interested|no thanks?|no thank you|we'?re (all )?(good|set)|i'?m (all )?(good|set)|don'?t need (it|this|any)|"
+    r"no need to (follow up|reach out|check in)|already have (someone|somebody|a guy|one))\b",
+    re.I,
+)
 
 
 PAY_DETAILS = re.compile(r"\b(card number|card details|card info|cvv|routing number|social security)\b", re.I)
@@ -332,6 +360,20 @@ LINK = re.compile(r"(?:https?://|www\.)\S+|\b[\w-]+(?:\.[\w-]+)*\.(?:com|org|net
 EMAIL = re.compile(r"[\w.+-]+@[\w-]+(?:\.[\w-]+)+")
 MONEY = re.compile(r"\$\s?(\d[\d,]*(?:\.\d{1,2})?)")
 PROMISE = re.compile(r"\b(guarantee|guaranteed|promise|refund|free\b|discount|% ?off|percent off|today only|within \d+ (hours?|days?))", re.I)
+# "I can't guarantee more customers" is the honest answer, not a promise: these words are fine when a
+# negation comes just before them (the same rule as web/lib/safety.js, which checks sent texts). The
+# deal words (free, discount, percent off) stay blocked either way: we only ever say "promo code".
+NEGATED_OK = {"guarantee", "guaranteed", "promise", "refund"}
+NEGATION_BEFORE = re.compile(r"\b(?:no|not|never|nobody|no one|can'?t|cannot|won'?t|don'?t|doesn'?t|isn'?t|aren'?t|unable\s+to|without)\s+(?:\w+\s+){0,4}$", re.I)
+
+
+def negated_before(text: str, index: int) -> bool:
+    return bool(NEGATION_BEFORE.search(text[max(0, index - 60) : index]))
+
+
+def straight(text: str) -> str:
+    """Curly quotes and apostrophes as plain ones, so "can’t" reads like "can't"."""
+    return re.sub(r"[‘’ʼ`´]", "'", re.sub(r"[“”]", '"', text or ""))
 
 
 # Deal words are fine when the bot is talking about the deal on THEIR flyer: repeating a deal they
@@ -348,14 +390,14 @@ def _amount(a: str) -> float:
 def problem(text: str, lead_texts=()) -> str | None:
     """Why this draft must not be sent, or None when it is fine. `lead_texts` are the lead's own
     texts: a dollar amount or a deal they stated (for their flyer) may be repeated back to them."""
-    t = (text or "").strip()
+    t = straight(text).strip()
     theirs = {_amount(a) for said in lead_texts for a in NUMBER.findall(said or "")}
     stated = " ".join(said.lower() for said in lead_texts if said and "?" not in said)
     if not t:
         return "empty"
     if len(t) > MAX_LEN:
         return f"too long ({len(t)} characters)"
-    for link in LINK.findall(EMAIL.sub(" ", t)):   # an email address they gave is not a link
+    for link in LINK.findall(EMAIL.sub(" ", t)):  # an email address they gave is not a link
         host = re.sub(r"^(https?://)?(www\.)?", "", link.lower()).split("/")[0].rstrip(".,!?)")
         if host != SITE.lower():
             return f"link to {host}"
@@ -364,22 +406,24 @@ def problem(text: str, lead_texts=()) -> str | None:
             return f"price ${amount} is not on the price list"
     for m in PROMISE.finditer(t):
         word = m.group(0).lower()
-        if DEAL_WORD.fullmatch(word) and (word in stated or THEIR_DEAL.search(t[max(0, m.start() - 12):m.end() + 30])):
+        if DEAL_WORD.fullmatch(word) and (word in stated or THEIR_DEAL.search(t[max(0, m.start() - 12) : m.end() + 30])):
+            continue
+        if word in NEGATED_OK and negated_before(t, m.start()):
             continue
         return f'promises something ("{m.group(0)}")'
     for m in PAY_DETAILS.finditer(t):
         # "I can't take a card number by text" is the right thing to say; asking for one is not.
-        if not NOT_THIS.search(re.split(r"[.?!]", t[:m.start()])[-1]):
+        if not NOT_THIS.search(re.split(r"[.?!]", t[: m.start()])[-1]):
             return "asks for payment details"
     return None
 
 
 @dataclass
 class Reply:
-    text: str | None = None      # the text to send
-    handoff: str | None = None   # or why a person should take over
-    raw: str | None = None       # exactly what Claude answered, for the test page
-    order: dict | None = None    # or an order taken by text, checked and ready to become a pay link
+    text: str | None = None  # the text to send
+    handoff: str | None = None  # or why a person should take over
+    raw: str | None = None  # exactly what Claude answered, for the test page
+    order: dict | None = None  # or an order taken by text, checked and ready to become a pay link
 
 
 def read_order(raw: str) -> tuple[dict | None, str]:
@@ -391,8 +435,14 @@ def read_order(raw: str) -> tuple[dict | None, str]:
     if not isinstance(data, dict):
         return None, "it was not readable"
     text = lambda key, most=300: re.sub(r"\s+", " ", str(data.get(key) or "")).strip()[:most]
-    order = {"package": text("package", 20).lower(), "service": text("service"), "priceInfo": text("priceInfo"),
-             "deal": text("deal"), "email": text("email", 160), "notes": text("notes", 1000)}
+    order = {
+        "package": text("package", 20).lower(),
+        "service": text("service"),
+        "priceInfo": text("priceInfo"),
+        "deal": text("deal"),
+        "email": text("email", 160),
+        "notes": text("notes", 1000),
+    }
     if order["package"] not in PACKAGES:
         return None, "the flyer type was missing"
     if not re.fullmatch(r"[^@\s]+@[^@\s]+\.[^@\s]+", order["email"]):
@@ -402,7 +452,7 @@ def read_order(raw: str) -> tuple[dict | None, str]:
     return order, ""
 
 
-NO_ANSWER = "the bot gave no usable answer"   # none of the three output forms
+NO_ANSWER = "the bot gave no usable answer"  # none of the three output forms
 
 
 def read_reply(raw: str, lead_texts=()) -> Reply:
@@ -418,7 +468,7 @@ def read_reply(raw: str, lead_texts=()) -> Reply:
         return Reply(handoff=f"the bot's draft was blocked: {bad}") if bad else Reply(text=text)
     m = re.search(r"HANDOFF:\s*(.+)", raw)
     if m:
-        return Reply(handoff=m.group(1).strip()[:200].rstrip(". "))   # notes add their own full stop
+        return Reply(handoff=m.group(1).strip()[:200].rstrip(". "))  # notes add their own full stop
     return Reply(handoff=NO_ANSWER)
 
 
@@ -427,7 +477,7 @@ def transcript(texts: list[tuple[str, str]]) -> str:
 
 
 COULD_NOT_RUN = "the bot could not run"
-FAILURES: list[str] = []      # why Claude could not run, this process; the run ends red when there are any
+FAILURES: list[str] = []  # why Claude could not run, this process; the run ends red when there are any
 
 
 def claude_env() -> dict:
@@ -439,11 +489,10 @@ def claude_env() -> dict:
     return env
 
 
-def claude(prompt: str, system: str, *, command: str = "claude", model: str | None = None,
-           timeout: int = 180, run=subprocess.run) -> str | None:
+def claude(prompt: str, system: str, *, command: str = "claude", model: str | None = None, timeout: int = 180, run=subprocess.run) -> str | None:
     """One answer from Claude Code in print mode, with every tool switched off. None when it could not run."""
-    cmd = [command, "-p", prompt, "--system-prompt", system, "--tools", "", "--model", model or BOT_MODEL]   # pinned in claude.json
-    with tempfile.TemporaryDirectory() as tmp:   # an empty folder: nothing of ours for it to read
+    cmd = [command, "-p", prompt, "--system-prompt", system, "--tools", "", "--model", model or BOT_MODEL]  # pinned in claude.json
+    with tempfile.TemporaryDirectory() as tmp:  # an empty folder: nothing of ours for it to read
         try:
             r = run(cmd, cwd=tmp, capture_output=True, text=True, timeout=timeout, stdin=subprocess.DEVNULL, env=claude_env())
         except subprocess.TimeoutExpired:
@@ -468,9 +517,8 @@ def known(trade: str | None = None, ad: str | None = None) -> str:
     if (trade or "").strip():
         lines.append(f"- Their line of work, from our list: {' '.join(trade.split())[:80]}")
     if (ad or "").strip():
-        lines.append(f"- The words of the ad they run now: \"{' '.join(ad.split())[:400]}\"")
-    return ("WHAT WE KNOW ABOUT THEM (use it to guess what the flyer should advertise, then ask them to confirm):\n"
-            + "\n".join(lines) + "\n") if lines else ""
+        lines.append(f'- The words of the ad they run now: "{" ".join(ad.split())[:400]}"')
+    return ("WHAT WE KNOW ABOUT THEM (use it to guess what the flyer should advertise, then ask them to confirm):\n" + "\n".join(lines) + "\n") if lines else ""
 
 
 def instructions(business: str = "{business}", code: str | None = None, trade: str | None = None, ad: str | None = None) -> str:
@@ -478,8 +526,7 @@ def instructions(business: str = "{business}", code: str | None = None, trade: s
     return SYSTEM.format(sender=SENDER, business=business, site=SITE, facts=facts(code), known=known(trade, ad), code=code or PROMO_CODE)
 
 
-def ask_claude(business: str, texts: list[tuple[str, str]], *, system: str | None = None, code: str | None = None,
-               trade: str | None = None, ad: str | None = None, **kw) -> Reply:
+def ask_claude(business: str, texts: list[tuple[str, str]], *, system: str | None = None, code: str | None = None, trade: str | None = None, ad: str | None = None, **kw) -> Reply:
     """The reply to a lead's latest text. `system` swaps in other instructions (the test page uses it)."""
     prompt = f"Conversation so far:\n{transcript(texts)}\n\nWrite the output now for their most recent message."
     system = system or instructions(business, code, trade, ad)
@@ -492,9 +539,13 @@ def ask_claude(business: str, texts: list[tuple[str, str]], *, system: str | Non
     if r.handoff == NO_ANSWER:
         # A good answer written without its tags must not stall an order: it is asked for once more.
         # A second miss still goes to a person, so nothing untagged is ever sent.
-        again = claude(f"{prompt}\n\nYou answered:\n{out.strip()[:1500]}\n\nThat was none of the three output forms, so "
-                       "nothing was sent. Write it again as exactly one of: <text>the text to send</text>, "
-                       "<order>{...}</order>, or HANDOFF: one short reason.", system, **kw)
+        again = claude(
+            f"{prompt}\n\nYou answered:\n{out.strip()[:1500]}\n\nThat was none of the three output forms, so "
+            "nothing was sent. Write it again as exactly one of: <text>the text to send</text>, "
+            "<order>{...}</order>, or HANDOFF: one short reason.",
+            system,
+            **kw,
+        )
         if again is not None:
             r = read_reply(again, theirs)
             r.raw = f"{out.strip()}\n(asked again, because the output form was missing)\n{again.strip()}"
@@ -505,8 +556,9 @@ def ask_claude(business: str, texts: list[tuple[str, str]], *, system: str | Non
 # The bot only gathers the order. The two texts about money are fixed wording written here, the
 # price comes from the list above, and paying happens on a Stripe page: never a card number by text.
 
+
 def new_order_id() -> str:
-    return f"{datetime.now(timezone.utc):%Y%m%d}-{secrets.token_hex(16)}"   # long and random: the pay link is the only key to the order
+    return f"{datetime.now(UTC):%Y%m%d}-{secrets.token_hex(16)}"  # long and random: the pay link is the only key to the order
 
 
 def pay_link(order_id: str) -> str:
@@ -517,9 +569,11 @@ def order_text(business: str, order: dict, order_id: str, code: str | None = Non
     """The text that goes out once an order is taken: what, how much, and where to pay."""
     name, price = PACKAGES[order["package"]]
     flyers = "Your flyers" if order["package"].endswith("-3") else "Your flyer"
-    return (f"Got it. {name} for {short_name(business, 60)}: ${price} with your code {code or PROMO_CODE} "
-            f"(regular ${FULL[order['package']][1]}). Pay here and I'll get started: "
-            f"{pay_link(order_id)} {flyers} will be emailed to {order['email']}.")
+    return (
+        f"Got it. {name} for {short_name(business, 60)}: ${price} with your code {code or PROMO_CODE} "
+        f"(regular ${FULL[order['package']][1]}). Pay here and I'll get started: "
+        f"{pay_link(order_id)} {flyers} will be emailed to {order['email']}."
+    )
 
 
 def paid_text(email: str, package: str = "") -> str:
@@ -599,14 +653,14 @@ def after_reply(check: dict, last: str) -> dict | None:
     """What the app records once this reply is really sent: tags and a note, like the Kaizen bot."""
     said = f'Lead said: "{last[:300]}".'
     if check["handoff"] and check["ends_only"]:
-        return {"tags": [{"tag": "ai-needs-human", "why": "the bot closed the conversation"}],
-                "note": f"AI stopped replying on its own (told the lead it's done texting). {said}"}
+        return {"tags": [{"tag": "ai-needs-human", "why": "the bot closed the conversation"}], "note": f"AI stopped replying on its own (told the lead it's done texting). {said}"}
     if check["handoff"]:
-        return {"tags": [{"tag": "ai-needs-human", "why": "the bot handed them to you"}],
-                "note": f"AI stopped replying on its own: it handed the lead to a person. {said}"}
+        return {"tags": [{"tag": "ai-needs-human", "why": "the bot handed them to you"}], "note": f"AI stopped replying on its own: it handed the lead to a person. {said}"}
     if check["promised"]:
-        return {"tags": [{"tag": "ai-follow-up-promised"}],
-                "note": f"AI promised a person will follow up. Needs a person to do what the AI promised, then remove the ai-follow-up-promised tag. {said}"}
+        return {
+            "tags": [{"tag": "ai-follow-up-promised"}],
+            "note": f"AI promised a person will follow up. Needs a person to do what the AI promised, then remove the ai-follow-up-promised tag. {said}",
+        }
     return None
 
 
@@ -662,15 +716,14 @@ Never promise results, turnaround times, discounts, refunds or free work.
 
 {skip}"""
 
-SKIP_MEANS = {"STOP": "the lead asked to stop", "NO": "the lead said no", "CUSTOMER": "the lead is already a customer",
-              "OTHER": "a nudge would be wrong"}
+SKIP_MEANS = {"STOP": "the lead asked to stop", "NO": "the lead said no", "CUSTOMER": "the lead is already a customer", "OTHER": "a nudge would be wrong"}
 
 
 @dataclass
 class Nudge:
     text: str | None = None
-    skip: str | None = None      # STOP, NO, CUSTOMER or OTHER
-    why: str = ""                # the writer's reason for a skip, or what was wrong with the draft
+    skip: str | None = None  # STOP, NO, CUSTOMER or OTHER
+    why: str = ""  # the writer's reason for a skip, or what was wrong with the draft
 
 
 def read_nudge(raw: str | None) -> Nudge:
@@ -693,8 +746,7 @@ def read_nudge(raw: str | None) -> Nudge:
 
 def ask_nudge(business: str, texts: list[tuple[str, str]], stage: int, *, code: str | None = None, **kw) -> Nudge:
     """Nudge 1 or 2 for a lead who went quiet. One redraft when the first answer can't be sent."""
-    system = (NUDGE_1 if stage == 1 else NUDGE_2).format(
-        sender=SENDER, business=business, site=SITE, facts=facts(code), skip=SKIP_BLOCK)
+    system = (NUDGE_1 if stage == 1 else NUDGE_2).format(sender=SENDER, business=business, site=SITE, facts=facts(code), skip=SKIP_BLOCK)
     prompt = f"Conversation so far:\n{transcript(texts)}\n\nWrite the output now."
     out = claude(prompt, system, **kw)
     if out is None:
@@ -702,8 +754,7 @@ def ask_nudge(business: str, texts: list[tuple[str, str]], stage: int, *, code: 
     first = read_nudge(out)
     if first.text or first.skip:
         return first
-    retry = (f"\n\nYOUR PREVIOUS DRAFT COULD NOT BE SENT ({first.why}). Put only the text message itself between "
-             "<text> and </text>, or answer with one SKIP line as described above.")
+    retry = f"\n\nYOUR PREVIOUS DRAFT COULD NOT BE SENT ({first.why}). Put only the text message itself between <text> and </text>, or answer with one SKIP line as described above."
     out = claude(prompt + retry, system, **kw)
     return Nudge(why=COULD_NOT_RUN) if out is None else read_nudge(out)
 
@@ -717,8 +768,8 @@ DIGITS = "regexp_replace(coalesce(l.phone, ''), '\\D', '', 'g')"
 DRIP_DONE = ("ai-followup-2-sent", "ai-opted-out", "ai-needs-human", "ai-followups-stopped", "ai-order-placed")
 HAS_TAG = "exists (select 1 from lead_tags g where g.lead_id = l.id and g.tag = '{}')"
 # The bot's own leads: tagged eligible, not stopped, not with a person. %(phone)s narrows a run to one lead.
-MINE = f"""{HAS_TAG.format('ai-outreach-eligible')} and l.status <> 'do_not_call' and l.bot_hold is null
-  and not {HAS_TAG.format('ai-needs-human')} and not {HAS_TAG.format('ai-opted-out')}
+MINE = f"""{HAS_TAG.format("ai-outreach-eligible")} and l.status <> 'do_not_call' and l.bot_hold is null
+  and not {HAS_TAG.format("ai-needs-human")} and not {HAS_TAG.format("ai-opted-out")}
   and not exists (select 1 from text_optouts o where o.phone = right({DIGITS}, 10))
   and (%(phone)s = '' or right({DIGITS}, 10) = %(phone)s)"""
 LAST = "join lateral (select t.id, t.direction, t.created_at from texts t where t.lead_id = l.id order by t.created_at desc, t.id desc limit 1) last on true"
@@ -763,10 +814,10 @@ order by last.id limit %(limit)s"""
 
 # Quiet since our last text: a day for the first nudge, a week more for the second, never a third.
 NEED_NUDGE = f"""
-select l.id, l.business, last.id, {HAS_TAG.format('ai-followup-1-sent')} as second from leads l {LAST}
+select l.id, l.business, last.id, {HAS_TAG.format("ai-followup-1-sent")} as second from leads l {LAST}
 where {MINE} and {SAID_YES} and last.direction = 'out'
   and not exists (select 1 from lead_tags g where g.lead_id = l.id and g.tag in {DRIP_DONE})
-  and last.created_at < now() - make_interval(hours => case when {HAS_TAG.format('ai-followup-1-sent')}
+  and last.created_at < now() - make_interval(hours => case when {HAS_TAG.format("ai-followup-1-sent")}
                                                          then {NUDGE_2_AFTER_HOURS} else {NUDGE_1_AFTER_HOURS} end)
   and (select min(t.created_at) from texts t where t.lead_id = l.id and t.direction = 'out') > now() - interval '{MAX_LEAD_AGE_DAYS} days'
   and not exists (select 1 from bot_drafts d where d.lead_id = l.id and (d.status in ('draft', 'queued', 'sending') or d.reply_to = last.id))
@@ -781,13 +832,11 @@ order by o.created_at limit %(limit)s"""
 
 
 def connect():
-    import psycopg
+    from .pgstore import connect as connect_db
 
-    from .pgstore import apply_schema
-
-    db = psycopg.connect(os.environ["DATABASE_URL"].strip(), autocommit=True, prepare_threshold=None)
-    apply_schema(db)   # db/schema.sql, under the lock every part of the system uses
-    return db
+    # Neon's direct address with its own search_path, and db/schema.sql applied under the lock
+    # every part of the system uses (leadfinder/pgstore.py).
+    return connect_db(os.environ["DATABASE_URL"].strip())
 
 
 def mode(db) -> str:
@@ -804,8 +853,10 @@ def tag(db, lead_id: int, name: str, why: str | None = None) -> None:
     """Puts a tag on a lead, and switches the setting it stands for (the same as web/lib/tags.js addTag)."""
     db.execute("insert into lead_tags (lead_id, tag, added_by) values (%s, %s, 'Bot') on conflict do nothing", (lead_id, name))
     if name == "ai-needs-human":
-        db.execute("update leads set bot_hold = coalesce(bot_hold, %s), starred = true, next_follow_up = current_date, updated_at = now() where id = %s",
-                   (why or "a person has this conversation", lead_id))
+        db.execute(
+            "update leads set bot_hold = coalesce(bot_hold, %s), starred = true, next_follow_up = current_date, updated_at = now() where id = %s",
+            (why or "a person has this conversation", lead_id),
+        )
     elif name == "ai-opted-out":
         db.execute(f"insert into text_optouts (phone) select right({DIGITS}, 10) from leads l where l.id = %s and length({DIGITS}) >= 10 on conflict do nothing", (lead_id,))
         db.execute("update leads set status = 'do_not_call', next_follow_up = null, updated_at = now() where id = %s", (lead_id,))
@@ -821,33 +872,43 @@ def hold(db, lead_id: int, why: str, said: str = "") -> None:
 
 def stop(db, lead_id: int, said: str = "", source: str = "the bot, before writing a reply") -> None:
     tag(db, lead_id, "ai-opted-out")
-    note(db, lead_id, f'AI marked opted-out: opt-out phrase. Lead said: "{said[:500]}" Found by: {source}. Texts to this number are now blocked. '
-                      "Don't remove the ai-opted-out tag unless they text START or ask to hear from you again.")
+    note(
+        db,
+        lead_id,
+        f'AI marked opted-out: opt-out phrase. Lead said: "{said[:500]}" Found by: {source}. Texts to this number are now blocked. '
+        "Don't remove the ai-opted-out tag unless they text START or ask to hear from you again.",
+    )
     db.execute("insert into activities (lead_id, outcome, notes, by) values (%s, 'do_not_call', 'Asked to stop by text', 'Bot')", (lead_id,))
 
 
 def save_draft(db, lead_id: int, kind: str, body: str, status: str, reply_to: int | None = None, after: dict | None = None) -> None:
     # An older unsent draft for this lead is out of date now.
     db.execute("update bot_drafts set status = 'dismissed' where lead_id = %s and status in ('draft', 'queued')", (lead_id,))
-    db.execute("insert into bot_drafts (lead_id, kind, body, status, reply_to, after) values (%s, %s, %s, %s, %s, %s)",
-               (lead_id, kind, body, status, reply_to, json.dumps(after) if after else None))
+    db.execute(
+        "insert into bot_drafts (lead_id, kind, body, status, reply_to, after) values (%s, %s, %s, %s, %s, %s)", (lead_id, kind, body, status, reply_to, json.dumps(after) if after else None)
+    )
 
 
 def thread(db, lead_id: int) -> list[tuple[str, str]]:
     """The conversation, oldest first. A picture they texted shows as "[picture]": the bot cannot see it."""
-    rows = db.execute("""select t.direction, t.body, (select count(*) from text_media m where m.text_id = t.id), t.pictures is not null
-                         from texts t where t.lead_id = %s order by t.created_at, t.id""", (lead_id,)).fetchall()
-    return [(d, " ".join(x for x in (hide_card_numbers(b.strip()), "[picture]" if n else "", PICTURES_SENT if any(ours) else "") if x))
-            for d, b, n, *ours in rows]
+    rows = db.execute(
+        """select t.direction, t.body, (select count(*) from text_media m where m.text_id = t.id), t.pictures is not null
+                         from texts t where t.lead_id = %s order by t.created_at, t.id""",
+        (lead_id,),
+    ).fetchall()
+    return [(d, " ".join(x for x in (hide_card_numbers(b.strip()), "[picture]" if n else "", PICTURES_SENT if any(ours) else "") if x)) for d, b, n, *ours in rows]
 
 
 def code_for(db, lead_id: int) -> str | None:
     """The promo code this lead's texts carry: the own code of the person whose lead it is
     (codeForLead in web/lib/people.js), or None for the usual one."""
     try:
-        row = db.execute("""select upper(p.code) from leads l join people p on p.key = lower(l.owner)
-                            where l.id = %s and p.active and p.code is not null""", (lead_id,)).fetchone()
-    except Exception:   # the people table is made by the app the first time Payouts is opened
+        row = db.execute(
+            """select upper(p.code) from leads l join people p on p.key = lower(l.owner)
+                            where l.id = %s and p.active and p.code is not null""",
+            (lead_id,),
+        ).fetchone()
+    except Exception:  # noqa: BLE001  the people table is made by the app the first time Payouts is opened
         return None
     return row[0] if row else None
 
@@ -856,9 +917,9 @@ def known_for(db, lead_id: int) -> dict:
     """What the lead's row says they do: {"trade": ..., "ad": ...}, only the ones that are filled in."""
     try:
         row = db.execute("select trade, post_text from leads where id = %s", (lead_id,)).fetchone()
-    except Exception:
+    except Exception:  # noqa: BLE001  an older database without these columns: just less to go on
         return {}
-    return {k: v for k, v in zip(("trade", "ad"), row or ()) if isinstance(v, str) and v.strip()}
+    return {k: v for k, v in zip(("trade", "ad"), row or (), strict=False) if isinstance(v, str) and v.strip()}
 
 
 EXT = {"image/jpeg": "jpg", "image/png": "png", "image/webp": "webp", "image/gif": "gif"}
@@ -870,18 +931,35 @@ def make_order(db, lead_id: int, order: dict, *, download=None, code: str | None
     business, phone, city, ad_url = db.execute("select business, phone, city, ad_image_url from leads where id = %s", (lead_id,)).fetchone()
     oid = new_order_id()
     name, price = PACKAGES[order["package"]]
-    data = {"id": oid, "createdAt": datetime.now(timezone.utc).isoformat(timespec="seconds"), "package": order["package"],
-            "price": float(price), "fullPrice": float(FULL[order["package"]][1]), "business": business or "", "name": "", "phone": phone or "", "email": order["email"],
-            "page": "", "service": order["service"], "area": city or "", "priceInfo": order["priceInfo"], "deal": order["deal"],
-            "notes": order["notes"], "promo": code or PROMO_CODE, "status": "unpaid", "source": "text", "leadId": str(lead_id),
-            "adFiles": [], "photoFiles": []}
+    data = {
+        "id": oid,
+        "createdAt": datetime.now(UTC).isoformat(timespec="seconds"),
+        "package": order["package"],
+        "price": float(price),
+        "fullPrice": float(FULL[order["package"]][1]),
+        "business": business or "",
+        "name": "",
+        "phone": phone or "",
+        "email": order["email"],
+        "page": "",
+        "service": order["service"],
+        "area": city or "",
+        "priceInfo": order["priceInfo"],
+        "deal": order["deal"],
+        "notes": order["notes"],
+        "promo": code or PROMO_CODE,
+        "status": "unpaid",
+        "source": "text",
+        "leadId": str(lead_id),
+        "adFiles": [],
+        "photoFiles": [],
+    }
     db.execute("insert into orders (id, status, data) values (%s, 'unpaid', %s)", (oid, json.dumps(data)))
-    files = [("photo", mt, bytes(blob)) for mt, blob in db.execute(
-        "select media_type, data from text_media where lead_id = %s order by id desc limit 4", (lead_id,)).fetchall()]
+    files = [("photo", mt, bytes(blob)) for mt, blob in db.execute("select media_type, data from text_media where lead_id = %s order by id desc limit 4", (lead_id,)).fetchall()]
     if ad_url:
         if download is None:
             from .scorer import download_image as download
-        got = download(ad_url)   # the ad the lead finder saw; its address may have expired, and that is fine
+        got = download(ad_url)  # the ad the lead finder saw; its address may have expired, and that is fine
         if got:
             files.append(("ad", got[1], got[0]))
     counts: dict[str, int] = {}
@@ -913,8 +991,10 @@ def work(db, *, ask=ask_claude, nudge=ask_nudge, check=ask_handoff, phone: str =
 
     # An order taken by text was paid: one fixed confirmation, and the lead is tagged when it goes out.
     for lead_id, oid, email, package in db.execute(NEED_PAID, {"phone": phone, "limit": MAX_REPLIES}).fetchall():
-        db.execute("insert into bot_drafts (lead_id, kind, body, status, after) values (%s, 'paid', %s, %s, %s)",
-                   (lead_id, paid_text(email, package), status, json.dumps({"note": f"Order {oid} was paid on the pay link. The flyer is being made."})))
+        db.execute(
+            "insert into bot_drafts (lead_id, kind, body, status, after) values (%s, 'paid', %s, %s, %s)",
+            (lead_id, paid_text(email, package), status, json.dumps({"note": f"Order {oid} was paid on the pay link. The flyer is being made."})),
+        )
         db.execute("update orders set data = data || %s::jsonb where id = %s", (json.dumps({"textConfirmed": "written"}), oid))
         done["paid"] += 1
 
@@ -923,7 +1003,7 @@ def work(db, *, ask=ask_claude, nudge=ask_nudge, check=ask_handoff, phone: str =
         last = texts[-1][1]
         code = code_for(db, lead_id)
         about = {**({"code": code} if code else {}), **known_for(db, lead_id)}
-        r = decide(business, texts, ask=(lambda b, t: ask(b, t, **about)) if about else ask)
+        r = decide(business, texts, ask=(lambda b, t, about=about: ask(b, t, **about)) if about else ask)
         if r.handoff == COULD_NOT_RUN and float(waited or 0) < GIVE_UP_AFTER_HOURS:
             # Our own breakdown, not something the lead said: the next run tries again.
             log.warning("reply for lead %s not written this time; the next run tries again", lead_id)
@@ -940,11 +1020,18 @@ def work(db, *, ask=ask_claude, nudge=ask_nudge, check=ask_handoff, phone: str =
         if r.order:
             # The order becomes an unpaid order now; the text with the total and the pay link is fixed wording.
             oid = make_order(db, lead_id, r.order, code=code)
-            save_draft(db, lead_id, "reply", order_text(business, r.order, oid, code), status, last_id,
-                       {"tags": [{"tag": "ai-order-link-sent"}], "note": f"AI took an order by text: {order_summary(r.order, oid, code)}. Waiting for payment."})
+            save_draft(
+                db,
+                lead_id,
+                "reply",
+                order_text(business, r.order, oid, code),
+                status,
+                last_id,
+                {"tags": [{"tag": "ai-order-link-sent"}], "note": f"AI took an order by text: {order_summary(r.order, oid, code)}. Waiting for payment."},
+            )
             done["orders"] += 1
             continue
-        if SAYS_NO.search(last):   # they may still text, but no more nudges
+        if SAYS_NO.search(last):  # they may still text, but no more nudges
             tag(db, lead_id, "ai-followups-stopped")
             note(db, lead_id, f'AI stopped follow-ups: the lead said no ("{last[:300]}"). The bot still answers if they text.')
         # Does the reply hand them to a person, or promise that one will do something? Recorded when it is sent.
@@ -969,8 +1056,9 @@ def work(db, *, ask=ask_claude, nudge=ask_nudge, check=ask_handoff, phone: str =
             log.warning("nudge for lead %s not written this time; the next run tries again", lead_id)
         else:
             # Two drafts that could not be sent: leave a marker so this nudge is not tried every hour.
-            db.execute("insert into bot_drafts (lead_id, kind, body, status, reply_to) values (%s, %s, %s, 'dismissed', %s)",
-                       (lead_id, f"followup{stage}", f"(not written: {n.why})", last_id))
+            db.execute(
+                "insert into bot_drafts (lead_id, kind, body, status, reply_to) values (%s, %s, %s, 'dismissed', %s)", (lead_id, f"followup{stage}", f"(not written: {n.why})", last_id)
+            )
             note(db, lead_id, f"AI did not send follow-up #{stage}: its draft could not be sent ({n.why}).")
             done["nudges_skipped"] += 1
     return done
@@ -979,8 +1067,10 @@ def work(db, *, ask=ask_claude, nudge=ask_nudge, check=ask_handoff, phone: str =
 def waiting(db, phone: str = "") -> int:
     if mode(db) == "off":
         return 0
-    n = sum(len(db.execute(q, {"phone": phone, "limit": cap}).fetchall())
-            for q, cap in ((NEED_HELLO, MAX_OPENERS), (NEED_OPENER, MAX_OPENERS), (NEED_REPLY, MAX_REPLIES), (NEED_NUDGE, MAX_NUDGES), (NEED_PAID, MAX_REPLIES)))
+    n = sum(
+        len(db.execute(q, {"phone": phone, "limit": cap}).fetchall())
+        for q, cap in ((NEED_HELLO, MAX_OPENERS), (NEED_OPENER, MAX_OPENERS), (NEED_REPLY, MAX_REPLIES), (NEED_NUDGE, MAX_NUDGES), (NEED_PAID, MAX_REPLIES))
+    )
     return n + db.execute("select count(*) from bot_drafts where status = 'queued'").fetchone()[0]
 
 
@@ -990,12 +1080,11 @@ def tell_app(db, url: str, path: str = "/api/bot/send") -> None:
     token = secrets.token_urlsafe(32)
     db.execute("delete from bot_tokens where created_at < now() - interval '15 minutes'")
     db.execute("insert into bot_tokens (token) values (%s)", (token,))
-    req = urllib.request.Request(url.rstrip("/") + path, method="POST", data=b"",
-                                 headers={"authorization": f"Bearer {token}", "user-agent": "text-bot"})
+    req = urllib.request.Request(url.rstrip("/") + path, method="POST", data=b"", headers={"authorization": f"Bearer {token}", "user-agent": "text-bot"})
     try:
         with urllib.request.urlopen(req, timeout=120) as res:
             log.info("app answered: %s", res.read(300).decode("utf-8", "replace"))
-    except Exception as e:   # queued texts stay queued and go out on the next run
+    except Exception as e:  # noqa: BLE001  queued texts stay queued and go out on the next run
         log.warning("could not reach the calling app: %s", e)
 
 
@@ -1038,7 +1127,9 @@ def review(db, *, ask=claude) -> dict | None:
            where (t.created_at at time zone %s)::date = %s
              and exists (select 1 from texts b where b.lead_id = t.lead_id and b.direction = 'out' and b.sent_by like 'Bot%%'
                          and (b.created_at at time zone %s)::date = %s)
-           order by t.lead_id limit 60""", (TZ, day, TZ, day)).fetchall()
+           order by t.lead_id limit 60""",
+        (TZ, day, TZ, day),
+    ).fetchall()
     if not leads:
         return None
     parts = []
@@ -1046,14 +1137,12 @@ def review(db, *, ask=claude) -> dict | None:
         rows = db.execute("select direction, body, sent_by from texts where lead_id = %s order by created_at, id", (lead_id,)).fetchall()
         lines = "\n".join(f"{'Lead' if d == 'in' else 'Bot' if (by or '').startswith('Bot') else 'Person'}: {b}" for d, b, by in rows[-30:])
         parts.append(f"--- lead_id {lead_id}: {business}\n{lines}")
-    out = ask("Yesterday's conversations:\n\n" + "\n\n".join(parts) + "\n\nWrite the JSON now.",
-              REVIEW.format(sender=SENDER, site=SITE, facts=facts()))
+    out = ask("Yesterday's conversations:\n\n" + "\n\n".join(parts) + "\n\nWrite the JSON now.", REVIEW.format(sender=SENDER, site=SITE, facts=facts()))
     data = read_review(out)
     if data is None:
         log.warning("the review came back unreadable; the daily report goes out without it")
         return None
-    db.execute("insert into bot_reviews (day, data) values (%s, %s) on conflict (day) do update set data = excluded.data, created_at = now()",
-               (day, json.dumps(data)))
+    db.execute("insert into bot_reviews (day, data) values (%s, %s) on conflict (day) do update set data = excluded.data, created_at = now()", (day, json.dumps(data)))
     return data
 
 
@@ -1082,8 +1171,7 @@ def main() -> None:
         return
     if not shutil.which("claude"):
         raise SystemExit("The `claude` command isn't installed.")
-    done = work(db, phone=phone, ask=lambda b, t: ask_claude(b, t, **kw), nudge=lambda b, t, s: ask_nudge(b, t, s, **kw),
-                check=lambda d: ask_handoff(d, **kw))
+    done = work(db, phone=phone, ask=lambda b, t: ask_claude(b, t, **kw), nudge=lambda b, t, s: ask_nudge(b, t, s, **kw), check=lambda d: ask_handoff(d, **kw))
     log.info("%s", done)
     if app and db.execute("select 1 from bot_drafts where status = 'queued' limit 1").fetchone():
         tell_app(db, app)

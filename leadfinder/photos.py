@@ -30,7 +30,7 @@ log = logging.getLogger(__name__)
 MIN_WIDTH = 1000  # much narrower than the flyer would be stretched and look soft
 MAX_CANDIDATES = 10
 HOST_PAUSE = 2.0  # seconds between downloads from the same site
-PER_SEARCH = 5  # photos taken from each search phrase
+PER_SEARCH = 8  # photos taken from each search phrase (many are dropped as unfit, so take a few more)
 FLYER = (1080, 1920)
 
 _UNSPLASH = re.compile(r"^https://unsplash\.com/photos/(?:[a-z0-9-]*-)?([A-Za-z0-9_-]{11})/?(?:[?#].*)?$")

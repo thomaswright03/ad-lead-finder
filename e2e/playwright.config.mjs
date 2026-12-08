@@ -26,9 +26,13 @@ export default defineConfig({
   reporter: process.env.CI ? [['list'], ['html', { open: 'never' }]] : 'list',
   use: {
     trace: 'retain-on-failure',
-    launchOptions: process.env.PW_CHROME ? { executablePath: process.env.PW_CHROME, args: ['--no-sandbox'] } : {},
   },
-  projects: [{ name: 'chromium', use: { ...devices['Desktop Chrome'] } }],
+  projects: [
+    { name: 'chromium', use: { ...devices['Desktop Chrome'], launchOptions: process.env.PW_CHROME ? { executablePath: process.env.PW_CHROME, args: ['--no-sandbox'] } : {} } },
+    // Customers order on phones, many on iPhone Safari: the order site's tests also run in WebKit
+    // at an iPhone size (Safari's engine), so a layout or form break there is caught too.
+    { name: 'webkit-iphone', testMatch: /site\.spec\.mjs$/, use: { ...devices['iPhone 13'] } },
+  ],
   webServer: [
     server('web', 3100, DB),
     server('site', 3101, DB),

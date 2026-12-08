@@ -88,3 +88,12 @@ test('the bot may talk about the deal on their flyer without a flag', () => {
   assert.deepEqual(liabilityFlags('Sure, I can give you a discount').map((f) => f.code), ['discount_not_approved']);
   assert.deepEqual(liabilityFlags('You get 10% off', { leadTexts: ['can I get 10% off?'] }).map((f) => f.code), ['discount_not_approved']);
 });
+
+// The same list of bot texts is judged by the bot's own check before sending (leadfinder/textbot.py)
+// and by this one after sending; tests/test_textbot.py runs it too, so the two can't drift apart.
+test('wording rules give the same verdict as the bot (tests/bot-wording.json)', async () => {
+  const { readFileSync } = await import('node:fs');
+  const { cases } = JSON.parse(readFileSync(new URL('../../tests/bot-wording.json', import.meta.url), 'utf8'));
+  assert.ok(cases.length >= 10);
+  for (const c of cases) assert.equal(liabilityFlags(c.text).length > 0, c.blocked, c.text);
+});

@@ -19,6 +19,12 @@ concurrency:
 env:
   TEST_DATABASE_URL: postgresql://postgres:postgres@localhost:5432/test
 
+# Every run step uses `bash -eo pipefail`: a step fails when any command in a pipe fails, so
+# `python ... | tee run.log` is red when Python crashes (without it, tee's success hid the crash).
+defaults:
+  run:
+    shell: bash
+
 jobs:
   python:
     name: Python tests
@@ -31,12 +37,12 @@ jobs:
         ports: ["5432:5432"]
         options: --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 10
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
         with:
           python-version: "3.12"
           cache: pip
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: 22
       - run: pip install -q -r requirements.txt ruff==0.16.9
@@ -49,7 +55,7 @@ jobs:
       - name: Formatting (ruff format; run `ruff format .` to fix)
         run: ruff format --check .
       - name: Tests (the database tests run against the throwaway Postgres)
-        run: python -m pytest -q -rs
+        run: python -m pytest -q -rs -W error::ResourceWarning
 
   app:
     name: ${{ matrix.app }} (lint, test, build)
@@ -69,8 +75,8 @@ jobs:
       run:
         working-directory: ${{ matrix.app }}
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with:
           node-version: 22
           cache: npm
@@ -99,8 +105,8 @@ jobs:
       E2E_DATABASE_URL: postgresql://postgres:postgres@localhost:5432/e2e
       NEXT_TELEMETRY_DISABLED: "1"
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with:
           node-version: 22
           cache: npm
@@ -116,11 +122,11 @@ jobs:
         run: npm ci && npm run build
       - name: Install Playwright
         working-directory: e2e
-        run: npm ci && npx playwright install --with-deps chromium
+        run: npm ci && npx playwright install --with-deps chromium webkit
       - name: Browser tests
         working-directory: e2e
         run: npx playwright test
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: failure()
         with:
           name: playwright-report

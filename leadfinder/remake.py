@@ -330,7 +330,7 @@ def remake(
     model: str | None = None,
     timeout: int = 600,
     review_rounds: int = 2,
-    photo_rounds: int = 2,
+    photo_rounds: int = 3,  # sets of candidates before giving up (free photos of a problem are scarce)
     used_photos: set[str] = frozenset(),
     debug_dir: str | Path | None = None,
     customer_photo: bytes | None = None,

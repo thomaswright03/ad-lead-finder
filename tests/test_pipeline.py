@@ -373,7 +373,8 @@ def test_no_phone_routing_page_lookup_then_message_by_hand(tmp_path, monkeypatch
     # both remembered, so neither comes back
     assert Store(tmp_path / "leads.db").seen_page_ids() == {"p1", "p7"}
     run.write_leads()
-    rows = list(csv.reader(open(next((tmp_path / "output").glob("message-by-hand-*.csv")))))
+    with open(next((tmp_path / "output").glob("message-by-hand-*.csv"))) as f:
+        rows = list(csv.reader(f))
     assert rows[0][:2] == ["Found", "Business"] and rows[1][1] == "Valley Pool Guys"
     assert rows[1][8] == "https://m.me/ValleyPoolGuys"
 
@@ -520,6 +521,7 @@ def test_pgstore_remembers_pages_and_never_overwrites_a_lead():
     assert store.db.execute("select status, phone from leads where page_id = 'pgtest'").fetchone() == ("sold", "602-555-0100")
     store.db.execute("delete from leads where page_id = 'pgtest'")
     store.db.execute("delete from checked_pages where page_id = 'pgtest'")
+    store.db.close()
 
 
 def _jpeg(width=1600, height=1200):

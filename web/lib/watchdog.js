@@ -9,6 +9,8 @@ import { JOBS, jobState, phoenix } from './statusCore';
 // Started by every recorded run (POST /api/watchdog from leadfinder/runs.py), by Vercel's daily
 // cron (GET /api/watchdog) and, at most every 30 minutes, while someone uses the app. It only
 // reads the database and sends email to the owner; it never texts or charges anyone.
+// Recorded runs that are not on a daily timetable (so not in JOBS), by their plain names.
+const OTHER_JOBS = { orders: 'Flyer run for paid orders', golden: 'AI quality check (golden set)' };
 const APP = () => (process.env.APP_URL || process.env.CALLING_APP_URL || 'https://lead-calls-parkless.vercel.app').replace(/\/$/, '');
 
 export async function watch(now = new Date(), send = mailOwner) {
@@ -16,17 +18,17 @@ export async function watch(now = new Date(), send = mailOwner) {
   const lines = [];
   const runs = await sql`select id, job, finished_at, result, leads, target, detail, url, counts from job_runs
                          where alerted_at is null and finished_at > now() - interval '2 days'
-                           and (result <> 'success' or (job = 'daily-leads' and target is not null and leads < target))
+                           and (result <> 'success' or (job = 'daily-leads' and (leads is null or (target is not null and leads < target))))
                          order by finished_at`;
   for (const r of runs) {
-    const name = JOBS[r.job]?.name || (r.job === 'orders' ? 'Flyer run for paid orders' : r.job);
-    lines.push(r.result !== 'success'
-      ? `${name}: the run at ${phoenix(r.finished_at)} ended in ${r.result}.${r.url ? ` ${r.url}` : ''}`
+    const name = JOBS[r.job]?.name || OTHER_JOBS[r.job] || r.job;
+    lines.push(r.result !== 'success' || r.leads == null
+      ? `${name}: the run at ${phoenix(r.finished_at)} ${r.result !== 'success' ? `ended in ${r.result}` : 'recorded no lead count, so the lead finder did not finish'}.${r.detail ? ` ${r.detail}` : ''}${r.url ? ` ${r.url}` : ''}`
       : `${name}: saved ${r.leads} leads to call at ${phoenix(r.finished_at)}, below the daily target of ${r.target}. ${r.detail || ''}`.trim());
   }
   const missed = [];
   for (const job of Object.keys(JOBS)) {
-    const recent = await sql`select started_at, finished_at, result, url, detail from job_runs where job = ${job} order by finished_at desc limit 3`;
+    const recent = await sql`select started_at, finished_at, result, url, detail, leads, counts from job_runs where job = ${job} order by finished_at desc limit 3`;
     if (!recent.length) continue;   // never recorded yet: nothing to compare with
     const s = jobState(job, recent, now);
     if (!/^Missed/.test(s.detail)) continue;

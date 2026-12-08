@@ -30,6 +30,15 @@ class Store:
                 query TEXT PRIMARY KEY, last_run TEXT, runs INTEGER DEFAULT 0, ads INTEGER DEFAULT 0, leads INTEGER DEFAULT 0)""")
         self.db.commit()
 
+    def close(self) -> None:
+        self.db.close()
+
+    def __enter__(self) -> Store:
+        return self
+
+    def __exit__(self, *exc) -> None:
+        self.close()
+
     def seen_page_ids(self, recheck_after_days: int = 0) -> set[str]:
         """Accounts not to check this run: every lead, and failures checked in the last N days (0 = all)."""
         if not recheck_after_days:
