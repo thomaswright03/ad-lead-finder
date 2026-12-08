@@ -4,6 +4,8 @@ export const BUSINESS = 'Wright AI Solutions';
 export const LEGAL_NAME = 'Wright AI Solutions LLC';
 export const ADDRESS = '28 E 14 Street, Tempe, AZ 85281';
 export const CONTACT_EMAIL = 'admin@wright-ai-solutions.com';
+// The business phone number printed on the terms and on each order agreement.
+export const BUSINESS_PHONE = '(623) 263-2526';
 // Change this date whenever the terms or the privacy policy change: it is saved with each order
 // as the version the customer agreed to.
 export const TERMS_VERSION = '2026-12-08';

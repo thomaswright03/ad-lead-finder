@@ -1,6 +1,7 @@
 'use server';
 import { headers } from 'next/headers';
 import { redirect } from 'next/navigation';
+import { cleanSignature, signedNow } from '@/lib/agreement';
 import { promoFor } from '@/lib/promo';
 import { findPackage, TERMS_VERSION, withPromo } from '@/lib/site';
 import { newId, saveFiles, saveOrder } from '@/lib/store';
@@ -22,6 +23,7 @@ export async function placeOrder(_prev, fd) {
   const pkg = findPackage(text(fd, 'package'));
   const typed = text(fd, 'promo', 40);
   const promo = promoFor(typed);
+  const signature = cleanSignature(fd.get('signature'));
   const order = {
     id: newId(),
     createdAt: new Date().toISOString(),
@@ -43,6 +45,8 @@ export async function placeOrder(_prev, fd) {
     status: 'unpaid',
     // The button sits next to "By continuing you agree to our Terms...": which version, and when.
     termsAccepted: { version: TERMS_VERSION, at: new Date().toISOString() },
+    // Their typed full name is their signature on the order agreement (lib/agreement.js).
+    ...(signature && { signed: signedNow(signature) }),
   };
 
   const values = Object.fromEntries([...fd.entries()].filter(([, v]) => typeof v === 'string'));
@@ -55,6 +59,7 @@ export async function placeOrder(_prev, fd) {
   if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(order.email)) return fail('Add an email we can send your flyer to.');
   if (order.phone.replace(/\D/g, '').length < 10) return fail('Add a phone number with area code.');
   if (!order.service) return fail('Tell us what you sell.');
+  if (!signature) return fail('Type your full name (first and last) in the signature box to sign the order.');
 
   const files = fd.getAll('ad')
     .filter((f) => f && typeof f === 'object' && f.size > 0).slice(0, 2);

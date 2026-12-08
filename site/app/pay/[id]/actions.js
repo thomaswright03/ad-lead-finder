@@ -1,6 +1,7 @@
 'use server';
 import { headers } from 'next/headers';
 import { redirect } from 'next/navigation';
+import { cleanSignature, signedNow } from '@/lib/agreement';
 import { findPackage, TERMS_VERSION } from '@/lib/site';
 import { getOrder, saveOrder } from '@/lib/store';
 import { createCheckout, getCheckout, stripeOn } from '@/lib/stripe';
@@ -13,6 +14,11 @@ export async function payNow(fd) {
   if (order.status === 'paid' || !stripeOn()) redirect(`/pay/${order.id}`);
   const pkg = findPackage(order.package);
   if (!pkg) redirect(`/pay/${order.id}?problem=1`);
+  // An order taken by text is signed here: their typed full name, before the card page opens.
+  const signature = cleanSignature(fd.get('signature'));
+  if (!order.signed && !signature) redirect(`/pay/${order.id}?sign=1`);
+  const signed = order.signed || signedNow(signature);
+  if (!order.signed) await saveOrder({ ...order, signed });
 
   let url;
   try {
@@ -24,7 +30,7 @@ export async function payNow(fd) {
       const h = await headers();
       const origin = process.env.SITE_URL || `${h.get('x-forwarded-proto') || 'http'}://${h.get('host')}`;
       const session = await createCheckout({ order, pkg, origin, cancelUrl: `${origin}/pay/${order.id}` });
-      await saveOrder({ ...order, termsAccepted: order.termsAccepted || { version: TERMS_VERSION, at: new Date().toISOString() }, checkoutId: session.id, checkoutIds: [...(order.checkoutIds || []), session.id].slice(-10) });
+      await saveOrder({ ...order, signed, termsAccepted: order.termsAccepted || { version: TERMS_VERSION, at: new Date().toISOString() }, checkoutId: session.id, checkoutIds: [...(order.checkoutIds || []), session.id].slice(-10) });
       url = session.url;
     }
   } catch (e) {

@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { agreementRows } from '@/lib/agreement';
 import { findPackage, maskEmail, money } from '@/lib/site';
 import { getOrder } from '@/lib/store';
 import { stripeOn } from '@/lib/stripe';
@@ -44,11 +45,23 @@ export default async function Pay({ params, searchParams }) {
       {stripeOn() ? (
         <form action={payNow}>
           <input type="hidden" name="id" value={order.id} />
-          <button className="btn">Pay {money(order.price)}</button>
+          <h3>Order agreement</h3>
+          <dl className="pay-rows">
+            {agreementRows(order).map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}
+          </dl>
+          {order.signed ? <p className="muted">Signed by {order.signed.name}.</p> : (
+            <div className="field sign">
+              <label htmlFor="signature">Sign your order: type your full name</label>
+              <input id="signature" name="signature" type="text" required autoComplete="off" maxLength={120} placeholder="First and last name" />
+              {sp.sign && <small className="promo-bad">Type your first and last name to sign before paying.</small>}
+              <small>Typing your name signs the agreement above. You get a copy by email.</small>
+            </div>
+          )}
+          <button className="btn">{order.signed ? 'Pay' : 'Sign and pay'} {money(order.price)}</button>
         </form>
       ) : <p className="notice">Payments aren&apos;t connected yet, so nothing can be charged.</p>}
       <p className="muted small">You pay on Stripe&apos;s secure page. We never see your card number. Something wrong with the order? Reply to our text and we&apos;ll fix it before you pay.</p>
-      <p className="muted agree">By paying you agree to our <Link href="/terms">Terms of service</Link> and <Link href="/privacy">Privacy policy</Link>. All sales are final once your flyer is delivered.</p>
+      <p className="muted agree">By signing and paying you agree to our <Link href="/terms">Terms of service</Link> and <Link href="/privacy">Privacy policy</Link>. All sales are final once your flyer is delivered.</p>
     </main>
   );
 }
