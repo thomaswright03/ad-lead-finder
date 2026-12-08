@@ -53,7 +53,8 @@ test('call card: "Wants to buy now" saves the order and shows the pay link until
   const done = page.locator('.cc-done');
   await expect(done).toContainText(/Order WAS-\d+ saved/);
   await expect(done.locator('.cc-link input')).toHaveValue(/^https:\/\/wrightaisolutions\.org\/pay\/\d{8}-[0-9a-f]{32}$/);
-  await expect(done).toContainText('did not go out');   // no email service in these tests
+  await expect(done).toContainText('The text did not go out');    // no texting service in these tests
+  await expect(done).toContainText(/The email to .* did not go out/);   // and no email service
   await expect(page.locator('article.lead h2')).toHaveText(first);   // still on this lead
   const sql = db();
   try {

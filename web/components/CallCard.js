@@ -99,7 +99,7 @@ export default async function CallCard({ lead }) {
         leadId={lead.id}
         flows={canCall ? CALL_FLOW.map((f) => ({ id: f.id, title: f.title, hint: f.hint, items: f.items.map(button) })) : []}
         closing={stopped ? [] : CLOSING.map(button)}
-        buy={{ packages: [...CALL_PACKAGES].sort((a, b) => a.qty - b.qty).map((p) => ({ id: p.id, name: p.name, price: p.price, qty: p.qty })), code, service: lead.trade || '', email: lead.email || '', business: lead.business }}
+        buy={{ packages: [...CALL_PACKAGES].sort((a, b) => a.qty - b.qty).map((p) => ({ id: p.id, name: p.name, price: p.price, qty: p.qty })), code, service: lead.trade || '', email: lead.email || '', business: lead.business, phone: lead.phone || '' }}
       />
 
       <details className="more cc-more">

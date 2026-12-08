@@ -48,13 +48,13 @@ export function orderAgreedMail(lead, note, text) {
 const appUrl = () => (process.env.APP_URL || process.env.CALLING_APP_URL || 'https://lead-calls-parkless.vercel.app').replace(/\/$/, '');
 
 /** The email to you for "a lead ordered on a call and has the pay link". `summary` is callOrderSummary(). */
-export function callOrderMail(lead, summary, { by = '', link = '', emailed = false } = {}) {
+export function callOrderMail(lead, summary, { by = '', link = '', emailed = false, texted = false } = {}) {
   const business = lead?.business || 'A lead';
   return {
     subject: `Order agreed: ${business} (waiting for payment)`,
     text: `${business} ordered on a call${by ? ` with ${by}` : ''} and has the pay link. Nothing is charged until they pay there; you get another email when they do.\n\n`
       + `The order: ${summary}\n\n`
-      + `${emailed ? 'The pay link was emailed to them' : 'The pay link was NOT emailed to them (the caller has it to pass on)'}: ${link}\n\n`
+      + `${emailed && texted ? 'The pay link was emailed and texted to them' : emailed ? 'The pay link was emailed to them' : texted ? 'The pay link was texted to them' : 'The pay link was NOT emailed or texted to them (the caller has it to pass on)'}: ${link}\n\n`
       + `${lead?.id ? `${appUrl()}/leads/${lead.id}` : appUrl()}`,
   };
 }

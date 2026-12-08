@@ -13,8 +13,8 @@ function Done() {
 // "Wants to buy now" on the call card: the order form, filled in while the customer is on the
 // phone, then their pay link. The customer pays on that link (Stripe's page); a card number is
 // never taken on the phone. The card stays on this lead until "Done" so the link can be copied.
-/** @param {{ leadId: number, packages: { id: string, name: string, price: string, qty: number }[], code: string, service: string, email: string, business: string, onBack: () => void }} props */
-export default function BuyNow({ leadId, packages, code, service, email, business, onBack }) {
+/** @param {{ leadId: number, packages: { id: string, name: string, price: string, qty: number }[], code: string, service: string, email: string, business: string, phone: string, onBack: () => void }} props */
+export default function BuyNow({ leadId, packages, code, service, email, business, phone, onBack }) {
   const [state, action, pending] = useActionState(buyNow, null);
   if (state?.ok) {
     return (
@@ -27,11 +27,14 @@ export default function BuyNow({ leadId, packages, code, service, email, busines
           <input id={`link-${leadId}`} readOnly value={state.link} onFocus={(e) => e.currentTarget.select()} />
           <CopyButton text={state.link} label="Copy link" />
         </div>
-        <p className={state.emailed === false ? 'notice' : 'muted'}>
-          {state.emailed === true && <>Emailed to <b>{state.email}</b> just now. Ask them to open it while you are on the phone.</>}
-          {state.emailed === false && <>The email to {state.email} did not go out. Copy the link and send it to them yourself.</>}
-          {state.emailed === null && <>This order was already made a moment ago, and its link was emailed to {state.email} then.</>}
-        </p>
+        {state.emailed === null ? <p className="muted">This order was already made a moment ago, and its link was sent to them then.</p> : (
+          <ul className="cc-sent">
+            {state.texted === true && <li className="ok">Texted to <b>{state.phone}</b> just now. Ask them to open it while you are on the phone.</li>}
+            {state.texted === false && <li className="bad">The text did not go out. {state.textError}</li>}
+            {state.emailed === true && <li className="ok">Emailed to <b>{state.email}</b>.</li>}
+            {state.emailed === false && <li className="bad">The email to {state.email} did not go out.{state.texted ? '' : ' Copy the link and send it to them yourself.'}</li>}
+          </ul>
+        )}
         <p className="muted small">They pay on Stripe&apos;s secure page. Never take a card number on the phone.</p>
         {/* Done logs the outcome and moves the lead on; on the call queue the next lead comes up. */}
         <form action={async (fd) => { await logOutcome(fd); onBack(); }}>
@@ -42,7 +45,7 @@ export default function BuyNow({ leadId, packages, code, service, email, busines
       </div>
     );
   }
-  const v = state?.values || { package: '', email, service, priceInfo: '', deal: '', notes: '' };
+  const v = state?.values || { package: '', email, service, priceInfo: '', deal: '', notes: '', text_link: 'yes' };
   return (
     <form action={action} className="cc-buy">
       <input type="hidden" name="lead_id" value={leadId} />
@@ -63,7 +66,7 @@ export default function BuyNow({ leadId, packages, code, service, email, busines
         ))}
       </fieldset>
       <div className="cc-fields">
-        <label><span>Their email <em className="muted">(the pay link and the flyer go here)</em></span>
+        <label><span>Their email <em className="muted">(the flyer and a copy of the pay link go here)</em></span>
           <input name="email" type="email" required autoComplete="off" defaultValue={v.email} placeholder="owner@business.com" />
         </label>
         <label><span>What should the flyer advertise?</span>
@@ -79,9 +82,13 @@ export default function BuyNow({ leadId, packages, code, service, email, busines
           <input name="notes" maxLength={600} defaultValue={v.notes} />
         </label>
       </div>
+      <label className="cc-tick">
+        <input type="checkbox" name="text_link" value="yes" defaultChecked={v.text_link !== 'no'} />
+        <span>Also text the pay link to <b>{phone}</b> <em className="muted">(they asked for it on the call)</em></span>
+      </label>
       {state?.error && <p className="error" role="alert">{state.error}</p>}
       <button className="btn primary cc-make" disabled={pending}>{pending ? 'Making the pay link…' : 'Create pay link'}</button>
-      <p className="muted small">Saves the order, emails them the link and shows it here. They pay on Stripe&apos;s page: never take a card number on the phone.</p>
+      <p className="muted small">Saves the order, sends them the link and shows it here. They pay on Stripe&apos;s page: never take a card number on the phone.</p>
     </form>
   );
 }

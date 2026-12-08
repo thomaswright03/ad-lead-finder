@@ -4,6 +4,7 @@
 // customer pays on the site's pay link. Card numbers are never taken on the phone.
 // No database here, so the rules can be tested on their own (test/callOrder.test.mjs).
 import { randomBytes } from 'node:crypto';
+import { shortName, STOP_LINE } from './consentWords.js';
 import { PRICE_LIST } from './prices.js';
 import { CODE, SITE } from './templates.js';
 
@@ -86,4 +87,17 @@ export function callOrderSummary(data, number) {
   const parts = [`${pkg.name}, $${Number(data.price).toFixed(2)} with code ${data.promo}`, `advertises: ${data.service}`];
   for (const [label, key] of [['price to show', 'priceInfo'], ['deal', 'deal'], ['notes', 'notes']]) if (data[key]) parts.push(`${label}: ${data[key]}`);
   return `order ${orderNo(number, data.id)} (${parts.join('; ')}; flyer goes to ${data.email})`;
+}
+
+/**
+ * The text that carries the pay link, when the customer asked for it by text on the call. Fixed
+ * wording, like the bot's own pay-link text: who it is, what they ordered, the price, where to pay.
+ * `from` is whoever took the call; only their first name is used.
+ */
+export function payLinkText(data, { from = '' } = {}) {
+  const pkg = callPackage(data.package);
+  const first = String(from || '').trim().split(/\s+/)[0].replace(/[^\p{L}'-]/gu, '').slice(0, 20);
+  const flyers = pkg.qty > 1 ? 'Your flyers' : 'Your flyer';
+  return `${first ? `It's ${first}, we` : 'We'} just spoke on the phone. ${pkg.name} for ${shortName(data.business, 60)}: $${pkg.price} with your promo code ${data.promo} `
+    + `(regular $${pkg.full}). Pay here and I'll get started: ${payLink(data.id)} ${flyers} will be emailed to ${data.email}. ${STOP_LINE}`;
 }

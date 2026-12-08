@@ -139,8 +139,12 @@ async function noteSendFailure(e, by) {
  * that said yes on a call; `consentRequest` is the older "reply YES" wording, also once (history and
  * the bot's 'consent' drafts for a business that texted first, written by leadfinder/textbot.py). And a
  * person (never the bot) may answer a business that texted this number first.
+ * `payLink` is the third: the pay link for an order a business just placed on a call, sent by the
+ * caller because they asked for it (buyNow in lib/actions.js). Never the bot's, and it needs the
+ * same Do Not Call check as a first text. It opens nothing else: later texts still wait for the
+ * first text and its answer. It does not move the lead on either; the call outcome does that.
  */
-export async function deliver(leadId, body, { by = /** @type {string | null} */ (null), send = sendSms, confirmStop = false, consentRequest = false, hello = false, safety = false, pictures = /** @type {string[]} */ ([]) } = {}) {
+export async function deliver(leadId, body, { by = /** @type {string | null} */ (null), send = sendSms, confirmStop = false, consentRequest = false, hello = false, payLink = false, safety = false, pictures = /** @type {string[]} */ ([]) } = {}) {
   if (!twilioOn()) return { error: 'Texting is not set up yet (the Twilio settings are missing).' };
   const [lead] = await sql`select id, business, phone, status from leads where id = ${leadId}`;
   const phone = tenDigits(lead?.phone);
@@ -157,9 +161,10 @@ export async function deliver(leadId, body, { by = /** @type {string | null} */ 
   const earlier = await sql`select direction, body, created_at from texts where lead_id = ${leadId} order by created_at, id`;
   // `safety` is the one fixed crisis text (988 and 911): it answers a text they just sent, is not
   // marketing, and so does not wait for written permission. A number that asked to stop still gets nothing.
+  if (payLink && fromBot) return { error: 'Not sent: only the person on the call sends a pay link.', stopped: true };
   if (!confirmStop && !safety) {
     const consent = await consentFor(phone);
-    if (consentRequest || hello) {
+    if (consentRequest || hello || payLink) {
       // The first text is itself a sales contact, so the number must have passed the
       // Do Not Call check in the last 31 days. A business that texted us first is an inquiry.
       const dnc = await dncFor(phone);
@@ -167,7 +172,7 @@ export async function deliver(leadId, body, { by = /** @type {string | null} */ 
         const [theyTexted] = await sql`select 1 from texts where phone = ${phone} and direction = 'in' limit 1`;
         if (!theyTexted) return { error: `Not sent. ${DNC_WHY[dnc]}${dnc === 'listed' ? '' : ' Run the Do Not Call check first.'}`, stopped: true, dnc };
       }
-      if (consent) return { error: consent.yes_at ? 'Texting is already open for this number.' : 'They already got a first text. Nothing more is sent until they answer it.', stopped: true };
+      if (consent && !payLink) return { error: consent.yes_at ? 'Texting is already open for this number.' : 'They already got a first text. Nothing more is sent until they answer it.', stopped: true };
     } else if (!consent?.yes_at) {
       const [theyTexted] = fromBot ? [] : await sql`select 1 from texts where phone = ${phone} and direction = 'in' limit 1`;
       if (!theyTexted) {
@@ -226,7 +231,7 @@ export async function deliver(leadId, body, { by = /** @type {string | null} */ 
       await tx`insert into text_consents (phone, lead_id, wording, asked_by, ask_sid)
                values (${phone}, ${leadId}, ${body}, ${by}, ${sent.sid || null}) on conflict (phone) do nothing`;
     }
-    if (!confirmStop && !safety) {
+    if (!confirmStop && !safety && !payLink) {
       await tx`update leads set status = case when status in ('new', 'attempted') then 'messaged' else status end,
                  attempts = attempts + 1, next_follow_up = ${today(OUTCOMES.text_sent.follow)},
                  last_contacted_at = now(), updated_at = now() where id = ${leadId}`;

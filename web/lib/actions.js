@@ -8,7 +8,7 @@ import { checkPassword, cleanName, requireAuth, requireOwner, signIn, signOut, w
 import { runDaily } from './daily';
 import { sql, today } from './db';
 import { parseList } from './importLeads';
-import { callOrderData, callOrderSummary, callPackage, newOrderId, orderNo, payLink, readCallOrder } from './callOrder';
+import { callOrderData, callOrderSummary, callPackage, newOrderId, orderNo, payLink, payLinkText, readCallOrder } from './callOrder';
 import { callOrderMail, mailCustomer, mailOwner, payLinkMail } from './mail';
 import { OUTCOMES } from './outcomes';
 import { isOutsideArea } from './dnc';
@@ -112,6 +112,8 @@ export async function buyNow(_prev, form) {
   await requireAuth();
   const id = Number(form.get('lead_id'));
   const values = Object.fromEntries(['package', 'email', 'service', 'priceInfo', 'deal', 'notes'].map((k) => [k, String(form.get(k) || '')]));
+  const wantsText = form.get('text_link') === 'yes';   // they asked on the call to get the link by text too
+  values.text_link = wantsText ? 'yes' : 'no';
   if (!id) return { error: 'This lead could not be found. Reload the page.', values };
   const read = readCallOrder(form);
   if (!read.order) return { error: read.error, field: read.field, values };
@@ -133,15 +135,24 @@ export async function buyNow(_prev, form) {
   }
   const link = payLink(data.id);
   const pkg = callPackage(data.package);
-  const result = { ok: true, link, order: orderNo(number, data.id), name: pkg.name, price: pkg.price, code: data.promo, email: data.email };
+  const result = { ok: true, link, order: orderNo(number, data.id), name: pkg.name, price: pkg.price, code: data.promo, email: data.email, phone: lead.phone, texted: /** @type {boolean | null} */ (null), textError: '' };
   if (recent) return { ...result, emailed: null };
   const emailed = await mailCustomer(payLinkMail(data, { number, link, name: pkg.name, price: pkg.price, full: pkg.full }));
+  // The same link by text, when they asked for it on the call. deliver() still refuses a number
+  // that asked to stop, is outside our area codes or has not passed its Do Not Call check.
+  if (wantsText) {
+    const res = await deliver(id, payLinkText(data, { from: by }), { by, payLink: true });
+    result.texted = Boolean(res.ok);
+    result.textError = res.ok ? '' : String(res.error || 'The text was not sent.');
+  }
   const summary = callOrderSummary(data, number);
-  await addNote(id, `Took an order on the call: ${summary}. ${emailed ? 'Pay link emailed to them.' : 'Pay link not emailed.'} Waiting for payment.`, { by });
+  const sentHow = [emailed ? 'Pay link emailed to them.' : 'Pay link not emailed.',
+    result.texted ? 'Pay link texted to them: they asked for it on the call.' : wantsText ? `Pay link not texted (${result.textError})` : ''].filter(Boolean).join(' ');
+  await addNote(id, `Took an order on the call: ${summary}. ${sentHow} Waiting for payment.`, { by });
   // Kept under their name now, before any payment: a sale paid after this counts for them.
   await worked(id, by, 'call');
   await addTag(id, 'ai-order-link-sent', { by });   // shows under Pay until the payment arrives
-  await mailOwner(callOrderMail(lead, summary, { by, link, emailed }));
+  await mailOwner(callOrderMail(lead, summary, { by, link, emailed, texted: Boolean(result.texted) }));
   // The lead itself is not moved on here, and nothing is revalidated, on purpose: the card stays on
   // this lead so the caller can read out or copy the link. "Done" on the card logs the outcome
   // (buy_now, through logOutcome) and brings up the next lead.
