@@ -1,3 +1,4 @@
+import CountUp from '@/components/CountUp';
 import Link from 'next/link';
 import Nav from '@/components/Nav';
 import { funnelFor, rate, STEPS, WINDOWS } from '@/lib/results';
@@ -9,6 +10,7 @@ export const dynamic = 'force-dynamic';
 export const metadata = { title: 'Results' };
 const money = (n) => `$${Number(n || 0).toFixed(2)}`;
 
+/** @param {{ rows: any[], labels?: Record<string, string> }} props */
 function Bars({ rows, labels }) {
   const max = Math.max(1, ...rows.map((r) => r.n));
   return (
@@ -84,11 +86,11 @@ export default async function Report() {
         </div>
         <h3 className="sub">Calling</h3>
         <div className="tiles">
-          <div><b>{tot.today || 0}</b><span>calls and messages today</span></div>
-          <div><b>{tot.week || 0}</b><span>in the last 7 days</span></div>
+          <div><CountUp value={tot.today || 0} /><span>calls and messages today</span></div>
+          <div><CountUp value={tot.week || 0} /><span>in the last 7 days</span></div>
           <div><b>{lead.contacted || 0} of {lead.total || 0}</b><span>leads contacted</span></div>
-          <div><b>{lead.interested || 0}</b><span>interested{lead.contacted ? ` (${pct(lead.interested, lead.contacted)} of contacted)` : ''}</span></div>
-          <div><b>{lead.sold || 0}</b><span>marked Sold on a call{lead.contacted ? ` (${pct(lead.sold, lead.contacted)} of contacted)` : ''}</span></div>
+          <div><CountUp value={lead.interested || 0} /><span>interested{lead.contacted ? ` (${pct(lead.interested, lead.contacted)} of contacted)` : ''}</span></div>
+          <div><CountUp value={lead.sold || 0} /><span>marked Sold on a call{lead.contacted ? ` (${pct(lead.sold, lead.contacted)} of contacted)` : ''}</span></div>
         </div>
         <div className="cols">
           <section><h3>What happened, last 30 days</h3><Bars rows={outcomes} labels={labels} /></section>

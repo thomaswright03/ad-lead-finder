@@ -13,8 +13,7 @@ class _Answer(io.BytesIO):
         return False
 
 
-GOOD = json.dumps({"results": [{"license": "cc0", "foreign_landing_url": "https://example.org/p/1",
-                                "url": "https://example.org/1.jpg", "width": 3000, "creator": "Pat"}]}).encode()
+GOOD = json.dumps({"results": [{"license": "cc0", "foreign_landing_url": "https://example.org/p/1", "url": "https://example.org/1.jpg", "width": 3000, "creator": "Pat"}]}).encode()
 
 
 def _site(monkeypatch, answers):

@@ -57,16 +57,19 @@ def _status(flyer) -> str:
     return "done" if flyer.png else "failed"
 
 
-def details(order: dict, data_dir: Path | None, ad: bytes | None = None,
-            photo: bytes | None = None) -> tuple[dict, bytes | None]:
+def details(order: dict, data_dir: Path | None, ad: bytes | None = None, photo: bytes | None = None) -> tuple[dict, bytes | None]:
     """What ``remake`` needs for one order, plus the customer's own photo if they sent one."""
     if data_dir is not None:
         uploads = data_dir / "uploads" / order["id"]
         ad = _upload(uploads, order.get("adFiles"))
         photo = _upload(uploads / "photos", order.get("photoFiles"))
     d = {
-        "business": order.get("business"), "trade": order.get("service"), "city": order.get("area"),
-        "phone": order.get("phone"), "button": "Call now", "post_text": "",
+        "business": order.get("business"),
+        "trade": order.get("service"),
+        "city": order.get("area"),
+        "phone": order.get("phone"),
+        "button": "Call now",
+        "post_text": "",
         "order": {k: order.get(k) for k in ("service", "area", "priceInfo", "deal", "notes", "promo")},
     }
     if ad:
@@ -123,8 +126,7 @@ def build_all(order: dict, d: dict, photo: bytes | None, **kw) -> tuple[str, lis
 
 
 def all_notes(flyers: list) -> str | None:
-    parts = [f"{f'VERSION {i} OF {len(flyers)}\n' if len(flyers) > 1 else ''}{f.notes}\n\nCHECKS: {f.review}"
-             for i, f in enumerate(flyers, 1) if f]
+    parts = [f"{f'VERSION {i} OF {len(flyers)}\n' if len(flyers) > 1 else ''}{f.notes}\n\nCHECKS: {f.review}" for i, f in enumerate(flyers, 1) if f]
     if flyers and flyers[-1] is None and len(flyers) > 1:
         parts.append(f"VERSION {len(flyers)} could not be made, so nothing was sent. Remake this order to try again.")
     return "\n\n".join(parts) or None
@@ -161,15 +163,24 @@ def make(order: dict, data_dir: Path, **kw) -> str:
         (out / "notes.md").write_text(notes + "\n")
     if status == "done":
         for n, flyer in enumerate(flyers, 1):
-            tail = "" if n == 1 else f"-{n}"       # flyer.png, flyer-2.png, flyer-3.png
+            tail = "" if n == 1 else f"-{n}"  # flyer.png, flyer-2.png, flyer-3.png
             (out / f"caption{tail}.txt").write_text(flyer.caption)
             (out / f"flyer{tail}.html").write_text(flyer.html)
             (out / f"flyer{tail}.png").write_bytes(flyer.png)
             if flyer.video:
                 (out / f"flyer{tail}.mp4").write_bytes(flyer.video)
-    (out / "status.json").write_text(json.dumps({
-        "status": status, "madeAt": datetime.now(UTC).isoformat(timespec="seconds"),
-        "usedCustomerPhoto": bool(photo), "hadAd": "ad_image" in d, "versions": len(flyers) if status == "done" else 0}, indent=1))
+    (out / "status.json").write_text(
+        json.dumps(
+            {
+                "status": status,
+                "madeAt": datetime.now(UTC).isoformat(timespec="seconds"),
+                "usedCustomerPhoto": bool(photo),
+                "hadAd": "ad_image" in d,
+                "versions": len(flyers) if status == "done" else 0,
+            },
+            indent=1,
+        )
+    )
     return status
 
 
@@ -197,28 +208,30 @@ def make_from_db(db, limit: int = 5, include_unpaid: bool = False, only: str | N
     rows = db.execute(
         """select id, data from orders
            where (%s::text is not null and id = %s) or (%s::text is null and flyer_status is null and (status = 'paid' or %s))
-           order by created_at limit %s""", (only, only, only, include_unpaid, limit)).fetchall()
+           order by created_at limit %s""",
+        (only, only, only, include_unpaid, limit),
+    ).fetchall()
     log.info("%d order(s) to make", len(rows))
     counts: dict[str, int] = {}
     for oid, order in rows:
-        files = {kind: bytes(data) for kind, data in db.execute(
-            "select distinct on (kind) kind, data from order_files where order_id = %s order by kind, name", (oid,))
-            if _media_type(bytes(data))}
+        files = {
+            kind: bytes(data)
+            for kind, data in db.execute("select distinct on (kind) kind, data from order_files where order_id = %s order by kind, name", (oid,))
+            if _media_type(bytes(data))
+        }
         log.info("Order %s: %s", oid, order.get("business"))
         d, photo = details(order, None, files.get("ad"), files.get("photo"))
         status, flyers = build_all(order, d, photo, **kw)
         done = status == "done"
         first = flyers[0] if flyers else None
         db.execute("delete from order_flyers where order_id = %s", (oid,))
-        for n, extra in enumerate(flyers[1:] if done else [], 2):    # versions 2 and 3 of a 3-pack
-            db.execute("insert into order_flyers (order_id, n, html, png, video, caption) values (%s, %s, %s, %s, %s, %s)",
-                       (oid, n, extra.html, extra.png, extra.video, extra.caption))
+        for n, extra in enumerate(flyers[1:] if done else [], 2):  # versions 2 and 3 of a 3-pack
+            db.execute("insert into order_flyers (order_id, n, html, png, video, caption) values (%s, %s, %s, %s, %s, %s)", (oid, n, extra.html, extra.png, extra.video, extra.caption))
         db.execute(
             """update orders set flyer_status = %s, flyer_html = %s, flyer_png = %s, flyer_video = %s,
                  flyer_notes = %s, flyer_caption = %s, flyer_made_at = now() where id = %s""",
-            (status, first.html if done else None, first.png if done else None,
-             first.video if done else None, all_notes(flyers),
-             first.caption if done else None, oid))
+            (status, first.html if done else None, first.png if done else None, first.video if done else None, all_notes(flyers), first.caption if done else None, oid),
+        )
         counts[status] = counts.get(status, 0) + 1
         log.info("  %s", status)
         tell_site(oid)

@@ -219,6 +219,7 @@ export const DB_ROWS = [
 export const APP_ROWS = {
   web: [
     ['calls', 'important', 'Calls can be logged (calling app)'],
+    ['texting', 'important', 'Texts to leads go out'],
     ['alerts_app', 'key', 'Owner alert emails (calling app)'],
     ['twilio', 'basic', 'Text messages (Twilio)'],
     ['signin_app', 'basic', 'Calling app sign-in'],

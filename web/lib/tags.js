@@ -52,7 +52,7 @@ export async function tagsOf(leadId, db = sql) {
  * Puts a tag on a lead. The few tags that stand for a setting switch that setting too, so the
  * tag and the setting can never disagree. Returns true when the tag was not there before.
  */
-export async function addTag(leadId, rawTag, { by = 'Bot', why = null, db = sql } = {}) {
+export async function addTag(leadId, rawTag, { by = 'Bot', why = /** @type {string | null} */ (null), db = sql } = {}) {
   const tag = cleanTag(rawTag);
   if (!leadId || !tag) return false;
   await tagTables();

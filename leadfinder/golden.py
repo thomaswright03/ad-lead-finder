@@ -123,7 +123,7 @@ def main() -> None:
             log.info("%s  flyer: %s%s", "FAIL" if bad else "ok  ", case["name"], f" ({'; '.join(bad)})" if bad else "")
             report.append(("flyer", case["name"], bad))
     summary = os.environ.get("GITHUB_STEP_SUMMARY")
-    if summary:   # one line per case on the check's summary page
+    if summary:  # one line per case on the check's summary page
         with open(summary, "a", encoding="utf-8") as f:
             f.write(f"### Golden set with {describe()}\n\n| | Case | What was wrong |\n|---|---|---|\n")
             for what, name, bad in report:

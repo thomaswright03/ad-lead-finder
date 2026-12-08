@@ -32,7 +32,9 @@ def main() -> None:
             """select page_id, business, trade, city, phone, button, days_running, post_text,
                       ad_image_url, flyer_html
                from leads where flyer_status = 'done' and ad_image_url is not null
-               order by flyer_made_at desc limit %s""", (args.limit,))
+               order by flyer_made_at desc limit %s""",
+            (args.limit,),
+        )
         leads = cur.fetchall()
     log.info("%d lead(s) to compare", len(leads))
     used: set[str] = set()
@@ -51,8 +53,7 @@ def main() -> None:
             continue
         used.add(flyer.photo_page)
         (out / f"{n}-new.html").write_text(flyer.html)
-        (out / f"{n}-notes.md").write_text(
-            f"{flyer.notes}\n\nPHOTO: {flyer.photo_page} by {flyer.photo_by}\nCHECKS: {flyer.review}\n")
+        (out / f"{n}-notes.md").write_text(f"{flyer.notes}\n\nPHOTO: {flyer.photo_page} by {flyer.photo_by}\nCHECKS: {flyer.review}\n")
         if flyer.png:
             (out / f"{n}-new.png").write_bytes(flyer.png)
         log.info("  saved lead %d (look-and-fix: %s)", n, flyer.review or "not run")

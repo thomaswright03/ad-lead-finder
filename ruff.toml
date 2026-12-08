@@ -21,3 +21,8 @@ ignore = [
 # Its broad excepts are commented in place (a missing table, an unreachable app); the loop-variable
 # closure is called inside the same loop iteration, so it cannot see a later value.
 "leadfinder/textbot.py" = ["B023", "B905", "BLE001", "E501", "I001", "UP017"]
+
+[format]
+# The bot's file is left unformatted for the same reason as its lint exceptions above: any change to
+# it runs the Claude golden set on the pull request, so it is formatted with the next bot change.
+exclude = ["leadfinder/textbot.py"]

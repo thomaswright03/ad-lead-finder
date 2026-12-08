@@ -1,4 +1,5 @@
 """One database schema: db/schema.sql, copied into both apps, and no table made anywhere else."""
+
 import hashlib
 import json
 import re
@@ -24,8 +25,7 @@ def test_no_table_is_made_in_request_code():
         if "node_modules" in f.parts or ".next" in f.parts or f.name in ("schemaSql.js", "store.py"):
             continue
         text = f.read_text()
-        assert not re.search(r"create\s+(?:table|index|unique\s+index)\s+if\s+not\s+exists|alter\s+table", text, re.I), \
-            f"{f.relative_to(ROOT)} changes the schema; put it in db/schema.sql"
+        assert not re.search(r"create\s+(?:table|index|unique\s+index)\s+if\s+not\s+exists|alter\s+table", text, re.I), f"{f.relative_to(ROOT)} changes the schema; put it in db/schema.sql"
 
 
 def test_every_part_uses_the_same_lock():

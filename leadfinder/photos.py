@@ -27,10 +27,10 @@ from .scorer import download_image
 
 log = logging.getLogger(__name__)
 
-MIN_WIDTH = 1000            # much narrower than the flyer would be stretched and look soft
+MIN_WIDTH = 1000  # much narrower than the flyer would be stretched and look soft
 MAX_CANDIDATES = 10
-HOST_PAUSE = 2.0            # seconds between downloads from the same site
-PER_SEARCH = 5              # photos taken from each search phrase
+HOST_PAUSE = 2.0  # seconds between downloads from the same site
+PER_SEARCH = 5  # photos taken from each search phrase
 FLYER = (1080, 1920)
 
 _UNSPLASH = re.compile(r"^https://unsplash\.com/photos/(?:[a-z0-9-]*-)?([A-Za-z0-9_-]{11})/?(?:[?#].*)?$")
@@ -43,8 +43,7 @@ _UA = "ad-flyer-photo-check/1.0 (free-licence lookup)"
 def commons_lookup(title: str) -> tuple[str, str, str] | None:
     """Ask Wikimedia Commons for a file's image address, author and licence.
     Returns None unless the licence is public domain, CC0 or CC BY (no share-alike, no NC/ND)."""
-    q = urllib.parse.urlencode({"action": "query", "format": "json", "prop": "imageinfo", "titles": title,
-                                "iiprop": "url|extmetadata", "iiurlwidth": 1600})
+    q = urllib.parse.urlencode({"action": "query", "format": "json", "prop": "imageinfo", "titles": title, "iiprop": "url|extmetadata", "iiurlwidth": 1600})
     try:
         req = urllib.request.Request("https://commons.wikimedia.org/w/api.php?" + q, headers={"User-Agent": _UA})
         with urllib.request.urlopen(req, timeout=20) as r:
@@ -74,7 +73,7 @@ def openverse_search(phrase: str) -> list[dict]:
     Each is {"page", "url", "by"}; an empty list on any failure."""
     q = urllib.parse.urlencode({"q": phrase, "license": "cc0,pdm,by", "page_size": 20})
     results = None
-    for attempt in (1, 2):   # the site answers 504 now and then; a second try a moment later usually works
+    for attempt in (1, 2):  # the site answers 504 now and then; a second try a moment later usually works
         try:
             req = urllib.request.Request("https://api.openverse.org/v1/images/?" + q, headers={"User-Agent": _UA})
             with urllib.request.urlopen(req, timeout=20) as r:
@@ -95,7 +94,7 @@ def openverse_search(phrase: str) -> list[dict]:
         if (x.get("width") or MIN_WIDTH) < MIN_WIDTH or x.get("mature"):
             continue
         if "flickr.com" in page or "staticflickr.com" in url:
-            continue                      # Flickr turns away automatic downloads, so don't ask it
+            continue  # Flickr turns away automatic downloads, so don't ask it
         name = {"cc0": "CC0", "pdm": "Public domain", "by": f"CC BY {x.get('license_version') or ''}".strip()}[licence]
         out.append({"page": page, "url": url, "by": f"{x.get('creator') or 'unknown'} ({name}, {x.get('source') or 'Openverse'})"})
         if len(out) >= PER_SEARCH:
@@ -106,10 +105,10 @@ def openverse_search(phrase: str) -> list[dict]:
 @dataclass
 class Candidate:
     n: int
-    page: str                 # the photo's own page, kept as proof of the free licence
+    page: str  # the photo's own page, kept as proof of the free licence
     by: str
-    file: str = ""            # full photo in the run folder
-    crop: str = ""            # the same photo cropped to phone shape, for judging
+    file: str = ""  # full photo in the run folder
+    crop: str = ""  # the same photo cropped to phone shape, for judging
     width: int = 0
     height: int = 0
 
@@ -149,8 +148,7 @@ def cover_crop(img, size=FLYER, focus=(0.5, 0.3)):
     return img.crop((left, top, left + w, top + h))
 
 
-def fetch_candidates(folder: str | Path, used: set[str] = frozenset(), start: int = 1,
-                     fetch=None, lookup=None, search=None) -> tuple[list[Candidate], list[str]]:
+def fetch_candidates(folder: str | Path, used: set[str] = frozenset(), start: int = 1, fetch=None, lookup=None, search=None) -> tuple[list[Candidate], list[str]]:
     """Read photos.json (written by Claude), download each allowed photo and save a full copy and a
     phone-shaped crop. Returns the usable candidates and a line per rejected one."""
     from PIL import Image
@@ -167,7 +165,7 @@ def fetch_candidates(folder: str | Path, used: set[str] = frozenset(), start: in
     good, bad, seen, asked_hosts = [], [], set(used), set()
     # Search phrases become real photos here; their licence was already filtered by the search.
     found_by_search, expanded = {}, []
-    for row in rows[:MAX_CANDIDATES * 2]:
+    for row in rows[: MAX_CANDIDATES * 2]:
         if isinstance(row, dict) and row.get("search"):
             hits = search(str(row["search"])[:120])
             log.info("  photo search %r: %d free photo(s)", row["search"], len(hits))
@@ -178,7 +176,7 @@ def fetch_candidates(folder: str | Path, used: set[str] = frozenset(), start: in
                 expanded.append(h)
         else:
             expanded.append(row)
-    for row in expanded[:MAX_CANDIDATES * 4]:
+    for row in expanded[: MAX_CANDIDATES * 4]:
         page = str((row or {}).get("page", "")).strip() if isinstance(row, dict) else ""
         url, key = download_url(page) or found_by_search.get(page), photo_key(page)
         commons = None if url else _COMMONS.match(page)
@@ -198,7 +196,7 @@ def fetch_candidates(folder: str | Path, used: set[str] = frozenset(), start: in
             url, by = found[0], f"{found[1] or by} ({found[2]}, Wikimedia Commons)"
         host = urllib.parse.urlsplit(url).netloc
         if host in asked_hosts and fetch is download_image:
-            time.sleep(HOST_PAUSE)        # one photo at a time per site, never a burst
+            time.sleep(HOST_PAUSE)  # one photo at a time per site, never a burst
         asked_hosts.add(host)
         got = fetch(url)
         if not got:

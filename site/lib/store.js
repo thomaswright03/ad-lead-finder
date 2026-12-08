@@ -70,6 +70,7 @@ export async function getFile(id, kind, name) {
   }
 }
 
+/** @param {Record<string, any>} order */
 export async function saveOrder({ flyer, number, ...order }) {   // the number lives in its own column
   if (dbOn()) {
     await tables();

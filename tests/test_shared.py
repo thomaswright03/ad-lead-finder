@@ -1,4 +1,5 @@
 """Files both apps need, kept identical: shared/statusCore.js."""
+
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -21,3 +22,11 @@ def test_lint_config_copies_are_exact():
     lint = (ROOT / "shared" / "eslint.config.mjs").read_text()
     for app in ("web", "site"):
         assert (ROOT / app / "eslint.config.mjs").read_text().endswith(lint)
+
+
+def test_area_codes_copy_is_exact():
+    import json
+
+    codes = json.loads((ROOT / "area-codes.json").read_text())["call_area_codes"]
+    copy = (ROOT / "web" / "lib" / "areaCodes.js").read_text()
+    assert f"export const CALL_AREA_CODES = {json.dumps(codes, separators=(',', ':'))};" in copy, "web/lib/areaCodes.js is out of date: run node scripts/sync-shared.mjs"

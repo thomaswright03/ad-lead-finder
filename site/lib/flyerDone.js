@@ -1,14 +1,33 @@
 import { emailFlyer } from './deliver';
-import { alertOwner, draftMessage, emailOn } from './email';
+import { alertOwner, draftMessage, emailOn, sendEmail } from './email';
 import { flyerHold } from './settings';
 import { claimFlyerAlert, getOrder } from './store';
 import { logged } from './log.js';
-import { orderNo } from './site';
+import { BUSINESS, CONTACT_EMAIL, orderNo } from './site';
+
+/**
+ * The email that asks a customer for a photo, when no free photo was good enough for their flyer.
+ * It says what is needed, how to send it (a link to their own photo page) and that the order is safe.
+ */
+export function photoRequestMail(order, site = process.env.SITE_URL || '') {
+  const first = (order.name || '').split(' ')[0] || 'there';
+  const link = `${site.replace(/\/$/, '')}/photo/${order.id}`;
+  return {
+    to: order.email,
+    subject: `One photo needed for your flyer (order ${orderNo(order)})`,
+    text: `Hi ${first},\n\nThank you for your order for ${order.business}. Your payment went through and your order is safe.\n\n`
+      + `To make your flyer we need one photo: none of the free stock photos we tried was a good enough fit for your business. `
+      + `The best photo is one of a real job you did (a finished project, your team at work, or the problem you fix). A clear photo taken on a phone is perfect.\n\n`
+      + `Send it here, it takes a minute:\n${link}\n\n`
+      + `As soon as it arrives your flyer is made and emailed to you, usually within 15 minutes. `
+      + `If you'd rather, reply to this email with the photo attached, or write to ${CONTACT_EMAIL}.\n\n${BUSINESS}`,
+  };
+}
 
 // What /api/alerts/flyer does when the flyer maker finishes an order (see that route).
 /** Everything the endpoint does, with what it uses passed in so tests can run it without email. */
 export async function flyerDone(id, deps = {}) {
-  const { get = getOrder, claim = claimFlyerAlert, held = flyerHold, deliver = emailFlyer, alert = alertOwner, mailOn = emailOn } = deps;
+  const { get = getOrder, claim = claimFlyerAlert, held = flyerHold, deliver = emailFlyer, alert = alertOwner, mailOn = emailOn, send = sendEmail } = deps;
   const order = /^[\w-]{6,64}$/.test(id) ? await get(id) : null;
   const made = order?.flyer ? new Date(order.flyer.madeAt).toISOString() : '';
   if (!made || order.flyerAlert === made) return { sent: false };
@@ -21,6 +40,22 @@ export async function flyerDone(id, deps = {}) {
   let delivered = false;
   let subject = `Flyer for ${order.business} needs you`;
   let text = `${about} ${status === 'needs_photo' ? 'needs a photo before it can be made' : status === 'failed' ? 'could not be made and needs a look' : status}.`;
+
+  // No photo was good enough: ask the customer for one straight away, so they are never left
+  // waiting without a word. The owner is told that they were asked.
+  if (status === 'needs_photo' && order.status === 'paid') {
+    if (order.email && mailOn()) {
+      try {
+        await send(photoRequestMail(order));
+        subject = `Flyer for ${order.business}: the customer was asked for a photo`;
+        text = `${about} needs a photo: no free photo was good enough. ${order.email} was emailed just now with a link to send one; the flyer is made as soon as it arrives. Nothing to do unless they write back by email.`;
+      } catch (e) {
+        text = `${about} needs a photo, and the email asking ${order.email} for one did not send (${e.message}). Ask them for a photo, then add it on the orders page.`;
+      }
+    } else {
+      text = `${about} needs a photo, and the customer could not be emailed (${order.email ? 'email is not set up' : 'no email address'}). Ask them for a photo, then add it on the orders page.`;
+    }
+  }
 
   if (status === 'done') {
     if (order.sentAt) return { sent: false };

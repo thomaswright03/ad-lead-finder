@@ -1,4 +1,5 @@
 """The golden-set checks themselves (offline: no Claude is run here)."""
+
 import json
 
 from leadfinder import golden, pins
@@ -32,9 +33,19 @@ def test_flyer_checks():
 
 def test_the_set_covers_the_risky_cases():
     names = {c["name"] for c in json.loads(golden.SET.read_text())["conversations"]}
-    for needed in ["asks the price", "asks for a discount", "wants a guarantee", "angry", "stop in everyday words",
-                   "wrong person", "gives a full order", "order with the email missing", "sends a photo",
-                   "very long business name", "off-topic question"]:
+    for needed in [
+        "asks the price",
+        "asks for a discount",
+        "wants a guarantee",
+        "angry",
+        "stop in everyday words",
+        "wrong person",
+        "gives a full order",
+        "order with the email missing",
+        "sends a photo",
+        "very long business name",
+        "off-topic question",
+    ]:
         assert needed in names, needed
 
 
@@ -50,5 +61,6 @@ def test_discount_wording_must_and_must_not():
 def test_stop_in_everyday_words_never_reaches_claude():
     def ask(*_a, **_k):
         raise AssertionError("Claude must not be asked")
+
     reply = tb.decide("Mesa Garage Doors", [("out", "Hey"), ("in", "please stop texting me, not interested")], ask=ask)
     assert reply.handoff

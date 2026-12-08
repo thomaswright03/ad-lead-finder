@@ -29,7 +29,7 @@ from . import textbot as tb
 
 RULES = Path(__file__).resolve().parent.parent / "web" / "scripts" / "rules.mjs"
 PICTURES = Path(__file__).resolve().parent.parent / "web" / "public" / "examples"
-EXAMPLES = ("basic.jpg", "quality.jpg", "animated.mp4")   # the same three, in the same order, as examplePictures in web/lib/consentWords.js
+EXAMPLES = ("basic.jpg", "quality.jpg", "animated.mp4")  # the same three, in the same order, as examplePictures in web/lib/consentWords.js
 # The same sentence as STOP_CONFIRMATION in web/lib/inbound.js.
 # The same sentence as CRISIS_REPLY in web/lib/safety.js.
 CRISIS_REPLY = "I'm an automated assistant and can't help with this, but people can. Call or text 988 any time, or 911 in an emergency."
@@ -39,12 +39,29 @@ MODEL = os.environ.get("TEXT_BOT_MODEL") or None
 
 def app_rules(body: str | None = None, draft: str | None = None, lead_texts: list[str] | None = None) -> dict:
     """The calling app's own verdict on a lead's text and on a text the bot wants to send."""
-    out = {"simplified": True, "stop": None, "carrierKeyword": False, "resubscribe": False, "noFollowUp": False,
-           "escalate": [], "stopNeedsPerson": [], "crisis": False, "badLinks": [], "flags": [], "flagsText": ""}
+    out = {
+        "simplified": True,
+        "stop": None,
+        "carrierKeyword": False,
+        "resubscribe": False,
+        "noFollowUp": False,
+        "escalate": [],
+        "stopNeedsPerson": [],
+        "crisis": False,
+        "badLinks": [],
+        "flags": [],
+        "flagsText": "",
+    }
     if shutil.which("node") and RULES.exists():
         try:
-            r = subprocess.run(["node", "--no-warnings", str(RULES)], capture_output=True, text=True, timeout=20, check=False,
-                               input=json.dumps({"body": body, "draft": draft, "leadTexts": lead_texts or []}))
+            r = subprocess.run(
+                ["node", "--no-warnings", str(RULES)],
+                capture_output=True,
+                text=True,
+                timeout=20,
+                check=False,
+                input=json.dumps({"body": body, "draft": draft, "leadTexts": lead_texts or []}),
+            )
             if r.returncode == 0:
                 return {**out, **json.loads(r.stdout), "simplified": False}
         except (OSError, ValueError, subprocess.TimeoutExpired):
@@ -67,7 +84,7 @@ class Lab:
         self._nudge = nudge or (lambda business, texts, stage: tb.ask_nudge(business, texts, stage, model=MODEL))
         self._check = check or (lambda draft: tb.ask_handoff(draft, model=MODEL))
         self._rules = rules
-        self.system: str | None = None     # other instructions to try, with {business} left in
+        self.system: str | None = None  # other instructions to try, with {business} left in
         self.simplified = False
         self.start("Ace Fence")
 
@@ -78,7 +95,7 @@ class Lab:
         self.items: list[dict] = []
         self.tags: list[str] = []
         self.notes: list[str] = []
-        self.order: dict | None = None     # an order taken in this conversation: {"id", "order", "paid"}
+        self.order: dict | None = None  # an order taken in this conversation: {"id", "order", "paid"}
         self.tag("ai-outreach-eligible")
         # As live: text 1 goes out and nothing else happens until you (the lead) answer it.
         self.awaiting = True
@@ -86,8 +103,11 @@ class Lab:
 
     def texts(self) -> list[tuple[str, str]]:
         # A picture reads as "[picture]" to the bot, exactly as in the live conversation.
-        return [(i["kind"], " ".join(x for x in (i["body"], "[picture]" if i.get("picture") else "", tb.PICTURES_SENT if i.get("pictures") else "") if x))
-                for i in self.items if i["kind"] in ("in", "out")]
+        return [
+            (i["kind"], " ".join(x for x in (i["body"], "[picture]" if i.get("picture") else "", tb.PICTURES_SENT if i.get("pictures") else "") if x))
+            for i in self.items
+            if i["kind"] in ("in", "out")
+        ]
 
     def tag(self, name: str) -> None:
         if name not in self.tags:
@@ -140,7 +160,7 @@ class Lab:
         body = " ".join((body or "").split())[:1000]
         if not body and not picture:
             return
-        body = tb.hide_card_numbers(body)   # as the app does when a text arrives
+        body = tb.hide_card_numbers(body)  # as the app does when a text arrives
         self.items.append({"kind": "in", "body": body, "picture": picture})
         v = self._rules(body=body)
         self.simplified = v["simplified"]
@@ -190,8 +210,11 @@ class Lab:
                 return
             self.awaiting = False
             self.note(f'Texting is open for this number: they answered "{body[:500]}" to the first text.')
-            self.send(tb.after_hello(), "Sent as soon as they answer the first text, with the three examples. Fixed wording, no AI. Live, it is signed by whoever sent the first text.",
-                      pictures=[f"/examples/{n}" for n in EXAMPLES])
+            self.send(
+                tb.after_hello(),
+                "Sent as soon as they answer the first text, with the three examples. Fixed wording, no AI. Live, it is signed by whoever sent the first text.",
+                pictures=[f"/examples/{n}" for n in EXAMPLES],
+            )
             self.tag("ai-outreach-sent")
             return
         if v["escalate"]:
@@ -227,10 +250,11 @@ class Lab:
                 self.order = {"id": oid, "order": r.order, "paid": False, "pictures": pictures}
                 self.tag("ai-order-link-sent")
                 self.note(f"AI took an order by text: {tb.order_summary(r.order, oid)}. Waiting for payment.")
-                self.event("Order taken. On the live app this saves an unpaid order and the link opens the pay page. "
-                           "Here the link is pretend: press \"Pretend they paid\" to see what happens next.", "good",
-                           "What the bot gathered: " + json.dumps(r.order, indent=1)
-                           + f"\nPictures they texted that go with the order: {pictures}")
+                self.event(
+                    'Order taken. On the live app this saves an unpaid order and the link opens the pay page. Here the link is pretend: press "Pretend they paid" to see what happens next.',
+                    "good",
+                    "What the bot gathered: " + json.dumps(r.order, indent=1) + f"\nPictures they texted that go with the order: {pictures}",
+                )
             return
         if tb.SAYS_NO.search(last):
             self.tag("ai-followups-stopped")
@@ -244,8 +268,13 @@ class Lab:
             for t in after["tags"]:
                 self.tag(t["tag"])
             self.note(f'{after["note"]} Reply sent: "{r.text}"')
-            self.event({"ai-needs-human": "The bot ended its part with that text, so the conversation is now yours.",
-                        "ai-follow-up-promised": "That text promises a person will do something, so it is flagged for you."}[after["tags"][0]["tag"]], "warn")
+            self.event(
+                {
+                    "ai-needs-human": "The bot ended its part with that text, so the conversation is now yours.",
+                    "ai-follow-up-promised": "That text promises a person will do something, so it is flagged for you.",
+                }[after["tags"][0]["tag"]],
+                "warn",
+            )
 
     def quiet(self) -> None:
         """Time passes with no reply: the next nudge, if one is due (the nudges part of work)."""
@@ -254,8 +283,7 @@ class Lab:
             return
         done = [t for t in self.tags if t in tb.DRIP_DONE]
         if done:
-            self.event("No nudge: " + ("both nudges are already sent, and there is never a third." if "ai-followup-2-sent" in done
-                                         else f"the {done[0]} tag switches nudges off."), "info")
+            self.event("No nudge: " + ("both nudges are already sent, and there is never a third." if "ai-followup-2-sent" in done else f"the {done[0]} tag switches nudges off."), "info")
             return
         texts = self.texts()
         if texts[-1][0] == "in":
@@ -305,17 +333,33 @@ class Lab:
             self.reply()
 
     def state(self) -> dict:
-        return {"business": self.business, "items": self.items, "tags": self.tags, "notes": self.notes,
-                "status": self.status(), "order": self.order, "instructions": self.system or tb.instructions(),
-                "changed": bool(self.system), "simplified": self.simplified,
-                "claude": bool(shutil.which("claude")), "node": bool(shutil.which("node")),
-                "suggestions": ["how much for the animated ones", "ok I want the quality one", "can you do it for $10",
-                                "do you guarantee more calls", "can you call me", "not interested", "please stop texting me"]}
+        return {
+            "business": self.business,
+            "items": self.items,
+            "tags": self.tags,
+            "notes": self.notes,
+            "status": self.status(),
+            "order": self.order,
+            "instructions": self.system or tb.instructions(),
+            "changed": bool(self.system),
+            "simplified": self.simplified,
+            "claude": bool(shutil.which("claude")),
+            "node": bool(shutil.which("node")),
+            "suggestions": [
+                "how much for the animated ones",
+                "ok I want the quality one",
+                "can you do it for $10",
+                "do you guarantee more calls",
+                "can you call me",
+                "not interested",
+                "please stop texting me",
+            ],
+        }
 
 
 # ---- the page ------------------------------------------------------------------------------------
 
-PAGE = (Path(__file__).resolve().parent / "botlab.html")
+PAGE = Path(__file__).resolve().parent / "botlab.html"
 
 
 def handler(lab: Lab, port: int):
@@ -323,7 +367,7 @@ def handler(lab: Lab, port: int):
     hosts = {f"localhost:{port}", f"127.0.0.1:{port}"}
 
     class H(BaseHTTPRequestHandler):
-        def log_message(self, *_):   # quiet
+        def log_message(self, *_):  # quiet
             pass
 
         def answer(self, code: int, body: bytes, kind: str = "application/json") -> None:
@@ -359,7 +403,7 @@ def handler(lab: Lab, port: int):
                 data = json.loads(self.rfile.read(min(int(self.headers.get("content-length") or 0), 100_000)) or b"{}")
             except ValueError:
                 return self.answer(400, b"{}")
-            with lock:   # one thing at a time, in order
+            with lock:  # one thing at a time, in order
                 if self.path == "/api/start":
                     lab.start(str(data.get("business") or ""))
                 elif self.path == "/api/say":

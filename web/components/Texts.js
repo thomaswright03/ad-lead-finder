@@ -1,7 +1,8 @@
 import { approveDraft, markTextsSeen, releaseHold, setTextOk } from '@/lib/actions';
-import { botMode, KINDS } from '@/lib/bot';
+import { botMode, kindLabel } from '@/lib/bot';
 import { consentFor, hello } from '@/lib/consent';
-import { DNC_WHY, dncFor } from '@/lib/dnc';
+import { DNC_WHY, dncFor, isOutsideArea } from '@/lib/dnc';
+import { OUTSIDE_LABEL, outsideWhy } from '@/lib/areas';
 import { sql } from '@/lib/db';
 import { fmtTime } from '@/lib/db';
 import { filled } from '@/lib/templates';
@@ -15,6 +16,10 @@ import { logged } from '@/lib/log';
 export default async function Texts({ lead }) {
   const phone = tenDigits(lead.phone);
   if (!phone) return <p className="muted">Add a phone number first.</p>;
+  // A number outside the area codes we call is kept for later, but nothing is sent to it (lib/areas.js).
+  if (await isOutsideArea(phone).catch(logged('Texts: isOutsideArea()', false))) {
+    return <p className="notice"><b>{OUTSIDE_LABEL}.</b> {outsideWhy()}</p>;
+  }
   const msgs = await thread(lead.id).catch(logged('Texts: thread()', []));
   const blocked = lead.status === 'do_not_call' || await optedOut(phone).catch(logged('Texts: optedOut()', false));
   const mode = await botMode().catch(logged('Texts: botMode()', 'off'));
@@ -52,7 +57,7 @@ export default async function Texts({ lead }) {
       {!blocked && draft && !lead.bot_hold && (
         <form action={approveDraft} className="botdraft">
           <input type="hidden" name="draft_id" value={draft.id} />
-          <span className="group-title">The bot wrote this {KINDS[draft.kind] || 'text'}. Edit it if you like.</span>
+          <span className="group-title">The bot wrote this: {kindLabel(draft.kind).toLowerCase()}. Edit it if you like.</span>
           <textarea name="body" rows={3} defaultValue={draft.body} />
           <div className="row">
             <button className="btn primary" name="do" value="send">Send the bot's text</button>

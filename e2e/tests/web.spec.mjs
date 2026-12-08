@@ -54,3 +54,48 @@ test('/admin shows the database as Down when it is unreachable', async ({ page, 
   expect(json.overall).toBe('down');
   expect(json.functions.find((f) => /database/i.test(f.name)).status).toBe('down');
 });
+
+test('numbers outside our area codes are saved, never queued or callable, and counted by area code', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await signIn(page);
+  const main = page.locator('main');
+  await expect(main).not.toContainText('E2E Faraway Pools');
+  await expect(main).toContainText('outside our area codes, saved for later and left out of this queue');
+
+  await page.goto(`${WEB}/dnc#outside`);
+  const areas = page.locator('#outside table');
+  await expect(areas).toContainText('505');
+  await expect(areas).toContainText('212');
+  await expect(page.locator('main')).not.toContainText(/need a list[^.]*505/);
+
+  const sql = db();
+  let id;
+  try { [{ id }] = await sql`select id from leads where page_id = 'e2e-out-1'`; } finally { await sql.end(); }
+  await page.goto(`${WEB}/leads/${id}`);
+  const card = page.locator('article.lead');
+  await expect(card).toContainText('Outside our area codes — saved for later');
+  await expect(card).toContainText('Do not call or text.');
+  await expect(card.locator('a[href^="tel:"]')).toHaveCount(0);
+  await expect(card.locator('button.choice', { hasText: 'No answer' })).toHaveCount(0);
+});
+
+test('all leads on a phone: a card per lead, every phone number on one line', async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 812 });
+  await signIn(page);
+  await page.goto(`${WEB}/leads`);
+  const phones = page.locator('.lead-cards .lead-card-phone');
+  await expect(phones.first()).toBeVisible();
+  await expect(page.locator('.lead-table')).toBeHidden();
+  const heights = await phones.evaluateAll((els) => els.map((e) => {
+    const r = document.createRange(); r.selectNodeContents(e); return r.getClientRects().length;
+  }));
+  expect(Math.max(...heights)).toBe(1);
+});
+
+test('/admin has an Important "Texts to leads go out" row, Down without Twilio', async ({ page, context }) => {
+  const token = createHash('sha256').update(`calls-admin:${PASSWORDS.adminUser}:${PASSWORDS.admin}`).digest('hex');
+  await context.addCookies([{ name: 'admin_auth', value: token, url: `${WEB}/admin` }]);
+  await page.goto(`${WEB}/admin`);
+  const row = page.locator('.status-row', { hasText: 'Texts to leads go out' });
+  await expect(row).toContainText(/down/i);
+});

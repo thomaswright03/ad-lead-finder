@@ -15,6 +15,7 @@ import SideShell from './SideShell';
 // The menu. On the left, the seven pipeline steps in order with what is at each one now, then
 // Results. Across the top, the step you are in and its tabs: every older page is a tab of a step
 // (lib/steps.js). `current` is the tab key of the page being shown.
+/** @param {{ current: string, wide?: boolean }} props */
 export default async function Nav({ current, wide }) {
   const [owner, name] = [await isOwner(), await who()];
   await dncTable().catch((e) => console.error('Do Not Call table not ready:', e.message));
@@ -29,7 +30,7 @@ export default async function Nav({ current, wide }) {
     select (select count(*) from bot_drafts where status = 'draft')::int
          + (select count(*) from leads where bot_hold is not null)::int as n`, []).catch((e) => { console.error('Bot count not read:', e.message); return []; });
   const call = list.find((s) => s.key === 'call');
-  const badge = { calls: [Number(call.value)], messages: [noPhone], dnc: [call.alert ? parseInt(call.alert.text, 10) : 0, true], texts: [unread, true], bot: [bot, true] };
+  const badge = { calls: [Number(call?.value) || 0], messages: [noPhone], dnc: [call?.alert ? parseInt(call.alert.text, 10) : 0, true], texts: [unread, true], bot: [bot, true] };
 
   const place = placeOf(current);
   const at = list.findIndex((s) => s.key === place);

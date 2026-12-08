@@ -9,6 +9,24 @@ import { logged } from './log.js';
 // lib/statusCore.js (the same file as the order site's) and the site's own rows from the site.
 const SITE = () => (process.env.SITE_URL || 'https://wrightaisolutions.org').replace(/\/$/, '');
 
+/** What Twilio says about the account: read-only, sends nothing. */
+async function twilioAccount() {
+  if (!twilioOn()) return { status: 'down', detail: 'TWILIO_ACCOUNT_SID, TWILIO_AUTH_TOKEN or TWILIO_FROM is missing, so no texts can go out.' };
+  const sid = process.env.TWILIO_ACCOUNT_SID;
+  let res;
+  try {
+    res = await fetch(`https://api.twilio.com/2010-04-01/Accounts/${sid}.json`, {
+      headers: { authorization: `Basic ${Buffer.from(`${sid}:${process.env.TWILIO_AUTH_TOKEN}`).toString('base64')}` }, cache: 'no-store', signal: AbortSignal.timeout(8_000),
+    });
+  } catch (e) {
+    return { status: 'down', detail: `Twilio did not answer (${e.name === 'TimeoutError' ? 'no answer in 8 seconds' : e.message}).` };
+  }
+  const json = await res.json().catch(() => ({}));
+  if (!res.ok) return { status: 'down', detail: `Twilio refused the account details (${json.message || res.status}). Check the Twilio settings.` };
+  if (json.status !== 'active') return { status: 'down', detail: `The Twilio account is ${json.status}. Texts can't go out until it is active.` };
+  return { status: 'ok', detail: 'The Twilio account is active.' };
+}
+
 const CHECKS = {
   // Calls are logged in the database, behind this app's sign-in.
   calls: async () => {
@@ -21,16 +39,24 @@ const CHECKS = {
     ? { status: 'ok', detail: 'Order, crisis, missed-run and daily-report emails can go out.' }
     : { status: 'down', detail: 'RESEND_API_KEY, EMAIL_FROM or BOT_ALERT_TO is missing on the calling app, so you get no alert emails.' }),
   // Read-only: asks Twilio about the account, sends nothing.
-  twilio: async () => {
-    if (!twilioOn()) return { status: 'down', detail: 'TWILIO_ACCOUNT_SID, TWILIO_AUTH_TOKEN or TWILIO_FROM is missing, so no texts can go out.' };
-    const sid = process.env.TWILIO_ACCOUNT_SID;
-    const res = await fetch(`https://api.twilio.com/2010-04-01/Accounts/${sid}.json`, {
-      headers: { authorization: `Basic ${Buffer.from(`${sid}:${process.env.TWILIO_AUTH_TOKEN}`).toString('base64')}` }, cache: 'no-store',
-    });
-    const json = await res.json().catch(() => ({}));
-    if (!res.ok) return { status: 'down', detail: `Twilio refused the account details (${json.message || res.status}). Check the Twilio settings.` };
-    if (json.status !== 'active') return { status: 'down', detail: `The Twilio account is ${json.status}. Texts can't go out until it is active.` };
-    return { status: 'ok', detail: 'The Twilio account is active.' };
+  twilio: () => twilioAccount(),
+  // Important: the texts after a call (the first text, the examples, bot replies, the pay link) can
+  // go out. Down when Twilio is missing, refuses us or is not active, or when the last text anyone
+  // tried to send failed and none has gone out since. Sends nothing.
+  texting: async () => {
+    const account = await twilioAccount();
+    await ensureSchema();
+    const rows = Object.fromEntries((await sql`select key, value from bot_settings where key in ('text_send_ok', 'text_send_failed')`).map((r) => [r.key, r.value]));
+    const ok = rows.text_send_ok || null;
+    let failed = null;
+    try { failed = rows.text_send_failed ? JSON.parse(rows.text_send_failed) : null; } catch { failed = null; }
+    const base = { last_success: ok };
+    if (account.status !== 'ok') return { ...base, status: 'down', detail: `No text can go out to a lead: ${account.detail}` };
+    const recent = failed && Date.now() - new Date(failed.at).getTime() < 24 * 3600 * 1000;
+    if (recent && (!ok || new Date(failed.at) > new Date(ok))) {
+      return { ...base, status: 'down', detail: `The last text${failed.by ? ` ${failed.by}` : ''} tried to send failed (${failed.why}) and none has gone out since. Try one from a lead; if it fails again, check Twilio.` };
+    }
+    return { ...base, status: 'ok', detail: ok ? 'Twilio is active and the last text went out.' : 'Twilio is active. No text has been sent yet.' };
   },
   signin_app: async () => (process.env.APP_PASSWORD
     ? { status: 'ok', detail: 'The app password is set; people sign in with their own passwords.' }

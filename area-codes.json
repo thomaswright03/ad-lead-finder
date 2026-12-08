@@ -1,0 +1,4 @@
+{
+  "_about": "The area codes we call and text (Thomas, 2026-12-08: the five Arizona area codes). A lead whose number is in another area code is kept in the database, labelled 'Outside our area codes, saved for later', and is never called or texted; it is left out of Call today, Up next and the 'to call' counts, and out of the Do Not Call page's list of area codes that need a list. To add an area code later (after paying for its Do Not Call list), add it here, or set the CALL_AREA_CODES environment variable (comma-separated, e.g. '480,520,602,623,928,801') on the calling app and in the GitHub Actions workflows, which overrides this list. The lead finder and the texting bot read this file; the calling app reads the copy made by `node scripts/sync-shared.mjs` (web/lib/areaCodes.js). A test fails when the copy differs.",
+  "call_area_codes": ["480", "520", "602", "623", "928"]
+}

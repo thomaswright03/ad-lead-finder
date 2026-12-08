@@ -4,6 +4,7 @@ import { logged } from '@/lib/log';
 
 // A lead's tags, the way GoHighLevel shows them: each one can be removed, and any tag can be added.
 // The bot's own tags show in plain words ("OK to text") and explain themselves when you hover over them.
+/** @param {{ leadId: number, tags?: string[] }} props */
 export default async function TagsBox({ leadId, tags }) {
   const mine = tags || await tagsOf(leadId).catch(logged('TagsBox: tagsOf()', []));
   return (

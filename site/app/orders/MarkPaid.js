@@ -14,7 +14,7 @@ function Confirm() {
 // "Mark paid" for an order paid some other way. It starts the flyer and emails the customer, so it
 // asks first, naming the order, and records who marked it.
 export default function MarkPaid({ id, business, what, amount, email }) {
-  const box = useRef(null);
+  const box = useRef(/** @type {HTMLDialogElement | null} */ (null));
   const [name, setName] = useState('');
   useEffect(() => { setName(localStorage.getItem(NAME_KEY) || ''); }, []);
   return (

@@ -46,6 +46,8 @@ jobs:
           git diff --exit-code || { echo "::error::Run 'node scripts/sync-shared.mjs' and commit the copies."; exit 1; }
       - name: Lint (ruff.toml)
         run: ruff check .
+      - name: Formatting (ruff format; run `ruff format .` to fix)
+        run: ruff format --check .
       - name: Tests (the database tests run against the throwaway Postgres)
         run: python -m pytest -q -rs
 
@@ -75,7 +77,7 @@ jobs:
           cache-dependency-path: ${{ matrix.app }}/package-lock.json
       - run: npm ci
       - run: npm run lint
-      - name: Type check (lib/, JSDoc)
+      - name: Type check (lib/, app/, components/; JSDoc)
         run: npm run typecheck
       - run: npm test
       - name: Build

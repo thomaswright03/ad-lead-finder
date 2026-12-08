@@ -21,6 +21,7 @@ export async function placeOrder(_prev, fd) {
   const typed = text(fd, 'promo', 40);
   const promo = await promoForAnyone(typed);
   const signature = cleanSignature(fd.get('signature'));
+  /** @type {Record<string, any>} */
   const order = {
     id: newId(),
     createdAt: new Date().toISOString(),

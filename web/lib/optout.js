@@ -12,7 +12,7 @@ const OPT_OUT_NOTE = 'AI marked opted-out';
  *   3. a note saying what they wrote and where it was found.
  * `source` is where the stop request was found, when it was not simply their reply.
  */
-export async function recordOptOut(leadId, { reason, said, source = 'reply', needsHuman = null, extra = '' }) {
+export async function recordOptOut(leadId, { reason, said, source = 'reply', needsHuman = /** @type {string | null} */ (null), extra = '' }) {
   await tagTables();
   const fresh = await addTag(leadId, 'ai-opted-out');
   if (needsHuman) await addTag(leadId, 'ai-needs-human', { why: needsHuman });

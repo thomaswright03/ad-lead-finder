@@ -18,13 +18,14 @@ export const metadata = { title: 'Settings' };
 
 // What still needs setting up, in plain words. The names in brackets are what to add in Vercel
 // (Project > Settings > Environment Variables), for whoever does it.
+/** @type {[() => boolean, string, string, string, string][]} */
 const SETUP = [
   [twilioOn, 'Texting', 'Texts can go out.', 'Texts cannot go out yet: add the Twilio account details', 'TWILIO_ACCOUNT_SID, TWILIO_AUTH_TOKEN, TWILIO_FROM'],
   [mailOn, 'Emails to you', 'Alerts, missed-run emails and the daily report reach you.', 'You get no alert emails yet: add the email settings', 'RESEND_API_KEY, EMAIL_FROM, BOT_ALERT_TO'],
   [kickOn, 'Quick bot answers', 'The bot answers within a couple of minutes of a reply.', 'The bot only checks for work once an hour: add the GitHub link', 'GITHUB_REPO, GITHUB_DISPATCH_TOKEN'],
   [adminLoginSet, 'Status page sign-in', 'The status page has its own admin sign-in.', 'The status page cannot be opened yet: add an admin name and password', 'ADMIN_USER, ADMIN_PASSWORD'],
   [() => Boolean(process.env.ADMIN_STATUS_TOKEN) && !tokenProblem(), 'Status of the order site', 'The status page includes the order site.',
-    tokenProblem() ? `The status token is too short (${process.env.ADMIN_STATUS_TOKEN.length} characters), so both apps refuse it: make one of at least ${MIN_TOKEN_LENGTH} characters and set it in both apps`
+    tokenProblem() ? `The status token is too short (${String(process.env.ADMIN_STATUS_TOKEN || '').length} characters), so both apps refuse it: make one of at least ${MIN_TOKEN_LENGTH} characters and set it in both apps`
       : `The status page cannot ask the order site yet: add the same status token (at least ${MIN_TOKEN_LENGTH} characters) to both apps`, 'ADMIN_STATUS_TOKEN'],
   [pinSet, 'Owner PIN', 'Clearing a conversation asks for your PIN.', 'Clearing a conversation is locked until you add a 4-digit PIN', 'PIN'],
 ];

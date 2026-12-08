@@ -1,6 +1,6 @@
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
-import { CONTACT_EMAIL, findPackage, maskEmail, money, orderNo, TURNAROUND, USUAL_WAIT } from '@/lib/site';
+import { CONTACT_EMAIL, findPackage, maskEmail, money, orderNo, TURNAROUND, waitFor } from '@/lib/site';
 import { getOrder } from '@/lib/store';
 import { getCheckout, isOrdersCheckout, stripeOn } from '@/lib/stripe';
 import { orderPaid } from '@/lib/paid';
@@ -31,11 +31,11 @@ export default async function Thanks({ searchParams }) {
         We&apos;re remaking the ad for <strong>{order.business}</strong> ({pkg?.name}, {money(order.price)}).
         You&apos;ll get it by email at {maskEmail(order.email)} {TURNAROUND}.
       </p>
-      <p className="muted" style={{ maxWidth: '36em' }}>{USUAL_WAIT}</p>
+      <p className="muted" style={{ maxWidth: '36em' }}>{waitFor(order)}</p>
       {order.status !== 'paid' && (
         <p className="notice">{stripeOn() ? `We haven’t seen your payment come through yet. If you closed the checkout page, email ${CONTACT_EMAIL} with your order number (${orderNo(order)}) and we’ll send a payment link.` : 'Payments aren’t connected yet, so no card was charged.'}</p>
       )}
-      <p><Link href="/">Back to the home page</Link></p>
+      <p><Link href="/" prefetch={false}>Back to the home page</Link></p>
     </main>
   );
 }

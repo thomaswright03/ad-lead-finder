@@ -18,7 +18,12 @@ export const TERMS_VERSION = '2026-12-08';
 // never worked out from a percentage. No crossed-out prices: a "was" price is only shown once the
 // service has really sold at it.
 export const PROMO_PERCENT = PRICE_LIST.promo.percent;
-const listed = (id) => PRICE_LIST.packages.find((p) => p.id === id);
+/** @param {string} id */
+const listed = (id) => {
+  const found = PRICE_LIST.packages.find((p) => p.id === id);
+  if (!found) throw new Error(`prices.json has no package "${id}"`);
+  return found;
+};
 
 // Each tier sells as 1 flyer or a 3-pack.
 export const TIERS = [
@@ -70,6 +75,17 @@ export const TURNAROUND = 'as soon as it is made';
 // (USUAL_WAIT in leadfinder/textbot.py), so change both together.
 export const USUAL_TIME = 'usually in 2 to 15 minutes';
 export const USUAL_WAIT = `Flyers usually arrive in 2 to 15 minutes. If you haven't received yours by then, please reach out to our help team at ${CONTACT_EMAIL} and we'll be sure to take your inquiry.`;
+
+/**
+ * True when a Quality or Animated order came without a photo of the customer's own. Its flyer then
+ * needs a free stock photo that passes our checks, and when none does we have to ask for one, so
+ * the 2-to-15-minute promise is not made for it.
+ */
+export const photoMissing = (order) => ['quality', 'animated'].includes(String(order?.package || '').split('-')[0]) && !(order?.photoFiles || []).length;
+
+/** What to expect after paying, for this order. */
+export const NO_PHOTO_WAIT = `You didn't send a photo, so we first look for a free photo that fits your business. If one is good enough, your flyer is emailed to you, usually within 15 minutes. If none is, we email you within about 15 minutes asking for one photo of a real job, with a link to send it. Your order is paid and kept safe in the meantime, and your flyer is made as soon as the photo arrives. Questions: ${CONTACT_EMAIL}.`;
+export const waitFor = (order) => (photoMissing(order) ? NO_PHOTO_WAIT : USUAL_WAIT);
 
 /** "pat@example.com" -> "p•••@example.com": enough for the buyer to recognise, useless to anyone else. */
 export const maskEmail = (email) => {

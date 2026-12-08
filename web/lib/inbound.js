@@ -62,6 +62,7 @@ async function handleOptedOutText(lead, tags, body, textId, stopReason, mode) {
  * Handles one reply that was just saved. `lead` is the matching lead or undefined.
  * Returns a short word for what was done (used by the tests and the log).
  */
+/** @param {{ lead: any, phone: string, body: string, textId: any, send?: any }} args */
 export async function handleInbound({ lead, phone, body, textId, send }) {
   const stopReason = stopRequestReason(body);
   if (!lead) {

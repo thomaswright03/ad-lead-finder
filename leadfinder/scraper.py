@@ -23,8 +23,7 @@ log = logging.getLogger(__name__)
 AD_LIBRARY = "https://www.facebook.com/ads/library/"
 
 
-def search_url(query: str, country: str = "US", media_type: str = "image",
-               start_window_days: tuple[int, int] | None = None) -> str:
+def search_url(query: str, country: str = "US", media_type: str = "image", start_window_days: tuple[int, int] | None = None) -> str:
     """``start_window_days=(10, 300)`` asks the Ad Library for ads that started 10-300
     days ago only (start_date[min]/[max]; tested: honoured). Sorting by impressions
     ascending is NOT possible: the Ad Library rewrites it to descending."""
@@ -38,6 +37,7 @@ def search_url(query: str, country: str = "US", media_type: str = "image",
     }
     if start_window_days:
         from datetime import date, timedelta
+
         newest, oldest = start_window_days
         params["start_date[min]"] = (date.today() - timedelta(days=oldest)).isoformat()
         params["start_date[max]"] = (date.today() - timedelta(days=newest)).isoformat()
@@ -81,9 +81,7 @@ async def _dismiss_cookie_banner(page: Page) -> None:
 
 
 async def _ssr_payloads(page: Page) -> list:
-    texts = await page.eval_on_selector_all(
-        'script[type="application/json"]', "els => els.map(e => e.textContent)"
-    )
+    texts = await page.eval_on_selector_all('script[type="application/json"]', "els => els.map(e => e.textContent)")
     out = []
     for t in texts:
         if t and "ad_archive_id" in t:
@@ -146,8 +144,7 @@ async def scrape_query(
         page.remove_listener("response", on_response)
 
 
-async def fetch_page_ads(page: Page, page_id: str, *, country: str = "US",
-                         pause: tuple[float, float] = (2.0, 4.0)) -> list[Ad]:
+async def fetch_page_ads(page: Page, page_id: str, *, country: str = "US", pause: tuple[float, float] = (2.0, 4.0)) -> list[Ad]:
     """Every active ad a company is running (first screen is plenty: we only
     need to know if it has 3+ ads or any video)."""
     await _wait(page, random.uniform(*pause))
@@ -176,8 +173,7 @@ async def fetch_page_ads(page: Page, page_id: str, *, country: str = "US",
         page.remove_listener("response", on_response)
 
 
-async def fetch_page_contact(page: Page, page_url: str, *,
-                             pause: tuple[float, float] = (2.0, 4.0)) -> tuple[str, str, str]:
+async def fetch_page_contact(page: Page, page_url: str, *, pause: tuple[float, float] = (2.0, 4.0)) -> tuple[str, str, str]:
     """(phone, email, status) from a company's public Facebook page, logged out.
     Reads the Intro box, then the About tab if needed. status is 'ok', 'none' or 'blocked'.
     Never logs in; a login wall is recorded as 'blocked' and not retried."""
@@ -220,9 +216,7 @@ async def scrape_all(
     If it returns True (e.g. enough leads found), scraping stops."""
     all_ads: dict[str, Ad] = {}
     async with async_playwright() as p:
-        browser = await p.chromium.launch(
-            headless=headless, executable_path=chromium_path or None
-        )
+        browser = await p.chromium.launch(headless=headless, executable_path=chromium_path or None)
         context = await browser.new_context(
             locale="en-US",
             viewport={"width": 1366, "height": 900},
@@ -231,17 +225,14 @@ async def scrape_all(
         for i, q in enumerate(queries):
             try:
                 new = []
-                for ad in await scrape_query(page, q, country=country, max_ads=max_ads_per_query,
-                                             scroll_delay=scroll_delay,
-                                             start_window_days=start_window_days):
+                for ad in await scrape_query(page, q, country=country, max_ads=max_ads_per_query, scroll_delay=scroll_delay, start_window_days=start_window_days):
                     if ad.ad_archive_id not in all_ads:
                         all_ads[ad.ad_archive_id] = ad
                         new.append(ad)
                 if on_ads and await on_ads(new, page):
                     break
             except LoginWallError as e:
-                log.error("Facebook blocked the session (%s). Stopping early; try again in a few hours, "
-                          "and raise scrape.pause_between_searches / page_lookup_pause in config.yaml.", e)
+                log.error("Facebook blocked the session (%s). Stopping early; try again in a few hours, and raise scrape.pause_between_searches / page_lookup_pause in config.yaml.", e)
                 break
             except Exception as e:  # keep going on a single bad search
                 log.exception("Search %r failed: %s", q, e)

@@ -6,10 +6,14 @@ import { shrink } from '@/lib/shrink';
 // A picture box for the order form: tap (or drop pictures) to add, see each one as a thumbnail,
 // remove any of them. The real file input stays in the form underneath, kept in step with what is
 // shown, so the order sends exactly these pictures, and they stay chosen after a failed try.
-export default function PicturePicker({ id, name, limit, label, cta, hint, error, invalid, extra }) {
-  const input = useRef(null);
-  const [files, setFiles] = useState([]);
-  const [urls, setUrls] = useState([]);
+/**
+ * @param {{ id: string, name: string, limit: number, label: string, cta: string, hint?: string,
+ *   error?: any, invalid?: boolean, extra?: any }} props
+ */
+export default function PicturePicker({ id, name, limit, label, cta, hint, error, invalid, extra = null }) {
+  const input = useRef(/** @type {HTMLInputElement | null} */ (null));
+  const [files, setFiles] = useState(/** @type {File[]} */ ([]));
+  const [urls, setUrls] = useState(/** @type {string[]} */ ([]));
   const [over, setOver] = useState(false);
   const [busy, setBusy] = useState(false);
 

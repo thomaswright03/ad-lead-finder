@@ -112,7 +112,8 @@ filters:
   # A lead needs a phone number: from the post text, else read off the ad image
   # on this computer (Apple Vision via the ocrmac package; free, no API key).
   require_phone: true
-  local_area_codes: [602, 480, 623, 520, 928]   # these rank first; other numbers are kept, just lower
+  # The area codes we call are set in ONE place: area-codes.json (or the CALL_AREA_CODES setting).
+  # Leads with other area codes are saved for later, rank last and do not count towards daily_target.
   ocr_images: true
   # No phone in the ad? Read it off the company's public Facebook page (logged out).
   # Set GOOGLE_PLACES_API_KEY in your environment to also try Google Places (optional).

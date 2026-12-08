@@ -2,7 +2,7 @@ import Link from 'next/link';
 import LazyVideo from './LazyVideo';
 import { CONTACT_EMAIL, TIERS, TURNAROUND, USUAL_TIME, money } from '@/lib/site';
 
-const QUALITY = money(TIERS.find((t) => t.id === 'quality').single);
+const QUALITY = money(TIERS.find((t) => t.id === 'quality')?.single ?? 0);
 
 export default function Home() {
   return (
@@ -23,7 +23,7 @@ export default function Home() {
         </div>
         <figure className="hero-ex">
           <div className="phone-frame">
-            <img src="/examples/quality.webp" width="720" height="1280" fetchPriority="high" alt="Example flyer: 'That's not a pool. That's a pond.' with $75 off a green pool cleanup" />
+            <img src="/examples/quality.webp" width="720" height="1280" loading="eager" alt="Example flyer: 'That's not a pool. That's a pond.' with $75 off a green pool cleanup" />
           </div>
           <figcaption className="muted">Example for a made-up business</figcaption>
         </figure>
