@@ -45,6 +45,7 @@
   .event.stop, .event.error { background: var(--stop-bg); color: var(--stop-ink); }
   .event.time { background: none; font-style: italic; }
   .event.good { background: color-mix(in srgb, var(--good) 14%, transparent); color: var(--good); }
+  .sentpic { display: inline-block; width: 150px; border-radius: 10px; border: 1px solid var(--line); margin: 0 4px 4px 0; vertical-align: top; }
   .pic { display: inline-block; padding: 18px 26px; border-radius: 12px; border: 1px dashed var(--muted); color: var(--muted); font-size: .86rem; margin-bottom: 4px; }
   .event details { margin-top: 4px; text-align: left; }
   .event summary { cursor: pointer; text-align: center; }
@@ -157,6 +158,7 @@ function draw(pending) {
     } else {
       const m = el('div', 'msg ' + i.kind);
       if (i.picture) m.append(el('span', 'pic', 'A picture (pretend)'));
+      for (const src of i.pictures || []) { const img = el('img', 'sentpic'); img.src = src; img.alt = 'Example flyer sent with this text'; m.append(img); }
       if (i.body) m.append(el('p', '', i.body));
       const sm = el('small');
       if (i.kind === 'out') {

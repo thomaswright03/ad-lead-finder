@@ -1,14 +1,15 @@
 import { sql } from './db';
 import { textTables } from './texts';
 
-// Written permission to text. A spoken "yes" on a call is not enough on its own: before anything
-// else is texted, the business gets ONE fixed text asking them to reply YES, and that text and
-// their YES are stored (table text_consents). The same sentence is in leadfinder/textbot.py
-// (consent_request), so the bot and the app ask in the same words.
+// Who may be texted (table text_consents). How it goes since 2026-12-07: a business says yes to
+// texts on a call, and someone marks that on the lead (their name and the time are kept with the
+// tag). Text 1 only asks "is this ...?". It and their answer are stored here, and nothing else goes
+// to the number until they answer. A business that texted first and was never called is still asked
+// to reply YES. The same sentences are in leadfinder/textbot.py, so the bot and the app agree.
 
-export { afterYes, consentRequest, saysYes } from './consentWords.js';
+export { afterHello, afterYes, consentRequest, examplePictures, hello, isHello, saysNo, saysYes } from './consentWords.js';
 
-/** The permission record for these ten digits, or undefined. `yes_at` is set once they said YES. */
+/** The record for these ten digits, or undefined. `yes_at` is set once they answered the first text (or said YES). */
 export async function consentFor(phone) {
   await textTables();
   const [row] = await sql`select * from text_consents where phone = ${phone}`;

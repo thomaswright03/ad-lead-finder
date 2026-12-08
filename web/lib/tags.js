@@ -8,7 +8,7 @@ import { textTables } from './texts';
 // that lead again). You can also add any tag of your own; the bot ignores tags it doesn't know.
 
 export const TAGS = {
-  'ai-outreach-eligible':  { tone: 'good', what: 'They agreed to texts. The bot may text them first and answers their replies. Without this tag the bot leaves the lead alone.' },
+  'ai-outreach-eligible':  { tone: 'good', what: 'They said yes on a call to being texted. The bot may text them first and answers their replies. Without this tag the bot leaves the lead alone.' },
   'ai-outreach-sent':      { tone: '',     what: 'The bot’s first text went out.' },
   'ai-followup-1-sent':    { tone: '',     what: 'First nudge sent, after a day with no reply.' },
   'ai-followup-2-sent':    { tone: '',     what: 'Second and last nudge sent, a week after the first. No more nudges.' },

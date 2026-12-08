@@ -68,7 +68,7 @@ export default async function TextsPage({ searchParams }) {
 
   const current = open ? all.find((r) => r.phone === open) : null;
   const [lead] = current?.lead_id ? await sql`select * from leads where id = ${current.lead_id}` : [];
-  const msgs = open ? await sql`select t.id, t.direction, t.body, t.status, t.sent_by, t.created_at,
+  const msgs = open ? await sql`select t.id, t.direction, t.body, t.status, t.sent_by, t.created_at, t.pictures,
                                        coalesce((select array_agg(m.id order by m.id) from text_media m where m.text_id = t.id), '{}') as media
                                 from texts t where t.phone = ${open} order by t.created_at, t.id` : [];
   const [optout] = open ? await sql`select 1 from text_optouts where phone = ${open}` : [];
@@ -159,6 +159,7 @@ export default async function TextsPage({ searchParams }) {
                         {m.direction === 'in' && <Avatar name={lead?.business} id={open} />}
                         <div>
                           {m.media.map((id) => <a key={id} href={`/api/texts/media/${id}`} target="_blank" rel="noreferrer"><img className="bubble-pic" src={`/api/texts/media/${id}`} alt="Picture they texted" /></a>)}
+                          {(m.pictures || []).map((url) => <a key={url} href={url} target="_blank" rel="noreferrer"><img className="bubble-pic ours" src={url} alt="Example flyer sent with this text" /></a>)}
                           {m.body && <p className="bubble-text">{m.body}</p>}
                           <small>{m.direction === 'out' && <b className={/^Bot/.test(m.sent_by || '') ? 'by bot' : 'by'}>{m.sent_by || 'You'}</b>}{m.direction === 'out' ? ' · ' : ''}{clock(m.created_at)}</small>
                         </div>

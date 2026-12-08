@@ -28,6 +28,8 @@ from pathlib import Path
 from . import textbot as tb
 
 RULES = Path(__file__).resolve().parent.parent / "web" / "scripts" / "rules.mjs"
+PICTURES = Path(__file__).resolve().parent.parent / "web" / "public" / "examples"
+EXAMPLES = ("basic", "quality")   # the same two, in the same order, as examplePictures in web/lib/consentWords.js
 # The same sentence as STOP_CONFIRMATION in web/lib/inbound.js.
 # The same sentence as CRISIS_REPLY in web/lib/safety.js.
 CRISIS_REPLY = "I'm an automated assistant and can't help with this, but people can. Call or text 988 any time, or 911 in an emergency."
@@ -78,12 +80,13 @@ class Lab:
         self.notes: list[str] = []
         self.order: dict | None = None     # an order taken in this conversation: {"id", "order", "paid"}
         self.tag("ai-outreach-eligible")
-        self.send(tb.opener(self.business), "Opening text. Fixed wording, no AI.")
-        self.tag("ai-outreach-sent")
+        # As live: text 1 goes out and nothing else happens until you (the lead) answer it.
+        self.awaiting = True
+        self.send(tb.hello(self.business), "First text, after they said yes on a call. Fixed wording, no AI.")
 
     def texts(self) -> list[tuple[str, str]]:
         # A picture reads as "[picture]" to the bot, exactly as in the live conversation.
-        return [(i["kind"], " ".join(x for x in (i["body"], "[picture]" if i.get("picture") else "") if x))
+        return [(i["kind"], " ".join(x for x in (i["body"], "[picture]" if i.get("picture") else "", tb.PICTURES_SENT if i.get("pictures") else "") if x))
                 for i in self.items if i["kind"] in ("in", "out")]
 
     def tag(self, name: str) -> None:
@@ -96,8 +99,8 @@ class Lab:
     def event(self, body: str, tone: str = "info", detail: str = "") -> None:
         self.items.append({"kind": "event", "body": body, "tone": tone, "detail": detail})
 
-    def send(self, body: str, label: str, seconds: float | None = None) -> None:
-        self.items.append({"kind": "out", "body": body, "label": label, "seconds": seconds})
+    def send(self, body: str, label: str, seconds: float | None = None, pictures: list[str] | None = None) -> None:
+        self.items.append({"kind": "out", "body": body, "label": label, "seconds": seconds, "pictures": pictures or []})
 
     def status(self) -> str:
         if "ai-opted-out" in self.tags:
@@ -175,6 +178,21 @@ class Lab:
             return
         if "ai-needs-human" in self.tags:
             self.event("You have this conversation, so the bot stays quiet. Give it back to the bot to see it answer.", "warn")
+            return
+        if getattr(self, "awaiting", False):
+            # Their answer to text 1 (handleInbound in web/lib/inbound.js). "No" or "wrong number" goes
+            # to a person. Anything else opens the conversation and gets the fixed second text.
+            other = [r for r in v["escalate"] if r != "possible wrong number"]
+            if tb.says_no(body) or other:
+                why = other[0] if other and not tb.says_no(body) else "answered the first text with a no or wrong number"
+                self.hand_over(why, body)
+                self.event(f"Handed to you: {why}. Nothing more is sent. Decided by fixed rules, no AI.", "warn")
+                return
+            self.awaiting = False
+            self.note(f'Texting is open for this number: they answered "{body[:500]}" to the first text.')
+            self.send(tb.after_hello(), "Sent as soon as they answer the first text, with two example pictures. Fixed wording, no AI.",
+                      pictures=[f"/examples/{n}.jpg" for n in EXAMPLES])
+            self.tag("ai-outreach-sent")
             return
         if v["escalate"]:
             self.hand_over("; ".join(v["escalate"]), body)
@@ -326,6 +344,10 @@ def handler(lab: Lab, port: int):
                 return self.answer(200, PAGE.read_bytes(), "text/html")
             if self.path == "/api/state":
                 return self.state()
+            # The example flyers that go out as pictures with text 2 (the calling app's own files).
+            name = self.path.removeprefix("/examples/").removesuffix(".jpg")
+            if self.path.startswith("/examples/") and name in EXAMPLES:
+                return self.answer(200, (PICTURES / f"{name}.jpg").read_bytes(), "image/jpeg")
             self.answer(404, b"{}")
 
         def do_POST(self):

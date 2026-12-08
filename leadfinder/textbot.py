@@ -84,11 +84,46 @@ OPENER = ("Hi, this is {sender}. You said I could text you about ads for {busine
           "Any questions, just text me back. Reply STOP to opt out.")
 
 COMPANY = os.environ.get("TEXT_COMPANY") or "Wright AI Solutions"
-# The one text that may go to a number with no written permission on file. The same sentence as
-# consentRequest in web/lib/consent.js; the app stores it, with their YES, as the proof.
-CONSENT_REQUEST = ("{company}: you said we could text you about ad flyers for {business}. "
-                   "Reply YES to get marketing texts from us at this number. Some are written with automated help. "
-                   "Up to 4 msgs/month. Consent is not a condition of buying. Msg & data rates may apply. Reply STOP to opt out.")
+# The first texts (Thomas, 2026-12-07). A business says yes to texts on a call and is tagged
+# ai-outreach-eligible. Text 1 only asks if it is them. When they answer, the app sends text 2: who
+# we are, the examples and the promo code (afterHello in web/lib/consentWords.js; after_hello here
+# is the same text with no person's name). Nothing else goes out until they answer text 1.
+HELLO = "Hey is this {business} or the owner of {business}?"
+
+
+def hello(business: str) -> str:
+    return HELLO.format(business=(business or "your business").strip()[:60])
+
+
+# How every first text to a new number ends (STOP_LINE in web/lib/consentWords.js). Thomas's wording.
+STOP_LINE = "(if you say STOP we'll leave you alone)"
+# What the bot reads in place of the two example pictures that go out with text 2.
+PICTURES_SENT = "[2 pictures sent with this text: first an example of the Basic flyer, then an example of the Quality flyer]"
+
+
+def after_hello(code: str | None = None) -> str:
+    """Text 2. The app sends the real one, with two example pictures (afterHello in consentWords.js)."""
+    return (f"It's {COMPANY}, we spoke on the phone about your ads. Here are two examples of what we make, "
+            f"more at {SITE}. Your promo code {code or PROMO_CODE} gets flyers from ${PACKAGES['basic'][1]}. "
+            f"Which style do you like best? {STOP_LINE}")
+
+
+NOT_THEM = re.compile(r"^(no|nope|nah|n|no sorry|sorry no|not me|no its not|no it isnt|wrong number|wrong person|"
+                      r"you have the wrong number|not the owner|im not the owner)$")
+
+
+def says_no(body: str) -> bool:
+    """An answer to text 1 that means "not me" (saysNo in web/lib/consentWords.js)."""
+    plain = " ".join(re.sub(r"[^a-z ]", "", (body or "").strip().lower()).split())
+    return bool(NOT_THEM.match(plain)) or bool(re.search(r"\b(wrong number|wrong person)\b", body or "", re.I))
+
+
+# The older written request, kept for a business that texted this number first and was never
+# called: it asks them to reply YES and ends with the fine print. The same text as consentRequest
+# in web/lib/consentWords.js when no person's name is on it.
+FINE_PRINT = "(You're agreeing to marketing texts from us, some automated. Not required to buy. Msg & data rates may apply. STOP to opt out.)"
+CONSENT_REQUEST = ("Hey, it's {company}, following up on our call about ads for {business}. "
+                   "Can we text you a few examples and pricing? Reply YES and we'll send them.\n\n" + FINE_PRINT)
 
 
 def consent_request(business: str) -> str:
@@ -106,14 +141,16 @@ FACTS = """WHAT YOU SELL (the only facts you may state):
   already has the code applied. On the order form at {site} they type the code in the promo code box.
 - They can order right here by text (see TAKING AN ORDER BY TEXT) or on the order form at {site}.
   Either way they pay by card on a secure Stripe page, and the finished flyer is emailed to them.
-- Examples of finished flyers are on {site}.
+- The text that gave them the promo code came with two example pictures: the first is a Basic flyer,
+  the second a Quality flyer. More examples, and an Animated one, are on {site}.
 - The flyer is theirs to post or boost. Running the ad for them is not part of this.
 """
 
 
-def facts() -> str:
+def facts(code: str | None = None) -> str:
+    """code: the promo code this lead was given (the own code of the person whose lead it is)."""
     key = lambda k: k.replace("-", "")
-    return FACTS.format(site=SITE, code=PROMO_CODE,
+    return FACTS.format(site=SITE, code=code or PROMO_CODE,
                         **{key(k): price for k, (_, price) in PACKAGES.items()},
                         **{"f_" + key(k): full for k, (_, full) in FULL.items()})
 
@@ -122,6 +159,10 @@ SYSTEM = """You are texting on behalf of {sender}, a one-person business, with t
 local business called "{business}" who agreed to be texted about getting a better ad.
 
 {facts}
+YOUR JOB: they already said they are interested, on a call. You are not selling. You take the
+order: answer what they ask in one line, then move to the next thing you still need. Never repeat
+the pitch, and get to a finished order in as few texts as you can.
+
 HOW TO WRITE:
 - One short text, under 300 characters, plain words, friendly, like a person typing on a phone.
   No emoji, no exclamation marks in a row, no hashtags, no lists.
@@ -138,9 +179,10 @@ HOW TO WRITE:
   If they offer to text a card, say you can't take it by text and that the pay link is the only
   way to pay. "[card number removed]" means they texted one and the system hid it.
 
-TAKING AN ORDER BY TEXT: when they say they want one, take the order right here. You need four
-things. Ask only for what is still missing, one or two at a time, and never ask again for
-something they already told you:
+TAKING AN ORDER BY TEXT: when they say they want one, or tell you which style they like, take the
+order right here. You need four things. Ask only for what is still missing and never ask again
+for something they already told you. Aim for three texts: first which flyer; then what it should
+advertise together with the price or deal; then the email together with the photo question:
   1. Which flyer: Basic, Quality or Animated, and one flyer or the 3-pack.
   2. What the flyer should advertise (the service or job they want more calls for).
   3. The price or deal to show on it. "None" is a fine answer. Ask for it as "a price or deal":
@@ -228,6 +270,12 @@ def escalation(body: str) -> str | None:
         if re.search(pattern, body or "", re.I):
             return why
     return None
+
+
+def after_yes() -> str:
+    """What a business that texted first gets after its YES (afterYes in web/lib/consentWords.js sends the real one)."""
+    return (f"Perfect. Here's what we make: {SITE} Your promo code {PROMO_CODE} gets flyers from ${PACKAGES['basic'][1]}. "
+            f"Take a look and tell me which style you like best. {STOP_LINE}")
 
 
 def opener(business: str) -> str:
@@ -367,15 +415,15 @@ def claude(prompt: str, system: str, *, command: str = "claude", model: str | No
     return r.stdout
 
 
-def instructions(business: str = "{business}") -> str:
+def instructions(business: str = "{business}", code: str | None = None) -> str:
     """Everything the bot is told before it writes a reply."""
-    return SYSTEM.format(sender=SENDER, business=business, site=SITE, facts=facts())
+    return SYSTEM.format(sender=SENDER, business=business, site=SITE, facts=facts(code))
 
 
-def ask_claude(business: str, texts: list[tuple[str, str]], *, system: str | None = None, **kw) -> Reply:
+def ask_claude(business: str, texts: list[tuple[str, str]], *, system: str | None = None, code: str | None = None, **kw) -> Reply:
     """The reply to a lead's latest text. `system` swaps in other instructions (the test page uses it)."""
     out = claude(f"Conversation so far:\n{transcript(texts)}\n\nWrite the output now for their most recent message.",
-                 system or instructions(business), **kw)
+                 system or instructions(business, code), **kw)
     if out is None:
         return Reply(handoff=COULD_NOT_RUN)
     r = read_reply(out, [b for d, b in texts if d == "in"])
@@ -395,11 +443,11 @@ def pay_link(order_id: str) -> str:
     return f"{SITE}/pay/{order_id}"
 
 
-def order_text(business: str, order: dict, order_id: str) -> str:
+def order_text(business: str, order: dict, order_id: str, code: str | None = None) -> str:
     """The text that goes out once an order is taken: what, how much, and where to pay."""
     name, price = PACKAGES[order["package"]]
     flyers = "Your flyers" if order["package"].endswith("-3") else "Your flyer"
-    return (f"Got it. {name} for {(business or 'your business').strip()[:60]}: ${price} with your code {PROMO_CODE} "
+    return (f"Got it. {name} for {(business or 'your business').strip()[:60]}: ${price} with your code {code or PROMO_CODE} "
             f"(regular ${FULL[order['package']][1]}). Pay here and I'll get started: "
             f"{pay_link(order_id)} {flyers} will be emailed to {order['email']}.")
 
@@ -409,9 +457,9 @@ def paid_text(email: str, package: str = "") -> str:
     return f"Payment received, thank you. {flyers} being made and will be emailed to {email}. Any questions, just text me back."
 
 
-def order_summary(order: dict, order_id: str) -> str:
+def order_summary(order: dict, order_id: str, code: str | None = None) -> str:
     name, price = PACKAGES[order["package"]]
-    parts = [f"{name}, ${price} with code {PROMO_CODE}", f"advertises: {order['service']}"]
+    parts = [f"{name}, ${price} with code {code or PROMO_CODE}", f"advertises: {order['service']}"]
     parts += [f"{label}: {order[key]}" for label, key in (("price to show", "priceInfo"), ("deal", "deal"), ("notes", "notes")) if order.get(key)]
     return f"order {order_id} ({'; '.join(parts)}; flyer goes to {order['email']})"
 
@@ -570,10 +618,10 @@ def read_nudge(raw: str | None) -> Nudge:
     return Nudge(why="not a text message between <text> and </text>")
 
 
-def ask_nudge(business: str, texts: list[tuple[str, str]], stage: int, **kw) -> Nudge:
+def ask_nudge(business: str, texts: list[tuple[str, str]], stage: int, *, code: str | None = None, **kw) -> Nudge:
     """Nudge 1 or 2 for a lead who went quiet. One redraft when the first answer can't be sent."""
     system = (NUDGE_1 if stage == 1 else NUDGE_2).format(
-        sender=SENDER, business=business, site=SITE, facts=facts(), skip=SKIP_BLOCK)
+        sender=SENDER, business=business, site=SITE, facts=facts(code), skip=SKIP_BLOCK)
     prompt = f"Conversation so far:\n{transcript(texts)}\n\nWrite the output now."
     out = claude(prompt, system, **kw)
     if out is None:
@@ -602,6 +650,7 @@ alter table leads add column if not exists source text;
 alter table leads add column if not exists bot_hold text;
 alter table leads add column if not exists starred boolean not null default false;
 alter table bot_drafts add column if not exists after jsonb;
+alter table if exists texts add column if not exists pictures jsonb;
 alter table activities add column if not exists by text;
 create table if not exists lead_tags (
   lead_id bigint not null references leads(id) on delete cascade, tag text not null,
@@ -636,21 +685,30 @@ MINE = f"""{HAS_TAG.format('ai-outreach-eligible')} and l.status <> 'do_not_call
   and (%(phone)s = '' or right({DIGITS}, 10) = %(phone)s)"""
 LAST = "join lateral (select t.id, t.direction, t.created_at from texts t where t.lead_id = l.id order by t.created_at desc, t.id desc limit 1) last on true"
 
-# Written permission: the stored YES to the permission request (table text_consents). Without it
-# the bot writes nothing for a lead except that one request.
+# Texting is open for a number once its answer to the first text is stored (table text_consents,
+# yes_at). Without it the bot writes nothing for a lead except that first text.
 SAID_YES = f"exists (select 1 from text_consents c where c.phone = right({DIGITS}, 10) and c.yes_at is not null)"
+NOT_ASKED = f"not exists (select 1 from text_consents c where c.phone = right({DIGITS}, 10))"
 
-# Tagged as having said yes on a call, never asked in writing yet: they get the permission request.
-# Only after the number passed the Do Not Call Registry check (the app's Do Not Call page) in the
-# last 31 days, or the business texted first. The app checks the same thing again before sending.
+# Tagged as having said yes on a call and never texted: they get text 1. Only after the number
+# passed the Do Not Call Registry check (the app's Do Not Call page) in the last 31 days. The app
+# checks the same thing again before sending.
+NEED_HELLO = f"""
+select l.id, l.business from leads l
+where {MINE} and length({DIGITS}) >= 10 and {NOT_ASKED}
+  and not exists (select 1 from texts t where t.lead_id = l.id)
+  and not exists (select 1 from bot_drafts d where d.lead_id = l.id and d.kind in ('hello', 'consent'))
+  and exists (select 1 from dnc_checks k where k.phone = right({DIGITS}, 10) and not k.listed
+                and k.checked_at > now() - interval '{DNC_MAX_AGE_DAYS} days')
+order by l.id limit %(limit)s"""
+
+# Tagged, but the business texted first and nothing was ever stored for the number: it is asked
+# once, in writing, to reply YES.
 NEED_OPENER = f"""
 select l.id, l.business from leads l
-where {MINE} and length({DIGITS}) >= 10
-  and not exists (select 1 from text_consents c where c.phone = right({DIGITS}, 10))
-  and not exists (select 1 from bot_drafts d where d.lead_id = l.id and d.kind = 'consent')
-  and (exists (select 1 from dnc_checks k where k.phone = right({DIGITS}, 10) and not k.listed
-                 and k.checked_at > now() - interval '{DNC_MAX_AGE_DAYS} days')
-       or exists (select 1 from texts t where t.lead_id = l.id and t.direction = 'in'))
+where {MINE} and length({DIGITS}) >= 10 and {NOT_ASKED}
+  and not exists (select 1 from bot_drafts d where d.lead_id = l.id and d.kind in ('hello', 'consent'))
+  and exists (select 1 from texts t where t.lead_id = l.id and t.direction = 'in')
 order by l.id limit %(limit)s"""
 
 NEED_REPLY = f"""
@@ -731,15 +789,27 @@ def save_draft(db, lead_id: int, kind: str, body: str, status: str, reply_to: in
 
 def thread(db, lead_id: int) -> list[tuple[str, str]]:
     """The conversation, oldest first. A picture they texted shows as "[picture]": the bot cannot see it."""
-    rows = db.execute("""select t.direction, t.body, (select count(*) from text_media m where m.text_id = t.id)
+    rows = db.execute("""select t.direction, t.body, (select count(*) from text_media m where m.text_id = t.id), t.pictures is not null
                          from texts t where t.lead_id = %s order by t.created_at, t.id""", (lead_id,)).fetchall()
-    return [(d, " ".join(x for x in (hide_card_numbers(b.strip()), "[picture]" if n else "") if x)) for d, b, n in rows]
+    return [(d, " ".join(x for x in (hide_card_numbers(b.strip()), "[picture]" if n else "", PICTURES_SENT if any(ours) else "") if x))
+            for d, b, n, *ours in rows]
+
+
+def code_for(db, lead_id: int) -> str | None:
+    """The promo code this lead's texts carry: the own code of the person whose lead it is
+    (codeForLead in web/lib/people.js), or None for the usual one."""
+    try:
+        row = db.execute("""select upper(p.code) from leads l join people p on p.key = lower(l.owner)
+                            where l.id = %s and p.active and p.code is not null""", (lead_id,)).fetchone()
+    except Exception:   # the people table is made by the app the first time Payouts is opened
+        return None
+    return row[0] if row else None
 
 
 EXT = {"image/jpeg": "jpg", "image/png": "png", "image/webp": "webp", "image/gif": "gif"}
 
 
-def make_order(db, lead_id: int, order: dict, *, download=None) -> str:
+def make_order(db, lead_id: int, order: dict, *, download=None, code: str | None = None) -> str:
     """Saves an order taken by text as an unpaid order, the same shape the website's order form
     saves, with the pictures they texted and (when we have it) their current ad. Returns its id."""
     business, phone, city, ad_url = db.execute("select business, phone, city, ad_image_url from leads where id = %s", (lead_id,)).fetchone()
@@ -748,7 +818,7 @@ def make_order(db, lead_id: int, order: dict, *, download=None) -> str:
     data = {"id": oid, "createdAt": datetime.now(timezone.utc).isoformat(timespec="seconds"), "package": order["package"],
             "price": float(price), "fullPrice": float(FULL[order["package"]][1]), "business": business or "", "name": "", "phone": phone or "", "email": order["email"],
             "page": "", "service": order["service"], "area": city or "", "priceInfo": order["priceInfo"], "deal": order["deal"],
-            "notes": order["notes"], "promo": PROMO_CODE, "status": "unpaid", "source": "text", "leadId": str(lead_id),
+            "notes": order["notes"], "promo": code or PROMO_CODE, "status": "unpaid", "source": "text", "leadId": str(lead_id),
             "adFiles": [], "photoFiles": []}
     db.execute("insert into orders (id, status, data) values (%s, 'unpaid', %s)", (oid, json.dumps(data)))
     files = [("photo", mt, bytes(blob)) for mt, blob in db.execute(
@@ -779,7 +849,10 @@ def work(db, *, ask=ask_claude, nudge=ask_nudge, check=ask_handoff, phone: str =
     if m == "off":
         return done
     status = "queued" if m == "on" else "draft"
-    for lead_id, business in db.execute(NEED_OPENER, {"phone": phone, "limit": MAX_OPENERS}).fetchall():
+    for lead_id, business in db.execute(NEED_HELLO, {"phone": phone, "limit": MAX_OPENERS}).fetchall():
+        save_draft(db, lead_id, "hello", hello(business), status)
+        done["openers"] += 1
+    for lead_id, business in db.execute(NEED_OPENER, {"phone": phone, "limit": max(0, MAX_OPENERS - done["openers"])}).fetchall():
         save_draft(db, lead_id, "consent", consent_request(business), status)
         done["openers"] += 1
 
@@ -793,7 +866,8 @@ def work(db, *, ask=ask_claude, nudge=ask_nudge, check=ask_handoff, phone: str =
     for lead_id, business, last_id, waited in db.execute(NEED_REPLY, {"phone": phone, "limit": MAX_REPLIES}).fetchall():
         texts = thread(db, lead_id)
         last = texts[-1][1]
-        r = decide(business, texts, ask=ask)
+        code = code_for(db, lead_id)
+        r = decide(business, texts, ask=(lambda b, t: ask(b, t, code=code)) if code else ask)
         if r.handoff == COULD_NOT_RUN and float(waited or 0) < GIVE_UP_AFTER_HOURS:
             # Our own breakdown, not something the lead said: the next run tries again.
             log.warning("reply for lead %s not written this time; the next run tries again", lead_id)
@@ -809,9 +883,9 @@ def work(db, *, ask=ask_claude, nudge=ask_nudge, check=ask_handoff, phone: str =
             continue
         if r.order:
             # The order becomes an unpaid order now; the text with the total and the pay link is fixed wording.
-            oid = make_order(db, lead_id, r.order)
-            save_draft(db, lead_id, "reply", order_text(business, r.order, oid), status, last_id,
-                       {"tags": [{"tag": "ai-order-link-sent"}], "note": f"AI took an order by text: {order_summary(r.order, oid)}. Waiting for payment."})
+            oid = make_order(db, lead_id, r.order, code=code)
+            save_draft(db, lead_id, "reply", order_text(business, r.order, oid, code), status, last_id,
+                       {"tags": [{"tag": "ai-order-link-sent"}], "note": f"AI took an order by text: {order_summary(r.order, oid, code)}. Waiting for payment."})
             done["orders"] += 1
             continue
         if SAYS_NO.search(last):   # they may still text, but no more nudges
@@ -823,7 +897,8 @@ def work(db, *, ask=ask_claude, nudge=ask_nudge, check=ask_handoff, phone: str =
 
     for lead_id, business, last_id, second in db.execute(NEED_NUDGE, {"phone": phone, "limit": MAX_NUDGES}).fetchall():
         stage = 2 if second else 1
-        n = nudge(business, thread(db, lead_id), stage)
+        code = code_for(db, lead_id)
+        n = nudge(business, thread(db, lead_id), stage, code=code) if code else nudge(business, thread(db, lead_id), stage)
         if n.text:
             save_draft(db, lead_id, f"followup{stage}", n.text, status, last_id)
             done["nudges"] += 1
@@ -849,7 +924,7 @@ def waiting(db, phone: str = "") -> int:
     if mode(db) == "off":
         return 0
     n = sum(len(db.execute(q, {"phone": phone, "limit": cap}).fetchall())
-            for q, cap in ((NEED_OPENER, MAX_OPENERS), (NEED_REPLY, MAX_REPLIES), (NEED_NUDGE, MAX_NUDGES), (NEED_PAID, MAX_REPLIES)))
+            for q, cap in ((NEED_HELLO, MAX_OPENERS), (NEED_OPENER, MAX_OPENERS), (NEED_REPLY, MAX_REPLIES), (NEED_NUDGE, MAX_NUDGES), (NEED_PAID, MAX_REPLIES)))
     return n + db.execute("select count(*) from bot_drafts where status = 'queued'").fetchone()[0]
 
 

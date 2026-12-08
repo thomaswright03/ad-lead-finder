@@ -14,6 +14,7 @@ export function textTables() {
       status     text,
       seen       boolean not null default false,
       created_at timestamptz not null default now())`;
+    await sql`alter table texts add column if not exists pictures jsonb`;   // pictures WE sent with it (web addresses)
     await sql`create index if not exists texts_lead_idx on texts (lead_id, created_at)`;
     await sql`create unique index if not exists texts_sid_idx on texts (sid) where sid is not null`;
     await sql`create table if not exists text_optouts (
@@ -55,7 +56,7 @@ export async function optedOut(phone) {
 
 export async function thread(leadId) {
   await textTables();
-  return sql`select t.direction, t.body, t.status, t.seen, t.sent_by, t.created_at,
+  return sql`select t.direction, t.body, t.status, t.seen, t.sent_by, t.created_at, t.pictures,
                     coalesce((select array_agg(m.id order by m.id) from text_media m where m.text_id = t.id), '{}') as media
              from texts t where t.lead_id = ${leadId} order by t.created_at, t.id`;
 }

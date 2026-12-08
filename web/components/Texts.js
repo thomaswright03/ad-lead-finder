@@ -1,6 +1,6 @@
 import { approveDraft, markTextsSeen, releaseHold, setTextOk } from '@/lib/actions';
 import { botMode, KINDS } from '@/lib/bot';
-import { consentFor } from '@/lib/consent';
+import { consentFor, hello } from '@/lib/consent';
 import { DNC_WHY, dncFor } from '@/lib/dnc';
 import { sql } from '@/lib/db';
 import { fmtTime } from '@/lib/db';
@@ -21,7 +21,7 @@ export default async function Texts({ lead }) {
     where lead_id = ${lead.id} and status = 'draft' order by id desc limit 1`.catch(() => []);
   const consent = await consentFor(phone).catch(() => undefined);
   const mayText = Boolean(consent?.yes_at) || msgs.some((m) => m.direction === 'in');
-  // Asking for permission needs a Do Not Call check that passed in the last 31 days, unless they texted first.
+  // The first text needs a Do Not Call check that passed in the last 31 days, unless they texted first.
   const dnc = consent || msgs.some((m) => m.direction === 'in') ? 'clear' : await dncFor(phone).catch(() => 'clear');
   const unseen = msgs.some((m) => m.direction === 'in' && m.seen === false);
   return (
@@ -31,6 +31,7 @@ export default async function Texts({ lead }) {
           {msgs.map((m, i) => (
             <div key={i} className={`bubble ${m.direction}`}>
               {(m.media || []).map((id) => <a key={id} href={`/api/texts/media/${id}`} target="_blank" rel="noreferrer"><img className="bubble-pic" src={`/api/texts/media/${id}`} alt="Picture they texted" /></a>)}
+              {(m.pictures || []).map((url) => <a key={url} href={url} target="_blank" rel="noreferrer"><img className="bubble-pic ours" src={url} alt="Example flyer sent with this text" /></a>)}
               {m.body && <p>{m.body}</p>}
               <span>{m.direction === 'in' ? 'Them' : m.sent_by || 'You'} · {fmtTime(m.created_at)}</span>
             </div>
@@ -58,16 +59,16 @@ export default async function Texts({ lead }) {
       )}
       {!blocked && (
         consent?.yes_at
-          ? <p className="row quiet muted">Permission to text is on file: they replied YES on {fmtTime(consent.yes_at)}.</p>
+          ? <p className="row quiet muted">Texting is open for this number: they answered the first text on {fmtTime(consent.yes_at)}.</p>
           : consent
-            ? <p className="row quiet muted">Permission request sent {fmtTime(consent.asked_at)}. Nothing else goes out until they reply YES.</p>
+            ? <p className="row quiet muted">First text sent {fmtTime(consent.asked_at)}. Nothing else goes out until they answer it.</p>
             : (
               <form action={setTextOk} className="row quiet">
                 <input type="hidden" name="lead_id" value={lead.id} />
                 <input type="hidden" name="ok" value="yes" />
-                <span className="muted">No permission to text on file. After they say yes on a call, they get one text asking them to reply YES.</span>
-                {twilioOn() && dnc === 'clear' && <button className="link">They said yes: text the permission request</button>}
-                {dnc !== 'clear' && <span className="notice">The permission request cannot be sent. {DNC_WHY[dnc]}</span>}
+                <span className="muted">Not texted yet. Once they say yes on a call to being texted, press the button: your name and the time are saved, and they get "{hello(lead.business)}". The examples go out when they answer.</span>
+                {twilioOn() && dnc === 'clear' && <button className="link">They said yes on the call: send the first text</button>}
+                {dnc !== 'clear' && <span className="notice">The first text cannot be sent. {DNC_WHY[dnc]}</span>}
               </form>
             )
       )}
@@ -76,7 +77,7 @@ export default async function Texts({ lead }) {
         : twilioOn()
           ? (mayText
             ? <TextBox leadId={lead.id} templates={filled(lead, await codeOf(await who()))} />
-            : <p className="muted">You can text this business once they reply YES, or if they text you first.</p>)
+            : <p className="muted">You can text this business once they answer the first text, or if they text you first.</p>)
           : <p className="muted">Texting is not switched on yet.</p>}
     </div>
   );

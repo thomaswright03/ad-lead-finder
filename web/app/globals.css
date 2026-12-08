@@ -376,3 +376,4 @@ input.wide-input { width: 100%; font-family: ui-monospace, Menlo, monospace; fon
 .workedby { margin: 6px 0; font-size: .9rem; }
 .workedby .edit form { display: flex; max-width: none; }
 .workedby select, .payout-rows select { padding: 6px 10px; }
+.bubble-pic.ours { display: inline-block; max-height: 240px; margin-right: 6px; vertical-align: top; }

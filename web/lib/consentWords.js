@@ -1,23 +1,74 @@
 import { CODE, SITE } from './templates.js';
 
-// The fixed wording of the permission step, with nothing else in this file so it can be tested
-// on its own. See lib/consent.js for what it is for.
+// The fixed wording of the first texts, with nothing else in this file so it can be tested on its
+// own. How it goes (Thomas, 2026-12-07): they agree to texts on the call; text 1 only asks if it
+// is them; when they answer, text 2 says who we are and sends the examples and the promo code.
+// See lib/consent.js for what is stored.
 
 const COMPANY = () => process.env.TEXT_COMPANY || 'Wright AI Solutions';
 
-/** The one text that may go to a number with no permission on file. */
-export const consentRequest = (business) =>
-  `${COMPANY()}: you said we could text you about ad flyers for ${String(business || 'your business').trim().slice(0, 60)}. `
-  + 'Reply YES to get marketing texts from us at this number. Some are written with automated help. '
-  + 'Up to 4 msgs/month. Consent is not a condition of buying. Msg & data rates may apply. Reply STOP to opt out.';
+const firstName = (from) => (/^bot/i.test(String(from || '').trim()) ? '' : String(from || '').trim().split(/\s+/)[0].replace(/[^\p{L}'-]/gu, '').slice(0, 20));
 
-/** What they get right after their YES. Fixed wording, no AI. */
+/** Text 1, to a business that said yes to texts on a call. Thomas's wording. */
+export const hello = (business) => {
+  const biz = String(business || 'your business').trim().slice(0, 60);
+  return `Hey is this ${biz} or the owner of ${biz}?`;
+};
+
+/** True for a stored first text (as against the written permission request). */
+export const isHello = (wording) => /^Hey is this /.test(String(wording || ''));
+
+/** How every first text to a new number ends. Thomas's wording, 2026-12-07. */
+export const STOP_LINE = "(if you say STOP we'll leave you alone)";
+
+/** The example flyers that go out as pictures with text 2: Basic first, then Quality. They are
+ *  files of this app (public/examples), so the address always matches the version that is live. */
+export const examplePictures = () => {
+  const app = (process.env.APP_URL || process.env.CALLING_APP_URL || 'https://lead-calls-parkless.vercel.app').replace(/\/$/, '');
+  return ['basic', 'quality'].map((n) => `${app}/examples/${n}.jpg`);
+};
+
+/** Text 2, sent when they answer text 1: who is texting, two example pictures, their promo code,
+ *  and how to stop. from: the person who sent text 1, so it is signed by whoever made the call.
+ *  code: that person's own promo code when they have one. */
+export const afterHello = (from, code) => {
+  const name = firstName(from);
+  const own = String(code || '').trim().toUpperCase() || CODE;
+  return `It's ${name ? `${name} with ${COMPANY()}` : COMPANY()}, we spoke on the phone about your ads. Here are two examples of what we make, `
+    + `more at ${SITE}. Your promo code ${own} gets flyers from $14.99. Which style do you like best? ${STOP_LINE}`;
+};
+
+/** An answer to text 1 that means "not me": a person reads it and nothing more is sent. */
+export const saysNo = (body) =>
+  /^(no|nope|nah|n|no sorry|sorry no|not me|no its not|no it isnt|wrong number|wrong person|you have the wrong number|not the owner|im not the owner)$/.test(
+    String(body || '').trim().toLowerCase().replace(/[^a-z ]/g, '').replace(/\s+/g, ' ').trim());
+
+/** The fine print that makes their YES count as written permission. It stays in the same text as
+ *  the question: a YES only agrees to what the text told them. */
+export const FINE_PRINT = "(You're agreeing to marketing texts from us, some automated. Not required to buy. Msg & data rates may apply. STOP to opt out.)";
+
+/**
+ * The written permission request. Only used now for a business that texted this number first
+ * (nobody called it): it asks one question and ends with the fine print.
+ * from: the name of the person who pressed the button, so it is signed by whoever made the call.
+ * The bot's own copy (leadfinder/textbot.py) is the same text with no name.
+ */
+export const consentRequest = (business, from) => {
+  const name = firstName(from);
+  const biz = String(business || 'your business').trim().slice(0, 60);
+  return name
+    ? `Hey, it's ${name} with ${COMPANY()}, following up on our call about ads for ${biz}. Can I text you a few examples and pricing? Reply YES and I'll send them.\n\n${FINE_PRINT}`
+    : `Hey, it's ${COMPANY()}, following up on our call about ads for ${biz}. Can we text you a few examples and pricing? Reply YES and we'll send them.\n\n${FINE_PRINT}`;
+};
+
+/** What they get right after their YES. Fixed wording, no AI. It ends with a question, so the next
+ *  thing they do is answer it, and carries the "how often" line the first text has no room for. */
 export const afterYes = () =>
-  `Thanks, you're set. Here are examples of the flyers we make for local businesses: ${SITE} `
-  + `Your promo code ${CODE} brings a flyer down to $14.99 (regular $24.99). `
-  + 'Any questions, just text back. Reply STOP to opt out.';
+  `Perfect. Here's what we make: ${SITE} Your promo code ${CODE} gets flyers from $14.99. `
+  + `Take a look and tell me which style you like best. ${STOP_LINE}`;
 
-/** A whole-message yes: "YES", "Yes.", "yes please", "yep", "ok". Not "yes but call me first". */
+/** A whole-message yes: "YES", "Yes.", "yes please", "ya", "send them", "go ahead".
+ *  Not "yes but call me first": anything with more in it is read by a person. */
 export const saysYes = (body) =>
-  /^(yes|y|yep|yeah|yup|ok|okay|sure|yes please|yes thanks|yes thank you|yes you can)$/.test(
+  /^(yes|y|ya|yea|yep|yeah|yup|yes sir|ok|okay|k|kk|sure|sure thing|ok sure|okay sure|for sure|absolutely|definitely|please do|go ahead|sounds good|yes please|yes thanks|yes thank you|yes you can|(yes |ya |yeah |sure |ok |okay |please )?send (them|it|em)( over)?( please)?)$/.test(
     String(body || '').trim().toLowerCase().replace(/[^a-z ]/g, '').replace(/\s+/g, ' ').trim());

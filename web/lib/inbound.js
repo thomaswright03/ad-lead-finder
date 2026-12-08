@@ -1,7 +1,8 @@
 import { botMode, deliver, startBotRun } from './bot';
-import { afterYes, consentFor, recordYes, saysYes } from './consent';
+import { afterHello, afterYes, consentFor, examplePictures, isHello, recordYes, saysNo, saysYes } from './consent';
 import { sql, today } from './db';
 import { mailOwner } from './mail';
+import { codeForLead } from './people';
 import { recordOptOut } from './optout';
 import { asksNoFollowUp, CRISIS_REASON, CRISIS_REPLY, escalationReasons, isCarrierOptOutKeyword, isResubscribeKeyword, stopNeedsPersonReasons, stopRequestReason } from './safety';
 import { addNote, addTag, funnel, tagsOf } from './tags';
@@ -114,24 +115,43 @@ export async function handleInbound({ lead, phone, body, textId, send }) {
     await mailOwner({ subject: `READ NOW: ${lead.business} sent a text that reads like a crisis`, text: `${body}\n\n${sent ? 'They were sent the fixed text with 988 and 911.' : earlier ? 'They already got the fixed text with 988 and 911 in the last day.' : 'No text was sent to them.'}` });
     return 'escalated_crisis';
   }
-  // Their YES to the permission request: stored as the written permission, then one fixed text
-  // with the examples. Until it is on file the bot writes nothing to this number.
+  // Their answer to the first text. They agreed to texts on the call, text 1 asked "is this ...?",
+  // and any answer except "no" or "wrong number" opens the conversation: it is stored with the
+  // question, and one fixed text follows with who we are, the examples and the promo code.
+  // (The older "reply YES" request still needs a YES.) Until then the bot writes nothing here.
   const consent = await consentFor(phone);
-  if (consent && !consent.yes_at && saysYes(body) && await recordYes(phone, { body, textId })) {
-    await addTag(lead.id, 'ai-outreach-eligible');
-    await addNote(lead.id, `Written permission to text is on file: they replied ${quote(body)} to "${consent.wording}"`);
-    if (tags.includes('ai-needs-human') || mode === 'off') return 'consent_recorded';
-    if (mode === 'on') {
-      const res = await deliver(lead.id, afterYes(), { by: 'Bot', ...(send && { send }) });
-      if (res.ok) await addTag(lead.id, 'ai-outreach-sent');
-    } else {
-      await sql`insert into bot_drafts (lead_id, kind, body, status, reply_to) values (${lead.id}, 'reply', ${afterYes()}, 'draft', ${textId})`;
+  if (consent && !consent.yes_at) {
+    const first = isHello(consent.wording);
+    const reasons = first ? escalationReasons(body) : [];
+    const notThem = first && (saysNo(body) || /\b(wrong number|wrong person)\b/i.test(body));
+    const forPerson = reasons.filter((r) => r !== 'possible wrong number');
+    if (notThem || forPerson.length) {
+      const why = notThem ? 'answered the first text with a no or wrong number' : forPerson[0];
+      await addTag(lead.id, 'ai-needs-human', { why });
+      await addNote(lead.id, `They answered the first text with ${quote(body)} (${why}). Nothing more was sent. Please read it.`);
+      return notThem ? 'first_text_not_them' : 'escalated';
     }
-    return 'consent_recorded';
+    if ((first || saysYes(body)) && await recordYes(phone, { body, textId })) {
+      await addTag(lead.id, 'ai-outreach-eligible');
+      await addNote(lead.id, first
+        ? `Texting is open for this number: they answered ${quote(body)} to the first text "${consent.wording}"`
+        : `Written permission to text is on file: they replied ${quote(body)} to "${consent.wording}"`);
+      if (tags.includes('ai-needs-human') || mode === 'off') return 'consent_recorded';
+      // Text 2 carries the example flyers as pictures, and the promo code of whoever's lead it is.
+      const next = first ? afterHello(consent.asked_by, await codeForLead(lead.id)) : afterYes();
+      if (mode === 'on') {
+        const res = await deliver(lead.id, next, { by: 'Bot', pictures: first ? examplePictures() : [], ...(send && { send }) });
+        if (res.ok) await addTag(lead.id, 'ai-outreach-sent');
+      } else {
+        await sql`insert into bot_drafts (lead_id, kind, body, status, reply_to, after)
+                  values (${lead.id}, 'reply', ${next}, 'draft', ${textId}, ${first ? sql.json({ pictures: true }) : null})`;
+      }
+      return 'consent_recorded';
+    }
   }
   // Not the bot's lead: you answer it yourself.
   if (!eligible) return 'skipped_not_eligible';
-  // Said yes on a call but has not replied YES in writing: a person reads this one.
+  // No answer to a first text on file (they texted first, say): a person reads this one.
   if (!consent?.yes_at) return 'skipped_no_written_consent';
   if (asksNoFollowUp(body) && !tags.includes('ai-followups-stopped')) {
     await addTag(lead.id, 'ai-followups-stopped');

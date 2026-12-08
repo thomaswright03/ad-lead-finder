@@ -1,18 +1,32 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { afterYes, consentRequest, saysYes } from '../lib/consentWords.js';
+import { afterHello, afterYes, consentRequest, examplePictures, FINE_PRINT, hello, isHello, saysNo, saysYes, STOP_LINE } from '../lib/consentWords.js';
+import { existsSync } from 'node:fs';
+import { sendSms } from '../lib/twilio.js';
 import { textingHours } from '../lib/hours.js';
 
 test('only a whole-message yes counts as written permission', () => {
-  for (const yes of ['YES', 'Yes.', 'yes!', ' y ', 'Yes please', 'ok', 'Yep', 'sure']) assert.equal(saysYes(yes), true, yes);
-  for (const no of ['', 'yes but call me first', 'no', 'who is this?', 'yesterday', 'STOP', 'maybe']) assert.equal(saysYes(no), false, no);
+  for (const yes of ['YES', 'Yes.', 'yes!', ' y ', 'Yes please', 'ok', 'Yep', 'sure', 'ya', 'Send them', 'yes send them over', 'go ahead', 'Sounds good!', 'please do', 'sure send it']) assert.equal(saysYes(yes), true, yes);
+  for (const no of ['', 'yes but call me first', 'no', 'who is this?', 'yesterday', 'STOP', 'maybe', 'send me a price first', 'ok who is this', 'not sure', 'dont send them']) assert.equal(saysYes(no), false, no);
 });
 
-test('the permission request names the sender, the purpose and how to stop', () => {
-  const t = consentRequest('Ace Fence');
-  for (const part of ['Wright AI Solutions', 'Ace Fence', 'Reply YES', 'marketing texts', 'not a condition of buying', 'Reply STOP']) assert.ok(t.includes(part), part);
+test('the permission request reads as a follow-up to the call and ends with the fine print', () => {
+  const t = consentRequest('Ace Fence', 'Thomas Wright');
+  assert.ok(t.startsWith("Hey, it's Thomas with Wright AI Solutions, following up on our call about ads for Ace Fence. Can I text you a few examples and pricing? Reply YES and I'll send them."), t);
+  for (const part of ['Reply YES', 'marketing texts', 'some automated', 'Not required to buy', 'Msg & data rates may apply', 'STOP to opt out']) assert.ok(t.includes(part), part);
+  assert.ok(t.endsWith(FINE_PRINT));
   assert.ok(t.length <= 320, `too long: ${t.length}`);
-  assert.ok(afterYes().includes('Reply STOP'));
+  const after = afterYes();
+  for (const part of ['wrightaisolutions.org', 'FLYER40', '$14.99', 'which style you like best', "(if you say STOP we'll leave you alone)"]) assert.ok(after.includes(part), part);
+  assert.ok(after.length <= 320, `too long: ${after.length}`);
+});
+
+test('with no person behind it, the request is signed by the company alone', () => {
+  for (const from of [undefined, '', 'Bot', 'Bot (auto)']) {
+    const t = consentRequest('Ace Fence', from);
+    assert.ok(t.startsWith("Hey, it's Wright AI Solutions, following up on our call about ads for Ace Fence. Can we text you"), t);
+    assert.ok(t.endsWith(FINE_PRINT));
+  }
 });
 
 test('texting hours follow the lead’s area code', () => {
@@ -28,4 +42,37 @@ test('texting hours follow the lead’s area code', () => {
   assert.equal(textingHours(at('2026-12-08T01:30:00Z'), '212-555-0142'), false);
   // 03:30 UTC: 8:30 PM Phoenix.
   assert.equal(textingHours(at('2026-12-08T03:30:00Z'), '602-555-0142'), false);
+});
+
+test('text 1 asks if it is them, and text 2 says who we are and sends the examples', () => {
+  const one = hello('Ace Fence');
+  assert.equal(one, 'Hey is this Ace Fence or the owner of Ace Fence?');
+  assert.equal(isHello(one), true);
+  assert.equal(isHello(consentRequest('Ace Fence', 'Thomas')), false);
+  const two = afterHello('Thomas Wright');
+  assert.ok(two.startsWith("It's Thomas with Wright AI Solutions, we spoke on the phone about your ads. Here are two examples of what we make, more at wrightaisolutions.org."), two);
+  for (const part of ['promo code FLYER40', '$14.99', 'Which style do you like best?']) assert.ok(two.includes(part), part);
+  assert.ok(two.endsWith("(if you say STOP we'll leave you alone)") && STOP_LINE === "(if you say STOP we'll leave you alone)", two);
+  assert.ok(afterHello('Mike', 'mike40').includes('promo code MIKE40 gets') && !afterHello('Mike', 'mike40').includes('FLYER40'));
+  assert.ok(two.length <= 320, String(two.length));
+  assert.ok(afterHello('Bot').startsWith("It's Wright AI Solutions, we spoke"));
+  assert.ok(afterHello('Bot, sent by Thomas').startsWith("It's Wright AI Solutions, we spoke"));
+});
+
+test('only a plain no or wrong number counts as "not me"', () => {
+  for (const no of ['No', 'nope.', 'Wrong number', 'not me', 'You have the wrong number']) assert.equal(saysNo(no), true, no);
+  for (const yes of ['Yes', 'yeah who is this', 'This is Bob', '?', 'speaking', 'no problem, yes']) assert.equal(saysNo(yes), false, yes);
+});
+
+test('text 2 goes out with the two example pictures', async () => {
+  const pics = examplePictures();
+  assert.deepEqual(pics, ['https://lead-calls-parkless.vercel.app/examples/basic.jpg', 'https://lead-calls-parkless.vercel.app/examples/quality.jpg']);
+  for (const p of pics) assert.ok(existsSync(new URL(`../public/examples/${p.split('/').pop()}`, import.meta.url)), p);
+  process.env.TWILIO_ACCOUNT_SID = 'ACtest'; process.env.TWILIO_AUTH_TOKEN = 'tok'; process.env.TWILIO_FROM = '+16025550100';
+  let sent;
+  const post = async (url, opts) => { sent = opts.body; return new Response(JSON.stringify({ sid: 'SM1', status: 'queued' }), { status: 201 }); };
+  await sendSms('602-555-0123', 'hi', post, pics);
+  assert.deepEqual(sent.getAll('MediaUrl'), pics);
+  await sendSms('602-555-0123', 'hi', post);
+  assert.deepEqual(sent.getAll('MediaUrl'), []);
 });
