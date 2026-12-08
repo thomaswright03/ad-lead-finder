@@ -14,6 +14,7 @@ export const LATEST = {
     'Terms of service: new effective date, December 8, 2026.',
     'Home page: the label on the Quality flyer says "Recommended" in place of "Most popular".',
     'Order form: the hint under "What do you charge for it?" now says "A real number on the flyer tells people what to expect."',
+    'Sign-in pages (orders and admins): after five wrong tries from the same internet address within 15 minutes, the page says "Too many wrong tries" and refuses that address for 15 minutes, even with the right password.',
   ],
   all: [
     'The promo code is FLYER40 and takes 40% off: $14.99, $19.19 and $28.79 for one flyer, $31.19, $38.99 and $58.79 for three. It is never shown on the site, only given to businesses you contact.',

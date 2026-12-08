@@ -165,3 +165,10 @@ create table if not exists dnc_checks (
   checked_at timestamptz not null default now(),
   checked_by text
 );
+
+-- Wrong sign-in tries, so five from one address in 15 minutes lock that address out (both apps).
+create table if not exists login_tries (
+  door    text not null,                               -- 'app', 'orders' or 'admins'
+  address text not null,
+  at      timestamptz not null default now()
+);

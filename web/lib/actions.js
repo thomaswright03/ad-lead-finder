@@ -9,13 +9,17 @@ import { runDaily } from './daily';
 import { sql, today } from './db';
 import { parseList } from './importLeads';
 import { OUTCOMES } from './outcomes';
+import { lockedFor, lockedWords, wrongTry } from './loginLimit';
 import { checkPin } from './pin';
 import { addNote, addTag, cleanTag, removeTag } from './tags';
 import { textTables } from './texts';
 import { tenDigits } from './twilio';
 
 export async function login(_prev, form) {
+  const locked = await lockedFor('app');
+  if (locked) return { error: lockedWords(locked) };
   if (!checkPassword(String(form.get('password') || ''))) {
+    await wrongTry('app');
     await new Promise((r) => setTimeout(r, 800)); // slow down guessing
     return { error: 'Wrong password.' };
   }

@@ -11,6 +11,7 @@ export const LATEST = {
     'Text scripts: where a script said "$14.99" it now says "$14.99 with code FLYER40", because the site shows the full prices and the lower price needs the promo code.',
     'Text scripts 2b and 2c no longer say "one I did for another company". 2b asks "Can I send you an example of the ads I make?" and 2c says "It\u2019s $14.99 with code FLYER40. Here\u2019s an example:" with the site link.',
     'Text script 3 says "Get a better ad" in place of "Get a proven ad".',
+    'Sign-in page: after five wrong passwords from the same internet address within 15 minutes, it says "Too many wrong tries" and refuses that address for 15 minutes, even with the right password.',
   ],
   all: [
     'The permission request text is refused for a number that is on the registry or has not been checked in the last 31 days. The bot does not write one for those numbers either.',
