@@ -1,3 +1,4 @@
+import { noContactSetup } from './noContact';
 import { sql, today } from './db';
 import { textTables } from './texts';
 
@@ -55,6 +56,7 @@ export function tagTables() {
               where lead_id is not null and direction = 'out' group by lead_id on conflict do nothing`;
     await sql`insert into funnel_events (lead_id, event, at) select lead_id, 'responded', min(created_at) from texts
               where lead_id is not null and direction = 'in' group by lead_id on conflict do nothing`;
+    await noContactSetup();
   })().catch((e) => { ready = null; throw e; }));
 }
 

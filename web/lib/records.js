@@ -25,13 +25,14 @@ export async function pastDue() {
   const texts = await one(sql`select count(*)::int as n, min(created_at) as oldest from texts where created_at < ${ago(5)}`);
   const consents = await one(sql`select count(*)::int as n, min(c.asked_at) as oldest from text_consents c where ${OLD_CONSENTS}`);
   const optouts = await one(sql`select count(*)::int as n, min(created_at) as oldest from text_optouts where created_at < ${ago(10)}`);
+  const kept = await one(sql`select count(*)::int as n, min(added_at) as oldest from no_contact where added_at < ${ago(10)}`);
   const dnc = await one(sql`select count(*)::int as n, min(updated_at) as oldest from leads where status = 'do_not_call' and updated_at < ${ago(10)}`);
   const oldest = (...d) => d.filter(Boolean).sort((a, b) => new Date(a) - new Date(b))[0] || null;
   const counts = {
     orders: { count: orders.n, oldest: orders.oldest },
     leads: { count: leads.n, oldest: leads.oldest },
     texts: { count: texts.n + consents.n, oldest: oldest(texts.oldest, consents.oldest) },
-    stops: { count: optouts.n + dnc.n, oldest: oldest(optouts.oldest, dnc.oldest) },
+    stops: { count: optouts.n + dnc.n + kept.n, oldest: oldest(optouts.oldest, dnc.oldest, kept.oldest) },
   };
   return GROUPS.map((g) => ({ ...g, ...counts[g.id] }));
 }
@@ -46,7 +47,8 @@ export async function deleteOld(id) {
       + n(await sql`delete from text_consents c where ${OLD_CONSENTS} returning c.phone`);
   }
   if (id === 'stops') {
-    return n(await sql`delete from text_optouts where created_at < ${ago(10)} returning phone`)
+    return n(await sql`delete from no_contact where added_at < ${ago(10)} returning phone`.catch(() => []))
+      + n(await sql`delete from text_optouts where created_at < ${ago(10)} returning phone`)
       + n(await sql`delete from leads where status = 'do_not_call' and updated_at < ${ago(10)} returning id`);
   }
   return 0;
