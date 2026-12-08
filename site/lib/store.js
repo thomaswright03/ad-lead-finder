@@ -5,7 +5,7 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import { dbOn, sql, tables } from './db';
 
-export const DATA_DIR = process.env.ORDERS_DIR || path.join(process.cwd(), 'data');
+const DATA_DIR = process.env.ORDERS_DIR || path.join(process.cwd(), 'data');
 const ORDERS = path.join(DATA_DIR, 'orders');
 const UPLOADS = path.join(DATA_DIR, 'uploads');
 const FLYERS = path.join(DATA_DIR, 'flyers');
@@ -70,7 +70,7 @@ export async function getFile(id, kind, name) {
   }
 }
 
-export async function saveOrder({ flyer, ...order }) {
+export async function saveOrder({ flyer, number, ...order }) {   // the number lives in its own column
   if (dbOn()) {
     await tables();
     await sql`insert into orders (id, created_at, status, data)
@@ -83,7 +83,7 @@ export async function saveOrder({ flyer, ...order }) {
 }
 
 const fromRow = (r) => ({
-  ...r.data, status: r.status,
+  ...r.data, status: r.status, number: r.number != null ? Number(r.number) : undefined,
   flyer: r.flyer_status ? { status: r.flyer_status, caption: r.flyer_caption || '', notes: r.flyer_notes || '', madeAt: r.flyer_made_at, hasVideo: Boolean(r.has_video),
     // Versions 2 and 3 of a 3-pack: [{ n, caption, hasVideo }]. Empty for a single flyer.
     more: r.flyer_status === 'done' ? (r.more || []) : [] } : null,
@@ -111,7 +111,7 @@ export async function getOrder(id) {
   if (!okId(id)) return null;
   if (dbOn()) {
     await tables();
-    const [r] = await sql`select id, status, data, flyer_status, flyer_caption, flyer_notes, flyer_made_at, sent_at, flyer_video is not null as has_video,
+    const [r] = await sql`select id, number, status, data, flyer_status, flyer_caption, flyer_notes, flyer_made_at, sent_at, flyer_video is not null as has_video,
                            (select coalesce(json_agg(json_build_object('n', f.n, 'caption', f.caption, 'hasVideo', f.video is not null) order by f.n), '[]'::json) from order_flyers f where f.order_id = orders.id) as more
                     from orders where id = ${id}`;
     return r ? fromRow(r) : null;
@@ -127,7 +127,7 @@ export async function getOrder(id) {
 export async function listOrders() {
   if (dbOn()) {
     await tables();
-    const rows = await sql`select id, status, data, flyer_status, flyer_caption, flyer_notes, flyer_made_at, sent_at, flyer_video is not null as has_video,
+    const rows = await sql`select id, number, status, data, flyer_status, flyer_caption, flyer_notes, flyer_made_at, sent_at, flyer_video is not null as has_video,
                            (select coalesce(json_agg(json_build_object('n', f.n, 'caption', f.caption, 'hasVideo', f.video is not null) order by f.n), '[]'::json) from order_flyers f where f.order_id = orders.id) as more
                            from orders order by created_at desc limit 200`;
     return rows.map(fromRow);
@@ -178,7 +178,8 @@ export async function claimPaid(order, paidBy, at = new Date().toISOString()) {
   delete paid.flyer; delete paid.sentAt;
   if (dbOn()) {
     await tables();
-    const won = await sql`update orders set status = 'paid', data = ${sql.json(paid)}
+    const { number, ...stored } = paid;   // the number lives in its own column
+    const won = await sql`update orders set status = 'paid', data = ${sql.json(stored)}
                           where id = ${order.id} and status <> 'paid' returning id`;
     return won.length ? paid : null;
   }

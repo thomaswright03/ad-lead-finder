@@ -1,8 +1,8 @@
 // The order form's checks, kept apart from the form's server action so they can be tested.
 // The browser shrinks photos before sending (see OrderForm), so these are generous. The whole
 // order has to fit in one request, and the host allows about 4 MB.
-export const MAX_FILE = 3 * 1024 * 1024;
-export const MAX_TOTAL = 3.9 * 1024 * 1024;
+const MAX_FILE = 3 * 1024 * 1024;
+const MAX_TOTAL = 3.9 * 1024 * 1024;
 
 /**
  * Every problem with an order at once, keyed by the form field it belongs to (empty when the order

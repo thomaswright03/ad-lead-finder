@@ -1,0 +1,23 @@
+# Python lint rules for the lead finder, the texting bot and their tests. CI runs `ruff check .`
+# with exactly this file (.github/workflows/ci.yml), so it passes locally and in CI alike.
+target-version = "py312"
+line-length = 190   # long lines here are mostly prompt and message text, kept whole so they read as sent
+extend-exclude = ["web", "site", "output"]
+
+[lint]
+# E/W pycodestyle, F pyflakes, B bugbear, BLE blind except, I import order, UP modern syntax,
+# PLW1510 subprocess.run without check=.
+select = ["E", "W", "F", "B", "BLE", "I", "UP", "PLW1510"]
+ignore = [
+  "E731",  # a one-line lambda given a name reads better than a def in the table-like code here
+  "E741",  # `l` for a lead row is the house style, and the font in use tells l and 1 apart
+]
+
+[lint.per-file-ignores]
+"tests/**" = ["B011"]
+"scripts/make-icons.py" = ["E402", "E702", "E231", "E225"]   # a one-off drawing script, kept compact   # assert False in a test is intended
+# Left as it is on purpose for now: any change to the bot's file runs the Claude golden set on the
+# pull request (.github/workflows/golden.yml), so its lint clean-up goes in with the next bot change.
+# Its broad excepts are commented in place (a missing table, an unreachable app); the loop-variable
+# closure is called inside the same loop iteration, so it cannot see a later value.
+"leadfinder/textbot.py" = ["B023", "B905", "BLE001", "E501", "I001", "UP017"]

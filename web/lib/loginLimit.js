@@ -5,8 +5,8 @@ import { ensureSchema } from './schema';
 // Stops password guessing: five wrong tries from one internet address within 15 minutes lock
 // that address out of this sign-in for 15 minutes. Wrong tries are counted in the database so
 // the count holds across servers. A right password does not get in while the lock is on.
-export const MAX_WRONG = 5;
-export const LOCK_MINUTES = 15;
+const MAX_WRONG = 5;
+const LOCK_MINUTES = 15;
 
 async function address() {
   const h = await headers();

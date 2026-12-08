@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import { agreementRows } from '@/lib/agreement';
-import { findPackage, maskEmail, money, USUAL_WAIT } from '@/lib/site';
+import { notFound } from 'next/navigation';
+import { findPackage, maskEmail, money, orderNo, USUAL_WAIT } from '@/lib/site';
 import { getOrder } from '@/lib/store';
 import { stripeOn } from '@/lib/stripe';
 import { payNow } from './actions';
@@ -15,18 +16,11 @@ export default async function Pay({ params, searchParams }) {
   const sp = await searchParams;
   const order = await getOrder(id);
   const pkg = order && findPackage(order.package);
-  if (!order || !pkg) {
-    return (
-      <main className="wrap page">
-        <h2>We couldn&apos;t find that order.</h2>
-        <p className="muted">The link may be mistyped. Reply to our text and we&apos;ll send it again, or <Link href="/order">order here</Link>.</p>
-      </main>
-    );
-  }
+  if (!order || !pkg) notFound();   // the friendly page in ./not-found.js, with status 404
   if (order.status === 'paid') {
     return (
       <main className="wrap page">
-        <div className="kicker">Order {order.id}</div>
+        <div className="kicker">Order {orderNo(order)}</div>
         <h2>Paid, thank you. <em>Your new ad is on the way.</em></h2>
         <p className="muted">The flyer for <strong>{order.business}</strong> will be emailed to {maskEmail(order.email)}.</p>
         <p className="muted">{USUAL_WAIT}</p>
@@ -37,7 +31,7 @@ export default async function Pay({ params, searchParams }) {
     ['Promo code', order.promo && order.fullPrice ? `${order.promo}: ${money(order.fullPrice)} regular price, you pay ${money(order.price)}` : '']];
   return (
     <main className="wrap page pay">
-      <div className="kicker">Order {order.id}</div>
+      <div className="kicker">Order {orderNo(order)}</div>
       <h2>{pkg.name} for {order.business}</h2>
       <dl className="pay-rows">
         {rows.filter(([, v]) => v).map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}

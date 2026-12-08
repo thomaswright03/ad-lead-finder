@@ -6,7 +6,7 @@ failed the check is checked again after ``recheck_after_days`` (its ads may have
 from __future__ import annotations
 
 import sqlite3
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 
@@ -34,7 +34,7 @@ class Store:
         """Accounts not to check this run: every lead, and failures checked in the last N days (0 = all)."""
         if not recheck_after_days:
             return {r[0] for r in self.db.execute("SELECT page_id FROM pages")}
-        cutoff = (datetime.now(timezone.utc) - timedelta(days=recheck_after_days)).isoformat()
+        cutoff = (datetime.now(UTC) - timedelta(days=recheck_after_days)).isoformat()
         return {r[0] for r in self.db.execute(
             "SELECT page_id FROM pages WHERE listed = 1 OR COALESCE(checked_at, first_seen) > ?", (cutoff,))}
 
@@ -44,7 +44,7 @@ class Store:
         return sorted(queries, key=lambda q: (q in known, known.get(q, ("", 0))[0], -known.get(q, ("", 0))[1]))
 
     def record_searches(self, by_query: dict) -> None:
-        now = datetime.now(timezone.utc).isoformat()
+        now = datetime.now(UTC).isoformat()
         for q, c in by_query.items():
             self.db.execute(
                 """INSERT INTO searches (query, last_run, runs, ads, leads) VALUES (?, ?, 1, ?, ?)
@@ -54,7 +54,7 @@ class Store:
         self.db.commit()
 
     def record(self, page_id: str, page_name: str, score: int, listed: bool) -> None:
-        now = datetime.now(timezone.utc).isoformat()
+        now = datetime.now(UTC).isoformat()
         self.db.execute(
             """INSERT INTO pages (page_id, page_name, first_seen, last_score, listed, checked_at)
                VALUES (?, ?, ?, ?, ?, ?)

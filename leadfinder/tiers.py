@@ -195,7 +195,7 @@ def animate(flyer_html: str, *, seconds: int = SECONDS, fps: int = FPS) -> bytes
             r = subprocess.run(
                 [ffmpeg, "-y", "-loglevel", "error", "-framerate", str(fps), "-i", str(Path(tmp) / "f-%04d.png"),
                  "-c:v", "libx264", "-pix_fmt", "yuv420p", "-crf", "20", "-movflags", "+faststart", str(out)],
-                capture_output=True, text=True, timeout=300)
+                capture_output=True, text=True, timeout=300, check=False)
             if r.returncode != 0 or not out.is_file():
                 log.warning("  no animation: ffmpeg failed: %s", (r.stderr or "").strip()[-200:])
                 return None

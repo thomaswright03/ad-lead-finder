@@ -42,7 +42,7 @@ Photos are shrunk in the browser before they are sent (1800 px on the long side)
 | `DATABASE_URL` | The Neon database. Needed online. |
 | `APP_PASSWORD` | Password for `/orders`. Without it the inbox stays closed. |
 | `ADMIN_USER`, `ADMIN_PASSWORD` | Username and password for `/admin`. Without both the status page stays closed. |
-| `ADMIN_STATUS_TOKEN` | Lets a monitor, or the calling app, read `/admin/status.json` (`Authorization: Bearer ...`). Use the same value in both apps. |
+| `ADMIN_STATUS_TOKEN` | Lets a monitor, or the calling app, read `/admin/status.json` (`Authorization: Bearer ...`). Use the same value in both apps, at least 16 characters: a shorter one is refused, and the admin page says so. |
 | `CALLING_APP_URL` | The calling app's address, so `/admin` can show its status too. |
 | `PROMO_CODE` | The promo code customers type (FLYER40 when unset). The prices with and without it come from `prices.json`. |
 | `PROMO_ENDS` | Optional last day of the promo code, like `2027-03-31`. After it, the code is refused. |

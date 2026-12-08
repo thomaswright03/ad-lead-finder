@@ -21,7 +21,7 @@ export const peopleTables = () => ensureSchema();
 
 export const MIN_PASSWORD = 10;
 
-export function hashPassword(password, salt = randomBytes(16).toString('hex')) {
+function hashPassword(password, salt = randomBytes(16).toString('hex')) {
   return `scrypt:${salt}:${scryptSync(String(password), salt, 32).toString('hex')}`;
 }
 
@@ -71,7 +71,7 @@ export async function setPasswordWithToken(token, password) {
   return { ok: true, name: p.name };
 }
 
-export const cleanCode = (code) => String(code || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 20);
+const cleanCode = (code) => String(code || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 20);
 
 export async function addPerson({ name, rate, code }) {
   await peopleTables();

@@ -26,7 +26,10 @@ export async function markPaid(form) {
   await requireAuth();
   const order = await getOrder(String(form.get('id') || ''));
   if (!order || order.status === 'paid') return;
-  await orderPaid(order, 'marked by hand');
+  // Who pressed it, as they typed it in the confirmation box. The time is kept as paidAt.
+  const by = String(form.get('by') || '').replace(/\s+/g, ' ').trim().slice(0, 60);
+  if (!by) return;
+  await orderPaid(order, `marked by hand by ${by}`);
   revalidatePath('/orders');
 }
 

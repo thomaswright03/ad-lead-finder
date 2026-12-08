@@ -1,7 +1,9 @@
 name: CI
 
-# Every pull request and every push to main: the Python tests, and lint, tests and a full build of
-# both apps. Uses no secrets and touches no database, so it is safe on any branch.
+# Every pull request and every push to main: the Python tests and lint, lint, type check, tests and a
+# full build of both apps, and browser tests of both built apps. Uses no secrets. The database tests
+# use a throwaway Postgres started for the run (a service container), never a real database, and
+# every outside service (Twilio, Stripe, Resend, GitHub, Claude) is unset, so nothing is sent.
 on:
   pull_request:
   push:
@@ -14,11 +16,20 @@ concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: true
 
+env:
+  TEST_DATABASE_URL: postgresql://postgres:postgres@localhost:5432/test
+
 jobs:
   python:
     name: Python tests
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:16
+        env: { POSTGRES_PASSWORD: postgres, POSTGRES_DB: test }
+        ports: ["5432:5432"]
+        options: --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 10
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -28,15 +39,15 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - run: pip install -q -r requirements.txt ruff
+      - run: pip install -q -r requirements.txt ruff==0.16.9
       - name: Shared files are in sync (prices, schema, status page)
         run: |
           node scripts/sync-shared.mjs
           git diff --exit-code || { echo "::error::Run 'node scripts/sync-shared.mjs' and commit the copies."; exit 1; }
-      - name: Unused imports and variables
-        run: ruff check --select F401,F841 leadfinder tests
-      - name: Tests
-        run: python -m pytest -q
+      - name: Lint (ruff.toml)
+        run: ruff check .
+      - name: Tests (the database tests run against the throwaway Postgres)
+        run: python -m pytest -q -rs
 
   app:
     name: ${{ matrix.app }} (lint, test, build)
@@ -46,6 +57,12 @@ jobs:
       fail-fast: false
       matrix:
         app: [web, site]
+    services:
+      postgres:
+        image: postgres:16
+        env: { POSTGRES_PASSWORD: postgres, POSTGRES_DB: test }
+        ports: ["5432:5432"]
+        options: --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 10
     defaults:
       run:
         working-directory: ${{ matrix.app }}
@@ -58,8 +75,52 @@ jobs:
           cache-dependency-path: ${{ matrix.app }}/package-lock.json
       - run: npm ci
       - run: npm run lint
+      - name: Type check (lib/, JSDoc)
+        run: npm run typecheck
       - run: npm test
       - name: Build
         run: npm run build
         env:
           NEXT_TELEMETRY_DISABLED: "1"
+
+  e2e:
+    name: Browser tests (both apps)
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    services:
+      postgres:
+        image: postgres:16
+        env: { POSTGRES_PASSWORD: postgres, POSTGRES_DB: e2e }
+        ports: ["5432:5432"]
+        options: --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      E2E_DATABASE_URL: postgresql://postgres:postgres@localhost:5432/e2e
+      NEXT_TELEMETRY_DISABLED: "1"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: |
+            web/package-lock.json
+            site/package-lock.json
+            e2e/package-lock.json
+      - name: Build the calling app
+        working-directory: web
+        run: npm ci && npm run build
+      - name: Build the order site
+        working-directory: site
+        run: npm ci && npm run build
+      - name: Install Playwright
+        working-directory: e2e
+        run: npm ci && npx playwright install --with-deps chromium
+      - name: Browser tests
+        working-directory: e2e
+        run: npx playwright test
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: playwright-report
+          path: e2e/playwright-report/
+          retention-days: 7

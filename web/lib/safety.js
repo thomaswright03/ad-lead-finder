@@ -292,11 +292,6 @@ export function stopRequestReason(messageBody) {
   return null;
 }
 
-/** Is this text a request to stop texting? See stopRequestReason. */
-export function isStopRequest(messageBody) {
-  return stopRequestReason(messageBody) !== null;
-}
-
 /** A whole-message keyword the SMS company acts on by itself (blocking the
  * number and replying), so the bot sends no confirmation of its own. */
 export function isCarrierOptOutKeyword(messageBody) {
@@ -326,7 +321,7 @@ export function asksNoFollowUp(messageBody) {
 /** The lead's own texts that still count, oldest first: the ones after
  * their last START (or similar), which takes back any earlier request to
  * stop. */
-export function textsSinceResubscribe(history) {
+function textsSinceResubscribe(history) {
   const leadTexts = history.filter((t) => t.direction === 'in');
   let lastResubscribe = -1;
   leadTexts.forEach((t, i) => {
@@ -424,7 +419,7 @@ export const stopNeedsPersonReasons = (messageBody) =>
 // Links
 // ---------------------------------------------------------------------------
 
-export const SITE = (process.env.TEXT_SITE || 'wrightaisolutions.org').toLowerCase().replace(/^www\./, '');
+const SITE = (process.env.TEXT_SITE || 'wrightaisolutions.org').toLowerCase().replace(/^www\./, '');
 
 const EMAIL_RE = /[\w.+-]+@[\w-]+(?:\.[\w-]+)+/g;
 const SCHEME_URL_RE = /\b[a-z][a-z0-9+.-]*:\/\/[^\s<>"']+/gi;

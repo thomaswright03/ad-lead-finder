@@ -2,7 +2,7 @@ import { sql } from './db';
 import { addNote, addTag, tagTables } from './tags';
 
 /** Starts the note left with every stop request the bot records, so other code can find it. */
-export const OPT_OUT_NOTE = 'AI marked opted-out';
+const OPT_OUT_NOTE = 'AI marked opted-out';
 
 /**
  * Records a request to stop texting, everywhere it needs to be:

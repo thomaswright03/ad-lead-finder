@@ -132,7 +132,7 @@ def download_image(url: str, max_bytes: int = 5_000_000) -> tuple[bytes, str] | 
     try:
         with urllib.request.urlopen(req, timeout=20) as r:
             data = r.read(max_bytes + 1)
-    except Exception as e:
+    except (OSError, ValueError) as e:  # network, HTTP error (URLError is an OSError) or a bad address
         log.warning("Image download failed: %s", e)
         return None
     if len(data) > max_bytes:
@@ -195,7 +195,7 @@ class Scorer:
         ]
         try:
             r = self._ask(content)
-        except Exception as e:
+        except Exception as e:  # noqa: BLE001 -- optional AI judging: any API failure keeps the lead unscored; logged
             log.warning("Scoring failed for %s: %s", ad.page_name, e)
             return ScoredLead(ad, page_active_ads, sum(data_points.values()), data_points,
                               phone_from_text(ad.body_text), "", "", "", "", False, error=str(e))

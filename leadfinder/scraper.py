@@ -10,10 +10,11 @@ from __future__ import annotations
 import asyncio
 import logging
 import random
-from typing import Awaitable, Callable
+from collections.abc import Awaitable, Callable
 from urllib.parse import urlencode
 
-from playwright.async_api import async_playwright, Page, Response
+from playwright.async_api import Error as PlaywrightError
+from playwright.async_api import Page, Response, async_playwright
 
 from .parse import Ad, extract_ads, loads_fb
 
@@ -75,7 +76,7 @@ async def _dismiss_cookie_banner(page: Page) -> None:
             if await btn.count():
                 await btn.first.click(timeout=2000)
                 return
-        except Exception as e:  # no banner, or it moved: the page still works
+        except PlaywrightError as e:  # no banner, or it moved: the page still works
             log.debug("cookie button %r not clicked: %s", label, e)
 
 
@@ -107,7 +108,7 @@ async def scrape_query(
             return
         try:
             body = await resp.text()
-        except Exception as e:  # a response the browser already dropped
+        except PlaywrightError as e:  # a response the browser already dropped
             log.debug("could not read a response from %s: %s", resp.url[:80], e)
             return
         if "ad_archive_id" in body:
@@ -157,7 +158,7 @@ async def fetch_page_ads(page: Page, page_id: str, *, country: str = "US",
             return
         try:
             body = await resp.text()
-        except Exception as e:  # a response the browser already dropped
+        except PlaywrightError as e:  # a response the browser already dropped
             log.debug("could not read a response from %s: %s", resp.url[:80], e)
             return
         if "ad_archive_id" in body:
@@ -188,7 +189,7 @@ async def fetch_page_contact(page: Page, page_url: str, *,
         try:
             await page.goto(url, wait_until="domcontentloaded", timeout=60000)
             await _wait(page, random.uniform(2.5, 4.0))
-        except Exception as e:
+        except PlaywrightError as e:  # includes Playwright's TimeoutError
             log.warning("Couldn't open %s: %s", url, e)
             return phone, email, "blocked"
         if "login" in page.url or "checkpoint" in page.url:

@@ -24,7 +24,7 @@ import os
 import re
 import urllib.parse
 import urllib.request
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 
 from .remake import remake
@@ -123,7 +123,7 @@ def build_all(order: dict, d: dict, photo: bytes | None, **kw) -> tuple[str, lis
 
 
 def all_notes(flyers: list) -> str | None:
-    parts = [f"{'VERSION %d OF %d\n' % (i, len(flyers)) if len(flyers) > 1 else ''}{f.notes}\n\nCHECKS: {f.review}"
+    parts = [f"{f'VERSION {i} OF {len(flyers)}\n' if len(flyers) > 1 else ''}{f.notes}\n\nCHECKS: {f.review}"
              for i, f in enumerate(flyers, 1) if f]
     if flyers and flyers[-1] is None and len(flyers) > 1:
         parts.append(f"VERSION {len(flyers)} could not be made, so nothing was sent. Remake this order to try again.")
@@ -168,7 +168,7 @@ def make(order: dict, data_dir: Path, **kw) -> str:
             if flyer.video:
                 (out / f"flyer{tail}.mp4").write_bytes(flyer.video)
     (out / "status.json").write_text(json.dumps({
-        "status": status, "madeAt": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+        "status": status, "madeAt": datetime.now(UTC).isoformat(timespec="seconds"),
         "usedCustomerPhoto": bool(photo), "hadAd": "ad_image" in d, "versions": len(flyers) if status == "done" else 0}, indent=1))
     return status
 

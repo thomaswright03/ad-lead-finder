@@ -19,7 +19,7 @@ const LIMIT_MS = 6000;
 export const phoenix = (t) => (t ? new Date(t).toLocaleString('en-US', { timeZone: TZ, month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) : 'never');
 const iso = (t) => (t ? new Date(t).toISOString() : null);
 const ago = (t, now) => {
-  const h = (now - new Date(t)) / HOUR;
+  const h = (now.getTime() - new Date(t).getTime()) / HOUR;
   return h < 1 ? `${Math.max(1, Math.round(h * 60))} min ago` : h < 48 ? `${Math.round(h)} h ago` : `${Math.round(h / 24)} days ago`;
 };
 
@@ -29,13 +29,14 @@ export const JOBS = {
   'daily-leads': { name: 'Daily lead search (Meta Ad Library)', slots: [[13, 17]], graceH: 3 },
   'text-bot': { name: 'Texting bot run (hourly, 8 AM to 7 PM)', slots: [15, 16, 17, 18, 19, 20, 21, 22, 23, 0, 1, 2].map((h) => [h, 7]), graceH: 2 },
   'bot-daily': { name: 'Daily bot report', slots: [[14, 40]], graceH: 3 },
+  'db-backup': { name: 'Nightly database copy', slots: [[10, 30]], graceH: 3 },
 };
 
 function slotsAround(job, now) {
   const out = [];
   const d0 = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate());
   for (const day of [-2, -1, 0, 1]) for (const [h, m] of JOBS[job].slots) out.push(new Date(d0 + day * 24 * HOUR + h * HOUR + m * 60000));
-  return out.sort((a, b) => a - b);
+  return out.sort((a, b) => a.getTime() - b.getTime());
 }
 /** The next time GitHub is due to start this job. */
 export const nextRun = (job, now = new Date()) => slotsAround(job, now).find((s) => s > now) || null;
@@ -177,14 +178,20 @@ export async function databaseRows(sql, now = new Date()) {
     return { ...base, status: 'ok', detail: `Used by the ${last.job} run ${ago(last.finished_at, now)}.` };
   });
 
-  // Basic: backup. Neon keeps a point-in-time restore window; the owner records each restore test.
+  // Basic: backup. Neon keeps a point-in-time restore window; a nightly pg_dump (db-backup.yml)
+  // keeps copies for 30+ days; the owner records each restore test. OK only with all of them.
   out.backup = await timed(async () => {
     const tested = settings.backup_restore_tested;
-    const days = tested ? (now - new Date(tested)) / (24 * HOUR) : Infinity;
-    const window = 'Neon can restore the database to any moment in its restore window (see README, "Backups and restore").';
-    if (!tested) return { status: 'warning', detail: `${window} No restore test is recorded yet: do one to a scratch branch and record it in Settings.` };
-    if (days > 95) return { status: 'warning', last_success: iso(tested), detail: `${window} The last restore test was ${Math.round(days)} days ago; do one every 3 months.` };
-    return { status: 'ok', last_success: iso(tested), detail: `${window} Last restore test ${phoenix(tested)}. The latest restorable point is a moment ago.` };
+    const days = tested ? (now.getTime() - new Date(tested).getTime()) / (24 * HOUR) : Infinity;
+    const copy = jobState('db-backup', of('db-backup'), now);
+    const copyLine = copy.last_success ? `Latest database copy ${phoenix(copy.last_success)}.` : 'No nightly database copy is recorded yet.';
+    const testLine = tested ? `Last restore test ${phoenix(tested)}.` : 'No restore test is recorded yet: do one to a scratch branch and record it in Settings.';
+    const base = { last_success: copy.last_success, last_run: copy.last_run, next_expected_run: copy.next_expected_run };
+    const detail = `${copyLine} ${testLine}`;
+    if (copy.status === 'down') return { ...base, status: 'warning', detail: `${copy.detail} ${testLine}` };
+    if (!copy.last_success || !tested) return { ...base, status: 'warning', detail };
+    if (days > 95) return { ...base, status: 'warning', detail: `${copyLine} The last restore test was ${Math.round(days)} days ago; do one every 3 months.` };
+    return { ...base, status: 'ok', detail };
   });
 
   out.switches = {
@@ -234,12 +241,22 @@ export async function appRows(app, checks, now = new Date()) {
   return Promise.all(APP_ROWS[app].map(async ([key, tier, name]) => row(key, tier, name, checks[key] ? await timed(checks[key]) : { status: 'unknown', detail: 'Not checked.' }, now)));
 }
 
+/** ADMIN_STATUS_TOKEN must be at least this long; a shorter one is refused by both apps. */
+export const MIN_TOKEN_LENGTH = 16;
+
+/** What is wrong with ADMIN_STATUS_TOKEN, in plain words, or '' when it is fine (or not set). */
+export function tokenProblem(token = process.env.ADMIN_STATUS_TOKEN) {
+  if (!token || token.length >= MIN_TOKEN_LENGTH) return '';
+  return `ADMIN_STATUS_TOKEN is set but is only ${token.length} characters long. It must be at least ${MIN_TOKEN_LENGTH}: make a longer one and set the same value in both Vercel projects.`;
+}
+
 /** The other app's own rows, read from its /admin/status.json. Unknown rows when it can't be read. */
 export async function remoteRows(app, baseUrl, now = new Date()) {
   const token = process.env.ADMIN_STATUS_TOKEN;
   const unknown = (why) => APP_ROWS[app].map(([key, tier, name]) => row(key, tier, name, { status: 'unknown', detail: why }, now));
   const label = app === 'web' ? 'the calling app' : 'the order site';
   if (!token) return unknown(`Can't ask ${label}: set the same ADMIN_STATUS_TOKEN in both Vercel projects.`);
+  if (tokenProblem(token)) return unknown(`Can't ask ${label}: ${tokenProblem(token)}`);
   try {
     const res = await fetch(`${baseUrl.replace(/\/$/, '')}/admin/status.json?scope=local`, {
       headers: { authorization: `Bearer ${token}` }, cache: 'no-store', signal: AbortSignal.timeout(LIMIT_MS),
@@ -266,7 +283,7 @@ export function assemble(product, rows, now = new Date()) {
 export function bearerOk(req) {
   const token = process.env.ADMIN_STATUS_TOKEN;
   const got = (req.headers.get('authorization') || '').replace(/^Bearer\s+/i, '');
-  if (!token || token.length < 16 || got.length !== token.length) return false;
+  if (!token || tokenProblem(token) || got.length !== token.length) return false;
   let diff = 0;
   for (let i = 0; i < got.length; i += 1) diff |= got.charCodeAt(i) ^ token.charCodeAt(i);
   return diff === 0;

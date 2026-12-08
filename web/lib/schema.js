@@ -6,7 +6,7 @@ import { SCHEMA_SQL, SCHEMA_VERSION } from './schemaSql.js';
 // in one transaction holding the advisory lock every part of the system uses (72024001, as in
 // leadfinder/pgstore.py and site/lib/db.js), so two requests can never create the same table at
 // the same moment. Pages never run "create table" themselves.
-export const SCHEMA_LOCK = 72024001;
+const SCHEMA_LOCK = 72024001;   // the same number in leadfinder/pgstore.py and site/lib/db.js
 
 let ready;
 export function ensureSchema() {

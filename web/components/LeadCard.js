@@ -9,6 +9,7 @@ import { tenDigits } from '@/lib/twilio';
 import AdImage from './AdImage';
 import CopyButton from './CopyButton';
 import EditDetails from './EditDetails';
+import OutcomeButtons from './OutcomeButtons';
 import Flyer from './Flyer';
 import Step from './Step';
 import TagsBox from './TagsBox';
@@ -124,22 +125,7 @@ export default async function LeadCard({ lead }) {
         <form action={logOutcome} className="outcome">
           <input type="hidden" name="lead_id" value={lead.id} />
           <textarea name="notes" rows={2} placeholder="Add a note first if you want (who you spoke to, what they said)" />
-          {GROUPS.map((g) => {
-            const items = choices.filter(([, o]) => o.group === g.id);
-            if (!items.length) return null;
-            return (
-              <div key={g.id} className={`group g-${g.id}`}>
-                <span className="group-title">{g.title}</span>
-                <div className="buttons">
-                  {items.map(([key, o]) => <button key={key} name="outcome" value={key} className="btn choice">{o.label}</button>)}
-                </div>
-              </div>
-            );
-          })}
-          <div className="row quiet">
-            <button name="outcome" value="note" className="link">Save the note only</button>
-            <label className="muted">Follow up on <input type="date" name="follow_up" /> <span>(blank = the usual wait)</span></label>
-          </div>
+          <OutcomeButtons groups={GROUPS.map((g) => ({ id: g.id, title: g.title, items: choices.filter(([, o]) => o.group === g.id).map(([key, o]) => [key, o.label]) })).filter((g) => g.items.length)} />
         </form>
       </Step>
 

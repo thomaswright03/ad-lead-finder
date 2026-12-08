@@ -23,10 +23,6 @@ export async function signIn() {
   });
 }
 
-export async function signOut() {
-  (await cookies()).delete(COOKIE);
-}
-
 /** Call at the top of every page and action. Without APP_PASSWORD nothing is shown at all. */
 export async function requireAuth() {
   const c = (await cookies()).get(COOKIE)?.value;

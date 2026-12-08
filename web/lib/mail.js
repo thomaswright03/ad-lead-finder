@@ -11,6 +11,7 @@ const to = () => String(process.env.BOT_ALERT_TO || process.env.ORDER_ALERT_TO |
 export const mailOn = () => Boolean(process.env.RESEND_API_KEY && process.env.EMAIL_FROM && to().length);
 
 /** Sends one email to you. Never throws: an alert that fails must not undo what it reports. */
+/** @param {{ subject: string, text: string, html?: string }} mail */
 export async function mailOwner({ subject, text, html }, post = fetch) {
   if (!mailOn()) return false;
   try {
