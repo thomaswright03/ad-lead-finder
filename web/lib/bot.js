@@ -9,6 +9,7 @@ import { addNote, addTag, DRIP_DONE, funnel, tagsOf, tagTables } from './tags';
 import { optedOut } from './texts';
 import { sendSms, tenDigits, twilioOn } from './twilio';
 import { DNC_WHY, dncFor } from './dnc';
+import { testPhones } from './testNumbers';
 
 // The texting bot's side of the calling app. The bot itself (leadfinder/textbot.py, a GitHub
 // Actions run on your Claude plan) only writes drafts into the database. Everything that actually
@@ -278,8 +279,9 @@ export async function sendQueued(send = sendSms, wait = 1200) {
                            where d.status = 'queued' order by d.id limit 60`;
   let sent = 0;
   let waiting = 0;
+  const tests = queued.length ? await testPhones() : [];   // your own phones do not wait for morning
   for (const d of queued) {
-    if (!ANSWERS.includes(d.kind) && !textingHours(now, d.phone)) { waiting += 1; continue; }
+    if (!ANSWERS.includes(d.kind) && !textingHours(now, d.phone) && !tests.includes(tenDigits(d.phone))) { waiting += 1; continue; }
     const res = await sendDraft(d.id, null, { send });
     if (res.ok) { sent += 1; if (wait) await new Promise((r) => setTimeout(r, wait)); }
   }

@@ -42,6 +42,10 @@ test('texting hours follow the lead’s area code', () => {
   assert.equal(textingHours(at('2026-12-08T01:30:00Z'), '212-555-0142'), false);
   // 03:30 UTC: 8:30 PM Phoenix.
   assert.equal(textingHours(at('2026-12-08T03:30:00Z'), '602-555-0142'), false);
+  // 05:30 UTC: 9:30 PM Los Angeles, past midnight in New York. Late evening out west is not inside the hours.
+  assert.equal(textingHours(at('2026-12-08T05:30:00Z'), '212-555-0142'), false);
+  assert.equal(textingHours(at('2026-12-08T05:30:00Z'), '801-555-0142'), false);
+  assert.equal(textingHours(at('2026-12-08T07:30:00Z'), '415-555-0142'), false);
 });
 
 test('text 1 asks if it is them, and text 2 says who we are and sends the examples', () => {
@@ -75,4 +79,10 @@ test('text 2 goes out with the three examples', async () => {
   assert.deepEqual(sent.getAll('MediaUrl'), pics);
   await sendSms('602-555-0123', 'hi', post);
   assert.deepEqual(sent.getAll('MediaUrl'), []);
+});
+
+test('test numbers are read as ten digits, without doubles or junk', async () => {
+  const { readTestPhones } = await import('../lib/testWords.js');
+  assert.deepEqual(readTestPhones('(801) 555-0100, 801-555-0100; +1 602 555 0101\nnope'), ['8015550100', '6025550101']);
+  assert.deepEqual(readTestPhones(''), []);
 });

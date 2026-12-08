@@ -755,6 +755,11 @@ LAST = "join lateral (select t.id, t.direction, t.created_at from texts t where 
 SAID_YES = f"exists (select 1 from text_consents c where c.phone = right({DIGITS}, 10) and c.yes_at is not null)"
 NOT_ASKED = f"not exists (select 1 from text_consents c where c.phone = right({DIGITS}, 10))"
 
+# The owner's own test phones (the Bot page's "Your test numbers", bot_settings key test_phones,
+# ten digits with commas). They need no Do Not Call check; the app also lets them skip the hours wait.
+TEST_PHONE = f"""right({DIGITS}, 10) = any(string_to_array(coalesce(
+         (select s.value from bot_settings s where s.key = 'test_phones'), ''), ','))"""
+
 # Tagged as having said yes on a call and never texted: they get text 1. Only after the number
 # passed the Do Not Call Registry check (the app's Do Not Call page) in the last 31 days. The app
 # checks the same thing again before sending.
@@ -763,8 +768,9 @@ select l.id, l.business from leads l
 where {MINE} and length({DIGITS}) >= 10 and {NOT_ASKED}
   and not exists (select 1 from texts t where t.lead_id = l.id)
   and not exists (select 1 from bot_drafts d where d.lead_id = l.id and d.kind in ('hello', 'consent'))
-  and exists (select 1 from dnc_checks k where k.phone = right({DIGITS}, 10) and not k.listed
-                and k.checked_at > now() - interval '{DNC_MAX_AGE_DAYS} days')
+  and (exists (select 1 from dnc_checks k where k.phone = right({DIGITS}, 10) and not k.listed
+                 and k.checked_at > now() - interval '{DNC_MAX_AGE_DAYS} days')
+       or {TEST_PHONE})
 order by l.id limit %(limit)s"""
 
 # Tagged, but the business texted first and nothing was ever stored for the number: it is asked
