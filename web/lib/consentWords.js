@@ -21,15 +21,15 @@ export const consentRequest = (business, from) => {
   const name = firstName(from);
   const biz = String(business || 'your business').trim().slice(0, 60);
   return name
-    ? `Hey, it's ${name} with ${COMPANY()}, we talked earlier about ads for ${biz}. OK if I text you a few flyer examples? Reply YES and I'll send them.\n\n${FINE_PRINT}`
-    : `Hey, it's ${COMPANY()}, we talked earlier about ads for ${biz}. OK if we text you a few flyer examples? Reply YES and we'll send them.\n\n${FINE_PRINT}`;
+    ? `Hey, it's ${name} with ${COMPANY()}, following up on our call about ads for ${biz}. Can I text you a few examples and pricing? Reply YES and I'll send them.\n\n${FINE_PRINT}`
+    : `Hey, it's ${COMPANY()}, following up on our call about ads for ${biz}. Can we text you a few examples and pricing? Reply YES and we'll send them.\n\n${FINE_PRINT}`;
 };
 
-/** What they get right after their YES. Fixed wording, no AI. */
+/** What they get right after their YES. Fixed wording, no AI. It ends with a question, so the next
+ *  thing they do is answer it, and carries the "how often" line the first text has no room for. */
 export const afterYes = () =>
-  `Thanks, you're set. Here are examples of the flyers we make for local businesses: ${SITE} `
-  + `Your promo code ${CODE} brings a flyer down to $14.99 (regular $24.99). `
-  + 'Any questions, just text back. Reply STOP to opt out.';
+  `Perfect. Here's what we make: ${SITE} Your promo code ${CODE} gets flyers from $14.99. `
+  + 'Take a look and tell me which style you like best. Msg frequency varies. Reply STOP to opt out.';
 
 /** A whole-message yes: "YES", "Yes.", "yes please", "ya", "send them", "go ahead".
  *  Not "yes but call me first": anything with more in it is read by a person. */

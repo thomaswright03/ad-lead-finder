@@ -10,17 +10,19 @@ test('only a whole-message yes counts as written permission', () => {
 
 test('the permission request reads as a follow-up to the call and ends with the fine print', () => {
   const t = consentRequest('Ace Fence', 'Thomas Wright');
-  assert.ok(t.startsWith("Hey, it's Thomas with Wright AI Solutions, we talked earlier about ads for Ace Fence."), t);
+  assert.ok(t.startsWith("Hey, it's Thomas with Wright AI Solutions, following up on our call about ads for Ace Fence. Can I text you a few examples and pricing? Reply YES and I'll send them."), t);
   for (const part of ['Reply YES', 'marketing texts', 'some automated', 'Not required to buy', 'Msg & data rates may apply', 'STOP to opt out']) assert.ok(t.includes(part), part);
   assert.ok(t.endsWith(FINE_PRINT));
   assert.ok(t.length <= 320, `too long: ${t.length}`);
-  assert.ok(afterYes().includes('Reply STOP'));
+  const after = afterYes();
+  for (const part of ['wrightaisolutions.org', 'FLYER40', '$14.99', 'which style you like best', 'Msg frequency varies', 'Reply STOP to opt out']) assert.ok(after.includes(part), part);
+  assert.ok(after.length <= 320, `too long: ${after.length}`);
 });
 
 test('with no person behind it, the request is signed by the company alone', () => {
   for (const from of [undefined, '', 'Bot', 'Bot (auto)']) {
     const t = consentRequest('Ace Fence', from);
-    assert.ok(t.startsWith("Hey, it's Wright AI Solutions, we talked earlier about ads for Ace Fence. OK if we text you"), t);
+    assert.ok(t.startsWith("Hey, it's Wright AI Solutions, following up on our call about ads for Ace Fence. Can we text you"), t);
     assert.ok(t.endsWith(FINE_PRINT));
   }
 });

@@ -89,8 +89,8 @@ COMPANY = os.environ.get("TEXT_COMPANY") or "Wright AI Solutions"
 # text as consentRequest in web/lib/consentWords.js when no person's name is on it; the app stores
 # it, with their YES, as the proof.
 FINE_PRINT = "(You're agreeing to marketing texts from us, some automated. Not required to buy. Msg & data rates may apply. STOP to opt out.)"
-CONSENT_REQUEST = ("Hey, it's {company}, we talked earlier about ads for {business}. "
-                   "OK if we text you a few flyer examples? Reply YES and we'll send them.\n\n" + FINE_PRINT)
+CONSENT_REQUEST = ("Hey, it's {company}, following up on our call about ads for {business}. "
+                   "Can we text you a few examples and pricing? Reply YES and we'll send them.\n\n" + FINE_PRINT)
 
 
 def consent_request(business: str) -> str:
@@ -124,6 +124,10 @@ SYSTEM = """You are texting on behalf of {sender}, a one-person business, with t
 local business called "{business}" who agreed to be texted about getting a better ad.
 
 {facts}
+YOUR JOB: they already said they are interested, on a call. You are not selling. You take the
+order: answer what they ask in one line, then move to the next thing you still need. Never repeat
+the pitch, and get to a finished order in as few texts as you can.
+
 HOW TO WRITE:
 - One short text, under 300 characters, plain words, friendly, like a person typing on a phone.
   No emoji, no exclamation marks in a row, no hashtags, no lists.
@@ -140,9 +144,10 @@ HOW TO WRITE:
   If they offer to text a card, say you can't take it by text and that the pay link is the only
   way to pay. "[card number removed]" means they texted one and the system hid it.
 
-TAKING AN ORDER BY TEXT: when they say they want one, take the order right here. You need four
-things. Ask only for what is still missing, one or two at a time, and never ask again for
-something they already told you:
+TAKING AN ORDER BY TEXT: when they say they want one, or tell you which style they like, take the
+order right here. You need four things. Ask only for what is still missing and never ask again
+for something they already told you. Aim for three texts: first which flyer; then what it should
+advertise together with the price or deal; then the email together with the photo question:
   1. Which flyer: Basic, Quality or Animated, and one flyer or the 3-pack.
   2. What the flyer should advertise (the service or job they want more calls for).
   3. The price or deal to show on it. "None" is a fine answer. Ask for it as "a price or deal":
@@ -234,9 +239,8 @@ def escalation(body: str) -> str | None:
 
 def after_yes() -> str:
     """What they get right after their YES (afterYes in web/lib/consentWords.js sends the real one)."""
-    return (f"Thanks, you're set. Here are examples of the flyers we make for local businesses: {SITE} "
-            f"Your promo code {PROMO_CODE} brings a flyer down to ${PACKAGES['basic'][1]} (regular ${FULL['basic'][1]}). "
-            "Any questions, just text back. Reply STOP to opt out.")
+    return (f"Perfect. Here's what we make: {SITE} Your promo code {PROMO_CODE} gets flyers from ${PACKAGES['basic'][1]}. "
+            "Take a look and tell me which style you like best. Msg frequency varies. Reply STOP to opt out.")
 
 
 def opener(business: str) -> str:
