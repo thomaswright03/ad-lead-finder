@@ -1,5 +1,6 @@
 import { headers } from 'next/headers';
 import { sql } from './db';
+import { ensureSchema } from './schema';
 
 // Stops password guessing: five wrong tries from one internet address within 15 minutes lock
 // that address out of this sign-in for 15 minutes. Wrong tries are counted in the database so
@@ -12,8 +13,8 @@ async function address() {
   return (h.get('x-real-ip') || h.get('x-forwarded-for') || 'unknown').split(',')[0].trim().slice(0, 60);
 }
 
-const table = () => sql`create table if not exists login_tries (
-  door text not null, address text not null, at timestamptz not null default now())`;
+// The login_tries table is in db/schema.sql, applied once per version by lib/schema.js.
+const table = () => ensureSchema();
 
 /** Minutes left on the lock for this visitor at this door ('orders', 'admins', 'app'), or 0. */
 export async function lockedFor(door) {

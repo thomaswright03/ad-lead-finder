@@ -64,7 +64,7 @@ cp config.example.yaml config.yaml
 
 `web/` is a small calling app (Next.js) that reads the leads from a free Neon Postgres database: a call queue (follow-ups due first, then new leads, Arizona numbers and laziest ads first), tap-to-call, one-tap outcomes with notes and a follow-up date, a message queue for companies with no phone, an all-leads list and a report.
 
-**Texting from the calling app (optional).** Each lead with a phone number gets a Texts box: pick one of the scripts in `web/lib/templates.js` or write your own, and send one text at a time through your own Twilio number. There is no way to text many leads at once. Replies show as a conversation, put the lead back in today's queue, and are emailed to `ORDER_ALERT_TO` when `RESEND_API_KEY` and `EMAIL_FROM` are set. A reply of STOP marks the lead Do not contact and removes the box. Set `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN` and `TWILIO_FROM` (the number, or its Messaging Service id starting `MG`) in the app's Vercel project, then in Twilio set the incoming-message webhook to `https://<the app>/api/twilio/sms` (HTTP POST). Without those settings the box does not appear. Only text people who agreed to be texted: the number's carrier registration covers that and nothing else.
+**Texting from the calling app (optional).** Each lead with a phone number gets a Texts box: pick one of the scripts in `web/lib/templates.js` or write your own, and send one text at a time through your own Twilio number. There is no way to text many leads at once. Replies show as a conversation and put the lead back in today's queue. They are not emailed: you get an email only when a lead agrees to buy by text, when they pay, or when a text reads like a crisis (see "Texting bot"). A reply of STOP marks the lead Do not contact and removes the box. Set `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN` and `TWILIO_FROM` (the number, or its Messaging Service id starting `MG`) in the app's Vercel project, then in Twilio set the incoming-message webhook to `https://<the app>/api/twilio/sms` (HTTP POST). Without those settings the box does not appear. Only text people who agreed to be texted: the number's carrier registration covers that and nothing else.
 
 
 1. In Vercel, import this repo as a project and set its **Root Directory** to `web`.
@@ -141,10 +141,24 @@ Meta changes the Ad Library from time to time. Run `python -m leadfinder --dry-r
 ## Tests
 
 ```bash
-python -m pytest
+pip install -r requirements.txt
+python -m pytest                       # the lead finder, text bot and flyer maker (offline)
+cd web && npm ci && npm test && npm run lint && npm run build    # the calling app
+cd site && npm ci && npm test && npm run lint && npm run build   # the order site
 ```
 
-The tests run offline against a synthetic fixture shaped like the Ad Library's responses.
+The Python tests run offline against a synthetic fixture shaped like the Ad Library's responses.
+The same checks run on every pull request (`.github/workflows/ci.yml`, no secrets needed). Ask
+GitHub to require the "CI" check before merging (Settings > Branches) so a red build cannot ship.
+
+**Shared files.** A few files are written once and copied into both apps, because Vercel builds
+each app from its own folder: `prices.json` (the one price list), `db/schema.sql` (every table),
+`shared/statusCore.js` and `shared/StatusView.js` (the status page) and `shared/eslint.config.mjs`.
+After changing one, run `node scripts/sync-shared.mjs`. Tests and CI fail when a copy is out of date.
+
+**The AI model and Claude Code version** are pinned in `claude.json` and used by every workflow.
+To change them, edit that file and run the "Golden set" workflow (Actions tab): it makes the sample
+replies and flyers in `tests/golden/set.json` with the new pin and fails if any is off.
 
 ## Texting bot (calling app)
 
@@ -162,7 +176,7 @@ it said yes to texts) and a **Bot** page with a three-way switch: Off, Drafts on
   requests in everyday words end texting and get one confirmation text; a legal or refund
   message, a request for a call, an order question or angry words hand the lead to you; a bot
   text may only link to the site; a draft with a price not on the list, a promise, or over 320
-  characters is never sent; after 8 bot texts a person takes over.
+  characters is never sent; after 30 bot texts to one number a person takes over (`MAX_BOT_TEXTS` in `leadfinder/textbot.py`).
 
 ### Orders and payment by text
 
@@ -261,3 +275,75 @@ For someone who works leads and is paid a share of the flyers they sell.
 - **What a person can do.** Everything in the app, importing leads included, except switching the bot's mode and anything that asks for the PIN. They see only their own payouts. Turning their sign-in off stops their password and their promo code at once, and new sales are no longer credited to them.
 
 The rules are in `web/lib/payoutRules.js` (tested in `web/test/payoutRules.test.mjs`); the tables `people` and `payouts` and the sign-in are in `web/lib/people.js` and `web/lib/auth.js`.
+
+## Status page, alerts and switches
+
+- **`/admin` in both apps** shows whether the whole business is working: leads found today, the text
+  bot, flyers made and emailed, each scheduled job (last run, next run, missed or failed), Claude
+  Code, the database, backups, and each app's own parts (texting, email, Stripe, sign-in, version).
+  It has its own sign-in (`ADMIN_USER`, `ADMIN_PASSWORD`, kept apart from the everyday password).
+  `/admin/status.json` gives the same as JSON; send `Authorization: Bearer <ADMIN_STATUS_TOKEN>`
+  to read it from a monitor. With the same `ADMIN_STATUS_TOKEN` in both apps, each page also shows
+  the other app.
+- **Missed or weak runs email you.** Every workflow records its run in the `job_runs` table
+  (`python -m leadfinder.runs`) and then asks the calling app to check. A failed run, a daily run
+  below `daily_target` leads, or a job that did not run at all sends one email (to `BOT_ALERT_TO`).
+  A Vercel cron (`web/vercel.json`) checks once a day too, in case GitHub itself stops running.
+- **Holding flyer emails.** Settings (calling app) or the admin page (site) has a switch that stops
+  finished flyers being emailed to customers automatically. Held flyers wait on `/orders` for you to
+  press Send. It takes effect for the next flyer with no redeploy.
+
+## Backups and restore
+
+The database is Neon's free plan, which keeps a restore window (point-in-time restore) of the
+last day of changes. The CSV in `output/` from each run is a second copy of the leads.
+
+To test a restore (every 3 months; the status page warns when it is overdue):
+
+1. In Neon, open the project, then Branches > Create branch, and pick "Past point in time" (for
+   example an hour ago). Name it `restore-test`.
+2. Open the branch's SQL editor and run `select count(*) from leads; select count(*) from orders;`.
+   The counts should be close to today's.
+3. Delete the `restore-test` branch.
+4. In the calling app, open Settings > Database backup and record the day of the test.
+
+To really restore after a mistake, do steps 1 and 2, then in Neon make that branch the primary
+branch (or copy the needed rows back) and redeploy both apps. Nothing in this repository ever writes
+to a restore branch.
+
+## Every setting
+
+Set these in each Vercel project (Settings > Environment Variables) or as GitHub Actions secrets.
+There is no `.env` file to keep. "Required" means that part does nothing without it.
+
+**Calling app (`web/`, Vercel project lead-calls)**
+
+| Variable | What it does |
+| --- | --- |
+| `DATABASE_URL` | The Neon database. Required. |
+| `APP_PASSWORD` | The owner's password for the app. Required. |
+| `APP_TIMEZONE` | Time zone for "today" (default America/Phoenix). |
+| `PIN` | 4-digit owner PIN asked before clearing a conversation. |
+| `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, `TWILIO_FROM` | Texting through your Twilio number. |
+| `TEXT_WEBHOOK_URL` | The exact address Twilio posts replies to, when it differs from the address the app sees (used to check Twilio's signature). |
+| `RESEND_API_KEY`, `EMAIL_FROM` | Email through Resend for alerts and the daily report. |
+| `BOT_ALERT_TO` | Where alerts and the daily report go (falls back to `ORDER_ALERT_TO`). |
+| `GITHUB_REPO`, `GITHUB_DISPATCH_TOKEN` | Lets the app start the text bot right away instead of waiting for the hourly run. |
+| `APP_URL` | This app's public address, used in links in emails and texts (falls back to `CALLING_APP_URL`). |
+| `CALLING_APP_URL` | Same as `APP_URL`; either one works. |
+| `SITE_URL` | The order site's address, used for its status on `/admin`. |
+| `PROMO_CODE` | The promo code (FLYER40 when unset). The prices come from `prices.json`. |
+| `TEXT_COMPANY` | Company name in texts (default Wright AI Solutions). |
+| `TEXT_SENDER` | Who signs texts when the lead has no caller (default Thomas with Wright AI Solutions). |
+| `TEXT_SITE` | The only website a bot text may link to (default wrightaisolutions.org). |
+| `TEXT_PRICE` | How the price is written in texts (default the lowest promo price with the code). |
+| `ADMIN_USER`, `ADMIN_PASSWORD` | Sign-in for `/admin`. Without both it stays closed. |
+| `ADMIN_STATUS_TOKEN` | Lets a monitor, or the other app, read `/admin/status.json`. The same value in both apps. |
+| `CRON_SECRET` | Optional. Vercel sends it with the daily watchdog cron; set it so nobody else can trigger it. |
+
+**Order site (`site/`)**: see `site/README.md`, "Settings".
+
+**GitHub Actions secrets**: `DATABASE_URL`, `CLAUDE_CODE_OAUTH_TOKEN` (from `claude setup-token`),
+and optionally `GOOGLE_PLACES_API_KEY`. The workflows also read `TEXT_HELP_EMAIL`,
+`TEXT_COMPANY`, `TEXT_SENDER`, `TEXT_SITE`, `TEXT_PRICE`, `PROMO_CODE`, `FLYER_MODEL` and
+`TEXT_BOT_MODEL` when they are set; the two model names override `claude.json` for one run only.

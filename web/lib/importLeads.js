@@ -35,7 +35,7 @@ function digits(phone) {
 
 /** text -> { rows: [{ business, phone: '602-555-0123', digits, city, trade }], skipped: [{ line, why }] } */
 export function parseList(text) {
-  const lines = String(text || '').replace(/^﻿/, '').split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+  const lines = String(text || '').replace(/^\uFEFF/, '').split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
   const rows = [];
   const skipped = [];
   const seen = new Set();

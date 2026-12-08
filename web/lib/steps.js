@@ -1,4 +1,5 @@
-// The whole app is eight places: the seven pipeline steps (lib/pipelineWords.js) and Results.
+// The whole app is eight places: the seven pipeline steps (lib/pipelineWords.js) and Results,
+// plus the owner's Settings.
 // Each older page lives under one of them as a tab: [key, label, href]. A page tells the menu
 // where it is with <Nav current="key" />.
 
@@ -11,8 +12,11 @@ export const TABS = {
   flyer: [['flyers', 'Orders and flyers', '/flyers']],
   payout: [['payouts', 'Payouts', '/payouts']],
   results: [['report', 'Results', '/report'], ['botreport', 'Bot report', '/bot/report'], ['records', 'Old records', '/records']],
+  settings: [['settings', 'Settings', '/settings']],
 };
 export const RESULTS = { key: 'results', name: 'Results', href: '/report' };
+/** The owner's own place: the latest update, switches and setup (not a pipeline step). */
+export const SETTINGS = { key: 'settings', name: 'Settings', href: '/settings' };
 
 /** Which of the eight places a page key belongs to; Call when the key is unknown. */
 export const placeOf = (current) => Object.keys(TABS).find((k) => TABS[k].some(([key]) => key === current)) || 'call';

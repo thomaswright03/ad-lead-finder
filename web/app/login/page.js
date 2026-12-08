@@ -2,6 +2,7 @@ import { passwordSet } from '@/lib/auth';
 import LoginForm from './LoginForm';
 
 export const dynamic = 'force-dynamic';
+export const metadata = { title: 'Sign in' };
 
 export default async function Login({ searchParams }) {
   const ready = (await searchParams)?.ready;
@@ -11,7 +12,7 @@ export default async function Login({ searchParams }) {
       {ready && <p className="notice">Your password is saved. Sign in with your name and that password.</p>}
       <p className="muted">Enter your name and your password. Your name goes under each text you send.</p>
       {passwordSet() ? <LoginForm /> : (
-        <p>Set an <code>APP_PASSWORD</code> environment variable for this site, then redeploy. Nothing is shown until a password exists.</p>
+        <p className="notice">Sign-in is not set up yet, so the app stays closed. The owner finishes the setup (the README, &quot;Calling app&quot;, says how).</p>
       )}
     </main>
   );

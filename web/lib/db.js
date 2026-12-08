@@ -15,10 +15,17 @@ export function today(plusDays = 0) {
   return new Intl.DateTimeFormat('en-CA', { timeZone: TZ }).format(now);
 }
 
+/** A day as people say it: "Tue, Dec 8" (with the year when it is not this year). A plain date
+ *  (a follow-up day) is shown as that day; a moment in time as its day in Phoenix. */
 export function fmtDate(d) {
   if (!d) return '';
-  if (typeof d === 'string') return d.slice(0, 10);
-  return d.toISOString().slice(0, 10);
+  const plain = typeof d === 'string' ? /^\d{4}-\d{2}-\d{2}$/.test(d) : d.getUTCHours() === 0 && d.getUTCMinutes() === 0 && d.getUTCSeconds() === 0;
+  const when = typeof d === 'string' ? new Date(plain ? `${d}T00:00:00Z` : d) : d;
+  if (Number.isNaN(when.getTime())) return String(d);
+  const zone = plain ? 'UTC' : TZ;
+  const year = new Intl.DateTimeFormat('en-US', { timeZone: zone, year: 'numeric' }).format(when);
+  const thisYear = new Intl.DateTimeFormat('en-US', { timeZone: TZ, year: 'numeric' }).format(new Date());
+  return when.toLocaleDateString('en-US', { timeZone: zone, weekday: 'short', month: 'short', day: 'numeric', ...(year !== thisYear && { year: 'numeric' }) });
 }
 
 export function fmtTime(d) {

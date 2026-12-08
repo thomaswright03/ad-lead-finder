@@ -209,8 +209,6 @@ def make_from_db(db, limit: int = 5, include_unpaid: bool = False, only: str | N
         status, flyers = build_all(order, d, photo, **kw)
         done = status == "done"
         first = flyers[0] if flyers else None
-        db.execute("create table if not exists order_flyers (order_id text not null references orders(id) on delete cascade, "
-                   "n int not null, html text, png bytea not null, video bytea, caption text, primary key (order_id, n))")
         db.execute("delete from order_flyers where order_id = %s", (oid,))
         for n, extra in enumerate(flyers[1:] if done else [], 2):    # versions 2 and 3 of a 3-pack
             db.execute("insert into order_flyers (order_id, n, html, png, video, caption) values (%s, %s, %s, %s, %s, %s)",

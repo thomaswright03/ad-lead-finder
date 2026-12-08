@@ -5,8 +5,10 @@ import { giveOrderAction, markPaidOut, removeCredit } from '@/lib/actions';
 import { sql, today } from '@/lib/db';
 import { creditPaidOrders, listPeople, peopleTables } from '@/lib/people';
 import { dollars, nameKey, PACKAGES } from '@/lib/payoutRules';
+import { logged } from '@/lib/log';
 
 export const dynamic = 'force-dynamic';
+export const metadata = { title: 'Payouts' };
 
 const monthName = (m) => new Date(`${m}-15T12:00:00Z`).toLocaleString('en-US', { month: 'long', year: 'numeric', timeZone: 'UTC' });
 const dayOf = (d) => new Date(d).toLocaleDateString('en-US', { timeZone: 'America/Phoenix', month: 'short', day: 'numeric' });
@@ -37,7 +39,7 @@ export default async function Payouts({ searchParams }) {
     where o.status = 'paid' and p.order_id is null and o.data->>'paidAt' is not null
       and (o.data->>'business') not ilike 'TEST ORDER%'
       and to_char((o.data->>'paidAt')::timestamptz at time zone 'America/Phoenix', 'YYYY-MM') = ${month}
-    order by o.data->>'paidAt'`.catch(() => []) : [];
+    order by o.data->>'paidAt'`.catch(logged('payouts page: database read', [])) : [];
   const houseCents = house.reduce((a, r) => a + (r.cents || 0), 0);
   const earners = everyone.filter((p) => p.active);
   // Orders removed (refunded) after they were already paid out: taken off the next payout.

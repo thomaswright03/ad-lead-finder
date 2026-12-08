@@ -1,10 +1,11 @@
 import { addLeadTag, removeLeadTag } from '@/lib/actions';
-import { TAGS, tagsOf } from '@/lib/tags';
+import { TAGS, tagLabel, tagsOf } from '@/lib/tags';
+import { logged } from '@/lib/log';
 
 // A lead's tags, the way GoHighLevel shows them: each one can be removed, and any tag can be added.
-// The bot's own tags (ai-...) explain themselves when you hover over them.
+// The bot's own tags show in plain words ("OK to text") and explain themselves when you hover over them.
 export default async function TagsBox({ leadId, tags }) {
-  const mine = tags || await tagsOf(leadId).catch(() => []);
+  const mine = tags || await tagsOf(leadId).catch(logged('TagsBox: tagsOf()', []));
   return (
     <div className="tagsbox">
       <div className="tags">
@@ -13,7 +14,7 @@ export default async function TagsBox({ leadId, tags }) {
           <form key={tag} action={removeLeadTag} className={`tag ${TAGS[tag]?.tone || ''}`} title={TAGS[tag]?.what || 'Your own tag'}>
             <input type="hidden" name="lead_id" value={leadId} />
             <input type="hidden" name="tag" value={tag} />
-            {tag}<button aria-label={`Remove the ${tag} tag`} title="Remove this tag">×</button>
+            {tagLabel(tag)}<button aria-label={`Remove the ${tagLabel(tag)} tag`} title="Remove this tag">×</button>
           </form>
         ))}
       </div>
@@ -21,7 +22,7 @@ export default async function TagsBox({ leadId, tags }) {
         <input type="hidden" name="lead_id" value={leadId} />
         <input name="tag" list={`tags-${leadId}`} placeholder="Add a tag" maxLength={40} autoComplete="off" required />
         <datalist id={`tags-${leadId}`}>
-          {Object.keys(TAGS).filter((t) => !mine.includes(t)).map((t) => <option key={t} value={t} />)}
+          {Object.keys(TAGS).filter((t) => !mine.includes(t)).map((t) => <option key={t} value={tagLabel(t)} />)}
         </datalist>
         <button className="btn">Add</button>
       </form>

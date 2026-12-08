@@ -1,0 +1,53 @@
+import Link from 'next/link';
+import Nav from '@/components/Nav';
+import { requireAuth } from '@/lib/auth';
+import { fmtTime } from '@/lib/db';
+import { listFor, STEPS, WINDOWS } from '@/lib/results';
+
+export const dynamic = 'force-dynamic';
+export const metadata = { title: 'Results list' };
+const money = (n) => `$${Number(n || 0).toFixed(2)}`;
+
+// The records behind one number on Results.
+export default async function ResultList({ searchParams }) {
+  await requireAuth();
+  const sp = await searchParams;
+  const what = STEPS.some(([k]) => k === sp?.what) ? sp.what : 'found';
+  const days = WINDOWS.some(([d]) => String(d) === sp?.days) ? Number(sp.days) : 7;
+  const label = STEPS.find(([k]) => k === what)[1];
+  const when = WINDOWS.find(([d]) => d === days)[1].toLowerCase();
+  const { kind, rows } = await listFor(what, days);
+  return (
+    <>
+      <Nav current="report" />
+      <main>
+        <p><Link href="/report">← Results</Link></p>
+        <h1>{label}: {when}</h1>
+        <p className="muted">{rows.length} {kind === 'orders' ? `order${rows.length === 1 ? '' : 's'}` : `lead${rows.length === 1 ? '' : 's'}`}{rows.length === 300 ? ' (the latest 300)' : ''}.</p>
+        {!rows.length && <p className="empty">None in this period.</p>}
+        {kind === 'orders' && rows.length > 0 && (
+          <ul className="list">
+            {rows.map((o) => (
+              <li key={o.id}><div className="list-row">
+                <span className="list-main">
+                  <b>{o.business || 'Unnamed business'}</b>
+                  <small>{o.package} · {money(o.price)} · {o.status === 'paid' ? `paid ${fmtTime(o.paid_at)}` : `ordered ${fmtTime(o.created_at)}, not paid`}{o.source === 'text' ? ' · ordered by text' : ' · on the website'}</small>
+                </span>
+                <span className="list-side">{o.lead_id ? <Link href={`/leads/${o.lead_id}`}>Open the lead</Link> : <span className="muted">No matching lead</span>}</span>
+              </div></li>
+            ))}
+          </ul>
+        )}
+        {kind === 'leads' && rows.length > 0 && (
+          <ul className="list">
+            {rows.map((l) => (
+              <li key={l.id}><div className="list-row">
+                <span className="list-main"><Link href={`/leads/${l.id}`}><b>{l.business}</b></Link><small>{[l.city, `found ${fmtTime(l.found_at)}`].filter(Boolean).join(' · ')}</small></span>
+              </div></li>
+            ))}
+          </ul>
+        )}
+      </main>
+    </>
+  );
+}

@@ -11,6 +11,22 @@ from pathlib import Path
 SCHEMA = Path(__file__).resolve().parent.parent / "db" / "schema.sql"
 
 
+# One lock number for every schema change, in all three parts (web/lib/schema.js, site/lib/db.js):
+# two of them creating the same table at the same moment is what made pages fail with
+# "duplicate key value violates unique constraint pg_type_typname_nsp_index".
+SCHEMA_LOCK = 72024001
+
+
+def apply_schema(db) -> None:
+    """Applies db/schema.sql (safe to run again) in one transaction holding the shared schema lock.
+    A transaction lock, not a session lock: Neon's pooled address may hand each statement outside a
+    transaction to a different server connection, and a session lock could then never be released."""
+    with db.transaction():
+        db.execute("set local lock_timeout = '30s'")
+        db.execute("select pg_advisory_xact_lock(%s)", (SCHEMA_LOCK,))
+        db.execute(SCHEMA.read_text())
+
+
 def database_url() -> str:
     return os.environ.get("DATABASE_URL", "").strip()
 
@@ -33,17 +49,38 @@ class PgStore:
 
         self.db = psycopg.connect(url or database_url(), autocommit=True,
                                   prepare_threshold=None)  # Neon's pooled address can't use prepared statements
-        self.db.execute(SCHEMA.read_text())
+        apply_schema(self.db)
 
-    def seen_page_ids(self) -> set[str]:
-        return {r[0] for r in self.db.execute("select page_id from checked_pages")}
+    def seen_page_ids(self, recheck_after_days: int = 0) -> set[str]:
+        """Accounts not to check this run: every lead, and failures checked in the last N days (0 = all)."""
+        if not recheck_after_days:
+            return {r[0] for r in self.db.execute("select page_id from checked_pages")}
+        return {r[0] for r in self.db.execute(
+            """select page_id from checked_pages
+               where listed or coalesce(checked_at, first_seen) > now() - make_interval(days => %s)""",
+            (recheck_after_days,))}
 
     def record(self, page_id: str, page_name: str, score: int, listed: bool) -> None:
         self.db.execute(
-            """insert into checked_pages (page_id, page_name, listed) values (%s, %s, %s)
-               on conflict (page_id) do update set listed = checked_pages.listed or excluded.listed""",
+            """insert into checked_pages (page_id, page_name, listed, checked_at) values (%s, %s, %s, now())
+               on conflict (page_id) do update set listed = checked_pages.listed or excluded.listed, checked_at = now()""",
             (page_id, page_name, listed),
         )
+
+    def order_queries(self, queries: list[str]) -> list[str]:
+        """Searches never run first, then the ones run longest ago; among equals, the ones that found leads."""
+        known = {q: (last, leads) for q, last, leads in self.db.execute("select query, last_run, leads from lead_searches")}
+        far = (0, 0)
+        return sorted(queries, key=lambda q: (q in known, known[q][0].timestamp() if q in known else far[0],
+                                              -(known[q][1] if q in known else 0)))
+
+    def record_searches(self, by_query: dict) -> None:
+        for q, c in by_query.items():
+            self.db.execute(
+                """insert into lead_searches (query, last_run, runs, ads, leads) values (%s, now(), 1, %s, %s)
+                   on conflict (query) do update set last_run = now(), runs = lead_searches.runs + 1,
+                     ads = lead_searches.ads + excluded.ads, leads = lead_searches.leads + excluded.leads""",
+                (q, c.get("ads", 0), c.get("leads", 0) + c.get("message by hand", 0)))
 
     def save_lead(self, lead, kind: str = "call") -> None:
         """Add a lead for the calling app. An existing lead is left alone, so call

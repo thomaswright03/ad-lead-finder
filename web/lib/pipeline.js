@@ -3,6 +3,7 @@ import { TZ, safe, sql, today } from './db';
 import { OPEN } from './outcomes';
 import { NEEDS_PERSON } from './tags';
 import { personByName } from './people';
+import { logged } from './log.js';
 
 // Live numbers for the pipeline strip (components/Pipeline.js). Every count is "how many are at
 // this stop right now". Each query is on its own and falls back to 0, so a table that does not
@@ -43,7 +44,7 @@ const DNC_DUE = () => sql`from leads l left join dnc_checks d on d.phone = ${DIG
 
 // Counted once for a page, however many parts of it (the menu, the strip) ask.
 const counted = cache(async (owner, name) => {
-  const person = owner ? null : await personByName(name).catch(() => null);
+  const person = owner ? null : await personByName(name).catch(logged('pipeline: personByName()', null));
   const [newToday, toCall, dncDue, waiting, talking, payLink, needsYou, making, stuck, sent, owedCents] = await Promise.all([
     one(sql`select count(*)::int as n ${AT.new()}`),
     one(sql`select count(*)::int as n ${TO_CALL()}`),

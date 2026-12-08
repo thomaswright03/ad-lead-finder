@@ -5,6 +5,7 @@ import { cleanSignature, signedNow } from '@/lib/agreement';
 import { findPackage, TERMS_VERSION } from '@/lib/site';
 import { getOrder, saveOrder } from '@/lib/store';
 import { createCheckout, getCheckout, stripeOn } from '@/lib/stripe';
+import { logged } from '@/lib/log';
 
 // The "Pay" button on a pay link. Opens Stripe's own checkout page for this order's amount:
 // the card is typed there, never here and never by text.
@@ -23,7 +24,7 @@ export async function payNow(fd) {
   let url;
   try {
     // Pressed twice, or the link opened again: go back to the checkout that is still open.
-    const open = order.checkoutId ? await getCheckout(order.checkoutId).catch(() => null) : null;
+    const open = order.checkoutId ? await getCheckout(order.checkoutId).catch(logged('pay link: getCheckout()', null)) : null;
     if (open?.status === 'open' && open.url) {
       url = open.url;
     } else {

@@ -1,0 +1,80 @@
+import Link from 'next/link';
+import LatestUpdate from '@/components/LatestUpdate';
+import Nav from '@/components/Nav';
+import { adminLoginSet } from '@/lib/adminAuth';
+import { requireOwner } from '@/lib/auth';
+import { kickOn } from '@/lib/bot';
+import { fmtTime, today } from '@/lib/db';
+import { mailOn } from '@/lib/mail';
+import { pinSet } from '@/lib/pin';
+import { flyerHold, restoreTested } from '@/lib/settings';
+import { flyerHoldAction, restoreTestedAction } from '@/lib/settingsActions';
+import { twilioOn } from '@/lib/twilio';
+import { logged } from '@/lib/log';
+
+export const dynamic = 'force-dynamic';
+export const metadata = { title: 'Settings' };
+
+// What still needs setting up, in plain words. The names in brackets are what to add in Vercel
+// (Project > Settings > Environment Variables), for whoever does it.
+const SETUP = [
+  [twilioOn, 'Texting', 'Texts can go out.', 'Texts cannot go out yet: add the Twilio account details', 'TWILIO_ACCOUNT_SID, TWILIO_AUTH_TOKEN, TWILIO_FROM'],
+  [mailOn, 'Emails to you', 'Alerts, missed-run emails and the daily report reach you.', 'You get no alert emails yet: add the email settings', 'RESEND_API_KEY, EMAIL_FROM, BOT_ALERT_TO'],
+  [kickOn, 'Quick bot answers', 'The bot answers within a couple of minutes of a reply.', 'The bot only checks for work once an hour: add the GitHub link', 'GITHUB_REPO, GITHUB_DISPATCH_TOKEN'],
+  [adminLoginSet, 'Status page sign-in', 'The status page has its own admin sign-in.', 'The status page cannot be opened yet: add an admin name and password', 'ADMIN_USER, ADMIN_PASSWORD'],
+  [() => Boolean(process.env.ADMIN_STATUS_TOKEN), 'Status of the order site', 'The status page includes the order site.', 'The status page cannot ask the order site yet: add the same status token to both apps', 'ADMIN_STATUS_TOKEN'],
+  [pinSet, 'Owner PIN', 'Clearing a conversation asks for your PIN.', 'Clearing a conversation is locked until you add a 4-digit PIN', 'PIN'],
+];
+
+export default async function Settings() {
+  await requireOwner();
+  const [hold, tested] = await Promise.all([flyerHold().catch(logged('settings page: flyerHold()', false)), restoreTested().catch(logged('settings page: restoreTested()', null))]);
+  return (
+    <>
+      <Nav current="settings" />
+      <main>
+        <h1>Settings</h1>
+        <p className="muted">Only you (the owner) can see this page. Is everything working right now? Open the <Link href="/admin">status page</Link>.</p>
+
+        <LatestUpdate />
+
+        <section className="card">
+          <h2>Flyer emails to customers</h2>
+          <p>{hold
+            ? <><b>On hold.</b> A finished flyer waits for you on the orders page and is not emailed to the customer until you send it.</>
+            : <><b>Sent automatically.</b> A finished flyer on a paid order is emailed to the customer the moment it is made.</>}</p>
+          <p className="muted">Put them on hold if flyers start coming out wrong. It takes effect for the next flyer, with no redeploy, and the status page shows it.</p>
+          <form action={flyerHoldAction}>
+            <input type="hidden" name="hold" value={hold ? 'off' : 'on'} />
+            <button className={`btn${hold ? ' primary' : ''}`}>{hold ? 'Send flyers automatically again' : 'Hold flyer emails for me'}</button>
+          </form>
+        </section>
+
+        <section className="card">
+          <h2>Database backup</h2>
+          <p>{tested ? <>Last restore test: <b>{fmtTime(tested).replace(/,? \d.*$/, '')}</b>.</> : <>No restore test is recorded yet.</>}</p>
+          <p className="muted">Every 3 months, restore the database to a scratch branch in Neon and check it opens (the README, &quot;Backups and restore&quot;, says how). Then record it here.</p>
+          <form action={restoreTestedAction} className="row">
+            <label className="field inline">Day of the test <input type="date" name="day" defaultValue={today()} max={today()} required /></label>
+            <button className="btn">Record the restore test</button>
+          </form>
+        </section>
+
+        <section className="card">
+          <h2>Setup</h2>
+          <ul className="setup">
+            {SETUP.map(([on, name, good, bad, names]) => {
+              const ok = on();
+              return (
+                <li key={name} className={ok ? 'ok' : 'todo'}>
+                  <b>{name}</b>
+                  <span>{ok ? good : <>{bad} in this app&apos;s Vercel settings <small className="muted">({names})</small>, then redeploy.</>}</span>
+                </li>
+              );
+            })}
+          </ul>
+        </section>
+      </main>
+    </>
+  );
+}

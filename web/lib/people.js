@@ -1,6 +1,9 @@
 import { createHash, randomBytes, scryptSync, timingSafeEqual } from 'node:crypto';
 import { sql } from './db';
+import { ensureSchema } from './schema';
 import { creditFor, KINDS, nameKey } from './payoutRules';
+import { CODE } from './templates.js';
+import { logged } from './log.js';
 
 // People who work leads and are paid a share of the sales they bring in.
 //
@@ -11,49 +14,8 @@ import { creditFor, KINDS, nameKey } from './payoutRules';
 // lead is timed before the moment of payment, or when the customer used their code.
 // The rules themselves are in payoutRules.js, which has no database in it and is tested.
 
-let ready;
-export function peopleTables() {
-  ready ??= (async () => {
-    await sql`create table if not exists people (
-      key           text primary key,                       -- the name in lower case
-      name          text not null,
-      rate          int not null default 45,                -- percent of what the customer paid
-      code          text,                                   -- their own promo code, if any
-      pass_hash     text,                                   -- null until they open their setup link
-      setup_hash    text,
-      setup_expires timestamptz,
-      active        boolean not null default true,
-      created_at    timestamptz not null default now())`;
-    await sql`create unique index if not exists people_code_idx on people (upper(code)) where code is not null`;
-    await sql`alter table leads add column if not exists owner text`;                 // who worked this lead first
-    await sql`alter table leads add column if not exists owner_since timestamptz`;    // their first call or text
-    await sql`alter table leads add column if not exists owner_at timestamptz`;       // their latest call or text
-    await sql`create table if not exists payouts (
-      order_id     text primary key,
-      person       text not null,                           -- people.key
-      lead_id      bigint,
-      basis        text not null,                           -- 'lead' or 'code'
-      amount_cents int not null,                            -- what the customer paid
-      rate         int not null,                            -- the percentage at the time
-      cents        int not null,                            -- the person's share
-      paid_at      timestamptz not null,                    -- when the customer paid
-      credited_at  timestamptz not null default now(),
-      paid_out_at  timestamptz,
-      paid_out_by  text,
-      removed_at   timestamptz,                             -- a refund or a mistake: not owed
-      removed_why  text)`;
-    await sql`alter table payouts add column if not exists why text`;                 // what they did first, and when
-    await sql`alter table payouts add column if not exists taken_back_at timestamptz`; // a refund after payout, settled
-    await sql`create table if not exists lead_touches (
-      id       bigserial primary key,
-      lead_id  bigint not null,
-      person   text not null,                               -- the name they were signed in with
-      kind     text not null,                               -- import, call, text, note, takeover, edit, given
-      at       timestamptz not null default now())`;
-    await sql`create index if not exists lead_touches_lead_idx on lead_touches (lead_id, at)`;
-  })().catch((e) => { ready = null; throw e; });
-  return ready;
-}
+// The people, payouts and lead_touches tables are in db/schema.sql, applied once per version by lib/schema.js.
+export const peopleTables = () => ensureSchema();
 
 // ---- passwords and setup links ----------------------------------------------------------------
 
@@ -119,7 +81,7 @@ export async function addPerson({ name, rate, code }) {
   if (!Number.isInteger(pct) || pct < 0 || pct > 90) return { error: 'The share is a whole number from 0 to 90.' };
   const own = cleanCode(code) || null;
   if (own && own.length < 4) return { error: 'A promo code needs at least 4 letters or digits.' };
-  if (own && own === String(process.env.PROMO_CODE || 'FLYER40').trim().toUpperCase()) return { error: 'That is the general promo code. Give them one of their own.' };
+  if (own && own === CODE) return { error: 'That is the general promo code. Give them one of their own.' };
   if (await personByName(name)) return { error: 'Someone with that name is already here.' };
   if (own) {
     const [taken] = await sql`select 1 from people where upper(code) = ${own}`;
@@ -132,7 +94,7 @@ export async function addPerson({ name, rate, code }) {
 /** The promo code of whoever is signed in, when they have one of their own. Their scripts hand out
  *  that code instead of the general one, so a sale from it counts for them. */
 export async function codeOf(name) {
-  const p = await personByName(name).catch(() => null);
+  const p = await personByName(name).catch(logged('people: personByName()', null));
   return p?.active && p.code ? p.code : null;
 }
 

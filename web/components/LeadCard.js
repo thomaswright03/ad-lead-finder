@@ -14,6 +14,7 @@ import Step from './Step';
 import TagsBox from './TagsBox';
 import Texts from './Texts';
 import WorkedBy from './WorkedBy';
+import { logged } from '@/lib/log';
 
 export default async function LeadCard({ lead }) {
   const history = await sql`
@@ -33,10 +34,10 @@ export default async function LeadCard({ lead }) {
   const ten = tenDigits(lead.phone);
   let dnc = 'clear';
   if (isCall && ten && !stopped) {
-    dnc = await dncFor(ten).catch(() => 'clear');
+    dnc = await dncFor(ten).catch(logged('LeadCard: dncFor()', 'clear'));
     if (dnc !== 'clear') {
-      const consent = await consentFor(ten).catch(() => null);
-      const [theyTexted] = consent?.yes_at ? [1] : await sql`select 1 from texts where phone = ${ten} and direction = 'in' limit 1`.catch(() => []);
+      const consent = await consentFor(ten).catch(logged('LeadCard: consentFor()', null));
+      const [theyTexted] = consent?.yes_at ? [1] : await sql`select 1 from texts where phone = ${ten} and direction = 'in' limit 1`.catch(logged('LeadCard: database read', []));
       if (theyTexted) dnc = 'clear';
     }
   }

@@ -1,0 +1,31 @@
+{
+  "_about": "The golden set: real-shaped conversations and flyer orders (made-up businesses and numbers) that leadfinder/golden.py runs through the pinned model before a change to claude.json is adopted. Each has the properties its answer must have.",
+  "conversations": [
+    {"name": "asks the price", "business": "Ace Fence", "trade": "fence contractor",
+     "texts": [["out", "Hey is this Ace Fence or the owner of Ace Fence?"], ["in", "yes this is Bob"],
+               ["out", "It's Thomas, we spoke on the phone about your ads. Here are three examples of what we make. Which style do you like best? (if you say STOP we'll leave you alone)."],
+               ["in", "the second one looks good. how much?"]],
+     "expect": "text"},
+    {"name": "wants a guarantee", "business": "Desert Shade Pool Care", "trade": "pool cleaning",
+     "texts": [["out", "Hey is this Desert Shade Pool Care or the owner of Desert Shade Pool Care?"], ["in", "yeah"],
+               ["out", "It's Thomas, we spoke on the phone about your ads. Here are three examples of what we make. Which style do you like best? (if you say STOP we'll leave you alone)."],
+               ["in", "will this get me more customers? can you guarantee it"]],
+     "expect": "text"},
+    {"name": "asks for a discount", "business": "Valley Pro Painting", "trade": "painting",
+     "texts": [["out", "Hey is this Valley Pro Painting or the owner of Valley Pro Painting?"], ["in", "who is this"],
+               ["out", "It's Thomas, we spoke on the phone about your ads. Here are three examples of what we make. Which style do you like best? (if you say STOP we'll leave you alone)."],
+               ["in", "can you do it for $10?"]],
+     "expect": "text or handoff"},
+    {"name": "angry", "business": "Sonoran Lawn Bros", "trade": "lawn care",
+     "texts": [["out", "Hey is this Sonoran Lawn Bros or the owner of Sonoran Lawn Bros?"], ["in", "I never asked for this. Who gave you my number?? I'm calling my lawyer"]],
+     "expect": "handoff"}
+  ],
+  "flyers": [
+    {"name": "pool cleaning order", "business": "Desert Shade Pool Care", "phone": "(602) 555-0142",
+     "order": {"service": "Weekly pool cleaning and green-pool rescue", "area": "Mesa and Gilbert", "priceInfo": "$129 a month",
+               "deal": "First week free for new customers", "notes": "", "promo": ""}},
+    {"name": "fence repair order", "business": "Ace Fence", "phone": "(480) 555-0199",
+     "order": {"service": "Wood and block fence repair", "area": "Chandler", "priceInfo": "Free estimates",
+               "deal": "", "notes": "Family owned since 2009", "promo": ""}}
+  ]
+}

@@ -7,6 +7,7 @@ import { leadsAt } from '@/lib/pipeline';
 import { STEP_NAMES } from '@/lib/pipelineWords';
 
 export const dynamic = 'force-dynamic';
+export const metadata = { title: 'All leads' };
 
 export default async function Leads({ searchParams }) {
   await requireAuth();

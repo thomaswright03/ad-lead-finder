@@ -1,4 +1,5 @@
 import { sql } from './db';
+import { ensureSchema } from './schema';
 import { MAX_AGE_DAYS, dncState } from './dncWords.js';
 import { isTestPhone } from './testNumbers';
 
@@ -8,14 +9,8 @@ import { isTestPhone } from './testNumbers';
 
 export { DNC_WHY, MAX_AGE_DAYS, dncState } from './dncWords.js';
 
-let ready;
-export function dncTable() {
-  return (ready ??= sql`create table if not exists dnc_checks (
-      phone      text primary key,
-      listed     boolean not null,
-      checked_at timestamptz not null default now(),
-      checked_by text)`.catch((e) => { ready = null; throw e; }));
-}
+// The dnc_checks table is in db/schema.sql, applied once per version by lib/schema.js.
+export const dncTable = () => ensureSchema();
 
 export const DIGITS = sql`right(regexp_replace(coalesce(l.phone, ''), '\\D', '', 'g'), 10)`;
 

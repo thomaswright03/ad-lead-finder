@@ -1,6 +1,6 @@
-import { noContactSetup } from './noContact';
 import { sql, today } from './db';
-import { textTables } from './texts';
+import { ensureSchema } from './schema';
+import { logged } from './log.js';
 
 // Tags on a lead, used the way the Kaizen bot uses GoHighLevel tags: the bot reads them to decide
 // what it may do, writes them to record what it did, and you add or remove them to steer it.
@@ -8,18 +8,18 @@ import { textTables } from './texts';
 // that lead again). You can also add any tag of your own; the bot ignores tags it doesn't know.
 
 export const TAGS = {
-  'ai-outreach-eligible':  { tone: 'good', what: 'They said yes on a call to being texted. The bot may text them first and answers their replies. Without this tag the bot leaves the lead alone.' },
-  'ai-outreach-sent':      { tone: '',     what: 'The bot’s first text went out.' },
-  'ai-followup-1-sent':    { tone: '',     what: 'First nudge sent, after a day with no reply.' },
-  'ai-followup-2-sent':    { tone: '',     what: 'Second and last nudge sent, a week after the first. No more nudges.' },
-  'ai-followups-stopped':  { tone: '',     what: 'No more nudges (they said no, or asked not to be followed up). The bot still answers if they text.' },
-  'ai-needs-human':        { tone: 'warn', what: 'A person has this conversation. The bot writes nothing for this lead until you remove the tag.' },
-  'ai-follow-up-promised': { tone: 'warn', what: 'The bot told them a person would do something. Do it, then remove the tag.' },
-  'ai-liability-flag':     { tone: 'warn', what: 'The bot sent a text you should read (see the note). Remove the tag once you have.' },
-  'ai-dnd-review-needed':  { tone: 'warn', what: 'Texts to this number are blocked but nothing shows they asked to stop. Check whether the block is a mistake.' },
-  'ai-opted-out':          { tone: 'bad',  what: 'They asked to stop. Nothing texts them. Only a person removes this, and only if they ask to hear from you again.' },
-  'ai-order-link-sent':    { tone: '',     what: 'The bot took their order by text and sent the pay link. Not paid yet (see the note for what they ordered).' },
-  'ai-order-placed':       { tone: 'good', what: 'A paid order from this phone number, by text or on the website. Nudges stop.' },
+  'ai-outreach-eligible':  { label: 'OK to text', tone: 'good', what: 'They said yes on a call to being texted. The bot may text them first and answers their replies. Without this tag the bot leaves the lead alone.' },
+  'ai-outreach-sent':      { label: 'First text sent', tone: '',     what: 'The bot’s first text went out.' },
+  'ai-followup-1-sent':    { label: 'First nudge sent', tone: '',     what: 'First nudge sent, after a day with no reply.' },
+  'ai-followup-2-sent':    { label: 'Last nudge sent', tone: '',     what: 'Second and last nudge sent, a week after the first. No more nudges.' },
+  'ai-followups-stopped':  { label: 'No more nudges', tone: '',     what: 'No more nudges (they said no, or asked not to be followed up). The bot still answers if they text.' },
+  'ai-needs-human':        { label: 'A person has this', tone: 'warn', what: 'A person has this conversation. The bot writes nothing for this lead until you remove the tag.' },
+  'ai-follow-up-promised': { label: 'Follow-up promised', tone: 'warn', what: 'The bot told them a person would do something. Do it, then remove the tag.' },
+  'ai-liability-flag':     { label: 'Read this text', tone: 'warn', what: 'The bot sent a text you should read (see the note). Remove the tag once you have.' },
+  'ai-dnd-review-needed':  { label: 'Check the text block', tone: 'warn', what: 'Texts to this number are blocked but nothing shows they asked to stop. Check whether the block is a mistake.' },
+  'ai-opted-out':          { label: 'Asked to stop', tone: 'bad',  what: 'They asked to stop. Nothing texts them. Only a person removes this, and only if they ask to hear from you again.' },
+  'ai-order-link-sent':    { label: 'Pay link sent', tone: '',     what: 'The bot took their order by text and sent the pay link. Not paid yet (see the note for what they ordered).' },
+  'ai-order-placed':       { label: 'Paid order', tone: 'good', what: 'A paid order from this phone number, by text or on the website. Nudges stop.' },
 };
 
 /** Tags that mean a person has something to do. These fill the inbox's "Needs you" tab. */
@@ -27,38 +27,21 @@ export const NEEDS_PERSON = ['ai-needs-human', 'ai-follow-up-promised', 'ai-liab
 /** With any of these the bot sends no more nudges. */
 export const DRIP_DONE = ['ai-followup-2-sent', 'ai-opted-out', 'ai-needs-human', 'ai-followups-stopped', 'ai-order-placed'];
 
+/** The words a person sees for a tag: "OK to text" for ai-outreach-eligible. Your own tags as typed. */
+export const tagLabel = (tag) => TAGS[tag]?.label || tag;
+
+/** A tag typed as its label ("OK to text") is that tag. */
+export const tagFromLabel = (typed) => {
+  const t = String(typed || '').trim().toLowerCase();
+  return Object.keys(TAGS).find((k) => TAGS[k].label.toLowerCase() === t) || typed;
+};
+
 export const cleanTag = (tag) => String(tag || '').toLowerCase().replace(/[^a-z0-9 _-]/g, '').replace(/\s+/g, ' ').trim().slice(0, 40);
 
 const DIGITS = sql`regexp_replace(coalesce(l.phone, ''), '\\D', '', 'g')`;
 
-let ready;
-export function tagTables() {
-  return (ready ??= (async () => {
-    await textTables();
-    await sql`alter table if exists leads add column if not exists bot_hold text`;
-    await sql`alter table if exists leads add column if not exists starred boolean not null default false`;
-    await sql`alter table if exists activities add column if not exists by text`;
-    await sql`create table if not exists lead_tags (
-      lead_id bigint not null references leads(id) on delete cascade, tag text not null,
-      added_by text, created_at timestamptz not null default now(), primary key (lead_id, tag))`;
-    await sql`create index if not exists lead_tags_tag_idx on lead_tags (tag)`;
-    await sql`create table if not exists funnel_events (
-      lead_id bigint not null references leads(id) on delete cascade, event text not null,
-      at timestamptz not null default now(), primary key (lead_id, event))`;
-    // Leads from before tags existed get the tags their old settings stand for.
-    await sql`insert into lead_tags (lead_id, tag, added_by) select id, 'ai-outreach-eligible', 'earlier setting' from leads where text_ok on conflict do nothing`;
-    await sql`insert into lead_tags (lead_id, tag, added_by) select id, 'ai-needs-human', 'earlier setting' from leads where bot_hold is not null on conflict do nothing`;
-    await sql`insert into lead_tags (lead_id, tag, added_by) select l.id, 'ai-opted-out', 'earlier setting' from leads l
-              where exists (select 1 from text_optouts o where o.phone = right(${DIGITS}, 10)) on conflict do nothing`;
-    await sql`insert into lead_tags (lead_id, tag, added_by) select distinct t.lead_id, 'ai-outreach-sent', 'earlier setting' from texts t
-              where t.lead_id is not null and t.direction = 'out' and t.sent_by like 'Bot%' on conflict do nothing`;
-    await sql`insert into funnel_events (lead_id, event, at) select lead_id, 'reached', min(created_at) from texts
-              where lead_id is not null and direction = 'out' group by lead_id on conflict do nothing`;
-    await sql`insert into funnel_events (lead_id, event, at) select lead_id, 'responded', min(created_at) from texts
-              where lead_id is not null and direction = 'in' group by lead_id on conflict do nothing`;
-    await noContactSetup();
-  })().catch((e) => { ready = null; throw e; }));
-}
+// The tables (and the one-time tags for leads from before tags existed) are in db/schema.sql.
+export const tagTables = () => ensureSchema();
 
 export async function tagsOf(leadId, db = sql) {
   await tagTables();
@@ -79,13 +62,13 @@ export async function addTag(leadId, rawTag, { by = 'Bot', why = null, db = sql 
   if (tag === 'ai-needs-human') {
     await db`update leads set bot_hold = coalesce(bot_hold, ${why || 'a person has this conversation'}), starred = true,
                next_follow_up = ${today()}, updated_at = now() where id = ${leadId}`;
-    await db`update bot_drafts set status = 'dismissed' where lead_id = ${leadId} and status in ('draft', 'queued')`.catch(() => {});
+    await db`update bot_drafts set status = 'dismissed' where lead_id = ${leadId} and status in ('draft', 'queued')`.catch(logged('tags: database update', {}));
   }
   if (tag === 'ai-opted-out') {
     await db`insert into text_optouts (phone) select right(${DIGITS}, 10) from leads l
              where l.id = ${leadId} and length(${DIGITS}) >= 10 on conflict do nothing`;
     await db`update leads set status = 'do_not_call', next_follow_up = null, updated_at = now() where id = ${leadId}`;
-    await db`update bot_drafts set status = 'dismissed' where lead_id = ${leadId} and status in ('draft', 'queued')`.catch(() => {});
+    await db`update bot_drafts set status = 'dismissed' where lead_id = ${leadId} and status in ('draft', 'queued')`.catch(logged('tags: database update', {}));
   }
   if (['ai-follow-up-promised', 'ai-liability-flag', 'ai-dnd-review-needed'].includes(tag)) {
     await db`update leads set starred = true, updated_at = now() where id = ${leadId}`;

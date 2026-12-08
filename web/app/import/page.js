@@ -3,6 +3,7 @@ import Nav from '@/components/Nav';
 import { requireAuth } from '@/lib/auth';
 
 export const dynamic = 'force-dynamic';
+export const metadata = { title: 'Import leads' };
 
 export default async function Import() {
   await requireAuth();

@@ -10,7 +10,7 @@ export default function Login() {
       <div className="kicker">Orders</div>
       <h2>Sign in</h2>
       {passwordSet() ? <LoginForm /> : (
-        <p className="muted">Set an <code>APP_PASSWORD</code> environment variable for this site, then redeploy. The orders page stays closed until a password exists.</p>
+        <p className="muted">Sign-in is not set up yet, so the orders page stays closed. The owner needs to add a password for this site in Vercel, then redeploy.</p>
       )}
     </main>
   );

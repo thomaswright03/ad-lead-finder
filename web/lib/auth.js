@@ -2,6 +2,7 @@ import { createHash, timingSafeEqual } from 'node:crypto';
 import { cookies } from 'next/headers';
 import { redirect } from 'next/navigation';
 import { nameKey } from './payoutRules';
+import { logged } from './log.js';
 
 // Two ways in:
 //  - the owner: the app's password (APP_PASSWORD) plus a name,
@@ -73,7 +74,7 @@ export async function requireAuth() {
   const s = await session();
   if (!s) redirect('/login');
   const { personByName } = await import('./people');
-  const p = await personByName(s.name).catch(() => null);
+  const p = await personByName(s.name).catch(logged('auth: personByName()', null));
   // A person's name belongs to that person: the app's password cannot be used under it, and
   // turning their sign-in off on the Payouts page stops it at once.
   if (s.role === 'owner' ? p : !p?.active || !p.pass_hash) redirect('/login');

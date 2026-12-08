@@ -8,6 +8,7 @@ import { mailOn } from '@/lib/mail';
 import { tenDigits } from '@/lib/twilio';
 
 export const dynamic = 'force-dynamic';
+export const metadata = { title: 'Bot report' };
 
 const convo = (phone) => (tenDigits(phone) ? `/texts?c=${tenDigits(phone)}` : '/texts');
 
@@ -29,7 +30,7 @@ export default async function Report({ searchParams }) {
       <main>
         <p><Link href="/bot">‹ Back to the bot</Link></p>
         <h1>Daily bot report</h1>
-        <p className="muted">Built each morning for the day before. {mailOn() ? 'It is also emailed to you.' : 'To get it by email too, add RESEND_API_KEY, EMAIL_FROM and BOT_ALERT_TO to this app’s settings in Vercel.'}</p>
+        <p className="muted">Built each morning for the day before. {mailOn() ? 'It is also emailed to the owner.' : 'It is not emailed yet: email is not set up (see Settings).'}</p>
         <form action={runDailyNow} className="row quiet">
           <span className="muted">{days.length ? `Showing ${d.label}.` : 'No report yet. The first one arrives tomorrow morning.'}</span>
           <button className="link">Run yesterday’s checks now</button>

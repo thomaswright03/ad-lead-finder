@@ -6,6 +6,7 @@ import { OPEN, STATUSES } from '@/lib/outcomes';
 import LeadCard from './LeadCard';
 import Nav from './Nav';
 import Pipeline from './Pipeline';
+import { logged } from '@/lib/log';
 
 const isCallKind = (kind) => kind === 'call';
 
@@ -25,12 +26,12 @@ export default async function Queue({ kind }) {
     select count(distinct a.lead_id)::int as n from activities a join leads l on l.id = a.lead_id
     where l.kind = ${kind} and a.outcome not in ('note', 'text_reply')
       and (a.created_at at time zone ${TZ})::date = ${t}`, []);
-  await dncTable().catch(() => {});
+  await dncTable().catch(logged('Queue: dncTable()', {}));
   const [{ n: dncDue } = { n: 0 }] = !isCallKind(kind) ? [] : await sql`
     select count(*)::int as n from leads l left join dnc_checks d
       on d.phone = right(regexp_replace(coalesce(l.phone, ''), '\\D', '', 'g'), 10)
     where l.kind = 'call' and l.status in ${sql(OPEN)} and length(regexp_replace(coalesce(l.phone, ''), '\\D', '', 'g')) >= 10
-      and (d.phone is null or d.checked_at < now() - interval '31 days')`.catch(() => []);
+      and (d.phone is null or d.checked_at < now() - interval '31 days')`.catch(logged('Queue: Do Not Call checks', []));
   const [next, ...rest] = leads;
   const isCall = kind === 'call';
   const total = done + leads.length;

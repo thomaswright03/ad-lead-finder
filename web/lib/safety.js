@@ -1,3 +1,5 @@
+import { PRICE_LIST } from './prices.js';
+
 // The fixed rules every text passes through, with no AI involved: who asked to stop, which
 // replies a person must read, and which wording must never go out. The stop-request rules are the
 // ones the Kaizen bot uses (its lib/safety.ts), kept word for word so both bots agree on what
@@ -459,8 +461,9 @@ export function disallowedLinks(text) {
 // ---------------------------------------------------------------------------
 
 /** The service's real prices. The bot may write these dollar amounts and no others. */
-// Full prices (the site) and the prices with the promo code (40% off), which is what leads are quoted.
-export const APPROVED_PRICES = [24.99, 51.99, 31.99, 64.99, 47.99, 97.99, 14.99, 31.19, 19.19, 38.99, 28.79, 58.79];
+// Full prices (the site) and the prices with the promo code, which is what leads are quoted. Both come
+// from the one price list (prices.json, copied into lib/prices.js).
+export const APPROVED_PRICES = PRICE_LIST.packages.flatMap((p) => [p.full, p.promo]);
 
 const NEGATION_BEFORE = /\b(?:no|not|never|can'?t|cannot|won'?t|don'?t|doesn'?t|isn'?t|aren'?t|unable\s+to|without)\s+(?:\w+\s+){0,4}$/i;
 const negatedBefore = (text, index) => NEGATION_BEFORE.test(text.slice(Math.max(0, index - 60), index));

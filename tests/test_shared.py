@@ -1,0 +1,23 @@
+"""Files both apps need, kept identical: shared/statusCore.js."""
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+
+
+def test_status_core_copies_are_exact():
+    core = (ROOT / "shared" / "statusCore.js").read_text()
+    for app in ("web", "site"):
+        text = (ROOT / app / "lib" / "statusCore.js").read_text()
+        assert text.endswith(core), f"{app}/lib/statusCore.js is out of date: run node scripts/sync-shared.mjs"
+
+
+def test_status_view_copies_are_exact():
+    view = (ROOT / "shared" / "StatusView.js").read_text()
+    for path in ("web/components/StatusView.js", "site/app/admin/StatusView.js"):
+        assert (ROOT / path).read_text().endswith(view), f"{path} is out of date: run node scripts/sync-shared.mjs"
+
+
+def test_lint_config_copies_are_exact():
+    lint = (ROOT / "shared" / "eslint.config.mjs").read_text()
+    for app in ("web", "site"):
+        assert (ROOT / app / "eslint.config.mjs").read_text().endswith(lint)

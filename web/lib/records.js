@@ -2,6 +2,7 @@ import { sql } from './db';
 import { mailOwner } from './mail';
 
 import { GROUPS, reminderText } from './recordsWords';
+import { logged } from './log.js';
 
 export { GROUPS, reminderText };
 
@@ -47,7 +48,7 @@ export async function deleteOld(id) {
       + n(await sql`delete from text_consents c where ${OLD_CONSENTS} returning c.phone`);
   }
   if (id === 'stops') {
-    return n(await sql`delete from no_contact where added_at < ${ago(10)} returning phone`.catch(() => []))
+    return n(await sql`delete from no_contact where added_at < ${ago(10)} returning phone`.catch(logged('records: database update', [])))
       + n(await sql`delete from text_optouts where created_at < ${ago(10)} returning phone`)
       + n(await sql`delete from leads where status = 'do_not_call' and updated_at < ${ago(10)} returning id`);
   }

@@ -4,14 +4,9 @@ import re
 from leadfinder import textbot as tb
 
 
-def test_opener_is_fixed_and_passes_its_own_checks():
-    text = tb.opener("Ace Fence")
-    assert "Ace Fence" in text and "STOP" in text and tb.SITE in text
-    assert tb.problem(text) is None
-
-
 def test_first_text_asks_if_it_is_them_and_the_second_sends_the_examples():
     assert tb.hello("Ace Fence") == "Hey is this Ace Fence or the owner of Ace Fence?"
+    assert tb.hello("Ace Fence LLC") == "Hey is this Ace Fence or the owner of Ace Fence?"
     after = tb.after_hello()
     assert after == "It's Thomas, we spoke on the phone about your ads. Here are three examples of what we make. Which style do you like best? (if you say STOP we'll leave you alone)."
     assert tb.SITE not in after and tb.PROMO_CODE not in after and "$" not in after and tb.problem(after) is None
@@ -28,9 +23,6 @@ def test_permission_request_is_a_follow_up_with_the_fine_print_last():
     assert "Reply YES" in text and text.endswith(tb.FINE_PRINT) and len(text) <= 320
     for part in ("marketing texts", "some automated", "Not required to buy", "STOP to opt out"):
         assert part in text
-    after = tb.after_yes()
-    assert tb.SITE in after and tb.PROMO_CODE in after and "$14.99" in after
-    assert after.endswith(tb.STOP_LINE) and len(after) <= 320 and tb.problem(after) is None
 
 
 def test_stop_in_any_wording():
@@ -194,26 +186,14 @@ def test_a_bot_that_could_not_run_does_not_hand_the_lead_over():
 GOOD_ORDER = '{"package": "Quality", "service": "fence repair", "priceInfo": "$99 gate fix", "deal": "", "email": "bob@acefence.com", "notes": ""}'
 
 
-def test_the_price_list_matches_the_website():
-    import re
-    from pathlib import Path
-    site = (Path(tb.__file__).parent.parent / "site" / "lib" / "site.js").read_text()
-    tiers = re.findall(r"id: '(\w+)',\s+name: '\w+',\s+single: ([\d.]+),\s+pack: ([\d.]+)", site)
-    assert len(tiers) == 3
-    for tier, single, pack in tiers:
-        assert tb.FULL[tier][1] == single and tb.FULL[f"{tier}-3"][1] == pack
-    # The site shows full prices; a lead with the promo code pays 40% less, to the cent.
-    assert re.search(r"PROMO_PERCENT = (\d+)", site).group(1) == str(tb.PROMO_PERCENT)
+def test_the_bot_uses_the_one_price_list():
+    # Thomas's prices, written out (prices.json). The bot quotes the promo prices and may write only these amounts.
+    assert {k: v[1] for k, v in tb.FULL.items()} == {"basic": "24.99", "basic-3": "51.99", "quality": "31.99",
+                                                     "quality-3": "64.99", "animated": "47.99", "animated-3": "97.99"}
     assert {k: v[1] for k, v in tb.PACKAGES.items()} == {"basic": "14.99", "basic-3": "31.19", "quality": "19.19",
                                                          "quality-3": "38.99", "animated": "28.79", "animated-3": "58.79"}
     assert tb.PRICES == {p for _, p in tb.FULL.values()} | {p for _, p in tb.PACKAGES.values()}
-    # One promo code everywhere: the site checks it, the app's scripts and the bot hand it out.
-    root = Path(tb.__file__).parent.parent
-    codes = {re.search(r"PROMO_CODE \|\| '(\w+)'", (root / f).read_text()).group(1) for f in ("site/lib/promo.js", "web/lib/templates.js")}
-    assert codes == {tb.PROMO_CODE}
-    safety = (root / "web" / "lib" / "safety.js").read_text()
-    approved = set(re.search(r"APPROVED_PRICES = \[([^\]]+)\]", safety).group(1).replace(" ", "").split(","))
-    assert approved == tb.PRICES
+    assert tb.PROMO_CODE == "FLYER40" and tb.PRICE.startswith("$14.99 with code")
 
 
 def test_reading_an_order():
@@ -428,3 +408,12 @@ def test_the_payment_text_says_how_long_a_flyer_usually_takes_and_who_to_write_t
                  "our help team at admin@wright-ai-solutions.com and we'll be sure to take your inquiry.")
     assert len(t) <= 320 and tb.problem(t) is None
     assert "usually arrives by email in 2 to 15 minutes" in tb.facts() and "admin@wright-ai-solutions.com" in tb.facts()
+
+
+def test_long_business_names_are_cut_at_a_whole_word():
+    name = "The Extraordinarily Long Named Residential and Commercial Landscaping Company of Greater Phoenix LLC"
+    short = tb.short_name(name)
+    assert len(short) <= 40 and name.startswith(short) and name[len(short)] == " "
+    assert tb.hello(name) == f"Hey is this {short} or the owner of {short}?"
+    assert tb.short_name("Bob & Sons Plumbing, Inc.") == "Bob & Sons Plumbing"
+    assert tb.short_name("") == "your business" and tb.short_name("Supercalifragilisticexpialidociousandmore Co", 20) == "Supercalifragilistic"

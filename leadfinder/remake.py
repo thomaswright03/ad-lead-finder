@@ -255,9 +255,10 @@ def render(html: str | Path, png: str | Path, wait_ms: int = 2500) -> bool:
 
 
 def _claude(command: str, prompt: str, tmp: str, env: dict, model: str | None, timeout: int):
-    cmd = [command, "-p", prompt, "--allowedTools", *TOOLS, "--permission-mode", "acceptEdits"]
-    if model:
-        cmd += ["--model", model]
+    from .pins import FLYER_MODEL
+
+    cmd = [command, "-p", prompt, "--allowedTools", *TOOLS, "--permission-mode", "acceptEdits",
+           "--model", model or FLYER_MODEL]   # pinned in claude.json
     # Runs inside a temp folder that holds only the ad image, the flyer and the skills,
     # with read, write and web tools and no shell.
     return subprocess.run(cmd, cwd=tmp, capture_output=True, text=True, timeout=timeout,

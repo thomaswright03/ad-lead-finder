@@ -38,14 +38,21 @@ import tempfile
 import urllib.request
 from dataclasses import dataclass
 from datetime import datetime, timezone
+from pathlib import Path
+
+from .pins import BOT_MODEL, describe as pins
 
 log = logging.getLogger(__name__)
 
-# The promo code for businesses we contact: the site shows the full prices and no code, and the
-# code takes PROMO_PERCENT off (site/lib/promo.js checks it, web/lib/templates.js hands it out).
-PROMO_CODE = (os.environ.get("PROMO_CODE") or "FLYER40").strip().upper()
-PROMO_PERCENT = 40
-PRICE = os.environ.get("TEXT_PRICE", f"$14.99 with code {PROMO_CODE}")
+# The one price list (prices.json at the top of the repository, Thomas's prices written out in
+# full, never computed). The site shows the full prices and no code; the promo code, given only to
+# businesses we contact, gives the "promo" prices (site/lib/promo.js checks it, web/lib/templates.js
+# hands it out). Copies of the same file are read by the site and the calling app.
+PRICE_LIST = json.loads((Path(__file__).resolve().parent.parent / "prices.json").read_text())
+PROMO_CODE = (os.environ.get("PROMO_CODE") or PRICE_LIST["promo"]["code"]).strip().upper()
+PROMO_PERCENT = PRICE_LIST["promo"]["percent"]
+LOWEST = min(p["promo"] for p in PRICE_LIST["packages"])
+PRICE = os.environ.get("TEXT_PRICE", f"${LOWEST:.2f} with code {PROMO_CODE}")
 SITE = os.environ.get("TEXT_SITE", "wrightaisolutions.org")
 SENDER = os.environ.get("TEXT_SENDER", "Thomas with Wright AI Solutions")
 DNC_MAX_AGE_DAYS = 31     # the Do Not Call Registry must be re-checked at least this often
@@ -62,28 +69,15 @@ MAX_BOT_TEXTS = 30
 GIVE_UP_AFTER_HOURS = 2   # a reply the bot still could not write after this long goes to a person
 MAX_LEN = 320             # two text segments
 
-# What can be ordered: id -> (name, full price). The same list as PACKAGES in site/lib/site.js.
-FULL = {"basic": ("Basic flyer", "24.99"), "basic-3": ("3 basic flyers", "51.99"),
-        "quality": ("Quality flyer", "31.99"), "quality-3": ("3 quality flyers", "64.99"),
-        "animated": ("Animated flyer", "47.99"), "animated-3": ("3 animated flyers", "97.99")}
-
-
-def with_promo(price: str) -> str:
-    """The price with the promo code, to the cent (the same sum as withPromo in site/lib/site.js)."""
-    cents = round(float(price) * 100)
-    return f"{(cents * (100 - PROMO_PERCENT) + 50) // 100 / 100:.2f}"
-
+# What can be ordered: id -> (name, full price), from prices.json (PACKAGES in site/lib/site.js reads the same).
+FULL = {p["id"]: (p["name"], f"{p['full']:.2f}") for p in PRICE_LIST["packages"]}
 
 # What a lead pays when ordering by text: everyone the bot talks to was contacted by us, so the
-# promo code is already theirs. id -> (name, price with the code).
-PACKAGES = {k: (name, with_promo(full)) for k, (name, full) in FULL.items()}
+# promo code is already theirs. id -> (name, price with the code), written out in prices.json.
+PACKAGES = {p["id"]: (p["name"], f"{p['promo']:.2f}") for p in PRICE_LIST["packages"]}
 
 # The only dollar amounts the bot may write: the full prices and the prices with the code.
 PRICES = {full for _, full in FULL.values()} | {price for _, price in PACKAGES.values()}
-
-OPENER = ("Hi, this is {sender}. You said I could text you about ads for {business}. "
-          "Here are examples of flyers I make for local businesses, from {price}: {site} "
-          "Any questions, just text me back. Reply STOP to opt out.")
 
 COMPANY = os.environ.get("TEXT_COMPANY") or "Wright AI Solutions"
 # How long a flyer usually takes and who to write to when it is late (Thomas's wording, 2026-12-07).
@@ -98,8 +92,26 @@ USUAL_WAIT = (f"Flyers usually arrive in 2 to 15 minutes. If you haven't receive
 HELLO = "Hey is this {business} or the owner of {business}?"
 
 
+SUFFIX = re.compile(r"[\s,]+(?:l\.?l\.?c\.?|p\.?l\.?l\.?c\.?|inc\.?|incorporated|corp\.?|corporation|co\.?|ltd\.?|company)$", re.I)
+
+
+def short_name(business: str | None, limit: int = 40) -> str:
+    """The business name as a person would say it in a text: no "LLC" or "Inc." on the end, and a
+    long name cut at a whole word, never mid-word (shortName in web/lib/consentWords.js is the same)."""
+    name = re.sub(r"\s+", " ", (business or "").strip())
+    name = SUFFIX.sub("", name).strip(" ,.-") or name
+    if len(name) > limit:
+        words, out = name.split(" "), ""
+        for w in words:
+            if len(f"{out} {w}".strip()) > limit:
+                break
+            out = f"{out} {w}".strip()
+        name = re.sub(r"(?:\s+(?:and|&|of|the|for|-|\|))+$", "", out or words[0][:limit], flags=re.I).strip(" ,.-|&")
+    return name or "your business"
+
+
 def hello(business: str) -> str:
-    return HELLO.format(business=(business or "your business").strip()[:60])
+    return HELLO.format(business=short_name(business))
 
 
 # How every first text to a new number ends (STOP_LINE in web/lib/consentWords.js). Thomas's wording.
@@ -135,7 +147,7 @@ CONSENT_REQUEST = ("Hey, it's {company}, following up on our call about ads for 
 
 
 def consent_request(business: str) -> str:
-    return CONSENT_REQUEST.format(company=COMPANY, business=(business or "your business").strip()[:60])
+    return CONSENT_REQUEST.format(company=COMPANY, business=short_name(business))
 
 
 FACTS = """WHAT YOU SELL (the only facts you may state):
@@ -316,16 +328,6 @@ def escalation(body: str) -> str | None:
     return None
 
 
-def after_yes() -> str:
-    """What a business that texted first gets after its YES (afterYes in web/lib/consentWords.js sends the real one)."""
-    return (f"Perfect. Here's what we make: {SITE} Your promo code {PROMO_CODE} gets flyers from ${PACKAGES['basic'][1]}. "
-            f"Take a look and tell me which style you like best. {STOP_LINE}")
-
-
-def opener(business: str) -> str:
-    return OPENER.format(sender=SENDER, business=(business or "your business").strip()[:60], price=PRICE, site=SITE)
-
-
 LINK = re.compile(r"(?:https?://|www\.)\S+|\b[\w-]+(?:\.[\w-]+)*\.(?:com|org|net|io|co|app|biz|info|us|ly|me)\b\S*", re.I)
 EMAIL = re.compile(r"[\w.+-]+@[\w-]+(?:\.[\w-]+)+")
 MONEY = re.compile(r"\$\s?(\d[\d,]*(?:\.\d{1,2})?)")
@@ -440,9 +442,7 @@ def claude_env() -> dict:
 def claude(prompt: str, system: str, *, command: str = "claude", model: str | None = None,
            timeout: int = 180, run=subprocess.run) -> str | None:
     """One answer from Claude Code in print mode, with every tool switched off. None when it could not run."""
-    cmd = [command, "-p", prompt, "--system-prompt", system, "--tools", ""]
-    if model:
-        cmd += ["--model", model]
+    cmd = [command, "-p", prompt, "--system-prompt", system, "--tools", "", "--model", model or BOT_MODEL]   # pinned in claude.json
     with tempfile.TemporaryDirectory() as tmp:   # an empty folder: nothing of ours for it to read
         try:
             r = run(cmd, cwd=tmp, capture_output=True, text=True, timeout=timeout, stdin=subprocess.DEVNULL, env=claude_env())
@@ -517,7 +517,7 @@ def order_text(business: str, order: dict, order_id: str, code: str | None = Non
     """The text that goes out once an order is taken: what, how much, and where to pay."""
     name, price = PACKAGES[order["package"]]
     flyers = "Your flyers" if order["package"].endswith("-3") else "Your flyer"
-    return (f"Got it. {name} for {(business or 'your business').strip()[:60]}: ${price} with your code {code or PROMO_CODE} "
+    return (f"Got it. {name} for {short_name(business, 60)}: ${price} with your code {code or PROMO_CODE} "
             f"(regular ${FULL[order['package']][1]}). Pay here and I'll get started: "
             f"{pay_link(order_id)} {flyers} will be emailed to {order['email']}.")
 
@@ -710,42 +710,7 @@ def ask_nudge(business: str, texts: list[tuple[str, str]], stage: int, *, code: 
 
 # ---- database ----------------------------------------------------------------------------------
 
-SETUP = """
-create table if not exists bot_settings (key text primary key, value text not null);
-create table if not exists bot_drafts (
-  id bigserial primary key, lead_id bigint not null references leads(id) on delete cascade,
-  kind text not null, body text not null, status text not null default 'draft',
-  reply_to bigint, created_at timestamptz not null default now(), sent_at timestamptz);
-create index if not exists bot_drafts_open_idx on bot_drafts (status) where status in ('draft', 'queued');
-create table if not exists bot_tokens (token text primary key, created_at timestamptz not null default now());
-alter table leads add column if not exists text_ok boolean not null default false;
-alter table leads add column if not exists source text;
-alter table leads add column if not exists bot_hold text;
-alter table leads add column if not exists starred boolean not null default false;
-alter table bot_drafts add column if not exists after jsonb;
-alter table if exists texts add column if not exists pictures jsonb;
-alter table activities add column if not exists by text;
-create table if not exists lead_tags (
-  lead_id bigint not null references leads(id) on delete cascade, tag text not null,
-  added_by text, created_at timestamptz not null default now(), primary key (lead_id, tag));
-create table if not exists bot_reviews (day date primary key, data jsonb not null, created_at timestamptz not null default now());
-create table if not exists dnc_checks (phone text primary key, listed boolean not null,
-  checked_at timestamptz not null default now(), checked_by text);
-create table if not exists text_consents (
-  phone text primary key, lead_id bigint, wording text not null, asked_at timestamptz not null default now(),
-  asked_by text, ask_sid text, yes_at timestamptz, yes_body text, yes_text_id bigint);
-create table if not exists orders (
-  id text primary key, created_at timestamptz not null default now(), status text not null default 'unpaid', data jsonb not null,
-  flyer_status text, flyer_html text, flyer_png bytea, flyer_notes text, flyer_caption text, flyer_made_at timestamptz, sent_at timestamptz);
-create table if not exists order_files (
-  order_id text not null references orders(id) on delete cascade, kind text not null, name text not null,
-  media_type text not null, data bytea not null, primary key (order_id, kind, name));
-create table if not exists text_media (
-  id bigserial primary key, text_id bigint not null references texts(id) on delete cascade, lead_id bigint,
-  media_type text not null, data bytea not null, created_at timestamptz not null default now());
-insert into lead_tags (lead_id, tag, added_by) select id, 'ai-outreach-eligible', 'earlier setting' from leads where text_ok on conflict do nothing;
-insert into lead_tags (lead_id, tag, added_by) select id, 'ai-needs-human', 'earlier setting' from leads where bot_hold is not null on conflict do nothing;
-"""
+# The tables come from db/schema.sql, the one schema, applied by connect().
 
 DIGITS = "regexp_replace(coalesce(l.phone, ''), '\\D', '', 'g')"
 # With any of these tags a lead gets no more nudges (the same list as web/lib/tags.js).
@@ -818,8 +783,10 @@ order by o.created_at limit %(limit)s"""
 def connect():
     import psycopg
 
+    from .pgstore import apply_schema
+
     db = psycopg.connect(os.environ["DATABASE_URL"].strip(), autocommit=True, prepare_threshold=None)
-    db.execute(SETUP)
+    apply_schema(db)   # db/schema.sql, under the lock every part of the system uses
     return db
 
 
@@ -1095,9 +1062,11 @@ def main() -> None:
     p.add_argument("--check", action="store_true", help="only print how many leads are waiting")
     p.add_argument("--phone", default="", help="work on this one lead only (ten digits)")
     p.add_argument("--daily", action="store_true", help="review yesterday, then have the app build the daily report")
-    p.add_argument("--model", default=os.environ.get("TEXT_BOT_MODEL") or None)
+    p.add_argument("--model", default=BOT_MODEL, help="defaults to the model pinned in claude.json")
     args = p.parse_args()
     logging.basicConfig(level=logging.INFO, format="%(message)s")
+    if not args.check:
+        log.info("Using %s", pins())
     phone = re.sub(r"\D", "", args.phone)[-10:]
     db = connect()
     app = os.environ.get("CALLING_APP_URL", "").strip()

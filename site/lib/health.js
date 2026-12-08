@@ -1,4 +1,4 @@
-// Live checks for /admins. Every check runs on each page load, has its own time limit,
+// Live checks for /admin (lib/status.js turns them into status rows). Each check has its own time limit,
 // and never shows a secret: only whether a setting exists and what the service says back.
 import { dbOn, sql, tables } from './db';
 import { listOrders } from './store';
@@ -9,7 +9,7 @@ const warn = (detail, extra) => ({ level: 'warn', detail, ...extra });
 const fail = (detail, extra) => ({ level: 'fail', detail, ...extra });
 const off = (detail, extra) => ({ level: 'off', detail, ...extra });
 
-async function timed(fn) {
+export async function timed(fn) {
   const t = Date.now();
   try {
     const r = await Promise.race([fn(), new Promise((_, rej) => setTimeout(() => rej(new Error(`no answer in ${LIMIT_MS / 1000}s`)), LIMIT_MS))]);
@@ -32,7 +32,7 @@ async function getJson(url, headers) {
 
 // ---- individual checks ----
 
-async function database() {
+export async function database() {
   if (!dbOn()) return off('DATABASE_URL is not set, so orders are saved as files (fine only on your own computer).');
   await tables();
   const [r] = await sql`select count(*)::int as n from orders`;
@@ -41,7 +41,7 @@ async function database() {
 
 const stripeHeaders = () => ({ Authorization: `Bearer ${process.env.STRIPE_SECRET_KEY}` });
 
-async function stripeKey() {
+export async function stripeKey() {
   const key = process.env.STRIPE_SECRET_KEY;
   if (!key) return off('STRIPE_SECRET_KEY is not set, so customers can’t pay by card.');
   const mode = key.includes('_live_') ? 'live' : 'test';
@@ -54,7 +54,7 @@ async function stripeKey() {
   return mode === 'live' ? ok(detail) : warn(`${detail} Test mode takes no real money.`);
 }
 
-async function stripeWebhook() {
+export async function stripeWebhook() {
   if (!process.env.STRIPE_SECRET_KEY) return off('Needs Stripe first.');
   const secret = Boolean(process.env.STRIPE_WEBHOOK_SECRET);
   const { res, json } = await getJson('https://api.stripe.com/v1/webhook_endpoints?limit=100', stripeHeaders());
@@ -72,7 +72,7 @@ async function stripeWebhook() {
   return ok(`Enabled, sending checkout.session.completed to ${hook.url}.`);
 }
 
-async function email() {
+export async function email() {
   const key = process.env.RESEND_API_KEY;
   const from = process.env.EMAIL_FROM;
   if (!key || !from) return off('RESEND_API_KEY or EMAIL_FROM is not set, so flyers and alerts can’t be emailed.');
@@ -88,13 +88,13 @@ async function email() {
   return ok(`${domain} is verified. Sending from ${from}.`);
 }
 
-function alerts() {
+export function alerts() {
   if (!process.env.ORDER_ALERT_TO) return off('ORDER_ALERT_TO is not set, so you get no email when an order is paid.');
   if (!process.env.RESEND_API_KEY || !process.env.EMAIL_FROM) return warn('ORDER_ALERT_TO is set, but email isn’t, so alerts can’t go out.');
   return ok('Paid-order and flyer-ready alerts are on.');
 }
 
-async function flyerRuns() {
+export async function flyerRuns() {
   const repo = process.env.GITHUB_REPO;
   const tok = process.env.GITHUB_DISPATCH_TOKEN;
   if (!repo || !tok) return { ...off('GITHUB_REPO or GITHUB_DISPATCH_TOKEN is not set, so flyers wait for the daily run.'), runs: [] };
@@ -112,7 +112,7 @@ async function flyerRuns() {
   return { ...ok('Token works and the last finished run succeeded.'), runs };
 }
 
-async function orders() {
+export async function orders() {
   const all = await listOrders();
   const now = Date.now();
   const age = (d) => (now - new Date(d).getTime()) / 3600000;
@@ -141,41 +141,12 @@ async function orders() {
   return { ...result, stats, recent: all.slice(0, 10) };
 }
 
-const SETTINGS = [
+export const SETTINGS = [
   ['DATABASE_URL', 'Database'], ['STRIPE_SECRET_KEY', 'Card payments'], ['STRIPE_WEBHOOK_SECRET', 'Stripe webhook'],
   ['RESEND_API_KEY', 'Email'], ['EMAIL_FROM', 'Email sender'], ['EMAIL_REPLY_TO', 'Email replies', true],
   ['ORDER_ALERT_TO', 'Owner alerts'], ['GITHUB_REPO', 'Flyer runs'], ['GITHUB_DISPATCH_TOKEN', 'Flyer runs'],
   ['SITE_URL', 'Stripe return links'], ['APP_PASSWORD', 'Orders inbox login'], ['ADMIN_USER', 'This page’s login'],
-  ['ADMIN_PASSWORD', 'This page’s login'],
+  ['ADMIN_PASSWORD', 'This page’s login'], ['ADMIN_STATUS_TOKEN', 'Status of both apps on one page'],
+  ['CALLING_APP_URL', 'Where the calling app is', true], ['PROMO_CODE', 'The promo code (FLYER40 when unset)', true],
+  ['PROMO_ENDS', 'Last day of the promo code', true],
 ];
-
-export async function runChecks() {
-  const [db, stripe, webhook, mail, runs, ord] = await Promise.all([
-    timed(database), timed(stripeKey), timed(stripeWebhook), timed(email), timed(flyerRuns), timed(orders),
-  ]);
-  const checks = [
-    { name: 'Database', ...db },
-    { name: 'Card payments (Stripe)', ...stripe },
-    { name: 'Stripe webhook', ...webhook },
-    { name: 'Email (Resend)', ...mail },
-    { name: 'Owner alerts', ...alerts() },
-    { name: 'Flyer maker (GitHub)', ...runs },
-    { name: 'Orders', ...ord },
-  ];
-  const rank = { fail: 3, warn: 2, off: 1, ok: 0 };
-  const worst = checks.reduce((w, c) => (rank[c.level] > rank[w] ? c.level : w), 'ok');
-  return {
-    checkedAt: new Date().toISOString(),
-    overall: worst,
-    checks,
-    runs: runs.runs || [],
-    stats: ord.stats,
-    recent: ord.recent || [],
-    settings: SETTINGS.map(([key, use, optional]) => ({ key, use, optional: Boolean(optional), set: Boolean(process.env[key]) })),
-    deploy: {
-      env: process.env.VERCEL_ENV || process.env.NODE_ENV,
-      commit: (process.env.VERCEL_GIT_COMMIT_SHA || '').slice(0, 7),
-      message: process.env.VERCEL_GIT_COMMIT_MESSAGE || '',
-    },
-  };
-}

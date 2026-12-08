@@ -1,0 +1,22 @@
+import { sql } from './db';
+import { ensureSchema } from './schema';
+
+// Owner switches kept in the shared database (bot_settings), so both apps and the scheduled jobs
+// read the same value and a change takes effect at once, without a deploy.
+//   flyer_email_hold        'on': finished flyers wait for the owner instead of being emailed
+//                           (site/app/api/alerts/flyer/route.js reads it)
+//   backup_restore_tested   the day of the last restore test (the status page's backup row)
+async function read(key) {
+  await ensureSchema();
+  const [row] = await sql`select value from bot_settings where key = ${key}`;
+  return row?.value ?? null;
+}
+async function write(key, value) {
+  await ensureSchema();
+  await sql`insert into bot_settings (key, value) values (${key}, ${value}) on conflict (key) do update set value = excluded.value`;
+}
+
+export const flyerHold = async () => (await read('flyer_email_hold')) === 'on';
+export const setFlyerHold = (on) => write('flyer_email_hold', on ? 'on' : 'off');
+export const restoreTested = () => read('backup_restore_tested');
+export const setRestoreTested = (day) => write('backup_restore_tested', `${day}T12:00:00-07:00`);

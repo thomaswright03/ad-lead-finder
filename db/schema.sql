@@ -1,4 +1,10 @@
--- Shared by the lead finder (Python) and the calling app (web/). Safe to run again.
+-- THE database schema: every table the lead finder, the texting bot, the calling app (web/) and the
+-- order site (site/) use is defined here and nowhere else. Safe to run again, and only ever adds.
+--   * The lead finder and the texting bot apply it at the start of each run (leadfinder/pgstore.py).
+--   * Each app applies its copy (web/lib/schemaSql.js, site/lib/schemaSql.js, made by
+--     `node scripts/sync-shared.mjs`) once per new version, on its first database use, not on every page.
+-- All of them hold the same Postgres advisory lock (72024001) while applying it, so two can never
+-- create the same table at the same moment. tests/test_schema.py fails when a copy differs.
 
 -- Every company the lead finder has fully checked, lead or not. Never checked twice.
 create table if not exists checked_pages (
@@ -7,6 +13,8 @@ create table if not exists checked_pages (
   listed     boolean not null default false,
   first_seen timestamptz not null default now()
 );
+-- When it was last checked. A company that failed is checked again after filters.recheck_after_days.
+alter table checked_pages add column if not exists checked_at timestamptz;
 
 create table if not exists leads (
   id                bigserial primary key,
@@ -83,7 +91,7 @@ create table if not exists order_files (
   primary key (order_id, kind, name)
 );
 
--- Texts sent and received from the calling app (web/lib/texts.js makes these on first use too).
+-- Texts sent and received from the calling app.
 create table if not exists texts (
   id         bigserial primary key,
   lead_id    bigint references leads(id) on delete set null,
@@ -132,7 +140,7 @@ alter table activities add column if not exists by text;                       -
 create table if not exists bot_reports (day date primary key, data jsonb not null, created_at timestamptz not null default now());
 create table if not exists bot_reviews (day date primary key, data jsonb not null, created_at timestamptz not null default now());
 
--- Pictures a lead texted (web/lib/texts.js makes this on first use too). An order taken by text
+-- Pictures a lead texted. An order taken by text
 -- copies them into order_files as the customer's photos.
 create table if not exists text_media (
   id         bigserial primary key,
@@ -262,3 +270,53 @@ create table if not exists payouts (
   why          text,                                    -- what they did first on the lead, and when
   taken_back_at timestamptz                             -- removed after it was paid out, and taken off a later payout
 );
+
+-- The texting bot (leadfinder/textbot.py writes drafts; web/lib/bot.js sends them).
+create table if not exists bot_settings (key text primary key, value text not null);   -- bot mode, test phones, flyer-email hold, ...
+create table if not exists bot_drafts (
+  id bigserial primary key, lead_id bigint not null references leads(id) on delete cascade,
+  kind text not null, body text not null, status text not null default 'draft',
+  reply_to bigint, created_at timestamptz not null default now(), sent_at timestamptz);
+create index if not exists bot_drafts_open_idx on bot_drafts (status) where status in ('draft', 'queued');
+alter table bot_drafts add column if not exists after jsonb;     -- what to record once the draft is really sent
+-- One-time tokens: a scheduled run proves to the calling app that it can write to this database.
+create table if not exists bot_tokens (token text primary key, created_at timestamptz not null default now());
+
+-- Leads from before tags existed get the tags their old settings stand for.
+insert into lead_tags (lead_id, tag, added_by) select id, 'ai-outreach-eligible', 'earlier setting' from leads where text_ok on conflict do nothing;
+insert into lead_tags (lead_id, tag, added_by) select id, 'ai-needs-human', 'earlier setting' from leads where bot_hold is not null on conflict do nothing;
+insert into lead_tags (lead_id, tag, added_by) select l.id, 'ai-opted-out', 'earlier setting' from leads l
+  where exists (select 1 from text_optouts o where o.phone = right(regexp_replace(coalesce(l.phone, ''), '\D', '', 'g'), 10)) on conflict do nothing;
+insert into lead_tags (lead_id, tag, added_by) select distinct t.lead_id, 'ai-outreach-sent', 'earlier setting' from texts t
+  where t.lead_id is not null and t.direction = 'out' and t.sent_by like 'Bot%' on conflict do nothing;
+insert into funnel_events (lead_id, event, at) select lead_id, 'reached', min(created_at) from texts
+  where lead_id is not null and direction = 'out' group by lead_id on conflict do nothing;
+insert into funnel_events (lead_id, event, at) select lead_id, 'responded', min(created_at) from texts
+  where lead_id is not null and direction = 'in' group by lead_id on conflict do nothing;
+
+-- Each search the lead finder runs, so every run starts with the searches it ran longest ago.
+create table if not exists lead_searches (
+  query    text primary key,
+  last_run timestamptz not null default now(),
+  runs     int not null default 0,
+  ads      int not null default 0,
+  leads    int not null default 0                       -- leads to call plus leads to message, all runs
+);
+
+-- Every run of the scheduled jobs (daily-leads, orders, text-bot, bot-daily), recorded at the end of
+-- the run by leadfinder/runs.py. The /admin status pages and the missed-run emails read this.
+create table if not exists job_runs (
+  id          bigserial primary key,
+  job         text not null,
+  run_id      text,                                     -- the GitHub Actions run id
+  url         text,
+  started_at  timestamptz,
+  finished_at timestamptz not null default now(),
+  result      text not null,                            -- success, failure or cancelled
+  leads       int,                                      -- daily-leads: leads to call saved this run
+  target      int,                                      -- daily-leads: how many it should save
+  counts      jsonb,
+  detail      text,
+  alerted_at  timestamptz                               -- when the owner was emailed about this run
+);
+create index if not exists job_runs_job_idx on job_runs (job, finished_at desc);

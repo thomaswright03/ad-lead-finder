@@ -13,29 +13,31 @@ import { lockedFor, lockedWords, wrongTry } from './loginLimit';
 import { addPerson, creditPaidOrders, giveOrder, newSetupToken, passwordMatches, peopleTables, personByName, reassign, setPasswordWithToken, worked } from './people';
 import { checkPin } from './pin';
 import { deleteOld, GROUPS } from './records';
-import { addNote, addTag, cleanTag, removeTag } from './tags';
+import { addNote, addTag, cleanTag, removeTag, tagFromLabel } from './tags';
 import { textTables } from './texts';
 import { tenDigits } from './twilio';
 import { isTestPhone, MAX_TEST_PHONES, readTestPhones, saveTestPhones } from './testNumbers';
+import { logged } from './log.js';
 
 const SAID_YES_ON_IMPORT = 'Imported with the box ticked: they said yes on a call to being texted.';
 
 export async function login(_prev, form) {
-  const locked = await lockedFor('app');
-  if (locked) return { error: lockedWords(locked) };
   const name = cleanName(form.get('name'));
-  if (!name) return { error: 'Type your name so your texts show who sent them.' };
+  const values = { name };
+  const locked = await lockedFor('app');
+  if (locked) return { error: lockedWords(locked), values };
+  if (!name) return { error: 'Type your name so your texts show who sent them.', values };
   const password = String(form.get('password') || '');
   // Someone with a password of their own signs in with that one. The app's password never signs
   // anyone in under their name, so what they did stays theirs.
-  const person = await personByName(name).catch(() => null);
+  const person = await personByName(name).catch(logged('actions: personByName()', null));
   const right = person
     ? Boolean(person.active && person.pass_hash && passwordMatches(password, person.pass_hash))
     : checkPassword(password);
   if (!right) {
     await wrongTry('app');
     await new Promise((r) => setTimeout(r, 800)); // slow down guessing
-    return { error: person ? 'Wrong name or password.' : 'Wrong password.' };
+    return { error: person ? 'Wrong name or password.' : 'Wrong password.', values };
   }
   await signIn(person ? person.name : name, person ? 'person' : 'owner');
   redirect('/');
@@ -289,7 +291,7 @@ export async function clearConversation(_prev, form) {
 export async function addLeadTag(form) {
   await requireAuth();
   const id = Number(form.get('lead_id'));
-  const tag = cleanTag(form.get('tag'));
+  const tag = cleanTag(tagFromLabel(form.get('tag')));
   if (!id || !tag) return;
   const by = await who();
   if (await addTag(id, tag, { by, why: 'you added the tag' }) && tag === 'ai-opted-out') {

@@ -1,4 +1,5 @@
 import { sql } from './db';
+import { ensureSchema } from './schema';
 import { tenDigits } from './twilio';
 import { readTestPhones } from './testWords.js';
 
@@ -12,7 +13,7 @@ import { readTestPhones } from './testWords.js';
 export { MAX_TEST_PHONES, readTestPhones } from './testWords.js';
 
 export async function testPhones() {
-  await sql`create table if not exists bot_settings (key text primary key, value text not null)`;
+  await ensureSchema();
   const [row] = await sql`select value from bot_settings where key = 'test_phones'`;
   return readTestPhones(row?.value);
 }

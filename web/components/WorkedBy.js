@@ -3,13 +3,14 @@ import { session } from '@/lib/auth';
 import { fmtTime } from '@/lib/db';
 import { listPeople, touchesFor } from '@/lib/people';
 import { EARNS, KINDS, nameKey } from '@/lib/payoutRules';
+import { logged } from '@/lib/log';
 
 // Who has their name on this lead, with the first thing each of them did. A sale paid after an
 // import, a call or a text counts for a person who earns a share (EARNS in lib/payoutRules.js). Only the owner can hand the lead to someone.
 export default async function WorkedBy({ leadId }) {
-  const touches = await touchesFor(leadId).catch(() => []);
+  const touches = await touchesFor(leadId).catch(logged('WorkedBy: touchesFor()', []));
   const me = await session();
-  const people = me?.role === 'owner' ? (await listPeople().catch(() => [])).filter((p) => p.active) : [];
+  const people = me?.role === 'owner' ? (await listPeople().catch(logged('WorkedBy: listPeople()', []))).filter((p) => p.active) : [];
   if (!touches.length && !people.length) return null;
   const first = new Map();
   // The first thing each person did that earns a sale; failing that, the first thing they did.

@@ -1,5 +1,7 @@
 # Daily run: find new leads (step 1), remake their ads into flyers (step 2), save both to Neon.
 # Settings come from GitHub secrets only; there is no .env file and nothing to run on a laptop.
+# Every run is recorded in the database at the end (leadfinder/runs.py), and the owner is emailed
+# when it fails or saves fewer leads than daily_target in config.example.yaml.
 #   DATABASE_URL             the Neon connection string (required)
 #   CLAUDE_CODE_OAUTH_TOKEN  from `claude setup-token` (optional; without it flyers are skipped)
 # Never logs in to Facebook and never sends a message to anyone.
@@ -36,7 +38,10 @@ jobs:
       DATABASE_URL: ${{ secrets.DATABASE_URL }}
       CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
       SITE_URL: https://wrightaisolutions.org
+      CALLING_APP_URL: https://lead-calls-parkless.vercel.app
     steps:
+      - name: Note the start time
+        run: echo "RUN_STARTED_AT=$(date -u +%Y-%m-%dT%H:%M:%SZ)" >> "$GITHUB_ENV"
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
@@ -49,17 +54,22 @@ jobs:
           sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg   # for animated flyers
           pip install -q -r requirements.txt pillow
           python -m playwright install --with-deps chromium
-          npm install -g --silent @anthropic-ai/claude-code
+          npm install -g --silent "@anthropic-ai/claude-code@$(python -m leadfinder.pins cli)"   # pinned in claude.json
+          echo "Using $(python -m leadfinder.pins)"
           git clone -q --depth 1 https://github.com/anthropics/skills "$RUNNER_TEMP/anthropic-skills" || true
           design=$(find "$RUNNER_TEMP/anthropic-skills" -type d -name frontend-design 2>/dev/null | head -1)
           if [ -n "$design" ]; then echo "FLYER_EXTRA_SKILLS=$design" >> "$GITHUB_ENV"; fi
       - name: Make flyers for paid website orders
         run: python -m leadfinder.orders --db
+      - name: Record the run (and email the owner if it failed)
+        if: always()
+        run: python -m leadfinder.runs --job orders --result "${{ job.status }}" || echo "::warning::The run could not be recorded."
 
   leads:
     if: ${{ !inputs.example && !inputs.orders }}
     runs-on: ubuntu-latest
-    timeout-minutes: 90
+    # Searching stops after scrape.search_minutes (45); up to 10 flyers follow, a few minutes each.
+    timeout-minutes: 150
     concurrency:
       group: daily-leads
       cancel-in-progress: false
@@ -67,8 +77,11 @@ jobs:
       DATABASE_URL: ${{ secrets.DATABASE_URL }}
       CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
       SITE_URL: https://wrightaisolutions.org
+      CALLING_APP_URL: https://lead-calls-parkless.vercel.app
       LIMIT: ${{ inputs.limit }}
     steps:
+      - name: Note the start time
+        run: echo "RUN_STARTED_AT=$(date -u +%Y-%m-%dT%H:%M:%SZ)" >> "$GITHUB_ENV"
       - name: Check settings
         run: |
           if [ -z "$DATABASE_URL" ]; then
@@ -87,7 +100,8 @@ jobs:
           sudo apt-get update -qq && sudo apt-get install -y -qq tesseract-ocr ffmpeg
           pip install -q -r requirements.txt pytesseract pillow
           python -m playwright install --with-deps chromium
-          npm install -g --silent @anthropic-ai/claude-code
+          npm install -g --silent "@anthropic-ai/claude-code@$(python -m leadfinder.pins cli)"   # pinned in claude.json
+          echo "Using $(python -m leadfinder.pins)"
           # Anthropic's public design skill, used alongside this repo's flyer skill when it is there.
           git clone -q --depth 1 https://github.com/anthropics/skills "$RUNNER_TEMP/anthropic-skills" || true
           design=$(find "$RUNNER_TEMP/anthropic-skills" -type d -name frontend-design 2>/dev/null | head -1)
@@ -108,6 +122,12 @@ jobs:
       - name: Catch up on flyers that were missed or failed earlier
         if: env.CLAUDE_CODE_OAUTH_TOKEN != ''
         run: python -m leadfinder.remake --retry-failed --limit 5 2>&1 | tee -a run.log
+      - name: Record the run (and email the owner if it failed or saved too few leads)
+        if: always()
+        run: |
+          if [ -z "$DATABASE_URL" ]; then exit 0; fi
+          python -m leadfinder.runs --job daily-leads --result "${{ job.status }}" --summary output/run-summary.json \
+            || echo "::warning::The run could not be recorded."
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -139,7 +159,8 @@ jobs:
         run: |
           pip install -q -r requirements.txt pillow
           python -m playwright install --with-deps chromium
-          npm install -g --silent @anthropic-ai/claude-code
+          npm install -g --silent "@anthropic-ai/claude-code@$(python -m leadfinder.pins cli)"   # pinned in claude.json
+          echo "Using $(python -m leadfinder.pins)"
           git clone -q --depth 1 https://github.com/anthropics/skills "$RUNNER_TEMP/anthropic-skills" || true
           design=$(find "$RUNNER_TEMP/anthropic-skills" -type d -name frontend-design 2>/dev/null | head -1)
           if [ -n "$design" ]; then echo "FLYER_EXTRA_SKILLS=$design" >> "$GITHUB_ENV"; else echo "::warning::frontend-design skill not found"; fi
