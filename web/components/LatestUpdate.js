@@ -10,6 +10,7 @@ export const LATEST = {
     'The menu shows a count next to "Do Not Call" when leads need a check.',
     'Text scripts: where a script said "$14.99" it now says "$14.99 with code FLYER40", because the site shows the full prices and the lower price needs the promo code.',
     'Text scripts 2b and 2c no longer say "one I did for another company". 2b asks "Can I send you an example of the ads I make?" and 2c says "It\u2019s $14.99 with code FLYER40. Here\u2019s an example:" with the site link.',
+    'Text script 3 says "Get a better ad" in place of "Get a proven ad".',
   ],
   all: [
     'The permission request text is refused for a number that is on the registry or has not been checked in the last 31 days. The bot does not write one for those numbers either.',

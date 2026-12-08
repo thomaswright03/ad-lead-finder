@@ -118,7 +118,7 @@ export default function OrderForm({ initialPackage, promo, payOn }) {
           <Field name="business" label="Business name" required v={v} />
           <Field name="area" label="City or area you serve" v={v} placeholder="Phoenix metro" />
           <Field name="service" label="What do you sell?" required full v={v} placeholder="AC repair and tune-ups" />
-          <Field name="priceInfo" label="What do you charge for it?" full v={v} placeholder="Tune-up $89, service call $59" hint="A real number on the flyer gets more calls." />
+          <Field name="priceInfo" label="What do you charge for it?" full v={v} placeholder="Tune-up $89, service call $59" hint="A real number on the flyer tells people what to expect." />
           <Field name="deal" label="Any deal you want to run?" full v={v} placeholder="$20 off if you book by Dec 20" />
           <Field name="notes" type="textarea" label="Anything else we should know?" full v={v} />
         </div>

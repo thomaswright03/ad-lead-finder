@@ -12,6 +12,8 @@ export const LATEST = {
     'Delivery wording: "2 business days" is gone from the home page, the thank-you page and the terms. They now say we start the moment you pay and email the flyer as soon as it is made.',
     'Orders page: a finished flyer shows as sent without you pressing anything. The Send button is still there to send it again or with changes.',
     'Terms of service: new effective date, December 8, 2026.',
+    'Home page: the label on the Quality flyer says "Recommended" in place of "Most popular".',
+    'Order form: the hint under "What do you charge for it?" now says "A real number on the flyer tells people what to expect."',
   ],
   all: [
     'The promo code is FLYER40 and takes 40% off: $14.99, $19.19 and $28.79 for one flyer, $31.19, $38.99 and $58.79 for three. It is never shown on the site, only given to businesses you contact.',

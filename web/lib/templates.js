@@ -16,7 +16,7 @@ export const TEMPLATES = [
   { id: 'ask3', name: '2c. After they say sure',
     text: "It's {price}. Here's an example: {site}" },
   { id: 'website', name: '3. Point to the website',
-    text: "Creating ads for your business sucks. You're a business owner, not a photographer. Get a proven ad from {site} for {price}." },
+    text: "Creating ads for your business sucks. You're a business owner, not a photographer. Get a better ad from {site} for {price}." },
   { id: 'chat', name: '4. Start the order in the chat',
     text: 'Can I send an ad to you?' },
   { id: 'chat2', name: '4b. After they say sure',

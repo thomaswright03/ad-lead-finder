@@ -123,7 +123,7 @@ export default function Home() {
           <div className="prices">
             {TIERS.map((t) => (
               <div key={t.id} className={'price' + (t.popular ? ' popular' : '')}>
-                {t.popular && <span className="tag">Most popular</span>}
+                {t.popular && <span className="tag">Recommended</span>}
                 <h3>{t.name} flyer</h3>
                 <div className="amt"><b>{money(t.single)}</b></div>
                 <p>{t.blurb}</p>
