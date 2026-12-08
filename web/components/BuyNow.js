@@ -27,12 +27,12 @@ export default function BuyNow({ leadId, packages, code, service, email, busines
           <input id={`link-${leadId}`} readOnly value={state.link} onFocus={(e) => e.currentTarget.select()} />
           <CopyButton text={state.link} label="Copy link" />
         </div>
-        {state.emailed === null ? <p className="muted">This order was already made a moment ago, and its link was sent to them then.</p> : (
+        {state.again ? <p className="muted">This order was already made a moment ago, and its link was sent to them then.</p> : (
           <ul className="cc-sent">
-            {state.texted === true && <li className="ok">Texted to <b>{state.phone}</b> just now. Ask them to open it while you are on the phone.</li>}
-            {state.texted === false && <li className="bad">The text did not go out. {state.textError}</li>}
-            {state.emailed === true && <li className="ok">Emailed to <b>{state.email}</b>.</li>}
-            {state.emailed === false && <li className="bad">The email to {state.email} did not go out.{state.texted ? '' : ' Copy the link and send it to them yourself.'}</li>}
+            {state.texted && <li className="ok">Texted to <b>{state.phone}</b> just now. Ask them to open it while you are on the phone.</li>}
+            {!state.texted && <li className="bad">The text did not go out. {state.textError}</li>}
+            {state.emailed === true && <li className="ok">Emailed to <b>{state.email}</b>{state.texted ? ' too' : ' instead'}.</li>}
+            {state.emailed === false && <li className="bad">The email to {state.email} did not go out either. Copy the link and send it to them yourself.</li>}
           </ul>
         )}
         <p className="muted small">They pay on Stripe&apos;s secure page. Never take a card number on the phone.</p>
@@ -45,7 +45,7 @@ export default function BuyNow({ leadId, packages, code, service, email, busines
       </div>
     );
   }
-  const v = state?.values || { package: '', email, service, priceInfo: '', deal: '', notes: '', text_link: 'yes' };
+  const v = state?.values || { package: '', email, service, priceInfo: '', deal: '', notes: '', email_link: 'no' };
   return (
     <form action={action} className="cc-buy">
       <input type="hidden" name="lead_id" value={leadId} />
@@ -66,7 +66,7 @@ export default function BuyNow({ leadId, packages, code, service, email, busines
         ))}
       </fieldset>
       <div className="cc-fields">
-        <label><span>Their email <em className="muted">(the flyer and a copy of the pay link go here)</em></span>
+        <label><span>Their email <em className="muted">(their flyer is emailed here)</em></span>
           <input name="email" type="email" required autoComplete="off" defaultValue={v.email} placeholder="owner@business.com" />
         </label>
         <label><span>What should the flyer advertise?</span>
@@ -83,12 +83,12 @@ export default function BuyNow({ leadId, packages, code, service, email, busines
         </label>
       </div>
       <label className="cc-tick">
-        <input type="checkbox" name="text_link" value="yes" defaultChecked={v.text_link !== 'no'} />
-        <span>Also text the pay link to <b>{phone}</b> <em className="muted">(they asked for it on the call)</em></span>
+        <input type="checkbox" name="email_link" value="yes" defaultChecked={v.email_link === 'yes'} />
+        <span>Send via email too <em className="muted">(the pay link is always texted to {phone})</em></span>
       </label>
       {state?.error && <p className="error" role="alert">{state.error}</p>}
       <button className="btn primary cc-make" disabled={pending}>{pending ? 'Making the pay link…' : 'Create pay link'}</button>
-      <p className="muted small">Saves the order, sends them the link and shows it here. They pay on Stripe&apos;s page: never take a card number on the phone.</p>
+      <p className="muted small">Saves the order, texts them the pay link and shows it here. They pay on Stripe&apos;s page: never take a card number on the phone.</p>
     </form>
   );
 }

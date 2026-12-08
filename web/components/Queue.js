@@ -8,6 +8,7 @@ import { OPEN, STATUSES } from '@/lib/outcomes';
 import LeadCard from './LeadCard';
 import Nav from './Nav';
 import Pipeline from './Pipeline';
+import Undo from './Undo';
 import { logged } from '@/lib/log';
 
 const isCallKind = (kind) => kind === 'call';
@@ -103,6 +104,7 @@ export default async function Queue({ kind }) {
           </>
         )}
       </main>
+      <Undo />
     </>
   );
 }

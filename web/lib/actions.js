@@ -3,7 +3,6 @@
 import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
 import { botMode, botTables, deliver, kickOn, sendDraft, setMode, startBotRun, startFlyerRemake } from './bot';
-import { hello } from './consent';
 import { checkPassword, cleanName, requireAuth, requireOwner, signIn, signOut, who } from './auth';
 import { runDaily } from './daily';
 import { sql, today } from './db';
@@ -12,7 +11,8 @@ import { callOrderData, callOrderSummary, callPackage, newOrderId, orderNo, payL
 import { callOrderMail, mailCustomer, mailOwner, payLinkMail } from './mail';
 import { OUTCOMES } from './outcomes';
 import { isOutsideArea } from './dnc';
-import { saveOutcome } from './outcomeSave.js';
+import { logOne } from './outcomeSave.js';
+import { markYes, rememberUndo, settleUndo, undoLast } from './undo';
 import { lockedFor, lockedWords, wrongTry } from './loginLimit';
 import { addPerson, codeOf, giveOrder, newSetupToken, passwordMatches, peopleTables, personByName, reassign, setPasswordWithToken, worked } from './people';
 import { checkPin } from './pin';
@@ -71,36 +71,38 @@ export async function logOutcome(form) {
     if (lead?.kind === 'call' && await isOutsideArea(lead.phone)) return;
   }
 
+  // The person's earlier tap can no longer be undone once the next one comes: it stands now.
+  await settleUndo(by);
   // A double tap, a second tab or a network retry records the outcome once (lib/outcomeSave.js).
-  const saved = await saveOutcome(sql, { id, key, notes, by, status: o.status, follow });
+  const { saved, activityId, before, since } = await logOne(sql, { id, key, notes, by, status: o.status, follow });
+  if (!saved) { revalidatePath('/', 'layout'); return; }
   // Kept under their name with the time: a sale paid after this counts for them (lib/people.js).
-  if (saved && o.kind !== 'auto') await worked(id, by, o.status ? 'call' : 'note');
-  // Interested on a call: they are open to texts, so the lead goes to the bot and its first text
-  // goes out now, not on the next hourly run.
-  if (saved && key === 'interested') {
-    const [lead] = await sql`select kind from leads where id = ${id}`;
-    if (lead?.kind === 'call') await saidYes(id, by);
-  }
+  if (o.kind !== 'auto') await worked(id, by, o.status ? 'call' : 'note');
+  // Interested on a call: they are open to texts, so the lead goes to the bot. Its first text is
+  // held for the ten seconds the tap can be undone, then goes out (settleUndo in lib/undo.js).
+  const [lead] = await sql`select kind, business from leads where id = ${id}`;
+  const toBot = key === 'interested' && lead?.kind === 'call';
+  const taggedYes = toBot ? await markYes(id, by) : false;
+  await rememberUndo(by, {
+    activityId, leadId: id, key, label: o.label.replace('Save note only', 'Note'), business: lead?.business || '',
+    at: new Date().toISOString(), since, before, hello: toBot, taggedYes,
+  });
   revalidatePath('/', 'layout');
 }
 
-/**
- * They said yes on the call to being texted. Who marked it and when is kept with the tag and in a
- * note. Then text 1 goes out ("Hey is this ...?") and the bot takes it from their answer. When the
- * text cannot go out (the Do Not Call check is due, texting is not set up), the reason is left as
- * a note and the tag stays, so nothing is lost.
- */
-async function saidYes(id, by) {
-  const [lead] = await sql`select business, phone from leads where id = ${id}`;
-  if (!lead || await isOutsideArea(lead.phone)) return;   // never texted: outside our area codes
-  if (await addTag(id, 'ai-outreach-eligible', { by })) await addNote(id, 'Marked: they said yes on a call to being texted.', { by });
-  const res = await deliver(id, hello(lead.business), { by, hello: true });
-  if (res.ok) {
-    await sql`update bot_drafts set status = 'dismissed' where lead_id = ${id} and kind in ('hello', 'consent') and status in ('draft', 'queued')`;
-    await worked(id, by, 'text');
-  } else if (!/already/i.test(res.error || '')) {
-    await addNote(id, `The first text did not go out: ${res.error}`);
-  }
+/** Undo on the bar that shows for ten seconds after a tap: the lead goes back as it was. */
+export async function undoOutcome() {
+  await requireAuth();
+  const res = await undoLast(await who());
+  revalidatePath('/', 'layout');
+  return res;
+}
+
+/** The ten seconds are over: the tap stands, and what was held for it (the first text) goes out. */
+export async function settleOutcome() {
+  await requireAuth();
+  const rec = await settleUndo(await who());
+  if (rec?.hello) revalidatePath('/', 'layout');
 }
 
 /**
@@ -112,8 +114,8 @@ export async function buyNow(_prev, form) {
   await requireAuth();
   const id = Number(form.get('lead_id'));
   const values = Object.fromEntries(['package', 'email', 'service', 'priceInfo', 'deal', 'notes'].map((k) => [k, String(form.get(k) || '')]));
-  const wantsText = form.get('text_link') === 'yes';   // they asked on the call to get the link by text too
-  values.text_link = wantsText ? 'yes' : 'no';
+  const wantsEmail = form.get('email_link') === 'yes';   // "Send via email too"
+  values.email_link = wantsEmail ? 'yes' : 'no';
   if (!id) return { error: 'This lead could not be found. Reload the page.', values };
   const read = readCallOrder(form);
   if (!read.order) return { error: read.error, field: read.field, values };
@@ -122,6 +124,7 @@ export async function buyNow(_prev, form) {
   if (!lead) return { error: 'This lead could not be found. Reload the page.', values };
   if (lead.status === 'do_not_call') return { error: 'This business asked not to be contacted, so no order was made.', values };
   const by = await who();
+  await settleUndo(by);
   // Pressed twice: the order made a moment ago is shown again instead of a second one.
   const [recent] = await sql`select id, number, data from orders
     where data->>'leadId' = ${String(id)} and data->>'source' = 'call' and status = 'unpaid'
@@ -135,19 +138,20 @@ export async function buyNow(_prev, form) {
   }
   const link = payLink(data.id);
   const pkg = callPackage(data.package);
-  const result = { ok: true, link, order: orderNo(number, data.id), name: pkg.name, price: pkg.price, code: data.promo, email: data.email, phone: lead.phone, texted: /** @type {boolean | null} */ (null), textError: '' };
-  if (recent) return { ...result, emailed: null };
-  const emailed = await mailCustomer(payLinkMail(data, { number, link, name: pkg.name, price: pkg.price, full: pkg.full }));
-  // The same link by text, when they asked for it on the call. deliver() still refuses a number
-  // that asked to stop, is outside our area codes or has not passed its Do Not Call check.
-  if (wantsText) {
-    const res = await deliver(id, payLinkText(data, { from: by }), { by, payLink: true });
-    result.texted = Boolean(res.ok);
-    result.textError = res.ok ? '' : String(res.error || 'The text was not sent.');
-  }
+  const result = { ok: true, link, order: orderNo(number, data.id), name: pkg.name, price: pkg.price, code: data.promo, email: data.email, phone: lead.phone, again: Boolean(recent), texted: false, textError: '', emailed: /** @type {boolean | null} */ (null) };
+  if (recent) return result;
+  // The pay link always goes by text to the number just called: they asked for it on the call.
+  // deliver() still refuses a number that asked to stop, is outside our area codes or has not
+  // passed its Do Not Call check.
+  const res = await deliver(id, payLinkText(data, { from: by }), { by, payLink: true });
+  result.texted = Boolean(res.ok);
+  result.textError = res.ok ? '' : String(res.error || 'The text was not sent.');
+  // By email too when the box is ticked, and whenever the text could not go out, so they always get it.
+  if (wantsEmail || !result.texted) result.emailed = await mailCustomer(payLinkMail(data, { number, link, name: pkg.name, price: pkg.price, full: pkg.full }));
+  const emailed = Boolean(result.emailed);
   const summary = callOrderSummary(data, number);
-  const sentHow = [emailed ? 'Pay link emailed to them.' : 'Pay link not emailed.',
-    result.texted ? 'Pay link texted to them: they asked for it on the call.' : wantsText ? `Pay link not texted (${result.textError})` : ''].filter(Boolean).join(' ');
+  const sentHow = [result.texted ? 'Pay link texted to them.' : `Pay link not texted (${result.textError})`,
+    emailed ? 'Pay link emailed to them.' : result.emailed === false ? 'The email with the pay link did not go out.' : ''].filter(Boolean).join(' ');
   await addNote(id, `Took an order on the call: ${summary}. ${sentHow} Waiting for payment.`, { by });
   // Kept under their name now, before any payment: a sale paid after this counts for them.
   await worked(id, by, 'call');
@@ -156,7 +160,7 @@ export async function buyNow(_prev, form) {
   // The lead itself is not moved on here, and nothing is revalidated, on purpose: the card stays on
   // this lead so the caller can read out or copy the link. "Done" on the card logs the outcome
   // (buy_now, through logOutcome) and brings up the next lead.
-  return { ...result, emailed };
+  return result;
 }
 
 export async function savePhone(form) {
