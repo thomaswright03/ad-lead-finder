@@ -79,8 +79,8 @@ test('the lead search runs twice a day: 6:17 AM and 2:17 PM Phoenix', () => {
 test('the daily target is per day: the runs of a day are added up', () => {
   const run = (started, leads, target = 20, extra = {}) => ({ result: 'success', started_at: at(started), finished_at: at(started), leads, target, detail: `Saved ${leads}`, ...extra });
   const runs = [
-    run('2026-12-08T21:20:00Z', 9),   // Dec 8, 2:20 PM Phoenix
-    run('2026-12-08T13:20:00Z', 6),   // Dec 8, 6:20 AM
+    run('2026-12-08T21:20:00Z', 9, 20, { counts: { funnel: { 'page has > 9 ads': 30, 'account already checked': 50, 'companies to look up': 12 }, failed: { 'number outside our area codes': 7 } } }),   // Dec 8, 2:20 PM Phoenix
+    run('2026-12-08T13:20:00Z', 6, 20, { counts: { funnel: { 'page has > 9 ads': 10, 'no image': 2 } } }),   // Dec 8, 6:20 AM
     run('2026-12-08T17:00:00Z', 3, null, { counts: { limit: 5 } }),   // a test run: not counted
     { ...run('2026-12-08T18:00:00Z', 4), result: 'failure' },          // failed: not counted
     run('2026-12-07T21:20:00Z', 12),
@@ -99,11 +99,11 @@ test('the daily target is per day: the runs of a day are added up', () => {
   // At noon: yesterday (Dec 7) met the target with 22 across two runs; today's morning run is "so far".
   const s = leadsState(base, sofar, 6, noon);
   assert.equal(s.status, 'ok');
-  assert.match(s.detail, /^Yesterday: 22 leads to call, daily target 20 met\. Today so far: 6 leads to call from 1 run; the next run starts Dec 8, 2:17 PM\./);
+  assert.match(s.detail, /^Yesterday: 22 leads to call, daily target 20 met\. Per run: 6:20 AM 10, 2:20 PM 12\. Today so far: 6 leads to call from 1 run; the next run starts Dec 8, 2:17 PM\./);
   // In the evening: Dec 8 is complete with 15 of 20, so the row is a Warning naming both runs.
   const w = leadsState({ ...base, next_expected_run: null }, days, 15, now);
   assert.equal(w.status, 'warning');
-  assert.match(w.detail, /^Today the lead search saved 15 leads to call \(its 2 runs added up\); the daily target is 20\. Saved 9$/);
+  assert.match(w.detail, /^Today the lead search saved 15 leads to call \(its 2 runs added up\); the daily target is 20\. Per run: 6:20 AM 6, 2:20 PM 9\. Removed most: page has > 9 ads \(40\), number outside our area codes \(7\), no image \(2\)\. Saved 9$/);
   assert.equal(w.last_success, '2026-12-07T21:20:00.000Z');   // the last run of the last day that met it
   // A failed search stays Down whatever the counts.
   assert.equal(leadsState({ ...base, status: 'down', detail: 'Missed.' }, days, 0, now).status, 'down');

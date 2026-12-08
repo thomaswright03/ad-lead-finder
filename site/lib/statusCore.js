@@ -62,9 +62,16 @@ export function leadDays(runs, now = new Date()) {
     if (!succeeded('daily-leads', r) || r.target == null || r.leads == null) continue;
     const started = new Date(r.started_at || r.finished_at);
     const key = phoenixDay(started);
-    const d = days.get(key) || { day: key, leads: 0, target: 0, runs: 0, complete: key < today, last: null };
+    const d = days.get(key) || { day: key, leads: 0, target: 0, runs: 0, complete: key < today, last: null, each: [], dropped: {} };
     d.leads += r.leads;
     d.runs += 1;
+    d.each.push({ at: started, leads: r.leads });
+    // What removed companies this run: the filters before a company is looked up (counts.funnel,
+    // minus the two that are not filters) and the checks after (counts.failed).
+    for (const [why, k] of [...Object.entries(r.counts?.funnel || {}), ...Object.entries(r.counts?.failed || {})]) {
+      if (why === 'companies to look up' || why === 'account already checked' || !Number(k)) continue;
+      d.dropped[why] = (d.dropped[why] || 0) + Number(k);
+    }
     d.target = Math.max(d.target, r.target);
     const lastSlot = lastSlotOfDay('daily-leads', key);
     if (lastSlot && started.getTime() >= lastSlot.getTime() - 15 * 60000) d.complete = true;
@@ -72,6 +79,19 @@ export function leadDays(runs, now = new Date()) {
     days.set(key, d);
   }
   return [...days.values()].sort((a, b) => (a.day < b.day ? 1 : -1));
+}
+
+/** "Per run: 6:17 AM 0, 2:17 PM 3." Each run's leads to call, so a change can be judged run by run. */
+export function perRunLine(d) {
+  if (!d?.each?.length) return '';
+  const time = (t) => t.toLocaleTimeString('en-US', { timeZone: TZ, hour: 'numeric', minute: '2-digit' });
+  return ` Per run: ${[...d.each].sort((a, b) => a.at - b.at).map((e) => `${time(e.at)} ${e.leads}`).join(', ')}.`;
+}
+
+/** The filters that removed the most companies that day, biggest first, for the owner to decide on. */
+export function biggestFilters(d, n = 3) {
+  const top = Object.entries(d?.dropped || {}).sort((a, b) => b[1] - a[1]).slice(0, n);
+  return top.length ? ` Removed most: ${top.map(([why, k]) => `${why} (${k})`).join(', ')}.` : '';
 }
 
 /** "Today", "Yesterday" or "Dec 6", for a Phoenix day. */
@@ -126,9 +146,9 @@ export function leadsState(s, days, n, now = new Date()) {
   if (s.status !== 'ok') return { ...s, last_success, detail: `${s.detail} ${n} leads to call were saved in the last 26 hours.` };
   if (judged && judged.leads < judged.target) {
     const runs = judged.runs === 1 ? 'its one run' : `its ${judged.runs} runs added up`;
-    return { ...s, status: 'warning', last_success, detail: `${dayName(judged.day, now)} the lead search saved ${judged.leads} leads to call (${runs}); the daily target is ${judged.target}.${soFar} ${judged.last.detail || ''}`.trim() };
+    return { ...s, status: 'warning', last_success, detail: `${dayName(judged.day, now)} the lead search saved ${judged.leads} leads to call (${runs}); the daily target is ${judged.target}.${perRunLine(judged)}${biggestFilters(judged)}${soFar} ${judged.last.detail || ''}`.trim() };
   }
-  const dayLine = judged ? `${dayName(judged.day, now)}: ${judged.leads} leads to call, daily target ${judged.target} met.` : '';
+  const dayLine = judged ? `${dayName(judged.day, now)}: ${judged.leads} leads to call, daily target ${judged.target} met.${perRunLine(judged)}` : '';
   return { ...s, last_success: last_success || s.last_success, detail: `${dayLine}${soFar} ${n} leads to call saved in the last 26 hours.`.trim() };
 }
 

@@ -554,11 +554,12 @@ def maps_phone(business: str, city: str) -> str:
 
 # ---------- "Message by hand" ----------
 
+# Kept word for word in db/schema.sql (the one-time rewrite of older saved messages); a test checks.
 DEFAULT_TEMPLATES = [
-    "Hi! I saw your {trade} ad running in {city}. I make Facebook ads for local {trade} businesses "
-    "and mocked up a version of yours that should get more calls. Want me to send it over? No charge to look.",
-    "Hey {business}! Came across your ad on Facebook. I put together a quick redesign that I think would bring in more {trade} jobs in {city}. Mind if I send it to you? Free, no strings.",
-    "Hi there, I help {trade} companies in {city} get more calls from their Facebook ads. I made a sample of a new version of your ad. Can I share it with you?",
+    "Hi! I saw your {trade} ad running in {city}. I make Facebook ad flyers for local {trade} businesses. Can I send you a few examples of ones I made for others?",
+    "Hey {business}! Came across your ad on Facebook. I make ad flyers that help {trade} companies in {city} get more calls, "
+    "and I have a promo code for businesses I reach out to. Want me to send a couple of examples?",
+    "Hi there, I help {trade} companies in {city} get more calls from their Facebook ads. Mind if I share some examples of flyers I made for other local businesses?",
 ]
 _GENERIC = {"business", "local business", "company", "page", "profile", ""}
 

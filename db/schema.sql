@@ -325,3 +325,43 @@ create table if not exists job_runs (
   alerted_at  timestamptz                               -- when the owner was emailed about this run
 );
 create index if not exists job_runs_job_idx on job_runs (job, finished_at desc);
+
+-- Call today: the lead a caller has open is held for them (web/lib/holds.js), so two callers
+-- never phone the same business minutes apart. Released by an outcome or when the time runs out.
+alter table leads add column if not exists held_by text;
+alter table leads add column if not exists held_until timestamptz;
+
+-- Repairs done once, by name, so a repair never runs a second time (later deletions stay deleted).
+create table if not exists schema_fixes (name text primary key, applied_at timestamptz not null default now());
+-- Before 2026-12-08 21:15 UTC a run marked a company as listed before saving its lead, so a run
+-- that crashed (run 48141947186 lost nine Dec 8 leads) left companies marked "never check again"
+-- with no lead. Forget those marks once, so the next run finds and saves them again. Later, a
+-- company is marked listed only when its lead is saved (leadfinder/pgstore.py, record()).
+do $$
+begin
+  if not exists (select 1 from schema_fixes where name = 'relist-lost-leads-2026-12-08') then
+    delete from checked_pages c
+      where c.listed and coalesce(c.checked_at, c.first_seen) < '2026-12-08 21:15:08+00'
+        and not exists (select 1 from leads l where l.page_id = c.page_id);
+    insert into schema_fixes (name) values ('relist-lost-leads-2026-12-08');
+  end if;
+end $$;
+
+-- The first "message by hand" texts once offered a free mock-up of the lead's ad, which we never
+-- make (leads never see a preview of their own flyer). Saved messages with that wording are
+-- rewritten once with today's wording (leadfinder/enrich.py DEFAULT_TEMPLATES, word for word).
+do $$
+declare tpl text[] := array[
+  'Hi! I saw your {trade} ad running in {city}. I make Facebook ad flyers for local {trade} businesses. Can I send you a few examples of ones I made for others?',
+  'Hey {business}! Came across your ad on Facebook. I make ad flyers that help {trade} companies in {city} get more calls, and I have a promo code for businesses I reach out to. Want me to send a couple of examples?',
+  'Hi there, I help {trade} companies in {city} get more calls from their Facebook ads. Mind if I share some examples of flyers I made for other local businesses?'
+];
+begin
+  if not exists (select 1 from schema_fixes where name = 'message-wording-2026-12-08') then
+    update leads set message = regexp_replace(replace(replace(replace(tpl[1 + (id % 3)::int],
+        '{business}', btrim(business)), '{trade}', coalesce(nullif(trade, ''), 'home service')),
+        '{city}', coalesce(nullif(city, ''), 'your area')), '\s+', ' ', 'g')
+      where message ~* '(mocked up|redesign|sample of a new version|no charge|free, no strings)';
+    insert into schema_fixes (name) values ('message-wording-2026-12-08');
+  end if;
+end $$;

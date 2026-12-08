@@ -6,6 +6,7 @@ import { fmtDate, fmtTime, sql } from '@/lib/db';
 import { DNC_WHY, dncFor, isOutsideArea } from '@/lib/dnc';
 import { OUTSIDE_LABEL, outsideWhy } from '@/lib/areas';
 import { logged } from '@/lib/log';
+import { HOLD_MINUTES, heldBy } from '@/lib/holds';
 import { CALL_FLOW, CALL_HINTS, CLOSING, MAX_TRIES, MAX_TRIES_WHY, OUTCOMES, STATUSES } from '@/lib/outcomes';
 import { codeOf } from '@/lib/people';
 import { CODE, callScript } from '@/lib/templates';
@@ -47,6 +48,8 @@ export default async function CallCard({ lead }) {
   const canCall = Boolean(tel && !stopped && !held);
   const [{ n: texts } = { n: 0 }] = ten ? await sql`select count(*)::int as n from texts where lead_id = ${lead.id}`.catch(logged('CallCard: texts', [])) : [];
   const code = canCall ? (await codeOf(await who()).catch(logged('CallCard: codeOf()', null)) || CODE) : CODE;
+  // Another caller has this lead open in Call today right now (lib/holds.js).
+  const busyWith = heldBy(lead, await who());
   const facts = [
     lead.days_running != null && `ad running ${lead.days_running} days`,
     lead.active_ads != null && `${lead.active_ads} ad${lead.active_ads === 1 ? '' : 's'}`,
@@ -61,6 +64,7 @@ export default async function CallCard({ lead }) {
           <p className="muted">{[lead.trade, lead.city].filter(Boolean).join(' · ')}</p>
         </div>
         <span className="pills">
+          {busyWith && <span className="pill busy">Being called by {busyWith}</span>}
           {outside && <span className="pill outside">{OUTSIDE_LABEL}</span>}
           <span className={`pill s-${lead.status}`}>{STATUSES[lead.status] || lead.status}</span>
         </span>
@@ -75,6 +79,7 @@ export default async function CallCard({ lead }) {
           : <span className="cc-ads none">From your own list, no ad saved</span>}
       </div>
 
+      {busyWith && <p className="notice"><b>{busyWith} has this lead open right now.</b> Wait until they log what happened (or {HOLD_MINUTES} minutes) before calling, so the business is not phoned twice.</p>}
       {stopped && <p className="notice">This business asked not to be contacted. Do not call or text.</p>}
       {outside && (
         <p className="notice"><b>Do not call or text.</b> {outsideWhy()} <Link href="/dnc#outside">See how many are saved by area code</Link></p>

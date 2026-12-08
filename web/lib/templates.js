@@ -27,12 +27,22 @@ export const TEMPLATES = [
     text: 'Great, just one question so it\'s something that works. Should the flyer explain the problem your service solves, or is the problem obvious and you just want to show what you do?' },
 ];
 
-/** One short line on what is wrong with the lead's ad, taken from what the lead finder saved. */
+// The weak points the lead finder saves in leads.lazy_reasons (leadfinder/enrich.py, lazy_score),
+// each as a sentence Thomas would really text. The internal list is never pasted into a text:
+// a reason without a sentence here is simply left out.
+export const PROBLEM_SENTENCES = {
+  'no offer': "There isn't an offer in it, and an offer is usually what gets people to call.",
+  'phone only in the image': 'Your number is only in the picture, so people can\'t tap it to call.',
+  'no button': "There's no call button on it, so people have to hunt for your number.",
+  'short post text': "The post text is pretty short, so people scrolling don't get much reason to stop.",
+  'mostly ALL CAPS': 'Text in all capital letters tends to get scrolled past.',
+};
+
+/** One short sentence on what is wrong with the lead's ad, or nothing. */
 function problemLine(lead) {
-  const first = String(lead.flyer_tags || lead.lazy_reasons || '').split(/[;\n]|, (?=[A-Z])/)[0].trim();
-  if (!first) return '';
-  const s = first.replace(/^[A-G]\d?[:.)]\s*/, '');
-  return /[.!?]$/.test(s) ? s : `${s}.`;
+  const found = String(lead.lazy_reasons || '').split(/\s*[,;\n]\s*/).map((r) => r.trim().toLowerCase());
+  const key = Object.keys(PROBLEM_SENTENCES).find((k) => found.includes(k.toLowerCase()));
+  return key ? PROBLEM_SENTENCES[key] : '';
 }
 
 /** code: the promo code to hand out, when the person texting has one of their own. */

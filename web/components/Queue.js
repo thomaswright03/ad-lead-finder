@@ -10,6 +10,7 @@ import Nav from './Nav';
 import Pipeline from './Pipeline';
 import Undo from './Undo';
 import { logged } from '@/lib/log';
+import { heldByOtherSql, holdFirst } from '@/lib/holds';
 
 const isCallKind = (kind) => kind === 'call';
 
@@ -22,11 +23,19 @@ export default async function Queue({ kind }) {
   // page instead). A number that still needs its check stays, marked, with its Call button hidden.
   // A number outside the area codes we call (lib/areas.js) is kept for later but never enters the queue.
   const held = isCallKind(kind) ? sql`and not ${listedSql()} and not ${outsideAreaSql()}` : sql``;
+  // Leads another caller has open right now go to the end (lib/holds.js).
+  const me = await who();
   const leads = await safe(sql`
     select l.*, ${isCallKind(kind) ? dncDueSql() : sql`false`} as dnc_due from leads l
     where l.kind = ${kind} and l.status in ${sql(OPEN)} and (l.next_follow_up is null or l.next_follow_up <= ${t}) ${held}
-    order by (l.status <> 'new') desc, l.next_follow_up asc nulls last, l.local_number desc, l.lazy_score desc, l.found_at asc
+    order by ${heldByOtherSql(sql, me)} asc, (l.status <> 'new') desc, l.next_follow_up asc nulls last, l.local_number desc, l.lazy_score desc, l.found_at asc
     limit 200`, []);
+  // The lead shown first is held for this caller, so another caller is given a different one.
+  if (isCallKind(kind) && leads.length) {
+    const got = await holdFirst(sql, leads.slice(0, 20).map((l) => l.id), me).catch(logged('Queue: holdFirst()', null));
+    const at = got ? leads.findIndex((l) => l.id === got) : -1;
+    if (at > 0) leads.unshift(...leads.splice(at, 1));
+  }
   const [{ n: later } = { n: 0 }] = await safe(sql`
     select count(*)::int as n from leads l
     where l.kind = ${kind} and l.status in ${sql(OPEN)} and l.next_follow_up > ${t} ${held}`, []);

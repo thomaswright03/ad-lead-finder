@@ -137,10 +137,13 @@ class PgStore:
         }
 
     def record(self, page_id: str, page_name: str, score: int, listed: bool) -> None:
+        """Mark a company as checked. It is marked listed (never checked again) only when its lead is
+        really in the leads table, so a run that breaks before saving can never hide a business."""
         self.db.execute(
-            """insert into checked_pages (page_id, page_name, listed, checked_at) values (%s, %s, %s, now())
+            """insert into checked_pages (page_id, page_name, listed, checked_at)
+               values (%s, %s, %s and exists (select 1 from leads where page_id = %s), now())
                on conflict (page_id) do update set listed = checked_pages.listed or excluded.listed, checked_at = now()""",
-            (page_id, page_name, listed),
+            (page_id, page_name, listed, page_id),
         )
 
     def order_queries(self, queries: list[str]) -> list[str]:

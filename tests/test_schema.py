@@ -113,3 +113,56 @@ def test_searches_that_keep_finding_nothing_go_last():
     finally:
         store.db.execute("delete from lead_searches where query like 'zz %%'")
         store.db.close()
+
+
+def test_by_hand_messages_offer_no_mockup_and_old_ones_are_rewritten_with_the_same_words():
+    from leadfinder.enrich import DEFAULT_TEMPLATES
+
+    for t in DEFAULT_TEMPLATES:
+        assert not re.search(r"mock|redesign|sample|free|no charge|preview", t, re.I), t
+        assert f"'{t}'" in SCHEMA  # the one-time rewrite of saved messages uses the same words
+    import yaml
+
+    cfg = yaml.safe_load((ROOT / "config.example.yaml").read_text())
+    assert cfg["message_templates"] == DEFAULT_TEMPLATES
+
+
+def test_lost_leads_are_found_again_once_and_listed_needs_a_saved_lead():
+    """Run 48141947186 (2026-12-08) marked nine companies listed, then crashed before saving them.
+    Applying the schema forgets such marks once; a company deleted from leads later stays hidden;
+    and record() only marks a company listed when its lead is saved."""
+    import os
+
+    import pytest
+
+    url = os.environ.get("TEST_DATABASE_URL")
+    if not url:
+        pytest.skip("TEST_DATABASE_URL not set")
+    from leadfinder.pgstore import PgStore
+
+    store = PgStore(url)
+    db = store.db
+    db.execute("delete from leads where page_id like 'lost-%'")
+    db.execute("delete from checked_pages where page_id like 'lost-%'")
+    db.execute("delete from schema_fixes where name = 'relist-lost-leads-2026-12-08'")
+    db.execute(
+        """insert into checked_pages (page_id, page_name, listed, checked_at) values
+           ('lost-a', 'Drop-a-Top Tree Service', true, '2026-12-08 19:30+00'),
+           ('lost-b', 'Has its lead', true, '2026-12-08 10:00+00'),
+           ('lost-c', 'Too many ads', false, '2026-12-08 10:00+00')"""
+    )
+    db.execute("insert into leads (page_id, business) values ('lost-b', 'Has its lead')")
+    store = PgStore(url)  # applies the schema: the repair runs once
+    assert "lost-a" not in store.seen_page_ids(30)
+    assert {"lost-b", "lost-c"} <= store.seen_page_ids(30)
+    db = store.db
+    db.execute("delete from leads where page_id = 'lost-b'")  # deleted by hand later: stays hidden
+    store = PgStore(url)
+    assert "lost-b" in store.seen_page_ids(30)
+    store.record("lost-d", "Crashed before saving", 0, listed=True)
+    assert store.db.execute("select listed from checked_pages where page_id = 'lost-d'").fetchone() == (False,)
+    store.db.execute("insert into leads (page_id, business) values ('lost-d', 'Saved')")
+    store.record("lost-d", "Saved", 0, listed=True)
+    assert store.db.execute("select listed from checked_pages where page_id = 'lost-d'").fetchone() == (True,)
+    store.db.execute("delete from leads where page_id like 'lost-%'")
+    store.db.execute("delete from checked_pages where page_id like 'lost-%'")

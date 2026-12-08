@@ -41,10 +41,10 @@ test('a text goes to Twilio with the right sender and reports refusals', async (
 });
 
 test('scripts are filled in for the lead', () => {
-  const lead = { business: "Joe's Fence", lazy_reasons: 'no price shown; phone number only' };
+  const lead = { business: "Joe's Fence", lazy_reasons: 'short post text, no button' };
   const t = fill(TEMPLATES[0].text, lead);
   assert.match(t, /^Saw Joe's Fence's ad/);
-  assert.match(t, /No price shown\.|no price shown\./);
+  assert.match(t, /There's no call button on it, so people have to hunt for your number\. I made these/);
   assert.doesNotMatch(t, /[{}]/);
   assert.doesNotMatch(fill(TEMPLATES[0].text, { business: 'X' }), / {2}/);
 });
