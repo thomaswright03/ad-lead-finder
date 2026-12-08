@@ -284,3 +284,11 @@ def test_the_bot_may_talk_about_the_deal_on_their_flyer():
     assert "promises" in tb.problem("I guarantee more calls", ["we guarantee our work"])
     r = tb.read_reply("<text>Got it, $50 off any repair over $300.</text>", said)
     assert r.text and not r.handoff
+
+
+def test_a_three_pack_is_called_flyers_and_a_hand_off_reason_has_one_full_stop():
+    three = tb.read_reply('<order>{"package": "animated-3", "service": "pool cleaning", "email": "a@b.co"}</order>').order
+    assert "Your flyers will be emailed to a@b.co." in tb.order_text("Ace Fence", three, "20261208-aaaaaaaa")
+    assert "Your flyers are being made" in tb.paid_text("a@b.co", "animated-3")
+    assert "Your flyer is being made" in tb.paid_text("a@b.co", "quality") and "Your flyer is being made" in tb.paid_text("a@b.co")
+    assert tb.read_reply("HANDOFF: They asked for a discount, which needs Thomas to answer.").handoff.endswith("answer")

@@ -278,7 +278,7 @@ def read_reply(raw: str, lead_texts=()) -> Reply:
         return Reply(handoff=f"the bot's draft was blocked: {bad}") if bad else Reply(text=text)
     m = re.search(r"HANDOFF:\s*(.+)", raw)
     if m:
-        return Reply(handoff=m.group(1).strip()[:200])
+        return Reply(handoff=m.group(1).strip()[:200].rstrip(". "))   # notes add their own full stop
     return Reply(handoff="the bot gave no usable answer")
 
 
@@ -355,12 +355,14 @@ def pay_link(order_id: str) -> str:
 def order_text(business: str, order: dict, order_id: str) -> str:
     """The text that goes out once an order is taken: what, how much, and where to pay."""
     name, price = PACKAGES[order["package"]]
+    flyers = "Your flyers" if order["package"].endswith("-3") else "Your flyer"
     return (f"Got it. {name} for {(business or 'your business').strip()[:60]}: ${price}. Pay here and I'll get started: "
-            f"{pay_link(order_id)} Your flyer will be emailed to {order['email']}.")
+            f"{pay_link(order_id)} {flyers} will be emailed to {order['email']}.")
 
 
-def paid_text(email: str) -> str:
-    return f"Payment received, thank you. Your flyer is being made and will be emailed to {email}. Any questions, just text me back."
+def paid_text(email: str, package: str = "") -> str:
+    flyers = "Your flyers are" if (package or "").endswith("-3") else "Your flyer is"
+    return f"Payment received, thank you. {flyers} being made and will be emailed to {email}. Any questions, just text me back."
 
 
 def order_summary(order: dict, order_id: str) -> str:
@@ -612,7 +614,7 @@ order by last.created_at limit %(limit)s"""
 
 # A text order that was paid and not yet confirmed by text. An order row keeps the lead it came from.
 NEED_PAID = f"""
-select l.id, o.id, o.data->>'email' from orders o join leads l on l.id::text = o.data->>'leadId'
+select l.id, o.id, o.data->>'email', o.data->>'package' from orders o join leads l on l.id::text = o.data->>'leadId'
 where o.status = 'paid' and o.data->>'source' = 'text' and o.data->>'textConfirmed' is null and {MINE}
 order by o.created_at limit %(limit)s"""
 
@@ -723,9 +725,9 @@ def work(db, *, ask=ask_claude, nudge=ask_nudge, check=ask_handoff, phone: str =
         done["openers"] += 1
 
     # An order taken by text was paid: one fixed confirmation, and the lead is tagged when it goes out.
-    for lead_id, oid, email in db.execute(NEED_PAID, {"phone": phone, "limit": MAX_REPLIES}).fetchall():
+    for lead_id, oid, email, package in db.execute(NEED_PAID, {"phone": phone, "limit": MAX_REPLIES}).fetchall():
         db.execute("insert into bot_drafts (lead_id, kind, body, status, after) values (%s, 'paid', %s, %s, %s)",
-                   (lead_id, paid_text(email), status, json.dumps({"note": f"Order {oid} was paid on the pay link. The flyer is being made."})))
+                   (lead_id, paid_text(email, package), status, json.dumps({"note": f"Order {oid} was paid on the pay link. The flyer is being made."})))
         db.execute("update orders set data = data || %s::jsonb where id = %s", (json.dumps({"textConfirmed": "written"}), oid))
         done["paid"] += 1
 
