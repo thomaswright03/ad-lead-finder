@@ -2,19 +2,21 @@
 // The local test page (python -m leadfinder.botlab) calls this, so a test conversation is judged
 // by the very same rules as a real one. Reads JSON on stdin, prints JSON:
 //   in:  { "body": "what the lead texted", "draft": "what the bot wants to send", "leadTexts": ["..."] }
-//   out: { stop, carrierKeyword, resubscribe, noFollowUp, escalate: [], stopNeedsPerson: [], flags: [], badLinks: [] }
+//   out: { body (card numbers hidden), stop, carrierKeyword, resubscribe, noFollowUp, escalate: [], stopNeedsPerson: [], flags: [], badLinks: [] }
 import {
   asksNoFollowUp, describeFlags, disallowedLinks, escalationReasons, isCarrierOptOutKeyword, isResubscribeKeyword,
-  liabilityFlags, stopNeedsPersonReasons, stopRequestReason, CRISIS_REASON,
+  hideCardNumbers, liabilityFlags, stopNeedsPersonReasons, stopRequestReason, CRISIS_REASON,
 } from '../lib/safety.js';
 
 let raw = '';
 for await (const chunk of process.stdin) raw += chunk;
-const { body = null, draft = null, leadTexts = [] } = JSON.parse(raw || '{}');
+const { body: said = null, draft = null, leadTexts = [] } = JSON.parse(raw || '{}');
+const body = said === null ? null : hideCardNumbers(said);   // as the app does on arrival
 
 const out = {};
 if (body !== null) {
   Object.assign(out, {
+    body,
     stop: stopRequestReason(body) || null,
     carrierKeyword: isCarrierOptOutKeyword(body),
     resubscribe: isResubscribeKeyword(body),

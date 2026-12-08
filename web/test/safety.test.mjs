@@ -59,3 +59,23 @@ test('wording in a bot text that a person should read', () => {
   assert.ok(codes('You will have it within 2 hours').includes('delivery_time_promise'));
   assert.ok(codes('I can give you 20% off').includes('discount_not_approved'));
 });
+
+test('a texted card number is hidden before it is kept, and a person is told', async () => {
+  const { hideCardNumbers, CARD_REMOVED } = await import('../lib/safety.js');
+  for (const said of ['its 4111 1111 1111 1111', 'card 4111-1111-1111-1111 exp 04/29', '378282246310005', 'my card is 5555555555554444.']) {
+    const kept = hideCardNumbers(said);
+    assert.ok(kept.includes(CARD_REMOVED), said);
+    assert.ok(!/\d{4}[ -]?\d{4}[ -]?\d{4}/.test(kept), kept);
+    assert.deepEqual(escalationReasons(kept), ['payment or personal details sent by text']);
+  }
+  // Phone numbers, prices, order numbers and long numbers that are not cards stay as they are.
+  for (const said of ['call me at 602-555-0120', '$50 off any repair over $300', 'order 20261208-7e8cefd2', '1234 5678 9012 3456', 'ROC 123456 since 1998']) {
+    assert.equal(hideCardNumbers(said), said);
+  }
+});
+
+test('asking whether cards are accepted is for the bot, not a hand-off', () => {
+  assert.deepEqual(escalationReasons('do you take credit card?'), []);
+  assert.deepEqual(escalationReasons('can I just give you my card number'), []);
+  assert.deepEqual(escalationReasons('my cvv is 123'), ['payment or personal details sent by text']);
+});

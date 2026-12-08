@@ -1,6 +1,7 @@
 import { botTables } from '@/lib/bot';
 import { sql } from '@/lib/db';
 import { handleInbound } from '@/lib/inbound';
+import { hideCardNumbers } from '@/lib/safety';
 import { addNote, addTag } from '@/lib/tags';
 import { leadByPhone } from '@/lib/texts';
 import { fetchMedia, tenDigits, validSignature } from '@/lib/twilio';
@@ -23,7 +24,8 @@ export async function POST(req) {
     return new Response('Not from Twilio', { status: 403 });
   }
   const phone = tenDigits(params.From);
-  const body = String(params.Body || '').slice(0, 2000);
+  // A card number someone texts is hidden before anything is saved or read.
+  const body = hideCardNumbers(String(params.Body || '').slice(0, 2000));
   if (!phone) return EMPTY.clone();
 
   await botTables();
