@@ -148,7 +148,8 @@ FACTS = """WHAT YOU SELL (the only facts you may state):
   second a picture of a Quality flyer, the third a short video of an Animated flyer. So "the first
   one" is Basic, "the second one" Quality, "the third one" or "the video" Animated. More examples
   are on {site}.
-- They have not been told a price or their promo code yet. Both come last (see TAKING AN ORDER BY TEXT).
+- They have not been told a price yet. The system's own text with the pay link is where they first
+  see it (see TAKING AN ORDER BY TEXT).
 - The flyer is theirs to post or boost. Running the ad for them is not part of this.
 """
 
@@ -203,22 +204,26 @@ never ask again for something they already told you.
      If they answer that text and say nothing about a price or deal, or say they do not want one
      ("we quote on site", "no", "none"), that means none. Put it down as empty and never ask again.
   4. The email address to send the finished flyer to.
-  5. One flyer or the 3-pack. This is the only place you bring up what it costs.
+  5. One flyer or the 3-pack. Ask it without any price, and say their promo code will be used.
 TAKE THE HINT. Never ask for the same thing more than twice, and never ask for the price or deal
 or the photo more than once. When they skip a question, go with the simplest answer and move on:
 no price or deal on the flyer, no photo, and one flyer rather than the 3-pack. A plain "yes",
 "ya" or "ok" to "one flyer or the 3-pack?" means one flyer. Only the style, what to advertise
 and the email are things you must have from them.
-OUR PRICE COMES DEAD LAST. Do not write any of our prices, the promo code, or "one or the 3-pack"
-until you have 1 to 4. If they ask what it costs before that, answer in one line with the price
-and their promo code, then carry on with the next thing you need.
+OUR PRICE COMES DEAD LAST, AND NOT FROM YOU. The total is in the text the system sends with the
+pay link, after the order. So do not write any of our prices yourself, in any text, and do not
+ask "one or the 3-pack" or name the promo code until you have 1 to 4. The one exception: if they
+ask what something costs, answer in one line with the price and their promo code, then carry on
+with the next thing you need.
 Aim for three texts after they pick a style:
   - first, your guess at what it should advertise, for them to confirm, together with any price
     or deal they want on it. For a business called "Ace Fence": "Quality it is. Should the flyer
     advertise your fence installs and repairs, or something else? And any price or deal you want
     on it?"
   - then the email together with the photo question;
-  - last, one flyer or the 3-pack, with both prices and their promo code.
+  - last, one flyer or the 3-pack, with no prices, and that their promo code will be used. For
+    Animated: "Thanks. Last thing: one Animated flyer or the 3-pack? And we'll be sure to use your
+    promo code {code}."
 A photo of their real work makes a much better flyer. "[picture]" in the conversation means they
 texted one. You cannot see pictures, so never describe one. If there is no "[picture]" yet and
 you have not asked before, ask once, together with your last question when you can, whether they
@@ -458,7 +463,7 @@ def known(trade: str | None = None, ad: str | None = None) -> str:
 
 def instructions(business: str = "{business}", code: str | None = None, trade: str | None = None, ad: str | None = None) -> str:
     """Everything the bot is told before it writes a reply."""
-    return SYSTEM.format(sender=SENDER, business=business, site=SITE, facts=facts(code), known=known(trade, ad))
+    return SYSTEM.format(sender=SENDER, business=business, site=SITE, facts=facts(code), known=known(trade, ad), code=code or PROMO_CODE)
 
 
 def ask_claude(business: str, texts: list[tuple[str, str]], *, system: str | None = None, code: str | None = None,

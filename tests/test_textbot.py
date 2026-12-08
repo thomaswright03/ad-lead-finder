@@ -382,3 +382,11 @@ def test_the_bot_takes_the_hint_and_the_text_limit_is_only_a_backstop():
 def test_asking_where_to_email_the_flyer_is_not_called_a_promise():
     assert 'NOT a promise by a person: "What email should I send the finished flyer to?"' in tb.HANDOFF_CHECK
     assert "{draft}" in tb.HANDOFF_CHECK and tb.HANDOFF_CHECK.format(draft="x")
+
+
+def test_the_last_question_has_no_price_and_names_the_promo_code():
+    told = tb.instructions("Ace Fence")
+    assert "OUR PRICE COMES DEAD LAST, AND NOT FROM YOU" in told
+    assert "Last thing: one Animated flyer or the 3-pack? And we'll be sure to use your\n    promo code FLYER40." in told
+    assert "promo code MIKE40." in tb.instructions("Ace Fence", "MIKE40")
+    assert "with both prices" not in told and "if they\nask what something costs, answer in one line" in told
