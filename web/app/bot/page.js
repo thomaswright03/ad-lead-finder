@@ -1,12 +1,14 @@
 import Link from 'next/link';
 import LatestUpdate from '@/components/LatestUpdate';
 import Nav from '@/components/Nav';
+import TestNumbers from '@/components/TestNumbers';
 import { approveDraft, releaseHold, runBotNow, setBotMode } from '@/lib/actions';
-import { requireAuth } from '@/lib/auth';
+import { isOwner, requireAuth } from '@/lib/auth';
 import { botMode, botTables, kickOn, KINDS, MODES, textingHours } from '@/lib/bot';
 import { tagOrders } from '@/lib/daily';
 import { NEEDS_PERSON, TAGS } from '@/lib/tags';
 import { tenDigits } from '@/lib/twilio';
+import { testPhones } from '@/lib/testNumbers';
 import { fmtTime, sql } from '@/lib/db';
 import { twilioOn } from '@/lib/twilio';
 
@@ -22,6 +24,8 @@ export default async function Bot() {
   await requireAuth();
   await botTables();
   const mode = await botMode();
+  const owner = await isOwner();
+  const tests = owner ? await testPhones() : [];
   const drafts = await sql`
     select d.id, d.kind, d.body, d.status, d.created_at, l.id as lead_id, l.business,
            (select t.body from texts t where t.id = d.reply_to) as answers
@@ -70,6 +74,7 @@ export default async function Bot() {
               {kickOn() && <button className="link">Check for work now</button>}
             </form>
           )}
+          {owner && <TestNumbers phones={tests} />}
         </section>
 
         <section className="card">

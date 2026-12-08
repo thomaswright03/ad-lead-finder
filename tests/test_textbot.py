@@ -169,7 +169,7 @@ class FakeDb:
     def execute(self, q, params=None):
         self.sql.append(" ".join(str(q).split()))
         rows = []
-        if "from bot_settings" in q:
+        if "from bot_settings where key = 'mode'" in q:
             rows = [("on",)]
         elif q == tb.NEED_REPLY:
             rows = [(7, "Ace Fence", 31, self.waited)]
@@ -411,3 +411,11 @@ def test_an_answer_without_its_tags_is_asked_for_once_more(monkeypatch):
     # and a tagged answer costs no second run
     answers[:] = ["<text>ok</text>"]; prompts.clear()
     assert tb.ask_claude("Ace Fence", [("in", "hi")]).text == "ok" and len(prompts) == 1
+
+
+def test_the_owners_test_phones_get_a_first_text_without_a_do_not_call_check():
+    q = " ".join(tb.NEED_HELLO.split())
+    assert "from dnc_checks" in q and "key = 'test_phones'" in q
+    # the check or the test list, never the test list in place of the other conditions
+    assert q.index("from dnc_checks") < q.rindex("or right(") < q.index("order by l.id")
+    assert "test_phones" not in tb.NEED_OPENER and "test_phones" not in tb.NEED_REPLY

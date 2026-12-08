@@ -17,5 +17,5 @@ export function textingHours(now = new Date(), phone = '') {
   if (!area) return inside(TZ);
   if (ARIZONA.includes(area)) return inside('America/Phoenix');
   if (FAR_ZONES[area]) return inside(FAR_ZONES[area]);
-  return hourIn('America/Los_Angeles', now) >= 8 && hourIn('America/New_York', now) < 20;
+  return inside('America/Los_Angeles') && inside('America/New_York');
 }

@@ -1,5 +1,6 @@
 import { sql } from './db';
 import { MAX_AGE_DAYS, dncState } from './dncWords.js';
+import { isTestPhone } from './testNumbers';
 
 // National Do Not Call Registry: what the last check said about each lead's number. Kept by phone
 // number, not by lead, so it survives a lead being deleted and imported again.
@@ -18,8 +19,12 @@ export function dncTable() {
 
 export const DIGITS = sql`right(regexp_replace(coalesce(l.phone, ''), '\\D', '', 'g'), 10)`;
 
-/** 'listed' | 'clear' | 'stale' | 'unchecked' for these ten digits. */
+/**
+ * 'listed' | 'clear' | 'stale' | 'unchecked' for these ten digits. One of the owner's own test
+ * phones (lib/testNumbers.js) is always 'clear': it needs no check.
+ */
 export async function dncFor(phone) {
+  if (await isTestPhone(phone)) return 'clear';
   await dncTable();
   const [row] = await sql`select listed, checked_at from dnc_checks where phone = ${phone}`;
   return dncState(row);

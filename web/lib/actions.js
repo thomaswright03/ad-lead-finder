@@ -16,6 +16,7 @@ import { deleteOld, GROUPS } from './records';
 import { addNote, addTag, cleanTag, removeTag } from './tags';
 import { textTables } from './texts';
 import { tenDigits } from './twilio';
+import { isTestPhone, MAX_TEST_PHONES, readTestPhones, saveTestPhones } from './testNumbers';
 
 const SAID_YES_ON_IMPORT = 'Imported with the box ticked: they said yes on a call to being texted.';
 
@@ -213,6 +214,25 @@ export async function setTextOk(form) {
   revalidatePath('/', 'layout');
 }
 
+/**
+ * Saves the owner's own test phones (lib/testNumbers.js), after the PIN. An empty box clears the list.
+ */
+export async function setTestNumbers(_prev, form) {
+  await requireOwner();
+  const typed = String(form.get('phones') || '');
+  const phones = readTestPhones(typed);
+  const pieces = typed.split(/[,;\n]+/).filter((x) => x.trim());
+  if (pieces.length !== phones.length && pieces.some((x) => !tenDigits(x))) return { error: 'One of those is not a ten-digit phone number.' };
+  if (phones.length > MAX_TEST_PHONES) return { error: `At most ${MAX_TEST_PHONES} test numbers.` };
+  const pin = await checkPin(form.get('pin'));
+  if (!pin.ok) return { error: pin.error };
+  await botTables();
+  await saveTestPhones(phones);
+  console.log(`Test numbers changed by ${await who()}: ${phones.length} on the list`);
+  revalidatePath('/', 'layout');
+  return { ok: phones.length ? 'Saved.' : 'Saved. No test numbers now.' };
+}
+
 export async function runBotNow() {
   await requireAuth();
   await startBotRun();
@@ -237,9 +257,13 @@ export async function clearConversation(_prev, form) {
   if (!pin.ok) return { error: pin.error };
   await botTables();
   const by = await who();
+  const test = await isTestPhone(phone);
   const count = await sql.begin(async (tx) => {
     const leads = (await tx`select id from leads where regexp_replace(coalesce(phone, ''), '\\D', '', 'g') = ${phone}`).map((l) => l.id);
     const gone = await tx`delete from texts where phone = ${phone} returning id`;
+    // One of your own test numbers: forget that it got and answered the first text, so the
+    // first text can go out again. For every other number that record is kept.
+    if (test) await tx`delete from text_consents where phone = ${phone}`;
     if (leads.length) {
       await tx`delete from bot_drafts where lead_id in ${tx(leads)}`;
       // The activity log repeats the start of each text, so those lines go too.
@@ -365,6 +389,8 @@ export async function deleteLead(_prev, form) {
   const digits = tenDigits(lead.phone);
   await sql`delete from texts where lead_id = ${id}`;
   if (digits) await sql`delete from texts where phone = ${digits}`;
+  // One of your own test numbers starts over completely: the first text can go out again.
+  if (digits && await isTestPhone(digits)) await sql`delete from text_consents where phone = ${digits}`;
   console.log(`Lead deleted by ${await who()}: ${lead.business}`);
   revalidatePath('/', 'layout');
   redirect('/leads');
