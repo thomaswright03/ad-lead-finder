@@ -57,6 +57,13 @@ export const PACKAGES = TIERS.flatMap((t) => [
 // payment arrives and is emailed when that job finishes; no number of minutes or days is promised.
 export const TURNAROUND = 'as soon as it is made';
 
+// How long a flyer usually takes, and who to write to when it is late (Thomas's wording,
+// 2026-12-07). Shown to the customer around payment. "Usually" is not a promise: the terms and
+// the signed agreement still say "as soon as it is made". The bot's payment text says the same
+// (USUAL_WAIT in leadfinder/textbot.py), so change both together.
+export const USUAL_TIME = 'usually in 2 to 15 minutes';
+export const USUAL_WAIT = `Flyers usually arrive in 2 to 15 minutes. If you haven't received yours by then, please reach out to our help team at ${CONTACT_EMAIL} and we'll be sure to take your inquiry.`;
+
 /** "pat@example.com" -> "p•••@example.com": enough for the buyer to recognise, useless to anyone else. */
 export const maskEmail = (email) => {
   const [name, domain] = String(email || '').split('@');

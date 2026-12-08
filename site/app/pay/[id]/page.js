@@ -1,6 +1,6 @@
 import Link from 'next/link';
 import { agreementRows } from '@/lib/agreement';
-import { findPackage, maskEmail, money } from '@/lib/site';
+import { findPackage, maskEmail, money, USUAL_WAIT } from '@/lib/site';
 import { getOrder } from '@/lib/store';
 import { stripeOn } from '@/lib/stripe';
 import { payNow } from './actions';
@@ -29,6 +29,7 @@ export default async function Pay({ params, searchParams }) {
         <div className="kicker">Order {order.id}</div>
         <h2>Paid, thank you. <em>Your new ad is on the way.</em></h2>
         <p className="muted">The flyer for <strong>{order.business}</strong> will be emailed to {maskEmail(order.email)}.</p>
+        <p className="muted">{USUAL_WAIT}</p>
       </main>
     );
   }

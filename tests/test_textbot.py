@@ -419,3 +419,12 @@ def test_the_owners_test_phones_get_a_first_text_without_a_do_not_call_check():
     # the check or the test list, never the test list in place of the other conditions
     assert q.index("from dnc_checks") < q.rindex("or right(") < q.index("order by l.id")
     assert "test_phones" not in tb.NEED_OPENER and "test_phones" not in tb.NEED_REPLY
+
+
+def test_the_payment_text_says_how_long_a_flyer_usually_takes_and_who_to_write_to():
+    t = tb.paid_text("bob@acefence.com", "animated")
+    assert t == ("Payment received, thank you. Your flyer is being made and will be emailed to bob@acefence.com. "
+                 "Flyers usually arrive in 2 to 15 minutes. If you haven't received yours by then, please reach out to "
+                 "our help team at admin@wright-ai-solutions.com and we'll be sure to take your inquiry.")
+    assert len(t) <= 320 and tb.problem(t) is None
+    assert "usually arrives by email in 2 to 15 minutes" in tb.facts() and "admin@wright-ai-solutions.com" in tb.facts()

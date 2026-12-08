@@ -1,7 +1,7 @@
 import { agreementText } from './agreement';
 import { alertOwner, emailOn, sendEmail } from './email';
 import { startBotRun, startFlyerRun } from './kick';
-import { findPackage, money } from './site';
+import { findPackage, money, USUAL_WAIT } from './site';
 import { saveOrder } from './store';
 
 const site = () => process.env.SITE_URL || '';
@@ -16,7 +16,7 @@ export async function orderPaid(order, paidBy) {
   if (paid.signed && paid.email && emailOn()) {
     await sendEmail({
       to: paid.email, subject: `Your order with Wright AI Solutions (${paid.id})`,
-      text: `Thank you for your order. This is your copy of the agreement you signed. Your flyer follows in a separate email.\n\n${agreementText(paid)}`,
+      text: `Thank you for your order. This is your copy of the agreement you signed. Your flyer follows in a separate email. ${USUAL_WAIT}\n\n${agreementText(paid)}`,
     }).catch((e) => console.error('Agreement copy not sent:', e.message));
   }
   if (order.source === 'text') await startBotRun(order.phone);   // the bot texts them that the payment arrived
