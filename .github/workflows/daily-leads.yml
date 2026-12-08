@@ -28,7 +28,7 @@ jobs:
   orders:
     if: ${{ inputs.orders }}
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 75
     concurrency:
       group: order-flyers
       cancel-in-progress: false

@@ -73,6 +73,7 @@ export default async function Dnc() {
             </ul>
           </section>
         )}
+        <p className="muted">Also here: <Link href="/records">Old records</Link>, the monthly check of what is past its keeping period.</p>
       </main>
     </>
   );

@@ -223,3 +223,5 @@ th, td { padding: 12px 12px 12px 0; border-bottom: 1px solid var(--line); vertic
 .promo-row .btn { padding: 10px 18px; }
 .field small.promo-ok { color: #0a7a4b; font-weight: 600; }
 .field small.promo-bad { color: #b3261e; font-weight: 600; }
+
+.order .made-pics { display: flex; flex-direction: column; gap: 8px; }

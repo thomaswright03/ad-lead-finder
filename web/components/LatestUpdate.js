@@ -12,6 +12,7 @@ export const LATEST = {
     'Text scripts 2b and 2c no longer say "one I did for another company". 2b asks "Can I send you an example of the ads I make?" and 2c says "It\u2019s $14.99 with code FLYER40. Here\u2019s an example:" with the site link.',
     'Text script 3 says "Get a better ad" in place of "Get a proven ad".',
     'Sign-in page: after five wrong passwords from the same internet address within 15 minutes, it says "Too many wrong tries" and refuses that address for 15 minutes, even with the right password.',
+    'New page "Old records" (linked at the bottom of the Do Not Call page): it shows which records are past the keeping periods in the privacy policy, with a "Delete these" button per line that asks for your PIN.',
   ],
   all: [
     'The permission request text is refused for a number that is on the registry or has not been checked in the last 31 days. The bot does not write one for those numbers either.',
@@ -22,6 +23,8 @@ export const LATEST = {
     'The dollar amounts the bot may write are now the six full prices and the six prices with the code.',
     'When someone asks the bot whether it is a bot, AI or a real person, it now answers: "I\u2019m an AI assistant that helps Thomas answer texts. Thomas reads these too and can jump in." Before, it said "assistant" without the word AI.',
     'A text that reads like a crisis now gets one fixed text right away: "I\u2019m an automated assistant and can\u2019t help with this, but people can. Call or text 988 any time, or 911 in an emergency." Then it is handed to you and you get an email marked READ NOW. It goes out even when the bot is off or in review mode, at most once a day per number, and never to a number that asked to stop.',
+    'On the first of each month you get an email listing what is past its keeping period and the exact steps to delete it. Nothing is deleted by itself.',
+    'Keeping periods: orders and uploads 2 years, leads who never bought 1 year after the last contact, texts and permission records 5 years, the do-not-contact list 10 years. Leads marked Do not contact are never in the 1-year group.',
   ],
 };
 

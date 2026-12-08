@@ -3,7 +3,7 @@
 The website saves each order as <dir>/orders/<id>.json, with the customer's current ad in
 <dir>/uploads/<id>/ and their own photos in <dir>/uploads/<id>/photos/. This makes the flyer
 for every paid order that doesn't have one yet and saves it to <dir>/flyers/<id>/:
-flyer.html, flyer.png, notes.md and status.json. The order files themselves are never changed.
+flyer.html, flyer.png, notes.md and status.json (a 3-pack also gets flyer-2 and flyer-3). The order files themselves are never changed.
 
     python -m leadfinder.orders --dir site/data
     python -m leadfinder.orders --dir site/data --id 20261207-ab12cd --include-unpaid
@@ -79,20 +79,55 @@ def tier(order: dict) -> str:
     return str(order.get("package") or "quality").split("-")[0]
 
 
-def build(order: dict, d: dict, photo: bytes | None, **kw):
-    """Make the flyer for the tier that was ordered. Basic is the plain template filled in from
-    the form; Quality is written by Claude; Animated is a Quality flyer with motion added."""
+def versions(order: dict) -> int:
+    """How many different flyers the package buys: 3 for a 3-pack, otherwise 1."""
+    return 3 if str(order.get("package") or "").endswith("-3") else 1
+
+
+def build(order: dict, d: dict, photo: bytes | None, version: int = 1, **kw):
+    """Make one flyer for the tier that was ordered. Basic is the plain template filled in from
+    the form; Quality is written by Claude; Animated is a Quality flyer with motion added.
+    ``version`` is 1, 2 or 3 for a 3-pack: each version is told to look and read differently."""
     from . import tiers
 
     which = tier(order)
     if which == "basic":
-        return tiers.basic({**order, "phone": d.get("phone")})
-    flyer = remake(d, customer_photo=photo, **kw)
+        return tiers.basic({**order, "phone": d.get("phone")}, version)
+    flyer = remake({**d, "version": version}, customer_photo=photo, **kw)
     if which == "animated" and _status(flyer) == "done":
         flyer.video = tiers.animate(flyer.html)
         if not flyer.video:
             flyer.notes += "\n\nThe animation could not be made, so only the still flyer is here. Remake this order to try again."
     return flyer
+
+
+def build_all(order: dict, d: dict, photo: bytes | None, **kw) -> tuple[str, list]:
+    """Every flyer the order paid for. Returns (status, flyers). A 3-pack is 'done' only when all
+    three are finished, because the customer is sent all three together; a later version that
+    fails is tried once more. Each version is kept off the stock photos the earlier ones used."""
+    used = set(kw.pop("used_photos", set()) or set())
+    flyers = []
+    for n in range(1, versions(order) + 1):
+        extra = {"used_photos": used} if tier(order) != "basic" else {}
+        flyer = build(order, d, photo, n, **kw, **extra)
+        if n > 1 and _status(flyer) != "done":
+            log.info("  version %d did not finish (%s), trying once more", n, _status(flyer))
+            flyer = build(order, d, photo, n, **kw, **extra)
+        flyers.append(flyer)
+        status = _status(flyer)
+        if status != "done":
+            return (status if n == 1 else "failed"), flyers
+        if getattr(flyer, "photo_page", ""):
+            used.add(flyer.photo_page)
+    return "done", flyers
+
+
+def all_notes(flyers: list) -> str | None:
+    parts = [f"{'VERSION %d OF %d\n' % (i, len(flyers)) if len(flyers) > 1 else ''}{f.notes}\n\nCHECKS: {f.review}"
+             for i, f in enumerate(flyers, 1) if f]
+    if flyers and flyers[-1] is None and len(flyers) > 1:
+        parts.append(f"VERSION {len(flyers)} could not be made, so nothing was sent. Remake this order to try again.")
+    return "\n\n".join(parts) or None
 
 
 def pending(data_dir: Path, include_unpaid: bool = False, only: str | None = None) -> list[dict]:
@@ -116,27 +151,25 @@ def pending(data_dir: Path, include_unpaid: bool = False, only: str | None = Non
 
 
 def make(order: dict, data_dir: Path, **kw) -> str:
-    """Make one order's flyer. Returns 'done', 'needs_photo' or 'failed'."""
+    """Make one order's flyer or flyers. Returns 'done', 'needs_photo' or 'failed'."""
     d, photo = details(order, data_dir)
-    flyer = build(order, d, photo, **kw)
+    status, flyers = build_all(order, d, photo, **kw)
     out = data_dir / "flyers" / order["id"]
     out.mkdir(parents=True, exist_ok=True)
-    status = _status(flyer)
-    note = ""
-    if str(order.get("package") or "").endswith("-3"):
-        note = "This is a 3-pack order: one version is made here, the other two are made by hand."
-    if flyer:
-        (out / "notes.md").write_text(f"{flyer.notes}\n\nCHECKS: {flyer.review}\n")
+    notes = all_notes(flyers)
+    if notes:
+        (out / "notes.md").write_text(notes + "\n")
     if status == "done":
-        (out / "caption.txt").write_text(flyer.caption)
-        (out / "flyer.html").write_text(flyer.html)
-        if flyer.png:
-            (out / "flyer.png").write_bytes(flyer.png)
-        if flyer.video:
-            (out / "flyer.mp4").write_bytes(flyer.video)
+        for n, flyer in enumerate(flyers, 1):
+            tail = "" if n == 1 else f"-{n}"       # flyer.png, flyer-2.png, flyer-3.png
+            (out / f"caption{tail}.txt").write_text(flyer.caption)
+            (out / f"flyer{tail}.html").write_text(flyer.html)
+            (out / f"flyer{tail}.png").write_bytes(flyer.png)
+            if flyer.video:
+                (out / f"flyer{tail}.mp4").write_bytes(flyer.video)
     (out / "status.json").write_text(json.dumps({
         "status": status, "madeAt": datetime.now(timezone.utc).isoformat(timespec="seconds"),
-        "usedCustomerPhoto": bool(photo), "hadAd": "ad_image" in d, "note": note}, indent=1))
+        "usedCustomerPhoto": bool(photo), "hadAd": "ad_image" in d, "versions": len(flyers) if status == "done" else 0}, indent=1))
     return status
 
 
@@ -173,16 +206,21 @@ def make_from_db(db, limit: int = 5, include_unpaid: bool = False, only: str | N
             if _media_type(bytes(data))}
         log.info("Order %s: %s", oid, order.get("business"))
         d, photo = details(order, None, files.get("ad"), files.get("photo"))
-        flyer = build(order, d, photo, **kw)
-        status = _status(flyer)
+        status, flyers = build_all(order, d, photo, **kw)
         done = status == "done"
+        first = flyers[0] if flyers else None
+        db.execute("create table if not exists order_flyers (order_id text not null references orders(id) on delete cascade, "
+                   "n int not null, html text, png bytea not null, video bytea, caption text, primary key (order_id, n))")
+        db.execute("delete from order_flyers where order_id = %s", (oid,))
+        for n, extra in enumerate(flyers[1:] if done else [], 2):    # versions 2 and 3 of a 3-pack
+            db.execute("insert into order_flyers (order_id, n, html, png, video, caption) values (%s, %s, %s, %s, %s, %s)",
+                       (oid, n, extra.html, extra.png, extra.video, extra.caption))
         db.execute(
             """update orders set flyer_status = %s, flyer_html = %s, flyer_png = %s, flyer_video = %s,
                  flyer_notes = %s, flyer_caption = %s, flyer_made_at = now() where id = %s""",
-            (status, flyer.html if done else None, flyer.png if done else None,
-             flyer.video if done else None,
-             f"{flyer.notes}\n\nCHECKS: {flyer.review}" if flyer else None,
-             flyer.caption if done else None, oid))
+            (status, first.html if done else None, first.png if done else None,
+             first.video if done else None, all_notes(flyers),
+             first.caption if done else None, oid))
         counts[status] = counts.get(status, 0) + 1
         log.info("  %s", status)
         tell_site(oid)

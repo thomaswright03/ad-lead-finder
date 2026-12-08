@@ -11,6 +11,7 @@ import { parseList } from './importLeads';
 import { OUTCOMES } from './outcomes';
 import { lockedFor, lockedWords, wrongTry } from './loginLimit';
 import { checkPin } from './pin';
+import { deleteOld, GROUPS } from './records';
 import { addNote, addTag, cleanTag, removeTag } from './tags';
 import { textTables } from './texts';
 import { tenDigits } from './twilio';
@@ -309,6 +310,20 @@ export async function saveDetails(_prev, form) {
   if (changed) await addNote(id, `Phone number changed from ${old.phone || 'none'} to ${phone || 'none'}.`, { by: await who() });
   revalidatePath('/', 'layout');
   return { saved: Date.now() };
+}
+
+/** Deletes one group of records that are past their keeping period, after the owner's PIN. */
+export async function deleteOldRecords(_prev, form) {
+  await requireAuth();
+  const group = GROUPS.find((g) => g.id === String(form.get('group') || ''));
+  if (!group) return { error: 'Nothing picked.' };
+  const pin = await checkPin(form.get('pin'));
+  if (!pin.ok) return { error: pin.error };
+  await botTables();
+  const count = await deleteOld(group.id);
+  console.log(`Old records deleted by ${await who()}: ${group.id}, ${count}`);
+  revalidatePath('/records');
+  return { ok: `Deleted ${count}.` };
 }
 
 /** Deletes one lead with its texts, notes and tags, after the owner's PIN. A stop request is kept. */

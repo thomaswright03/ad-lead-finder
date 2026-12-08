@@ -2,6 +2,7 @@ import { botMode, botTables } from './bot';
 import { sql, today, TZ } from './db';
 import { STOP_CONFIRMATION } from './inbound';
 import { mailOn, mailOwner } from './mail';
+import { sendReminder } from './records';
 import { optOutAlreadyRecorded, recordOptOut } from './optout';
 import { disallowedLinks, isResubscribeKeyword, latestStopRequest, liabilityFlags, stopRequestReason } from './safety';
 import { addNote, addTag, funnel, NEEDS_PERSON, TAGS } from './tags';
@@ -213,7 +214,9 @@ export async function runDaily({ day = today(-1), email = true } = {}) {
       text: reportText(data),
     });
   }
-  return { day, conversations: leads.length, failed: failed.map((c) => c.id), needsPerson: data.needsPerson.length, emailed, ...housekeeping };
+  // The first of the month: the reminder of which records are past their keeping period.
+  const records = email && today().endsWith('-01') ? await sendReminder().catch((e) => { console.error('Records reminder failed:', e.message); return false; }) : false;
+  return { day, records, conversations: leads.length, failed: failed.map((c) => c.id), needsPerson: data.needsPerson.length, emailed, ...housekeeping };
 }
 
 /** The report as plain text, for the email. The Bot page shows the same thing with links. */

@@ -172,3 +172,14 @@ create table if not exists login_tries (
   address text not null,
   at      timestamptz not null default now()
 );
+
+-- Versions 2 and 3 of a 3-pack order. Version 1 is on the order's own row.
+create table if not exists order_flyers (
+  order_id text not null references orders(id) on delete cascade,
+  n        int not null,
+  html     text,
+  png      bytea not null,
+  video    bytea,
+  caption  text,
+  primary key (order_id, n)
+);

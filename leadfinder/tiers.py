@@ -26,11 +26,11 @@ FPS = 25
 
 BASIC = """<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>{business}</title><style>
 *{{margin:0;box-sizing:border-box}}html,body{{background:#111}}body{{display:flex;justify-content:center}}
-#flyer{{width:1080px;height:1920px;background:#1565c0;color:#fff;font-family:Arial,Helvetica,sans-serif;text-align:center;
+#flyer{{width:1080px;height:1920px;background:{bg};color:#fff;font-family:Arial,Helvetica,sans-serif;text-align:center;
  padding:0 90px;display:flex;flex-direction:column;justify-content:center;overflow:hidden}}
 h1{{font-size:{name_px}px;line-height:1.05;overflow-wrap:anywhere}}
 p{{font-size:46px;margin-top:36px;line-height:1.3}}
-.o{{margin-top:90px;background:#fff;color:#1565c0;border-radius:18px;padding:44px 28px;font-size:{offer_px}px;line-height:1.05;font-weight:bold;overflow-wrap:anywhere}}
+.o{{margin-top:90px;background:#fff;color:{bg};border-radius:18px;padding:44px 28px;font-size:{offer_px}px;line-height:1.05;font-weight:bold;overflow-wrap:anywhere}}
 .o small{{display:block;font-size:40px;line-height:1.25;margin-top:16px}}
 .c{{margin-top:110px;font-size:64px;font-weight:bold}}.d{{font-size:48px;margin-top:14px}}
 </style></head><body><div id="flyer"><h1>{business}</h1><p>{line}</p>
@@ -103,7 +103,11 @@ def _fit(text: str, big: int, small: int, at: int) -> int:
     return big if len(text) <= at else max(small, int(big * at / len(text)))
 
 
-def basic_html(order: dict) -> str:
+# The plain template in three colours, so a Basic 3-pack is three flyers that look different.
+BASIC_COLOURS = {1: "#1565c0", 2: "#1b1b1b", 3: "#b3261e"}
+
+
+def basic_html(order: dict, version: int = 1) -> str:
     """The customer's answers on the plain template. Shows only what they typed."""
     e = lambda v: _html.escape(str(v or "").strip())  # noqa: E731
     business, service, area = e(order.get("business")), e(order.get("service")), e(order.get("area"))
@@ -111,7 +115,7 @@ def basic_html(order: dict) -> str:
     offer, small = (deal, price) if deal else (price, "") if price else (service, "")
     line = f"{service} in {area}" if area and offer != service else (service if offer != service else area)
     return BASIC.format(
-        business=business, line=line, offer=offer, small=f"<small>{small}</small>" if small else "",
+        bg=BASIC_COLOURS.get(version, BASIC_COLOURS[1]), business=business, line=line, offer=offer, small=f"<small>{small}</small>" if small else "",
         phone=e(order.get("phone")), name_px=_fit(business, 92, 56, 20), offer_px=_fit(offer, 108, 64, 12))
 
 
@@ -134,9 +138,9 @@ def _shot(page, path: str) -> None:
     (target.first if target.count() else page).screenshot(path=path)
 
 
-def basic(order: dict) -> Flyer | None:
+def basic(order: dict, version: int = 1) -> Flyer | None:
     """Make a Basic flyer. None (and a log line) if it can't be turned into a picture."""
-    page_html = basic_html(order)
+    page_html = basic_html(order, version)
     try:
         from playwright.sync_api import sync_playwright
 

@@ -180,6 +180,25 @@ def available(command: str = "claude") -> bool:
     return shutil.which(command) is not None
 
 
+# A 3-pack is three different flyers for the same order. Version 1 is the usual flyer; these are
+# added to the prompt for versions 2 and 3 so the three do not come out alike.
+VARIATIONS = {
+    2: "the PRICE or DEAL. The headline is the customer's price or deal exactly as they wrote it "
+       "(if they gave neither, the headline is the single strongest reason to call), in a different "
+       "layout and different colours from a problem-first flyer.",
+    3: "WHAT THE BUSINESS DOES and WHERE, said plainly and confidently, like a sign on a truck: "
+       "the service and the area as the headline, in a different layout and different colours from "
+       "a problem-first flyer and from a price-first flyer.",
+}
+
+VARIATION = """
+- THIS IS VERSION {n} OF 3 for the same customer, who paid for three different flyers and gets all
+  three together. Version 1 leads with the customer's problem. This one must look and read
+  differently: it leads with {lead}
+  Same facts, same price and deal, same phone number. Write a different caption too.
+"""
+
+
 def order_facts(o: dict) -> str:
     rows = [("What they sell", "service"), ("Area they serve", "area"), ("Price to show", "priceInfo"),
             ("Deal to show", "deal"), ("Their notes", "notes"), ("Promo code", "promo")]
@@ -338,6 +357,8 @@ def remake(d: dict, *, command: str = "claude", model: str | None = None,
         if d.get("order"):
             prompt += ORDER.format(facts=order_facts(d["order"]),
                                    ad="" if d.get("ad_image") else NO_AD)
+        if d.get("version") in VARIATIONS:
+            prompt += VARIATION.format(n=d["version"], lead=VARIATIONS[d["version"]])
         if customer_photo:
             if not photos.save_customer_photo(customer_photo, Path(tmp) / "photo.jpg"):
                 log.warning("  remake skipped for %s: the customer's photo isn't a readable image", d.get("business"))

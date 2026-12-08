@@ -699,7 +699,7 @@ def test_each_ordered_tier_gets_its_own_kind_of_flyer(monkeypatch):
     from leadfinder import orders, tiers
     from leadfinder.remake import Flyer
 
-    monkeypatch.setattr(tiers, "basic", lambda o: Flyer("<b>basic</b>", "", png=b"p"))
+    monkeypatch.setattr(tiers, "basic", lambda o, version=1: Flyer("<b>basic</b>", "", png=b"p"))
     monkeypatch.setattr(orders, "remake", lambda d, customer_photo=None, **kw: Flyer("<i>q</i>", "n", png=b"p"))
     monkeypatch.setattr(tiers, "animate", lambda html: b"mp4")
     assert orders.build({"package": "basic"}, {}, None).html == "<b>basic</b>"
@@ -709,3 +709,28 @@ def test_each_ordered_tier_gets_its_own_kind_of_flyer(monkeypatch):
     f = orders.build({"package": "animated"}, {}, None)
     assert f.png and f.video is None and "animation could not be made" in f.notes
     assert 'id="motion"' in tiers.add_motion("<body><div id='flyer'></div></body>")
+
+
+def test_a_3_pack_is_three_different_flyers_or_nothing(monkeypatch):
+    from leadfinder import orders, tiers
+    from leadfinder.remake import VARIATIONS, Flyer
+
+    seen = []
+
+    def fake(d, customer_photo=None, **kw):
+        seen.append((d["version"], set(kw.get("used_photos") or ())))
+        return Flyer(f"<i>{d['version']}</i>", "n", png=b"p", caption=f"c{d['version']}", photo_page=f"photo{d['version']}")
+
+    monkeypatch.setattr(orders, "remake", fake)
+    status, flyers = orders.build_all({"package": "quality-3"}, {}, None)
+    assert status == "done" and [f.caption for f in flyers] == ["c1", "c2", "c3"]
+    assert seen == [(1, set()), (2, {"photo1"}), (3, {"photo1", "photo2"})]      # later versions avoid earlier photos
+    assert set(VARIATIONS) == {2, 3}
+    assert orders.build_all({"package": "quality"}, {}, None)[0] == "done" and len(seen) == 4
+    # Version 3 fails twice: the order is not finished, so nothing is sent.
+    monkeypatch.setattr(orders, "remake", lambda d, customer_photo=None, **kw: None if d["version"] == 3 else fake(d, **kw))
+    status, flyers = orders.build_all({"package": "quality-3"}, {}, None)
+    assert status == "failed" and flyers[-1] is None and "VERSION 3 could not be made" in orders.all_notes(flyers)
+    # The plain template comes in three colours.
+    order = {"business": "A", "service": "s", "phone": "1"}
+    assert len({tiers.basic_html(order, v) for v in (1, 2, 3)}) == 3

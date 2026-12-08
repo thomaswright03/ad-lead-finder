@@ -21,6 +21,11 @@ export async function sendEmail({ to, subject, text, attachments = [] }) {
 /** The message the inbox offers before a flyer is sent; it can be edited there. */
 export function draftMessage(order) {
   const first = (order.name || '').split(' ')[0] || 'there';
+  const more = order.flyer?.more || [];
+  if (more.length) {
+    const all = [{ n: 1, caption: order.flyer?.caption || '' }, ...more];
+    return `Hi ${first},\n\nYour ${all.length} new ads for ${order.business} are attached${order.flyer?.hasVideo ? ', each as a video with a still picture of it too' : ''}. They are ${all.length} different takes, numbered in the file names. Post them as Stories or Reels, or boost one in place of your current ad and swap in the next when it gets stale.\n\n${all.map((f) => `Caption for flyer ${f.n}:\n\n${f.caption || ''}`).join('\n\n')}\n\nWant anything changed? Reply to this email and tell us what.\n\n${BUSINESS}`;
+  }
   return `Hi ${first},\n\nYour new ad for ${order.business} is attached${order.flyer?.hasVideo ? ' as a video, with a still picture of it too' : ''}. Post it as a Story or Reel, or boost it in place of your current ad.\n\nCaption to paste with it:\n\n${order.flyer?.caption || ''}\n\nWant anything changed? Reply to this email and tell us what.\n\n${BUSINESS}`;
 }
 
