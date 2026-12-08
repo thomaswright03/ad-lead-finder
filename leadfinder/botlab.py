@@ -78,7 +78,11 @@ class Lab:
         self.notes: list[str] = []
         self.order: dict | None = None     # an order taken in this conversation: {"id", "order", "paid"}
         self.tag("ai-outreach-eligible")
-        self.send(tb.opener(self.business), "Opening text. Fixed wording, no AI.")
+        # As live: the permission request, their YES, and the fixed text they get right after it.
+        # The conversation is ready for whatever the lead says next.
+        self.send(tb.consent_request(self.business), "Permission request. Fixed wording, no AI.")
+        self.items.append({"kind": "in", "body": "YES", "picture": False})
+        self.send(tb.after_yes(), "Sent right after their YES. Fixed wording, no AI.")
         self.tag("ai-outreach-sent")
 
     def texts(self) -> list[tuple[str, str]]:

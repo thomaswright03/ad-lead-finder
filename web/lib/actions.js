@@ -202,7 +202,7 @@ export async function setTextOk(form) {
     // They said yes on the call: the one text they get now asks for it in writing (reply YES).
     await addTag(id, 'ai-outreach-eligible', { by: await who() });
     const [lead] = await sql`select business from leads where id = ${id}`;
-    const res = await deliver(id, consentRequest(lead?.business), { by: await who(), consentRequest: true });
+    const res = await deliver(id, consentRequest(lead?.business, await who()), { by: await who(), consentRequest: true });
     if (res.ok) await sql`update bot_drafts set status = 'dismissed' where lead_id = ${id} and kind = 'consent' and status in ('draft', 'queued')`;
     if (res.ok) await worked(id, await who(), 'text');
   } else await removeTag(id, 'ai-outreach-eligible');

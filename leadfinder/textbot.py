@@ -84,11 +84,13 @@ OPENER = ("Hi, this is {sender}. You said I could text you about ads for {busine
           "Any questions, just text me back. Reply STOP to opt out.")
 
 COMPANY = os.environ.get("TEXT_COMPANY") or "Wright AI Solutions"
-# The one text that may go to a number with no written permission on file. The same sentence as
-# consentRequest in web/lib/consent.js; the app stores it, with their YES, as the proof.
-CONSENT_REQUEST = ("{company}: you said we could text you about ad flyers for {business}. "
-                   "Reply YES to get marketing texts from us at this number. Some are written with automated help. "
-                   "Up to 4 msgs/month. Consent is not a condition of buying. Msg & data rates may apply. Reply STOP to opt out.")
+# The one text that may go to a number with no written permission on file. It reads as a follow-up
+# to the call where they said yes, and ends with the fine print that makes their YES count. The same
+# text as consentRequest in web/lib/consentWords.js when no person's name is on it; the app stores
+# it, with their YES, as the proof.
+FINE_PRINT = "(You're agreeing to marketing texts from us, some automated. Not required to buy. Msg & data rates may apply. STOP to opt out.)"
+CONSENT_REQUEST = ("Hey, it's {company}, we talked earlier about ads for {business}. "
+                   "OK if we text you a few flyer examples? Reply YES and we'll send them.\n\n" + FINE_PRINT)
 
 
 def consent_request(business: str) -> str:
@@ -228,6 +230,13 @@ def escalation(body: str) -> str | None:
         if re.search(pattern, body or "", re.I):
             return why
     return None
+
+
+def after_yes() -> str:
+    """What they get right after their YES (afterYes in web/lib/consentWords.js sends the real one)."""
+    return (f"Thanks, you're set. Here are examples of the flyers we make for local businesses: {SITE} "
+            f"Your promo code {PROMO_CODE} brings a flyer down to ${PACKAGES['basic'][1]} (regular ${FULL['basic'][1]}). "
+            "Any questions, just text back. Reply STOP to opt out.")
 
 
 def opener(business: str) -> str:

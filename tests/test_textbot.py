@@ -10,6 +10,16 @@ def test_opener_is_fixed_and_passes_its_own_checks():
     assert tb.problem(text) is None
 
 
+def test_permission_request_is_a_follow_up_with_the_fine_print_last():
+    text = tb.consent_request("Ace Fence")
+    assert text.startswith("Hey, it's Wright AI Solutions, we talked earlier about ads for Ace Fence.")
+    assert "Reply YES" in text and text.endswith(tb.FINE_PRINT) and len(text) <= 320
+    for part in ("marketing texts", "some automated", "Not required to buy", "STOP to opt out"):
+        assert part in text
+    after = tb.after_yes()
+    assert tb.SITE in after and tb.PROMO_CODE in after and "$14.99" in after and "$24.99" in after
+
+
 def test_stop_in_any_wording():
     for body in ["STOP", "stop.", "Unsubscribe", "please stop texting me", "don't text me again", "remove me", "leave me alone"]:
         assert tb.is_stop(body), body

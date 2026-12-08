@@ -21,11 +21,12 @@ def outs(l):
     return [i["body"] for i in l.items if i["kind"] == "out"]
 
 
-def test_it_starts_with_the_real_opening_text():
+def test_it_starts_the_way_a_live_conversation_does():
     l = lab()
-    assert outs(l) == [tb.opener("Ace Fence")] and l.tags == ["ai-outreach-eligible", "ai-outreach-sent"]
+    assert outs(l) == [tb.consent_request("Ace Fence"), tb.after_yes()] and l.tags == ["ai-outreach-eligible", "ai-outreach-sent"]
+    assert [i["kind"] for i in l.items] == ["out", "in", "out"] and l.items[1]["body"] == "YES"
     l.start("Gila Landscaping")
-    assert "Gila Landscaping" in outs(l)[0] and len(l.items) == 1
+    assert "Gila Landscaping" in outs(l)[0] and len(l.items) == 3
 
 
 def test_a_price_question_gets_answered():
@@ -39,9 +40,9 @@ def test_a_stop_request_is_confirmed_once_and_then_nothing_is_sent():
     l.say("please stop texting me")
     assert outs(l)[-1] == bl.STOP_CONFIRMATION and l.status() == "blocked"
     l.say("hello?")
-    assert len(outs(l)) == 2 and "ai-needs-human" in l.tags
+    assert len(outs(l)) == 3 and "ai-needs-human" in l.tags
     l.quiet()
-    assert len(outs(l)) == 2
+    assert len(outs(l)) == 3
 
 
 def test_the_confirmation_is_the_apps_own_sentence():
@@ -52,11 +53,11 @@ def test_the_confirmation_is_the_apps_own_sentence():
 def test_a_call_request_goes_to_a_person_and_can_be_given_back():
     l = lab()
     l.say("can you call me")
-    assert l.status() == "waiting" and len(outs(l)) == 1
+    assert l.status() == "waiting" and len(outs(l)) == 2
     l.say("hello, anyone")
-    assert len(outs(l)) == 1                      # a person has it: the bot stays quiet
+    assert len(outs(l)) == 2                      # a person has it: the bot stays quiet
     l.give_back()
-    assert l.status() == "answering" and len(outs(l)) == 2
+    assert l.status() == "answering" and len(outs(l)) == 3
 
 
 def test_a_blocked_draft_shows_what_claude_wrote():
@@ -68,7 +69,7 @@ def test_a_blocked_draft_shows_what_claude_wrote():
 def test_two_nudges_and_never_a_third():
     l = lab()
     l.quiet(), l.quiet(), l.quiet()
-    assert outs(l)[1:] == ["nudge 1", "nudge 2"] and "ai-followup-2-sent" in l.tags
+    assert outs(l)[2:] == ["nudge 1", "nudge 2"] and "ai-followup-2-sent" in l.tags
 
 
 def test_other_instructions_are_used_only_when_set():
@@ -104,7 +105,7 @@ def test_an_order_gets_the_fixed_pay_link_text_and_then_a_paid_confirmation():
     l.pay()                                       # pressing it twice texts nothing more
     assert outs(l).count(tb.paid_text("amy@falconpools.com")) == 1
     l.quiet()
-    assert len(outs(l)) == 3                      # a paid order ends the nudges
+    assert len(outs(l)) == 4                      # a paid order ends the nudges
 
 
 def test_a_picture_reads_as_a_picture_to_the_bot():

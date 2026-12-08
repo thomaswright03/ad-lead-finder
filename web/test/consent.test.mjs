@@ -1,18 +1,28 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { afterYes, consentRequest, saysYes } from '../lib/consentWords.js';
+import { afterYes, consentRequest, FINE_PRINT, saysYes } from '../lib/consentWords.js';
 import { textingHours } from '../lib/hours.js';
 
 test('only a whole-message yes counts as written permission', () => {
-  for (const yes of ['YES', 'Yes.', 'yes!', ' y ', 'Yes please', 'ok', 'Yep', 'sure']) assert.equal(saysYes(yes), true, yes);
-  for (const no of ['', 'yes but call me first', 'no', 'who is this?', 'yesterday', 'STOP', 'maybe']) assert.equal(saysYes(no), false, no);
+  for (const yes of ['YES', 'Yes.', 'yes!', ' y ', 'Yes please', 'ok', 'Yep', 'sure', 'ya', 'Send them', 'yes send them over', 'go ahead', 'Sounds good!', 'please do', 'sure send it']) assert.equal(saysYes(yes), true, yes);
+  for (const no of ['', 'yes but call me first', 'no', 'who is this?', 'yesterday', 'STOP', 'maybe', 'send me a price first', 'ok who is this', 'not sure', 'dont send them']) assert.equal(saysYes(no), false, no);
 });
 
-test('the permission request names the sender, the purpose and how to stop', () => {
-  const t = consentRequest('Ace Fence');
-  for (const part of ['Wright AI Solutions', 'Ace Fence', 'Reply YES', 'marketing texts', 'not a condition of buying', 'Reply STOP']) assert.ok(t.includes(part), part);
+test('the permission request reads as a follow-up to the call and ends with the fine print', () => {
+  const t = consentRequest('Ace Fence', 'Thomas Wright');
+  assert.ok(t.startsWith("Hey, it's Thomas with Wright AI Solutions, we talked earlier about ads for Ace Fence."), t);
+  for (const part of ['Reply YES', 'marketing texts', 'some automated', 'Not required to buy', 'Msg & data rates may apply', 'STOP to opt out']) assert.ok(t.includes(part), part);
+  assert.ok(t.endsWith(FINE_PRINT));
   assert.ok(t.length <= 320, `too long: ${t.length}`);
   assert.ok(afterYes().includes('Reply STOP'));
+});
+
+test('with no person behind it, the request is signed by the company alone', () => {
+  for (const from of [undefined, '', 'Bot', 'Bot (auto)']) {
+    const t = consentRequest('Ace Fence', from);
+    assert.ok(t.startsWith("Hey, it's Wright AI Solutions, we talked earlier about ads for Ace Fence. OK if we text you"), t);
+    assert.ok(t.endsWith(FINE_PRINT));
+  }
 });
 
 test('texting hours follow the lead’s area code', () => {
