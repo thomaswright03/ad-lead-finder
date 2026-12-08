@@ -1,5 +1,6 @@
 import { ChoosePassword } from '@/components/PeopleForms';
 import { MIN_PASSWORD, personBySetupToken } from '@/lib/people';
+import { logged } from '@/lib/log';
 
 export const dynamic = 'force-dynamic';
 export const metadata = { robots: { index: false, follow: false } };
@@ -7,7 +8,7 @@ export const metadata = { robots: { index: false, follow: false } };
 // The one-time link a new person gets: they choose their own password here. Nobody else sees it.
 export default async function Join({ params }) {
   const { token } = await params;
-  const person = await personBySetupToken(token).catch(() => null);
+  const person = await personBySetupToken(token).catch(logged('join page: personBySetupToken()', null));
   return (
     <main className="login">
       <h1>Lead calls</h1>

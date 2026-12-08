@@ -1,23 +1,74 @@
 # Copy to config.yaml and edit.
 
-# Every keyword is searched once per city ("plumbing Phoenix", "plumbing Mesa", ...).
-# The Ad Library matches words in the ad's text, so phrases local businesses
-# actually write ("free estimate", "call today") work well.
+# This file is the production config: the daily GitHub Actions run copies it to config.yaml.
+#
+# Every keyword is searched once per city ("plumbing Phoenix", "plumbing Mesa", ...). The Ad Library
+# matches words in the ad's text, so a city name only finds ads that say it; that is why the list of
+# Arizona cities is long. That is far more searches than one run has time for: each run starts with
+# the searches it ran longest ago (and, among those, the ones that found leads before), so the whole
+# grid is covered every few days. Phrases local businesses actually write ("free estimate",
+# "call today") work well. See "Per search" at the end of a run's log for what each one found.
 keywords:
   - free estimate
   - call or text
   - licensed and insured
+  - family owned
   - plumbing
   - lawn care
+  - landscaping
   - house cleaning
   - pool cleaning
+  - pool service
   - pressure washing
   - roofing
   - HVAC
+  - AC repair
+  - handyman
+  - painting
+  - pest control
+  - tree service
+  - junk removal
+  - carpet cleaning
+  - window cleaning
+  - garage door
+  - electrician
+  - mobile detailing
+  - concrete
+  - pavers
+  - artificial turf
+  - epoxy floors
+  - fence
+  - remodeling
+  - movers
+  - dog grooming
+  - lash
+  - barber
 cities:
   - Phoenix
   - Mesa
   - Scottsdale
+  - Chandler
+  - Gilbert
+  - Glendale
+  - Tempe
+  - Peoria
+  - Surprise
+  - Goodyear
+  - Avondale
+  - Buckeye
+  - Queen Creek
+  - San Tan Valley
+  - Tucson
+  - Marana
+  - Flagstaff
+  - Prescott
+  - Yuma
+  - Casa Grande
+  - Maricopa
+  - Lake Havasu
+  - Arizona
+  - East Valley
+  - West Valley
 
 # Extra searches used exactly as written.
 queries: []
@@ -31,6 +82,9 @@ scrape:
   pause_between_searches: [6, 12]
   page_lookup_pause: [2, 4]
   scroll_delay: [1.2, 2.5]
+  # Stop starting new searches after this many minutes (a search plus its company checks takes
+  # about half a minute). Keeps the daily run inside its GitHub Actions time limit.
+  search_minutes: 45
   # Only fetch ads that started this many days ago (newest, oldest), so brand-new
   # ads never use up the per-search limit. Match filters.min/max_days_running.
   start_date_window_days: [10, 300]
@@ -65,6 +119,9 @@ filters:
   lookup_contact: true
   # Still no phone? Put it on the "Message by hand" list instead of dropping it.
   message_by_hand: true
+  # A company that failed (too many ads, a video ad, ads too new) is looked at again after this many
+  # days, since its ads change. A company that became a lead is never listed twice. 0 = never again.
+  recheck_after_days: 30
 
 # Ready-to-paste first messages for the "Message by hand" list (rotated).
 # {business}, {trade} and {city} are filled in. You send these yourself; the tool never does.
@@ -84,19 +141,22 @@ ai:
 # Only used when ai.enabled is true: a lead must be rated one of these by Claude.
 accept_quality: [terrible]
 min_score: 5
-# Stop the run once this many leads are found.
-target_leads: 25
+# How many leads to call a normal daily run should save. A run that saves fewer says so in its log
+# and emails the owner (leadfinder/runs.py), and the /admin status pages show it. Thomas: confirm.
+daily_target: 20
+# Stop the run once this many leads are found (above the target, so a good day is not cut short).
+target_leads: 40
 
 # Step 2: remake each new lead's ad into a 9:16 flyer + caption with Claude Code (prompts/flyer-remake.md).
 # Uses your Claude subscription, not an API key: the login on this computer, or a token from
-# `claude setup-token` saved as CLAUDE_CODE_OAUTH_TOKEN in .env. Skipped if `claude` isn't installed.
+# `claude setup-token` saved as the CLAUDE_CODE_OAUTH_TOKEN secret. Skipped if `claude` isn't installed.
 remake:
   enabled: true
   max_per_run: 10          # each flyer takes a few minutes and uses your Claude plan's usage
   timeout_seconds: 600
-  # model: sonnet          # leave out to use your Claude Code default
+  # The model and the Claude Code version are pinned in claude.json at the top of the repository.
 
-# Storage: if a DATABASE_URL is set (in .env or the environment), leads and the "never repeat"
+# Storage: if a DATABASE_URL is set in the environment, leads and the "never repeat"
 # memory go to that Postgres (Neon) database, which the calling app in web/ reads.
 # The Google Sheet below is optional and stays empty by default.
 google_sheet:

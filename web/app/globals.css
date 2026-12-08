@@ -483,3 +483,95 @@ main > section.pipeline {
   .stephead-in { padding-left: 54px; gap: 12px; }
 }
 @media (prefers-reduced-motion: reduce) { .side, .side-link, .side-toggle svg { transition: none; } }
+
+/* Phones: nothing may be wider than the screen. Grid and flex children may shrink below their
+   content, inputs and pictures never overflow, and the tab strip gets its own row and scrolls. */
+.field > *, .importform > *, .card > *, .row > * { min-width: 0; }
+input, textarea, select, img, video, iframe { max-width: 100%; }
+textarea { width: 100%; }
+input[type="file"] { width: 100%; font-size: .9rem; }
+@media (max-width: 560px) {
+  .stephead-in { flex-wrap: wrap; row-gap: 0; padding-top: 10px; }
+  .stephead-name { min-height: 32px; }
+  .tabs { flex: 1 0 100%; margin: 0 -16px 0 -54px; padding: 0 16px 0 46px; }
+}
+
+/* Labels over inputs (sign-in, settings) */
+.field { font-weight: 600; font-size: .9rem; }
+.field input, .field textarea, .field select { font-weight: 400; }
+.field.inline { display: inline-grid; }
+.stack { display: grid; gap: 12px; margin-top: 14px; }
+.login label.field input { min-height: 44px; }
+
+/* The owner's Settings page */
+.side-dot.gear i { width: 9px; height: 9px; border-radius: 3px; background: transparent; border: 1.5px solid var(--pl-dim); transform: rotate(45deg); }
+.side .on .side-dot.gear i { border-color: #fff; }
+.setup { list-style: none; padding: 0; margin: 10px 0 0; display: grid; gap: 8px; }
+.setup li { display: grid; grid-template-columns: 170px 1fr; gap: 12px; padding: 10px 12px; border-radius: 10px; background: var(--soft); }
+.setup li::before { content: none; }
+.setup li.ok b { color: var(--good); }
+.setup li.todo { background: var(--warn-bg); color: var(--warn-ink); }
+@media (max-width: 560px) { .setup li { grid-template-columns: 1fr; gap: 2px; } }
+
+/* Results: the funnel from a lead found to money in */
+.funnel-wrap { overflow-x: auto; margin: 16px 0 8px; background: var(--card); border: 1px solid var(--line); border-radius: 16px; box-shadow: var(--shadow); }
+.funnel { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+.funnel th, .funnel td { padding: 11px 14px; text-align: right; border-bottom: 1px solid var(--line); white-space: nowrap; }
+.funnel th[scope="row"], .funnel thead th:first-child { text-align: left; font-weight: 600; }
+.funnel thead th { font-size: .78rem; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); }
+.funnel tr:last-child > * { border-bottom: 0; }
+.funnel-n { font-size: 1.15rem; font-weight: 700; color: var(--ink); text-decoration: none; display: inline-block; min-width: 44px; min-height: 30px; }
+.funnel-n:hover { color: var(--accent); text-decoration: underline; }
+.funnel small { display: block; color: var(--muted); font-size: .76rem; }
+.funnel-money th, .funnel-money td { background: var(--soft); }
+
+/* /admin: the status page */
+.admin-page { max-width: 980px; }
+.admin-head { display: flex; justify-content: space-between; align-items: flex-end; gap: 16px; flex-wrap: wrap; margin: 10px 0 18px; }
+.admin-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+.kicker { text-transform: uppercase; letter-spacing: .12em; font-size: .72rem; color: var(--muted); font-weight: 700; margin: 0; }
+.status-board { --ok: #0f7a55; --warning: #a15c07; --down: #b3372b; --unknown: #5c6675; }
+@media (prefers-color-scheme: dark) { .status-board { --ok: #4fd1a1; --warning: #f3c48f; --down: #f08a7e; --unknown: #9aa5b5; } }
+.status-overall { display: flex; align-items: center; flex-wrap: wrap; gap: 10px 14px; padding: 18px 20px; border-radius: 16px; background: var(--card);
+  border: 1px solid var(--line); border-left: 6px solid var(--st); box-shadow: var(--shadow); }
+.status-overall strong { font-size: 1.15rem; }
+.st-ok { --st: var(--ok); } .st-warning { --st: var(--warning); } .st-down { --st: var(--down); } .st-unknown { --st: var(--unknown); }
+.st-word { display: inline-block; padding: 2px 10px; border-radius: 999px; font-weight: 800; font-size: .78rem; letter-spacing: .04em; text-transform: uppercase;
+  color: var(--st); background: color-mix(in srgb, var(--st) 14%, transparent); border: 1px solid color-mix(in srgb, var(--st) 35%, transparent); }
+.status-group { margin-top: 26px; }
+.status-group h3 { font-size: 1.1rem; }
+.status-rows { list-style: none; padding: 0; margin: 10px 0 0; display: grid; gap: 10px; }
+.status-row { background: var(--card); border: 1px solid var(--line); border-left: 4px solid var(--st); border-radius: 12px; padding: 12px 16px; }
+.status-top { display: flex; align-items: center; gap: 10px; }
+.status-name { flex: 1; }
+.st-dot { width: 10px; height: 10px; border-radius: 50%; background: var(--st); flex: none; }
+.status-detail { margin: 6px 0 0; font-size: .92rem; }
+.status-times { display: flex; flex-wrap: wrap; gap: 4px 20px; margin: 8px 0 0; font-size: .8rem; color: var(--muted); }
+.status-times div { display: flex; gap: 6px; }
+.status-times dt { font-weight: 600; }
+.status-times dd { margin: 0; }
+
+/* Error and not-found pages */
+.oops { max-width: 520px; margin: 14vh auto 0; text-align: center; }
+.oops .code { font-size: .8rem; letter-spacing: .14em; text-transform: uppercase; color: var(--muted); font-weight: 700; }
+.oops h1 { margin: 8px 0 10px; }
+.oops .row { justify-content: center; margin-top: 18px; }
+
+/* Motion: quick (150-250 ms), transform and opacity only, and none of it delays an action. */
+@keyframes rise { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+@keyframes fade { from { opacity: 0; } to { opacity: 1; } }
+main { animation: rise .22s ease-out both; }
+.card, .status-row, .funnel-wrap { animation: rise .25s ease-out both; }
+.notice, .error, .ok-saved, [role="alert"] { animation: fade .2s ease-out both; }
+.btn { transition: transform .12s ease, background-color .15s ease, border-color .15s ease, box-shadow .15s ease, opacity .15s ease; }
+.btn:active:not(:disabled) { transform: scale(.97); }
+.btn:disabled { opacity: .6; }
+.tabs a { transition: color .15s ease, border-color .2s ease; }
+.list li, .tag { transition: background-color .15s ease, opacity .15s ease; }
+.side-shade { animation: fade .2s ease-out both; }
+@media (prefers-reduced-motion: reduce) {
+  main, .card, .status-row, .funnel-wrap { animation: fade .01s both; }
+  .notice, .error, .ok-saved, [role="alert"], .side-shade { animation: none; }
+  .btn, .tabs a, .list li, .tag { transition: none; }
+  .btn:active:not(:disabled) { transform: none; }
+}

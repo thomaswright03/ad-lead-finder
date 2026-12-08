@@ -1,3 +1,5 @@
+import { PRICE_LIST } from './prices.js';
+
 // Everything a customer sees about the offer lives here, so prices and promises change in one place.
 export const BUSINESS = 'Wright AI Solutions';
 // Who the customer is dealing with, as shown in the terms, the privacy policy and the footer.
@@ -10,28 +12,29 @@ export const BUSINESS_PHONE = '(623) 263-2526';
 // as the version the customer agreed to.
 export const TERMS_VERSION = '2026-12-08';
 
-// The prices below are the full prices: what anyone who finds the site pays. Businesses we reach
-// out to get a promo code (lib/promo.js) that takes PROMO_PERCENT off. No crossed-out prices: a
-// "was" price is only shown once the service has really sold at it.
-export const PROMO_PERCENT = 40;
-/** The price after a promo code, to the cent. */
-export const withPromo = (price, percent = PROMO_PERCENT) => Math.round(price * (100 - percent)) / 100;
+// Prices come from the one price list, prices.json at the top of the repository (copied into
+// lib/prices.js): "full" is what anyone who finds the site pays; "promo" is the price with the promo
+// code (lib/promo.js), which only businesses we reach out to get. Both are written out in the list,
+// never worked out from a percentage. No crossed-out prices: a "was" price is only shown once the
+// service has really sold at it.
+export const PROMO_PERCENT = PRICE_LIST.promo.percent;
+const listed = (id) => PRICE_LIST.packages.find((p) => p.id === id);
 
 // Each tier sells as 1 flyer or a 3-pack.
 export const TIERS = [
   {
     id: 'basic',
     name: 'Basic',
-    single: 24.99,
-    pack: 51.99,
+    single: listed('basic').full,
+    pack: listed('basic-3').full,
     blurb: 'Your ad on a clean template: your headline, price and phone number.',
     includes: ['9:16 for Stories and Reels', 'Plain template layout', 'Caption with hashtags'],
   },
   {
     id: 'quality',
     name: 'Quality',
-    single: 31.99,
-    pack: 64.99,
+    single: listed('quality').full,
+    pack: listed('quality-3').full,
     popular: true,
     blurb: 'Rebuilt from scratch around the problem your customer feels, your price and one real deal.',
     includes: ['Custom 9:16 flyer', 'Hook written for your customer', 'Real photo of the problem, never AI art', 'Caption with hashtags'],
@@ -39,18 +42,22 @@ export const TIERS = [
   {
     id: 'animated',
     name: 'Animated',
-    single: 47.99,
-    pack: 97.99,
+    single: listed('animated').full,
+    pack: listed('animated-3').full,
     blurb: 'A quality flyer with motion, like the hook typing out or the price stamping in, to stop the scroll in Reels and Stories.',
     includes: ['Custom 9:16 flyer', 'Short looping animation (video file)', 'Still version included', 'Caption with hashtags'],
   },
 ];
 
 // Orderable packages: "quality" is 1 flyer, "quality-3" is the 3-pack.
+// price is the full price, promoPrice the price with a promo code.
 export const PACKAGES = TIERS.flatMap((t) => [
-  { id: t.id, tier: t.id, qty: 1, name: `${t.name} flyer`, price: t.single },
-  { id: `${t.id}-3`, tier: t.id, qty: 3, name: `3 ${t.name.toLowerCase()} flyers`, price: t.pack },
+  { id: t.id, tier: t.id, qty: 1, name: listed(t.id).name, price: listed(t.id).full, promoPrice: listed(t.id).promo },
+  { id: `${t.id}-3`, tier: t.id, qty: 3, name: listed(`${t.id}-3`).name, price: listed(`${t.id}-3`).full, promoPrice: listed(`${t.id}-3`).promo },
 ]);
+
+/** What this package costs: the promo price with a good promo code, otherwise the full price. */
+export const priceOf = (pkg, promo) => (promo ? pkg.promoPrice : pkg.price);
 
 // Placeholders for Thomas to confirm before the site goes public.
 // What the site says about delivery. The flyer is made by an automatic job that starts when the

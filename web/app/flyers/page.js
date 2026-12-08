@@ -5,6 +5,7 @@ import { PACKAGES } from '@/lib/payoutRules';
 import { SITE } from '@/lib/templates';
 
 export const dynamic = 'force-dynamic';
+export const metadata = { title: 'Orders and flyers' };
 
 const STATE = {
   needs_photo: ['Needs a photo', 's-bad'], failed: ['Could not be made', 's-bad'], done: ['Made', 's-good'], making: ['Being made', ''],

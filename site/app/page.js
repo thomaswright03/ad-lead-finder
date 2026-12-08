@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import LazyVideo from './LazyVideo';
 import { CONTACT_EMAIL, TIERS, TURNAROUND, USUAL_TIME, money } from '@/lib/site';
 
 const QUALITY = money(TIERS.find((t) => t.id === 'quality').single);
@@ -22,14 +23,14 @@ export default function Home() {
         </div>
         <figure className="hero-ex">
           <div className="phone-frame">
-            <img src="/examples/quality.png" alt="Example flyer: 'That's not a pool. That's a pond.' with $75 off a green pool cleanup" />
+            <img src="/examples/quality.webp" width="720" height="1280" fetchPriority="high" alt="Example flyer: 'That's not a pool. That's a pond.' with $75 off a green pool cleanup" />
           </div>
           <figcaption className="muted">Example for a made-up business</figcaption>
         </figure>
       </div>
 
       <section className="alt">
-        <div className="wrap">
+        <div className="wrap reveal">
           <div className="kicker">Before and after</div>
           <h2>Same business. Same budget. Different ad.</h2>
           <p className="muted">Most boosted posts look like a business card. Ours start with the moment your customer feels the problem.</p>
@@ -45,7 +46,7 @@ export default function Home() {
             </figure>
             <div className="arrow">→</div>
             <figure>
-              <div className="good-ad"><img src="/examples/quality.png" alt="Remade flyer for a pool cleaning business" /></div>
+              <div className="good-ad"><img src="/examples/quality.webp" width="720" height="1280" loading="lazy" alt="Remade flyer for a pool cleaning business" /></div>
               <figcaption>Our remake<span>The problem in their words, a real photo, a price and a deadline.</span></figcaption>
             </figure>
           </div>
@@ -53,21 +54,21 @@ export default function Home() {
       </section>
 
       <section id="examples">
-        <div className="wrap">
+        <div className="wrap reveal">
           <div className="kicker">Examples</div>
           <h2>One business, three ways.</h2>
           <p className="muted">Dunkwell Pool Care is a made-up business we use for examples. Here&apos;s the same deal at each level.</p>
           <div className="examples">
             <figure>
-              <img src="/examples/basic.png" alt="Basic example: plain template with the business name, $75 off and the phone number" />
+              <img src="/examples/basic.webp" width="720" height="1280" loading="lazy" alt="Basic example: plain template with the business name, $75 off and the phone number" />
               <figcaption><strong>Basic</strong> · {money(TIERS[0].single)}<span>Clean template with your name, deal and number.</span></figcaption>
             </figure>
             <figure>
-              <img src="/examples/quality.png" alt="Quality example: real photo of a green pool with the hook 'That's not a pool. That's a pond.'" />
+              <img src="/examples/quality.webp" width="720" height="1280" loading="lazy" alt="Quality example: real photo of a green pool with the hook 'That's not a pool. That's a pond.'" />
               <figcaption><strong>Quality</strong> · {money(TIERS[1].single)}<span>A hook about the problem, a real photo and a dated deal.</span></figcaption>
             </figure>
             <figure>
-              <video src="/examples/animated.mp4" poster="/examples/quality.png" autoPlay loop muted playsInline aria-label="Animated example: the hook types itself out, then the deal appears" />
+              <LazyVideo src="/examples/animated.mp4" poster="/examples/quality.webp" label="Animated example: the hook types itself out, then the deal appears" />
               <figcaption><strong>Animated</strong> · {money(TIERS[2].single)}<span>The quality flyer, moving: the hook types out and the deal lands.</span></figcaption>
             </figure>
           </div>
@@ -75,7 +76,7 @@ export default function Home() {
       </section>
 
       <section id="how" className="alt">
-        <div className="wrap">
+        <div className="wrap reveal">
           <div className="kicker">How it works</div>
           <h2>Three steps. No calls, no meetings.</h2>
           <div className="steps">
@@ -117,7 +118,7 @@ export default function Home() {
       </section>
 
       <section id="pricing">
-        <div className="wrap">
+        <div className="wrap reveal">
           <h2>Pick your flyer.</h2>
           <p className="muted">One-time price. No subscription.</p>
           <div className="prices">
@@ -143,7 +144,7 @@ export default function Home() {
       </section>
 
       <section className="alt">
-        <div className="wrap">
+        <div className="wrap reveal">
           <div className="kicker">Questions</div>
           <h2>Good questions.</h2>
           <div className="faq">

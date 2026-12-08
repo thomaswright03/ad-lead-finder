@@ -19,6 +19,7 @@ import { codeOf } from '@/lib/people';
 import { tenDigits, twilioOn } from '@/lib/twilio';
 
 export const dynamic = 'force-dynamic';
+export const metadata = { title: 'Texts' };
 
 const TABS = { unread: 'Unread', all: 'All', starred: 'Starred', needs: 'Needs you' };
 

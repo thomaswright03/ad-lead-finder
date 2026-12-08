@@ -248,7 +248,8 @@ def save_customer_photo(data: bytes, dest: str | Path) -> bool:
 
     try:
         img = ImageOps.exif_transpose(Image.open(io.BytesIO(data))).convert("RGB")
-    except Exception:  # noqa: BLE001
+    except Exception as e:  # noqa: BLE001
+        log.warning("the customer's photo is not a readable image: %s", e)
         return False
     img.thumbnail((2160, 2160))
     img.save(dest, quality=90)

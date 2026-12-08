@@ -1,9 +1,13 @@
+import Link from 'next/link';
 import Nav from '@/components/Nav';
+import { funnelFor, rate, STEPS, WINDOWS } from '@/lib/results';
 import { requireAuth } from '@/lib/auth';
 import { TZ, safe, sql, today } from '@/lib/db';
 import { OUTCOMES, STATUSES } from '@/lib/outcomes';
 
 export const dynamic = 'force-dynamic';
+export const metadata = { title: 'Results' };
+const money = (n) => `$${Number(n || 0).toFixed(2)}`;
 
 function Bars({ rows, labels }) {
   const max = Math.max(1, ...rows.map((r) => r.n));
@@ -46,7 +50,8 @@ export default async function Report() {
     select to_char(d, 'Dy Mon DD') as k, count(*)::int as n
     from (select ${day} as d from activities where outcome <> 'note') x
     where d > ${t}::date - 14 group by d order by d desc`, []);
-  const pct = (a, b) => (b ? `${Math.round((a / b) * 100)}%` : 'n/a');
+  const pct = (a, b) => (b ? `${Math.round((a / b) * 100)}%` : '–');
+  const funnels = await Promise.all(WINDOWS.map(([d]) => funnelFor(d).catch((e) => { console.error('Results not counted:', e.message); return null; })));
   const labels = Object.fromEntries(Object.entries(OUTCOMES).map(([k, o]) => [k, o.label]));
 
   return (
@@ -54,13 +59,36 @@ export default async function Report() {
       <Nav current="report" />
       <main>
         <h1>Results</h1>
-        <p className="muted">How the calling is going.</p>
+        <p className="muted">From a lead found to a paid order. The percentage under each number is how many made it from the step before. Tap a number to see who it is.</p>
+        <div className="funnel-wrap">
+          <table className="funnel">
+            <thead><tr><th scope="col">Step</th>{WINDOWS.map(([d, label]) => <th key={d} scope="col">{label}</th>)}</tr></thead>
+            <tbody>
+              {STEPS.map(([what, label], i) => (
+                <tr key={what}>
+                  <th scope="row">{label}</th>
+                  {funnels.map((f, j) => (
+                    <td key={WINDOWS[j][0]}>
+                      {f ? <><Link href={`/report/list?what=${what}&days=${WINDOWS[j][0]}`} className="funnel-n">{f[what]}</Link>
+                        {i > 0 && <small>{rate(f[what], f[STEPS[i - 1][0]])}</small>}</> : <span className="muted">–</span>}
+                    </td>
+                  ))}
+                </tr>
+              ))}
+              <tr className="funnel-money">
+                <th scope="row">Money taken in</th>
+                {funnels.map((f, j) => <td key={WINDOWS[j][0]}>{f ? <Link href={`/report/list?what=paid&days=${WINDOWS[j][0]}`} className="funnel-n">{money(f.revenue)}</Link> : '–'}</td>)}
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <h3 className="sub">Calling</h3>
         <div className="tiles">
           <div><b>{tot.today || 0}</b><span>calls and messages today</span></div>
           <div><b>{tot.week || 0}</b><span>in the last 7 days</span></div>
           <div><b>{lead.contacted || 0} of {lead.total || 0}</b><span>leads contacted</span></div>
-          <div><b>{lead.interested || 0}</b><span>interested ({pct(lead.interested, lead.contacted)} of contacted)</span></div>
-          <div><b>{lead.sold || 0}</b><span>sold ({pct(lead.sold, lead.contacted)} of contacted)</span></div>
+          <div><b>{lead.interested || 0}</b><span>interested{lead.contacted ? ` (${pct(lead.interested, lead.contacted)} of contacted)` : ''}</span></div>
+          <div><b>{lead.sold || 0}</b><span>marked Sold on a call{lead.contacted ? ` (${pct(lead.sold, lead.contacted)} of contacted)` : ''}</span></div>
         </div>
         <div className="cols">
           <section><h3>What happened, last 30 days</h3><Bars rows={outcomes} labels={labels} /></section>

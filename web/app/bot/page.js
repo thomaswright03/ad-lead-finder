@@ -1,18 +1,19 @@
 import Link from 'next/link';
-import LatestUpdate from '@/components/LatestUpdate';
 import Nav from '@/components/Nav';
 import TestNumbers from '@/components/TestNumbers';
 import { approveDraft, releaseHold, runBotNow, setBotMode } from '@/lib/actions';
 import { isOwner, requireAuth } from '@/lib/auth';
 import { botMode, botTables, kickOn, KINDS, MODES, textingHours } from '@/lib/bot';
 import { tagOrders } from '@/lib/daily';
-import { NEEDS_PERSON, TAGS } from '@/lib/tags';
+import { NEEDS_PERSON, TAGS, tagLabel } from '@/lib/tags';
 import { tenDigits } from '@/lib/twilio';
 import { testPhones } from '@/lib/testNumbers';
 import { fmtTime, sql } from '@/lib/db';
 import { twilioOn } from '@/lib/twilio';
+import { logged } from '@/lib/log';
 
 export const dynamic = 'force-dynamic';
+export const metadata = { title: 'Bot and Needs you' };
 
 const EXPLAIN = {
   off: 'The bot does nothing. You text by hand.',
@@ -31,7 +32,7 @@ export default async function Bot() {
            (select t.body from texts t where t.id = d.reply_to) as answers
     from bot_drafts d join leads l on l.id = d.lead_id
     where d.status in ('draft', 'queued') order by d.id`;
-  await tagOrders().catch(() => 0);
+  await tagOrders().catch(logged('bot page: tagOrders()', 0));
   const held = await sql`
     select l.id, l.business, l.phone, l.bot_hold, array_agg(g.tag order by g.created_at) as tags
     from lead_tags g join leads l on l.id = g.lead_id
@@ -53,7 +54,7 @@ export default async function Bot() {
       <Nav current="bot" />
       <main>
         <h1>Texting bot</h1>
-        <p className="muted">The bot works only on leads tagged <b>ai-outreach-eligible</b> (they said yes on a call). It first sends one text, "Hey is this [business] or the owner of [business]?", and writes nothing else until they answer it. Their answer gets the examples and the promo code. Then it answers their replies, nudges once after a day and once more a week later, then stops.</p>
+        <p className="muted">The bot works only on leads tagged <b>OK to text</b> (they said yes on a call). It first sends one text, "Hey is this [business] or the owner of [business]?", and writes nothing else until they answer it. Their answer gets the examples and the promo code. Then it answers their replies, nudges once after a day and once more a week later, then stops.</p>
 
         <section className="card">
           <h3>The bot is: {MODES[mode]}</h3>
@@ -63,9 +64,9 @@ export default async function Bot() {
               <button key={key} name="mode" value={key} className={`btn choice${mode === key ? ' primary' : ''}`}>{label}</button>
             ))}
           </form>
-          {!twilioOn() && <p className="notice">Texting is not set up (the Twilio settings are missing), so nothing can be sent.</p>}
+          {!twilioOn() && <p className="notice">Texting is not set up yet, so nothing can be sent.{owner ? <> See <Link href="/settings">Settings</Link> for what to set up.</> : ' The owner has been told on the status page.'}</p>}
           {mode !== 'off' && !kickOn() && (
-            <p className="notice">The bot checks for work once an hour. To have it answer within a couple of minutes, add GITHUB_REPO and GITHUB_DISPATCH_TOKEN to this app's settings in Vercel.</p>
+            <p className="notice">The bot checks for work once an hour.{owner && <> To have it answer within a couple of minutes, see <Link href="/settings">Settings</Link>.</>}</p>
           )}
           {mode === 'on' && !textingHours() && <p className="notice">It is outside 8 AM to 8 PM, so first texts and nudges wait until morning. Replies still go out.</p>}
           {mode !== 'off' && (
@@ -96,7 +97,7 @@ export default async function Bot() {
                 <div className="list-row">
                   <span className="list-main">
                     <Link href={tenDigits(l.phone) ? `/texts?c=${tenDigits(l.phone)}` : `/leads/${l.id}`}><b>{l.business}</b></Link>
-                    <small>{l.tags.join(', ')}{l.bot_hold ? `: ${l.bot_hold}` : ''}</small>
+                    <small>{l.tags.map(tagLabel).join(', ')}{l.bot_hold ? `: ${l.bot_hold}` : ''}</small>
                   </span>
                   {l.tags.includes('ai-needs-human') && (
                     <form action={releaseHold} className="list-side">
@@ -129,15 +130,14 @@ export default async function Bot() {
         ))}
 
         <h3 className="sub">Tags the bot uses</h3>
-        <p className="muted">The same tags the Kaizen bot uses in GoHighLevel. The bot adds them as it works. You can add or remove any of them on a lead (inbox, Details), and removing one undoes what it stands for.</p>
+        <p className="muted">The bot adds these tags as it works. You can add or remove any of them on a lead (inbox, Details), and removing one undoes what it stands for.</p>
         <ul className="list taglist">
           {Object.entries(TAGS).map(([tag, t]) => (
             <li key={tag}><div className="list-row">
-              <span className="list-main"><span><Link href={`/texts?tag=${tag}`} className={`tag ${t.tone}`}>{tag}</Link> <small className="muted">{tagCounts.get(tag) || 0} lead{tagCounts.get(tag) === 1 ? '' : 's'}</small></span><small>{t.what}</small></span>
+              <span className="list-main"><span><Link href={`/texts?tag=${tag}`} className={`tag ${t.tone}`}>{t.label}</Link> <small className="muted">{tagCounts.get(tag) || 0} lead{tagCounts.get(tag) === 1 ? '' : 's'}</small></span><small>{t.what}</small></span>
             </div></li>
           ))}
         </ul>
-        <LatestUpdate />
       </main>
     </>
   );

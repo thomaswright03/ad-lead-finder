@@ -5,6 +5,7 @@ import { hideCardNumbers } from '@/lib/safety';
 import { addNote, addTag } from '@/lib/tags';
 import { leadByPhone } from '@/lib/texts';
 import { fetchMedia, tenDigits, validSignature } from '@/lib/twilio';
+import { logged } from '@/lib/log';
 
 export const dynamic = 'force-dynamic';
 
@@ -48,8 +49,8 @@ export async function POST(req) {
     // The reply itself is saved. Whatever went wrong, a person must see it rather than nobody.
     console.error('reply handling failed:', e.message);
     if (lead) {
-      await addTag(lead.id, 'ai-needs-human', { why: 'the app hit an error on their reply' }).catch(() => {});
-      await addNote(lead.id, `AI hit an error and could not handle this reply: ${e.message}. If it was a request to stop texts, check that the ai-opted-out tag is on. Lead said: "${body.slice(0, 500)}"`).catch(() => {});
+      await addTag(lead.id, 'ai-needs-human', { why: 'the app hit an error on their reply' }).catch(logged('text webhook: addTag()', {}));
+      await addNote(lead.id, `AI hit an error and could not handle this reply: ${e.message}. If it was a request to stop texts, check that the ai-opted-out tag is on. Lead said: "${body.slice(0, 500)}"`).catch(logged('text webhook: slice()', {}));
     }
   }
   return EMPTY.clone();

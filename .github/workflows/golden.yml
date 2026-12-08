@@ -1,0 +1,51 @@
+name: Golden set
+
+# Run before adopting a new AI model or Claude Code version (claude.json): makes the sample bot
+# replies and flyers in tests/golden/set.json with exactly what claude.json pins, and fails if any
+# is off. Never touches the database and never sends anything. Needs CLAUDE_CODE_OAUTH_TOKEN.
+# Started by hand (Actions > Golden set > Run workflow) on the branch that changes claude.json,
+# because it uses your Claude plan.
+on:
+  workflow_dispatch:
+    inputs:
+      only_bot:
+        description: "Bot replies only (quick); skip the flyers"
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  golden:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Secret present?
+        id: ok
+        run: |
+          if [ -z "$CLAUDE_CODE_OAUTH_TOKEN" ]; then
+            echo "::warning::CLAUDE_CODE_OAUTH_TOKEN is not available to this run (for example a pull request from a fork), so the golden set was skipped."
+            echo "run=0" >> "$GITHUB_OUTPUT"
+          else
+            echo "run=1" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Install
+        if: steps.ok.outputs.run == '1'
+        run: |
+          pip install -q -r requirements.txt
+          python -m playwright install --with-deps chromium
+          npm install -g --silent "@anthropic-ai/claude-code@$(python -m leadfinder.pins cli)"   # pinned in claude.json
+          python -m leadfinder.pins
+      - name: Run the golden set
+        if: steps.ok.outputs.run == '1'
+        run: python -m leadfinder.golden ${{ inputs.only_bot && '--bot' || '' }}

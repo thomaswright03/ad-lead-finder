@@ -1,5 +1,6 @@
 import { createHash, timingSafeEqual } from 'node:crypto';
 import { sql } from './db';
+import { ensureSchema } from './schema';
 
 // The owner's PIN, for actions only the owner may take (clearing a conversation).
 // Setting (a real environment variable, never in code): PIN, four digits.
@@ -14,7 +15,7 @@ const digest = (s) => createHash('sha256').update(`pin:${s}`).digest();
 /** Returns { ok: true } or { error: 'why not' }. Counts wrong tries in the database. */
 export async function checkPin(typed) {
   if (!pinSet()) return { error: 'No PIN is set yet. Add a 4-digit PIN setting to this app in Vercel, then redeploy.' };
-  await sql`create table if not exists bot_settings (key text primary key, value text not null)`;
+  await ensureSchema();
   const [row] = await sql`select value from bot_settings where key = 'pin_wrong'`;
   const state = (() => { try { return JSON.parse(row?.value || '{}'); } catch { return {}; } })();
   const now = Date.now();

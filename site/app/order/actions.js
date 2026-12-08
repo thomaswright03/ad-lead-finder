@@ -3,14 +3,11 @@ import { headers } from 'next/headers';
 import { redirect } from 'next/navigation';
 import { cleanSignature, signedNow } from '@/lib/agreement';
 import { promoForAnyone } from '@/lib/promo';
-import { findPackage, TERMS_VERSION, withPromo } from '@/lib/site';
+import { CONTACT_EMAIL, findPackage, priceOf, TERMS_VERSION } from '@/lib/site';
+import { checkOrder } from '@/lib/orderCheck';
 import { newId, saveFiles, saveOrder } from '@/lib/store';
 import { createCheckout, stripeOn } from '@/lib/stripe';
 
-// The browser shrinks photos before sending (see OrderForm), so these are generous. The whole
-// order has to fit in one request, and the host allows about 4 MB.
-const MAX_FILE = 3 * 1024 * 1024;
-const MAX_TOTAL = 3.9 * 1024 * 1024;
 const text = (fd, k, max = 500) => String(fd.get(k) || '').trim().slice(0, max);
 
 /** The promo box's Apply button: is this code good, and for how much off? */
@@ -29,7 +26,7 @@ export async function placeOrder(_prev, fd) {
     createdAt: new Date().toISOString(),
     package: pkg?.id,
     // The amount charged. With a good promo code it is the discounted price; fullPrice is kept beside it.
-    price: pkg && (promo ? withPromo(pkg.price, promo.percent) : pkg.price),
+    price: pkg && priceOf(pkg, promo),
     fullPrice: pkg?.price,
     business: text(fd, 'business', 120),
     name: text(fd, 'name', 120),
@@ -50,31 +47,23 @@ export async function placeOrder(_prev, fd) {
   };
 
   const values = Object.fromEntries([...fd.entries()].filter(([, v]) => typeof v === 'string'));
-  const fail = (error) => ({ error, values });
-
-  if (!pkg) return fail('Pick a flyer package.');
-  if (typed && !promo) return fail('That promo code is not valid, or it has ended. Clear the promo code box to order at the regular price.');
-  if (!order.business) return fail('Add your business name.');
-  if (!order.name) return fail('Add your name.');
-  if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(order.email)) return fail('Add an email we can send your flyer to.');
-  if (order.phone.replace(/\D/g, '').length < 10) return fail('Add a phone number with area code.');
-  if (!order.service) return fail('Tell us what you sell.');
-  if (!signature) return fail('Type your full name (first and last) in the signature box to sign the order.');
-
-  const files = fd.getAll('ad')
-    .filter((f) => f && typeof f === 'object' && f.size > 0).slice(0, 2);
+  const files = fd.getAll('ad').filter((f) => f && typeof f === 'object' && f.size > 0).slice(0, 2);
   const photos = fd.getAll('photos').filter((f) => f && typeof f === 'object' && f.size > 0).slice(0, 4);
-  if (!files.length && !order.page) return fail('Upload a screenshot of your current ad, or paste your Facebook page link.');
-  for (const f of [...files, ...photos]) {
-    if (!String(f.type).startsWith('image/')) return fail(`"${f.name}" isn't an image.`);
-    if (f.size > MAX_FILE) return fail(`"${f.name}" is too large. Try a smaller picture.`);
+  const errors = checkOrder({ pkg, typed, promo, order, signature, files, photos });
+  if (Object.keys(errors).length) {
+    const n = Object.keys(errors).length;
+    return { error: n === 1 ? 'Please fix the box marked below.' : `Please fix the ${n} boxes marked below.`, errors, values };
   }
-  if ([...files, ...photos].reduce((n, f) => n + f.size, 0) > MAX_TOTAL) return fail('Those pictures are too large together. Send fewer, or smaller ones.');
 
-  await saveOrder(order);
-  order.adFiles = await saveFiles(order.id, 'ad', files);
-  order.photoFiles = await saveFiles(order.id, 'photo', photos);
-  await saveOrder(order);
+  try {
+    await saveOrder(order);
+    order.adFiles = await saveFiles(order.id, 'ad', files);
+    order.photoFiles = await saveFiles(order.id, 'photo', photos);
+    await saveOrder(order);
+  } catch (e) {
+    console.error('Order not saved:', e.message);
+    return { error: `We couldn't save your order just now, so nothing was charged. Everything you typed is still here: please try again in a minute. If it keeps happening, email us at ${CONTACT_EMAIL}.`, errors: {}, values };
+  }
 
   if (!stripeOn()) redirect(`/thanks?order=${order.id}`);
 
@@ -87,7 +76,8 @@ export async function placeOrder(_prev, fd) {
     await saveOrder(order);
     url = session.url;
   } catch (e) {
-    return fail(`Your order was saved, but checkout didn't open: ${e.message}`);
+    console.error('Checkout did not open for order', order.id, e.message);
+    return { error: `We saved your order but couldn't open the payment page, and nothing was charged. Please press the button again, or email us at ${CONTACT_EMAIL}.`, errors: {}, values };
   }
   redirect(url);
 }

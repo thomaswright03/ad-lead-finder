@@ -34,6 +34,9 @@ class FilterConfig:
     ocr_images: bool = True
     lookup_contact: bool = True       # no phone in the ad? read it off the public Facebook page
     message_by_hand: bool = True      # still no phone? list it to message by hand instead of dropping it
+    # A company that failed the check (too many ads, a video ad, ...) may have changed since: check it
+    # again after this many days. A company that was listed as a lead is never listed twice. 0 = never.
+    recheck_after_days: int = 30
 
     def is_person(self, ad: Ad) -> bool:
         return looks_like_person(

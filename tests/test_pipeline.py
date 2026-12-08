@@ -1,6 +1,5 @@
 """Offline tests. The fixture is a synthetic response shaped like the Ad Library's
 GraphQL payload (made-up businesses and numbers), not real scraped data."""
-import json
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -734,3 +733,36 @@ def test_a_3_pack_is_three_different_flyers_or_nothing(monkeypatch):
     # The plain template comes in three colours.
     order = {"business": "A", "service": "s", "phone": "1"}
     assert len({tiers.basic_html(order, v) for v in (1, 2, 3)}) == 3
+
+
+def test_run_counts_why_ads_were_set_aside_and_reports_the_target(tmp_path, monkeypatch):
+    import asyncio
+    from leadfinder.__main__ import Run
+    from leadfinder.store import Store
+    monkeypatch.chdir(tmp_path)
+    args = SimpleNamespace(limit=None, dry_run=False, no_sheet=True)
+    run = Run({"filters": STRICT, "daily_target": 20}, args, Store(tmp_path / "leads.db"), fetch_page_ads=_fake_fetch(_by_page()))
+    asyncio.run(run.handle(boosted_ads()))
+    asyncio.run(run.handle(boosted_ads()))   # the same ads again: counted as already checked
+    s = run.summary(ads_seen=len(boosted_ads()))
+    assert s["leads"] == len(run.leads) and s["target"] == 20 and s["searches"] == 2
+    assert s["funnel"]["companies to look up"] >= 1 and s["funnel"]["account already checked"] >= 1
+
+
+def test_failed_companies_are_checked_again_after_the_recheck_days(tmp_path):
+    from datetime import datetime, timedelta, timezone
+    from leadfinder.store import Store
+    store = Store(tmp_path / "leads.db")
+    store.record("lead", "A lead", 0, listed=True)
+    store.record("fail", "Too many ads", 0, listed=False)
+    assert store.seen_page_ids(30) == {"lead", "fail"}
+    old = (datetime.now(timezone.utc) - timedelta(days=31)).isoformat()
+    store.db.execute("UPDATE pages SET checked_at = ?, first_seen = ?", (old, old))
+    assert store.seen_page_ids(30) == {"lead"} and store.seen_page_ids() == {"lead", "fail"}
+
+
+def test_searches_run_longest_ago_go_first(tmp_path):
+    from leadfinder.store import Store
+    store = Store(tmp_path / "leads.db")
+    store.record_searches({"plumbing Mesa": {"ads": 5, "leads": 1}})
+    assert store.order_queries(["plumbing Mesa", "roofing Tucson"]) == ["roofing Tucson", "plumbing Mesa"]

@@ -1,11 +1,12 @@
-import { sql, today, TZ } from './db';
+import { sql, today } from './db';
 import { mailOwner, orderAgreedMail } from './mail';
 import { optOutAlreadyRecorded, recordOptOut } from './optout';
 import { consentFor, examplePictures } from './consent';
 import { textingHours } from './hours.js';
 import { OUTCOMES } from './outcomes';
 import { describeFlags, disallowedLinks, latestStopRequest, liabilityFlags } from './safety';
-import { addNote, addTag, DRIP_DONE, funnel, tagsOf, tagTables } from './tags';
+import { addNote, addTag, DRIP_DONE, funnel, tagsOf } from './tags';
+import { ensureSchema } from './schema';
 import { optedOut } from './texts';
 import { sendSms, tenDigits, twilioOn } from './twilio';
 import { DNC_WHY, dncFor } from './dnc';
@@ -29,23 +30,8 @@ export const MODES = {
 /** What each kind of bot text is called on screen. */
 export const KINDS = { hello: 'first text', consent: 'permission request', opener: 'first text', reply: 'reply', followup1: 'nudge (a day with no answer)', followup2: 'last nudge (a week later)', paid: 'payment confirmation' };
 
-let ready;
-export function botTables() {
-  return (ready ??= (async () => {
-    await tagTables();
-    await sql`create table if not exists bot_settings (key text primary key, value text not null)`;
-    await sql`create table if not exists bot_drafts (
-      id bigserial primary key, lead_id bigint not null references leads(id) on delete cascade,
-      kind text not null, body text not null, status text not null default 'draft',
-      reply_to bigint, created_at timestamptz not null default now(), sent_at timestamptz)`;
-    await sql`create index if not exists bot_drafts_open_idx on bot_drafts (status) where status in ('draft', 'queued')`;
-    await sql`create table if not exists bot_tokens (token text primary key, created_at timestamptz not null default now())`;
-    // What to record once the draft is really sent: { tags: [{ tag, why }], note }.
-    await sql`alter table bot_drafts add column if not exists after jsonb`;
-    await sql`create table if not exists bot_reports (day date primary key, data jsonb not null, created_at timestamptz not null default now())`;
-    await sql`create table if not exists bot_reviews (day date primary key, data jsonb not null, created_at timestamptz not null default now())`;
-  })().catch((e) => { ready = null; throw e; }));
-}
+// The bot's tables are in db/schema.sql, applied once per version by lib/schema.js.
+export const botTables = () => ensureSchema();
 
 export async function botMode() {
   await botTables();

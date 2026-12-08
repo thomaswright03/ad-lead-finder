@@ -1,4 +1,4 @@
-import { CODE, SITE } from './templates.js';
+import { CODE, LOWEST, SITE } from './templates.js';
 
 // The fixed wording of the first texts, with nothing else in this file so it can be tested on its
 // own. How it goes (Thomas, 2026-12-07): they agree to texts on the call; text 1 only asks if it
@@ -9,9 +9,28 @@ const COMPANY = () => process.env.TEXT_COMPANY || 'Wright AI Solutions';
 
 const firstName = (from) => (/^bot/i.test(String(from || '').trim()) ? '' : String(from || '').trim().split(/\s+/)[0].replace(/[^\p{L}'-]/gu, '').slice(0, 20));
 
+const SUFFIX = /[\s,]+(?:l\.?l\.?c\.?|p\.?l\.?l\.?c\.?|inc\.?|incorporated|corp\.?|corporation|co\.?|ltd\.?|company)$/i;
+
+/** The business name as a person would say it in a text: no "LLC" or "Inc." on the end, and a long
+ *  name cut at a whole word, never mid-word (short_name in leadfinder/textbot.py is the same). */
+export const shortName = (business, limit = 40) => {
+  let name = String(business || '').trim().replace(/\s+/g, ' ');
+  name = name.replace(SUFFIX, '').replace(/^[\s,.-]+|[\s,.-]+$/g, '') || name;
+  if (name.length > limit) {
+    const words = name.split(' ');
+    let out = '';
+    for (const w of words) {
+      if (`${out} ${w}`.trim().length > limit) break;
+      out = `${out} ${w}`.trim();
+    }
+    name = (out || words[0].slice(0, limit)).replace(/(?:\s+(?:and|&|of|the|for|-|\|))+$/i, '').replace(/[\s,.|&-]+$/, '');
+  }
+  return name || 'your business';
+};
+
 /** Text 1, to a business that said yes to texts on a call. Thomas's wording. */
 export const hello = (business) => {
-  const biz = String(business || 'your business').trim().slice(0, 60);
+  const biz = shortName(business);
   return `Hey is this ${biz} or the owner of ${biz}?`;
 };
 
@@ -55,7 +74,7 @@ export const FINE_PRINT = "(You're agreeing to marketing texts from us, some aut
  */
 export const consentRequest = (business, from) => {
   const name = firstName(from);
-  const biz = String(business || 'your business').trim().slice(0, 60);
+  const biz = shortName(business);
   return name
     ? `Hey, it's ${name} with ${COMPANY()}, following up on our call about ads for ${biz}. Can I text you a few examples and pricing? Reply YES and I'll send them.\n\n${FINE_PRINT}`
     : `Hey, it's ${COMPANY()}, following up on our call about ads for ${biz}. Can we text you a few examples and pricing? Reply YES and we'll send them.\n\n${FINE_PRINT}`;
@@ -64,7 +83,7 @@ export const consentRequest = (business, from) => {
 /** What they get right after their YES. Fixed wording, no AI. It ends with a question, so the next
  *  thing they do is answer it, and carries the "how often" line the first text has no room for. */
 export const afterYes = () =>
-  `Perfect. Here's what we make: ${SITE} Your promo code ${CODE} gets flyers from $14.99. `
+  `Perfect. Here's what we make: ${SITE} Your promo code ${CODE} gets flyers from $${LOWEST}. `
   + `Take a look and tell me which style you like best. ${STOP_LINE}`;
 
 /** A whole-message yes: "YES", "Yes.", "yes please", "ya", "send them", "go ahead".

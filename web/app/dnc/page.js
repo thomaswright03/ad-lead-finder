@@ -7,6 +7,7 @@ import { DIGITS, MAX_AGE_DAYS, dncSummary, dncTable } from '@/lib/dnc';
 import { OPEN } from '@/lib/outcomes';
 
 export const dynamic = 'force-dynamic';
+export const metadata = { title: 'Do Not Call' };
 
 export default async function Dnc() {
   await requireAuth();

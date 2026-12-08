@@ -168,6 +168,45 @@ export async function getFlyerVideo(id, n = 1) {
   return readFile(path.join(FLYERS, id, n > 1 ? `flyer-${n}.mp4` : 'flyer.mp4')).catch(() => null);
 }
 
+/**
+ * Marks an order paid, once. With the database a single conditional update decides: when the
+ * Stripe webhook and the customer's return to the thanks page arrive together, exactly one of them
+ * gets the paid order back and goes on to start the flyer and send the emails; the other gets null.
+ */
+export async function claimPaid(order, paidBy, at = new Date().toISOString()) {
+  const paid = { ...order, status: 'paid', paidAt: at, paidBy };
+  delete paid.flyer; delete paid.sentAt;
+  if (dbOn()) {
+    await tables();
+    const won = await sql`update orders set status = 'paid', data = ${sql.json(paid)}
+                          where id = ${order.id} and status <> 'paid' returning id`;
+    return won.length ? paid : null;
+  }
+  const now = await getOrder(order.id);
+  if (!now || now.status === 'paid') return null;
+  await saveOrder(paid);
+  return paid;
+}
+
+/**
+ * Claims the email about one flyer result (`made` is when that flyer was made), once. Two calls
+ * at the same moment: exactly one gets true.
+ */
+export async function claimFlyerAlert(id, made) {
+  if (!okId(id) || !made) return false;
+  if (dbOn()) {
+    await tables();
+    const won = await sql`update orders set data = data || ${sql.json({ flyerAlert: made })}
+                          where id = ${id} and coalesce(data->>'flyerAlert', '') <> ${made} returning id`;
+    return won.length > 0;
+  }
+  const o = await getOrder(id);
+  if (!o || o.flyerAlert === made) return false;
+  const { flyer, sentAt, ...rest } = o;
+  await saveOrder({ ...rest, flyerAlert: made });
+  return true;
+}
+
 export async function markSent(id) {
   if (dbOn()) await sql`update orders set sent_at = now() where id = ${id}`;
   else {

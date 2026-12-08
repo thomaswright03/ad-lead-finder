@@ -10,19 +10,20 @@ import { who } from '@/lib/auth';
 import { optedOut, thread } from '@/lib/texts';
 import { tenDigits, twilioOn } from '@/lib/twilio';
 import TextBox from './TextBox';
+import { logged } from '@/lib/log';
 
 export default async function Texts({ lead }) {
   const phone = tenDigits(lead.phone);
   if (!phone) return <p className="muted">Add a phone number first.</p>;
-  const msgs = await thread(lead.id).catch(() => []);
-  const blocked = lead.status === 'do_not_call' || await optedOut(phone).catch(() => false);
-  const mode = await botMode().catch(() => 'off');
+  const msgs = await thread(lead.id).catch(logged('Texts: thread()', []));
+  const blocked = lead.status === 'do_not_call' || await optedOut(phone).catch(logged('Texts: optedOut()', false));
+  const mode = await botMode().catch(logged('Texts: botMode()', 'off'));
   const [draft] = mode === 'off' ? [] : await sql`select id, body, kind from bot_drafts
-    where lead_id = ${lead.id} and status = 'draft' order by id desc limit 1`.catch(() => []);
-  const consent = await consentFor(phone).catch(() => undefined);
+    where lead_id = ${lead.id} and status = 'draft' order by id desc limit 1`.catch(logged('Texts: database read', []));
+  const consent = await consentFor(phone).catch(logged('Texts: consentFor()', undefined));
   const mayText = Boolean(consent?.yes_at) || msgs.some((m) => m.direction === 'in');
   // The first text needs a Do Not Call check that passed in the last 31 days, unless they texted first.
-  const dnc = consent || msgs.some((m) => m.direction === 'in') ? 'clear' : await dncFor(phone).catch(() => 'clear');
+  const dnc = consent || msgs.some((m) => m.direction === 'in') ? 'clear' : await dncFor(phone).catch(logged('Texts: dncFor()', 'clear'));
   const unseen = msgs.some((m) => m.direction === 'in' && m.seen === false);
   return (
     <div className="texts">

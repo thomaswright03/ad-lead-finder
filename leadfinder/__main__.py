@@ -3,8 +3,13 @@ company's full ad list -> (optional) Claude judges the ad -> Sheet/CSV.
 
 A company is a lead when it has fewer than 5 active ads, none of them video, and
 its longest-running ad has been up 10-300 days (all configurable). The run stops as
-soon as it has enough leads. Every company whose ad list is checked is remembered,
-pass or fail, so no account is ever checked or listed twice.
+soon as it has enough leads, or when its search time is used up. Every company whose
+ad list is checked is remembered: a lead is never listed twice, and a company that
+failed is checked again only after filters.recheck_after_days.
+
+Each run starts with the searches (keyword x city) it ran longest ago, so the whole
+grid is covered over a few days, and it reports leads saved against daily_target
+(output/run-summary.json, read by leadfinder/runs.py for the status page and alerts).
 
     python -m leadfinder                     # full run using config.yaml
     python -m leadfinder --limit 10          # check at most 10 companies (quick test)
@@ -89,7 +94,17 @@ class Run:
         self.accept_quality = cfg.get("accept_quality", ["terrible"])
         self.min_score = cfg.get("min_score", 5)
         self.target_leads = cfg.get("target_leads", 25)
-        self.seen_pages = store.seen_page_ids()  # every account ever checked
+        # Leads expected from a normal run; fewer is reported (and emailed by leadfinder/runs.py).
+        self.daily_target = int(cfg.get("daily_target") or 0)
+        self.search_seconds = float(cfg.get("scrape", {}).get("search_minutes") or 0) * 60
+        self.started = time.monotonic()
+        try:
+            self.seen_pages = store.seen_page_ids(self.filter_cfg.recheck_after_days)
+        except TypeError:  # a store without re-checks
+            self.seen_pages = store.seen_page_ids()
+        self.searches = 0
+        # Why ads were set aside, across the whole run, before any company was looked up.
+        self.funnel: Counter[str] = Counter()
         self.all_ads: list[Ad] = []
         self.leads: list = []
         self.checked = 0  # companies whose full ad list we looked up
@@ -134,7 +149,9 @@ class Run:
         if not remaker.available(command):
             log.info("Flyer remakes skipped: the `%s` command isn't installed (see README, step 2)", command)
             return
-        log.info("Remaking %d ad(s) into flyers with Claude Code...", len(leads))
+        from .pins import describe
+
+        log.info("Remaking %d ad(s) into flyers with Claude Code (%s)...", len(leads), describe())
         made = 0
         used = self.store.used_photos() if hasattr(self.store, "used_photos") else set()
         for lead in leads:
@@ -151,6 +168,13 @@ class Run:
                 log.info("    flyer: %s (problems: %s)",
                          remaker.save_files(lead.ad.page_id, lead.ad.page_name, flyer), flyer.tags or "n/a")
         log.info("Flyers made: %d of %d", made, len(leads))
+
+    def summary(self, ads_seen: int) -> dict:
+        """What this run did, for leadfinder/runs.py (the status page and the below-target email)."""
+        return {"leads": len(self.leads), "to_message": len(self.to_message), "target": self.daily_target,
+                "ads_seen": ads_seen, "searches": self.searches, "checked": self.checked,
+                "funnel": dict(self.funnel), "failed": dict(self.failed), "dry_run": bool(self.args.dry_run),
+                "limit": self.args.limit}
 
     def _remember(self, ad: Ad, listed: bool, score: int = 0) -> None:
         if not self.args.dry_run:
@@ -174,6 +198,9 @@ class Run:
         if len(self.leads) >= self.target_leads:
             log.info("Reached %d leads; stopping.", self.target_leads)
             return True
+        if self.search_seconds and time.monotonic() - self.started > self.search_seconds:
+            log.info("Used the %d minutes of search time; stopping.", self.search_seconds // 60)
+            return True
         if self.args.limit is not None and self.checked >= self.args.limit:
             log.info("Checked %d companies (the --limit); stopping.", self.checked)
             return True
@@ -182,15 +209,19 @@ class Run:
     async def handle(self, new_ads: list[Ad], page=None) -> bool:
         """Filter one search's ads, check each new company's full ad list, and
         (if AI is on) judge the survivors. Returns True when the run should stop."""
+        self.searches += 1
         self.all_ads.extend(new_ads)
         for a in new_ads:
             self.by_query[a.search_query]["ads"] += 1
         fresh = [a for a in new_ads if a.page_id not in self.seen_pages]
         if len(fresh) < len(new_ads):
             log.info("    skipped %d: account already checked", len(new_ads) - len(fresh))
+            self.funnel["account already checked"] += len(new_ads) - len(fresh)
         kept, counts, reasons = prefilter(fresh, self.filter_cfg, self.all_ads)
         for reason, n in reasons.most_common():
             log.info("    skipped %d: %s", n, reason)
+        self.funnel.update(reasons)
+        self.funnel["companies to look up"] += len(kept)
 
         passed: list[ScoredLead] = []
         for ad in kept:
@@ -313,8 +344,11 @@ def main() -> None:
         )
 
     run = Run(cfg, args, store, scorer)
-    log.info("Up to %d searches; %d accounts already checked in past runs; AI judging %s",
-             len(queries), len(run.seen_pages), "on" if scorer else "off")
+    if hasattr(store, "order_queries"):  # the searches run longest ago go first
+        queries = store.order_queries(queries)
+    log.info("Up to %d searches (%s minutes of search time); %d accounts not to check again; target %d leads; AI judging %s",
+             len(queries), cfg.get("scrape", {}).get("search_minutes") or "no limit on", len(run.seen_pages),
+             run.daily_target, "on" if scorer else "off")
 
     sc = cfg.get("scrape", {})
     started = time.monotonic()
@@ -332,9 +366,13 @@ def main() -> None:
         )
     )
     run.write_leads()
+    if not args.dry_run and hasattr(store, "record_searches"):
+        store.record_searches(run.by_query)
     run.remake_ads()
     Path("output").mkdir(exist_ok=True)
     Path("output/raw-ads.json").write_text(json.dumps([a.to_dict() for a in ads], indent=1, default=str))
+    summary = run.summary(len(ads))
+    Path("output/run-summary.json").write_text(json.dumps(summary, indent=1))
 
     log.info("%s: %d ads seen, %d companies checked, %d leads, %d to message by hand. Failed: %s. "
              "Facebook-page phone lookups: %s",
@@ -346,6 +384,16 @@ def main() -> None:
         if q in run.by_query:
             c = run.by_query[q]
             log.info("  %-40s %5d %10d %6d %6d", q, c["ads"], c["looked up"], c["leads"], c["message by hand"])
+    log.info("Where the ads went (before any company was looked up): %s",
+             ", ".join(f"{n} {why}" for why, n in run.funnel.most_common()) or "no ads")
+    log.info("Companies looked up: %d. Failed: %s. Leads: %d to call, %d to message by hand.",
+             run.checked, dict(run.failed) or "none", len(run.leads), len(run.to_message))
+    if run.daily_target and args.limit is None:
+        if len(run.leads) < run.daily_target:
+            # Shown in yellow on the run's page in GitHub; leadfinder/runs.py emails it to the owner.
+            print(f"::warning::Saved {len(run.leads)} leads to call, below the daily target of {run.daily_target}.")
+        log.info("Target: %d leads saved of %d wanted (%s).", len(run.leads), run.daily_target,
+                 "met" if len(run.leads) >= run.daily_target else "BELOW TARGET")
     total = time.monotonic() - started
     from .scraper import waited
     log.info("Run time %dm%02ds: %dm%02ds deliberate waiting, %dm%02ds loading pages and working",

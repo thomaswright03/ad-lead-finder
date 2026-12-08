@@ -1,0 +1,271 @@
+import { logged } from './log.js';
+// The /admin status page's common half, the same in both apps (copied into web/lib and site/lib by
+// scripts/sync-shared.mjs; a test fails when a copy differs). Everything here reads the shared
+// database only: recorded runs of the scheduled jobs (job_runs, written by leadfinder/runs.py),
+// orders, texts and settings. Each app adds the checks only it can make (Twilio in the calling app,
+// Stripe and Resend in the order site) and reads the other app's with ADMIN_STATUS_TOKEN.
+// Nothing here sends a message, charges anyone or writes business data.
+
+export const STATUS = { ok: 'OK', warning: 'Warning', down: 'Down', unknown: 'Unknown' };
+export const TIERS = { important: 'Important', key: 'Key', basic: 'Basic' };
+const RANK = { ok: 0, unknown: 1, warning: 2, down: 3 };
+export const TZ = 'America/Phoenix';
+const HOUR = 3600000;
+const LIMIT_MS = 6000;
+
+/** "Dec 8, 9:17 AM" in Phoenix time, or "never". */
+export const phoenix = (t) => (t ? new Date(t).toLocaleString('en-US', { timeZone: TZ, month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) : 'never');
+const iso = (t) => (t ? new Date(t).toISOString() : null);
+const ago = (t, now) => {
+  const h = (now - new Date(t)) / HOUR;
+  return h < 1 ? `${Math.max(1, Math.round(h * 60))} min ago` : h < 48 ? `${Math.round(h)} h ago` : `${Math.round(h / 24)} days ago`;
+};
+
+// The scheduled jobs: when GitHub starts them (UTC, from the workflow files) and how long after a
+// start time a finished run must be on record before the job counts as missed.
+export const JOBS = {
+  'daily-leads': { name: 'Daily lead search (Meta Ad Library)', slots: [[13, 17]], graceH: 3 },
+  'text-bot': { name: 'Texting bot run (hourly, 8 AM to 7 PM)', slots: [15, 16, 17, 18, 19, 20, 21, 22, 23, 0, 1, 2].map((h) => [h, 7]), graceH: 2 },
+  'bot-daily': { name: 'Daily bot report', slots: [[14, 40]], graceH: 3 },
+};
+
+function slotsAround(job, now) {
+  const out = [];
+  const d0 = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate());
+  for (const day of [-2, -1, 0, 1]) for (const [h, m] of JOBS[job].slots) out.push(new Date(d0 + day * 24 * HOUR + h * HOUR + m * 60000));
+  return out.sort((a, b) => a - b);
+}
+/** The next time GitHub is due to start this job. */
+export const nextRun = (job, now = new Date()) => slotsAround(job, now).find((s) => s > now) || null;
+/** The latest start time whose run should be on record by now (start + grace), or null. */
+export const dueSlot = (job, now = new Date()) => slotsAround(job, now).filter((s) => s.getTime() + JOBS[job].graceH * HOUR <= now.getTime()).pop() || null;
+
+/**
+ * The state of one scheduled job from its recorded runs (newest first). A job that has not run
+ * since its last due start is Down: "missed". A failed last run is Down. No record at all is Unknown.
+ */
+export function jobState(job, runs, now = new Date()) {
+  const last = runs[0];
+  const lastOk = runs.find((r) => r.result === 'success');
+  const due = dueSlot(job, now);
+  const base = { last_run: iso(last?.finished_at), last_success: iso(lastOk?.finished_at), next_expected_run: iso(nextRun(job, now)) };
+  if (!last) return { ...base, status: 'unknown', detail: 'No run has been recorded yet. Runs are recorded from the first one after this version went live.' };
+  const started = new Date(last.started_at || last.finished_at);
+  if (due && started < new Date(due.getTime() - 15 * 60000)) {
+    return { ...base, status: 'down', detail: `Missed: no run since ${phoenix(last.finished_at)}, and one was due at ${phoenix(due)}. Check GitHub > Actions: the workflow may be switched off or out of minutes.` };
+  }
+  if (last.result !== 'success') {
+    return { ...base, status: 'down', detail: `The last run (${phoenix(last.finished_at)}) ended in ${last.result}. Open it on GitHub to see the failed step${last.url ? `: ${last.url}` : ''}.` };
+  }
+  return { ...base, status: 'ok', detail: last.detail || '' };
+}
+
+async function timed(fn) {
+  try {
+    return await Promise.race([fn(), new Promise((_, rej) => setTimeout(() => rej(new Error(`no answer in ${LIMIT_MS / 1000} s`)), LIMIT_MS))]);
+  } catch (e) {
+    return { status: 'down', detail: `Could not check: ${e.message || e}` };
+  }
+}
+
+const row = (key, tier, name, r, now) => ({
+  key, tier, name, status: r.status, last_checked: now.toISOString(), last_success: r.last_success ?? (r.status === 'ok' ? now.toISOString() : null),
+  last_run: r.last_run ?? null, next_expected_run: r.next_expected_run ?? null, detail: r.status === 'ok' ? (r.detail || '') : (r.detail || 'Not working.'),
+});
+
+/** The rows both apps can work out from the shared database. `sql` is a postgres.js client or null. */
+export async function databaseRows(sql, now = new Date()) {
+  if (!sql) {
+    const none = { status: 'down', detail: 'This app has no DATABASE_URL, so nothing can be checked.' };
+    return DB_ROWS.map(([key, tier, name]) => row(key, tier, name, none, now));
+  }
+  const t0 = Date.now();
+  const db = await timed(async () => { await sql`select 1`; return { status: 'ok', detail: `Answered in ${Date.now() - t0} ms.` }; });
+  if (db.status !== 'ok') {
+    const down = { status: 'down', detail: `The database did not answer (${db.detail}). Everything below depends on it.` };
+    return DB_ROWS.map(([key, tier, name]) => row(key, tier, name, key === 'database' ? db : down, now));
+  }
+  const runs = await sql`select job, started_at, finished_at, result, leads, target, counts, detail, url from job_runs
+                         where finished_at > now() - interval '8 days' order by finished_at desc limit 400`.catch(logged('status page: recent job runs', []));
+  const of = (job) => runs.filter((r) => r.job === job);
+  const settings = Object.fromEntries((await sql`select key, value from bot_settings where key in ('mode', 'flyer_email_hold', 'backup_restore_tested')`.catch(logged('status page: settings', []))).map((r) => [r.key, r.value]));
+  const out = {};
+
+  out.database = db;
+
+  // Important: leads found each day.
+  out.leads = await timed(async () => {
+    const daily = of('daily-leads');
+    const s = jobState('daily-leads', daily, now);
+    const [{ n } = { n: 0 }] = await sql`select count(*)::int as n from leads where found_at > now() - interval '26 hours' and kind = 'call'`;
+    const last = daily.find((r) => r.result === 'success');
+    const hit = daily.find((r) => r.result === 'success' && r.target != null && r.leads >= r.target);
+    if (s.status !== 'ok') return { ...s, last_success: iso(hit?.finished_at), detail: `${s.detail} ${n} leads to call were saved in the last 26 hours.` };
+    if (last && last.target != null && last.leads < last.target) {
+      return { ...s, status: 'warning', last_success: iso(hit?.finished_at), detail: `The last run saved ${last.leads} leads to call; the daily target is ${last.target}. ${last.detail || ''}`.trim() };
+    }
+    return { ...s, last_success: iso(hit?.finished_at || last?.finished_at), detail: `${n} leads to call saved in the last 26 hours.` };
+  });
+
+  // Important: bot replies written and sent.
+  out.bot = await timed(async () => {
+    const mode = ['off', 'drafts', 'on'].includes(settings.mode) ? settings.mode : 'off';
+    const bot = jobState('text-bot', of('text-bot'), now);
+    const [q] = await sql`select count(*) filter (where status = 'queued' and created_at < now() - interval '30 minutes')::int as stuck,
+                                 count(*) filter (where status = 'draft' and created_at < now() - interval '2 hours')::int as waiting
+                          from bot_drafts`;
+    const [w] = await sql`select count(distinct t.lead_id)::int as n from texts t
+                          where t.direction = 'in' and t.created_at < now() - interval '2 hours' and t.created_at > now() - interval '3 days'
+                            and not exists (select 1 from texts o where o.lead_id = t.lead_id and o.direction = 'out' and o.created_at > t.created_at)`;
+    const [sent] = await sql`select max(created_at) as at from texts where direction = 'out' and sent_by like 'Bot%'`;
+    const base = { last_success: iso(sent?.at), last_run: bot.last_run, next_expected_run: bot.next_expected_run };
+    if (q.stuck) return { ...base, status: 'down', detail: `${q.stuck} bot text${q.stuck === 1 ? ' was' : 's were'} written but not sent for over 30 minutes. Check the Twilio row and the Bot page.` };
+    if (mode !== 'off' && bot.status === 'down') return { ...base, status: 'down', detail: `The bot is ${mode === 'on' ? 'On' : 'on Drafts only'}, but its runs are not working: ${bot.detail}` };
+    if (mode === 'drafts' && q.waiting) return { ...base, status: 'warning', detail: `${q.waiting} draft${q.waiting === 1 ? ' has' : 's have'} waited over 2 hours for you to send or skip on the Bot page.` };
+    if (w.n) return { ...base, status: 'warning', detail: `${w.n} conversation${w.n === 1 ? ' has' : 's have'} a reply from a lead with no answer for over 2 hours${mode === 'off' ? ' (the bot is switched Off, so a person answers)' : ''}.` };
+    return { ...base, status: 'ok', detail: mode === 'off' ? 'The bot is switched Off on purpose; people answer the texts. Nothing is waiting.' : `The bot is ${mode === 'on' ? 'On' : 'on Drafts only'} and nothing is waiting.` };
+  });
+
+  // Important: flyers made for paid orders.
+  out.flyers_made = await timed(async () => {
+    const [o] = await sql`select count(*) filter (where status = 'paid' and flyer_status is null and coalesce((data->>'paidAt')::timestamptz, created_at) < now() - interval '1 hour')::int as stuck,
+                                 count(*) filter (where flyer_status = 'failed')::int as failed,
+                                 count(*) filter (where flyer_status = 'needs_photo')::int as photo,
+                                 max(flyer_made_at) filter (where flyer_status = 'done') as last
+                          from orders`;
+    const orders = of('orders');
+    const base = { last_success: iso(o.last), last_run: iso(orders[0]?.finished_at) };
+    if (o.stuck) return { ...base, status: 'down', detail: `${o.stuck} paid order${o.stuck === 1 ? ' has' : 's have'} had no flyer for over an hour. Check the flyer runs on GitHub, then use "Make the flyer again" on the orders page.` };
+    if (orders[0] && orders[0].result !== 'success') return { ...base, status: 'down', detail: `The last flyer run (${phoenix(orders[0].finished_at)}) ended in ${orders[0].result}.` };
+    if (o.failed || o.photo) return { ...base, status: 'warning', detail: [o.failed && `${o.failed} flyer${o.failed === 1 ? '' : 's'} failed`, o.photo && `${o.photo} need${o.photo === 1 ? 's' : ''} a photo`].filter(Boolean).join(', ') + '. See the orders page.' };
+    return { ...base, status: 'ok', detail: 'Every paid order has its flyer or is within its first hour.' };
+  });
+
+  // Important: finished flyers emailed to customers.
+  out.flyers_emailed = await timed(async () => {
+    const hold = settings.flyer_email_hold === 'on';
+    const [o] = await sql`select count(*) filter (where status = 'paid' and flyer_status = 'done' and sent_at is null and flyer_made_at < now() - interval '30 minutes')::int as late,
+                                 max(sent_at) as last from orders`;
+    const base = { last_success: iso(o.last) };
+    if (hold) return { ...base, status: 'warning', detail: `Flyer emails are on hold (Settings), so finished flyers wait for you${o.late ? `: ${o.late} waiting` : ''}. Send them from the orders page, or turn the hold off.` };
+    if (o.late) return { ...base, status: 'down', detail: `${o.late} finished flyer${o.late === 1 ? ' has' : 's have'} not been emailed after 30 minutes. Check the Email (Resend) row, then send from the orders page.` };
+    return { ...base, status: 'ok', detail: 'Every finished flyer on a paid order has been emailed.' };
+  });
+
+  for (const [job, key] of [['daily-leads', 'job_daily'], ['text-bot', 'job_textbot'], ['bot-daily', 'job_report']]) out[key] = jobState(job, of(job), now);
+
+  out.job_orders = await timed(async () => {
+    const orders = of('orders');
+    if (!orders.length) return { status: 'unknown', detail: 'No flyer run recorded in the last 8 days (one starts when an order is paid).' };
+    const ok = orders.find((r) => r.result === 'success');
+    const base = { last_run: iso(orders[0].finished_at), last_success: iso(ok?.finished_at) };
+    return orders[0].result === 'success' ? { ...base, status: 'ok', detail: `Last run ${ago(orders[0].finished_at, now)} succeeded.` }
+      : { ...base, status: 'down', detail: `The last flyer run (${phoenix(orders[0].finished_at)}) ended in ${orders[0].result}.${orders[0].url ? ` ${orders[0].url}` : ''}` };
+  });
+
+  // Key: the Claude Code sign-in the flyers and the bot use (recorded by each run).
+  out.claude = await timed(async () => {
+    const withToken = runs.filter((r) => r.counts?.claude);
+    const last = withToken[0];
+    if (!last) return { status: 'unknown', detail: 'No run has recorded the Claude sign-in yet.' };
+    const okRun = withToken.find((r) => r.counts.claude === 'set' && r.result === 'success');
+    const base = { last_run: iso(last.finished_at), last_success: iso(okRun?.finished_at) };
+    if (last.counts.claude === 'missing') return { ...base, status: 'down', detail: 'The CLAUDE_CODE_OAUTH_TOKEN secret is missing in GitHub, so no flyers or bot texts are written. Make one with `claude setup-token` and save it as that secret.' };
+    if (last.result !== 'success') return { ...base, status: 'warning', detail: `The last run that uses Claude (${last.job}, ${phoenix(last.finished_at)}) failed. If its log says the token was refused, make a new one with \`claude setup-token\`.` };
+    return { ...base, status: 'ok', detail: `Used by the ${last.job} run ${ago(last.finished_at, now)}.` };
+  });
+
+  // Basic: backup. Neon keeps a point-in-time restore window; the owner records each restore test.
+  out.backup = await timed(async () => {
+    const tested = settings.backup_restore_tested;
+    const days = tested ? (now - new Date(tested)) / (24 * HOUR) : Infinity;
+    const window = 'Neon can restore the database to any moment in its restore window (see README, "Backups and restore").';
+    if (!tested) return { status: 'warning', detail: `${window} No restore test is recorded yet: do one to a scratch branch and record it in Settings.` };
+    if (days > 95) return { status: 'warning', last_success: iso(tested), detail: `${window} The last restore test was ${Math.round(days)} days ago; do one every 3 months.` };
+    return { status: 'ok', last_success: iso(tested), detail: `${window} Last restore test ${phoenix(tested)}. The latest restorable point is a moment ago.` };
+  });
+
+  out.switches = {
+    status: 'ok',
+    detail: `Texting bot: ${{ off: 'Off', drafts: 'Drafts only', on: 'On' }[settings.mode] || 'Off'}. Flyer emails to customers: ${settings.flyer_email_hold === 'on' ? 'ON HOLD (wait for you)' : 'sent as soon as a flyer is made'}.`,
+  };
+
+  return DB_ROWS.map(([key, tier, name]) => row(key, tier, name, out[key] || { status: 'unknown', detail: 'Not checked.' }, now));
+}
+
+// [key, tier, name], in the order they are shown.
+export const DB_ROWS = [
+  ['leads', 'important', 'New leads found each day'],
+  ['bot', 'important', 'Bot replies written and sent'],
+  ['flyers_made', 'important', 'Flyers made for paid orders'],
+  ['flyers_emailed', 'important', 'Finished flyers emailed to customers'],
+  ['job_daily', 'key', JOBS['daily-leads'].name],
+  ['job_textbot', 'key', JOBS['text-bot'].name],
+  ['job_report', 'key', JOBS['bot-daily'].name],
+  ['job_orders', 'key', 'Flyer runs on GitHub'],
+  ['claude', 'key', 'Claude Code sign-in (flyers and bot texts)'],
+  ['database', 'basic', 'Database (Neon)'],
+  ['backup', 'basic', 'Database backup and restore'],
+  ['switches', 'basic', 'Bot switch and flyer-email hold'],
+];
+// The rows each app checks itself, so the other can show them (or Unknown when it can't ask).
+export const APP_ROWS = {
+  web: [
+    ['calls', 'important', 'Calls can be logged (calling app)'],
+    ['alerts_app', 'key', 'Owner alert emails (calling app)'],
+    ['twilio', 'basic', 'Text messages (Twilio)'],
+    ['signin_app', 'basic', 'Calling app sign-in'],
+    ['version_app', 'basic', 'Calling app version'],
+  ],
+  site: [
+    ['orders', 'important', 'Orders taken and paid (Stripe)'],
+    ['webhook', 'key', 'Stripe payment confirmations (webhook)'],
+    ['github', 'key', 'Paid orders start a flyer run'],
+    ['resend', 'basic', 'Email to customers (Resend)'],
+    ['signin_site', 'basic', 'Order site sign-in'],
+    ['version_site', 'basic', 'Order site version'],
+  ],
+};
+
+/** Runs this app's own checks: `checks` maps a row key to an async function returning { status, detail, ... }. */
+export async function appRows(app, checks, now = new Date()) {
+  return Promise.all(APP_ROWS[app].map(async ([key, tier, name]) => row(key, tier, name, checks[key] ? await timed(checks[key]) : { status: 'unknown', detail: 'Not checked.' }, now)));
+}
+
+/** The other app's own rows, read from its /admin/status.json. Unknown rows when it can't be read. */
+export async function remoteRows(app, baseUrl, now = new Date()) {
+  const token = process.env.ADMIN_STATUS_TOKEN;
+  const unknown = (why) => APP_ROWS[app].map(([key, tier, name]) => row(key, tier, name, { status: 'unknown', detail: why }, now));
+  const label = app === 'web' ? 'the calling app' : 'the order site';
+  if (!token) return unknown(`Can't ask ${label}: set the same ADMIN_STATUS_TOKEN in both Vercel projects.`);
+  try {
+    const res = await fetch(`${baseUrl.replace(/\/$/, '')}/admin/status.json?scope=local`, {
+      headers: { authorization: `Bearer ${token}` }, cache: 'no-store', signal: AbortSignal.timeout(LIMIT_MS),
+    });
+    if (!res.ok) return unknown(`${label} answered ${res.status} when asked for its status.`);
+    const json = await res.json();
+    const got = Object.fromEntries((json.functions || []).map((f) => [f.key, f]));
+    return APP_ROWS[app].map(([key, tier, name]) => (got[key] ? { ...got[key], tier, name } : row(key, tier, name, { status: 'unknown', detail: `${label} did not report this.` }, now)));
+  } catch (e) {
+    return unknown(`Could not reach ${label} (${e.message}).`);
+  }
+}
+
+/** The whole page: rows in group order, the overall status (the worst Important one) and the time. */
+export function assemble(product, rows, now = new Date()) {
+  const order = Object.keys(TIERS);
+  const functions = [...rows].sort((a, b) => order.indexOf(a.tier) - order.indexOf(b.tier));
+  const important = functions.filter((f) => f.tier === 'important');
+  const overall = important.reduce((w, f) => (RANK[f.status] > RANK[w] ? f.status : w), 'ok');
+  return { product, checked_at: now.toISOString(), overall, functions };
+}
+
+/** Checks a status.json request: the admin cookie (checked by the caller) or the read-only token. */
+export function bearerOk(req) {
+  const token = process.env.ADMIN_STATUS_TOKEN;
+  const got = (req.headers.get('authorization') || '').replace(/^Bearer\s+/i, '');
+  if (!token || token.length < 16 || got.length !== token.length) return false;
+  let diff = 0;
+  for (let i = 0; i < got.length; i += 1) diff |= got.charCodeAt(i) ^ token.charCodeAt(i);
+  return diff === 0;
+}

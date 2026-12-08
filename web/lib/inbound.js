@@ -6,6 +6,7 @@ import { recordOptOut } from './optout';
 import { asksNoFollowUp, CRISIS_REASON, CRISIS_REPLY, escalationReasons, isCarrierOptOutKeyword, isResubscribeKeyword, stopNeedsPersonReasons, stopRequestReason } from './safety';
 import { addNote, addTag, funnel, tagsOf } from './tags';
 import { twilioOn } from './twilio';
+import { logged } from './log.js';
 
 // What happens the moment a reply arrives, before any AI. Same order as the Kaizen bot's reply
 // handler: do-not-contact, not the bot's lead, already opted out, a stop request, a person
@@ -71,7 +72,7 @@ export async function handleInbound({ lead, phone, body, textId, send }) {
   }
   await funnel(lead.id, 'responded');
   const tags = await tagsOf(lead.id);
-  const mode = await botMode().catch(() => 'off');
+  const mode = await botMode().catch(logged('inbound: botMode()', 'off'));
   const usual = async () => {
     await sql`insert into activities (lead_id, outcome, notes) values (${lead.id}, 'text_reply', ${body.slice(0, 200) || '(a picture)'})`;
     // A reply puts the lead back at the top of today's queue.
@@ -139,7 +140,7 @@ export async function handleInbound({ lead, phone, body, textId, send }) {
       if (tags.includes('ai-needs-human') || mode === 'off') return 'consent_recorded';
       // Text 2 carries the example flyers as pictures and is signed with a first name: whoever
       // sent text 1, or whose lead it is when the bot sent it.
-      const [own] = first ? await sql`select owner from leads where id = ${lead.id}`.catch(() => []) : [];
+      const [own] = first ? await sql`select owner from leads where id = ${lead.id}`.catch(logged('inbound: database read', [])) : [];
       const next = first ? afterHello(consent.asked_by, own?.owner) : afterYes();
       if (mode === 'on') {
         const res = await deliver(lead.id, next, { by: 'Bot', pictures: first ? examplePictures() : [], ...(send && { send }) });

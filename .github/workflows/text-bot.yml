@@ -29,6 +29,8 @@ jobs:
       CALLING_APP_URL: https://lead-calls-parkless.vercel.app
       ONE_PHONE: ${{ inputs.phone }}
     steps:
+      - name: Note the start time
+        run: echo "RUN_STARTED_AT=$(date -u +%Y-%m-%dT%H:%M:%SZ)" >> "$GITHUB_ENV"
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
@@ -49,5 +51,12 @@ jobs:
       - name: Write the texts
         if: steps.check.outputs.waiting != '0'
         run: |
-          npm install -g --silent @anthropic-ai/claude-code
+          npm install -g --silent "@anthropic-ai/claude-code@$(python -m leadfinder.pins cli)"   # pinned in claude.json
           python -m leadfinder.textbot --phone "$ONE_PHONE"
+      # Every run is recorded, even one with nothing to do, so the status page knows the bot is alive.
+      - name: Record the run (and email the owner if it failed)
+        if: always()
+        run: |
+          if [ -z "$DATABASE_URL" ]; then exit 0; fi
+          pip install -q "psycopg[binary]>=3.2"
+          python -m leadfinder.runs --job text-bot --result "${{ job.status }}" || echo "::warning::The run could not be recorded."

@@ -37,12 +37,13 @@ test('every stop opens its own place, and the three texting stops each open thei
   for (const x of s) { const step = /step=(\w+)/.exec(x.href)?.[1]; if (step) assert.ok(STEP_NAMES[step], step); }
 });
 
-test('the app is the seven steps plus Results, and every older page sits under one of them', () => {
-  assert.deepEqual(Object.keys(TABS), [...stops({}).map((x) => x.key), 'results']);
+test('the app is the seven steps plus Results (and the owner\'s Settings), and every older page sits under one of them', () => {
+  assert.deepEqual(Object.keys(TABS), [...stops({}).map((x) => x.key), 'results', 'settings']);
   for (const x of stops({})) assert.ok(TABS[x.key].some(([, , href]) => href === x.href), `${x.name} opens one of its own tabs`);
   const keys = Object.values(TABS).flat().map(([key]) => key);
   assert.equal(new Set(keys).size, keys.length);
   assert.deepEqual(['calls', 'messages', 'dnc', 'leads', 'import', 'texts', 'bot', 'payouts', 'report', 'records'].map(placeOf),
     ['call', 'call', 'call', 'find', 'find', 'text', 'order', 'payout', 'results', 'results']);
   assert.equal(placeOf('nothing'), 'call');
+  assert.equal(placeOf('settings'), 'settings');
 });

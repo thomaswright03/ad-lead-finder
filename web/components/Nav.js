@@ -7,7 +7,9 @@ import { dncTable } from '@/lib/dnc';
 import { OPEN } from '@/lib/outcomes';
 import { pipelineCounts } from '@/lib/pipeline';
 import { stops, WHO } from '@/lib/pipelineWords';
-import { placeOf, RESULTS, TABS } from '@/lib/steps';
+import { placeOf, RESULTS, SETTINGS, TABS } from '@/lib/steps';
+import { watchNow } from '@/lib/watchdog';
+import { after } from 'next/server';
 import SideShell from './SideShell';
 
 // The menu. On the left, the seven pipeline steps in order with what is at each one now, then
@@ -15,7 +17,9 @@ import SideShell from './SideShell';
 // (lib/steps.js). `current` is the tab key of the page being shown.
 export default async function Nav({ current, wide }) {
   const [owner, name] = [await isOwner(), await who()];
-  await dncTable().catch(() => {});
+  await dncTable().catch((e) => console.error('Do Not Call table not ready:', e.message));
+  // While the app is in use, check at most every 30 minutes for failed or missed scheduled runs.
+  after(watchNow);
   const list = stops(await pipelineCounts({ owner, name }), { owner });
   const [{ n: noPhone } = { n: 0 }] = await safe(sql`
     select count(*)::int as n from leads
@@ -23,13 +27,13 @@ export default async function Nav({ current, wide }) {
   const [{ n: unread } = { n: 0 }] = await safe(sql`select count(*)::int as n from texts where direction = 'in' and not seen`, []);
   const [{ n: bot } = { n: 0 }] = await safe(sql`
     select (select count(*) from bot_drafts where status = 'draft')::int
-         + (select count(*) from leads where bot_hold is not null)::int as n`, []).catch(() => []);
+         + (select count(*) from leads where bot_hold is not null)::int as n`, []).catch((e) => { console.error('Bot count not read:', e.message); return []; });
   const call = list.find((s) => s.key === 'call');
   const badge = { calls: [Number(call.value)], messages: [noPhone], dnc: [call.alert ? parseInt(call.alert.text, 10) : 0, true], texts: [unread, true], bot: [bot, true] };
 
   const place = placeOf(current);
   const at = list.findIndex((s) => s.key === place);
-  const title = at < 0 ? RESULTS.name : list[at].name;
+  const title = at >= 0 ? list[at].name : place === SETTINGS.key ? SETTINGS.name : RESULTS.name;
   const closed = (await cookies()).get('side')?.value === 'closed';
 
   return (
@@ -54,6 +58,14 @@ export default async function Nav({ current, wide }) {
             <span className="side-name">{RESULTS.name}</span>
           </Link>
         </div>
+        {owner && (
+          <div className={`side-rest${place === SETTINGS.key ? ' on' : ''}`}>
+            <Link href={SETTINGS.href} className="side-link" title="Settings: the latest update, switches and setup" aria-current={place === SETTINGS.key ? 'page' : undefined}>
+              <span className="side-dot gear"><i /></span>
+              <span className="side-name">{SETTINGS.name}</span>
+            </Link>
+          </div>
+        )}
         <form action={logout} className="side-me"><span className="side-name">{name}</span><button>Sign out</button></form>
       </SideShell>
       <header className="stephead">

@@ -6,6 +6,7 @@ import { requireAuth } from '@/lib/auth';
 import { sql } from '@/lib/db';
 
 export const dynamic = 'force-dynamic';
+export const metadata = { title: 'Lead' };
 
 export default async function Lead({ params }) {
   await requireAuth();

@@ -5,6 +5,7 @@ import { fmtDate } from '@/lib/db';
 import { pastDue } from '@/lib/records';
 
 export const dynamic = 'force-dynamic';
+export const metadata = { title: 'Old records' };
 
 export default async function Records() {
   await requireAuth();

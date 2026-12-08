@@ -75,8 +75,8 @@ async def _dismiss_cookie_banner(page: Page) -> None:
             if await btn.count():
                 await btn.first.click(timeout=2000)
                 return
-        except Exception:
-            pass
+        except Exception as e:  # no banner, or it moved: the page still works
+            log.debug("cookie button %r not clicked: %s", label, e)
 
 
 async def _ssr_payloads(page: Page) -> list:
@@ -107,7 +107,8 @@ async def scrape_query(
             return
         try:
             body = await resp.text()
-        except Exception:
+        except Exception as e:  # a response the browser already dropped
+            log.debug("could not read a response from %s: %s", resp.url[:80], e)
             return
         if "ad_archive_id" in body:
             payloads.extend(loads_fb(body))
@@ -156,7 +157,8 @@ async def fetch_page_ads(page: Page, page_id: str, *, country: str = "US",
             return
         try:
             body = await resp.text()
-        except Exception:
+        except Exception as e:  # a response the browser already dropped
+            log.debug("could not read a response from %s: %s", resp.url[:80], e)
             return
         if "ad_archive_id" in body:
             payloads.extend(loads_fb(body))
