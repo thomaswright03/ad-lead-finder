@@ -3,14 +3,17 @@
 export const LATEST = {
   date: 'December 8, 2026',
   frontend: [
-    'Deleting a lead: the text under "Delete this lead" now says a Do not contact number stays on your no-call list.',
-    'A lead you import or the lead finder adds with a number on your no-call list shows up already marked Do not contact, with no Call button and no texts.',
+    'The button on a lead now reads "They said yes on the call: send the first text". It sends "Hey is this [business] or the owner of [business]?".',
+    'When they answer, the examples and the promo code go out by themselves. There is no "Reply YES" step any more.',
+    'The import box says "Everyone on this list said yes on a call to being texted". Leads imported without it are never texted until someone marks the yes on the lead.',
   ],
   all: [
-    'Your own no-call list is now kept by phone number, apart from the leads. A number goes on it the moment its lead is marked Do not contact, by a call outcome or a stop request, and stays when the lead is deleted.',
-    'Numbers already marked Do not contact were copied onto the list.',
-    'Taking Do not contact off a lead on purpose takes its number off the list.',
-    'The list is kept 10 years and shows on the Old records page with the rest of the do-not-contact records.',
+    'Only a business marked as having said yes on a call gets a text. Who marked it and when is saved on the lead.',
+    'The first text and their answer are stored together. Nothing else goes to the number until they answer.',
+    'An answer of "no" or "wrong number" is handed to you and nothing more is sent. STOP still blocks the number.',
+    'The first text still needs a Do Not Call check from the last 31 days and only goes out 8 AM to 8 PM.',
+    'The test page (botlab) starts with the same first text and waits for your answer.',
+    'A business that texted you first, and was never called, is still asked once to reply YES.',
   ],
 };
 

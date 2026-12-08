@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { afterYes, consentRequest, FINE_PRINT, saysYes } from '../lib/consentWords.js';
+import { afterHello, afterYes, consentRequest, FINE_PRINT, hello, isHello, saysNo, saysYes } from '../lib/consentWords.js';
 import { textingHours } from '../lib/hours.js';
 
 test('only a whole-message yes counts as written permission', () => {
@@ -40,4 +40,22 @@ test('texting hours follow the lead’s area code', () => {
   assert.equal(textingHours(at('2026-12-08T01:30:00Z'), '212-555-0142'), false);
   // 03:30 UTC: 8:30 PM Phoenix.
   assert.equal(textingHours(at('2026-12-08T03:30:00Z'), '602-555-0142'), false);
+});
+
+test('text 1 asks if it is them, and text 2 says who we are and sends the examples', () => {
+  const one = hello('Ace Fence');
+  assert.equal(one, 'Hey is this Ace Fence or the owner of Ace Fence?');
+  assert.equal(isHello(one), true);
+  assert.equal(isHello(consentRequest('Ace Fence', 'Thomas')), false);
+  const two = afterHello('Thomas Wright');
+  assert.ok(two.startsWith("It's Thomas with Wright AI Solutions, we spoke on the phone about your ads. Here's what we make: wrightaisolutions.org"), two);
+  for (const part of ['promo code FLYER40', '$14.99', 'Msg frequency varies', 'Reply STOP to opt out.']) assert.ok(two.includes(part), part);
+  assert.ok(two.length <= 320, String(two.length));
+  assert.ok(afterHello('Bot').startsWith("It's Wright AI Solutions, we spoke"));
+  assert.ok(afterHello('Bot, sent by Thomas').startsWith("It's Wright AI Solutions, we spoke"));
+});
+
+test('only a plain no or wrong number counts as "not me"', () => {
+  for (const no of ['No', 'nope.', 'Wrong number', 'not me', 'You have the wrong number']) assert.equal(saysNo(no), true, no);
+  for (const yes of ['Yes', 'yeah who is this', 'This is Bob', '?', 'speaking', 'no problem, yes']) assert.equal(saysNo(yes), false, yes);
 });

@@ -23,7 +23,7 @@ export default async function Dnc() {
       <main>
         <h1>Do Not Call check</h1>
         <p className="muted">
-          Before a business is called or asked for permission to text, its number is checked against the National Do Not Call Registry.
+          Before a business is called or sent its first text, its number is checked against the National Do Not Call Registry.
           The check has to be repeated at least every {MAX_AGE_DAYS} days, so this page tells you when it is due.
         </p>
 
@@ -53,9 +53,9 @@ export default async function Dnc() {
         <section className="card">
           <h2>What the check changes</h2>
           <ul className="steps-plain">
-            <li><b>On the list:</b> the Call button is removed and the permission request text is refused.</li>
+            <li><b>On the list:</b> the Call button is removed and the first text is refused.</li>
             <li><b>Not checked, or checked more than {MAX_AGE_DAYS} days ago:</b> the same, until the next check.</li>
-            <li><b>Two exceptions:</b> a business that replied YES to the permission request, and a business that texted you first, can still be answered.</li>
+            <li><b>Two exceptions:</b> a business that answered the first text, and a business that texted you first, can still be answered.</li>
             <li>A number that told you to stop stays blocked whatever this check says.</li>
           </ul>
         </section>

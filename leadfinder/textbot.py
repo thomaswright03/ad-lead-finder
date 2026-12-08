@@ -84,10 +84,36 @@ OPENER = ("Hi, this is {sender}. You said I could text you about ads for {busine
           "Any questions, just text me back. Reply STOP to opt out.")
 
 COMPANY = os.environ.get("TEXT_COMPANY") or "Wright AI Solutions"
-# The one text that may go to a number with no written permission on file. It reads as a follow-up
-# to the call where they said yes, and ends with the fine print that makes their YES count. The same
-# text as consentRequest in web/lib/consentWords.js when no person's name is on it; the app stores
-# it, with their YES, as the proof.
+# The first texts (Thomas, 2026-12-07). A business says yes to texts on a call and is tagged
+# ai-outreach-eligible. Text 1 only asks if it is them. When they answer, the app sends text 2: who
+# we are, the examples and the promo code (afterHello in web/lib/consentWords.js; after_hello here
+# is the same text with no person's name). Nothing else goes out until they answer text 1.
+HELLO = "Hey is this {business} or the owner of {business}?"
+
+
+def hello(business: str) -> str:
+    return HELLO.format(business=(business or "your business").strip()[:60])
+
+
+def after_hello() -> str:
+    return (f"It's {COMPANY}, we spoke on the phone about your ads. Here's what we make: {SITE} "
+            f"Your promo code {PROMO_CODE} gets flyers from ${PACKAGES['basic'][1]}. Which style do you like best? "
+            "Msg frequency varies. Reply STOP to opt out.")
+
+
+NOT_THEM = re.compile(r"^(no|nope|nah|n|no sorry|sorry no|not me|no its not|no it isnt|wrong number|wrong person|"
+                      r"you have the wrong number|not the owner|im not the owner)$")
+
+
+def says_no(body: str) -> bool:
+    """An answer to text 1 that means "not me" (saysNo in web/lib/consentWords.js)."""
+    plain = " ".join(re.sub(r"[^a-z ]", "", (body or "").strip().lower()).split())
+    return bool(NOT_THEM.match(plain)) or bool(re.search(r"\b(wrong number|wrong person)\b", body or "", re.I))
+
+
+# The older written request, kept for a business that texted this number first and was never
+# called: it asks them to reply YES and ends with the fine print. The same text as consentRequest
+# in web/lib/consentWords.js when no person's name is on it.
 FINE_PRINT = "(You're agreeing to marketing texts from us, some automated. Not required to buy. Msg & data rates may apply. STOP to opt out.)"
 CONSENT_REQUEST = ("Hey, it's {company}, following up on our call about ads for {business}. "
                    "Can we text you a few examples and pricing? Reply YES and we'll send them.\n\n" + FINE_PRINT)
@@ -238,7 +264,7 @@ def escalation(body: str) -> str | None:
 
 
 def after_yes() -> str:
-    """What they get right after their YES (afterYes in web/lib/consentWords.js sends the real one)."""
+    """What a business that texted first gets after its YES (afterYes in web/lib/consentWords.js sends the real one)."""
     return (f"Perfect. Here's what we make: {SITE} Your promo code {PROMO_CODE} gets flyers from ${PACKAGES['basic'][1]}. "
             "Take a look and tell me which style you like best. Msg frequency varies. Reply STOP to opt out.")
 
@@ -649,21 +675,30 @@ MINE = f"""{HAS_TAG.format('ai-outreach-eligible')} and l.status <> 'do_not_call
   and (%(phone)s = '' or right({DIGITS}, 10) = %(phone)s)"""
 LAST = "join lateral (select t.id, t.direction, t.created_at from texts t where t.lead_id = l.id order by t.created_at desc, t.id desc limit 1) last on true"
 
-# Written permission: the stored YES to the permission request (table text_consents). Without it
-# the bot writes nothing for a lead except that one request.
+# Texting is open for a number once its answer to the first text is stored (table text_consents,
+# yes_at). Without it the bot writes nothing for a lead except that first text.
 SAID_YES = f"exists (select 1 from text_consents c where c.phone = right({DIGITS}, 10) and c.yes_at is not null)"
+NOT_ASKED = f"not exists (select 1 from text_consents c where c.phone = right({DIGITS}, 10))"
 
-# Tagged as having said yes on a call, never asked in writing yet: they get the permission request.
-# Only after the number passed the Do Not Call Registry check (the app's Do Not Call page) in the
-# last 31 days, or the business texted first. The app checks the same thing again before sending.
+# Tagged as having said yes on a call and never texted: they get text 1. Only after the number
+# passed the Do Not Call Registry check (the app's Do Not Call page) in the last 31 days. The app
+# checks the same thing again before sending.
+NEED_HELLO = f"""
+select l.id, l.business from leads l
+where {MINE} and length({DIGITS}) >= 10 and {NOT_ASKED}
+  and not exists (select 1 from texts t where t.lead_id = l.id)
+  and not exists (select 1 from bot_drafts d where d.lead_id = l.id and d.kind in ('hello', 'consent'))
+  and exists (select 1 from dnc_checks k where k.phone = right({DIGITS}, 10) and not k.listed
+                and k.checked_at > now() - interval '{DNC_MAX_AGE_DAYS} days')
+order by l.id limit %(limit)s"""
+
+# Tagged, but the business texted first and nothing was ever stored for the number: it is asked
+# once, in writing, to reply YES.
 NEED_OPENER = f"""
 select l.id, l.business from leads l
-where {MINE} and length({DIGITS}) >= 10
-  and not exists (select 1 from text_consents c where c.phone = right({DIGITS}, 10))
-  and not exists (select 1 from bot_drafts d where d.lead_id = l.id and d.kind = 'consent')
-  and (exists (select 1 from dnc_checks k where k.phone = right({DIGITS}, 10) and not k.listed
-                 and k.checked_at > now() - interval '{DNC_MAX_AGE_DAYS} days')
-       or exists (select 1 from texts t where t.lead_id = l.id and t.direction = 'in'))
+where {MINE} and length({DIGITS}) >= 10 and {NOT_ASKED}
+  and not exists (select 1 from bot_drafts d where d.lead_id = l.id and d.kind in ('hello', 'consent'))
+  and exists (select 1 from texts t where t.lead_id = l.id and t.direction = 'in')
 order by l.id limit %(limit)s"""
 
 NEED_REPLY = f"""
@@ -792,7 +827,10 @@ def work(db, *, ask=ask_claude, nudge=ask_nudge, check=ask_handoff, phone: str =
     if m == "off":
         return done
     status = "queued" if m == "on" else "draft"
-    for lead_id, business in db.execute(NEED_OPENER, {"phone": phone, "limit": MAX_OPENERS}).fetchall():
+    for lead_id, business in db.execute(NEED_HELLO, {"phone": phone, "limit": MAX_OPENERS}).fetchall():
+        save_draft(db, lead_id, "hello", hello(business), status)
+        done["openers"] += 1
+    for lead_id, business in db.execute(NEED_OPENER, {"phone": phone, "limit": max(0, MAX_OPENERS - done["openers"])}).fetchall():
         save_draft(db, lead_id, "consent", consent_request(business), status)
         done["openers"] += 1
 
@@ -862,7 +900,7 @@ def waiting(db, phone: str = "") -> int:
     if mode(db) == "off":
         return 0
     n = sum(len(db.execute(q, {"phone": phone, "limit": cap}).fetchall())
-            for q, cap in ((NEED_OPENER, MAX_OPENERS), (NEED_REPLY, MAX_REPLIES), (NEED_NUDGE, MAX_NUDGES), (NEED_PAID, MAX_REPLIES)))
+            for q, cap in ((NEED_HELLO, MAX_OPENERS), (NEED_OPENER, MAX_OPENERS), (NEED_REPLY, MAX_REPLIES), (NEED_NUDGE, MAX_NUDGES), (NEED_PAID, MAX_REPLIES)))
     return n + db.execute("select count(*) from bot_drafts where status = 'queued'").fetchone()[0]
 
 

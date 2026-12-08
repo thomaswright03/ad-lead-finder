@@ -10,6 +10,18 @@ def test_opener_is_fixed_and_passes_its_own_checks():
     assert tb.problem(text) is None
 
 
+def test_first_text_asks_if_it_is_them_and_the_second_sends_the_examples():
+    assert tb.hello("Ace Fence") == "Hey is this Ace Fence or the owner of Ace Fence?"
+    after = tb.after_hello()
+    assert after.startswith("It's Wright AI Solutions, we spoke on the phone about your ads.")
+    assert tb.SITE in after and tb.PROMO_CODE in after and "$14.99" in after and "Msg frequency varies" in after
+    assert after.endswith("Reply STOP to opt out.") and len(after) <= 320 and tb.problem(after) is None
+    for no in ("No", "nope.", "Wrong number", "not me", "you have the wrong number"):
+        assert tb.says_no(no), no
+    for yes in ("Yes", "yeah who is this", "This is Bob", "?", "speaking", "no problem, yes"):
+        assert not tb.says_no(yes), yes
+
+
 def test_permission_request_is_a_follow_up_with_the_fine_print_last():
     text = tb.consent_request("Ace Fence")
     assert text.startswith("Hey, it's Wright AI Solutions, following up on our call about ads for Ace Fence. Can we text you a few examples and pricing?")

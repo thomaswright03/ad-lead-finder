@@ -3,7 +3,7 @@
 import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
 import { botMode, botTables, deliver, sendDraft, setMode, startBotRun } from './bot';
-import { consentRequest } from './consent';
+import { hello } from './consent';
 import { checkPassword, cleanName, requireAuth, requireOwner, signIn, signOut, who } from './auth';
 import { runDaily } from './daily';
 import { sql, today } from './db';
@@ -16,6 +16,8 @@ import { deleteOld, GROUPS } from './records';
 import { addNote, addTag, cleanTag, removeTag } from './tags';
 import { textTables } from './texts';
 import { tenDigits } from './twilio';
+
+const SAID_YES_ON_IMPORT = 'Imported with the box ticked: they said yes on a call to being texted.';
 
 export async function login(_prev, form) {
   const locked = await lockedFor('app');
@@ -138,13 +140,13 @@ export async function importLeads(_prev, form) {
     if (old) {
       already += 1;
       // "Said yes" can be added to a lead that is already here; it is never taken away by an import.
-      if (ok) await addTag(old.id, 'ai-outreach-eligible', { by });
+      if (ok && await addTag(old.id, 'ai-outreach-eligible', { by })) await addNote(old.id, SAID_YES_ON_IMPORT, { by });
       continue;
     }
     const [made] = await sql`insert into leads (page_id, business, kind, phone, phone_source, city, trade, source)
               values (${`import:${r.digits}`}, ${r.business}, 'call', ${r.phone}, 'imported', ${r.city}, ${r.trade}, 'import')
               on conflict (page_id) do nothing returning id`;
-    if (made && ok) await addTag(made.id, 'ai-outreach-eligible', { by });
+    if (made && ok && await addTag(made.id, 'ai-outreach-eligible', { by })) await addNote(made.id, SAID_YES_ON_IMPORT, { by });
     // Whoever imports a lead has their name on it from this moment, whatever happens next.
     if (made) await worked(made.id, by, 'import');
     added += 1;
@@ -199,12 +201,14 @@ export async function setTextOk(form) {
   await botTables();
   const ok = form.get('ok') === 'yes';
   if (ok) {
-    // They said yes on the call: the one text they get now asks for it in writing (reply YES).
-    await addTag(id, 'ai-outreach-eligible', { by: await who() });
+    // They said yes to texts on the call. Who marked it and when is kept with the tag and in a
+    // note. Then text 1 goes out ("Hey is this ...?"); the examples follow when they answer.
+    const by = await who();
+    if (await addTag(id, 'ai-outreach-eligible', { by })) await addNote(id, 'Marked: they said yes on a call to being texted.', { by });
     const [lead] = await sql`select business from leads where id = ${id}`;
-    const res = await deliver(id, consentRequest(lead?.business, await who()), { by: await who(), consentRequest: true });
-    if (res.ok) await sql`update bot_drafts set status = 'dismissed' where lead_id = ${id} and kind = 'consent' and status in ('draft', 'queued')`;
-    if (res.ok) await worked(id, await who(), 'text');
+    const res = await deliver(id, hello(lead?.business), { by, hello: true });
+    if (res.ok) await sql`update bot_drafts set status = 'dismissed' where lead_id = ${id} and kind in ('hello', 'consent') and status in ('draft', 'queued')`;
+    if (res.ok) await worked(id, by, 'text');
   } else await removeTag(id, 'ai-outreach-eligible');
   revalidatePath('/', 'layout');
 }

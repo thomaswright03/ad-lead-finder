@@ -78,12 +78,9 @@ class Lab:
         self.notes: list[str] = []
         self.order: dict | None = None     # an order taken in this conversation: {"id", "order", "paid"}
         self.tag("ai-outreach-eligible")
-        # As live: the permission request, their YES, and the fixed text they get right after it.
-        # The conversation is ready for whatever the lead says next.
-        self.send(tb.consent_request(self.business), "Permission request. Fixed wording, no AI.")
-        self.items.append({"kind": "in", "body": "YES", "picture": False})
-        self.send(tb.after_yes(), "Sent right after their YES. Fixed wording, no AI.")
-        self.tag("ai-outreach-sent")
+        # As live: text 1 goes out and nothing else happens until you (the lead) answer it.
+        self.awaiting = True
+        self.send(tb.hello(self.business), "First text, after they said yes on a call. Fixed wording, no AI.")
 
     def texts(self) -> list[tuple[str, str]]:
         # A picture reads as "[picture]" to the bot, exactly as in the live conversation.
@@ -179,6 +176,20 @@ class Lab:
             return
         if "ai-needs-human" in self.tags:
             self.event("You have this conversation, so the bot stays quiet. Give it back to the bot to see it answer.", "warn")
+            return
+        if getattr(self, "awaiting", False):
+            # Their answer to text 1 (handleInbound in web/lib/inbound.js). "No" or "wrong number" goes
+            # to a person. Anything else opens the conversation and gets the fixed second text.
+            other = [r for r in v["escalate"] if r != "possible wrong number"]
+            if tb.says_no(body) or other:
+                why = other[0] if other and not tb.says_no(body) else "answered the first text with a no or wrong number"
+                self.hand_over(why, body)
+                self.event(f"Handed to you: {why}. Nothing more is sent. Decided by fixed rules, no AI.", "warn")
+                return
+            self.awaiting = False
+            self.note(f'Texting is open for this number: they answered "{body[:500]}" to the first text.')
+            self.send(tb.after_hello(), "Sent as soon as they answer the first text. Fixed wording, no AI.")
+            self.tag("ai-outreach-sent")
             return
         if v["escalate"]:
             self.hand_over("; ".join(v["escalate"]), body)

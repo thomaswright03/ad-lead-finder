@@ -1,19 +1,43 @@
 import { CODE, SITE } from './templates.js';
 
-// The fixed wording of the permission step, with nothing else in this file so it can be tested
-// on its own. See lib/consent.js for what it is for.
+// The fixed wording of the first texts, with nothing else in this file so it can be tested on its
+// own. How it goes (Thomas, 2026-12-07): they agree to texts on the call; text 1 only asks if it
+// is them; when they answer, text 2 says who we are and sends the examples and the promo code.
+// See lib/consent.js for what is stored.
 
 const COMPANY = () => process.env.TEXT_COMPANY || 'Wright AI Solutions';
+
+const firstName = (from) => (/^bot/i.test(String(from || '').trim()) ? '' : String(from || '').trim().split(/\s+/)[0].replace(/[^\p{L}'-]/gu, '').slice(0, 20));
+
+/** Text 1, to a business that said yes to texts on a call. Thomas's wording. */
+export const hello = (business) => {
+  const biz = String(business || 'your business').trim().slice(0, 60);
+  return `Hey is this ${biz} or the owner of ${biz}?`;
+};
+
+/** True for a stored first text (as against the written permission request). */
+export const isHello = (wording) => /^Hey is this /.test(String(wording || ''));
+
+/** Text 2, sent when they answer text 1: who is texting, the examples, their promo code, and how
+ *  to stop. from: the person who sent text 1, so it is signed by whoever made the call. */
+export const afterHello = (from) => {
+  const name = firstName(from);
+  return `It's ${name ? `${name} with ${COMPANY()}` : COMPANY()}, we spoke on the phone about your ads. Here's what we make: ${SITE} `
+    + `Your promo code ${CODE} gets flyers from $14.99. Which style do you like best? Msg frequency varies. Reply STOP to opt out.`;
+};
+
+/** An answer to text 1 that means "not me": a person reads it and nothing more is sent. */
+export const saysNo = (body) =>
+  /^(no|nope|nah|n|no sorry|sorry no|not me|no its not|no it isnt|wrong number|wrong person|you have the wrong number|not the owner|im not the owner)$/.test(
+    String(body || '').trim().toLowerCase().replace(/[^a-z ]/g, '').replace(/\s+/g, ' ').trim());
 
 /** The fine print that makes their YES count as written permission. It stays in the same text as
  *  the question: a YES only agrees to what the text told them. */
 export const FINE_PRINT = "(You're agreeing to marketing texts from us, some automated. Not required to buy. Msg & data rates may apply. STOP to opt out.)";
 
-const firstName = (from) => (/^bot/i.test(String(from || '').trim()) ? '' : String(from || '').trim().split(/\s+/)[0].replace(/[^\p{L}'-]/gu, '').slice(0, 20));
-
 /**
- * The one text that may go to a number with no permission on file. It reads as a follow-up to the
- * call where they said yes, asks one question, and ends with the fine print.
+ * The written permission request. Only used now for a business that texted this number first
+ * (nobody called it): it asks one question and ends with the fine print.
  * from: the name of the person who pressed the button, so it is signed by whoever made the call.
  * The bot's own copy (leadfinder/textbot.py) is the same text with no name.
  */

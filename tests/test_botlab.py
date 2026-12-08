@@ -12,9 +12,11 @@ def lab(reply="<text>The animated flyer is $28.79.</text>", check=None, nudge=No
         r = tb.read_reply(reply)
         r.raw = reply
         return r
-    return bl.Lab(ask=ask, check=lambda d: check or {"handoff": False, "ends_only": False, "promised": False},
-                  nudge=nudge or (lambda b, t, s: tb.Nudge(text=f"nudge {s}")),
-                  rules=rules or (lambda **kw: bl.app_rules(**kw)))
+    l = bl.Lab(ask=ask, check=lambda d: check or {"handoff": False, "ends_only": False, "promised": False},
+               nudge=nudge or (lambda b, t, s: tb.Nudge(text=f"nudge {s}")),
+               rules=rules or (lambda **kw: bl.app_rules(**kw)))
+    l.say("Yes")   # every test below starts after the lead answered text 1
+    return l
 
 
 def outs(l):
@@ -22,11 +24,23 @@ def outs(l):
 
 
 def test_it_starts_the_way_a_live_conversation_does():
-    l = lab()
-    assert outs(l) == [tb.consent_request("Ace Fence"), tb.after_yes()] and l.tags == ["ai-outreach-eligible", "ai-outreach-sent"]
-    assert [i["kind"] for i in l.items] == ["out", "in", "out"] and l.items[1]["body"] == "YES"
+    l = bl.Lab(ask=None, check=None, nudge=None, rules=lambda **kw: bl.app_rules(**kw))
+    assert outs(l) == ["Hey is this Ace Fence or the owner of Ace Fence?"] and l.tags == ["ai-outreach-eligible"]
+    l.say("Yes who is this")
+    assert outs(l) == [tb.hello("Ace Fence"), tb.after_hello()] and l.tags == ["ai-outreach-eligible", "ai-outreach-sent"]
+    assert [i["kind"] for i in l.items] == ["out", "in", "out"] and l.status() == "answering"
     l.start("Gila Landscaping")
-    assert "Gila Landscaping" in outs(l)[0] and len(l.items) == 3
+    assert "Gila Landscaping" in outs(l)[0] and len(l.items) == 1
+
+
+def test_a_no_to_the_first_text_goes_to_a_person_and_stop_still_blocks():
+    for said in ("No", "nope", "Wrong number", "sorry you have the wrong number buddy"):
+        l = bl.Lab(ask=None, check=None, nudge=None, rules=lambda **kw: bl.app_rules(**kw))
+        l.say(said)
+        assert len(outs(l)) == 1 and l.status() == "waiting", said
+    l = bl.Lab(ask=None, check=None, nudge=None, rules=lambda **kw: bl.app_rules(**kw))
+    l.say("STOP")
+    assert l.status() == "blocked" and tb.after_hello() not in outs(l)
 
 
 def test_a_price_question_gets_answered():
@@ -79,6 +93,7 @@ def test_other_instructions_are_used_only_when_set():
         seen.append(system)
         return tb.Reply(text="ok")
     l = bl.Lab(ask=ask, check=lambda d: {"handoff": False, "ends_only": False, "promised": False})
+    l.say("Yes")
     l.say("price?")
     l.system = "Be brief with {business}."
     l.say("and the basic one?")
@@ -115,6 +130,7 @@ def test_a_picture_reads_as_a_picture_to_the_bot():
         seen.append(texts[-1])
         return tb.Reply(text="Thanks, got the photo.")
     l = bl.Lab(ask=ask, check=lambda d: {"handoff": False, "ends_only": False, "promised": False})
+    l.say("Yes")
     l.say("", picture=True)
     l.say("here is the gate", picture=True)
     assert seen == [("in", "[picture]"), ("in", "here is the gate [picture]")]

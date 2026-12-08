@@ -26,7 +26,7 @@ export const MODES = {
 };
 
 /** What each kind of bot text is called on screen. */
-export const KINDS = { consent: 'permission request', opener: 'first text', reply: 'reply', followup1: 'nudge (a day with no answer)', followup2: 'last nudge (a week later)', paid: 'payment confirmation' };
+export const KINDS = { hello: 'first text', consent: 'permission request', opener: 'first text', reply: 'reply', followup1: 'nudge (a day with no answer)', followup2: 'last nudge (a week later)', paid: 'payment confirmation' };
 
 let ready;
 export function botTables() {
@@ -118,11 +118,12 @@ async function flagSentText(lead, text, flags) {
  * recorded. After it is sent, its wording is checked for anything a person should read.
  * `confirmStop` is only for the one fixed text that confirms a stop request.
  *
- * Permission: nothing goes to a number without a stored written YES (lib/consent.js), with two
- * exceptions. `consentRequest` is the one fixed text that asks for it, sent once per number. And a
+ * Permission: nothing goes to a number until it has answered its first text (lib/consent.js), with
+ * two exceptions. `hello` is that first text ("Hey is this ...?"), sent once per number to a business
+ * that said yes on a call; `consentRequest` is the older "reply YES" wording, also once. And a
  * person (never the bot) may answer a business that texted this number first.
  */
-export async function deliver(leadId, body, { by = null, send = sendSms, confirmStop = false, consentRequest = false, safety = false } = {}) {
+export async function deliver(leadId, body, { by = null, send = sendSms, confirmStop = false, consentRequest = false, hello = false, safety = false } = {}) {
   if (!twilioOn()) return { error: 'Texting is not set up yet (the Twilio settings are missing).' };
   const [lead] = await sql`select id, business, phone, status from leads where id = ${leadId}`;
   const phone = tenDigits(lead?.phone);
@@ -136,22 +137,22 @@ export async function deliver(leadId, body, { by = null, send = sendSms, confirm
   // marketing, and so does not wait for written permission. A number that asked to stop still gets nothing.
   if (!confirmStop && !safety) {
     const consent = await consentFor(phone);
-    if (consentRequest) {
-      // Asking for permission is itself a sales contact, so the number must have passed the
+    if (consentRequest || hello) {
+      // The first text is itself a sales contact, so the number must have passed the
       // Do Not Call check in the last 31 days. A business that texted us first is an inquiry.
       const dnc = await dncFor(phone);
       if (dnc !== 'clear') {
         const [theyTexted] = await sql`select 1 from texts where phone = ${phone} and direction = 'in' limit 1`;
         if (!theyTexted) return { error: `Not sent. ${DNC_WHY[dnc]}${dnc === 'listed' ? '' : ' Run the Do Not Call check first.'}`, stopped: true, dnc };
       }
-      if (consent) return { error: consent.yes_at ? 'They already said YES to texts.' : 'They were already asked once. Nothing more can be sent until they reply YES.', stopped: true };
+      if (consent) return { error: consent.yes_at ? 'Texting is already open for this number.' : 'They already got a first text. Nothing more is sent until they answer it.', stopped: true };
     } else if (!consent?.yes_at) {
       const [theyTexted] = fromBot ? [] : await sql`select 1 from texts where phone = ${phone} and direction = 'in' limit 1`;
       if (!theyTexted) {
         return {
           error: consent
-            ? 'Not sent: they have not replied YES to the permission request yet.'
-            : 'Not sent: there is no written permission to text this number. After they say yes on a call, send the permission request first.',
+            ? 'Not sent: they have not answered the first text yet.'
+            : 'Not sent: this number has not had its first text. After they say yes on a call, send the first text and wait for their answer.',
           stopped: true,
         };
       }
@@ -184,7 +185,7 @@ export async function deliver(leadId, body, { by = null, send = sendSms, confirm
     await tx`insert into texts (lead_id, phone, direction, body, sid, status, seen, sent_by)
              values (${leadId}, ${phone}, 'out', ${body}, ${sent.sid || null}, ${sent.status || 'sent'}, true, ${by})`;
     await tx`insert into activities (lead_id, outcome, notes) values (${leadId}, 'text_sent', ${body.slice(0, 200)})`;
-    if (consentRequest) {
+    if (consentRequest || hello) {
       await tx`insert into text_consents (phone, lead_id, wording, asked_by, ask_sid)
                values (${phone}, ${leadId}, ${body}, ${by}, ${sent.sid || null}) on conflict (phone) do nothing`;
     }
@@ -211,7 +212,7 @@ const ANSWERS = ['reply', 'paid'];
 async function stale(draft) {
   const [last] = await sql`select id, direction from texts where lead_id = ${draft.lead_id}
                            order by created_at desc, id desc limit 1`;
-  if (draft.kind === 'consent') return false;   // deliver() refuses a second ask by itself
+  if (draft.kind === 'consent' || draft.kind === 'hello') return false;   // deliver() refuses a second one by itself
   if (draft.kind === 'opener') return Boolean(last);
   if (draft.kind === 'paid') return false;   // they paid: true whatever was texted since
   if (!last || String(last.id) !== String(draft.reply_to)) return true;
@@ -236,7 +237,7 @@ export async function sendDraft(id, body, { by = null, send = sendSms } = {}) {
   // Who the text is from: the bot when it went out by itself, the bot plus the person who pressed
   // Send when they sent it as written, and just the person when they changed the wording.
   const sender = !by ? 'Bot' : text === draft.body.trim() ? `Bot, sent by ${by}` : by;
-  const res = await deliver(draft.lead_id, text, { by: sender, send, consentRequest: draft.kind === 'consent' });
+  const res = await deliver(draft.lead_id, text, { by: sender, send, consentRequest: draft.kind === 'consent', hello: draft.kind === 'hello' });
   if (!res.ok) {
     await sql`update bot_drafts set status = ${res.stopped ? 'dismissed' : 'draft'} where id = ${id}`;
     return res;
