@@ -26,7 +26,8 @@ const ago = (t, now) => {
 // The scheduled jobs: when GitHub starts them (UTC, from the workflow files) and how long after a
 // start time a finished run must be on record before the job counts as missed.
 export const JOBS = {
-  'daily-leads': { name: 'Daily lead search (Meta Ad Library)', slots: [[13, 17]], graceH: 3 },
+  // Twice a day (6:17 AM and 2:17 PM Phoenix); the daily target is per day, added up across both runs.
+  'daily-leads': { name: 'Lead search, twice a day (Meta Ad Library)', slots: [[13, 17], [21, 17]], graceH: 3 },
   'text-bot': { name: 'Texting bot run (hourly, 8 AM to 7 PM)', slots: [15, 16, 17, 18, 19, 20, 21, 22, 23, 0, 1, 2].map((h) => [h, 7]), graceH: 2 },
   'bot-daily': { name: 'Daily bot report', slots: [[14, 40]], graceH: 3 },
   'db-backup': { name: 'Nightly database copy', slots: [[10, 30]], graceH: 3 },
@@ -42,6 +43,43 @@ function slotsAround(job, now) {
 export const nextRun = (job, now = new Date()) => slotsAround(job, now).find((s) => s > now) || null;
 /** The latest start time whose run should be on record by now (start + grace), or null. */
 export const dueSlot = (job, now = new Date()) => slotsAround(job, now).filter((s) => s.getTime() + JOBS[job].graceH * HOUR <= now.getTime()).pop() || null;
+
+/** The business's calendar day ("2026-12-08") of a moment, in Phoenix. */
+export const phoenixDay = (t) => new Date(t).toLocaleDateString('en-CA', { timeZone: TZ });
+/** When a job's last scheduled start of a Phoenix day is (Phoenix has no daylight saving: UTC-7). */
+const lastSlotOfDay = (job, day) => slotsAround(job, new Date(`${day}T12:00:00-07:00`)).filter((s) => phoenixDay(s) === day).pop();
+
+/**
+ * The lead search's days, newest first. It runs twice a day and daily_target is per DAY, so each day
+ * adds up the leads to call of its runs: { day, leads, target, runs, complete, last }. A day is
+ * complete once its last scheduled run (or a later one) is on record, or once it is over. Test runs
+ * with a --limit (no target) and runs that failed or did not finish are not counted.
+ */
+export function leadDays(runs, now = new Date()) {
+  const days = new Map();
+  const today = phoenixDay(now);
+  for (const r of runs) {
+    if (!succeeded('daily-leads', r) || r.target == null || r.leads == null) continue;
+    const started = new Date(r.started_at || r.finished_at);
+    const key = phoenixDay(started);
+    const d = days.get(key) || { day: key, leads: 0, target: 0, runs: 0, complete: key < today, last: null };
+    d.leads += r.leads;
+    d.runs += 1;
+    d.target = Math.max(d.target, r.target);
+    const lastSlot = lastSlotOfDay('daily-leads', key);
+    if (lastSlot && started.getTime() >= lastSlot.getTime() - 15 * 60000) d.complete = true;
+    if (!d.last || new Date(r.finished_at) > new Date(d.last.finished_at)) d.last = r;
+    days.set(key, d);
+  }
+  return [...days.values()].sort((a, b) => (a.day < b.day ? 1 : -1));
+}
+
+/** "Today", "Yesterday" or "Dec 6", for a Phoenix day. */
+export const dayName = (day, now = new Date()) => {
+  if (day === phoenixDay(now)) return 'Today';
+  if (day === phoenixDay(now.getTime() - 24 * HOUR)) return 'Yesterday';
+  return new Date(`${day}T12:00:00-07:00`).toLocaleDateString('en-US', { timeZone: TZ, month: 'short', day: 'numeric' });
+};
 
 /**
  * The state of one scheduled job from its recorded runs (newest first). A job that has not run
@@ -71,6 +109,27 @@ export function jobState(job, runs, now = new Date()) {
     return { ...base, status: 'down', detail: `The last run (${phoenix(last.finished_at)}) recorded no lead count, so the lead finder did not finish. Open it on GitHub to see the error${last.url ? `: ${last.url}` : ''}.` };
   }
   return { ...base, status: 'ok', detail: last.detail || '' };
+}
+
+/**
+ * The "New leads found each day" row: the lead search's own state (s, from jobState), its days
+ * (leadDays) and the leads to call saved in the last 26 hours (n). The latest complete day is judged
+ * against the daily target; today's runs so far are shown until today's last run is in.
+ */
+export function leadsState(s, days, n, now = new Date()) {
+  const judged = days.find((d) => d.complete);
+  const met = days.find((d) => d.complete && d.leads >= d.target);
+  const today = days[0] && days[0].day === phoenixDay(now) && !days[0].complete ? days[0] : null;
+  const plural = (k, word) => `${k} ${word}${k === 1 ? '' : 's'}`;
+  const soFar = today ? ` Today so far: ${plural(today.leads, 'lead')} to call from ${plural(today.runs, 'run')}${s.next_expected_run ? `; the next run starts ${phoenix(s.next_expected_run)}` : ''}.` : '';
+  const last_success = iso(met?.last.finished_at);
+  if (s.status !== 'ok') return { ...s, last_success, detail: `${s.detail} ${n} leads to call were saved in the last 26 hours.` };
+  if (judged && judged.leads < judged.target) {
+    const runs = judged.runs === 1 ? 'its one run' : `its ${judged.runs} runs added up`;
+    return { ...s, status: 'warning', last_success, detail: `${dayName(judged.day, now)} the lead search saved ${judged.leads} leads to call (${runs}); the daily target is ${judged.target}.${soFar} ${judged.last.detail || ''}`.trim() };
+  }
+  const dayLine = judged ? `${dayName(judged.day, now)}: ${judged.leads} leads to call, daily target ${judged.target} met.` : '';
+  return { ...s, last_success: last_success || s.last_success, detail: `${dayLine}${soFar} ${n} leads to call saved in the last 26 hours.`.trim() };
 }
 
 async function timed(fn) {
@@ -106,18 +165,12 @@ export async function databaseRows(sql, now = new Date()) {
 
   out.database = db;
 
-  // Important: leads found each day.
+  // Important: leads found each day. The search runs twice a day; the target is for the whole day.
   out.leads = await timed(async () => {
     const daily = of('daily-leads');
     const s = jobState('daily-leads', daily, now);
     const [{ n } = { n: 0 }] = await sql`select count(*)::int as n from leads where found_at > now() - interval '26 hours' and kind = 'call'`;
-    const last = daily.find((r) => succeeded('daily-leads', r));
-    const hit = daily.find((r) => succeeded('daily-leads', r) && r.target != null && r.leads >= r.target);
-    if (s.status !== 'ok') return { ...s, last_success: iso(hit?.finished_at), detail: `${s.detail} ${n} leads to call were saved in the last 26 hours.` };
-    if (last && last.target != null && last.leads < last.target) {
-      return { ...s, status: 'warning', last_success: iso(hit?.finished_at), detail: `The last run saved ${last.leads} leads to call; the daily target is ${last.target}. ${last.detail || ''}`.trim() };
-    }
-    return { ...s, last_success: iso(hit?.finished_at || last?.finished_at), detail: `${n} leads to call saved in the last 26 hours.` };
+    return leadsState(s, leadDays(daily, now), n, now);
   });
 
   // Important: bot replies written and sent.

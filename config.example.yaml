@@ -89,19 +89,23 @@ scrape:
   search_minutes: 70
   # Only fetch ads that started this many days ago (newest, oldest), so brand-new
   # ads never use up the per-search limit. Match filters.min/max_days_running.
-  start_date_window_days: [10, 300]
+  start_date_window_days: [7, 730]
   # Leave empty to use Playwright's own Chromium.
   chromium_path:
 
 # A company is a lead when, across ALL its active ads (checked on its Ad Library page):
 filters:
-  min_days_running: 10          # its longest-running ad has been up this many days (it's paying)
-  max_days_running: 300         # ...but not longer than this
-  max_active_ads_per_page: 4    # it runs fewer than 5 ads
+  # 7 to 730 days (was 10 to 300; Thomas, 2026-12-08). A week shows it is paying on purpose, not
+  # testing (Meta's own "learning" period is about a week). Up to two years: an ad left running that
+  # long without a change is exactly the tired ad we sell a new one against; 300 days dropped them.
+  min_days_running: 7           # its longest-running ad has been up this many days (it's paying)
+  max_days_running: 730         # ...but not longer than this
+  max_active_ads_per_page: 9    # it runs fewer than 10 ads (was fewer than 5; Thomas, 2026-12-08)
   allow_video: false            # none of its ads are videos
   max_page_likes: 5000
   require_image: true
-  # Pages that are a person, like "Liz Garcia" (lists in leadfinder/names.py)
+  # Pages named only a person's name, like "Liz Garcia" or "Mike Johnson" (lists in leadfinder/names.py).
+  # A name that looks like a business is kept: "Mike's Plumbing", "Johnson Pool Care", "Mike Johnson LLC".
   skip_personal_pages: true
   extra_person_categories: []   # more Facebook categories that mean "a person"
   extra_business_words: []      # more words that mean "a business" (e.g. "lashes")
@@ -117,8 +121,11 @@ filters:
   # The area codes we call are set in ONE place: area-codes.json (or the CALL_AREA_CODES setting).
   # Leads with other area codes are saved for later, rank last and do not count towards daily_target.
   ocr_images: true
-  # No phone in the ad? Read it off the company's public Facebook page (logged out).
-  # Set GOOGLE_PLACES_API_KEY in your environment to also try Google Places (optional).
+  # No phone in the ad? First its other ads (already loaded), then the website its ads link to
+  # (a plain web request, which Facebook can't block), then its public Facebook page (logged out;
+  # from GitHub's runners Facebook sometimes shows a login wall instead).
+  # Set GOOGLE_PLACES_API_KEY in your environment to also try Google Places (optional, paid).
+  lookup_website: true
   lookup_contact: true
   # Still no phone? Put it on the "Message by hand" list instead of dropping it.
   message_by_hand: true
@@ -144,10 +151,11 @@ ai:
 # Only used when ai.enabled is true: a lead must be rated one of these by Claude.
 accept_quality: [terrible]
 min_score: 5
-# How many leads to call a normal daily run should save. A run that saves fewer says so in its log
-# and emails the owner (leadfinder/runs.py), and the /admin status pages show it. Thomas: confirm.
+# How many leads to call a DAY should bring. The search runs twice a day (6:17 AM and 2:17 PM Phoenix)
+# and the two runs are added up. A day that ends with fewer is said in the afternoon run's log, emailed
+# to the owner (leadfinder/runs.py, web/lib/watchdog.js), and the /admin status pages show it.
 daily_target: 20
-# Stop the run once this many leads are found (above the target, so a good day is not cut short).
+# Stop a run once it has found this many leads (above the target, so a good run is not cut short).
 target_leads: 40
 
 # Lead flyers: remaking each new lead's ad into a flyer with Claude Code (prompts/flyer-remake.md).

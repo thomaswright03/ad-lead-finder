@@ -1,15 +1,15 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { assemble, dueSlot, jobState, nextRun } from '../lib/statusCore.js';
+import { assemble, dueSlot, jobState, leadDays, leadsState, nextRun } from '../lib/statusCore.js';
 import { hello, shortName } from '../lib/consentWords.js';
 import { APPROVED_PRICES } from '../lib/safety.js';
 import { PRICE_LIST } from '../lib/prices.js';
 
 const at = (s) => new Date(s);
 
-test('the daily lead run is due at 13:17 UTC and missed 3 hours later', () => {
+test('the morning lead run is due at 13:17 UTC and missed 3 hours later', () => {
   const now = at('2026-12-08T17:00:00Z');
-  assert.equal(nextRun('daily-leads', now).toISOString(), '2026-12-09T13:17:00.000Z');
+  assert.equal(nextRun('daily-leads', now).toISOString(), '2026-12-08T21:17:00.000Z');   // the afternoon run
   assert.equal(dueSlot('daily-leads', now).toISOString(), '2026-12-08T13:17:00.000Z');
   const yesterday = [{ result: 'success', started_at: at('2026-12-07T13:25:00Z'), finished_at: at('2026-12-07T13:50:00Z') }];
   assert.equal(jobState('daily-leads', yesterday, now).status, 'down');
@@ -60,4 +60,72 @@ test('the first text never cuts a business name mid-word', () => {
 test('the bot may write exactly the prices on the one price list', () => {
   assert.deepEqual([...APPROVED_PRICES].sort(), PRICE_LIST.packages.flatMap((p) => [p.full, p.promo]).sort());
   assert.ok(APPROVED_PRICES.includes(14.99) && APPROVED_PRICES.includes(97.99));
+});
+
+test('the lead search runs twice a day: 6:17 AM and 2:17 PM Phoenix', () => {
+  const noon = at('2026-12-08T19:00:00Z');   // 12 PM in Phoenix
+  assert.equal(nextRun('daily-leads', noon).toISOString(), '2026-12-08T21:17:00.000Z');
+  assert.equal(dueSlot('daily-leads', noon).toISOString(), '2026-12-08T13:17:00.000Z');
+  const morning = [{ result: 'success', started_at: at('2026-12-08T13:20:00Z'), finished_at: at('2026-12-08T14:40:00Z'), leads: 6, target: 20 }];
+  assert.equal(jobState('daily-leads', morning, noon).status, 'ok');
+  // The afternoon run is due by 5:17 PM Phoenix; without it the search shows as missed.
+  const evening = at('2026-12-09T01:00:00Z');
+  assert.equal(jobState('daily-leads', morning, evening).status, 'down');
+  assert.match(jobState('daily-leads', morning, evening).detail, /^Missed/);
+  const afternoon = [{ ...morning[0], started_at: at('2026-12-08T21:21:00Z'), finished_at: at('2026-12-08T22:40:00Z') }, ...morning];
+  assert.equal(jobState('daily-leads', afternoon, evening).status, 'ok');
+});
+
+test('the daily target is per day: the runs of a day are added up', () => {
+  const run = (started, leads, target = 20, extra = {}) => ({ result: 'success', started_at: at(started), finished_at: at(started), leads, target, detail: `Saved ${leads}`, ...extra });
+  const runs = [
+    run('2026-12-08T21:20:00Z', 9),   // Dec 8, 2:20 PM Phoenix
+    run('2026-12-08T13:20:00Z', 6),   // Dec 8, 6:20 AM
+    run('2026-12-08T17:00:00Z', 3, null, { counts: { limit: 5 } }),   // a test run: not counted
+    { ...run('2026-12-08T18:00:00Z', 4), result: 'failure' },          // failed: not counted
+    run('2026-12-07T21:20:00Z', 12),
+    run('2026-12-07T13:20:00Z', 10),
+    run('2026-12-07T03:00:00Z', 5),   // 8 PM Dec 6 in Phoenix
+  ];
+  const now = at('2026-12-09T03:00:00Z');   // 8 PM Dec 8 in Phoenix
+  const days = leadDays(runs, now);
+  assert.deepEqual(days.map((d) => [d.day, d.leads, d.runs, d.complete]), [['2026-12-08', 15, 2, true], ['2026-12-07', 22, 2, true], ['2026-12-06', 5, 1, true]]);
+  // Before the afternoon run, today is not complete: only the morning run is in.
+  const noon = at('2026-12-08T19:00:00Z');
+  const sofar = leadDays(runs.filter((r) => r.started_at < noon), noon);
+  assert.deepEqual([sofar[0].day, sofar[0].leads, sofar[0].complete], ['2026-12-08', 6, false]);
+
+  const base = { status: 'ok', detail: '', last_success: null, next_expected_run: '2026-12-08T21:17:00.000Z' };
+  // At noon: yesterday (Dec 7) met the target with 22 across two runs; today's morning run is "so far".
+  const s = leadsState(base, sofar, 6, noon);
+  assert.equal(s.status, 'ok');
+  assert.match(s.detail, /^Yesterday: 22 leads to call, daily target 20 met\. Today so far: 6 leads to call from 1 run; the next run starts Dec 8, 2:17 PM\./);
+  // In the evening: Dec 8 is complete with 15 of 20, so the row is a Warning naming both runs.
+  const w = leadsState({ ...base, next_expected_run: null }, days, 15, now);
+  assert.equal(w.status, 'warning');
+  assert.match(w.detail, /^Today the lead search saved 15 leads to call \(its 2 runs added up\); the daily target is 20\. Saved 9$/);
+  assert.equal(w.last_success, '2026-12-07T21:20:00.000Z');   // the last run of the last day that met it
+  // A failed search stays Down whatever the counts.
+  assert.equal(leadsState({ ...base, status: 'down', detail: 'Missed.' }, days, 0, now).status, 'down');
+});
+
+test('the watchdog emails a short day once its afternoon run is in, and never a morning run alone', async () => {
+  const { splitDays } = await import('../lib/watchdog.js');
+  const row = (id, started, leads) => ({ id, job: 'daily-leads', result: 'success', started_at: at(started), finished_at: at(started), leads, target: 20, detail: `Saved ${leads}` });
+  const morning = row(1, '2026-12-08T13:20:00Z', 6);
+  // Only the morning run is in: the day is not over, so nothing is said and nothing is marked.
+  let split = splitDays([morning], leadDays([morning], at('2026-12-08T19:00:00Z')));
+  assert.deepEqual(split, { quiet: [], short: [] });
+  // The afternoon run brought the day to 26: the morning row is marked without an email.
+  const good = row(2, '2026-12-08T21:20:00Z', 20);
+  split = splitDays([morning], leadDays([good, morning], at('2026-12-08T23:00:00Z')));
+  assert.deepEqual(split, { quiet: [1], short: [] });
+  // Both runs short: one email line for the day, both rows marked.
+  const poor = row(3, '2026-12-08T21:20:00Z', 4);
+  split = splitDays([morning, poor], leadDays([poor, morning], at('2026-12-08T23:00:00Z')));
+  assert.deepEqual(split.quiet, []);
+  assert.deepEqual(split.short.map((d) => [d.day, d.leads, d.runs, d.ids]), [['2026-12-08', 10, 2, [1, 3]]]);
+  // A day that is over counts as complete even if its afternoon run never came (that is emailed as missed).
+  split = splitDays([morning], leadDays([morning], at('2026-12-09T08:00:00Z')));
+  assert.deepEqual(split.short.map((d) => [d.leads, d.ids]), [[6, [1]]]);
 });

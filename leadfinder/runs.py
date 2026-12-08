@@ -8,7 +8,7 @@ What it writes: one row in job_runs (start, end, result, leads saved against the
 The /admin status pages of both apps read those rows. Then it calls the calling app's
 /api/watchdog (with the same one-time token the bot uses), which emails the owner when:
   * a run failed or was cancelled,
-  * the daily lead run saved fewer leads than its target,
+  * the day's lead runs (twice a day) saved fewer leads, added up, than the daily target,
   * any scheduled job has not finished within its interval (that check also runs from the app's
     own daily cron and while the app is in use, so a job that stops running entirely is caught).
 Without DATABASE_URL it only prints what it would record. It never sends a text or charges anyone.
@@ -20,14 +20,59 @@ import argparse
 import json
 import logging
 import os
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
+from zoneinfo import ZoneInfo
 
 log = logging.getLogger("leadfinder.runs")
 
 JOBS = {"daily-leads", "orders", "text-bot", "bot-daily", "db-backup", "golden"}
 # Jobs that never use Claude, so their runs say nothing about the Claude sign-in.
 NO_CLAUDE = {"db-backup"}
+
+
+# The lead search runs twice a day. These are the crons in .github/workflows/daily-leads.yml (UTC hour,
+# minute), also in shared/statusCore.js (JOBS['daily-leads'].slots); tests/test_runs.py checks all
+# three agree. daily_target is per DAY: the leads of every run that day are added up.
+LEAD_RUN_SLOTS_UTC = ((13, 17), (21, 17))  # 6:17 AM and 2:17 PM in Phoenix
+PHOENIX = ZoneInfo("America/Phoenix")
+
+
+def phoenix_day(t: datetime) -> date:
+    """The business's calendar day (Phoenix, which has no daylight saving) of a moment."""
+    return t.astimezone(PHOENIX).date()
+
+
+def day_bounds(day: date) -> tuple[datetime, datetime]:
+    """(start, end) of a Phoenix calendar day, in UTC."""
+    start = datetime(day.year, day.month, day.day, tzinfo=PHOENIX).astimezone(UTC)
+    return start, start + timedelta(days=1)
+
+
+def last_slot(day: date) -> datetime:
+    """When the day's last scheduled lead search starts (UTC)."""
+    start, end = day_bounds(day)
+    slots = [datetime(d.year, d.month, d.day, h, m, tzinfo=UTC) for d in (start.date(), end.date()) for h, m in LEAD_RUN_SLOTS_UTC]
+    return max(s for s in slots if start <= s < end)
+
+
+def is_last_run_of_day(started: datetime) -> bool:
+    """True for the day's last scheduled run (or a run started by hand after it): the day's total is
+    final, so a shortfall is worth an email. GitHub may start a scheduled run up to ~15 minutes early."""
+    return started >= last_slot(phoenix_day(started)) - timedelta(minutes=15)
+
+
+def leads_earlier_today(db, now: datetime | None = None) -> int:
+    """Leads to call saved by the lead runs recorded earlier on this Phoenix day (test runs with a
+    --limit have no target and do not count)."""
+    start, end = day_bounds(phoenix_day(now or datetime.now(UTC)))
+    row = db.execute(
+        """select coalesce(sum(leads), 0) from job_runs
+           where job = 'daily-leads' and result = 'success' and target is not null and leads is not null
+             and coalesce(started_at, finished_at) >= %s and coalesce(started_at, finished_at) < %s""",
+        (start, end),
+    ).fetchone()
+    return int(row[0] or 0)
 
 
 # The daily lead run writes output/run-summary.json as its very last step. A "success" without it
@@ -44,8 +89,10 @@ def outcome(job: str, result: str, summary: dict | None) -> str:
     return result
 
 
-def describe(job: str, result: str, summary: dict | None) -> tuple[str, int | None, int | None]:
-    """(one-line detail, leads, target) for this run."""
+def describe(job: str, result: str, summary: dict | None, *, earlier: int = 0, final: bool = True) -> tuple[str, int | None, int | None]:
+    """(one-line detail, leads, target) for this run. ``earlier`` is the leads saved by today's earlier
+    lead runs, and ``final`` says whether this is the day's last scheduled run: the daily target is
+    for the whole day, so a morning run below it only says how many are still wanted."""
     if result == NO_SUMMARY:
         return "The lead finder stopped before writing its run summary, so it crashed or did not run. Open the run on GitHub to see the error.", None, None
     if result != "success":
@@ -69,15 +116,24 @@ def describe(job: str, result: str, summary: dict | None) -> tuple[str, int | No
     if summary.get("limit") is not None:
         line += f" A test run limited to {summary['limit']} companies, so the target does not apply."
         target = None
-    elif target and leads < target:
-        from .filters import shortfall
+    elif target:
+        day = earlier + leads
+        if earlier:
+            line += f" Today so far: {day} leads to call across today's runs."
+        if day < target:
+            from .filters import shortfall
 
-        line += f" Below the daily target of {target}. {shortfall(summary)}"
+            if final:
+                line += f" Below the daily target of {target}. {shortfall(summary)}"
+            else:
+                line += f" {target - day} more wanted today for the daily target of {target}; the afternoon run adds to it."
     return line, leads, target
 
 
-def record(db, *, job: str, result: str, started: str | None, run_id: str | None, url: str | None, summary: dict | None, claude: str | None = None) -> int:
-    detail, leads, target = describe(job, result, summary)
+def record(
+    db, *, job: str, result: str, started: str | None, run_id: str | None, url: str | None, summary: dict | None, claude: str | None = None, earlier: int = 0, final: bool = True
+) -> int:
+    detail, leads, target = describe(job, result, summary, earlier=earlier, final=final)
     result = "failure" if result == NO_SUMMARY else result
     counts = {**(summary or {}), **({"claude": claude} if claude else {})}
     row = db.execute(
@@ -114,16 +170,26 @@ def main() -> None:
     result = outcome(args.job, args.result, summary)
     server, repo, run_id = (os.environ.get(k, "") for k in ("GITHUB_SERVER_URL", "GITHUB_REPOSITORY", "GITHUB_RUN_ID"))
     url = f"{server}/{repo}/actions/runs/{run_id}" if server and repo and run_id else None
-    detail, *_ = describe(args.job, result, summary)
-    log.info("%s %s at %s. %s", args.job, result, datetime.now(UTC).isoformat(timespec="seconds"), detail)
+    now = datetime.now(UTC)
+    try:
+        started = datetime.fromisoformat(args.started.replace("Z", "+00:00")) if args.started else now
+    except ValueError:
+        started = now
+    final = is_last_run_of_day(started)
     if not os.environ.get("DATABASE_URL", "").strip():
+        detail, *_ = describe(args.job, result, summary, final=final)
+        log.info("%s %s at %s. %s", args.job, result, now.isoformat(timespec="seconds"), detail)
         log.info("No DATABASE_URL, so the run is not recorded.")
         return
     from .pgstore import PgStore
     from .textbot import tell_app
 
     db = PgStore().db
-    record(db, job=args.job, result=result, started=args.started, run_id=run_id or None, url=url, summary=summary, claude=None if args.job in NO_CLAUDE else args.claude)
+    earlier = leads_earlier_today(db, started) if args.job == "daily-leads" else 0
+    detail, *_ = describe(args.job, result, summary, earlier=earlier, final=final)
+    log.info("%s %s at %s. %s", args.job, result, now.isoformat(timespec="seconds"), detail)
+    claude = None if args.job in NO_CLAUDE else args.claude
+    record(db, job=args.job, result=result, started=args.started, run_id=run_id or None, url=url, summary=summary, claude=claude, earlier=earlier, final=final)
     app = os.environ.get("CALLING_APP_URL", "").strip()
     if app:
         tell_app(db, app, "/api/watchdog")  # emails the owner about this run or any missed run

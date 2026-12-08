@@ -155,14 +155,17 @@ def _page(*specs):
 def test_page_check_rules():
     from leadfinder.filters import check_page
 
-    cfg = FilterConfig()  # fewer than 5 ads, no video, longest ad up 10-300 days
+    cfg = FilterConfig()  # fewer than 10 ads, no video, longest ad up 7-730 days
     assert check_page(_page((30, False, 1), (5, False, 1)), cfg) is None  # 2 ads, oldest 30 days
-    assert check_page(_page((30, False, 1), (20, False, 1), (15, False, 2)), cfg) is None  # 4 ads
-    assert check_page(_page((30, False, 1), (20, False, 2), (15, False, 2)), cfg)[0] == "too many ads"  # 5
-    assert check_page(_page((30, False, 5)), cfg)[0] == "too many ads"  # 5 versions of one ad
+    assert check_page(_page((30, False, 1), (20, False, 2), (15, False, 2)), cfg) is None  # 5 ads: now fine
+    assert check_page(_page((30, False, 4), (20, False, 3), (15, False, 2)), cfg) is None  # 9 ads: the most allowed
+    assert check_page(_page((30, False, 4), (20, False, 4), (15, False, 2)), cfg) == ("too many ads", "10 active ads")
+    assert check_page(_page((30, False, 10)), cfg)[0] == "too many ads"  # 10 versions of one ad
     assert check_page(_page((30, False, 1), (20, True, 1)), cfg)[0] == "runs a video ad"
-    assert check_page(_page((10, False, 1), (3, False, 1)), cfg) is None  # 10 days is enough
-    assert check_page(_page((9, False, 1), (3, False, 1)), cfg)[0] == "ads too new"
+    assert check_page(_page((7, False, 1), (3, False, 1)), cfg) is None  # a week is enough
+    assert check_page(_page((6, False, 1), (3, False, 1)), cfg)[0] == "ads too new"
+    assert check_page(_page((730, False, 1)), cfg) is None  # two years is the most
+    assert check_page(_page((731, False, 1)), cfg) == ("running > 730 days", "longest ad up 731 days")
     assert check_page([], cfg)[0] == "couldn't load its ads"
 
 
@@ -214,6 +217,9 @@ def test_ai_off_never_imports_anthropic():
 
 
 def test_person_named_pages_are_dropped_businesses_kept():
+    """Only a bare personal name is dropped (owner's decision, 2026-12-08). Anything that looks like a
+    business is kept, whatever Facebook's category says: a trade or business word, a possessive,
+    LLC/Co/Inc/Services, a title, "&", digits, one word or a long name."""
     from leadfinder.names import looks_like_person
 
     keep = [
@@ -226,8 +232,55 @@ def test_person_named_pages_are_dropped_businesses_kept():
         ("Celebrity Greens Arizona", ["Landscaping"]),
         ("Secure Swim Fence", ["Construction"]),
         ("DC Construction and Development", ["Construction", "Landscaping"]),
-        ("Mike's Plumbing", ["Plumbing Service"]),
         ("Maria Garcia Cleaning", ["Cleaning Service"]),
+        # Possessives: a business, even with a personal category or a bare first name.
+        ("Mike's Plumbing", ["Plumbing Service"]),
+        ("Mike's Plumbing", ["Profile"]),
+        ("Mike’s Plumbing", []),  # curly apostrophe
+        ("Liz's Lashes", []),
+        ("Johnson's", []),
+        ("Mike Johnson's Handyman", []),
+        ("Garcias' Pools", []),
+        # A trade or business word anywhere in the name.
+        ("Johnson Pool Care", []),
+        ("Mike Johnson Plumbing", ["Profile"]),
+        ("Liz Garcia Photography", []),
+        ("Austin Roofing", []),
+        ("Jordan Landscaping", []),
+        ("Victoria Nails", []),
+        ("Grace Cleaning", []),
+        ("Carlos Tree Service", []),
+        ("Jose Lawn Care", []),
+        ("Brian Smith Electric", []),
+        ("Danny Garcia Remodeling", []),
+        ("Kevin Lee Movers", []),
+        ("Tony Pressure Washing", []),
+        ("Mesa Handyman", []),
+        ("Ray Detailing", []),
+        ("Linda Gomez Realty", []),
+        ("Some Realtor", ["Real Estate Agent"]),  # a business word (the business-type check drops it)
+        ("Sunrise Pools", ["Profile"]),
+        # Company endings and titles.
+        ("Mike Johnson LLC", []),
+        ("Mike Johnson Co", []),
+        ("Mike Johnson Inc.", []),
+        ("Johnson Services", []),
+        ("Garcia & Sons", []),
+        ("Mike & Liz", []),
+        ("Johnson Brothers", []),
+        ("Dr. Liz Garcia", []),
+        ("Liz Garcia DDS", []),
+        # Digits, punctuation, one word, long names, emoji.
+        ("Bob Smith 480-555-1212", []),
+        ("Mike Johnson, Plumber", []),
+        ("A1 Pools", []),
+        ("Mike", []),
+        ("Garcia", ["Profile"]),
+        ("Mike Johnson Liz Garcia Tom", []),
+        ("Mike Johnson 🔧", []),
+        ("A Plus Pools", []),
+        ("J. Garcia Roofing", []),
+        ("Valley Pool Guys", []),
     ]
     drop = [
         ("Liz Garcia", ["Profile"]),
@@ -235,14 +288,27 @@ def test_person_named_pages_are_dropped_businesses_kept():
         ("Jerry Trafny", ["Profile"]),
         ("Peregrine Ball", ["Profile"]),  # not a common first name: caught by category
         ("Liz Garcia", []),  # caught by name alone
+        ("Mike Johnson", []),
+        ("MIKE JOHNSON", []),
+        ("mike johnson", []),
         ("Patricia Watkins", ["Food & Drink"]),
         ("John Q. Smith", []),
-        ("Some Realtor", ["Real Estate Agent"]),
+        ("John Q Smith", []),
+        ("Mike Johnson Jr.", []),
+        ("Robert Smith III", []),
+        ("Maria Garcia-Lopez", []),
+        ("Jose Luis Martinez", []),
+        ("Sean O'Brien", []),
+        ("Ana Maria Torres", []),
+        ("Xochitl Ramirez", ["Public figure"]),
+        ("Tyler Nguyen", ["Entrepreneur"]),
     ]
     for name, cats in keep:
         assert not looks_like_person(name, cats), name
     for name, cats in drop:
         assert looks_like_person(name, cats), name
+    # A name that isn't on the first-name list and has no personal category is kept: unsure means keep.
+    assert not looks_like_person("Peregrine Ball", [])
 
 
 def test_prefilter_drops_person_pages_and_config_can_tune_it():
@@ -255,9 +321,12 @@ def test_prefilter_drops_person_pages_and_config_can_tune_it():
     assert reasons["page is a person's name"] == 1
     kept, _, _ = prefilter([pool, liz], FilterConfig(skip_personal_pages=False))
     assert len(kept) == 2
-    lashes = replace(liz, page_name="Liz Lashes", page_categories=[])
-    assert prefilter([lashes], FilterConfig())[0] == []
-    assert len(prefilter([lashes], FilterConfig(extra_business_words=["lashes"]))[0]) == 1
+    sparkle = replace(liz, page_name="Liz Sparkle", page_categories=[])  # "sparkle" is no business word built in
+    assert prefilter([sparkle], FilterConfig())[0] == []
+    assert len(prefilter([sparkle], FilterConfig(extra_business_words=["sparkle"]))[0]) == 1
+    # A business-looking name filed under "Profile" passes both the person check and the business type.
+    mikes = replace(liz, page_name="Mike's Plumbing", page_categories=["Profile"])
+    assert len(prefilter([mikes], FilterConfig())[0]) == 1
 
 
 def test_business_type_categories():
@@ -293,17 +362,19 @@ def test_prefilter_drops_blocked_business_types_and_too_old_ads():
 
     pool = next(a for a in ads() if a.page_name == "Valley Pool Guys")
     apt = replace(pool, ad_archive_id="apt", page_id="apt", page_name="Ivy Apartments", page_categories=["Apartment & condo building"])
-    old = replace(pool, ad_archive_id="old", page_id="old", page_name="Old Pools", start_date=datetime.now(UTC) - timedelta(days=400))
-    kept, _, reasons = prefilter([pool, apt, old], FilterConfig())
-    assert [a.page_name for a in kept] == ["Valley Pool Guys"]
-    assert reasons["blocked business type"] == 1 and reasons["running > 300 days"] == 1
+    old = replace(pool, ad_archive_id="old", page_id="old", page_name="Old Pools", start_date=datetime.now(UTC) - timedelta(days=800))
+    year = replace(pool, ad_archive_id="year", page_id="year", page_name="Year Pools", start_date=datetime.now(UTC) - timedelta(days=400))
+    kept, _, reasons = prefilter([pool, apt, old, year], FilterConfig())
+    assert [a.page_name for a in kept] == ["Valley Pool Guys", "Year Pools"]  # 400 days was dropped before 2026-12-08
+    assert reasons["blocked business type"] == 1 and reasons["running > 730 days"] == 1
 
 
 def test_page_check_days_ceiling():
     from leadfinder.filters import check_page
 
-    assert check_page(_page((301, False, 1)), FilterConfig())[0] == "running > 300 days"
-    assert check_page(_page((301, False, 1)), FilterConfig(max_days_running=400)) is None
+    assert check_page(_page((731, False, 1)), FilterConfig())[0] == "running > 730 days"
+    assert check_page(_page((301, False, 1)), FilterConfig(max_days_running=300))[0] == "running > 300 days"
+    assert check_page(_page((800, False, 1)), FilterConfig(max_days_running=900)) is None
 
 
 def test_phone_from_text_then_image(monkeypatch):
@@ -359,6 +430,7 @@ def test_no_phone_routing_page_lookup_then_message_by_hand(tmp_path, monkeypatch
     monkeypatch.chdir(tmp_path)
     monkeypatch.delenv("GOOGLE_PLACES_API_KEY", raising=False)
     monkeypatch.setattr(m, "find_phone", lambda ad, use_ocr=True: ("", ""))  # nothing in the ad
+    monkeypatch.setattr(m, "phone_from_text", lambda text: "")  # nor in the company's other ads
     contact = _contact({"https://www.facebook.com/DesertPipePros": ("602-555-0100", "hi@dpp.com", "ok")})
     args = SimpleNamespace(limit=None, dry_run=False, no_sheet=True)
     cfg = {"cities": ["Phoenix"], "filters": STRICT}
@@ -370,6 +442,8 @@ def test_no_phone_routing_page_lookup_then_message_by_hand(tmp_path, monkeypatch
     assert [r.ad.page_name for r in run.to_message] == ["Valley Pool Guys"]
     assert "Phoenix" in run.to_message[0].message and "plumbing" in run.to_message[0].message
     assert run.lookups == {"found": 1, "none": 1}
+    assert run.website_lookups == {"no website": 2}  # neither ad links to a website of its own
+    assert run.phone_sources == {"facebook page": 1}
     # both remembered, so neither comes back
     assert Store(tmp_path / "leads.db").seen_page_ids() == {"p1", "p7"}
     run.write_leads()
@@ -387,6 +461,7 @@ def test_no_phone_dropped_when_message_by_hand_is_off(tmp_path, monkeypatch):
 
     monkeypatch.chdir(tmp_path)
     monkeypatch.setattr(m, "find_phone", lambda ad, use_ocr=True: ("", ""))
+    monkeypatch.setattr(m, "phone_from_text", lambda text: "")
     monkeypatch.setattr(m, "places_phone", lambda name, city: "")
     args = SimpleNamespace(limit=None, dry_run=False, no_sheet=True)
     cfg = {"filters": {**STRICT, "message_by_hand": False}}

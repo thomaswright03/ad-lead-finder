@@ -122,13 +122,15 @@ BLOCKED_CATEGORIES = [
     "e-commerce",
     "digital creator",
     "public figure",
-    "profile",
     "video creator",
     "sports",
     "food & drink",
 ]
 # Categories that say nothing about the business; a page with only these counts as uncategorized.
-GENERIC_CATEGORIES = {"", "business", "local business", "company", "local service"}
+# "Profile" is what Facebook shows for a personal profile in professional mode, which many one-person
+# trades advertise from ("Mike's Plumbing"). Whether it is a bare personal name is decided by the
+# page's name (leadfinder/names.py), so the category alone no longer drops it.
+GENERIC_CATEGORIES = {"", "business", "local business", "company", "local service", "profile"}
 
 
 def _matches(category: str, terms: list[str]) -> bool:
@@ -199,10 +201,12 @@ def ocr_image(data: bytes) -> str:
 
 
 def find_phone(ad: Ad, use_ocr: bool = True) -> tuple[str, str]:
-    """(phone, source) where source is 'text', 'image' or ''."""
+    """(phone, source) where source is 'text', 'call button', 'image' or ''."""
     phone = phone_from_text(f"{ad.body_text}\n{ad.title}")
     if phone:
         return phone, "text"
+    if (ad.link_url or "").lower().startswith("tel:") and (phone := valid_phone(ad.link_url[4:])):
+        return phone, "call button"  # a "Call now" button whose link is the number itself
     if use_ocr:
         for url in ad.image_urls[:2]:
             img = download_image(url)
@@ -269,6 +273,146 @@ def contact_from_page_text(text: str) -> tuple[str, str]:
     box = box[:end]
     m = EMAIL_RE.search(box)
     return phone_from_text(box), (m.group(0) if m else "")
+
+
+# ---------- phone number from the business's own website ----------
+#
+# The ad often links to the business's website, which is not Facebook, so GitHub's runners can read it
+# (Facebook sometimes shows them a login wall instead of a page). One plain request for the page the ad
+# links to, and one more for its contact page if the first has no number. Read only; no key needed.
+
+# Sites that are not the business's own (social networks, directories, link pages, app stores).
+NOT_OWN_SITE = (
+    "facebook.com",
+    "fb.com",
+    "fb.me",
+    "instagram.com",
+    "messenger.com",
+    "m.me",
+    "whatsapp.com",
+    "wa.me",
+    "tiktok.com",
+    "youtube.com",
+    "youtu.be",
+    "twitter.com",
+    "x.com",
+    "threads.net",
+    "linkedin.com",
+    "google.com",
+    "goo.gl",
+    "g.page",
+    "yelp.com",
+    "angi.com",
+    "angieslist.com",
+    "homeadvisor.com",
+    "thumbtack.com",
+    "nextdoor.com",
+    "bbb.org",
+    "apple.com",
+    "linktr.ee",
+)
+_UA = "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36"
+_TEL_LINK = re.compile(r"""href\s*=\s*["']\s*tel:([^"']+)["']""", re.I)
+_JSONLD_PHONE = re.compile(r'"telephone"\s*:\s*"([^"]+)"', re.I)
+# In page text, only a number written like one ("(480) 555-0199", "480-555-0199", "480.555.0199"),
+# so a long id or a price is never read as a phone number.
+_WRITTEN_PHONE = re.compile(r"(?<![\d-])(?:\+?1[\s.-])?\(?([2-9]\d{2})\)?[\s.-]([2-9]\d{2})[\s.-](\d{4})(?![\d-])")
+_HIDDEN = re.compile(r"<(script|style|noscript|template|svg)\b.*?</\1\s*>", re.I | re.S)
+_TAG = re.compile(r"<[^>]+>")
+_CONTACT_LINK = re.compile(r"""<a\b[^>]*href\s*=\s*["']([^"'#]+)["'][^>]*>(.*?)</a>""", re.I | re.S)
+
+
+def valid_phone(text: str) -> str:
+    """A 10-digit US number as 480-555-0199, or '' (area code and exchange can't start with 0 or 1)."""
+    digits = re.sub(r"\D", "", text or "")
+    digits = digits[1:] if len(digits) == 11 and digits.startswith("1") else digits
+    if len(digits) != 10 or digits[0] in "01" or digits[3] in "01":
+        return ""
+    return f"{digits[:3]}-{digits[3:6]}-{digits[6:]}"
+
+
+def own_site(url: str) -> str:
+    """The ad's link as a website of the business's own, or '' (no link, a call link, Facebook,
+    a directory). Facebook's link wrapper (l.facebook.com/l.php?u=...) is unwrapped."""
+    from urllib.parse import parse_qs, urlparse
+
+    url = (url or "").strip()
+    parsed = urlparse(url)
+    if parsed.netloc.lower().endswith("facebook.com") and parsed.path == "/l.php":
+        url = (parse_qs(parsed.query).get("u") or [""])[0]
+        parsed = urlparse(url)
+    host = parsed.netloc.lower().split(":")[0].removeprefix("www.")
+    if parsed.scheme not in ("http", "https") or not host or "." not in host:
+        return ""
+    if any(host == d or host.endswith("." + d) for d in NOT_OWN_SITE):
+        return ""
+    return url
+
+
+def phone_in_html(html: str) -> str:
+    """The business's number on one web page: its schema.org "telephone", else its first "tel:"
+    link (the tap-to-call button most sites have), else the first number written as one in the
+    visible text. '' when there is none."""
+    for m in _JSONLD_PHONE.finditer(html):
+        if phone := valid_phone(m.group(1)):
+            return phone
+    for m in _TEL_LINK.finditer(html):
+        from urllib.parse import unquote
+
+        if phone := valid_phone(unquote(m.group(1))):
+            return phone
+    text = _TAG.sub(" ", _HIDDEN.sub(" ", html))
+    m = _WRITTEN_PHONE.search(text.replace("&nbsp;", " ").replace("&#8209;", "-"))
+    return f"{m.group(1)}-{m.group(2)}-{m.group(3)}" if m else ""
+
+
+def contact_page(html: str, base_url: str) -> str:
+    """The address of the site's own contact page, from its links, or ''."""
+    from urllib.parse import urljoin, urlparse
+
+    host = urlparse(base_url).netloc.lower().removeprefix("www.")
+    for href, label in _CONTACT_LINK.findall(html):
+        if "contact" in href.lower() or "contact" in _TAG.sub("", label).lower():
+            url = urljoin(base_url, href.strip())
+            if urlparse(url).scheme in ("http", "https") and urlparse(url).netloc.lower().removeprefix("www.") == host:
+                return url
+    return ""
+
+
+def fetch_html(url: str, timeout: float = 15, max_bytes: int = 2_000_000) -> tuple[str, str]:
+    """(html, final url after redirects) of one web page, or ('', '') when it can't be read."""
+    import urllib.request
+
+    req = urllib.request.Request(url, headers={"User-Agent": _UA, "Accept": "text/html,application/xhtml+xml", "Accept-Language": "en-US,en;q=0.8"})
+    try:
+        with urllib.request.urlopen(req, timeout=timeout) as r:
+            if "html" not in (r.headers.get("Content-Type") or "text/html").lower():
+                return "", ""
+            data = r.read(max_bytes)
+            return data.decode(r.headers.get_content_charset() or "utf-8", "replace"), r.geturl()
+    except (OSError, ValueError) as e:  # network, HTTP error (URLError is an OSError), a bad address
+        log.info("    website %s could not be read: %s", url[:80], e)
+        return "", ""
+
+
+def website_phone(link_url: str, fetch=fetch_html) -> tuple[str, str]:
+    """(phone, status) from the website the ad links to. status is 'found', 'none' (the site has no
+    number), 'unreachable' (it could not be read) or 'no website' (the ad links to no site of its own)."""
+    url = own_site(link_url)
+    if not url:
+        return "", "no website"
+    html, final = fetch(url)
+    if not html:
+        return "", "unreachable"
+    if not own_site(final or url):  # redirected to Facebook, a directory or a link page
+        return "", "no website"
+    if phone := phone_in_html(html):
+        return phone, "found"
+    if (contact := contact_page(html, final or url)) and contact.rstrip("/") != (final or url).rstrip("/"):
+        html, _ = fetch(contact)
+        if phone := phone_in_html(html or ""):
+            return phone, "found"
+    return "", "none"
 
 
 # ---------- optional Google Places fallback (only with GOOGLE_PLACES_API_KEY) ----------

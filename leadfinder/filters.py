@@ -12,13 +12,13 @@ from .parse import Ad
 
 @dataclass
 class FilterConfig:
-    min_days_running: int = 10  # longest-running active ad must be up this long
-    max_active_ads_per_page: int = 4  # dropped at 5+ active ads
+    min_days_running: int = 7  # longest-running active ad must be up this long (a week: it is paying)
+    max_active_ads_per_page: int = 9  # fewer than 10 active ads; dropped at 10+
     allow_video: bool = False  # skip companies running any video ad
     max_page_likes: int = 5000
     require_image: bool = True
-    max_days_running: int = 300  # skip companies whose longest ad is older than this
-    skip_personal_pages: bool = True  # drop pages that are a person ("Liz Garcia")
+    max_days_running: int = 730  # skip companies whose longest ad is older than this (two years)
+    skip_personal_pages: bool = True  # drop pages named only a person's name ("Liz Garcia")
     # Added to the built-in lists in leadfinder/names.py, to tune the person check.
     extra_person_categories: list[str] = field(default_factory=list)
     extra_business_words: list[str] = field(default_factory=list)
@@ -34,6 +34,7 @@ class FilterConfig:
     local_area_codes: list[int | str] = field(default_factory=list)
     ocr_images: bool = True
     lookup_contact: bool = True  # no phone in the ad? read it off the public Facebook page
+    lookup_website: bool = True  # still none? read it off the website the ad links to (plain web request)
     message_by_hand: bool = True  # still no phone? list it to message by hand instead of dropping it
     # A company that failed the check (too many ads, a video ad, ...) may have changed since: check it
     # again after this many days. A company that was listed as a lead is never listed twice. 0 = never.
