@@ -1,7 +1,7 @@
 'use client';
 import { useActionState, useEffect, useRef, useState } from 'react';
 import { useFormStatus } from 'react-dom';
-import { PACKAGES, TIERS, findPackage, money, withPromo } from '@/lib/site';
+import { PACKAGES, TIERS, TURNAROUND, findPackage, money, withPromo } from '@/lib/site';
 import { checkPromo, placeOrder } from './actions';
 
 // Phone photos are 5 to 10 MB each. Shrink them in the browser so the whole order sends quickly
@@ -145,6 +145,12 @@ export default function OrderForm({ initialPackage, promo, payOn }) {
         {applied === false && <small className="promo-bad">That code is not valid, or it has ended.</small>}
       </div>
 
+      <div className="field sign">
+        <label htmlFor="signature">Sign your order: type your full name</label>
+        <input id="signature" name="signature" type="text" required autoComplete="off" maxLength={120} defaultValue={v?.signature} placeholder="First and last name" />
+        <small>Typing your name signs the order agreement: {pkg.name} for {money(total)}, charged once, emailed {TURNAROUND}. Full refund on request before delivery; once your flyer is delivered the sale is final. You get a copy by email.</small>
+      </div>
+
       <div className="summary">
         <div>
           <div className="muted">{pkg.name}{applied ? ` · code ${applied.code}, ${applied.percent}% off` : ''}</div>
@@ -152,7 +158,7 @@ export default function OrderForm({ initialPackage, promo, payOn }) {
         </div>
         <Submit label={payOn ? `Continue to payment` : 'Place order'} />
       </div>
-      <p className="muted agree">By continuing you agree to our <a href="/terms" target="_blank">Terms of service</a> and <a href="/privacy" target="_blank">Privacy policy</a>. All sales are final once your flyer is delivered.</p>
+      <p className="muted agree">By signing and continuing you agree to our <a href="/terms" target="_blank">Terms of service</a> and <a href="/privacy" target="_blank">Privacy policy</a>. All sales are final once your flyer is delivered.</p>
       {!payOn && <p className="notice">Payments aren&apos;t connected yet, so this saves the order without charging a card.</p>}
     </form>
   );

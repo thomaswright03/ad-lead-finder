@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import { ADDRESS, CONTACT_EMAIL, LEGAL_NAME, TIERS, TURNAROUND, money } from '@/lib/site';
+import { ADDRESS, BUSINESS_PHONE, CONTACT_EMAIL, LEGAL_NAME, TIERS, TURNAROUND, money } from '@/lib/site';
 
 export const metadata = { title: 'Terms of service · Wright AI Solutions' };
 
@@ -13,7 +13,7 @@ export default function Terms() {
       <p className="muted">Effective December 8, 2026</p>
 
       <h3>1. Who this is between</h3>
-      <p>These terms are an agreement between you and {LEGAL_NAME} (&ldquo;we&rdquo;), {ADDRESS}. By placing an order or paying on a pay link, you agree to them and to our <Link href="/privacy">Privacy policy</Link>. You must be at least 18 and ordering for a business you own or are allowed to act for.</p>
+      <p>These terms are an agreement between you and {LEGAL_NAME} (&ldquo;we&rdquo;), {ADDRESS}{BUSINESS_PHONE ? `, ${BUSINESS_PHONE}` : ''}. When you order, you sign an order agreement by typing your full name; it states what you are buying, the price and these terms, and we email you a copy. By signing it you agree to these terms and to our <Link href="/privacy">Privacy policy</Link>. You must be at least 18 and ordering for a business you own or are allowed to act for.</p>
 
       <h3>2. What you get</h3>
       <p>We make ad flyers for posting on Facebook and Instagram. Each order is for one of these packages, as one flyer or a 3-pack:</p>

@@ -27,7 +27,7 @@ export default async function Orders() {
           <header>
             <div>
               <strong>{o.business}</strong> <span className="muted">· {o.area} · {when(o.createdAt)}</span><br />
-              <span className="muted">{findPackage(o.package)?.name} · {money(o.price)}{o.promo ? ` · ${o.promo}` : ''} · order {o.id}</span>
+              <span className="muted">{findPackage(o.package)?.name} · {money(o.price)}{o.promo ? ` · ${o.promo}` : ''} · order {o.id}{o.signed ? ` · signed by ${o.signed.name}` : ' · not signed'}</span>
             </div>
             <div>
               <span className={`status ${o.status}`}>{o.status}</span>

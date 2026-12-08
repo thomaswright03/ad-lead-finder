@@ -225,3 +225,6 @@ th, td { padding: 12px 12px 12px 0; border-bottom: 1px solid var(--line); vertic
 .field small.promo-bad { color: #b3261e; font-weight: 600; }
 
 .order .made-pics { display: flex; flex-direction: column; gap: 8px; }
+
+.field.sign { max-width: 520px; margin: 4px 0 18px; }
+.pay h3 { margin-top: 22px; }

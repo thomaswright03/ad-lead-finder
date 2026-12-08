@@ -1,4 +1,5 @@
-import { alertOwner } from './email';
+import { agreementText } from './agreement';
+import { alertOwner, emailOn, sendEmail } from './email';
 import { startBotRun, startFlyerRun } from './kick';
 import { findPackage, money } from './site';
 import { saveOrder } from './store';
@@ -11,6 +12,13 @@ export async function orderPaid(order, paidBy) {
   const paid = { ...order, status: 'paid', paidAt: new Date().toISOString(), paidBy };
   await saveOrder(paid);
   const started = await startFlyerRun();
+  // Their copy of the signed agreement. A failed email must not undo a paid order.
+  if (paid.signed && paid.email && emailOn()) {
+    await sendEmail({
+      to: paid.email, subject: `Your order with Wright AI Solutions (${paid.id})`,
+      text: `Thank you for your order. This is your copy of the agreement you signed. Your flyer follows in a separate email.\n\n${agreementText(paid)}`,
+    }).catch((e) => console.error('Agreement copy not sent:', e.message));
+  }
   if (order.source === 'text') await startBotRun(order.phone);   // the bot texts them that the payment arrived
   await alertOwner(
     `Paid order: ${order.business}`,
