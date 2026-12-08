@@ -266,7 +266,7 @@ class Lab:
             self.event("No confirmation text: they opted out.", "stop")
         elif self.status() == "waiting":
             self.event("No confirmation text: you have this conversation.", "warn")
-        elif self.deliver(tb.paid_text(self.order["order"]["email"]), "Payment confirmation. Fixed wording, no AI.", 0):
+        elif self.deliver(tb.paid_text(self.order["order"]["email"], self.order["order"]["package"]), "Payment confirmation. Fixed wording, no AI.", 0):
             self.tag("ai-order-placed")
             self.note(f"Order {self.order['id']} was paid on the pay link. The flyer is being made.")
 
