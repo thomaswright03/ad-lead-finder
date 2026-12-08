@@ -4,7 +4,7 @@ The whole of Wright AI Solutions' flyer business, from finding a lead to emailin
 This is how it runs in production (nothing here runs on a laptop):
 
 ```
-GitHub Actions (daily-leads.yml, every morning)
+GitHub Actions (daily-leads.yml, 6:17 AM and 2:17 PM Phoenix)
   lead finder: Meta Ad Library search -> filters -> company check -> phone number
         |
         v
@@ -56,15 +56,15 @@ The rest of this file explains each part, then how to run the lead finder on you
 ## How it works
 
 1. **Search** (`leadfinder/scraper.py`). Opens Ad Library searches like "free estimate Phoenix" in a real Chromium browser, logged out. It reads the ad data the page itself loads (server-rendered JSON and background GraphQL responses), scrolling slowly. It doesn't parse HTML, so most of Meta's page redesigns won't break it.
-2. **Filter for free** (`leadfinder/filters.py`). Keeps active image ads running 10-300 days from pages under 5,000 likes. One ad per business. It also drops:
-   - **people, not businesses** ("Liz Garcia"): a personal Facebook category like Profile or Public Figure, or a first name + last name with no business word (`leadfinder/names.py`);
+2. **Filter for free** (`leadfinder/filters.py`). Keeps active image ads running 7-730 days from pages under 5,000 likes. One ad per business. It also drops:
+   - **pages named only a person's name** ("Liz Garcia", "Mike Johnson", "John Q. Smith"): two or three plain name words starting with a common first name, or with a personal Facebook category like Profile or Public Figure when the first name is not on the list (`leadfinder/names.py`). A name that looks like a business is always kept, whatever its category: a trade or business word ("Johnson Pool Care", "Mike Johnson Plumbing"), a possessive ("Mike's"), LLC/Co/Inc/Services, a title (Dr., DDS), "&", digits, one word or four or more words. Add your own business words with `extra_business_words`;
    - **the wrong business type**: the page's Facebook categories must match a local-service allow list (construction, home repair, landscaping, plumbing, roofing, cleaning, pest control, pools, salons, auto repair, gyms...) and not a block list (apartments, real estate, churches, nonprofits, schools, media, recruiting...). Pages with no category, or only "Business", are kept. Lists are in `leadfinder/enrich.py`; add to them with `extra_allowed_categories` / `extra_blocked_categories`.
 3. **Check the company** (`check_page` in `leadfinder/filters.py`). For each new business, it opens that company's own Ad Library page (all its active ads, any format) after a 3-6 second pause, and keeps it only if:
-   - it runs **fewer than 5 active ads** (`filters.max_active_ads_per_page: 4`),
+   - it runs **fewer than 10 active ads** (`filters.max_active_ads_per_page: 9`),
    - **none of them is a video** (`filters.allow_video: false`),
-   - its longest-running ad has been up **10 to 300 days** (`filters.min_days_running`, `filters.max_days_running`).
+   - its longest-running ad has been up **7 to 730 days** (`filters.min_days_running`, `filters.max_days_running`). A week shows it is paying on purpose; up to two years, because an ad left unchanged that long is the tired ad we sell a new one against.
    
-   Then it needs a **phone number**: from the post text, or else read off the ad image with free on-device OCR (Apple Vision via `ocrmac` on a Mac; `pytesseract` also works). If neither has one, it opens the company's public Facebook page (logged out, never signed in) and reads the phone and email from its Intro / About box; with `GOOGLE_PLACES_API_KEY` set in your environment it also tries Google Places, accepting only a close name match. The "Phone source" column says `text`, `image`, `facebook page` or `google`. Settings: `require_phone`, `ocr_images`, `lookup_contact`.
+   Then it needs a **phone number**, tried cheapest first: the post text; a "Call now" button whose link is the number; the ad image, read with free on-device OCR (Apple Vision via `ocrmac` on a Mac; `pytesseract` on GitHub's runners); the company's other active ads (already loaded in the step above); the website its ads link to (its schema.org phone, its tap-to-call link or a number written on the page, then its contact page: a plain web request, which Facebook can't block); its public Facebook page (logged out, never signed in), reading the phone and email from its Intro / About box (from GitHub's runners Facebook sometimes shows a login wall instead); and, only with `GOOGLE_PLACES_API_KEY` set, Google Places, accepting only a close name match. The "Phone source" column says `text`, `call button`, `image`, `other ad`, `website`, `facebook page` or `google`, and each run's log ends with where the numbers came from and how the website and Facebook-page lookups went. Settings: `require_phone`, `ocr_images`, `lookup_website`, `lookup_contact`.
 
    **Message by hand.** A company that passes everything but has no phone anywhere isn't dropped: it goes to `output/message-by-hand-YYYY-MM-DD.csv` (and a "Message by hand" tab in the Sheet) with a Messenger link (m.me) and a ready-to-paste first message from `message_templates` in `config.yaml` (rotated, no links). You send these yourself; the tool never logs in or messages anyone.
 4. **Optional, not used in production: Claude judges** (`leadfinder/scorer.py`, off by default; its package is in `requirements-ai.txt`, which production never installs). With `ai.enabled: true` and Claude credentials, Claude also rates each surviving ad image and only `terrible` ones become leads (see the rubric below). With it off, no Anthropic key is needed and the phone number comes from the post text.
@@ -104,7 +104,7 @@ The score ranks leads. The gate is Claude's quality rating: an ad must be rated 
 3. Under Settings > Environment Variables, add `APP_PASSWORD` (the password for the site), then redeploy.
 4. In GitHub, open the repo's Settings > Secrets and variables > Actions and add a secret named `DATABASE_URL` with the same connection string, plus `CLAUDE_CODE_OAUTH_TOKEN` (from `claude setup-token`) for the flyers.
 
-That's all the setup: the app reads its settings from Vercel, and the daily run (`.github/workflows/daily-leads.yml`, every morning, or "Run workflow" in the Actions tab) reads its settings from GitHub secrets. There is no `.env` file to keep. If you ever want to run it by hand on a computer, set the same two names as environment variables first.
+That's all the setup: the app reads its settings from Vercel, and the lead run (`.github/workflows/daily-leads.yml`, at 6:17 AM and 2:17 PM Phoenix, or "Run workflow" in the Actions tab) reads its settings from GitHub secrets. There is no `.env` file to keep. If you ever want to run it by hand on a computer, set the same two names as environment variables first.
 
 With `DATABASE_URL` set, every run saves its leads and its "never check twice" memory to Neon (the tables are created on the first run, from `db/schema.sql`) and they show up in the app. A lead that is already there is never overwritten, so call notes and statuses are safe. Without `DATABASE_URL` it works as before (local SQLite memory, CSV, optional Google Sheet). The CSV backup is always written.
 
@@ -360,8 +360,10 @@ The rules are in `web/lib/payoutRules.js` (tested in `web/test/payoutRules.test.
   to read it from a monitor. With the same `ADMIN_STATUS_TOKEN` in both apps, each page also shows
   the other app.
 - **Missed or weak runs email you.** Every workflow records its run in the `job_runs` table
-  (`python -m leadfinder.runs`) and then asks the calling app to check. A failed run, a daily run
-  below `daily_target` leads, or a job that did not run at all sends one email (to `BOT_ALERT_TO`).
+  (`python -m leadfinder.runs`) and then asks the calling app to check. A failed run, a day whose
+  two lead runs together saved fewer than `daily_target` leads (judged once the 2:17 PM run is in, so
+  a slow morning alone is never emailed), or a job that did not run at all sends one email (to
+  `BOT_ALERT_TO`).
   A Vercel cron (`web/vercel.json`) checks once a day too, in case GitHub itself stops running.
 - **Holding flyer emails.** Settings (calling app) or the admin page (site) has a switch that stops
   finished flyers being emailed to customers automatically. Held flyers wait on `/orders` for you to

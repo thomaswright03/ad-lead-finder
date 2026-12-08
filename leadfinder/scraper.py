@@ -24,7 +24,7 @@ AD_LIBRARY = "https://www.facebook.com/ads/library/"
 
 
 def search_url(query: str, country: str = "US", media_type: str = "image", start_window_days: tuple[int, int] | None = None) -> str:
-    """``start_window_days=(10, 300)`` asks the Ad Library for ads that started 10-300
+    """``start_window_days=(7, 730)`` asks the Ad Library for ads that started 7-730
     days ago only (start_date[min]/[max]; tested: honoured). Sorting by impressions
     ascending is NOT possible: the Ad Library rewrites it to descending."""
     params = {

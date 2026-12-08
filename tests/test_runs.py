@@ -102,3 +102,74 @@ def test_backup_restore_check():
     assert compare({"leads": 10}, {"leads": 11}) == ["leads: 11 rows restored, 10 live"]
     detail = runs.describe("db-backup", "success", {"restore_ok": True, "rows": 1234, "tables": 20})[0]
     assert "restored into a scratch database" in detail and "1234 rows in 20 tables" in detail
+
+
+def test_lead_search_times_agree_in_the_workflow_the_status_pages_and_the_runs():
+    """daily-leads.yml starts the search twice a day; the status pages (shared/statusCore.js) and
+    runs.py must expect exactly those times, or a run is reported missed or a day judged too early."""
+    import json
+    import re
+    from pathlib import Path
+
+    root = Path(__file__).resolve().parent.parent
+    crons = re.findall(r'cron:\s*"(\d+) (\d+) \* \* \*"', (root / ".github/workflows/daily-leads.yml").read_text())
+    from_yaml = sorted((int(h), int(m)) for m, h in crons)
+    js = re.search(r"'daily-leads':\s*\{[^}]*slots:\s*(\[\[.*?\]\])", (root / "shared/statusCore.js").read_text()).group(1)
+    from_js = sorted(tuple(pair) for pair in json.loads(js))
+    assert from_yaml == from_js == sorted(runs.LEAD_RUN_SLOTS_UTC) == [(13, 17), (21, 17)]
+
+
+def test_the_daily_target_adds_up_the_days_runs():
+    from datetime import UTC, date, datetime
+
+    # 6:17 AM and 2:17 PM Phoenix; only the afternoon run (or a later one) closes the day.
+    assert runs.last_slot(date(2026, 12, 8)) == datetime(2026, 12, 8, 21, 17, tzinfo=UTC)
+    assert not runs.is_last_run_of_day(datetime(2026, 12, 8, 13, 20, tzinfo=UTC))
+    assert runs.is_last_run_of_day(datetime(2026, 12, 8, 21, 5, tzinfo=UTC))  # GitHub started it a little early
+    assert runs.is_last_run_of_day(datetime(2026, 12, 9, 2, 0, tzinfo=UTC))  # 7 PM Phoenix, still Dec 8 there
+    assert runs.phoenix_day(datetime(2026, 12, 9, 2, 0, tzinfo=UTC)) == date(2026, 12, 8)
+    summary = {"leads": 6, "to_message": 0, "target": 20, "ads_seen": 900, "searches": 100, "checked": 30, "funnel": {"page has > 9 ads": 40}}
+    morning, leads, target = runs.describe("daily-leads", "success", summary, final=False)
+    assert (leads, target) == (6, 20)  # the row keeps this run's own count; the day is added up when read
+    assert "Below" not in morning and "14 more wanted today for the daily target of 20" in morning
+    afternoon, *_ = runs.describe("daily-leads", "success", summary, earlier=6, final=True)
+    assert "Today so far: 12 leads to call across today's runs." in afternoon and "Below the daily target of 20" in afternoon
+    met, *_ = runs.describe("daily-leads", "success", {**summary, "leads": 15}, earlier=6, final=True)
+    assert "Today so far: 21" in met and "Below" not in met and "more wanted" not in met
+
+
+def test_leads_earlier_today_adds_up_todays_recorded_runs():
+    """Needs a throwaway Postgres (TEST_DATABASE_URL)."""
+    from datetime import UTC, datetime
+
+    import pytest
+
+    url = os.environ.get("TEST_DATABASE_URL")
+    if not url:
+        pytest.skip("TEST_DATABASE_URL not set")
+    from leadfinder.pgstore import PgStore
+
+    db = PgStore(url).db
+    ids = []
+    try:
+        db.execute("delete from job_runs where job = 'daily-leads' and run_id = 'day-test'")
+        rows = [
+            ("2026-12-08T13:20:00Z", "success", 6, 20),  # this morning (6:20 AM Phoenix)
+            ("2026-12-08T21:20:00Z", "success", 5, 20),  # this afternoon
+            ("2026-12-08T18:00:00Z", "success", 2, None),  # a test run with --limit: no target, not counted
+            ("2026-12-08T19:00:00Z", "failure", None, None),
+            ("2026-12-08T03:00:00Z", "success", 9, 20),  # 8 PM on Dec 7 in Phoenix: yesterday
+        ]
+        for started, result, leads, target in rows:
+            ids.append(
+                db.execute(
+                    "insert into job_runs (job, run_id, started_at, finished_at, result, leads, target) values ('daily-leads', 'day-test', %s, %s, %s, %s, %s) returning id",
+                    (started, started, result, leads, target),
+                ).fetchone()[0]
+            )
+        assert runs.leads_earlier_today(db, datetime(2026, 12, 8, 22, 0, tzinfo=UTC)) == 11
+        assert runs.leads_earlier_today(db, datetime(2026, 12, 8, 14, 0, tzinfo=UTC)) == 11  # whole Phoenix day
+        assert runs.leads_earlier_today(db, datetime(2026, 12, 8, 4, 0, tzinfo=UTC)) == 9
+    finally:
+        db.execute("delete from job_runs where run_id = 'day-test'")
+        db.close()

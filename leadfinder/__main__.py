@@ -1,15 +1,16 @@
 """Find small advertisers running weak ads: search -> free filters -> check each
 company's full ad list -> (optional) Claude judges the ad -> Sheet/CSV.
 
-A company is a lead when it has fewer than 5 active ads, none of them video, and
-its longest-running ad has been up 10-300 days (all configurable). The run stops as
+A company is a lead when it has fewer than 10 active ads, none of them video, and
+its longest-running ad has been up 7-730 days (all configurable). The run stops as
 soon as it has enough leads, or when its search time is used up. Every company whose
 ad list is checked is remembered: a lead is never listed twice, and a company that
 failed is checked again only after filters.recheck_after_days.
 
-Each run starts with the searches (keyword x city) it ran longest ago, so the whole
-grid is covered over a few days, and it reports leads saved against daily_target
-(output/run-summary.json, read by leadfinder/runs.py for the status page and alerts).
+It runs twice a day (daily-leads.yml). Each run starts with the searches (keyword x city) it
+ran longest ago, so the whole grid is covered over a few days, and it reports leads saved
+against daily_target, which is per day and adds up both runs (output/run-summary.json, read
+by leadfinder/runs.py for the status page and alerts).
 
     python -m leadfinder                     # full run using config.yaml
     python -m leadfinder --limit 10          # check at most 10 companies (quick test)
@@ -25,17 +26,19 @@ import json
 import logging
 import time
 from collections import Counter, defaultdict
+from datetime import UTC, datetime
 from pathlib import Path
 
 import yaml
 
 from . import remake as remaker
-from .enrich import DEFAULT_TEMPLATES, city_of, fill_message, find_phone, is_local, lazy_score, messenger_link, places_phone, trade_of
+from .enrich import DEFAULT_TEMPLATES, city_of, fill_message, find_phone, is_local, lazy_score, messenger_link, own_site, places_phone, trade_of, valid_phone, website_phone
 from .filters import FilterConfig, check_page, prefilter, shortfall
 from .output import write_csv, write_hand_csv, write_sheet
 from .parse import Ad
 from .pgstore import PgStore, database_url, load_dotenv
-from .scorer import ScoredLead
+from .runs import is_last_run_of_day, leads_earlier_today
+from .scorer import ScoredLead, phone_from_text
 from .scraper import fetch_page_ads, fetch_page_contact, scrape_all
 from .store import Store
 
@@ -77,6 +80,8 @@ class Run:
         self.templates = list(cfg.get("message_templates") or DEFAULT_TEMPLATES)
         self.to_message: list[ScoredLead] = []  # no phone anywhere: message these by hand
         self.lookups: Counter[str] = Counter()  # Facebook-page contact lookups: found / none / blocked
+        self.website_lookups: Counter[str] = Counter()  # found / none / unreachable / no website
+        self.phone_sources: Counter[str] = Counter()  # where each company's number came from
         self.filter_cfg = FilterConfig(**cfg.get("filters", {}))
         self.country = cfg.get("scrape", {}).get("country", "US")
         # Seconds to wait before each company lookup (ads page, Facebook page).
@@ -88,6 +93,7 @@ class Run:
         self.daily_target = int(cfg.get("daily_target") or 0)
         self.search_seconds = float(cfg.get("scrape", {}).get("search_minutes") or 0) * 60
         self.started = time.monotonic()
+        self.started_at = datetime.now(UTC)
         try:
             self.seen_pages = store.seen_page_ids(self.filter_cfg.recheck_after_days)
         except TypeError:  # a store without re-checks
@@ -106,6 +112,16 @@ class Run:
         """This run's leads in the area codes we call (area-codes.json). Only these count towards
         the daily target; the others are saved for later but never called or texted."""
         return [lead for lead in self.leads if lead.local_number]
+
+    def earlier_today(self) -> int:
+        """Leads to call saved by today's earlier lead runs (0 without the database, or if it can't say)."""
+        if not isinstance(self.store, PgStore):  # job_runs lives in the Postgres database only
+            return 0
+        try:
+            return leads_earlier_today(self.store.db, self.started_at)
+        except Exception as e:  # noqa: BLE001 -- only the log's day total is affected; runs.py records the run
+            log.warning("Could not read today's earlier lead runs: %s", e)
+            return 0
 
     def write_leads(self) -> None:
         """Write this run's leads to the CSV (and Sheet), laziest ads first."""
@@ -178,6 +194,9 @@ class Run:
             "checked": self.checked,
             "funnel": dict(self.funnel),
             "failed": dict(self.failed),
+            "phone_sources": dict(self.phone_sources),
+            "website_lookups": dict(self.website_lookups),
+            "facebook_page_lookups": dict(self.lookups),
             "dry_run": bool(self.args.dry_run),
             "limit": self.args.limit,
         }
@@ -205,6 +224,39 @@ class Run:
         self.by_query[ad.search_query]["message by hand"] += 1
         self._remember(ad, listed=True)
         log.info("    HAND  %s: no phone found; message on %s", ad.page_name, messenger_link(ad.page_profile_uri, ad.page_id))
+
+    async def find_contact(self, page, ad: Ad, page_ads: list[Ad]) -> tuple[str, str, str]:
+        """(phone, where it was found, email) for a company that passed the checks. Cheapest first:
+        the ad's text, its call button and its picture; the company's other ads (already loaded from
+        its Ad Library page); the website its ads link to (a plain web request, which Facebook can't
+        block); its public Facebook page (logged out; sometimes a login wall from GitHub's runners);
+        then Google Places, only with GOOGLE_PLACES_API_KEY."""
+        phone, source = await asyncio.to_thread(find_phone, ad, self.filter_cfg.ocr_images)
+        email = ""
+        others = [a for a in page_ads if a.is_active and a.ad_archive_id != ad.ad_archive_id]
+        if not phone:
+            for other in others:
+                if (phone := phone_from_text(f"{other.body_text}\n{other.title}")) or (other.link_url.lower().startswith("tel:") and (phone := valid_phone(other.link_url[4:]))):
+                    source = "other ad"
+                    break
+        if not phone and self.filter_cfg.lookup_website:
+            sites = list(dict.fromkeys(u for u in (own_site(a.link_url) for a in [ad, *others]) if u))
+            status = "no website"
+            for url in sites[:2]:
+                phone, status = await asyncio.to_thread(website_phone, url)
+                if phone:
+                    source = "website"
+                    break
+            self.website_lookups[status] += 1
+        if not phone and self.filter_cfg.lookup_contact:
+            phone, email, status = await self.fetch_page_contact(page, ad.page_url, pause=self.lookup_pause)
+            self.lookups["found" if phone else status] += 1
+            source = "facebook page" if phone else ""
+            if not phone and (phone := await asyncio.to_thread(places_phone, ad.page_name, city_of(ad.search_query, self.cities))):
+                source = "google"
+        if phone:
+            self.phone_sources[source] += 1
+        return phone, source, email
 
     def _stop(self) -> bool:
         if len(self.callable_leads()) >= self.target_leads:
@@ -254,14 +306,7 @@ class Run:
                 continue
             n_ads = sum(max(a.collation_count, 1) for a in page_ads if a.is_active)
             longest = max(a.days_running or 0 for a in page_ads if a.is_active)
-            phone, source = await asyncio.to_thread(find_phone, ad, self.filter_cfg.ocr_images)
-            email = ""
-            if not phone and self.filter_cfg.lookup_contact:
-                phone, email, status = await self.fetch_page_contact(page, ad.page_url, pause=self.lookup_pause)
-                self.lookups["found" if phone else status] += 1
-                source = "facebook page" if phone else ""
-                if not phone and (phone := await asyncio.to_thread(places_phone, ad.page_name, city_of(ad.search_query, self.cities))):
-                    source = "google"
+            phone, source, email = await self.find_contact(page, ad, page_ads)
             if self.filter_cfg.require_phone and not phone:
                 if self.filter_cfg.message_by_hand:
                     self._add_to_message(ad, n_ads, email)
@@ -401,13 +446,15 @@ def main() -> None:
     Path("output/run-summary.json").write_text(json.dumps(summary, indent=1))
 
     log.info(
-        "%s: %d ads seen, %d companies checked, %d leads, %d to message by hand. Failed: %s. Facebook-page phone lookups: %s",
+        "%s: %d ads seen, %d companies checked, %d leads, %d to message by hand. Failed: %s. Phone numbers from: %s. Website lookups: %s. Facebook-page lookups: %s",
         "Dry run (nothing saved)" if args.dry_run else "Done",
         len(ads),
         run.checked,
         len(run.leads),
         len(run.to_message),
         dict(run.failed) or "none",
+        dict(run.phone_sources) or "none",
+        dict(run.website_lookups) or "none",
         dict(run.lookups) or "none",
     )
     log.info("Per search (delete keywords that never produce leads):")
@@ -419,12 +466,22 @@ def main() -> None:
     log.info("Where the ads went (before any company was looked up): %s", ", ".join(f"{n} {why}" for why, n in run.funnel.most_common()) or "no ads")
     log.info("Companies looked up: %d. Failed: %s. Leads: %d to call, %d to message by hand.", run.checked, dict(run.failed) or "none", len(run.leads), len(run.to_message))
     if run.daily_target and args.limit is None:
+        # The target is per day and the search runs twice a day, so earlier runs today count too.
         saved = len(run.callable_leads())
-        if saved < run.daily_target:
+        earlier = run.earlier_today()
+        day = saved + earlier
+        final = is_last_run_of_day(run.started_at)
+        if day < run.daily_target and final:
             # Shown in yellow on the run's page in GitHub; leadfinder/runs.py emails it to the owner.
-            print(f"::warning::Saved {saved} leads to call, below the daily target of {run.daily_target}. {shortfall(summary)}")
-        log.info("Target: %d leads to call saved of %d wanted (%s).", saved, run.daily_target, "met" if saved >= run.daily_target else "BELOW TARGET")
-        if saved < run.daily_target:
+            print(f"::warning::Saved {saved} leads to call ({day} today), below the daily target of {run.daily_target}. {shortfall(summary)}")
+        log.info(
+            "Target: %d leads to call this run, %d today across runs, of %d wanted a day (%s).",
+            saved,
+            day,
+            run.daily_target,
+            "met" if day >= run.daily_target else ("BELOW TARGET" if final else "the afternoon run adds to it"),
+        )
+        if day < run.daily_target:
             log.info("%s", shortfall(summary))
     total = time.monotonic() - started
     from .scraper import waited

@@ -1,15 +1,19 @@
-# Daily run: make any paid-order flyers still waiting, then find new leads and save them to Neon.
+# Lead run, twice a day: make any paid-order flyers still waiting, then find new leads and save them to Neon.
 # Settings come from GitHub secrets only; there is no .env file and nothing to run on a laptop.
 # Every run is recorded in the database at the end (leadfinder/runs.py), and the owner is emailed
-# when it fails or saves fewer leads than daily_target in config.example.yaml.
+# when it fails or when the day's two runs together save fewer leads than daily_target in
+# config.example.yaml (the target is per day, added up across both runs).
 #   DATABASE_URL             the Neon connection string (required)
 #   CLAUDE_CODE_OAUTH_TOKEN  from `claude setup-token` (optional; without it flyers are skipped)
 # Never logs in to Facebook and never sends a message to anyone.
 name: Daily leads
 
 on:
+  # Twice a day. A company already checked is never looked at again, so the second run reaches new
+  # ones. These times are also in shared/statusCore.js and leadfinder/runs.py (a test checks they agree).
   schedule:
     - cron: "17 13 * * *"   # 6:17 AM Phoenix time, every day
+    - cron: "17 21 * * *"   # 2:17 PM Phoenix time, every day
   workflow_dispatch:
     inputs:
       limit:
@@ -35,7 +39,7 @@ defaults:
     shell: bash
 
 jobs:
-  # Started by the website the moment an order is paid, so the customer is not waiting for 6 AM.
+  # Started by the website the moment an order is paid, so the customer is not waiting for the next lead run.
   orders:
     if: ${{ inputs.orders && !inputs.remake }}
     runs-on: ubuntu-latest
