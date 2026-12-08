@@ -32,7 +32,7 @@ from pathlib import Path
 import yaml
 
 from . import remake as remaker
-from .enrich import DEFAULT_TEMPLATES, city_of, fill_message, find_phone, is_local, lazy_score, messenger_link, own_site, places_phone, trade_of, valid_phone, website_phone
+from .enrich import DEFAULT_TEMPLATES, city_of, fill_message, find_phone, is_local, lazy_score, maps_phone, messenger_link, own_site, trade_of, valid_phone, website_phone
 from .filters import FilterConfig, check_page, prefilter, shortfall
 from .output import write_csv, write_hand_csv, write_sheet
 from .parse import Ad
@@ -81,6 +81,7 @@ class Run:
         self.to_message: list[ScoredLead] = []  # no phone anywhere: message these by hand
         self.lookups: Counter[str] = Counter()  # Facebook-page contact lookups: found / none / blocked
         self.website_lookups: Counter[str] = Counter()  # found / none / unreachable / no website
+        self.maps_lookups: Counter[str] = Counter()  # found / none
         self.phone_sources: Counter[str] = Counter()  # where each company's number came from
         self.filter_cfg = FilterConfig(**cfg.get("filters", {}))
         self.country = cfg.get("scrape", {}).get("country", "US")
@@ -196,6 +197,7 @@ class Run:
             "failed": dict(self.failed),
             "phone_sources": dict(self.phone_sources),
             "website_lookups": dict(self.website_lookups),
+            "maps_lookups": dict(self.maps_lookups),
             "facebook_page_lookups": dict(self.lookups),
             "dry_run": bool(self.args.dry_run),
             "limit": self.args.limit,
@@ -230,7 +232,7 @@ class Run:
         the ad's text, its call button and its picture; the company's other ads (already loaded from
         its Ad Library page); the website its ads link to (a plain web request, which Facebook can't
         block); its public Facebook page (logged out; sometimes a login wall from GitHub's runners);
-        then Google Places, only with GOOGLE_PLACES_API_KEY."""
+        then Google Maps (the free gosom scraper from Thomas's phone folder; no key)."""
         phone, source = await asyncio.to_thread(find_phone, ad, self.filter_cfg.ocr_images)
         email = ""
         others = [a for a in page_ads if a.is_active and a.ad_archive_id != ad.ad_archive_id]
@@ -252,8 +254,10 @@ class Run:
             phone, email, status = await self.fetch_page_contact(page, ad.page_url, pause=self.lookup_pause)
             self.lookups["found" if phone else status] += 1
             source = "facebook page" if phone else ""
-            if not phone and (phone := await asyncio.to_thread(places_phone, ad.page_name, city_of(ad.search_query, self.cities))):
-                source = "google"
+        if not phone and self.filter_cfg.lookup_maps:
+            phone = await asyncio.to_thread(maps_phone, ad.page_name, city_of(ad.search_query, self.cities))
+            self.maps_lookups["found" if phone else "none"] += 1
+            source = "google maps" if phone else ""
         if phone:
             self.phone_sources[source] += 1
         return phone, source, email
@@ -446,7 +450,7 @@ def main() -> None:
     Path("output/run-summary.json").write_text(json.dumps(summary, indent=1))
 
     log.info(
-        "%s: %d ads seen, %d companies checked, %d leads, %d to message by hand. Failed: %s. Phone numbers from: %s. Website lookups: %s. Facebook-page lookups: %s",
+        "%s: %d ads seen, %d companies checked, %d leads, %d to message by hand. Failed: %s. Phone numbers from: %s. Website lookups: %s. Facebook-page lookups: %s. Google Maps lookups: %s",
         "Dry run (nothing saved)" if args.dry_run else "Done",
         len(ads),
         run.checked,
@@ -456,6 +460,7 @@ def main() -> None:
         dict(run.phone_sources) or "none",
         dict(run.website_lookups) or "none",
         dict(run.lookups) or "none",
+        dict(run.maps_lookups) or "none",
     )
     log.info("Per search (delete keywords that never produce leads):")
     log.info("  %-40s %5s %10s %6s %6s", "search", "ads", "looked up", "leads", "hand")

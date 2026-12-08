@@ -35,6 +35,7 @@ class FilterConfig:
     ocr_images: bool = True
     lookup_contact: bool = True  # no phone in the ad? read it off the public Facebook page
     lookup_website: bool = True  # still none? read it off the website the ad links to (plain web request)
+    lookup_maps: bool = True  # still none? the free Google Maps scraper (Thomas's phone tool; no key)
     message_by_hand: bool = True  # still no phone? list it to message by hand instead of dropping it
     # A company that failed the check (too many ads, a video ad, ...) may have changed since: check it
     # again after this many days. A company that was listed as a lead is never listed twice. 0 = never.

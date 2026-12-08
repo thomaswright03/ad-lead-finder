@@ -415,7 +415,35 @@ def website_phone(link_url: str, fetch=fetch_html) -> tuple[str, str]:
     return "", "none"
 
 
-# ---------- optional Google Places fallback (only with GOOGLE_PLACES_API_KEY) ----------
+# ---------- Google Maps lookup (the free gosom/google-maps-scraper, no API key) ----------
+# Thomas's "phone" tool: search Google Maps for the business and take the phone of the listing whose
+# name matches. The scraper runs from its Docker image on GitHub's runners (pinned below), or from a
+# local copy when MAPS_SCRAPER is set to its path (e.g. the Mac build in Thomas's Desktop/phone folder).
+
+MAPS_IMAGE = "gosom/google-maps-scraper@sha256:f77e7ca726750bf46dfad9a1e4713d52dcd7870afcec3e834f2859fa8eb8a05a"
+# Where fast mode searches around (lat,lon). A city not listed skips fast mode and uses the full search.
+CITY_GEO = {
+    "phoenix": "33.4484,-112.0740",
+    "mesa": "33.4152,-111.8315",
+    "scottsdale": "33.4942,-111.9261",
+    "tempe": "33.4255,-111.9400",
+    "chandler": "33.3062,-111.8413",
+    "gilbert": "33.3528,-111.7890",
+    "glendale": "33.5387,-112.1860",
+    "peoria": "33.5806,-112.2374",
+    "surprise": "33.6292,-112.3679",
+    "goodyear": "33.4353,-112.3577",
+    "buckeye": "33.3703,-112.5838",
+    "queen creek": "33.2487,-111.6343",
+    "tucson": "32.2226,-110.9747",
+    "flagstaff": "35.1983,-111.6513",
+    "prescott": "34.5400,-112.4685",
+    "yuma": "32.6927,-114.6277",
+    "sierra vista": "31.5455,-110.2773",
+    "casa grande": "32.8795,-111.7574",
+    "arizona": "33.4484,-112.0740",
+    "az": "33.4484,-112.0740",
+}
 
 
 def _norm(name: str) -> str:
@@ -424,46 +452,103 @@ def _norm(name: str) -> str:
 
 
 def names_match(a: str, b: str, threshold: float = 0.85) -> bool:
-    """Close-enough business names. Places returns its best guess even for a
+    """Close-enough business names. Maps returns its nearest listings even for a
     different business, so we only accept a near match (after dropping LLC, etc.)."""
     from difflib import SequenceMatcher
 
     na, nb = _norm(a), _norm(b)
-    return bool(na and nb) and (na == nb or SequenceMatcher(None, na, nb).ratio() >= threshold)
+    if not (na and nb):
+        return False
+    if na == nb or SequenceMatcher(None, na, nb).ratio() >= threshold:
+        return True
+    # A listing that adds the trade or town to the same name ("Mister Sparky" / "Mister Sparky
+    # Electrician Tucson"), whole words only and not for short names that could be anyone's.
+    short, long_ = sorted((na, nb), key=len)
+    return len(short) >= 12 and " " in short and f" {short} " in f" {long_} "
 
 
-_places_warned = False
-
-
-def places_phone(business: str, city: str) -> str:
-    """Phone from Google Places Text Search, or '' (also '' when no key is set)."""
-    global _places_warned
-    import json
+def _maps_command(workdir: str) -> tuple[list[str], str] | None:
+    """(command prefix, the folder the scraper sees as workdir), or None when no scraper is available."""
     import os
-    import urllib.request
+    import shutil
 
-    key = os.environ.get("GOOGLE_PLACES_API_KEY", "")
-    if not key:
-        if not _places_warned:
-            log.info("GOOGLE_PLACES_API_KEY not set; skipping the Google Places phone lookup.")
-            _places_warned = True
-        return ""
-    body = json.dumps({"textQuery": f"{business} {city}".strip(), "maxResultCount": 3}).encode()
-    req = urllib.request.Request(
-        "https://places.googleapis.com/v1/places:searchText",
-        data=body,
-        method="POST",
-        headers={"Content-Type": "application/json", "X-Goog-Api-Key": key, "X-Goog-FieldMask": "places.displayName,places.nationalPhoneNumber"},
-    )
-    try:
-        with urllib.request.urlopen(req, timeout=20) as r:
-            places = json.load(r).get("places", [])
-    except (OSError, ValueError) as e:  # network, HTTP error (URLError is an OSError) or a bad answer
-        log.warning("Google Places lookup failed for %s: %s", business, e)
-        return ""
-    for p in places:
-        if names_match(business, (p.get("displayName") or {}).get("text", "")):
-            return phone_from_text(p.get("nationalPhoneNumber", ""))
+    if path := os.environ.get("MAPS_SCRAPER", ""):
+        return ([path], workdir) if os.access(path, os.X_OK) else None
+    if shutil.which("docker"):
+        return (["docker", "run", "--rm", "-v", f"{workdir}:/w", MAPS_IMAGE], "/w")
+    return None
+
+
+def maps_results(text: str) -> list[dict]:
+    """The scraper's -json output: one array (fast mode), one object per line (full mode), or
+    several of either written back to back."""
+    import json
+
+    out, dec, i = [], json.JSONDecoder(), 0
+    while i < len(text):
+        while i < len(text) and text[i] in " \t\r\n,":
+            i += 1
+        if i >= len(text):
+            break
+        try:
+            value, i = dec.raw_decode(text, i)
+        except ValueError:
+            break
+        out.extend(value if isinstance(value, list) else [value])
+    return [r for r in out if isinstance(r, dict)]
+
+
+def _maps_search(query: str, geo: str | None, timeout: int) -> list[dict] | None:
+    """Run one search. None when no scraper is available; [] when it found nothing or failed."""
+    import os
+    import subprocess
+
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
+        os.chmod(tmp, 0o777)  # the Docker image writes as its own user
+        cmd = _maps_command(tmp)
+        if cmd is None:
+            return None
+        prefix, seen_as = cmd
+        with open(os.path.join(tmp, "q.txt"), "w") as f:
+            f.write(query + "\n")
+        args = ["-input", f"{seen_as}/q.txt", "-results", f"{seen_as}/out.json", "-json", "-depth", "1"]
+        if geo:
+            args += ["-fast-mode", "-geo", geo, "-radius", "50000", "-zoom", "11", "-exit-on-inactivity", "10s"]
+        else:
+            args += ["-exit-on-inactivity", "30s"]
+        try:
+            subprocess.run(prefix + args, check=False, cwd=tmp, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=timeout)
+        except subprocess.TimeoutExpired:
+            pass  # use whatever it wrote before the time ran out
+        except OSError as e:
+            log.warning("Google Maps scraper could not start: %s", e)
+            return []
+        try:
+            with open(os.path.join(tmp, "out.json")) as f:
+                return maps_results(f.read())
+        except OSError:
+            return []
+
+
+_maps_warned = False
+
+
+def maps_phone(business: str, city: str) -> str:
+    """Phone of the Google Maps listing whose name matches the business, or ''. Fast search around
+    the city first (a few seconds), then the full browser search (about half a minute)."""
+    global _maps_warned
+    query = f"{business} {city}".strip()
+    geo = CITY_GEO.get((city or "").strip().lower())
+    for mode_geo, timeout in ((geo, 90), (None, 150)) if geo else ((None, 150),):
+        results = _maps_search(query, mode_geo, timeout)
+        if results is None:
+            if not _maps_warned:
+                log.info("No Google Maps scraper (Docker or MAPS_SCRAPER); skipping the Google Maps phone lookup.")
+                _maps_warned = True
+            return ""
+        for r in results:
+            if names_match(business, r.get("title", "")) and (phone := phone_from_text(r.get("phone", ""))):
+                return phone
     return ""
 
 
