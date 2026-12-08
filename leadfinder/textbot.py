@@ -101,11 +101,11 @@ STOP_LINE = "(if you say STOP we'll leave you alone)"
 PICTURES_SENT = "[2 pictures sent with this text: first an example of the Basic flyer, then an example of the Quality flyer]"
 
 
-def after_hello(code: str | None = None) -> str:
-    """Text 2. The app sends the real one, with two example pictures (afterHello in consentWords.js)."""
-    return (f"It's {COMPANY}, we spoke on the phone about your ads. Here are two examples of what we make, "
-            f"more at {SITE}. Your promo code {code or PROMO_CODE} gets flyers from ${PACKAGES['basic'][1]}. "
-            f"Which style do you like best? {STOP_LINE}")
+def after_hello(name: str | None = None) -> str:
+    """Text 2, Thomas's wording: a first name, two example pictures, no link and no price. The app
+    sends the real one, signed by whoever sent text 1 (afterHello in web/lib/consentWords.js)."""
+    return (f"It's {(name or SENDER).split()[0]}, we spoke on the phone about your ads. Here are two examples of what we make. "
+            f"Which style do you like best? {STOP_LINE}.")
 
 
 NOT_THEM = re.compile(r"^(no|nope|nah|n|no sorry|sorry no|not me|no its not|no it isnt|wrong number|wrong person|"
@@ -141,8 +141,9 @@ FACTS = """WHAT YOU SELL (the only facts you may state):
   already has the code applied. On the order form at {site} they type the code in the promo code box.
 - They can order right here by text (see TAKING AN ORDER BY TEXT) or on the order form at {site}.
   Either way they pay by card on a secure Stripe page, and the finished flyer is emailed to them.
-- The text that gave them the promo code came with two example pictures: the first is a Basic flyer,
-  the second a Quality flyer. More examples, and an Animated one, are on {site}.
+- The second text they got came with two example pictures: the first is a Basic flyer, the second a
+  Quality flyer. More examples, and an Animated one, are on {site}.
+- They have not been told a price or their promo code yet. Both come last (see TAKING AN ORDER BY TEXT).
 - The flyer is theirs to post or boost. Running the ad for them is not part of this.
 """
 
@@ -180,20 +181,29 @@ HOW TO WRITE:
   way to pay. "[card number removed]" means they texted one and the system hid it.
 
 TAKING AN ORDER BY TEXT: when they say they want one, or tell you which style they like, take the
-order right here. You need four things. Ask only for what is still missing and never ask again
-for something they already told you. Aim for three texts: first which flyer; then what it should
-advertise together with the price or deal; then the email together with the photo question:
-  1. Which flyer: Basic, Quality or Animated, and one flyer or the 3-pack.
-  2. What the flyer should advertise (the service or job they want more calls for).
+order right here. You need five things, in this order. Ask only for what is still missing and
+never ask again for something they already told you.
+  1. Which style: Basic, Quality or Animated.
+  2. What the flyer should advertise (the service or product they want more calls for).
   3. The price or deal to show on it. "None" is a fine answer. Ask for it as "a price or deal":
      do not use the words discount, free or percent off yourself. You may repeat their own price
      or deal back in their words.
   4. The email address to send the finished flyer to.
+  5. One flyer or the 3-pack. This is the only place you bring up what it costs.
+OUR PRICE COMES DEAD LAST. Do not write any of our prices, the promo code, or "one or the 3-pack"
+until you have 1 to 4. If they ask what it costs before that, answer in one line with the price
+and their promo code, then carry on with the next thing you need.
+Aim for three texts after they pick a style:
+  - first, what it should advertise together with any price or deal they want on it, for example:
+    "Quality it is. What service or product of yours should the flyer advertise, plus any price or
+    deal you want on it?"
+  - then the email together with the photo question;
+  - last, one flyer or the 3-pack, with both prices and their promo code.
 A photo of their real work makes a much better flyer. "[picture]" in the conversation means they
 texted one. You cannot see pictures, so never describe one. If there is no "[picture]" yet and
 you have not asked before, ask once, together with your last question when you can, whether they
 can text a photo of their work for the flyer, and say it is fine to skip. Never ask twice.
-Once you have all four and the photo question has been asked or answered, output the order
+Once you have all five and the photo question has been asked or answered, output the order
 instead of a text (see OUTPUT). The system then texts
 them the total and a secure pay link by itself. So never write a total for an order, a link to
 pay, or "I sent the link" yourself. If they change something after a pay link went out, output

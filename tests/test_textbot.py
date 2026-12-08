@@ -13,10 +13,9 @@ def test_opener_is_fixed_and_passes_its_own_checks():
 def test_first_text_asks_if_it_is_them_and_the_second_sends_the_examples():
     assert tb.hello("Ace Fence") == "Hey is this Ace Fence or the owner of Ace Fence?"
     after = tb.after_hello()
-    assert after.startswith("It's Wright AI Solutions, we spoke on the phone about your ads. Here are two examples of what we make,")
-    assert tb.SITE in after and tb.PROMO_CODE in after and "$14.99" in after
-    assert after.endswith("(if you say STOP we'll leave you alone)") and len(after) <= 320 and tb.problem(after) is None
-    assert "promo code MIKE40 gets" in tb.after_hello("MIKE40") and tb.PROMO_CODE not in tb.after_hello("MIKE40")
+    assert after == "It's Thomas, we spoke on the phone about your ads. Here are two examples of what we make. Which style do you like best? (if you say STOP we'll leave you alone)."
+    assert tb.SITE not in after and tb.PROMO_CODE not in after and "$" not in after and tb.problem(after) is None
+    assert tb.after_hello("Mike Jones").startswith("It's Mike, we spoke")
     for no in ("No", "nope.", "Wrong number", "not me", "you have the wrong number"):
         assert tb.says_no(no), no
     for yes in ("Yes", "yeah who is this", "This is Bob", "?", "speaking", "no problem, yes"):
@@ -341,3 +340,10 @@ def test_a_persons_own_promo_code_replaces_the_usual_one_everywhere_the_bot_uses
 def test_the_bot_is_told_which_pictures_went_out():
     assert "Basic" in tb.PICTURES_SENT and "Quality" in tb.PICTURES_SENT
     assert "two example pictures" in tb.instructions("Ace Fence")
+
+
+def test_the_bot_is_told_that_our_price_comes_last():
+    told = tb.instructions("Ace Fence")
+    assert "OUR PRICE COMES DEAD LAST" in told and "5. One flyer or the 3-pack" in told
+    assert told.index("4. The email address") < told.index("5. One flyer or the 3-pack")
+    assert "What service or product of yours should the flyer advertise" in told

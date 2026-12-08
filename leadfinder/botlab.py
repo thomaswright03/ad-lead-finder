@@ -190,7 +190,7 @@ class Lab:
                 return
             self.awaiting = False
             self.note(f'Texting is open for this number: they answered "{body[:500]}" to the first text.')
-            self.send(tb.after_hello(), "Sent as soon as they answer the first text, with two example pictures. Fixed wording, no AI.",
+            self.send(tb.after_hello(), "Sent as soon as they answer the first text, with two example pictures. Fixed wording, no AI. Live, it is signed by whoever sent the first text.",
                       pictures=[f"/examples/{n}.jpg" for n in EXAMPLES])
             self.tag("ai-outreach-sent")
             return

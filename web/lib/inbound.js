@@ -2,7 +2,6 @@ import { botMode, deliver, startBotRun } from './bot';
 import { afterHello, afterYes, consentFor, examplePictures, isHello, recordYes, saysNo, saysYes } from './consent';
 import { sql, today } from './db';
 import { mailOwner } from './mail';
-import { codeForLead } from './people';
 import { recordOptOut } from './optout';
 import { asksNoFollowUp, CRISIS_REASON, CRISIS_REPLY, escalationReasons, isCarrierOptOutKeyword, isResubscribeKeyword, stopNeedsPersonReasons, stopRequestReason } from './safety';
 import { addNote, addTag, funnel, tagsOf } from './tags';
@@ -137,8 +136,10 @@ export async function handleInbound({ lead, phone, body, textId, send }) {
         ? `Texting is open for this number: they answered ${quote(body)} to the first text "${consent.wording}"`
         : `Written permission to text is on file: they replied ${quote(body)} to "${consent.wording}"`);
       if (tags.includes('ai-needs-human') || mode === 'off') return 'consent_recorded';
-      // Text 2 carries the example flyers as pictures, and the promo code of whoever's lead it is.
-      const next = first ? afterHello(consent.asked_by, await codeForLead(lead.id)) : afterYes();
+      // Text 2 carries the example flyers as pictures and is signed with a first name: whoever
+      // sent text 1, or whose lead it is when the bot sent it.
+      const [own] = first ? await sql`select owner from leads where id = ${lead.id}`.catch(() => []) : [];
+      const next = first ? afterHello(consent.asked_by, own?.owner) : afterYes();
       if (mode === 'on') {
         const res = await deliver(lead.id, next, { by: 'Bot', pictures: first ? examplePictures() : [], ...(send && { send }) });
         if (res.ok) await addTag(lead.id, 'ai-outreach-sent');

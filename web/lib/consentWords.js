@@ -28,14 +28,13 @@ export const examplePictures = () => {
   return ['basic', 'quality'].map((n) => `${app}/examples/${n}.jpg`);
 };
 
-/** Text 2, sent when they answer text 1: who is texting, two example pictures, their promo code,
- *  and how to stop. from: the person who sent text 1, so it is signed by whoever made the call.
- *  code: that person's own promo code when they have one. */
-export const afterHello = (from, code) => {
-  const name = firstName(from);
-  const own = String(code || '').trim().toUpperCase() || CODE;
-  return `It's ${name ? `${name} with ${COMPANY()}` : COMPANY()}, we spoke on the phone about your ads. Here are two examples of what we make, `
-    + `more at ${SITE}. Your promo code ${own} gets flyers from $14.99. Which style do you like best? ${STOP_LINE}`;
+/** Text 2, sent when they answer text 1, with two example pictures. Thomas's wording (2026-12-07):
+ *  a first name, no company, no link, no price. The price comes last, when the order is taken.
+ *  from: whoever sent text 1. owner: whose lead it is, used when the bot sent text 1 itself.
+ *  With neither, the first name in TEXT_SENDER (Thomas). */
+export const afterHello = (from, owner) => {
+  const name = firstName(from) || firstName(owner) || firstName(process.env.TEXT_SENDER || 'Thomas') || COMPANY();
+  return `It's ${name}, we spoke on the phone about your ads. Here are two examples of what we make. Which style do you like best? ${STOP_LINE}.`;
 };
 
 /** An answer to text 1 that means "not me": a person reads it and nothing more is sent. */

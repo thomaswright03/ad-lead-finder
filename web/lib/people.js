@@ -136,15 +136,6 @@ export async function codeOf(name) {
   return p?.active && p.code ? p.code : null;
 }
 
-/** The promo code texts to this lead should carry: the own code of the person whose lead it is
- *  (leads.owner), or null for the usual one. */
-export async function codeForLead(leadId) {
-  await peopleTables();
-  const [p] = await sql`select p.code from leads l join people p on p.key = lower(l.owner)
-                        where l.id = ${leadId} and p.active and p.code is not null`.catch(() => []);
-  return p?.code || null;
-}
-
 // ---- whose lead is it -------------------------------------------------------------------------
 
 /** Someone signed in under this name just did something on this lead: it is kept with the time.
