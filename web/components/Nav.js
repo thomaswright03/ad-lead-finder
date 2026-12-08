@@ -1,6 +1,6 @@
 import Link from 'next/link';
 import { logout } from '@/lib/actions';
-import { session, who } from '@/lib/auth';
+import { who } from '@/lib/auth';
 import { safe, sql, today } from '@/lib/db';
 import { dncTable } from '@/lib/dnc';
 import { OPEN } from '@/lib/outcomes';
@@ -21,7 +21,6 @@ export default async function Nav({ current, wide }) {
       on d.phone = right(regexp_replace(coalesce(l.phone, ''), '\\D', '', 'g'), 10)
     where l.kind = 'call' and l.status in ${sql(OPEN)} and length(regexp_replace(coalesce(l.phone, ''), '\\D', '', 'g')) >= 10
       and (d.phone is null or d.checked_at < now() - interval '31 days')`.catch(() => []);
-  const owner = (await session())?.role === 'owner';
   const item = (href, key, label, count, hot) => (
     <Link href={href} className={current === key ? 'on' : ''}>
       {label}{count ? <span className={`count${hot ? ' hot' : ''}`}>{count}</span> : null}
@@ -37,7 +36,7 @@ export default async function Nav({ current, wide }) {
           {item('/texts', 'texts', 'Texts', unread, true)}
           {item('/leads', 'leads', 'All leads')}
           {item('/bot', 'bot', 'Bot', bot, true)}
-          {owner && item('/import', 'import', 'Import')}
+          {item('/import', 'import', 'Import')}
           {item('/dnc', 'dnc', 'Do Not Call', dncDue, true)}
           {item('/report', 'report', 'Results')}
           {item('/payouts', 'payouts', 'Payouts')}

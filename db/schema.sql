@@ -233,12 +233,22 @@ create unique index if not exists people_code_idx on people (upper(code)) where 
 alter table leads add column if not exists owner text;
 alter table leads add column if not exists owner_since timestamptz;
 alter table leads add column if not exists owner_at timestamptz;
+-- Everything a signed-in person did on a lead, with the time. A sale paid after one of these
+-- counts for that person.
+create table if not exists lead_touches (
+  id       bigserial primary key,
+  lead_id  bigint not null,
+  person   text not null,
+  kind     text not null,                               -- import, call, text, note, takeover, edit, given
+  at       timestamptz not null default now()
+);
+create index if not exists lead_touches_lead_idx on lead_touches (lead_id, at);
 -- One row per paid order that someone earned a share on.
 create table if not exists payouts (
   order_id     text primary key,
   person       text not null,
   lead_id      bigint,
-  basis        text not null,                           -- 'lead' or 'code'
+  basis        text not null,                           -- 'lead', 'code' or 'manual'
   amount_cents int not null,
   rate         int not null,
   cents        int not null,
@@ -247,5 +257,7 @@ create table if not exists payouts (
   paid_out_at  timestamptz,
   paid_out_by  text,
   removed_at   timestamptz,
-  removed_why  text
+  removed_why  text,
+  why          text,                                    -- what they did first on the lead, and when
+  taken_back_at timestamptz                             -- removed after it was paid out, and taken off a later payout
 );

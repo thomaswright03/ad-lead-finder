@@ -1,32 +1,36 @@
 import { reassignLead } from '@/lib/actions';
 import { session } from '@/lib/auth';
-import { fmtTime, sql } from '@/lib/db';
-import { listPeople, peopleTables } from '@/lib/people';
+import { fmtTime } from '@/lib/db';
+import { listPeople, touchesFor } from '@/lib/people';
+import { EARNS, KINDS, nameKey } from '@/lib/payoutRules';
 
-// Whose lead this is: the first person to call or text it. A paid order from it counts for them.
-// Only the owner can hand it to someone else.
+// Who has their name on this lead, with the first thing each of them did. A sale paid after an
+// import, a call or a text counts for a person who earns a share (EARNS in lib/payoutRules.js). Only the owner can hand the lead to someone.
 export default async function WorkedBy({ leadId }) {
-  await peopleTables().catch(() => {});
-  const [lead] = await sql`select owner, owner_at from leads where id = ${leadId}`.catch(() => []);
+  const touches = await touchesFor(leadId).catch(() => []);
   const me = await session();
-  const people = me?.role === 'owner' ? await listPeople().catch(() => []) : [];
-  if (!lead?.owner && !people.length) return null;
-  const names = [...new Set([me?.name, ...people.filter((p) => p.active).map((p) => p.name)].filter(Boolean))];
+  const people = me?.role === 'owner' ? (await listPeople().catch(() => [])).filter((p) => p.active) : [];
+  if (!touches.length && !people.length) return null;
+  const first = new Map();
+  // The first thing each person did that earns a sale; failing that, the first thing they did.
+  for (const t of touches) if (EARNS.includes(t.kind) && !first.has(nameKey(t.person))) first.set(nameKey(t.person), t);
+  for (const t of touches) if (!first.has(nameKey(t.person))) first.set(nameKey(t.person), t);
   return (
     <div className="workedby">
       <span className="muted">
-        {lead?.owner ? <>Worked by <b>{lead.owner}</b>, last on {fmtTime(lead.owner_at)}.</> : 'Nobody has called or texted this lead yet.'}
+        {first.size === 0 ? 'Nobody has their name on this lead yet.' : (
+          <>On this lead: {[...first.values()].map((t, i) => (
+            <span key={t.person}>{i > 0 && '; '}<b>{t.person}</b> ({KINDS[t.kind].toLowerCase()} {fmtTime(t.at)})</span>
+          ))}.</>
+        )}
       </span>
-      {me?.role === 'owner' && (
+      {people.length > 0 && (
         <details className="edit">
-          <summary>Give this lead to someone else</summary>
+          <summary>Give this lead to someone</summary>
           <form action={reassignLead} className="row">
             <input type="hidden" name="lead_id" value={leadId} />
-            <select name="owner" defaultValue={names.find((n) => n.toLowerCase() === String(lead?.owner || '').toLowerCase()) || ''}>
-              <option value="">Nobody</option>
-              {names.map((n) => <option key={n} value={n}>{n}</option>)}
-            </select>
-            <button className="btn">Save</button>
+            <select name="owner">{people.map((p) => <option key={p.key} value={p.name}>{p.name}</option>)}</select>
+            <button className="btn">Give</button>
           </form>
         </details>
       )}
