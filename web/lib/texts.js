@@ -19,6 +19,15 @@ export function textTables() {
     await sql`create table if not exists text_optouts (
       phone      text primary key,
       created_at timestamptz not null default now())`;
+    // Pictures a lead texted (kept here because Twilio's own copies need its password to open).
+    await sql`create table if not exists text_media (
+      id         bigserial primary key,
+      text_id    bigint not null references texts(id) on delete cascade,
+      lead_id    bigint,
+      media_type text not null,
+      data       bytea not null,
+      created_at timestamptz not null default now())`;
+    await sql`create index if not exists text_media_text_idx on text_media (text_id)`;
     await sql`alter table texts add column if not exists sent_by text`;   // who sent it: a person's name, or Bot
     // Imported leads: who agreed to be texted, and where the lead came from.
     await sql`alter table if exists leads add column if not exists text_ok boolean not null default false`;
@@ -34,7 +43,9 @@ export async function optedOut(phone) {
 
 export async function thread(leadId) {
   await textTables();
-  return sql`select direction, body, status, seen, sent_by, created_at from texts where lead_id = ${leadId} order by created_at, id`;
+  return sql`select t.direction, t.body, t.status, t.seen, t.sent_by, t.created_at,
+                    coalesce((select array_agg(m.id order by m.id) from text_media m where m.text_id = t.id), '{}') as media
+             from texts t where t.lead_id = ${leadId} order by t.created_at, t.id`;
 }
 
 /** Leads whose phone (stored as 602-555-0123) matches these ten digits. */

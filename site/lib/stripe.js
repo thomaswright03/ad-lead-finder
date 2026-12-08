@@ -18,7 +18,7 @@ async function call(method, path, params) {
 
 export const stripeOn = () => Boolean(process.env.STRIPE_SECRET_KEY);
 
-export function createCheckout({ order, pkg, origin }) {
+export function createCheckout({ order, pkg, origin, cancelUrl }) {
   return call('POST', '/checkout/sessions', {
     mode: 'payment',
     'line_items[0][quantity]': '1',
@@ -29,9 +29,13 @@ export function createCheckout({ order, pkg, origin }) {
     client_reference_id: order.id,
     'metadata[order_id]': order.id,
     success_url: `${origin}/thanks?order=${order.id}&session={CHECKOUT_SESSION_ID}`,
-    cancel_url: `${origin}/order?package=${pkg.id}&canceled=1`,
+    cancel_url: cancelUrl || `${origin}/order?package=${pkg.id}&canceled=1`,
   });
 }
+
+/** True when this Stripe checkout was opened for this order (a pay link can be opened more than once). */
+export const isOrdersCheckout = (order, sessionId) => Boolean(sessionId)
+  && (order.checkoutId === sessionId || (order.checkoutIds || []).includes(sessionId));
 
 export const getCheckout = (id) => call('GET', `/checkout/sessions/${encodeURIComponent(id)}`);
 

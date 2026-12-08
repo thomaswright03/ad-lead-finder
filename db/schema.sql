@@ -130,3 +130,15 @@ alter table activities add column if not exists by text;                       -
 -- The daily report (web/lib/daily.js) and Claude's review of the day (leadfinder/textbot.py --daily).
 create table if not exists bot_reports (day date primary key, data jsonb not null, created_at timestamptz not null default now());
 create table if not exists bot_reviews (day date primary key, data jsonb not null, created_at timestamptz not null default now());
+
+-- Pictures a lead texted (web/lib/texts.js makes this on first use too). An order taken by text
+-- copies them into order_files as the customer's photos.
+create table if not exists text_media (
+  id         bigserial primary key,
+  text_id    bigint not null references texts(id) on delete cascade,
+  lead_id    bigint,
+  media_type text not null,
+  data       bytea not null,
+  created_at timestamptz not null default now()
+);
+create index if not exists text_media_text_idx on text_media (text_id);

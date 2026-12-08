@@ -37,6 +37,7 @@ import subprocess
 import tempfile
 import urllib.request
 from dataclasses import dataclass
+from datetime import datetime, timezone
 
 log = logging.getLogger(__name__)
 
@@ -57,6 +58,11 @@ MAX_LEN = 320             # two text segments
 # The service's real prices (site/). The bot may quote these and no other dollar amount.
 PRICES = {"14.99", "30.99", "18.99", "38.99", "28.99", "58.99"}
 
+# What can be ordered by text: id -> (name, price). The same list as PACKAGES in site/lib/site.js.
+PACKAGES = {"basic": ("Basic flyer", "14.99"), "basic-3": ("3 basic flyers", "30.99"),
+            "quality": ("Quality flyer", "18.99"), "quality-3": ("3 quality flyers", "38.99"),
+            "animated": ("Animated flyer", "28.99"), "animated-3": ("3 animated flyers", "58.99")}
+
 OPENER = ("Hi, this is {sender}. You said I could text you about ads for {business}. "
           "Here are examples of flyers I make for local businesses, from {price}: {site} "
           "Any questions, just text me back. Reply STOP to opt out.")
@@ -66,8 +72,8 @@ FACTS = """WHAT YOU SELL (the only facts you may state):
   phone-sized flyer (1080x1920) that says the customer's problem, the price or deal, and how to call.
 - Prices: Basic flyer $14.99 (3 for $30.99). Quality flyer $18.99 (3 for $38.99).
   Animated flyer, a short looping video, $28.99 (3 for $58.99).
-- They order and pay at {site}. The order form asks for their current ad, a real photo of their
-  work if they have one, and the price or deal to show. The finished flyer is emailed to them.
+- They can order right here by text (see TAKING AN ORDER BY TEXT) or on the order form at {site}.
+  Either way they pay by card on a secure Stripe page, and the finished flyer is emailed to them.
 - Examples of finished flyers are on {site}.
 - The flyer is theirs to post or boost. Running the ad for them is not part of this.
 """
@@ -85,7 +91,21 @@ HOW TO WRITE:
 - Never promise results (more calls, more customers), turnaround times, discounts, refunds,
   free work or anything not listed above. Never say you are a person if asked directly whether
   you are a bot: say you are an assistant that helps {sender} answer texts.
-- Never ask for card details or take payment by text.
+- Never ask for card details. If they offer a card number, say the pay link is the only way to pay.
+
+TAKING AN ORDER BY TEXT: when they say they want one, take the order right here. You need four
+things. Ask only for what is still missing, one or two at a time, and never ask again for
+something they already told you:
+  1. Which flyer: Basic, Quality or Animated, and one flyer or the 3-pack.
+  2. What the flyer should advertise (the service or job they want more calls for).
+  3. The price or deal to show on it. "None" is a fine answer.
+  4. The email address to send the finished flyer to.
+A photo of their real work helps and is optional: they can text a picture here. "[picture]" in
+the conversation means they sent one. You cannot see pictures, so never describe one.
+Once you have all four, output the order instead of a text (see OUTPUT). The system then texts
+them the total and a secure pay link by itself. So never write a total for an order, a link to
+pay, or "I sent the link" yourself. If they change something after a pay link went out, output
+the order again with the change.
 
 HAND OFF instead of replying when any of these is true: they are upset or complaining; they ask
 for a phone call or to talk to a person; they ask for a discount, refund, custom work, or
@@ -97,6 +117,7 @@ short friendly line that accepts it, with no question and no link.
 
 OUTPUT, exactly one of:
 <text>the text to send</text>
+<order>{{"package": "basic" or "basic-3" or "quality" or "quality-3" or "animated" or "animated-3", "service": "what the flyer advertises", "priceInfo": "the price to show, or empty", "deal": "the deal to show, or empty", "email": "their email", "notes": "anything else they asked for, or empty"}}</order>
 HANDOFF: one short reason
 """
 
@@ -141,6 +162,7 @@ def opener(business: str) -> str:
 
 
 LINK = re.compile(r"(?:https?://|www\.)\S+|\b[\w-]+(?:\.[\w-]+)*\.(?:com|org|net|io|co|app|biz|info|us|ly|me)\b\S*", re.I)
+EMAIL = re.compile(r"[\w.+-]+@[\w-]+(?:\.[\w-]+)+")
 MONEY = re.compile(r"\$\s?(\d[\d,]*(?:\.\d{1,2})?)")
 PROMISE = re.compile(r"\b(guarantee|guaranteed|promise|refund|free\b|discount|% ?off|percent off|today only|within \d+ (hours?|days?))", re.I)
 
@@ -152,7 +174,7 @@ def problem(text: str) -> str | None:
         return "empty"
     if len(t) > MAX_LEN:
         return f"too long ({len(t)} characters)"
-    for link in LINK.findall(t):
+    for link in LINK.findall(EMAIL.sub(" ", t)):   # an email address they gave is not a link
         host = re.sub(r"^(https?://)?(www\.)?", "", link.lower()).split("/")[0].rstrip(".,!?)")
         if host != SITE.lower():
             return f"link to {host}"
@@ -172,10 +194,35 @@ class Reply:
     text: str | None = None      # the text to send
     handoff: str | None = None   # or why a person should take over
     raw: str | None = None       # exactly what Claude answered, for the test page
+    order: dict | None = None    # or an order taken by text, checked and ready to become a pay link
+
+
+def read_order(raw: str) -> tuple[dict | None, str]:
+    """The order the bot wrote, cleaned up, or (None, what is wrong with it)."""
+    try:
+        data = json.loads(raw.strip())
+    except ValueError:
+        return None, "it was not readable"
+    if not isinstance(data, dict):
+        return None, "it was not readable"
+    text = lambda key, most=300: re.sub(r"\s+", " ", str(data.get(key) or "")).strip()[:most]
+    order = {"package": text("package", 20).lower(), "service": text("service"), "priceInfo": text("priceInfo"),
+             "deal": text("deal"), "email": text("email", 160), "notes": text("notes", 1000)}
+    if order["package"] not in PACKAGES:
+        return None, "the flyer type was missing"
+    if not re.fullmatch(r"[^@\s]+@[^@\s]+\.[^@\s]+", order["email"]):
+        return None, "the email address was missing"
+    if not order["service"]:
+        return None, "what the flyer advertises was missing"
+    return order, ""
 
 
 def read_reply(raw: str) -> Reply:
     raw = (raw or "").strip()
+    m = re.search(r"<order>(.*?)</order>", raw, re.S)
+    if m:
+        order, bad = read_order(m.group(1))
+        return Reply(order=order) if order else Reply(handoff=f"the bot tried to take an order but {bad}")
     m = re.search(r"<text>(.*?)</text>", raw, re.S)
     if m:
         text = re.sub(r"\s+", " ", m.group(1)).strip()
@@ -243,6 +290,36 @@ def ask_claude(business: str, texts: list[tuple[str, str]], *, system: str | Non
     r = read_reply(out)
     r.raw = out.strip()
     return r
+
+
+# ---- orders by text -------------------------------------------------------------------------------
+# The bot only gathers the order. The two texts about money are fixed wording written here, the
+# price comes from the list above, and paying happens on a Stripe page: never a card number by text.
+
+def new_order_id() -> str:
+    return f"{datetime.now(timezone.utc):%Y%m%d}-{secrets.token_hex(4)}"
+
+
+def pay_link(order_id: str) -> str:
+    return f"{SITE}/pay/{order_id}"
+
+
+def order_text(business: str, order: dict, order_id: str) -> str:
+    """The text that goes out once an order is taken: what, how much, and where to pay."""
+    name, price = PACKAGES[order["package"]]
+    return (f"Got it. {name} for {(business or 'your business').strip()[:60]}: ${price}. Pay here and I'll get started: "
+            f"{pay_link(order_id)} Your flyer will be emailed to {order['email']}.")
+
+
+def paid_text(email: str) -> str:
+    return f"Payment received, thank you. Your flyer is being made and will be emailed to {email}. Any questions, just text me back."
+
+
+def order_summary(order: dict, order_id: str) -> str:
+    name, price = PACKAGES[order["package"]]
+    parts = [f"{name}, ${price}", f"advertises: {order['service']}"]
+    parts += [f"{label}: {order[key]}" for label, key in (("price to show", "priceInfo"), ("deal", "deal"), ("notes", "notes")) if order.get(key)]
+    return f"order {order_id} ({'; '.join(parts)}; flyer goes to {order['email']})"
 
 
 def decide(business: str, texts: list[tuple[str, str]], ask=ask_claude) -> Reply:
@@ -436,6 +513,15 @@ create table if not exists lead_tags (
   lead_id bigint not null references leads(id) on delete cascade, tag text not null,
   added_by text, created_at timestamptz not null default now(), primary key (lead_id, tag));
 create table if not exists bot_reviews (day date primary key, data jsonb not null, created_at timestamptz not null default now());
+create table if not exists orders (
+  id text primary key, created_at timestamptz not null default now(), status text not null default 'unpaid', data jsonb not null,
+  flyer_status text, flyer_html text, flyer_png bytea, flyer_notes text, flyer_caption text, flyer_made_at timestamptz, sent_at timestamptz);
+create table if not exists order_files (
+  order_id text not null references orders(id) on delete cascade, kind text not null, name text not null,
+  media_type text not null, data bytea not null, primary key (order_id, kind, name));
+create table if not exists text_media (
+  id bigserial primary key, text_id bigint not null references texts(id) on delete cascade, lead_id bigint,
+  media_type text not null, data bytea not null, created_at timestamptz not null default now());
 insert into lead_tags (lead_id, tag, added_by) select id, 'ai-outreach-eligible', 'earlier setting' from leads where text_ok on conflict do nothing;
 insert into lead_tags (lead_id, tag, added_by) select id, 'ai-needs-human', 'earlier setting' from leads where bot_hold is not null on conflict do nothing;
 """
@@ -474,6 +560,13 @@ where {MINE} and last.direction = 'out'
   and (select min(t.created_at) from texts t where t.lead_id = l.id and t.direction = 'out') > now() - interval '{MAX_LEAD_AGE_DAYS} days'
   and not exists (select 1 from bot_drafts d where d.lead_id = l.id and (d.status in ('draft', 'queued', 'sending') or d.reply_to = last.id))
 order by last.created_at limit %(limit)s"""
+
+
+# A text order that was paid and not yet confirmed by text. An order row keeps the lead it came from.
+NEED_PAID = f"""
+select l.id, o.id, o.data->>'email' from orders o join leads l on l.id::text = o.data->>'leadId'
+where o.status = 'paid' and o.data->>'source' = 'text' and o.data->>'textConfirmed' is null and {MINE}
+order by o.created_at limit %(limit)s"""
 
 
 def connect():
@@ -528,19 +621,65 @@ def save_draft(db, lead_id: int, kind: str, body: str, status: str, reply_to: in
 
 
 def thread(db, lead_id: int) -> list[tuple[str, str]]:
-    return [(d, b) for d, b in db.execute("select direction, body from texts where lead_id = %s order by created_at, id", (lead_id,)).fetchall()]
+    """The conversation, oldest first. A picture they texted shows as "[picture]": the bot cannot see it."""
+    rows = db.execute("""select t.direction, t.body, (select count(*) from text_media m where m.text_id = t.id)
+                         from texts t where t.lead_id = %s order by t.created_at, t.id""", (lead_id,)).fetchall()
+    return [(d, " ".join(x for x in (b.strip(), "[picture]" if n else "") if x)) for d, b, n in rows]
+
+
+EXT = {"image/jpeg": "jpg", "image/png": "png", "image/webp": "webp", "image/gif": "gif"}
+
+
+def make_order(db, lead_id: int, order: dict, *, download=None) -> str:
+    """Saves an order taken by text as an unpaid order, the same shape the website's order form
+    saves, with the pictures they texted and (when we have it) their current ad. Returns its id."""
+    business, phone, city, ad_url = db.execute("select business, phone, city, ad_image_url from leads where id = %s", (lead_id,)).fetchone()
+    oid = new_order_id()
+    name, price = PACKAGES[order["package"]]
+    data = {"id": oid, "createdAt": datetime.now(timezone.utc).isoformat(timespec="seconds"), "package": order["package"],
+            "price": float(price), "business": business or "", "name": "", "phone": phone or "", "email": order["email"],
+            "page": "", "service": order["service"], "area": city or "", "priceInfo": order["priceInfo"], "deal": order["deal"],
+            "notes": order["notes"], "promo": "", "status": "unpaid", "source": "text", "leadId": str(lead_id),
+            "adFiles": [], "photoFiles": []}
+    db.execute("insert into orders (id, status, data) values (%s, 'unpaid', %s)", (oid, json.dumps(data)))
+    files = [("photo", mt, bytes(blob)) for mt, blob in db.execute(
+        "select media_type, data from text_media where lead_id = %s order by id desc limit 4", (lead_id,)).fetchall()]
+    if ad_url:
+        if download is None:
+            from .scorer import download_image as download
+        got = download(ad_url)   # the ad the lead finder saw; its address may have expired, and that is fine
+        if got:
+            files.append(("ad", got[1], got[0]))
+    counts: dict[str, int] = {}
+    for kind, mt, blob in files:
+        if mt not in EXT:
+            continue
+        counts[kind] = counts.get(kind, 0) + 1
+        fname = f"{counts[kind]}.{EXT[mt]}"
+        db.execute("insert into order_files (order_id, kind, name, media_type, data) values (%s, %s, %s, %s, %s)", (oid, kind, fname, mt, blob))
+        data["adFiles" if kind == "ad" else "photoFiles"].append(fname)
+    db.execute("update orders set data = %s where id = %s", (json.dumps(data), oid))
+    db.execute("update leads set email = %s, updated_at = now() where id = %s and coalesce(email, '') = ''", (order["email"], lead_id))
+    return oid
 
 
 def work(db, *, ask=ask_claude, nudge=ask_nudge, check=ask_handoff, phone: str = "") -> dict:
     """Writes every draft that is due. Returns counts for the log. `phone` (ten digits) limits it to one lead."""
     m = mode(db)
-    done = {"mode": m, "openers": 0, "replies": 0, "nudges": 0, "handed_over": 0, "stopped": 0, "nudges_skipped": 0, "not_written": 0}
+    done = {"mode": m, "openers": 0, "replies": 0, "nudges": 0, "handed_over": 0, "stopped": 0, "nudges_skipped": 0, "not_written": 0, "orders": 0, "paid": 0}
     if m == "off":
         return done
     status = "queued" if m == "on" else "draft"
     for lead_id, business in db.execute(NEED_OPENER, {"phone": phone, "limit": MAX_OPENERS}).fetchall():
         save_draft(db, lead_id, "opener", opener(business), status)
         done["openers"] += 1
+
+    # An order taken by text was paid: one fixed confirmation, and the lead is tagged when it goes out.
+    for lead_id, oid, email in db.execute(NEED_PAID, {"phone": phone, "limit": MAX_REPLIES}).fetchall():
+        db.execute("insert into bot_drafts (lead_id, kind, body, status, after) values (%s, 'paid', %s, %s, %s)",
+                   (lead_id, paid_text(email), status, json.dumps({"note": f"Order {oid} was paid on the pay link. The flyer is being made."})))
+        db.execute("update orders set data = data || %s::jsonb where id = %s", (json.dumps({"textConfirmed": "written"}), oid))
+        done["paid"] += 1
 
     for lead_id, business, last_id, waited in db.execute(NEED_REPLY, {"phone": phone, "limit": MAX_REPLIES}).fetchall():
         texts = thread(db, lead_id)
@@ -558,6 +697,13 @@ def work(db, *, ask=ask_claude, nudge=ask_nudge, check=ask_handoff, phone: str =
         if r.handoff:
             hold(db, lead_id, r.handoff, last)
             done["handed_over"] += 1
+            continue
+        if r.order:
+            # The order becomes an unpaid order now; the text with the total and the pay link is fixed wording.
+            oid = make_order(db, lead_id, r.order)
+            save_draft(db, lead_id, "reply", order_text(business, r.order, oid), status, last_id,
+                       {"tags": [{"tag": "ai-order-link-sent"}], "note": f"AI took an order by text: {order_summary(r.order, oid)}. Waiting for payment."})
+            done["orders"] += 1
             continue
         if SAYS_NO.search(last):   # they may still text, but no more nudges
             tag(db, lead_id, "ai-followups-stopped")
@@ -594,7 +740,7 @@ def waiting(db, phone: str = "") -> int:
     if mode(db) == "off":
         return 0
     n = sum(len(db.execute(q, {"phone": phone, "limit": cap}).fetchall())
-            for q, cap in ((NEED_OPENER, MAX_OPENERS), (NEED_REPLY, MAX_REPLIES), (NEED_NUDGE, MAX_NUDGES)))
+            for q, cap in ((NEED_OPENER, MAX_OPENERS), (NEED_REPLY, MAX_REPLIES), (NEED_NUDGE, MAX_NUDGES), (NEED_PAID, MAX_REPLIES)))
     return n + db.execute("select count(*) from bot_drafts where status = 'queued'").fetchone()[0]
 
 

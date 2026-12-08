@@ -89,3 +89,31 @@ def test_the_apps_own_rules_are_the_ones_used():
     v = bl.app_rules(body="take me off your list", draft="see bit.ly/x")
     assert not v["simplified"] and v["stop"] and v["badLinks"] == ["bit.ly"]
     assert bl.app_rules(body="Ya how much for the animated ones")["escalate"] == []
+
+
+ORDER = '<order>{"package": "animated", "service": "pool cleaning", "priceInfo": "", "deal": "first month half price", "email": "amy@falconpools.com", "notes": ""}</order>'
+
+
+def test_an_order_gets_the_fixed_pay_link_text_and_then_a_paid_confirmation():
+    l = lab(reply=ORDER)
+    l.say("amy@falconpools.com")
+    assert "$28.99" in outs(l)[-1] and f"{tb.SITE}/pay/" in outs(l)[-1] and "ai-order-link-sent" in l.tags
+    assert l.state()["order"]["paid"] is False
+    l.pay()
+    assert outs(l)[-1] == tb.paid_text("amy@falconpools.com") and "ai-order-placed" in l.tags
+    l.pay()                                       # pressing it twice texts nothing more
+    assert outs(l).count(tb.paid_text("amy@falconpools.com")) == 1
+    l.quiet()
+    assert len(outs(l)) == 3                      # a paid order ends the nudges
+
+
+def test_a_picture_reads_as_a_picture_to_the_bot():
+    seen = []
+
+    def ask(business, texts, system):
+        seen.append(texts[-1])
+        return tb.Reply(text="Thanks, got the photo.")
+    l = bl.Lab(ask=ask, check=lambda d: {"handoff": False, "ends_only": False, "promised": False})
+    l.say("", picture=True)
+    l.say("here is the gate", picture=True)
+    assert seen == [("in", "[picture]"), ("in", "here is the gate [picture]")]

@@ -44,6 +44,8 @@
   .event.warn { background: var(--warn-bg); color: var(--warn-ink); }
   .event.stop, .event.error { background: var(--stop-bg); color: var(--stop-ink); }
   .event.time { background: none; font-style: italic; }
+  .event.good { background: color-mix(in srgb, var(--good) 14%, transparent); color: var(--good); }
+  .pic { display: inline-block; padding: 18px 26px; border-radius: 12px; border: 1px dashed var(--muted); color: var(--muted); font-size: .86rem; margin-bottom: 4px; }
   .event details { margin-top: 4px; text-align: left; }
   .event summary { cursor: pointer; text-align: center; }
   .event pre { white-space: pre-wrap; overflow-wrap: anywhere; font: inherit; margin: 6px 0 0; }
@@ -89,6 +91,7 @@
       <div class="chips" id="chips"></div>
       <div class="row">
         <input type="text" id="body" placeholder="Type what the lead texts back" autocomplete="off" maxlength="1000">
+        <button class="plain" id="picture" type="button" title="Pretend the lead texts a photo of their work">Send a picture</button>
         <button class="main" id="send">Send as lead</button>
       </div>
     </form>
@@ -98,6 +101,7 @@
     <div><h2>Bot</h2><p class="big" id="status"></p><p class="muted" id="statusmore"></p></div>
     <div class="stack">
       <button class="plain" id="giveback" hidden>Give back to bot</button>
+      <button class="main" id="pay" hidden>Pretend they paid</button>
       <button class="plain" id="quiet">Skip ahead: they don't reply</button>
       <p class="muted">The bot nudges once after a quiet day and once more a week later. This button jumps to the next one.</p>
     </div>
@@ -132,7 +136,7 @@ async function call(path, data) {
   return res.json();
 }
 
-const TAG_TONE = { 'ai-outreach-eligible': 'good', 'ai-needs-human': 'warn', 'ai-liability-flag': 'warn', 'ai-follow-up-promised': 'warn', 'ai-opted-out': 'stop' };
+const TAG_TONE = { 'ai-outreach-eligible': 'good', 'ai-order-placed': 'good', 'ai-needs-human': 'warn', 'ai-liability-flag': 'warn', 'ai-follow-up-promised': 'warn', 'ai-opted-out': 'stop' };
 const STATUS = {
   answering: ['Answering by itself', 'Type something as the lead to see what it says.'],
   waiting: ['Waiting for you', 'The bot handed this one to a person and stays quiet until it is given back.'],
@@ -152,7 +156,8 @@ function draw(pending) {
       t.append(e);
     } else {
       const m = el('div', 'msg ' + i.kind);
-      m.append(el('p', '', i.body));
+      if (i.picture) m.append(el('span', 'pic', 'A picture (pretend)'));
+      if (i.body) m.append(el('p', '', i.body));
       const sm = el('small');
       if (i.kind === 'out') {
         sm.append(el('b', '', 'Bot'), ' · ' + i.label + (i.seconds ? ' · took ' + Math.round(i.seconds) + ' s' : '') + ' · ' + i.body.length + ' characters');
@@ -170,6 +175,7 @@ function draw(pending) {
   $('status').textContent = STATUS[s.status][0];
   $('statusmore').textContent = STATUS[s.status][1];
   $('giveback').hidden = s.status !== 'waiting';
+  $('pay').hidden = !(s.order && !s.order.paid);
   $('tags').replaceChildren(...s.tags.map((x) => el('span', 'tag ' + (TAG_TONE[x] || ''), x)));
   $('notes').replaceChildren(...(s.notes.length ? s.notes.map((n) => el('p', 'note', n)) : [el('p', 'muted', 'None yet.')]));
   $('changed').textContent = s.changed ? '(changed, only on this page)' : '';
@@ -180,7 +186,7 @@ function draw(pending) {
   if (!s.claude) warn.push('The claude command is not installed on this computer, so the bot cannot write anything here yet.');
   if (s.simplified || !s.node) warn.push('Node is not installed here, so a shorter copy of the fixed rules is used. Stop requests and hand-offs may differ slightly from the live app.');
   $('banner').replaceChildren(...warn.map((w) => el('div', 'banner', w)));
-  for (const id of ['send', 'quiet', 'giveback', 'startover', 'startnamed', 'useinstructions', 'resetinstructions']) $(id).disabled = busy;
+  for (const id of ['send', 'picture', 'pay', 'quiet', 'giveback', 'startover', 'startnamed', 'useinstructions', 'resetinstructions']) $(id).disabled = busy;
 }
 
 async function act(path, data, pending) {
@@ -204,12 +210,14 @@ function say(text) {
 $('say').onsubmit = (e) => { e.preventDefault(); say(); };
 $('startover').onclick = () => act('/api/start', { business: state.business }, { note: 'Starting a new conversation.' });
 $('startnamed').onclick = () => act('/api/start', { business: $('newname').value }, { note: 'Starting a new conversation.' });
+$('picture').onclick = () => { const body = $('body').value.trim(); $('body').value = ''; act('/api/picture', { body }, { body: body || '(a picture)' }); };
+$('pay').onclick = () => act('/api/pay', {}, { note: 'They pay on the pay link.' });
 $('quiet').onclick = () => act('/api/quiet', {}, { note: 'Time passes with no reply. The bot is deciding whether to nudge.' });
 $('giveback').onclick = () => act('/api/giveback', {}, {});
 $('useinstructions').onclick = () => act('/api/instructions', { text: $('instructions').value }, { note: 'Saving the instructions for this page.' });
 $('resetinstructions').onclick = () => { $('instructions').blur(); act('/api/instructions', { text: '' }, { note: 'Putting the real instructions back.' }); };
 $('copy').onclick = async () => {
-  const lines = state.items.map((i) => i.kind === 'event' ? '   [' + i.body + (i.detail ? ' ' + i.detail : '') + ']' : (i.kind === 'out' ? 'Bot: ' : 'Lead: ') + i.body);
+  const lines = state.items.map((i) => i.kind === 'event' ? '   [' + i.body + (i.detail ? ' ' + i.detail : '') + ']' : (i.kind === 'out' ? 'Bot: ' : 'Lead: ') + (i.picture ? '[picture] ' : '') + i.body);
   const text = 'Bot test with "' + state.business + '"\n\n' + lines.join('\n') + '\n\nTags: ' + state.tags.join(', ')
     + (state.notes.length ? '\n\nNotes:\n- ' + state.notes.join('\n- ') : '')
     + (state.changed ? '\n\nInstructions I changed on the test page:\n' + state.instructions : '');

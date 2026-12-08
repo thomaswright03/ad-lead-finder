@@ -3,7 +3,7 @@ import { sql } from '@/lib/db';
 import { handleInbound } from '@/lib/inbound';
 import { addNote, addTag } from '@/lib/tags';
 import { leadByPhone } from '@/lib/texts';
-import { tenDigits, validSignature } from '@/lib/twilio';
+import { fetchMedia, tenDigits, validSignature } from '@/lib/twilio';
 
 export const dynamic = 'force-dynamic';
 
@@ -32,6 +32,12 @@ export async function POST(req) {
     values (${lead?.id ?? null}, ${phone}, 'in', ${body}, ${params.MessageSid || null}, 'received')
     on conflict do nothing returning id`;
   if (!added.length) return EMPTY.clone();   // Twilio sent the same message twice
+
+  // Pictures they texted (a photo of their work for an order, say): up to four are kept.
+  for (let i = 0; i < Math.min(Number(params.NumMedia) || 0, 4); i += 1) {
+    const pic = await fetchMedia(params[`MediaUrl${i}`]);
+    if (pic) await sql`insert into text_media (text_id, lead_id, media_type, data) values (${added[0].id}, ${lead?.id ?? null}, ${pic.type}, ${pic.data})`;
+  }
 
   // Stop requests, replies a person must read, tags and the bot: all in lib/inbound.js.
   try {

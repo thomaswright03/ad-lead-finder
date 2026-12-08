@@ -164,6 +164,29 @@ it said yes to texts) and a **Bot** page with a three-way switch: Off, Drafts on
   text may only link to the site; a draft with a price not on the list, a promise, or over 320
   characters is never sent; after 8 bot texts a person takes over.
 
+### Orders and payment by text
+
+The bot can take an order in the conversation. It asks for four things (which flyer, what it
+advertises, the price or deal to show, the email for the finished flyer) and a photo of their work
+if they have one, which they can send as a picture text. Then code takes over:
+
+1. The order is saved as an unpaid order, the same shape the website's order form saves
+   (`orders.data` with `"source": "text"` and the lead's id), with the pictures they texted and,
+   for a lead the finder found, their current ad.
+2. One fixed text goes out with the price from the price list and a pay link on your own site:
+   `wrightaisolutions.org/pay/<order id>`. The lead gets the `ai-order-link-sent` tag and a note
+   listing what they ordered.
+3. The pay page shows the order and one button to Stripe's checkout. Opening the link changes
+   nothing; only the button does.
+4. When Stripe says it is paid, everything a website order does happens (flyer run, your alert
+   email), and the bot texts one fixed confirmation and adds `ai-order-placed`, which ends nudges.
+
+The bot never takes a card number, and never writes a total or a pay link itself: both texts
+about money are fixed wording in `leadfinder/textbot.py` (`order_text`, `paid_text`). An order
+with something missing is handed to you instead of becoming a pay link. Pictures a lead texts
+are kept in `text_media` and shown in the inbox. The test page has **Send a picture** and
+**Pretend they paid** to try the whole thing.
+
 ### Try the bot without sending anything (test page on your own computer)
 
 ```

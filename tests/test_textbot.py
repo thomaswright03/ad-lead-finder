@@ -1,3 +1,6 @@
+import json
+import re
+
 from leadfinder import textbot as tb
 
 
@@ -147,8 +150,8 @@ class FakeDb:
             rows = [("on",)]
         elif q == tb.NEED_REPLY:
             rows = [(7, "Ace Fence", 31, self.waited)]
-        elif "select direction, body from texts" in q:
-            rows = [("out", "hi"), ("in", "how much for the animated ones")]
+        elif "from text_media m where m.text_id" in q:
+            rows = [("out", "hi", 0), ("in", "how much for the animated ones", 0)]
         return type("Rows", (), {"fetchall": lambda s: rows, "fetchone": lambda s: rows[0] if rows else None})()
 
 
@@ -161,3 +164,85 @@ def test_a_bot_that_could_not_run_does_not_hand_the_lead_over():
     # Still broken two hours later: now a person should see it.
     db = FakeDb(waited=tb.GIVE_UP_AFTER_HOURS + 0.5)
     assert tb.work(db, ask=broken, nudge=None, check=None)["handed_over"] == 1
+
+
+# ---- orders by text ----------------------------------------------------------------------------
+
+GOOD_ORDER = '{"package": "Quality", "service": "fence repair", "priceInfo": "$99 gate fix", "deal": "", "email": "bob@acefence.com", "notes": ""}'
+
+
+def test_the_price_list_matches_the_website():
+    import re
+    from pathlib import Path
+    site = (Path(tb.__file__).parent.parent / "site" / "lib" / "site.js").read_text()
+    tiers = re.findall(r"id: '(\w+)',\s+name: '\w+',\s+single: ([\d.]+),\s+pack: ([\d.]+)", site)
+    assert len(tiers) == 3
+    for tier, single, pack in tiers:
+        assert tb.PACKAGES[tier][1] == single and tb.PACKAGES[f"{tier}-3"][1] == pack
+    assert {price for _, price in tb.PACKAGES.values()} == tb.PRICES
+
+
+def test_reading_an_order():
+    r = tb.read_reply(f"<order>{GOOD_ORDER}</order>")
+    assert r.order["package"] == "quality" and r.order["email"] == "bob@acefence.com" and not r.text and not r.handoff
+    # Anything missing goes to a person rather than out as a pay link.
+    assert "email" in tb.read_reply('<order>{"package": "quality", "service": "x", "email": "nope"}</order>').handoff
+    assert "flyer type" in tb.read_reply('<order>{"package": "gold", "service": "x", "email": "a@b.co"}</order>').handoff
+    assert "advertises" in tb.read_reply('<order>{"package": "basic", "service": "", "email": "a@b.co"}</order>').handoff
+    assert "readable" in tb.read_reply("<order>quality please</order>").handoff
+
+
+def test_the_order_text_is_fixed_wording_with_our_price_and_our_link():
+    order = tb.read_reply(f"<order>{GOOD_ORDER}</order>").order
+    text = tb.order_text("Ace Fence", order, "20261207-ab12cd34")
+    assert "$18.99" in text and f"{tb.SITE}/pay/20261207-ab12cd34" in text and "bob@acefence.com" in text
+    assert len(text) <= tb.MAX_LEN and tb.problem(text) is None
+    assert tb.problem(tb.paid_text("bob@acefence.com")) is None
+    # The price always comes from the list, whatever the bot was told.
+    assert "$58.99" in tb.order_text("Ace", {**order, "package": "animated-3"}, "x")
+
+
+def test_an_email_address_is_not_a_link():
+    assert tb.problem("I'll send it to bob@acefence.com, is that right?") is None
+    assert "link" in tb.problem("see acefence.com for more")
+
+
+def test_the_instructions_never_ask_for_a_card():
+    told = tb.instructions("Ace Fence")
+    assert "Never ask for card details" in told and "TAKING AN ORDER BY TEXT" in told and '"package"' in told
+
+
+class OrderDb:
+    """A database stand-in for make_order: one lead, one texted picture."""
+
+    def __init__(self):
+        self.orders, self.files, self.sql = {}, [], []
+
+    def execute(self, q, params=None):
+        q = " ".join(q.split())
+        self.sql.append(q)
+        rows = []
+        if q.startswith("select business, phone, city, ad_image_url"):
+            rows = [("Ace Fence", "602-555-0101", "Phoenix", "https://example.test/ad.jpg")]
+        elif q.startswith("select media_type, data from text_media"):
+            rows = [("image/png", b"\x89PNG-photo")]
+        elif q.startswith("insert into orders") or q.startswith("update orders set data"):
+            data = json.loads(params[1] if q.startswith("insert") else params[0])
+            self.orders[data["id"]] = data
+        elif q.startswith("insert into order_files"):
+            self.files.append(params[1:4])
+        return type("Rows", (), {"fetchall": lambda s: rows, "fetchone": lambda s: rows[0] if rows else None})()
+
+
+def test_an_order_is_saved_the_way_the_website_saves_one():
+    db = OrderDb()
+    order = tb.read_reply(f"<order>{GOOD_ORDER}</order>").order
+    oid = tb.make_order(db, 7, order, download=lambda url: (b"\xff\xd8\xff-ad", "image/jpeg"))
+    saved = db.orders[oid]
+    assert re.fullmatch(r"[0-9a-f-]+", oid)                      # the site only opens ids like this
+    assert saved["status"] == "unpaid" and saved["source"] == "text" and saved["leadId"] == "7"
+    assert saved["price"] == 18.99 and saved["business"] == "Ace Fence" and saved["area"] == "Phoenix"
+    assert saved["photoFiles"] == ["1.png"] and saved["adFiles"] == ["1.jpg"]
+    assert ("photo", "1.png", "image/png") in db.files and ("ad", "1.jpg", "image/jpeg") in db.files
+    # An ad that can no longer be downloaded does not stop the order.
+    assert tb.make_order(OrderDb(), 7, order, download=lambda url: None)
