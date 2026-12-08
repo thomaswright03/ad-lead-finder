@@ -141,6 +141,7 @@ export async function orders() {
   return { ...result, stats, recent: all.slice(0, 10) };
 }
 
+/** @type {Array<[string, string, boolean?]>} */
 export const SETTINGS = [
   ['DATABASE_URL', 'Database'], ['STRIPE_SECRET_KEY', 'Card payments'], ['STRIPE_WEBHOOK_SECRET', 'Stripe webhook'],
   ['RESEND_API_KEY', 'Email'], ['EMAIL_FROM', 'Email sender'], ['EMAIL_REPLY_TO', 'Email replies', true],

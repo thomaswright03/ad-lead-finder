@@ -1,8 +1,9 @@
 import { sendEmail } from './email';
+import { orderNo } from './site';
 import { getFlyerPng, getFlyerVideo, markSent } from './store';
 
 /** Every flyer on a finished order: one, or three for a 3-pack. [{ n, caption, hasVideo }] */
-export const flyersOf = (order) => [{ n: 1, caption: order.flyer?.caption || '', hasVideo: Boolean(order.flyer?.hasVideo) }, ...(order.flyer?.more || [])];
+const flyersOf = (order) => [{ n: 1, caption: order.flyer?.caption || '', hasVideo: Boolean(order.flyer?.hasVideo) }, ...(order.flyer?.more || [])];
 
 /** Email the finished flyer or flyers (pictures, plus the videos for Animated) to the customer in
  *  one email and mark the order sent. A 3-pack goes out only with all three attached. */
@@ -20,7 +21,7 @@ export async function emailFlyer(order, message) {
   }
   await sendEmail({
     to: order.email,
-    subject: all.length > 1 ? `Your ${all.length} new ads for ${order.business} are ready` : `Your new ad for ${order.business} is ready`,
+    subject: `${all.length > 1 ? `Your ${all.length} new ads for ${order.business} are ready` : `Your new ad for ${order.business} is ready`} (order ${orderNo(order)})`,
     text: message, attachments,
   });
   await markSent(order.id);

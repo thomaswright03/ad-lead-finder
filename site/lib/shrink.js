@@ -1,7 +1,7 @@
 // Runs in the browser only (canvas). Used by the order form and by the Orders page's photo upload.
 // Phone photos are 5 to 10 MB each. Shrink them in the browser so the whole order sends quickly
 // and fits in one request; 1800 px on the long side is plenty for a 1080 px wide flyer.
-async function shrink(file, max = 1800) {
+export async function shrink(file, max = 1800) {
   try {
     const img = await createImageBitmap(file);
     const scale = Math.min(1, max / Math.max(img.width, img.height));

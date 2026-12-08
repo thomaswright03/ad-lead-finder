@@ -32,7 +32,7 @@ export async function watch(now = new Date(), send = mailOwner) {
     if (!/^Missed/.test(s.detail)) continue;
     const key = `watchdog:${job}`;
     const [last] = await sql`select value from bot_settings where key = ${key}`;
-    if (last && now - new Date(last.value) < 23 * 3600000) continue;
+    if (last && now.getTime() - new Date(last.value).getTime() < 23 * 3600000) continue;
     missed.push({ key, line: `${JOBS[job].name}: ${s.detail}` });
   }
   lines.push(...missed.map((m) => m.line));
@@ -55,7 +55,7 @@ export async function watchNow() {
   try {
     await ensureSchema();
     const [last] = await sql`select value from bot_settings where key = 'watchdog:last'`;
-    if (last && Date.now() - new Date(last.value) < 30 * 60000) return;
+    if (last && Date.now() - new Date(last.value).getTime() < 30 * 60000) return;
     await sql`insert into bot_settings (key, value) values ('watchdog:last', ${new Date().toISOString()}) on conflict (key) do update set value = excluded.value`;
     await watch();
   } catch (e) {

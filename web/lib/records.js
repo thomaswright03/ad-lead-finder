@@ -4,7 +4,7 @@ import { mailOwner } from './mail';
 import { GROUPS, reminderText } from './recordsWords';
 import { logged } from './log.js';
 
-export { GROUPS, reminderText };
+export { GROUPS };
 
 const ago = (years) => sql`now() - make_interval(years => ${years})`;
 const none = (e) => { if (e.code === '42P01') return [{ n: 0, oldest: null }]; throw e; };   // table not made yet
@@ -28,7 +28,7 @@ export async function pastDue() {
   const optouts = await one(sql`select count(*)::int as n, min(created_at) as oldest from text_optouts where created_at < ${ago(10)}`);
   const kept = await one(sql`select count(*)::int as n, min(added_at) as oldest from no_contact where added_at < ${ago(10)}`);
   const dnc = await one(sql`select count(*)::int as n, min(updated_at) as oldest from leads where status = 'do_not_call' and updated_at < ${ago(10)}`);
-  const oldest = (...d) => d.filter(Boolean).sort((a, b) => new Date(a) - new Date(b))[0] || null;
+  const oldest = (...d) => d.filter(Boolean).sort((a, b) => new Date(a).getTime() - new Date(b).getTime())[0] || null;
   const counts = {
     orders: { count: orders.n, oldest: orders.oldest },
     leads: { count: leads.n, oldest: leads.oldest },

@@ -1,6 +1,6 @@
 import { requireAdmin } from '@/lib/adminAuth';
 import { flyerHold } from '@/lib/settings';
-import { findPackage, money } from '@/lib/site';
+import { findPackage, money, PAY_WORDS } from '@/lib/site';
 import { fullStatus } from '@/lib/status';
 import { adminLogout, flyerHoldAction } from './actions';
 import LatestUpdate from './LatestUpdate';
@@ -55,7 +55,7 @@ export default async function Admin() {
                   <td>{when(o.createdAt)}</td>
                   <td>{o.business}</td>
                   <td>{findPackage(o.package)?.name || o.package} · {money(Number(o.price) || 0)}</td>
-                  <td><span className={`status ${o.status}`}>{o.status}</span></td>
+                  <td><span className={`status ${o.status}`}>{PAY_WORDS[o.status] || o.status}</span></td>
                   <td>{o.flyer ? FLYER[o.flyer.status] || o.flyer.status : o.status === 'paid' ? 'Being made' : '–'}</td>
                   <td>{o.sentAt ? when(o.sentAt) : '–'}</td>
                 </tr>
@@ -104,8 +104,8 @@ export default async function Admin() {
         <p className="muted">Whether each setting exists on this site in Vercel. Values are never shown.</p>
         <div className="settings">
           {extras.settings.map((x) => (
-            <div key={x.key} className={x.set ? 'on' : x.optional ? 'opt' : 'missing'}>
-              <code>{x.key}</code><span>{x.use}</span><b>{x.set ? 'Set' : x.optional ? 'Not set' : 'Missing'}</b>
+            <div key={x.key} className={x.problem ? 'missing' : x.set ? 'on' : x.optional ? 'opt' : 'missing'} title={x.problem || undefined}>
+              <code>{x.key}</code><span>{x.problem || x.use}</span><b>{x.problem ? 'Too short' : x.set ? 'Set' : x.optional ? 'Not set' : 'Missing'}</b>
             </div>
           ))}
         </div>

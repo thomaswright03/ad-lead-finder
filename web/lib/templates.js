@@ -7,7 +7,7 @@ import { PRICE_LIST } from './prices.js';
 export const CODE = (process.env.PROMO_CODE || PRICE_LIST.promo.code).trim().toUpperCase();
 /** The lowest price with the promo code, from the one price list (prices.json). */
 export const LOWEST = Math.min(...PRICE_LIST.packages.map((p) => p.promo)).toFixed(2);
-export const PRICE = process.env.TEXT_PRICE || `$${LOWEST} with code ${CODE}`;
+const PRICE = process.env.TEXT_PRICE || `$${LOWEST} with code ${CODE}`;
 export const SITE = process.env.TEXT_SITE || 'wrightaisolutions.org';
 
 export const TEMPLATES = [
@@ -28,7 +28,7 @@ export const TEMPLATES = [
 ];
 
 /** One short line on what is wrong with the lead's ad, taken from what the lead finder saved. */
-export function problemLine(lead) {
+function problemLine(lead) {
   const first = String(lead.flyer_tags || lead.lazy_reasons || '').split(/[;\n]|, (?=[A-Z])/)[0].trim();
   if (!first) return '';
   const s = first.replace(/^[A-G]\d?[:.)]\s*/, '');

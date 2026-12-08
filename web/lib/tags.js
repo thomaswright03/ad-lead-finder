@@ -99,8 +99,6 @@ export async function addNote(leadId, body, { by = 'Bot', db = sql } = {}) {
   await db`insert into activities (lead_id, outcome, notes, by) values (${leadId}, 'note', ${text}, ${by})`;
 }
 
-export const star = (leadId, db = sql) => db`update leads set starred = true where id = ${leadId}`;
-
 /** Records the first time a lead was texted, replied or ordered. Counted once each, when it happens. */
 export async function funnel(leadId, event, db = sql) {
   if (!leadId) return;

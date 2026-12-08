@@ -43,7 +43,7 @@ def app_rules(body: str | None = None, draft: str | None = None, lead_texts: lis
            "escalate": [], "stopNeedsPerson": [], "crisis": False, "badLinks": [], "flags": [], "flagsText": ""}
     if shutil.which("node") and RULES.exists():
         try:
-            r = subprocess.run(["node", "--no-warnings", str(RULES)], capture_output=True, text=True, timeout=20,
+            r = subprocess.run(["node", "--no-warnings", str(RULES)], capture_output=True, text=True, timeout=20, check=False,
                                input=json.dumps({"body": body, "draft": draft, "leadTexts": lead_texts or []}))
             if r.returncode == 0:
                 return {**out, **json.loads(r.stdout), "simplified": False}

@@ -23,22 +23,20 @@ import argparse
 import asyncio
 import json
 import logging
+import time
+from collections import Counter, defaultdict
 from pathlib import Path
 
 import yaml
 
-import time
-from collections import Counter, defaultdict
-
+from . import remake as remaker
+from .enrich import DEFAULT_TEMPLATES, city_of, fill_message, find_phone, is_local, lazy_score, messenger_link, places_phone, trade_of
 from .filters import FilterConfig, check_page, prefilter
 from .output import write_csv, write_hand_csv, write_sheet
 from .parse import Ad
-from .enrich import (DEFAULT_TEMPLATES, city_of, fill_message, find_phone, is_local, lazy_score, messenger_link,
-                     places_phone, trade_of)
+from .pgstore import PgStore, database_url, load_dotenv
 from .scorer import ScoredLead
 from .scraper import fetch_page_ads, fetch_page_contact, scrape_all
-from . import remake as remaker
-from .pgstore import PgStore, database_url, load_dotenv
 from .store import Store
 
 log = logging.getLogger("leadfinder")

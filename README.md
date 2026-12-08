@@ -1,12 +1,57 @@
 # ad-lead-finder
 
-Finds small local businesses that are paying to run a few weak Facebook and Instagram ads, and drops them into a Google Sheet (and a CSV) with the phone number from the post, the ad, and links to their Ad Library page. No AI or API key needed; Claude judging is an optional extra.
+The whole of Wright AI Solutions' flyer business, from finding a lead to emailing the finished flyer.
+This is how it runs in production (nothing here runs on a laptop):
 
 ```
-Meta Ad Library  ->  free filters  ->  check the company's  ->  (optional) Claude  ->  Google Sheet (+ CSV)
- keyword search      (image ad,         FULL ad list: < 5 ads,   rates the ad image     one row per business,
-                     likes, 10+ days)   no video, 10+ days up                           never repeats a business
+GitHub Actions (daily-leads.yml, every morning)
+  lead finder: Meta Ad Library search -> filters -> company check -> phone number
+        |
+        v
+Neon Postgres  <---------------------------------------------------------------+
+        |                                                                       |
+        v                                                                       |
+Calling app (web/, Vercel project lead-calls)                                   |
+  Call today queue -> call -> outcome -> first text (Twilio)                    |
+        |                                                                       |
+        v                                                                       |
+Texting bot (text-bot.yml, hourly; Claude Code on the plan token) takes the order by text
+        |                                                                       |
+        v                                                                       |
+Order site (site/, Vercel project ad-flyer-site, wrightaisolutions.org)         |
+  order form or pay link -> Stripe Checkout -> paid                             |
+        |                                                                       |
+        v                                                                       |
+Flyer run (daily-leads.yml "orders", started on payment; Claude Code) ----------+
+        |
+        v
+Resend emails the finished flyer to the customer; the owner gets alerts
 ```
+
+- **Merging to `main` deploys both Vercel projects to production** (the calling app and the order
+  site). CI (`.github/workflows/ci.yml`: Python tests and lint, both apps' lint, type check, tests and
+  build, and browser tests of both apps) runs on every pull request. Branch protection on `main`
+  should require its checks before a merge (a repository setting).
+- **Claude runs through the Claude Code command line with the plan token** (`CLAUDE_CODE_OAUTH_TOKEN`),
+  pinned in `claude.json`. Production uses **no Anthropic API key**. The optional AI judging of ads
+  (`ai.enabled` in `config.yaml`) is **off** in production.
+- **Configuration is real environment variables only**: Vercel project settings for the two apps,
+  GitHub Actions secrets for the workflows. There is no `.env` file.
+- **Secrets, by place** (every variable is explained in "Every setting" below and in `site/README.md`):
+  - GitHub Actions secrets: `DATABASE_URL`, `CLAUDE_CODE_OAUTH_TOKEN`, and optionally `BACKUP_PASSPHRASE`
+    (encrypts the nightly database copy).
+  - Vercel, calling app: `DATABASE_URL`, `APP_PASSWORD`, `ADMIN_USER`, `ADMIN_PASSWORD`,
+    `ADMIN_STATUS_TOKEN`, `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, `TWILIO_FROM`, `RESEND_API_KEY`,
+    `EMAIL_FROM`, `BOT_ALERT_TO`, `GITHUB_REPO`, `GITHUB_DISPATCH_TOKEN`, `PIN`.
+  - Vercel, order site: `DATABASE_URL`, `APP_PASSWORD`, `ADMIN_USER`, `ADMIN_PASSWORD`,
+    `ADMIN_STATUS_TOKEN`, `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`, `RESEND_API_KEY`, `EMAIL_FROM`,
+    `ORDER_ALERT_TO`, `GITHUB_REPO`, `GITHUB_DISPATCH_TOKEN`, `SITE_URL`.
+  - `ADMIN_STATUS_TOKEN` must be **at least 16 characters** and the same in both apps; a shorter one
+    is refused, and Settings and `/admin` say so.
+- **Is it working?** Each app's `/admin` (also `/admins`) shows every part with OK, Warning, Down or
+  Unknown. See "Status page, alerts and switches" and "Backups and restore" below.
+
+The rest of this file explains each part, then how to run the lead finder on your own computer.
 
 ## How it works
 
@@ -42,24 +87,6 @@ Meta Ad Library  ->  free filters  ->  check the company's  ->  (optional) Claud
 
 The score ranks leads. The gate is Claude's quality rating: an ad must be rated `terrible` (set `accept_quality: [terrible, weak]` in `config.yaml` to widen the net) and score at least `min_score`. Non-local businesses are skipped.
 
-## Setup (Mac, about 15 minutes)
-
-```bash
-git clone https://github.com/thomaswright03/ad-lead-finder.git
-cd ad-lead-finder
-python3 -m venv .venv && source .venv/bin/activate
-pip install -r requirements.txt
-playwright install chromium
-cp config.example.yaml config.yaml
-```
-
-**Claude access (optional, only for `ai.enabled: true`).** Sign in with `ant auth login` (Claude Console account, opens your browser), or set `ANTHROPIC_API_KEY` from console.anthropic.com.
-
-**Google Sheet.**
-1. In Google Cloud Console, create a project, enable the **Google Sheets API**, and create a **service account**. Under Keys, add a JSON key and save it in this folder as `google-service-account.json`.
-2. Create a blank Google Sheet and share it (Editor) with the service account's email (it looks like `name@project.iam.gserviceaccount.com`).
-3. Paste the Sheet's ID (the long string in its URL between `/d/` and `/edit`) into `google_sheet.sheet_id` in `config.yaml`.
-
 ## Calling app and database (Neon + Vercel)
 
 `web/` is a small calling app (Next.js) that reads the leads from a free Neon Postgres database: a call queue (follow-ups due first, then new leads, Arizona numbers and laziest ads first), tap-to-call, one-tap outcomes with notes and a follow-up date, a message queue for companies with no phone, an all-leads list and a report.
@@ -72,11 +99,11 @@ cp config.example.yaml config.yaml
 3. Under Settings > Environment Variables, add `APP_PASSWORD` (the password for the site), then redeploy.
 4. In GitHub, open the repo's Settings > Secrets and variables > Actions and add a secret named `DATABASE_URL` with the same connection string, plus `CLAUDE_CODE_OAUTH_TOKEN` (from `claude setup-token`) for the flyers.
 
-That's all the setup: the app reads its settings from Vercel, and the daily run (`.github/workflows/daily-leads.yml`, every morning, or "Run workflow" in the Actions tab) reads its settings from GitHub secrets. There is no `.env` file to keep. If you ever want to run it by hand on a computer, set the same two names as environment variables first (a gitignored `.env` file in this folder also works, but isn't needed).
+That's all the setup: the app reads its settings from Vercel, and the daily run (`.github/workflows/daily-leads.yml`, every morning, or "Run workflow" in the Actions tab) reads its settings from GitHub secrets. There is no `.env` file to keep. If you ever want to run it by hand on a computer, set the same two names as environment variables first.
 
 With `DATABASE_URL` set, every run saves its leads and its "never check twice" memory to Neon (the tables are created on the first run, from `db/schema.sql`) and they show up in the app. A lead that is already there is never overwritten, so call notes and statuses are safe. Without `DATABASE_URL` it works as before (local SQLite memory, CSV, optional Google Sheet). The CSV backup is always written.
 
-To run the app locally: `cd web && npm install && cp .env.example .env.local`, fill it in, then `npm run dev`.
+To run the app locally: `cd web && npm install`, export `DATABASE_URL` (a throwaway local Postgres, never the production one) and `APP_PASSWORD` in your shell, then `npm run dev`.
 
 ## Step 2: remake each lead's ad into a flyer (Claude Code, no API key)
 
@@ -104,7 +131,29 @@ To try changes on a side branch without touching the database, run the "Daily le
 
 Claude runs in an empty temporary folder with only read, write and web-search tools. The price, offer and deadline on a flyer may be made up; the notes list what to confirm with the owner. Edit `prompts/flyer-remake.md` to change how flyers are made.
 
-## Running it
+## Running it on your own computer
+
+Not needed for production. Useful for trying search settings or watching the scraper work.
+
+### Setup (Mac, about 15 minutes)
+
+```bash
+git clone https://github.com/thomaswright03/ad-lead-finder.git
+cd ad-lead-finder
+python3 -m venv .venv && source .venv/bin/activate
+pip install -r requirements.txt
+playwright install chromium
+cp config.example.yaml config.yaml
+```
+
+**Claude access.** Flyers and the bot use the Claude Code command line: signed in on the Mac, or `CLAUDE_CODE_OAUTH_TOKEN` set in your environment. The optional AI judging of ads (`ai.enabled: true`, off in production) is the only part that would use an Anthropic API key; leave it off unless you are experimenting.
+
+**Google Sheet (optional, local runs only).** Production keeps leads in Neon, not a Sheet.
+1. In Google Cloud Console, create a project, enable the **Google Sheets API**, and create a **service account**. Under Keys, add a JSON key and save it in this folder as `google-service-account.json`.
+2. Create a blank Google Sheet and share it (Editor) with the service account's email (it looks like `name@project.iam.gserviceaccount.com`).
+3. Paste the Sheet's ID (the long string in its URL between `/d/` and `/edit`) into `google_sheet.sheet_id` in `config.yaml`.
+
+### Running it
 
 ```bash
 python -m leadfinder --dry-run --no-headless   # first time: watch it work, saves nothing
@@ -114,7 +163,7 @@ python -m leadfinder                           # full run
 
 Edit `keywords` and `cities` in `config.yaml` to change what it searches. Every keyword is searched once per city.
 
-**Daily schedule (Mac).** Run `crontab -e` and add:
+**A daily schedule on a Mac (not needed: production runs on GitHub Actions).** Run `crontab -e` and add:
 
 ```
 0 6 * * * cd ~/ad-lead-finder && .venv/bin/python -m leadfinder >> output/cron.log 2>&1
@@ -141,15 +190,24 @@ Meta changes the Ad Library from time to time. Run `python -m leadfinder --dry-r
 ## Tests
 
 ```bash
-pip install -r requirements.txt
+pip install -r requirements.txt ruff
+ruff check .                           # Python lint (rules in ruff.toml)
 python -m pytest                       # the lead finder, text bot and flyer maker (offline)
-cd web && npm ci && npm test && npm run lint && npm run build    # the calling app
-cd site && npm ci && npm test && npm run lint && npm run build   # the order site
+cd web && npm ci && npm run lint && npm run typecheck && npm test && npm run build    # the calling app
+cd site && npm ci && npm run lint && npm run typecheck && npm test && npm run build   # the order site
+cd e2e && npm ci && npx playwright install chromium && npx playwright test          # browser tests (after both builds)
 ```
 
 The Python tests run offline against a synthetic fixture shaped like the Ad Library's responses.
-The same checks run on every pull request (`.github/workflows/ci.yml`, no secrets needed). Ask
-GitHub to require the "CI" check before merging (Settings > Branches) so a red build cannot ship.
+The database tests (the Postgres store, run records, and the call-outcome guard in
+`web/test/outcomeSave.test.mjs`) need a throwaway Postgres: set `TEST_DATABASE_URL` (never the
+production database). The browser tests (`e2e/`) start both built apps on a throwaway Postgres
+(`E2E_DATABASE_URL`) with every outside service unset, and check the home page's example flyers keep
+their 9:16 shape, the order form, the call queue, paging, and that `/admin` shows Down without a
+database. All of this runs on every pull request (`.github/workflows/ci.yml`, no secrets; CI starts
+its own Postgres). Ask GitHub to require the "Python tests", "web (lint, test, build)", "site (lint,
+test, build)" and "Browser tests (both apps)" checks before merging (Settings > Branches), so a red
+build cannot ship.
 
 **Shared files.** A few files are written once and copied into both apps, because Vercel builds
 each app from its own folder: `prices.json` (the one price list), `db/schema.sql` (every table),
@@ -157,8 +215,11 @@ each app from its own folder: `prices.json` (the one price list), `db/schema.sql
 After changing one, run `node scripts/sync-shared.mjs`. Tests and CI fail when a copy is out of date.
 
 **The AI model and Claude Code version** are pinned in `claude.json` and used by every workflow.
-To change them, edit that file and run the "Golden set" workflow (Actions tab): it makes the sample
-replies and flyers in `tests/golden/set.json` with the new pin and fails if any is off.
+The "Golden set" check (`.github/workflows/golden.yml`) runs by itself on every pull request that
+changes `claude.json`, `prompts/`, `skills/` or `leadfinder/textbot.py`: it makes the sample replies
+(and, when the flyer side changed, the flyers) in `tests/golden/set.json` with the pinned model and
+fails if any case is off, listing each case on the run's summary page. It can also be run by hand
+from the Actions tab.
 
 ## Texting bot (calling app)
 
@@ -296,7 +357,15 @@ The rules are in `web/lib/payoutRules.js` (tested in `web/test/payoutRules.test.
 ## Backups and restore
 
 The database is Neon's free plan, which keeps a restore window (point-in-time restore) of the
-last day of changes. The CSV in `output/` from each run is a second copy of the leads.
+last day of changes. For anything older, `.github/workflows/db-backup.yml` saves a full copy every
+night (`pg_dump`, read only) as a private artifact of that run: weekday copies are kept 7 days, the
+Sunday copy 35 days, so copies always reach back at least 30 days. With the `BACKUP_PASSPHRASE`
+secret set, the copy is encrypted (gpg, AES-256). The status page's "Database backup and restore"
+row shows the latest copy and the last restore test; a missed night emails you.
+
+To restore from a nightly copy: Actions > Database backup > the run > Artifacts, download it, then
+(after `gpg --decrypt` if it is encrypted) `pg_restore --no-owner --dbname=<a new Neon branch's
+connection string> leads-YYYY-MM-DD.dump`. Check it on that branch before switching anything over.
 
 To test a restore (every 3 months; the status page warns when it is overdue):
 
@@ -338,7 +407,7 @@ There is no `.env` file to keep. "Required" means that part does nothing without
 | `TEXT_SITE` | The only website a bot text may link to (default wrightaisolutions.org). |
 | `TEXT_PRICE` | How the price is written in texts (default the lowest promo price with the code). |
 | `ADMIN_USER`, `ADMIN_PASSWORD` | Sign-in for `/admin`. Without both it stays closed. |
-| `ADMIN_STATUS_TOKEN` | Lets a monitor, or the other app, read `/admin/status.json`. The same value in both apps. |
+| `ADMIN_STATUS_TOKEN` | Lets a monitor, or the other app, read `/admin/status.json`. The same value in both apps, at least 16 characters (a shorter one is refused; Settings and `/admin` say so). |
 | `CRON_SECRET` | Optional. Vercel sends it with the daily watchdog cron; set it so nobody else can trigger it. |
 
 **Order site (`site/`)**: see `site/README.md`, "Settings".

@@ -66,20 +66,6 @@ export const saysNo = (body) =>
  *  the question: a YES only agrees to what the text told them. */
 export const FINE_PRINT = "(You're agreeing to marketing texts from us, some automated. Not required to buy. Msg & data rates may apply. STOP to opt out.)";
 
-/**
- * The written permission request. Only used now for a business that texted this number first
- * (nobody called it): it asks one question and ends with the fine print.
- * from: the name of the person who pressed the button, so it is signed by whoever made the call.
- * The bot's own copy (leadfinder/textbot.py) is the same text with no name.
- */
-export const consentRequest = (business, from) => {
-  const name = firstName(from);
-  const biz = shortName(business);
-  return name
-    ? `Hey, it's ${name} with ${COMPANY()}, following up on our call about ads for ${biz}. Can I text you a few examples and pricing? Reply YES and I'll send them.\n\n${FINE_PRINT}`
-    : `Hey, it's ${COMPANY()}, following up on our call about ads for ${biz}. Can we text you a few examples and pricing? Reply YES and we'll send them.\n\n${FINE_PRINT}`;
-};
-
 /** What they get right after their YES. Fixed wording, no AI. It ends with a question, so the next
  *  thing they do is answer it, and carries the "how often" line the first text has no room for. */
 export const afterYes = () =>

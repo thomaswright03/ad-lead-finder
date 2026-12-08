@@ -6,7 +6,7 @@
 /** The rule: the registry must be checked at least once every 31 days. */
 export const MAX_AGE_DAYS = 31;
 /** A file only counts as "the list for this area code" with at least this many of its numbers. */
-export const MIN_PER_AREA_CODE = 1000;
+const MIN_PER_AREA_CODE = 1000;
 
 /**
  * Reads lines of a registry download. Both of its shapes are understood: the text file
@@ -53,7 +53,7 @@ export const coveredAreas = (acc) =>
  */
 export function dncState(row, now = new Date()) {
   if (!row) return 'unchecked';
-  if ((now - new Date(row.checked_at)) / 86400000 > MAX_AGE_DAYS) return 'stale';
+  if ((now.getTime() - new Date(row.checked_at).getTime()) / 86400000 > MAX_AGE_DAYS) return 'stale';
   return row.listed ? 'listed' : 'clear';
 }
 

@@ -76,11 +76,11 @@ def _ocr_available() -> str:
         try:
             import ocrmac.ocrmac  # noqa: F401
             _ocr_engine = "vision"
-        except Exception:
+        except ImportError:
             try:
                 import pytesseract  # noqa: F401
                 _ocr_engine = "tesseract"
-            except Exception:
+            except ImportError:
                 log.warning("No OCR available (pip install ocrmac on a Mac, or pytesseract); "
                             "phone numbers in ad images won't be read.")
     return _ocr_engine
@@ -101,7 +101,7 @@ def ocr_image(data: bytes) -> str:
             import pytesseract
             from PIL import Image
             return pytesseract.image_to_string(Image.open(f.name))
-        except Exception as e:
+        except Exception as e:  # noqa: BLE001 -- any OCR failure only means no number from the picture; logged
             log.warning("OCR failed: %s", e)
             return ""
 
@@ -211,7 +211,7 @@ def places_phone(business: str, city: str) -> str:
     try:
         with urllib.request.urlopen(req, timeout=20) as r:
             places = json.load(r).get("places", [])
-    except Exception as e:
+    except (OSError, ValueError) as e:  # network, HTTP error (URLError is an OSError) or a bad answer
         log.warning("Google Places lookup failed for %s: %s", business, e)
         return ""
     for p in places:

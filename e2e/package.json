@@ -1,0 +1,12 @@
+{
+  "name": "e2e",
+  "private": true,
+  "description": "Browser tests of both built apps against a throwaway Postgres, with every outside service unset. See playwright.config.mjs.",
+  "scripts": {
+    "test": "playwright test"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.65.2",
+    "postgres": "^3.4.7"
+  }
+}

@@ -1,6 +1,7 @@
 # Makes the browser-tab icons of both apps (app/favicon.ico, app/icon.png, app/apple-icon.png):
 # a bold W from "Wright AI Solutions". python3 scripts/make-icons.py /tmp/icons, then copy them over.
 from PIL import Image, ImageDraw, ImageFont
+
 FONT='/usr/share/fonts/opentype/inter/Inter-Black.otf'
 def mark(size, bg, fg='#ffffff', accent=None):
     s=size*4
@@ -13,6 +14,7 @@ def mark(size, bg, fg='#ffffff', accent=None):
         r=s*0.13; d.ellipse([s-r*2.3, s-r*2.3, s-r*0.3, s-r*0.3], fill=accent, outline=bg, width=int(s*0.035))
     return img.resize((size,size), Image.LANCZOS)
 import sys
+
 out=sys.argv[1]
 # Order site: brand red. Calling app: the same W on the app's dark ink with a green "call" dot.
 for app,bg,acc in (('site','#ff2d3d',None),('web','#17212f','#34d399')):

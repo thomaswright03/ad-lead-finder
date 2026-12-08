@@ -389,7 +389,8 @@ def test_an_answer_without_its_tags_is_asked_for_once_more(monkeypatch):
     r = tb.ask_claude("Ace Fence", [("out", "x"), ("in", "ok")])
     assert r.text is None and r.handoff == tb.NO_ANSWER
     # and a tagged answer costs no second run
-    answers[:] = ["<text>ok</text>"]; prompts.clear()
+    answers[:] = ["<text>ok</text>"]
+    prompts.clear()
     assert tb.ask_claude("Ace Fence", [("in", "hi")]).text == "ok" and len(prompts) == 1
 
 

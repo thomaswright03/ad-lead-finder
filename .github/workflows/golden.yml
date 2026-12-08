@@ -1,11 +1,19 @@
 name: Golden set
 
-# Run before adopting a new AI model or Claude Code version (claude.json): makes the sample bot
-# replies and flyers in tests/golden/set.json with exactly what claude.json pins, and fails if any
-# is off. Never touches the database and never sends anything. Needs CLAUDE_CODE_OAUTH_TOKEN.
-# Started by hand (Actions > Golden set > Run workflow) on the branch that changes claude.json,
-# because it uses your Claude plan.
+# The AI quality check: makes the sample bot replies and flyers in tests/golden/set.json with
+# exactly what claude.json pins, and fails if any is off (each case is listed on the run's summary
+# page). Never touches the database and never sends anything. Needs CLAUDE_CODE_OAUTH_TOKEN.
+# Runs by itself on every pull request that changes what customers get from Claude: the pinned
+# model or version (claude.json), the flyer prompt and skill (prompts/, skills/) or the bot
+# (leadfinder/textbot.py). The flyers are only made when the flyer side changed (they take a while
+# and use more of the Claude plan). Can also be started by hand (Actions > Golden set > Run workflow).
 on:
+  pull_request:
+    paths:
+      - claude.json
+      - prompts/**
+      - skills/**
+      - leadfinder/textbot.py
   workflow_dispatch:
     inputs:
       only_bot:
@@ -16,14 +24,30 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: golden-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   golden:
+    name: Golden set
     runs-on: ubuntu-latest
     timeout-minutes: 60
     env:
       CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Which parts to check
+        id: what
+        run: |
+          if [ "${{ github.event_name }}" = "pull_request" ]; then
+            changed=$(git diff --name-only "${{ github.event.pull_request.base.sha }}" HEAD)
+            if echo "$changed" | grep -qE '^(claude\.json|prompts/|skills/)'; then echo "bot=" >> "$GITHUB_OUTPUT"; else echo "bot=--bot" >> "$GITHUB_OUTPUT"; fi
+          else
+            echo "bot=${{ inputs.only_bot && '--bot' || '' }}" >> "$GITHUB_OUTPUT"
+          fi
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
@@ -48,4 +72,4 @@ jobs:
           python -m leadfinder.pins
       - name: Run the golden set
         if: steps.ok.outputs.run == '1'
-        run: python -m leadfinder.golden ${{ inputs.only_bot && '--bot' || '' }}
+        run: python -m leadfinder.golden ${{ steps.what.outputs.bot }}

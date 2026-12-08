@@ -9,8 +9,9 @@ import { runDaily } from './daily';
 import { sql, today } from './db';
 import { parseList } from './importLeads';
 import { OUTCOMES } from './outcomes';
+import { saveOutcome } from './outcomeSave.js';
 import { lockedFor, lockedWords, wrongTry } from './loginLimit';
-import { addPerson, creditPaidOrders, giveOrder, newSetupToken, passwordMatches, peopleTables, personByName, reassign, setPasswordWithToken, worked } from './people';
+import { addPerson, giveOrder, newSetupToken, passwordMatches, peopleTables, personByName, reassign, setPasswordWithToken, worked } from './people';
 import { checkPin } from './pin';
 import { deleteOld, GROUPS } from './records';
 import { addNote, addTag, cleanTag, removeTag, tagFromLabel } from './tags';
@@ -62,16 +63,10 @@ export async function logOutcome(form) {
   await botTables();
   const by = await who();
 
-  await sql.begin(async (tx) => {
-    await tx`insert into activities (lead_id, outcome, notes, by) values (${id}, ${key}, ${notes}, ${by})`;
-    if (o.status) {
-      await tx`update leads set status = ${o.status}, attempts = attempts + 1,
-                 next_follow_up = ${follow}, last_contacted_at = now(), updated_at = now()
-               where id = ${id}`;
-    }
-  });
+  // A double tap, a second tab or a network retry records the outcome once (lib/outcomeSave.js).
+  const saved = await saveOutcome(sql, { id, key, notes, by, status: o.status, follow });
   // Kept under their name with the time: a sale paid after this counts for them (lib/people.js).
-  if (o.kind !== 'auto') await worked(id, by, o.status ? 'call' : 'note');
+  if (saved && o.kind !== 'auto') await worked(id, by, o.status ? 'call' : 'note');
   revalidatePath('/', 'layout');
 }
 
@@ -514,8 +509,3 @@ export async function giveOrderAction(form) {
   revalidatePath('/payouts');
 }
 
-export async function refreshCredits() {
-  await requireAuth();
-  await creditPaidOrders();
-  revalidatePath('/payouts');
-}

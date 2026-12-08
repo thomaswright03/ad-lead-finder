@@ -76,12 +76,17 @@ export const maskEmail = (email) => {
   const [name, domain] = String(email || '').split('@');
   return name && domain ? `${name[0]}•••@${domain}` : '';
 };
-/** "602-555-0142" -> "the number ending in 42". */
-export const maskPhone = (phone) => {
-  const d = String(phone || '').replace(/\D/g, '');
-  return d.length >= 4 ? `the number ending in ${d.slice(-2)}` : '';
-};
-
 export const money = (n) => '$' + (Number.isInteger(n) ? n : n.toFixed(2));
 const ALIASES = { three: 'quality-3' }; // old link
 export const findPackage = (id) => PACKAGES.find((p) => p.id === (ALIASES[id] || id));
+
+/** The order number a customer sees and can read out ("WAS-1001"). Older local orders without one show their id. */
+export const orderNo = (o) => (o?.number ? `WAS-${o.number}` : o?.id || '');
+
+/** "Tue, Dec 8, 10:22 AM" in Arizona time, the same style as the calling app. */
+export const fmtWhen = (d) => (d ? new Date(d).toLocaleString('en-US', {
+  timeZone: 'America/Phoenix', weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit',
+}) : '');
+
+/** An order's payment state in plain words. */
+export const PAY_WORDS = { paid: 'Paid', unpaid: 'Waiting for payment' };

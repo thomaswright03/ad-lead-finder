@@ -39,6 +39,7 @@ export function parseList(text) {
   const rows = [];
   const skipped = [];
   const seen = new Set();
+  /** @type {Record<string, number> | null} */
   let map = null;
   if (lines.length) {
     const head = splitLine(lines[0]);

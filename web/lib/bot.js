@@ -105,7 +105,8 @@ async function flagSentText(lead, text, flags) {
  *
  * Permission: nothing goes to a number until it has answered its first text (lib/consent.js), with
  * two exceptions. `hello` is that first text ("Hey is this ...?"), sent once per number to a business
- * that said yes on a call; `consentRequest` is the older "reply YES" wording, also once. And a
+ * that said yes on a call; `consentRequest` is the older "reply YES" wording, also once (history and
+ * the bot's 'consent' drafts for a business that texted first, written by leadfinder/textbot.py). And a
  * person (never the bot) may answer a business that texted this number first.
  */
 export async function deliver(leadId, body, { by = null, send = sendSms, confirmStop = false, consentRequest = false, hello = false, safety = false, pictures = [] } = {}) {

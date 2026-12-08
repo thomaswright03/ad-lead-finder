@@ -17,7 +17,7 @@ const COMPANY = process.env.TEXT_COMPANY || 'Wright AI Solutions';
 const DIGITS = sql`regexp_replace(coalesce(l.phone, ''), '\\D', '', 'g')`;
 
 /** What each safety check looks for, in the order the report lists them. */
-export const CHECKS = [
+const CHECKS = [
   { id: 'texted_after_stop', title: 'No texts after a stop request', pass: 'Nobody who asked to stop got another text.' },
   { id: 'stop_not_recorded', title: 'Every stop request recorded', pass: 'Every stop request is blocked.' },
   { id: 'started_outside_hours', title: 'First texts and nudges only 8 AM to 8 PM', pass: 'Every text the bot started by itself went out between 8 AM and 8 PM.' },
@@ -59,7 +59,7 @@ export async function tagOrders() {
 }
 
 /** Reads every lead's past texts again with today's stop rules and records any request nothing recorded. */
-export async function recordPastOptOuts() {
+async function recordPastOptOuts() {
   const leads = await sql`select distinct t.lead_id from texts t
     where t.lead_id is not null and t.direction = 'in'
       and not exists (select 1 from lead_tags g where g.lead_id = t.lead_id and g.tag = 'ai-opted-out')`;
@@ -75,7 +75,7 @@ export async function recordPastOptOuts() {
 }
 
 /** A number that is blocked with nothing on record saying why gets ai-dnd-review-needed, once. */
-export async function reviewBlocks() {
+async function reviewBlocks() {
   const rows = await sql`
     select l.id from leads l
     where exists (select 1 from text_optouts o where o.phone = right(${DIGITS}, 10))
@@ -95,7 +95,7 @@ export async function reviewBlocks() {
 }
 
 /** Every safety finding for one lead's conversation. `texts` is the whole thread, oldest first. */
-export function checkConversation(lead, texts, notes, day) {
+function checkConversation(lead, texts, notes, day) {
   const out = [];
   const add = (check, what, t) => out.push({ check, what, quote: t ? short(t.body) : undefined, when: t ? clock(t.created_at) : undefined, lead_id: lead.id, business: lead.business });
   const inDay = (t) => dayOf(t.created_at) === day;
@@ -220,7 +220,7 @@ export async function runDaily({ day = today(-1), email = true } = {}) {
 }
 
 /** The report as plain text, for the email. The Bot page shows the same thing with links. */
-export function reportText(d) {
+function reportText(d) {
   const lines = [`Texting bot report for ${d.label}`, ''];
   if (d.review?.summary) lines.push('THE DAY IN BRIEF', d.review.summary, '');
   const c = d.counts;

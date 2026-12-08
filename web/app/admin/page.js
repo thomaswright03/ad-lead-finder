@@ -12,6 +12,10 @@ export default async function Admin() {
   const status = await fullStatus();
   return (
     <main className="wrap admin-page">
+      <nav className="admin-back" aria-label="Back to the app">
+        <Link href="/">← Back to Call today</Link>
+        <Link href="/settings">Settings</Link>
+      </nav>
       <div className="admin-head">
         <div>
           <p className="kicker">Admin</p>

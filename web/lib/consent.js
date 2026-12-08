@@ -7,20 +7,13 @@ import { textTables } from './texts';
 // to the number until they answer. A business that texted first and was never called is still asked
 // to reply YES. The same sentences are in leadfinder/textbot.py, so the bot and the app agree.
 
-export { afterHello, afterYes, consentRequest, examplePictures, hello, isHello, saysNo, saysYes } from './consentWords.js';
+export { afterHello, afterYes, examplePictures, hello, isHello, saysNo, saysYes } from './consentWords.js';
 
 /** The record for these ten digits, or undefined. `yes_at` is set once they answered the first text (or said YES). */
 export async function consentFor(phone) {
   await textTables();
   const [row] = await sql`select * from text_consents where phone = ${phone}`;
   return row;
-}
-
-/** Call right after the permission request was really sent. */
-export async function recordAsk(phone, { leadId = null, wording, by = null, sid = null }) {
-  await textTables();
-  await sql`insert into text_consents (phone, lead_id, wording, asked_by, ask_sid)
-            values (${phone}, ${leadId}, ${wording}, ${by}, ${sid}) on conflict (phone) do nothing`;
 }
 
 /** Their YES arrived. Returns true when this was the reply that gave permission. */

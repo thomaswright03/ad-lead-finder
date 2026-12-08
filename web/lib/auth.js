@@ -31,7 +31,7 @@ export const cleanName = (name) => String(name || '').replace(/[^\p{L}\p{N} .'-]
 /** role is 'owner' (signed in with the app's password) or 'person' (their own password). */
 export async function signIn(name, role = 'owner') {
   const opts = {
-    httpOnly: true, sameSite: 'lax', secure: process.env.NODE_ENV === 'production',
+    httpOnly: true, sameSite: /** @type {'lax'} */ ('lax'), secure: process.env.NODE_ENV === 'production',
     maxAge: 60 * 60 * 24 * 30, path: '/',
   };
   const jar = await cookies();

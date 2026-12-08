@@ -6,7 +6,8 @@
     "build": "next build",
     "start": "next start -p 3001",
     "lint": "eslint .",
-    "test": "node --import ./test/loader.mjs --test test/*.test.mjs"
+    "test": "node --import ./test/loader.mjs --test test/*.test.mjs",
+    "typecheck": "tsc -p tsconfig.check.json"
   },
   "dependencies": {
     "next": "^16.5.0",
@@ -16,9 +17,11 @@
   },
   "devDependencies": {
     "@eslint/js": "^9.39.5",
+    "@types/node": "^22.20.7",
     "eslint": "^9.39.5",
     "eslint-plugin-react": "^7.37.5",
     "eslint-plugin-react-hooks": "^7.1.1",
-    "globals": "^17.15.0"
+    "globals": "^17.15.0",
+    "typescript": "^5.9.3"
   }
 }

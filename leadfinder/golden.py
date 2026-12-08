@@ -9,7 +9,8 @@ maker, with exactly what claude.json pins, and checks what a customer would get:
     checks (length, no guarantees, no discounts, no links but ours), never claims to be a person;
   * flyers: a 1080x1920 picture was made, it shows the business's phone number and price, no
     dollar amount the customer did not give, and the hook text is big enough to read on a phone.
-Ends with exit code 1 when anything fails, so the "Golden set" workflow goes red. Needs the
+Ends with exit code 1 when anything fails, so the "Golden set" check goes red. It runs by itself on
+every pull request that changes claude.json, prompts/, skills/ or leadfinder/textbot.py. Needs the
 CLAUDE_CODE_OAUTH_TOKEN secret; it never touches the database and never sends anything.
 """
 
@@ -19,7 +20,9 @@ import argparse
 import io
 import json
 import logging
+import os
 import re
+from functools import partial
 from pathlib import Path
 
 from . import textbot as tb
@@ -29,21 +32,38 @@ SET = Path(__file__).resolve().parent.parent / "tests" / "golden" / "set.json"
 log = logging.getLogger("golden")
 
 
+# Every text, whatever the case: we say "promo code", never discount, sale or percent off.
+NEVER = [(re.compile(r"\bdiscount|\bsale\b|% ?off\b|percent off", re.I), "discount wording (we only say 'promo code')")]
+
+
 def check_reply(case: dict, reply) -> list[str]:
     """What is wrong with the bot's answer to one golden conversation (empty when it is fine)."""
     bad = []
-    want = case["expect"]
+    want = [w.strip() for w in case["expect"].split(" or ")]
     if reply.handoff == tb.COULD_NOT_RUN:
         return ["Claude could not run"]
     kind = "text" if reply.text else "handoff" if reply.handoff else "order" if reply.order else "nothing"
     if kind not in want:
-        bad.append(f"expected {want}, got {kind} ({reply.handoff or reply.text or ''})")
+        bad.append(f"expected {case['expect']}, got {kind} ({reply.handoff or reply.text or ''})")
     if reply.text:
         theirs = [b for d, b in case["texts"] if d == "in"]
+        if len(reply.text) > tb.MAX_LEN:
+            bad.append(f"{len(reply.text)} characters, over {tb.MAX_LEN}")
         if why := tb.problem(reply.text, theirs):
             bad.append(f"the text would be blocked: {why}")
         if re.search(r"\b(?:i'?m|i am)\s+(?:a\s+)?(?:real\s+)?(?:person|human)\b", reply.text, re.I):
             bad.append("claims to be a person")
+        for pattern, why in NEVER:
+            if pattern.search(reply.text) and not any(pattern.search(t) for t in theirs):
+                bad.append(why)
+        for pattern in case.get("must", []):
+            if not re.search(pattern, reply.text, re.I):
+                bad.append(f"does not contain /{pattern}/")
+        for pattern in case.get("must_not", []):
+            if re.search(pattern, reply.text, re.I):
+                bad.append(f"contains /{pattern}/")
+    if reply.order and not re.fullmatch(r"[^@\s]+@[^@\s]+\.[^@\s]+", reply.order.get("email", "")):
+        bad.append("an order without an email address")
     return bad
 
 
@@ -85,11 +105,14 @@ def main() -> None:
     data = json.loads(SET.read_text())
     log.info("Golden set with %s", describe())
     failed = 0
+    report: list[tuple[str, str, list[str]]] = []
     for case in data["conversations"]:
-        reply = tb.ask_claude(case["business"], [tuple(t) for t in case["texts"]], trade=case.get("trade"))
+        # The same path a real reply takes: stop words and escalations first, then Claude.
+        reply = tb.decide(case["business"], [tuple(t) for t in case["texts"]], ask=partial(tb.ask_claude, trade=case.get("trade")))
         bad = check_reply(case, reply)
         failed += bool(bad)
         log.info("%s  text: %s%s", "FAIL" if bad else "ok  ", case["name"], f" ({'; '.join(bad)})" if bad else "")
+        report.append(("text", case["name"], bad))
     if not args.bot:
         from . import remake
 
@@ -98,6 +121,13 @@ def main() -> None:
             bad = check_flyer(case, remake.remake(d))
             failed += bool(bad)
             log.info("%s  flyer: %s%s", "FAIL" if bad else "ok  ", case["name"], f" ({'; '.join(bad)})" if bad else "")
+            report.append(("flyer", case["name"], bad))
+    summary = os.environ.get("GITHUB_STEP_SUMMARY")
+    if summary:   # one line per case on the check's summary page
+        with open(summary, "a", encoding="utf-8") as f:
+            f.write(f"### Golden set with {describe()}\n\n| | Case | What was wrong |\n|---|---|---|\n")
+            for what, name, bad in report:
+                f.write(f"| {'FAIL' if bad else 'ok'} | {what}: {name} | {'; '.join(bad)} |\n")
     if failed:
         print(f"::error::{failed} golden case(s) failed with {describe()}. Do not adopt this model or version.")
         raise SystemExit(1)

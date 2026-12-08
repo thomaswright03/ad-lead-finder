@@ -1,8 +1,8 @@
 'use client';
 import { startTransition, useActionState, useEffect, useRef, useState } from 'react';
 import { PACKAGES, TIERS, TURNAROUND, findPackage, money, priceOf } from '@/lib/site';
-import { shrinkInput } from '@/lib/shrink';
 import { checkPromo, placeOrder } from './actions';
+import PicturePicker from './PicturePicker';
 
 function Submit({ label, pending }) {
   return <button className="btn" disabled={pending} aria-busy={pending}>{pending ? 'Sending…' : label}</button>;
@@ -95,17 +95,14 @@ export default function OrderForm({ initialPackage, promo, payOn }) {
         <legend>2. Your ad and a photo</legend>
         <div className="fields">
           <div className={`field full${errors.ad ? ' has-err' : ''}`}>
-            <label htmlFor="ad">Screenshot of the ad or post you&apos;re boosting</label>
-            <input id="ad" name="ad" type="file" accept="image/*" multiple onChange={(e) => shrinkInput(e, 2)} {...problem(errors, 'ad')} />
-            <FieldError errors={errors} name="ad" />
-            <small>Up to 2 images. A phone screenshot is perfect.</small>
+            <PicturePicker id="ad" name="ad" limit={2} label="Screenshot of the ad or post you&apos;re boosting" cta="Add a screenshot of your ad"
+              hint="Up to 2 images. A phone screenshot is perfect." error={errors.ad} invalid={Boolean(errors.ad)} />
           </div>
           <Field name="page" type="url" label="Your Facebook page link" full v={v} errors={errors} placeholder="https://facebook.com/yourbusiness" />
           <div className={`field full photo-ask${errors.photos ? ' has-err' : ''}`}>
-            <label htmlFor="photos">A photo of a real job or the problem you fix <span className="rec">Strongly recommended</span></label>
-            <input id="photos" name="photos" type="file" accept="image/*" multiple onChange={(e) => shrinkInput(e, 4)} {...problem(errors, 'photos')} />
-            <FieldError errors={errors} name="photos" />
-            <small>For example a green pool, a leaning fence or a dented garage door. Step back so the whole thing is in the shot. Up to 4. This becomes the background of your flyer. We never use AI people or fake before-and-afters.</small>
+            <PicturePicker id="photos" name="photos" limit={4} label="A photo of a real job or the problem you fix" extra={<span className="rec">Strongly recommended</span>}
+              cta="Add a photo of a real job" error={errors.photos} invalid={Boolean(errors.photos)}
+              hint="For example a green pool, a leaning fence or a dented garage door. Step back so the whole thing is in the shot. Up to 4. This becomes the background of your flyer. We never use AI people or fake before-and-afters." />
           </div>
         </div>
       </fieldset>

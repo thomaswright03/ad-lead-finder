@@ -13,9 +13,10 @@ from __future__ import annotations
 
 import json
 import re
-from dataclasses import dataclass, asdict
-from datetime import datetime, timezone
-from typing import Any, Iterable, Iterator
+from collections.abc import Iterable, Iterator
+from dataclasses import asdict, dataclass
+from datetime import UTC, datetime
+from typing import Any
 
 
 @dataclass
@@ -44,7 +45,7 @@ class Ad:
     def days_running(self) -> int | None:
         if not self.start_date:
             return None
-        return (datetime.now(timezone.utc) - self.start_date).days
+        return (datetime.now(UTC) - self.start_date).days
 
     @property
     def ad_library_url(self) -> str:
@@ -133,7 +134,7 @@ def _to_dt(v: Any) -> datetime | None:
     if v in (None, "", 0):
         return None
     try:
-        return datetime.fromtimestamp(int(v), tz=timezone.utc)
+        return datetime.fromtimestamp(int(v), tz=UTC)
     except (TypeError, ValueError, OSError):
         return None
 

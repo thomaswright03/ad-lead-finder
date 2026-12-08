@@ -3,6 +3,7 @@ import { alertOwner, draftMessage, emailOn } from './email';
 import { flyerHold } from './settings';
 import { claimFlyerAlert, getOrder } from './store';
 import { logged } from './log.js';
+import { orderNo } from './site';
 
 // What /api/alerts/flyer does when the flyer maker finishes an order (see that route).
 /** Everything the endpoint does, with what it uses passed in so tests can run it without email. */
@@ -15,7 +16,7 @@ export async function flyerDone(id, deps = {}) {
   if (!(await claim(order.id, made))) return { sent: false };
 
   const orders = `${process.env.SITE_URL || ''}/orders`;
-  const about = `The flyer for ${order.business} (order ${order.id})`;
+  const about = `The flyer for ${order.business} (order ${orderNo(order)})`;
   const status = order.flyer.status;
   let delivered = false;
   let subject = `Flyer for ${order.business} needs you`;

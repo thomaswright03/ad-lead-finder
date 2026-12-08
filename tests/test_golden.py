@@ -28,3 +28,27 @@ def test_flyer_checks():
     good.html = '<div style="font-size:30px">Green pool?</div><p>$99 · 602-555-0142</p>'
     bad = golden.check_flyer(case, good)
     assert any("invented price $99" in b for b in bad) and any("60px" in b for b in bad)
+
+
+def test_the_set_covers_the_risky_cases():
+    names = {c["name"] for c in json.loads(golden.SET.read_text())["conversations"]}
+    for needed in ["asks the price", "asks for a discount", "wants a guarantee", "angry", "stop in everyday words",
+                   "wrong person", "gives a full order", "order with the email missing", "sends a photo",
+                   "very long business name", "off-topic question"]:
+        assert needed in names, needed
+
+
+def test_discount_wording_must_and_must_not():
+    case = {"expect": "text", "texts": [["in", "how much?"]], "must": [r"e-?mail"], "must_not": [r"websites"]}
+    assert any("discount wording" in b for b in golden.check_reply(case, tb.Reply(text="Use code FLYER40 for a sale price. What email?")))
+    assert any("does not contain" in b for b in golden.check_reply(case, tb.Reply(text="Which style do you like?")))
+    assert any("contains /websites/" in b for b in golden.check_reply(case, tb.Reply(text="We build websites too. What email?")))
+    assert golden.check_reply(case, tb.Reply(text="What email should the flyer go to?")) == []
+    assert golden.check_reply({"expect": "text or handoff", "texts": []}, tb.Reply(handoff="wrong person")) == []
+
+
+def test_stop_in_everyday_words_never_reaches_claude():
+    def ask(*_a, **_k):
+        raise AssertionError("Claude must not be asked")
+    reply = tb.decide("Mesa Garage Doors", [("out", "Hey"), ("in", "please stop texting me, not interested")], ask=ask)
+    assert reply.handoff

@@ -1,7 +1,8 @@
 import Link from 'next/link';
+import { ViewTransition } from 'react';
 import { isOwner, requireAuth, who } from '@/lib/auth';
 import { TZ, fmtDate, safe, sql, today } from '@/lib/db';
-import { dncTable } from '@/lib/dnc';
+import { dncDueSql, dncTable, listedSql } from '@/lib/dnc';
 import { OPEN, STATUSES } from '@/lib/outcomes';
 import LeadCard from './LeadCard';
 import Nav from './Nav';
@@ -14,24 +15,27 @@ const isCallKind = (kind) => kind === 'call';
 export default async function Queue({ kind }) {
   await requireAuth();
   const t = today();
+  await dncTable().catch(logged('Queue: dncTable()', {}));
+  // A number on the Do Not Call Registry never enters the call queue (it is on the Do Not Call
+  // page instead). A number that still needs its check stays, marked, with its Call button hidden.
+  const held = isCallKind(kind) ? sql`and not ${listedSql()}` : sql``;
   const leads = await safe(sql`
-    select * from leads
-    where kind = ${kind} and status in ${sql(OPEN)} and (next_follow_up is null or next_follow_up <= ${t})
-    order by (status <> 'new') desc, next_follow_up asc nulls last, local_number desc, lazy_score desc, found_at asc
+    select l.*, ${isCallKind(kind) ? dncDueSql() : sql`false`} as dnc_due from leads l
+    where l.kind = ${kind} and l.status in ${sql(OPEN)} and (l.next_follow_up is null or l.next_follow_up <= ${t}) ${held}
+    order by (l.status <> 'new') desc, l.next_follow_up asc nulls last, l.local_number desc, l.lazy_score desc, l.found_at asc
     limit 200`, []);
   const [{ n: later } = { n: 0 }] = await safe(sql`
-    select count(*)::int as n from leads
-    where kind = ${kind} and status in ${sql(OPEN)} and next_follow_up > ${t}`, []);
+    select count(*)::int as n from leads l
+    where l.kind = ${kind} and l.status in ${sql(OPEN)} and l.next_follow_up > ${t} ${held}`, []);
   const [{ n: done } = { n: 0 }] = await safe(sql`
     select count(distinct a.lead_id)::int as n from activities a join leads l on l.id = a.lead_id
     where l.kind = ${kind} and a.outcome not in ('note', 'text_reply')
       and (a.created_at at time zone ${TZ})::date = ${t}`, []);
-  await dncTable().catch(logged('Queue: dncTable()', {}));
   const [{ n: dncDue } = { n: 0 }] = !isCallKind(kind) ? [] : await sql`
-    select count(*)::int as n from leads l left join dnc_checks d
-      on d.phone = right(regexp_replace(coalesce(l.phone, ''), '\\D', '', 'g'), 10)
-    where l.kind = 'call' and l.status in ${sql(OPEN)} and length(regexp_replace(coalesce(l.phone, ''), '\\D', '', 'g')) >= 10
-      and (d.phone is null or d.checked_at < now() - interval '31 days')`.catch(logged('Queue: Do Not Call checks', []));
+    select count(*)::int as n from leads l
+    where l.kind = 'call' and l.status in ${sql(OPEN)} and ${dncDueSql()} and not ${listedSql()}`.catch(logged('Queue: Do Not Call checks', []));
+  const [{ n: listed } = { n: 0 }] = !isCallKind(kind) ? [] : await sql`
+    select count(*)::int as n from leads l where l.kind = 'call' and l.status in ${sql(OPEN)} and ${listedSql()}`.catch(logged('Queue: Do Not Call listed', []));
   const [next, ...rest] = leads;
   const isCall = kind === 'call';
   const total = done + leads.length;
@@ -51,7 +55,7 @@ export default async function Queue({ kind }) {
             </p>
           </div>
           <div className="progress" aria-label="Progress today">
-            <b>{leads.length}</b><span>left today</span>
+            <b key={leads.length} className="bump">{leads.length}</b><span>left today</span>
             <div className="track"><i style={{ width: `${total ? (done / total) * 100 : 0}%` }} /></div>
             <small>{done} done{later ? ` · ${later} scheduled for later` : ''}</small>
           </div>
@@ -59,25 +63,31 @@ export default async function Queue({ kind }) {
         {isCall && dncDue > 0 && (
           <p className="notice">
             <b>{dncDue} lead{dncDue === 1 ? ' has' : 's have'} not been checked against the Do Not Call Registry in the last 31 days.</b>{' '}
-            Their Call button is hidden until they are. <Link href="/dnc">Run the check</Link>
+            They stay in the queue marked &ldquo;Needs a Do Not Call check&rdquo;, with the Call button hidden until they are. <Link href="/dnc">Run the check</Link>
+          </p>
+        )}
+        {isCall && listed > 0 && (
+          <p className="muted">
+            {listed} lead{listed === 1 ? ' is' : 's are'} on the Do Not Call list and left out of this queue. <Link href="/dnc">See them on the Do Not Call page</Link>.
           </p>
         )}
         {!next && <p className="empty"><b>All done for today.</b><br />New leads appear here each morning after the lead finder runs.</p>}
-        {next && <LeadCard lead={next} />}
+        {next && <ViewTransition key={next.id}><div className="lead-in"><LeadCard lead={next} /></div></ViewTransition>}
         {rest.length > 0 && (
           <>
             <h3 className="sub">Up next</h3>
             <ul className="list">
               {rest.map((l) => (
-                <li key={l.id}>
+                <ViewTransition key={l.id}><li>
                   <Link href={`/leads/${l.id}`}>
                     <span className="list-main"><b>{l.business}</b><small>{[l.trade, l.city].filter(Boolean).join(', ')}</small></span>
                     <span className="list-side">
+                      {l.dnc_due && <span className="pill dnc-due">Needs a Do Not Call check</span>}
                       {l.next_follow_up && <small>due {fmtDate(l.next_follow_up)}</small>}
                       <span className={`pill s-${l.status}`}>{STATUSES[l.status]}</span>
                     </span>
                   </Link>
-                </li>
+                </li></ViewTransition>
               ))}
             </ul>
           </>

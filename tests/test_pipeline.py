@@ -1,13 +1,14 @@
 """Offline tests. The fixture is a synthetic response shaped like the Ad Library's
 GraphQL payload (made-up businesses and numbers), not real scraped data."""
+from datetime import UTC
 from pathlib import Path
 from types import SimpleNamespace
 
-from leadfinder.parse import extract_ads, loads_fb
-from leadfinder.filters import FilterConfig, prefilter
-from leadfinder.scorer import Scorer, phone_from_text
 from leadfinder import scorer as scorer_mod
-from leadfinder.output import lead_row, HEADERS
+from leadfinder.filters import FilterConfig, prefilter
+from leadfinder.output import HEADERS, lead_row
+from leadfinder.parse import extract_ads, loads_fb
+from leadfinder.scorer import Scorer, phone_from_text
 
 FIXTURE = Path(__file__).parent / "fixtures" / "graphql_response.txt"
 
@@ -105,6 +106,7 @@ def _by_page():
 
 def test_only_terrible_ads_become_leads_and_accounts_never_repeat(tmp_path, monkeypatch):
     import asyncio
+
     from leadfinder.__main__ import Run
     from leadfinder.store import Store
     monkeypatch.chdir(tmp_path)
@@ -131,10 +133,10 @@ def test_only_terrible_ads_become_leads_and_accounts_never_repeat(tmp_path, monk
 def _page(*specs):
     """Ads for one company: each spec is (days_running, has_video, collation_count)."""
     from dataclasses import replace
-    from datetime import datetime, timedelta, timezone
+    from datetime import datetime, timedelta
     base = next(a for a in ads() if a.ad_archive_id == "1008")
     return [replace(base, ad_archive_id=f"x{i}", has_video=v, collation_count=c,
-                    start_date=datetime.now(timezone.utc) - timedelta(days=d))
+                    start_date=datetime.now(UTC) - timedelta(days=d))
             for i, (d, v, c) in enumerate(specs)]
 
 
@@ -153,6 +155,7 @@ def test_page_check_rules():
 
 def test_no_ai_run_lists_page_check_passes_and_remembers_failures(tmp_path, monkeypatch):
     import asyncio
+
     from leadfinder.__main__ import Run
     from leadfinder.store import Store
     monkeypatch.chdir(tmp_path)
@@ -175,6 +178,7 @@ def test_no_ai_run_lists_page_check_passes_and_remembers_failures(tmp_path, monk
 
 def test_dry_run_remembers_nothing(tmp_path, monkeypatch):
     import asyncio
+
     from leadfinder.__main__ import Run
     from leadfinder.store import Store
     monkeypatch.chdir(tmp_path)
@@ -187,9 +191,10 @@ def test_dry_run_remembers_nothing(tmp_path, monkeypatch):
 
 
 def test_ai_off_never_imports_anthropic():
-    import subprocess, sys
+    import subprocess
+    import sys
     code = "import sys, leadfinder.__main__; sys.exit('anthropic' in sys.modules)"
-    assert subprocess.run([sys.executable, "-c", code]).returncode == 0
+    assert subprocess.run([sys.executable, "-c", code], check=False).returncode == 0
 
 
 def test_person_named_pages_are_dropped_businesses_kept():
@@ -238,7 +243,9 @@ def test_prefilter_drops_person_pages_and_config_can_tune_it():
 
 
 def test_business_type_categories():
-    from leadfinder.enrich import ALLOWED_CATEGORIES as A, BLOCKED_CATEGORIES as B, check_category
+    from leadfinder.enrich import ALLOWED_CATEGORIES as A
+    from leadfinder.enrich import BLOCKED_CATEGORIES as B
+    from leadfinder.enrich import check_category
     assert check_category(["Construction"], A, B) is None
     assert check_category(["business", "Construction", "Home Repair"], A, B) is None
     assert check_category(["Pest Control"], A, B) is None
@@ -256,12 +263,12 @@ def test_business_type_categories():
 
 def test_prefilter_drops_blocked_business_types_and_too_old_ads():
     from dataclasses import replace
-    from datetime import datetime, timedelta, timezone
+    from datetime import datetime, timedelta
     pool = next(a for a in ads() if a.page_name == "Valley Pool Guys")
     apt = replace(pool, ad_archive_id="apt", page_id="apt", page_name="Ivy Apartments",
                   page_categories=["Apartment & condo building"])
     old = replace(pool, ad_archive_id="old", page_id="old", page_name="Old Pools",
-                  start_date=datetime.now(timezone.utc) - timedelta(days=400))
+                  start_date=datetime.now(UTC) - timedelta(days=400))
     kept, _, reasons = prefilter([pool, apt, old], FilterConfig())
     assert [a.page_name for a in kept] == ["Valley Pool Guys"]
     assert reasons["blocked business type"] == 1 and reasons["running > 300 days"] == 1
@@ -275,6 +282,7 @@ def test_page_check_days_ceiling():
 
 def test_phone_from_text_then_image(monkeypatch):
     from dataclasses import replace
+
     from leadfinder import enrich
     ad = next(a for a in ads() if a.ad_archive_id == "1001")
     assert enrich.find_phone(ad) == ("602-555-0142", "text")
@@ -289,8 +297,9 @@ def test_phone_from_text_then_image(monkeypatch):
 
 def test_lazy_score_and_ranking():
     from dataclasses import replace
-    from leadfinder.enrich import lazy_score
+
     from leadfinder.__main__ import plain_lead, ranked
+    from leadfinder.enrich import lazy_score
     ad = next(a for a in ads() if a.ad_archive_id == "1001")
     lazy = replace(ad, body_text="WE FIX PIPES CALL US", title="", cta_type="NO_BUTTON")
     z = lazy_score(lazy, "image")
@@ -314,7 +323,9 @@ def _contact(by_url):
 
 
 def test_no_phone_routing_page_lookup_then_message_by_hand(tmp_path, monkeypatch):
-    import asyncio, csv
+    import asyncio
+    import csv
+
     from leadfinder import __main__ as m
     from leadfinder.store import Store
     monkeypatch.chdir(tmp_path)
@@ -343,6 +354,7 @@ def test_no_phone_routing_page_lookup_then_message_by_hand(tmp_path, monkeypatch
 
 def test_no_phone_dropped_when_message_by_hand_is_off(tmp_path, monkeypatch):
     import asyncio
+
     from leadfinder import __main__ as m
     from leadfinder.store import Store
     monkeypatch.chdir(tmp_path)
@@ -392,6 +404,7 @@ def test_message_templates_messenger_links_and_trade():
 
 def test_website_links_have_no_effect():
     from dataclasses import replace
+
     from leadfinder.enrich import lazy_score
     shiny = next(a for a in ads() if a.page_name == "Shiny Store")   # links to shinystore.com
     assert shiny.has_external_link
@@ -403,6 +416,7 @@ def test_website_links_have_no_effect():
 def test_search_url_start_date_window():
     from datetime import date, timedelta
     from urllib.parse import parse_qs, urlparse
+
     from leadfinder.scraper import search_url
     q = parse_qs(urlparse(search_url("fence Phoenix", start_window_days=(10, 300))).query)
     assert q["start_date[max]"] == [(date.today() - timedelta(days=10)).isoformat()]
@@ -411,15 +425,18 @@ def test_search_url_start_date_window():
 
 
 def test_local_area_codes_rank_first_but_nothing_is_dropped():
-    from leadfinder.enrich import is_local
     from leadfinder.__main__ import plain_lead, ranked
+    from leadfinder.enrich import is_local
     az = [602, 480, 623, 520, 928]
     assert is_local("480-712-3762", az) and is_local("+1 (602) 555-0100", az)
     assert not is_local("925-775-8029", az) and not is_local("800-767-5747", az) and not is_local("", az)
     base = next(a for a in ads() if a.ad_archive_id == "1001")
-    far = plain_lead(base, 1, "916-209-0016", "text"); far.lazy_score = 5
-    near = plain_lead(base, 1, "480-508-0758", "text"); near.lazy_score = 0; near.local_number = True
-    near2 = plain_lead(base, 1, "602-555-0100", "text"); near2.lazy_score = 2; near2.local_number = True
+    far = plain_lead(base, 1, "916-209-0016", "text")
+    far.lazy_score = 5
+    near = plain_lead(base, 1, "480-508-0758", "text")
+    near.lazy_score, near.local_number = 0, True
+    near2 = plain_lead(base, 1, "602-555-0100", "text")
+    near2.lazy_score, near2.local_number = 2, True
     assert [l.phone for l in ranked([far, near, near2])] == ["602-555-0100", "480-508-0758", "916-209-0016"]
     row = lead_row(far, for_sheet=False)
     assert row[HEADERS.index("Local number")] == "no" and len(row) == len(HEADERS)
@@ -428,7 +445,7 @@ def test_local_area_codes_rank_first_but_nothing_is_dropped():
 def test_pgstore_remembers_pages_and_never_overwrites_a_lead():
     """Needs a throwaway Postgres: TEST_DATABASE_URL=postgresql://... pytest"""
     import os
-    from datetime import datetime, timedelta, timezone
+    from datetime import datetime, timedelta
 
     import pytest
 
@@ -443,7 +460,7 @@ def test_pgstore_remembers_pages_and_never_overwrites_a_lead():
     store.db.execute("delete from leads where page_id = 'pgtest'")
     store.db.execute("delete from checked_pages where page_id = 'pgtest'")
     ad = Ad(ad_archive_id="1", page_id="pgtest", page_name="Test Fence Co", is_active=True,
-            start_date=datetime.now(timezone.utc) - timedelta(days=30), body_text="CALL NOW", title="",
+            start_date=datetime.now(UTC) - timedelta(days=30), body_text="CALL NOW", title="",
             link_url="", cta_type="", cta_text="", page_like_count=10, page_profile_uri="",
             page_categories=[], image_urls=[], platforms=[], display_format="IMAGE", collation_count=1,
             search_query="fence Phoenix", has_video=False)
@@ -737,6 +754,7 @@ def test_a_3_pack_is_three_different_flyers_or_nothing(monkeypatch):
 
 def test_run_counts_why_ads_were_set_aside_and_reports_the_target(tmp_path, monkeypatch):
     import asyncio
+
     from leadfinder.__main__ import Run
     from leadfinder.store import Store
     monkeypatch.chdir(tmp_path)
@@ -750,13 +768,14 @@ def test_run_counts_why_ads_were_set_aside_and_reports_the_target(tmp_path, monk
 
 
 def test_failed_companies_are_checked_again_after_the_recheck_days(tmp_path):
-    from datetime import datetime, timedelta, timezone
+    from datetime import datetime, timedelta
+
     from leadfinder.store import Store
     store = Store(tmp_path / "leads.db")
     store.record("lead", "A lead", 0, listed=True)
     store.record("fail", "Too many ads", 0, listed=False)
     assert store.seen_page_ids(30) == {"lead", "fail"}
-    old = (datetime.now(timezone.utc) - timedelta(days=31)).isoformat()
+    old = (datetime.now(UTC) - timedelta(days=31)).isoformat()
     store.db.execute("UPDATE pages SET checked_at = ?, first_seen = ?", (old, old))
     assert store.seen_page_ids(30) == {"lead"} and store.seen_page_ids() == {"lead", "fail"}
 

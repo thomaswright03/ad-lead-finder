@@ -4,6 +4,7 @@ import { OPEN } from './outcomes';
 import { NEEDS_PERSON } from './tags';
 import { personByName } from './people';
 import { logged } from './log.js';
+import { dncDueSql, listedSql } from './dnc';
 
 // Live numbers for the pipeline strip (components/Pipeline.js). Every count is "how many are at
 // this stop right now". Each query is on its own and falls back to 0, so a table that does not
@@ -15,8 +16,8 @@ const one = async (query) => Number((await safe(query, []))[0]?.n) || 0;
 
 // Which leads are at a step. The strip's number and the list a stop opens both use these, so they agree.
 const AT = {
-  // Found by the lead finder today.
-  new: () => sql`from leads l where l.kind = 'call' and (l.found_at at time zone ${TZ})::date = ${today()}`,
+  // Added today, with or without a phone number: the same count as "Leads found" on Results.
+  new: () => sql`from leads l where (l.found_at at time zone ${TZ})::date = ${today()}`,
   // Got the first text and has not answered it yet.
   waiting: () => sql`from leads l join text_consents c on c.phone = ${DIGITS}
     where c.yes_at is null and c.asked_at > now() - interval '14 days' and l.status <> 'do_not_call'`,
@@ -28,7 +29,7 @@ const AT = {
   // Has the pay link and has not paid yet.
   pay: () => sql`from leads l where ${tag('ai-order-link-sent')} and not ${tag('ai-order-placed')} and l.status <> 'do_not_call'`,
 };
-export const isStep = (step) => Object.hasOwn(AT, String(step));
+const isStep = (step) => Object.hasOwn(AT, String(step));
 
 /** The ids of the leads at one step ('new', 'waiting', 'talking', 'pay'); null for anything else. */
 export async function leadsAt(step) {
@@ -36,11 +37,10 @@ export async function leadsAt(step) {
   return (await safe(sql`select l.id ${AT[step]()}`, [])).map((r) => Number(r.id));
 }
 
-// Open call leads that are due today, and how many of the open ones still need the Do Not Call check.
-const TO_CALL = () => sql`from leads l where l.kind = 'call' and l.status in ${sql(OPEN)} and (l.next_follow_up is null or l.next_follow_up <= ${today()})`;
-const DNC_DUE = () => sql`from leads l left join dnc_checks d on d.phone = ${DIGITS}
-  where l.kind = 'call' and l.status in ${sql(OPEN)} and length(regexp_replace(coalesce(l.phone, ''), '\\D', '', 'g')) >= 10
-    and (d.phone is null or d.checked_at < now() - interval '31 days')`;
+// Open call leads that are due today (a number on the Do Not Call list is never one of them), and
+// how many of those still need the Do Not Call check. The same rules as the Call today queue.
+const TO_CALL = () => sql`from leads l where l.kind = 'call' and l.status in ${sql(OPEN)} and (l.next_follow_up is null or l.next_follow_up <= ${today()}) and not ${listedSql()}`;
+const DNC_DUE = () => sql`from leads l where l.kind = 'call' and l.status in ${sql(OPEN)} and ${dncDueSql()} and not ${listedSql()}`;
 
 // Counted once for a page, however many parts of it (the menu, the strip) ask.
 const counted = cache(async (owner, name) => {

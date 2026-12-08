@@ -1,38 +1,57 @@
 import { kickOn } from '@/lib/kick';
 import { requireAuth } from '@/lib/auth';
 import { draftMessage, emailOn } from '@/lib/email';
-import { findPackage, money } from '@/lib/site';
+import { findPackage, fmtWhen, money, orderNo, PAY_WORDS } from '@/lib/site';
 import { listOrders } from '@/lib/store';
-import { markPaid } from './actions';
+import MarkPaid from './MarkPaid';
 import RetryForm from './RetryForm';
 import SendForm from './SendForm';
 
 export const dynamic = 'force-dynamic';
 export const metadata = { title: 'Orders · Wright AI Solutions', robots: { index: false } };
 
-const when = (d) => new Date(d).toLocaleString('en-US', { timeZone: 'America/Phoenix', dateStyle: 'short', timeStyle: 'short' });
+const when = fmtWhen;
+const dots = (...parts) => parts.filter(Boolean).join(' · ');
+// The search box matches the order number (with or without "WAS-"), the business, the email or the phone.
+const matches = (o, q) => {
+  if (!q) return true;
+  const n = q.replace(/^was-?/i, '');
+  const digits = q.replace(/\D/g, '');
+  return (/^\d+$/.test(n) && String(o.number || '') === n)
+    || [o.business, o.email, o.name, o.id].some((v) => String(v || '').toLowerCase().includes(q.toLowerCase()))
+    || (digits.length >= 4 && String(o.phone || '').replace(/\D/g, '').includes(digits));
+};
 const FLYER = { needs_photo: 'No flyer yet: it needs a photo. Add one below, or try again without.', failed: 'The flyer could not be made. Try again below.' };
 
 // Order inbox: what came in, the flyer once it is made, and the button that emails it.
-export default async function Orders() {
+export default async function Orders({ searchParams }) {
   await requireAuth();
-  const orders = await listOrders();
+  const q = String((await searchParams)?.q || '').trim().slice(0, 80);
+  const all = await listOrders();
+  const orders = all.filter((o) => matches(o, q));
   const emailReady = emailOn();
   return (
     <main className="wrap page">
       <div className="kicker">Orders</div>
-      <h2>{orders.length} order{orders.length === 1 ? '' : 's'}</h2>
-      {!orders.length && <p className="muted">No orders yet. Place a test one at <a href="/order">/order</a>.</p>}
+      <h2>{q ? `${orders.length} of ${all.length} orders` : `${orders.length} order${orders.length === 1 ? '' : 's'}`}</h2>
+      <form className="order-search" role="search">
+        <input type="search" name="q" defaultValue={q} placeholder="Order number (WAS-1001), business, email or phone" aria-label="Search orders" />
+        <button className="btn small ghost">Search</button>
+        {q && <a href="/orders">Show all</a>}
+      </form>
+      {!all.length && <p className="muted">No orders yet. Place a test one at <a href="/order">/order</a>.</p>}
+      {all.length > 0 && !orders.length && <p className="muted">No order matches &ldquo;{q}&rdquo;.</p>}
       {orders.map((o) => (
         <section key={o.id} className="order">
           <header>
             <div>
-              <strong>{o.business}</strong> <span className="muted">· {o.area} · {when(o.createdAt)}</span><br />
-              <span className="muted">{findPackage(o.package)?.name} · {money(o.price)}{o.promo ? ` · ${o.promo}` : ''} · order {o.id}{o.signed ? ` · signed by ${o.signed.name}` : ' · not signed'}</span>
+              <strong>{o.business}</strong> <span className="muted">· {dots(o.area, when(o.createdAt))}</span><br />
+              <span className="muted">{dots(`Order ${orderNo(o)}`, findPackage(o.package)?.name, money(o.price), o.promo, o.signed ? `signed by ${o.signed.name}` : 'not signed')}</span>
+              {o.status === 'paid' && o.paidBy && <><br /><small className="muted">Paid {when(o.paidAt)} · {o.paidBy === 'stripe' ? 'by card (Stripe)' : o.paidBy}</small></>}
             </div>
-            <div>
-              <span className={`status ${o.status}`}>{o.status}</span>
-              {o.status !== 'paid' && <form action={markPaid} style={{ display: 'inline' }}><input type="hidden" name="id" value={o.id} /> <button className="link">Mark paid</button></form>}
+            <div className="order-pay">
+              <span className={`status ${o.status}`}>{PAY_WORDS[o.status] || o.status}</span>
+              {o.status !== 'paid' && <MarkPaid id={o.id} business={o.business} what={findPackage(o.package)?.name || o.package} amount={money(o.price)} email={o.email} />}
             </div>
           </header>
           <div className="cols">

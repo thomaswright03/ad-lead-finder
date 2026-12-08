@@ -1,6 +1,6 @@
 import { dbOn, sql, tables } from './db';
 import { alerts, database, email, flyerRuns, orders, SETTINGS, stripeKey, stripeWebhook, timed } from './health';
-import { appRows, assemble, databaseRows, remoteRows } from './statusCore';
+import { appRows, assemble, databaseRows, remoteRows, tokenProblem } from './statusCore';
 
 // The order site's half of /admin: the checks only this site can make (Stripe, Resend, the GitHub
 // flyer runs). The shared rows come from lib/statusCore.js (the same file as the calling app's) and
@@ -48,6 +48,6 @@ export async function fullStatus(now = new Date()) {
   const [shared, mine, app] = await Promise.all([databaseRows(sql, now), appRows('site', checks, now), remoteRows('web', APP(), now)]);
   return {
     status: assemble('Wright AI Solutions: order site, lead calls and texting bot', [...shared, ...mine, ...app], now),
-    extras: { ...extras, settings: SETTINGS.map(([key, use, optional]) => ({ key, use, optional: Boolean(optional), set: Boolean(process.env[key]) })) },
+    extras: { ...extras, settings: SETTINGS.map(([key, use, optional]) => ({ key, use, optional: Boolean(optional), set: Boolean(process.env[key]), problem: key === 'ADMIN_STATUS_TOKEN' ? tokenProblem() : '' })) },
   };
 }

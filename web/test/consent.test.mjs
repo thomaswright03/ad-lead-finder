@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { afterHello, afterYes, consentRequest, examplePictures, FINE_PRINT, hello, isHello, saysNo, saysYes, STOP_LINE } from '../lib/consentWords.js';
+import { afterHello, afterYes, examplePictures, FINE_PRINT, hello, isHello, saysNo, saysYes, STOP_LINE } from '../lib/consentWords.js';
 import { existsSync } from 'node:fs';
 import { sendSms } from '../lib/twilio.js';
 import { textingHours } from '../lib/hours.js';
@@ -10,23 +10,11 @@ test('only a whole-message yes counts as written permission', () => {
   for (const no of ['', 'yes but call me first', 'no', 'who is this?', 'yesterday', 'STOP', 'maybe', 'send me a price first', 'ok who is this', 'not sure', 'dont send them']) assert.equal(saysYes(no), false, no);
 });
 
-test('the permission request reads as a follow-up to the call and ends with the fine print', () => {
-  const t = consentRequest('Ace Fence', 'Thomas Wright');
-  assert.ok(t.startsWith("Hey, it's Thomas with Wright AI Solutions, following up on our call about ads for Ace Fence. Can I text you a few examples and pricing? Reply YES and I'll send them."), t);
-  for (const part of ['Reply YES', 'marketing texts', 'some automated', 'Not required to buy', 'Msg & data rates may apply', 'STOP to opt out']) assert.ok(t.includes(part), part);
-  assert.ok(t.endsWith(FINE_PRINT));
-  assert.ok(t.length <= 320, `too long: ${t.length}`);
+test('the message after their YES carries the site, the promo code and the stop line', () => {
   const after = afterYes();
   for (const part of ['wrightaisolutions.org', 'FLYER40', '$14.99', 'which style you like best', "(if you say STOP we'll leave you alone)"]) assert.ok(after.includes(part), part);
   assert.ok(after.length <= 320, `too long: ${after.length}`);
-});
-
-test('with no person behind it, the request is signed by the company alone', () => {
-  for (const from of [undefined, '', 'Bot', 'Bot (auto)']) {
-    const t = consentRequest('Ace Fence', from);
-    assert.ok(t.startsWith("Hey, it's Wright AI Solutions, following up on our call about ads for Ace Fence. Can we text you"), t);
-    assert.ok(t.endsWith(FINE_PRINT));
-  }
+  assert.ok(FINE_PRINT.includes('STOP to opt out'));
 });
 
 test('texting hours follow the lead’s area code', () => {
@@ -52,7 +40,7 @@ test('text 1 asks if it is them, and text 2 says who we are and sends the exampl
   const one = hello('Ace Fence');
   assert.equal(one, 'Hey is this Ace Fence or the owner of Ace Fence?');
   assert.equal(isHello(one), true);
-  assert.equal(isHello(consentRequest('Ace Fence', 'Thomas')), false);
+  assert.equal(isHello('Hey, can we text you a few examples? Reply YES.'), false);
   const two = afterHello('Thomas Wright');
   assert.equal(two, "It's Thomas, we spoke on the phone about your ads. Here are three examples of what we make. Which style do you like best? (if you say STOP we'll leave you alone).");
   assert.equal(STOP_LINE, "(if you say STOP we'll leave you alone)");

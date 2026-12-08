@@ -262,7 +262,7 @@ def _claude(command: str, prompt: str, tmp: str, env: dict, model: str | None, t
     # Runs inside a temp folder that holds only the ad image, the flyer and the skills,
     # with read, write and web tools and no shell.
     return subprocess.run(cmd, cwd=tmp, capture_output=True, text=True, timeout=timeout,
-                          stdin=subprocess.DEVNULL, env=env)
+                          stdin=subprocess.DEVNULL, env=env, check=False)   # the caller reads the return code
 
 
 def look_and_fix(tmp: str, *, command: str, env: dict, model: str | None, timeout: int,

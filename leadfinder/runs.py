@@ -20,18 +20,22 @@ import argparse
 import json
 import logging
 import os
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 
 log = logging.getLogger("leadfinder.runs")
 
-JOBS = {"daily-leads", "orders", "text-bot", "bot-daily"}
+JOBS = {"daily-leads", "orders", "text-bot", "bot-daily", "db-backup"}
+# Jobs that never use Claude, so their runs say nothing about the Claude sign-in.
+NO_CLAUDE = {"db-backup"}
 
 
 def describe(job: str, result: str, summary: dict | None) -> tuple[str, int | None, int | None]:
     """(one-line detail, leads, target) for this run."""
     if result != "success":
         return f"The run ended in {result}. Open the run on GitHub to see which step failed.", None, None
+    if job == "db-backup":
+        return "A copy of the whole database was saved as a private artifact of this run.", None, None
     if job != "daily-leads" or not summary:
         return "", None, None
     leads, target = int(summary.get("leads") or 0), int(summary.get("target") or 0)
@@ -84,7 +88,7 @@ def main() -> None:
     server, repo, run_id = (os.environ.get(k, "") for k in ("GITHUB_SERVER_URL", "GITHUB_REPOSITORY", "GITHUB_RUN_ID"))
     url = f"{server}/{repo}/actions/runs/{run_id}" if server and repo and run_id else None
     detail, *_ = describe(args.job, result, summary)
-    log.info("%s %s at %s. %s", args.job, result, datetime.now(timezone.utc).isoformat(timespec="seconds"), detail)
+    log.info("%s %s at %s. %s", args.job, result, datetime.now(UTC).isoformat(timespec="seconds"), detail)
     if not os.environ.get("DATABASE_URL", "").strip():
         log.info("No DATABASE_URL, so the run is not recorded.")
         return
@@ -93,7 +97,7 @@ def main() -> None:
 
     db = PgStore().db
     record(db, job=args.job, result=result, started=args.started, run_id=run_id or None, url=url, summary=summary,
-           claude=args.claude)
+           claude=None if args.job in NO_CLAUDE else args.claude)
     app = os.environ.get("CALLING_APP_URL", "").strip()
     if app:
         tell_app(db, app, "/api/watchdog")   # emails the owner about this run or any missed run

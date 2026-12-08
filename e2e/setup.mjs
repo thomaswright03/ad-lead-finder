@@ -1,0 +1,20 @@
+// Before the browser tests: the schema, and a fresh set of made-up leads and Do Not Call results.
+import { readFileSync } from 'node:fs';
+import postgres from 'postgres';
+
+export default async function setup() {
+  const sql = postgres(process.env.E2E_DATABASE_URL || 'postgresql://postgres:postgres@127.0.0.1:5432/e2e', { onnotice: () => {} });
+  try {
+    await sql.unsafe(readFileSync(new URL('../db/schema.sql', import.meta.url), 'utf8'));
+    await sql`truncate leads, activities, orders, dnc_checks, login_tries, lead_touches restart identity cascade`;
+    // 30 leads to call, numbered so the oldest is first in the queue. 2 and 3 are on the Do Not Call list.
+    await sql`insert into leads (page_id, business, kind, phone, trade, city, found_at)
+              select 'e2e-' || g, 'E2E Business ' || g, 'call', '602-555-' || lpad(g::text, 4, '0'), 'pool cleaning', 'Phoenix',
+                     now() - make_interval(hours => g)
+              from generate_series(1, 30) g`;
+    await sql`insert into dnc_checks (phone, listed) select '602555' || lpad(g::text, 4, '0'), g in (2, 3) from generate_series(1, 30) g`;
+    await sql`update leads set status = 'callback' where page_id in ('e2e-2', 'e2e-3')`;   // would be first in the queue if not held back
+  } finally {
+    await sql.end();
+  }
+}

@@ -11,6 +11,7 @@ import { flyerHold, restoreTested } from '@/lib/settings';
 import { flyerHoldAction, restoreTestedAction } from '@/lib/settingsActions';
 import { twilioOn } from '@/lib/twilio';
 import { logged } from '@/lib/log';
+import { MIN_TOKEN_LENGTH, tokenProblem } from '@/lib/statusCore';
 
 export const dynamic = 'force-dynamic';
 export const metadata = { title: 'Settings' };
@@ -22,7 +23,9 @@ const SETUP = [
   [mailOn, 'Emails to you', 'Alerts, missed-run emails and the daily report reach you.', 'You get no alert emails yet: add the email settings', 'RESEND_API_KEY, EMAIL_FROM, BOT_ALERT_TO'],
   [kickOn, 'Quick bot answers', 'The bot answers within a couple of minutes of a reply.', 'The bot only checks for work once an hour: add the GitHub link', 'GITHUB_REPO, GITHUB_DISPATCH_TOKEN'],
   [adminLoginSet, 'Status page sign-in', 'The status page has its own admin sign-in.', 'The status page cannot be opened yet: add an admin name and password', 'ADMIN_USER, ADMIN_PASSWORD'],
-  [() => Boolean(process.env.ADMIN_STATUS_TOKEN), 'Status of the order site', 'The status page includes the order site.', 'The status page cannot ask the order site yet: add the same status token to both apps', 'ADMIN_STATUS_TOKEN'],
+  [() => Boolean(process.env.ADMIN_STATUS_TOKEN) && !tokenProblem(), 'Status of the order site', 'The status page includes the order site.',
+    tokenProblem() ? `The status token is too short (${process.env.ADMIN_STATUS_TOKEN.length} characters), so both apps refuse it: make one of at least ${MIN_TOKEN_LENGTH} characters and set it in both apps`
+      : `The status page cannot ask the order site yet: add the same status token (at least ${MIN_TOKEN_LENGTH} characters) to both apps`, 'ADMIN_STATUS_TOKEN'],
   [pinSet, 'Owner PIN', 'Clearing a conversation asks for your PIN.', 'Clearing a conversation is locked until you add a 4-digit PIN', 'PIN'],
 ];
 
@@ -53,7 +56,7 @@ export default async function Settings() {
         <section className="card">
           <h2>Database backup</h2>
           <p>{tested ? <>Last restore test: <b>{fmtTime(tested).replace(/,? \d.*$/, '')}</b>.</> : <>No restore test is recorded yet.</>}</p>
-          <p className="muted">Every 3 months, restore the database to a scratch branch in Neon and check it opens (the README, &quot;Backups and restore&quot;, says how). Then record it here.</p>
+          <p className="muted">Two kinds of copy: Neon can restore the database to any moment of the last day, and every night a full copy is saved on GitHub (kept 7 days, the Sunday copy 35 days). The status page shows when the last copy was made. Every 3 months, restore the database to a scratch branch in Neon and check it opens (the README, &quot;Backups and restore&quot;, says how). Then record it here.</p>
           <form action={restoreTestedAction} className="row">
             <label className="field inline">Day of the test <input type="date" name="day" defaultValue={today()} max={today()} required /></label>
             <button className="btn">Record the restore test</button>

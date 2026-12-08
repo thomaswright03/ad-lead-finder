@@ -33,7 +33,7 @@ export async function sendSms(to, body, post = fetch, pictures = []) {
   });
   const data = await res.json().catch(() => ({}));
   if (!res.ok) {
-    const e = new Error(data.message || `Twilio refused the text (${res.status}).`);
+    const e = /** @type {Error & { code?: number }} */ (new Error(data.message || `Twilio refused the text (${res.status}).`));
     e.code = data.code;   // 21610 = this person replied STOP
     throw e;
   }

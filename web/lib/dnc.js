@@ -7,12 +7,29 @@ import { isTestPhone } from './testNumbers';
 // number, not by lead, so it survives a lead being deleted and imported again.
 // How the check is done, and why the list itself is never stored: lib/dncWords.js.
 
-export { DNC_WHY, MAX_AGE_DAYS, dncState } from './dncWords.js';
+export { DNC_WHY, MAX_AGE_DAYS } from './dncWords.js';
 
 // The dnc_checks table is in db/schema.sql, applied once per version by lib/schema.js.
 export const dncTable = () => ensureSchema();
 
 export const DIGITS = sql`right(regexp_replace(coalesce(l.phone, ''), '\\D', '', 'g'), 10)`;
+
+/**
+ * SQL: true when the lead `l` must stay out of the call queue because its number is on the
+ * registry (checked in the last 31 days). The same exceptions as the lead card: a business that
+ * said yes to texts or texted first, and the owner's own test phones, are not held back.
+ */
+export const listedSql = () => sql`exists (
+  select 1 from dnc_checks d
+  where d.phone = ${DIGITS} and d.listed and d.checked_at >= now() - make_interval(days => ${MAX_AGE_DAYS})
+    and not exists (select 1 from text_consents c where c.phone = d.phone and c.yes_at is not null)
+    and not exists (select 1 from texts t where t.phone = d.phone and t.direction = 'in')
+    and not exists (select 1 from bot_settings s where s.key = 'test_phones' and d.phone = any(string_to_array(s.value, ','))))`;
+
+/** SQL: true when the lead `l` has a number that has not been checked in the last 31 days. */
+export const dncDueSql = () => sql`(length(${DIGITS}) = 10 and not exists (
+  select 1 from dnc_checks d where d.phone = ${DIGITS} and d.checked_at >= now() - make_interval(days => ${MAX_AGE_DAYS}))
+  and not exists (select 1 from bot_settings s where s.key = 'test_phones' and ${DIGITS} = any(string_to_array(s.value, ','))))`;
 
 /**
  * 'listed' | 'clear' | 'stale' | 'unchecked' for these ten digits. One of the owner's own test
