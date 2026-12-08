@@ -206,9 +206,11 @@ class PgStore:
             ),
         )
 
-    def leads_without_flyer(self, limit: int = 10, retry_failed: bool = False) -> list[dict]:
+    def leads_without_flyer(self, limit: int = 10, retry_failed: bool = False, page_ids: list[str] | None = None) -> list[dict]:
         """Open leads with no flyer yet: ones to call first, then best-ranked. A lead whose number is
-        outside our area codes (area-codes.json) is not called, so it gets no flyer until it is."""
+        outside our area codes (area-codes.json) is not called, so it gets no flyer until it is.
+        ``page_ids`` keeps only those leads. A lead from a texted screenshot (leadfinder/shots.py)
+        has its ad picture in the database, so it comes with the picture itself in "ad_image"."""
         from psycopg.rows import dict_row
 
         from .areas import in_area_sql
@@ -223,11 +225,18 @@ class PgStore:
                    where (flyer_status is null or (%s and flyer_status = 'failed'))
                      and status <> all(%s) and ad_image_url is not null
                      and (kind <> 'call' or {in_area})
+                     and (%s::text[] is null or page_id = any(%s::text[]))
                    order by (kind = 'call') desc, local_number desc, lazy_score desc, found_at
                    limit %s""",
-                (retry_failed, list(skip), limit),
+                (retry_failed, list(skip), page_ids, page_ids, limit),
             )
-            return cur.fetchall()
+            rows = cur.fetchall()
+        for d in rows:
+            if m := re.fullmatch(r"/api/texts/media/(\d+)", d.get("ad_image_url") or ""):
+                pic = self.db.execute("select data, media_type from text_media where id = %s", (int(m.group(1)),)).fetchone()
+                if pic:
+                    d["ad_image"] = (bytes(pic[0]), pic[1])
+        return rows
 
     def used_photos(self) -> set[str]:
         """Stock photo pages that flyers already use, so no two businesses get the same photo."""

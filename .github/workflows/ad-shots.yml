@@ -1,0 +1,60 @@
+name: Ad screenshots
+
+# Leads from screenshots the owner texts in (leadfinder/shots.py): reads each new screenshot, takes
+# the phone from the ad or else from Google Maps, adds the business to Call today with no grading,
+# then makes its flyer. The calling app starts this the moment the pictures arrive; the hourly
+# schedule is the safety net. With nothing waiting, a run ends in a few seconds.
+on:
+  schedule:
+    - cron: "37 14-23,0-3 * * *"   # hourly, 7 AM to 8 PM Phoenix (UTC-7, no daylight saving)
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  shots:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    concurrency:
+      group: ad-shots
+      cancel-in-progress: false
+    env:
+      DATABASE_URL: ${{ secrets.DATABASE_URL }}
+      CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - name: Is there anything to do?
+        id: check
+        run: |
+          if [ -z "$DATABASE_URL" ] || [ -z "$CLAUDE_CODE_OAUTH_TOKEN" ]; then
+            echo "::warning::DATABASE_URL or CLAUDE_CODE_OAUTH_TOKEN secret is missing, so nothing was read."
+            echo "waiting=0" >> "$GITHUB_OUTPUT"; exit 0
+          fi
+          pip install -q "psycopg[binary]>=3.2"
+          echo "waiting=$(python -m leadfinder.shots --check)" >> "$GITHUB_OUTPUT"
+      - uses: actions/setup-node@v7
+        if: steps.check.outputs.waiting != '0'
+        with:
+          node-version: 22
+      - name: Install
+        if: steps.check.outputs.waiting != '0'
+        run: |
+          pip install -q -r requirements.txt pillow
+          docker pull -q "$(python -c 'from leadfinder.enrich import MAPS_IMAGE; print(MAPS_IMAGE)')" \
+            || echo "::warning::The Google Maps scraper image could not be pulled; screenshots without a phone go to No phone."
+          python -m playwright install --with-deps chromium
+          npm install -g --silent "@anthropic-ai/claude-code@$(python -m leadfinder.pins cli)"   # pinned in claude.json
+          git clone -q --depth 1 https://github.com/anthropics/skills "$RUNNER_TEMP/anthropic-skills" || true
+          design=$(find "$RUNNER_TEMP/anthropic-skills" -type d -name frontend-design 2>/dev/null | head -1)
+          if [ -n "$design" ]; then echo "FLYER_EXTRA_SKILLS=$design" >> "$GITHUB_ENV"; fi
+      - name: Read the screenshots and add the leads
+        if: steps.check.outputs.waiting != '0'
+        run: python -m leadfinder.shots --flyers

@@ -20,6 +20,7 @@ import { deleteOld, GROUPS } from './records';
 import { addNote, addTag, cleanTag, removeTag, tagFromLabel } from './tags';
 import { tenDigits } from './twilio';
 import { isTestPhone, MAX_TEST_PHONES, readTestPhones, saveTestPhones } from './testNumbers';
+import { MAX_SHOT_PHONES, readShotPhones, saveShotPhones } from './adShots';
 import { logged } from './log.js';
 
 const SAID_YES_ON_IMPORT = 'Imported with the box ticked: they said yes on a call to being texted.';
@@ -298,6 +299,25 @@ export async function setTestNumbers(_prev, form) {
   console.log(`Test numbers changed by ${await who()}: ${phones.length} on the list`);
   revalidatePath('/', 'layout');
   return { ok: phones.length ? 'Saved.' : 'Saved. No test numbers now.' };
+}
+
+/**
+ * Saves the owner's phones that may text ad screenshots to become leads (lib/adShots.js), after
+ * the PIN. An empty box switches it off.
+ */
+export async function setShotPhones(_prev, form) {
+  await requireOwner();
+  const typed = String(form.get('phones') || '');
+  const phones = readShotPhones(typed);
+  const pieces = typed.split(/[,;\n]+/).filter((x) => x.trim());
+  if (pieces.length !== phones.length && pieces.some((x) => !tenDigits(x))) return { error: 'One of those is not a ten-digit phone number.' };
+  if (phones.length > MAX_SHOT_PHONES) return { error: `At most ${MAX_SHOT_PHONES} numbers.` };
+  const pin = await checkPin(form.get('pin'));
+  if (!pin.ok) return { error: pin.error };
+  await saveShotPhones(phones);
+  console.log(`Screenshot numbers changed by ${await who()}: ${phones.length} on the list`);
+  revalidatePath('/import');
+  return { ok: phones.length ? 'Saved. Text a screenshot to the app\'s number to try it.' : 'Saved. Screenshots by text are off.' };
 }
 
 export async function runBotNow() {

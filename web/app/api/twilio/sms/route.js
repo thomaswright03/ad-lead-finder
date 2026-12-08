@@ -1,3 +1,4 @@
+import { isShotPhone, queueShots, shotsReply, twimlReply } from '@/lib/adShots';
 import { botTables } from '@/lib/bot';
 import { sql } from '@/lib/db';
 import { handleInbound } from '@/lib/inbound';
@@ -15,6 +16,8 @@ const EMPTY = new Response('<?xml version="1.0" encoding="UTF-8"?><Response></Re
   headers: { 'content-type': 'text/xml' },
 });
 
+const xml = (text) => new Response(text, { headers: { 'content-type': 'text/xml' } });
+
 export async function POST(req) {
   const params = Object.fromEntries(new URLSearchParams(await req.text()));
   const h = req.headers;
@@ -30,16 +33,29 @@ export async function POST(req) {
   if (!phone) return EMPTY.clone();
 
   await botTables();
-  const lead = await leadByPhone(phone);
+  const pictures = Math.min(Number(params.NumMedia) || 0, 4);
+  // Screenshots of a weak ad from the owner's own phone: a new lead, not a reply (lib/adShots.js).
+  const shot = pictures > 0 && await isShotPhone(phone).catch(logged('text webhook: isShotPhone()', false));
+  const lead = shot ? null : await leadByPhone(phone);
   const added = await sql`insert into texts (lead_id, phone, direction, body, sid, status)
     values (${lead?.id ?? null}, ${phone}, 'in', ${body}, ${params.MessageSid || null}, 'received')
     on conflict do nothing returning id`;
   if (!added.length) return EMPTY.clone();   // Twilio sent the same message twice
 
   // Pictures they texted (a photo of their work for an order, say): up to four are kept.
-  for (let i = 0; i < Math.min(Number(params.NumMedia) || 0, 4); i += 1) {
+  const mediaIds = [];
+  for (let i = 0; i < pictures; i += 1) {
     const pic = await fetchMedia(params[`MediaUrl${i}`]);
-    if (pic) await sql`insert into text_media (text_id, lead_id, media_type, data) values (${added[0].id}, ${lead?.id ?? null}, ${pic.type}, ${pic.data})`;
+    if (pic) {
+      const [m] = await sql`insert into text_media (text_id, lead_id, media_type, data) values (${added[0].id}, ${lead?.id ?? null}, ${pic.type}, ${pic.data}) returning id`;
+      mediaIds.push(m.id);
+    }
+  }
+
+  if (shot) {
+    if (!mediaIds.length) return xml(twimlReply('Your screenshot came through but could not be opened. Please send it again.'));
+    await queueShots({ textId: added[0].id, mediaIds, note: body });
+    return xml(twimlReply(shotsReply(mediaIds.length)));
   }
 
   // Stop requests, replies a person must read, tags and the bot: all in lib/inbound.js.

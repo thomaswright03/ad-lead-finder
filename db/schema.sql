@@ -326,6 +326,22 @@ create table if not exists job_runs (
 );
 create index if not exists job_runs_job_idx on job_runs (job, finished_at desc);
 
+-- Screenshots of weak ads that the owner texts to the app's number from one of his own phones
+-- (bot_settings key 'shot_phones'). No grading: leadfinder/shots.py reads each one, finds the phone
+-- (on the ad, else Google Maps) and adds the business straight to Call today.
+create table if not exists ad_shots (
+  id         bigserial primary key,
+  text_id    bigint,                                    -- the text the pictures came in (texts.id)
+  media_ids  bigint[] not null,                         -- the pictures (text_media.id)
+  note       text,                                      -- any words sent with them
+  status     text not null default 'new',               -- 'new', 'done' or 'failed'
+  result     text,                                      -- what was added, in plain words
+  lead_ids   bigint[],
+  created_at timestamptz not null default now(),
+  done_at    timestamptz
+);
+create index if not exists ad_shots_new_idx on ad_shots (status) where status = 'new';
+
 -- Call today: the lead a caller has open is held for them (web/lib/holds.js), so two callers
 -- never phone the same business minutes apart. Released by an outcome or when the time runs out.
 alter table leads add column if not exists held_by text;

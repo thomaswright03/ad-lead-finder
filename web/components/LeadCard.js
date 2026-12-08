@@ -48,12 +48,12 @@ export default async function LeadCard({ lead }) {
       {lead.ad_library_url || lead.ad_image_url || lead.page_url ? (
       <Step n="1" title="Look at their ad" hint="So you know what you are talking about before you reach out.">
           <div className="adrow">
-            <AdImage src={lead.ad_image_url} href={lead.ad_library_url} />
+            <AdImage src={lead.ad_image_url} href={lead.ad_library_url || lead.ad_image_url} />
             <div>
               {lead.lazy_reasons && <p className="weak"><b>What is weak about it</b>{lead.lazy_reasons}</p>}
               <p className="links">
-                <a href={lead.ad_library_url} target="_blank" rel="noreferrer">See their ads</a>
-                <a href={lead.page_url} target="_blank" rel="noreferrer">Facebook page</a>
+                {lead.ad_library_url && <a href={lead.ad_library_url} target="_blank" rel="noreferrer">See their ads</a>}
+                {lead.page_url && <a href={lead.page_url} target="_blank" rel="noreferrer">{lead.page_url.includes('instagram.com') ? 'Instagram' : 'Facebook page'}</a>}
                 {lead.messenger_url && <a href={lead.messenger_url} target="_blank" rel="noreferrer">Messenger</a>}
               </p>
               {lead.post_text && <details><summary>Read the ad's text</summary><p className="post">{lead.post_text}</p></details>}
