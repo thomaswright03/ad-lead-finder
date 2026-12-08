@@ -44,7 +44,7 @@ Photos are shrunk in the browser before they are sent (1800 px on the long side)
 | `ADMIN_USER`, `ADMIN_PASSWORD` | Username and password for `/admins`. Without both the status page stays closed. |
 | `RESEND_API_KEY`, `EMAIL_FROM` | Turn on the "Send to customer" email through Resend, e.g. `Wright AI Solutions <orders@wrightaisolutions.org>`. `EMAIL_REPLY_TO` is optional. |
 
-Prices, the sale label, turnaround and revisions text live in `lib/site.js`.
+Prices, the sale label and turnaround text live in `lib/site.js`.
 
 ## Before going public
 
