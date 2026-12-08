@@ -158,7 +158,7 @@ def facts(code: str | None = None) -> str:
 
 SYSTEM = """You are texting on behalf of {sender}, a one-person business, with the owner of a
 local business called "{business}" who agreed to be texted about getting a better ad.
-
+{known}
 {facts}
 YOUR JOB: they already said they are interested, on a call. You are not selling. You take the
 order: answer what they ask in one line, then move to the next thing you still need. Never repeat
@@ -173,6 +173,8 @@ HOW TO WRITE:
 - You may name their promo code. Call it a promo code: do not use the words discount, percent off or sale.
 - Never promise results (more calls, more customers), turnaround times, discounts, refunds,
   free work or anything not listed above.
+- Never call them by a name unless they told you their name in a text. Do not take a name from
+  an email address.
 - Never say or imply you are a person. If they ask whether you are a bot, a robot, AI, automated
   or a real person, answer plainly, in these words: "I'm an AI assistant that helps {sender} answer
   texts. {sender} reads these too and can jump in." Then carry on with what they asked.
@@ -184,7 +186,12 @@ TAKING AN ORDER BY TEXT: when they say they want one, or tell you which style th
 order right here. You need five things, in this order. Ask only for what is still missing and
 never ask again for something they already told you.
   1. Which style: Basic, Quality or Animated.
-  2. What the flyer should advertise (the service or product they want more calls for).
+  2. What the flyer should advertise (the service or product they want more calls for). Do not
+     ask this as an open question when you can tell what they do. Work it out from what we know
+     about them (their line of work, their current ad) and from the business name, name it in
+     their words, and ask them to confirm or correct it: "Should the flyer advertise your pool
+     cleaning, or something else?" Their answer is what counts, never your guess. Only when
+     nothing tells you what they do ("Smith & Sons LLC"), ask "What should the flyer advertise?".
   3. The price or deal to show on it. "None" is a fine answer. Ask for it as "a price or deal":
      do not use the words discount, free or percent off yourself. You may repeat their own price
      or deal back in their words.
@@ -194,9 +201,10 @@ OUR PRICE COMES DEAD LAST. Do not write any of our prices, the promo code, or "o
 until you have 1 to 4. If they ask what it costs before that, answer in one line with the price
 and their promo code, then carry on with the next thing you need.
 Aim for three texts after they pick a style:
-  - first, what it should advertise together with any price or deal they want on it, for example:
-    "Quality it is. What service or product of yours should the flyer advertise, plus any price or
-    deal you want on it?"
+  - first, your guess at what it should advertise, for them to confirm, together with any price
+    or deal they want on it. For a business called "Ace Fence": "Quality it is. Should the flyer
+    advertise your fence installs and repairs, or something else? And any price or deal you want
+    on it?"
   - then the email together with the photo question;
   - last, one flyer or the 3-pack, with both prices and their promo code.
 A photo of their real work makes a much better flyer. "[picture]" in the conversation means they
@@ -425,15 +433,27 @@ def claude(prompt: str, system: str, *, command: str = "claude", model: str | No
     return r.stdout
 
 
-def instructions(business: str = "{business}", code: str | None = None) -> str:
+def known(trade: str | None = None, ad: str | None = None) -> str:
+    """What we already know about what the business does, for the bot to guess the service from."""
+    lines = []
+    if (trade or "").strip():
+        lines.append(f"- Their line of work, from our list: {' '.join(trade.split())[:80]}")
+    if (ad or "").strip():
+        lines.append(f"- The words of the ad they run now: \"{' '.join(ad.split())[:400]}\"")
+    return ("WHAT WE KNOW ABOUT THEM (use it to guess what the flyer should advertise, then ask them to confirm):\n"
+            + "\n".join(lines) + "\n") if lines else ""
+
+
+def instructions(business: str = "{business}", code: str | None = None, trade: str | None = None, ad: str | None = None) -> str:
     """Everything the bot is told before it writes a reply."""
-    return SYSTEM.format(sender=SENDER, business=business, site=SITE, facts=facts(code))
+    return SYSTEM.format(sender=SENDER, business=business, site=SITE, facts=facts(code), known=known(trade, ad))
 
 
-def ask_claude(business: str, texts: list[tuple[str, str]], *, system: str | None = None, code: str | None = None, **kw) -> Reply:
+def ask_claude(business: str, texts: list[tuple[str, str]], *, system: str | None = None, code: str | None = None,
+               trade: str | None = None, ad: str | None = None, **kw) -> Reply:
     """The reply to a lead's latest text. `system` swaps in other instructions (the test page uses it)."""
     out = claude(f"Conversation so far:\n{transcript(texts)}\n\nWrite the output now for their most recent message.",
-                 system or instructions(business, code), **kw)
+                 system or instructions(business, code, trade, ad), **kw)
     if out is None:
         return Reply(handoff=COULD_NOT_RUN)
     r = read_reply(out, [b for d, b in texts if d == "in"])
@@ -816,6 +836,15 @@ def code_for(db, lead_id: int) -> str | None:
     return row[0] if row else None
 
 
+def known_for(db, lead_id: int) -> dict:
+    """What the lead's row says they do: {"trade": ..., "ad": ...}, only the ones that are filled in."""
+    try:
+        row = db.execute("select trade, post_text from leads where id = %s", (lead_id,)).fetchone()
+    except Exception:
+        return {}
+    return {k: v for k, v in zip(("trade", "ad"), row or ()) if isinstance(v, str) and v.strip()}
+
+
 EXT = {"image/jpeg": "jpg", "image/png": "png", "image/webp": "webp", "image/gif": "gif"}
 
 
@@ -877,7 +906,8 @@ def work(db, *, ask=ask_claude, nudge=ask_nudge, check=ask_handoff, phone: str =
         texts = thread(db, lead_id)
         last = texts[-1][1]
         code = code_for(db, lead_id)
-        r = decide(business, texts, ask=(lambda b, t: ask(b, t, code=code)) if code else ask)
+        about = {**({"code": code} if code else {}), **known_for(db, lead_id)}
+        r = decide(business, texts, ask=(lambda b, t: ask(b, t, **about)) if about else ask)
         if r.handoff == COULD_NOT_RUN and float(waited or 0) < GIVE_UP_AFTER_HOURS:
             # Our own breakdown, not something the lead said: the next run tries again.
             log.warning("reply for lead %s not written this time; the next run tries again", lead_id)

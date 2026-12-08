@@ -346,4 +346,23 @@ def test_the_bot_is_told_that_our_price_comes_last():
     told = tb.instructions("Ace Fence")
     assert "OUR PRICE COMES DEAD LAST" in told and "5. One flyer or the 3-pack" in told
     assert told.index("4. The email address") < told.index("5. One flyer or the 3-pack")
-    assert "What service or product of yours should the flyer advertise" in told
+    assert "Should the flyer\n    advertise your fence installs and repairs, or something else?" in told
+
+
+def test_the_bot_guesses_the_service_and_asks_them_to_confirm():
+    told = tb.instructions("Ace Fence")
+    assert "ask them to confirm or correct it" in told and "or something else?" in told
+    assert "WHAT WE KNOW ABOUT THEM" not in told
+    told = tb.instructions("Smith & Sons LLC", trade="Roofer", ad="New roofs  and leak repair.\nCall today")
+    assert "WHAT WE KNOW ABOUT THEM" in told and "from our list: Roofer" in told and '"New roofs and leak repair. Call today"' in told
+    assert "Never call them by a name unless they told you their name" in told
+
+
+def test_what_we_know_comes_from_the_leads_row():
+    class Db:
+        def execute(self, q, args):
+            class R:
+                def fetchone(self):
+                    return ("Fencing", "  ")
+            return R()
+    assert tb.known_for(Db(), 1) == {"trade": "Fencing"}
