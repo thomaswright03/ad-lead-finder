@@ -18,7 +18,7 @@ export const TAGS = {
   'ai-liability-flag':     { label: 'Read this text', tone: 'warn', what: 'The bot sent a text you should read (see the note). Remove the tag once you have.' },
   'ai-dnd-review-needed':  { label: 'Check the text block', tone: 'warn', what: 'Texts to this number are blocked but nothing shows they asked to stop. Check whether the block is a mistake.' },
   'ai-opted-out':          { label: 'Asked to stop', tone: 'bad',  what: 'They asked to stop. Nothing texts them. Only a person removes this, and only if they ask to hear from you again.' },
-  'ai-order-link-sent':    { label: 'Pay link sent', tone: '',     what: 'The bot took their order by text and sent the pay link. Not paid yet (see the note for what they ordered).' },
+  'ai-order-link-sent':    { label: 'Pay link sent', tone: '',     what: 'Their order was taken, by the bot by text or by a caller on the phone, and they have the pay link. Not paid yet (see the note for what they ordered).' },
   'ai-order-placed':       { label: 'Paid order', tone: 'good', what: 'A paid order from this phone number, by text or on the website. Nudges stop.' },
 };
 

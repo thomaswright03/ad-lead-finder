@@ -2,6 +2,7 @@ import { botMode, botTables } from './bot';
 import { sql, today, TZ } from './db';
 import { STOP_CONFIRMATION } from './inbound';
 import { mailOn, mailOwner } from './mail';
+import { OPEN } from './outcomes';
 import { sendReminder } from './records';
 import { optOutAlreadyRecorded, recordOptOut } from './optout';
 import { disallowedLinks, isResubscribeKeyword, latestStopRequest, liabilityFlags, stopRequestReason } from './safety';
@@ -52,6 +53,8 @@ export async function tagOrders() {
     if (seen.has(r.id)) continue;
     seen.add(r.id);
     await addTag(r.id, 'ai-order-placed');
+    // They bought: the lead is Sold and no longer comes back into the call queue.
+    await sql`update leads set status = 'sold', next_follow_up = null, updated_at = now() where id = ${r.id} and status in ${sql(OPEN)}`;
     await addNote(r.id, `AI saw a paid website order from this phone number (order ${r.order_id}). Follow-ups are stopped.`);
     await funnel(r.id, 'ordered');
   }

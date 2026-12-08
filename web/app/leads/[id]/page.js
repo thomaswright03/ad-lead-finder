@@ -2,6 +2,7 @@ import { notFound } from 'next/navigation';
 import DeleteLead from '@/components/DeleteLead';
 import LeadCard from '@/components/LeadCard';
 import Nav from '@/components/Nav';
+import Undo from '@/components/Undo';
 import { requireAuth } from '@/lib/auth';
 import { sql } from '@/lib/db';
 
@@ -28,6 +29,7 @@ export default async function Lead({ params }) {
         <LeadCard lead={lead} />
         <section className="card"><DeleteLead leadId={lead.id} name={lead.business} /></section>
       </main>
+      <Undo />
     </>
   );
 }

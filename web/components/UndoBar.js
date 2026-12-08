@@ -1,0 +1,68 @@
+'use client';
+
+import { useEffect, useRef, useState, useTransition } from 'react';
+import { settleOutcome, undoOutcome } from '@/lib/actions';
+
+/**
+ * The bar that pops up for ten seconds after "what happened" is tapped: what was saved, a line
+ * that runs down, and Undo. When the time is up the tap stands, and what was held for it (the
+ * first text after "Interested") goes out.
+ * @param {{ tap: { id: string, label: string, business: string, hello: boolean, msLeft: number } | null, seconds: number }} props
+ */
+export default function UndoBar({ tap, seconds }) {
+  // The tap being counted down. Kept here so the page's own refreshes do not restart the line.
+  const [live, setLive] = useState(/** @type {null | { id: string, label: string, business: string, hello: boolean, ms: number, until: number }} */ (null));
+  const [left, setLeft] = useState(0);
+  const [note, setNote] = useState('');
+  const [busy, start] = useTransition();
+  const seen = useRef('');
+
+  useEffect(() => {
+    if (!tap || tap.id === seen.current) return;
+    seen.current = tap.id;
+    if (tap.msLeft <= 0) { settleOutcome(); return; }   // found too late to undo: it stands
+    setNote('');
+    setLive({ ...tap, ms: tap.msLeft, until: Date.now() + tap.msLeft });
+  }, [tap]);
+
+  useEffect(() => {
+    if (!live) return undefined;
+    const tick = () => setLeft(Math.max(0, Math.ceil((live.until - Date.now()) / 1000)));
+    tick();
+    const every = setInterval(tick, 250);
+    const done = setTimeout(() => { setLive(null); settleOutcome(); }, Math.max(0, live.until - Date.now()));
+    return () => { clearInterval(every); clearTimeout(done); };
+  }, [live]);
+
+  useEffect(() => {
+    if (!note) return undefined;
+    const t = setTimeout(() => setNote(''), 3500);
+    return () => clearTimeout(t);
+  }, [note]);
+
+  const undo = () => start(async () => {
+    const res = await undoOutcome();
+    setLive(null);
+    setNote(res?.undone ? `Undone. ${res.business || 'The lead'} is back as it was.` : 'Too late to undo: it was already saved.');
+  });
+
+  if (!live && !note) return <div className="undo-slot" aria-live="polite" />;
+  return (
+    <div className="undo-slot" aria-live="polite">
+      {live ? (
+        <div className="undo" role="status">
+          <div className="undo-row">
+            <p>
+              <b>Saved: {live.label}</b>
+              <span>{live.business}{live.hello ? ` · first text goes out in ${left}s` : ''}</span>
+            </p>
+            <button type="button" className="undo-btn" onClick={undo} disabled={busy}>{busy ? 'Undoing…' : 'Undo'}<i>{left}s</i></button>
+          </div>
+          <div className="undo-line" aria-hidden="true"><i key={live.id} style={{ animationDuration: `${live.ms}ms`, width: `${(live.ms / (seconds * 1000)) * 100}%` }} /></div>
+        </div>
+      ) : (
+        <div className="undo done" role="status"><div className="undo-row"><p><b>{note}</b></p></div></div>
+      )}
+    </div>
+  );
+}

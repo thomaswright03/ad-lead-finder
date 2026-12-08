@@ -11,16 +11,29 @@ export const REPEAT_SECONDS = 10;
  * double tap, two open tabs or a network retry wait for each other, and the second finds the first
  * and records nothing. Returns true when this call saved it, false when it was a repeat.
  */
-export async function saveOutcome(db, { id, key, notes = /** @type {string | null} */ (null), by = /** @type {string | null} */ (null), status = /** @type {string | null} */ (null), follow = /** @type {string | null} */ (null) }) {
+export async function saveOutcome(db, args) {
+  return (await logOne(db, args)).saved;
+}
+
+/**
+ * saveOutcome, and what an undo needs (lib/undo.js): { saved, activityId, before, since }.
+ * `before` is the lead as it was (status, tries, follow-up, whose lead), `since` the database's
+ * clock just before anything was written.
+ */
+export async function logOne(db, { id, key, notes = /** @type {string | null} */ (null), by = /** @type {string | null} */ (null), status = /** @type {string | null} */ (null), follow = /** @type {string | null} */ (null) }) {
   return db.begin(async (tx) => {
-    await tx`select id from leads where id = ${id} for update`;
+    const [before] = await tx`
+      select status, attempts, next_follow_up::text as next_follow_up, last_contacted_at, owner, owner_since, owner_at,
+             clock_timestamp() as since
+      from leads where id = ${id} for update`;
     const [repeat] = await tx`
       select 1 from activities
       where lead_id = ${id} and outcome = ${key} and coalesce(notes, '') = ${notes || ''}
         and created_at > clock_timestamp() - make_interval(secs => ${REPEAT_SECONDS})
       limit 1`;
-    if (repeat) return false;
-    await tx`insert into activities (lead_id, outcome, notes, by) values (${id}, ${key}, ${notes}, ${by})`;
+    if (repeat || !before) return { saved: false, activityId: null, before: null, since: null };
+    const { since, ...was } = before;
+    const [{ id: activityId }] = await tx`insert into activities (lead_id, outcome, notes, by) values (${id}, ${key}, ${notes}, ${by}) returning id`;
     if (status) {
       await tx`update leads set status = ${status}, attempts = attempts + 1,
                  next_follow_up = ${follow}, last_contacted_at = now(), updated_at = now()
@@ -37,6 +50,6 @@ export async function saveOutcome(db, { id, key, notes = /** @type {string | nul
         }
       }
     }
-    return true;
+    return { saved: true, activityId, before: was, since };
   });
 }

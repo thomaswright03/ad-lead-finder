@@ -10,13 +10,6 @@ export async function optedOut(phone) {
   return Boolean(row);
 }
 
-export async function thread(leadId) {
-  await textTables();
-  return sql`select t.direction, t.body, t.status, t.seen, t.sent_by, t.created_at, t.pictures,
-                    coalesce((select array_agg(m.id order by m.id) from text_media m where m.text_id = t.id), '{}') as media
-             from texts t where t.lead_id = ${leadId} order by t.created_at, t.id`;
-}
-
 /** Leads whose phone (stored as 602-555-0123) matches these ten digits. */
 export const leadByPhone = async (digits) =>
   (await sql`select id, business, status from leads
