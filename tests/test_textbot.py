@@ -267,3 +267,20 @@ def test_the_bot_may_refuse_a_card_but_never_ask_for_one():
 def test_the_bot_is_told_to_ask_for_a_photo_once():
     told = tb.instructions("Ace Fence")
     assert "ask once" in told and "photo of their work" in told and "[card number removed]" in told
+
+
+def test_the_bot_may_talk_about_the_deal_on_their_flyer():
+    said = ["just one. fence repair", "$50 off any repair over $300. email is test@example.com"]
+    # The two real replies a first test blocked.
+    assert tb.problem("Got it, one Quality flyer for fence repair. What price or deal should it show, like a starting "
+                      "price or a discount you offer? It's fine to say none.", said[:1]) is None
+    assert tb.problem("Got it, one Quality flyer for fence repair with $50 off any repair over $300, sent to "
+                      "test@example.com. Can you text a photo of a fence you repaired for the flyer?", said) is None
+    assert tb.problem("So the flyer says 10% off and free estimates, right?", ["10% off and free estimates"]) is None
+    # Still blocked: a price or discount of ours, and a deal they only asked us for.
+    assert "price" in tb.problem("I can do it for $50", ["just one. fence repair"])
+    assert "promises" in tb.problem("Sure, I can give you a discount")
+    assert "promises" in tb.problem("Yes, the first one is free", ["is the first one free?"])
+    assert "promises" in tb.problem("I guarantee more calls", ["we guarantee our work"])
+    r = tb.read_reply("<text>Got it, $50 off any repair over $300.</text>", said)
+    assert r.text and not r.handoff

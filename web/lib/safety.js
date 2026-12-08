@@ -492,6 +492,16 @@ const DOLLAR = /\$\s?(\d{1,5}(?:,\d{3})*(?:\.\d{1,2})?)/g;
 const BARE_NUMBER = /\d{1,5}(?:,\d{3})*(?:\.\d{1,2})?/g;
 const amounts = (text, pattern) => [...String(text).matchAll(pattern)].map((m) => Number((m[1] ?? m[0]).replace(/,/g, ''))).filter((n) => !Number.isNaN(n));
 
+// Deal words are fine when the bot talks about the deal on THEIR flyer while taking an order: a deal
+// they stated (not one they asked us for) repeated back, or asking what discount they offer.
+const THEIR_DEAL = /\b(?:discounts?|deals?) (?:that )?you (?:offer|run|give|have|want)\b|\byour (?:own )?(?:discount|deal)/i;
+const aboutTheirDeal = (text, match, leadTexts) => {
+  const at = match.index ?? 0;
+  if (THEIR_DEAL.test(text.slice(Math.max(0, at - 12), at + match[0].length + 30))) return true;
+  const stated = leadTexts.filter((t) => t && !String(t).includes('?')).join(' ').toLowerCase();
+  return stated.includes(match[0].trim().toLowerCase());
+};
+
 /**
  * Every flag for one text the bot sent. Empty when the text is fine. At most one flag per rule.
  * `leadTexts` are the lead's own texts: a dollar amount they brought up first may be repeated back.
@@ -504,6 +514,7 @@ export function liabilityFlags(rawText, { leadTexts = [] } = {}) {
     const pattern = new RegExp(rule.pattern.source, `${rule.pattern.flags}g`);
     for (const match of text.matchAll(pattern)) {
       if (rule.unlessNegated && negatedBefore(text, match.index ?? 0)) continue;
+      if (rule.code === 'discount_not_approved' && aboutTheirDeal(text, match, leadTexts)) continue;
       flags.push({ code: rule.code, why: rule.why, quote: match[0].trim() });
       break;
     }

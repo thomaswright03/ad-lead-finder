@@ -198,12 +198,14 @@ class Lab:
             # Live, this saves an unpaid order and the link opens Stripe checkout. Here it is pretend.
             oid = tb.new_order_id()
             if self.deliver(tb.order_text(self.business, r.order, oid), "Order total and pay link. Fixed wording, no AI.", time.monotonic() - began):
-                self.order = {"id": oid, "order": r.order, "paid": False}
+                pictures = sum(1 for i in self.items if i["kind"] == "in" and i.get("picture"))
+                self.order = {"id": oid, "order": r.order, "paid": False, "pictures": pictures}
                 self.tag("ai-order-link-sent")
                 self.note(f"AI took an order by text: {tb.order_summary(r.order, oid)}. Waiting for payment.")
                 self.event("Order taken. On the live app this saves an unpaid order and the link opens the pay page. "
                            "Here the link is pretend: press \"Pretend they paid\" to see what happens next.", "good",
-                           "What the bot gathered: " + json.dumps(r.order, indent=1))
+                           "What the bot gathered: " + json.dumps(r.order, indent=1)
+                           + f"\nPictures they texted that go with the order: {pictures}")
             return
         if tb.SAYS_NO.search(last):
             self.tag("ai-followups-stopped")

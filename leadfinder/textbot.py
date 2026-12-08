@@ -100,7 +100,9 @@ things. Ask only for what is still missing, one or two at a time, and never ask 
 something they already told you:
   1. Which flyer: Basic, Quality or Animated, and one flyer or the 3-pack.
   2. What the flyer should advertise (the service or job they want more calls for).
-  3. The price or deal to show on it. "None" is a fine answer.
+  3. The price or deal to show on it. "None" is a fine answer. Ask for it as "a price or deal":
+     do not use the words discount, free or percent off yourself. You may repeat their own price
+     or deal back in their words.
   4. The email address to send the finished flyer to.
 A photo of their real work makes a much better flyer. "[picture]" in the conversation means they
 texted one. You cannot see pictures, so never describe one. If there is no "[picture]" yet and
@@ -195,9 +197,23 @@ MONEY = re.compile(r"\$\s?(\d[\d,]*(?:\.\d{1,2})?)")
 PROMISE = re.compile(r"\b(guarantee|guaranteed|promise|refund|free\b|discount|% ?off|percent off|today only|within \d+ (hours?|days?))", re.I)
 
 
-def problem(text: str) -> str | None:
-    """Why this draft must not be sent, or None when it is fine."""
+# Deal words are fine when the bot is talking about the deal on THEIR flyer: repeating a deal they
+# stated (not one they asked us for), or asking what discount they offer their own customers.
+DEAL_WORD = re.compile(r"free|discount|% ?off|percent off", re.I)
+THEIR_DEAL = re.compile(r"\b(discounts?|deals?) (that )?you (offer|run|give|have|want)\b|\byour (own )?(discount|deal)", re.I)
+NUMBER = re.compile(r"\d[\d,]*(?:\.\d{1,2})?")
+
+
+def _amount(a: str) -> float:
+    return float(a.replace(",", "").rstrip("."))
+
+
+def problem(text: str, lead_texts=()) -> str | None:
+    """Why this draft must not be sent, or None when it is fine. `lead_texts` are the lead's own
+    texts: a dollar amount or a deal they stated (for their flyer) may be repeated back to them."""
     t = (text or "").strip()
+    theirs = {_amount(a) for said in lead_texts for a in NUMBER.findall(said or "")}
+    stated = " ".join(said.lower() for said in lead_texts if said and "?" not in said)
     if not t:
         return "empty"
     if len(t) > MAX_LEN:
@@ -207,10 +223,12 @@ def problem(text: str) -> str | None:
         if host != SITE.lower():
             return f"link to {host}"
     for amount in MONEY.findall(t):
-        if amount.replace(",", "") not in PRICES:
+        if amount.replace(",", "") not in PRICES and _amount(amount) not in theirs:
             return f"price ${amount} is not on the price list"
-    m = PROMISE.search(t)
-    if m:
+    for m in PROMISE.finditer(t):
+        word = m.group(0).lower()
+        if DEAL_WORD.fullmatch(word) and (word in stated or THEIR_DEAL.search(t[max(0, m.start() - 12):m.end() + 30])):
+            continue
         return f'promises something ("{m.group(0)}")'
     for m in PAY_DETAILS.finditer(t):
         # "I can't take a card number by text" is the right thing to say; asking for one is not.
@@ -247,7 +265,7 @@ def read_order(raw: str) -> tuple[dict | None, str]:
     return order, ""
 
 
-def read_reply(raw: str) -> Reply:
+def read_reply(raw: str, lead_texts=()) -> Reply:
     raw = (raw or "").strip()
     m = re.search(r"<order>(.*?)</order>", raw, re.S)
     if m:
@@ -256,7 +274,7 @@ def read_reply(raw: str) -> Reply:
     m = re.search(r"<text>(.*?)</text>", raw, re.S)
     if m:
         text = re.sub(r"\s+", " ", m.group(1)).strip()
-        bad = problem(text)
+        bad = problem(text, lead_texts)
         return Reply(handoff=f"the bot's draft was blocked: {bad}") if bad else Reply(text=text)
     m = re.search(r"HANDOFF:\s*(.+)", raw)
     if m:
@@ -317,7 +335,7 @@ def ask_claude(business: str, texts: list[tuple[str, str]], *, system: str | Non
                  system or instructions(business), **kw)
     if out is None:
         return Reply(handoff=COULD_NOT_RUN)
-    r = read_reply(out)
+    r = read_reply(out, [b for d, b in texts if d == "in"])
     r.raw = out.strip()
     return r
 
