@@ -30,7 +30,8 @@ function Bars({ rows, labels }) {
   );
 }
 
-export default async function Report() {
+export default async function Report({ searchParams }) {
+  const sp = await searchParams;
   await requireAuth();
   const t = today();
   const day = sql`(created_at at time zone ${TZ})::date`;
@@ -86,7 +87,7 @@ export default async function Report() {
           </table>
         </div>
         <h3 className="sub">Calling</h3>
-        <CallStats />
+        <CallStats range={typeof sp?.range === 'string' ? sp.range : undefined} />
         <div className="tiles">
           <div><CountUp value={tot.today || 0} /><span>calls and messages today</span></div>
           <div><CountUp value={tot.week || 0} /><span>in the last 7 days</span></div>

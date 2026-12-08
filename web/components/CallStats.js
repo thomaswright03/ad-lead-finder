@@ -1,4 +1,5 @@
-import { callStats } from '@/lib/callStats';
+import Link from 'next/link';
+import { callStats, RANGES, rangeOf } from '@/lib/callStats';
 import { logged } from '@/lib/log';
 
 const money = (n) => `$${Number(n || 0).toFixed(2)}`;
@@ -37,10 +38,20 @@ function Board({ title, hint, rows, value, text, empty }) {
 }
 
 // Results, the calling part: a pie of how every called lead ended, how often someone picks up,
-// how many warm leads buy (overall and per salesperson), and three leaderboards. All time.
-export default async function CallStats() {
-  const s = await callStats().catch(logged('CallStats: callStats()', null));
-  if (!s) return <p className="notice">The calling numbers could not be read just now. Reload the page.</p>;
+// how many warm leads buy (overall and per salesperson), and three leaderboards. The filter at the
+// top (?range=week, month, year or all) sets how far back they look.
+export default async function CallStats({ range }) {
+  const [key, , days] = rangeOf(range);
+  const s = await callStats(days).catch(logged('CallStats: callStats()', null));
+  const filter = (
+    <nav className="cs-range" aria-label="Time range">
+      {RANGES.map(([k, name]) => (
+        <Link key={k} href={k === 'all' ? '/report' : `/report?range=${k}`} scroll={false} className={k === key ? 'on' : undefined} aria-current={k === key ? 'true' : undefined}>{name}</Link>
+      ))}
+    </nav>
+  );
+  if (!s) return <>{filter}<p className="notice">The calling numbers could not be read just now. Reload the page.</p></>;
+  const when = days ? ` in the last ${days} days` : ' so far';
   let turned = 0;
   const slices = s.pie.map((p) => {
     const from = turned;
@@ -49,12 +60,13 @@ export default async function CallStats() {
   });
   return (
     <div className="callstats">
+      {filter}
       <section className="card cs-ends">
         <div className="cs-head">
           <h3>How every called lead ended</h3>
-          <p className="muted">The last button tapped on each of the {s.called} lead{s.called === 1 ? '' : 's'} called so far.{s.uncalled > 0 ? ` ${s.uncalled} more ${s.uncalled === 1 ? 'has' : 'have'} not been called yet.` : ''}</p>
+          <p className="muted">The last button tapped on each of the {s.called} lead{s.called === 1 ? '' : 's'} called{when}.{s.uncalled > 0 ? ` ${s.uncalled} ${s.uncalled === 1 ? 'lead has' : 'leads have'} not been called yet.` : ''}</p>
         </div>
-        {s.called === 0 ? <p className="muted cs-empty">No calls logged yet. The pie fills in as you tap what happened on Call today.</p> : (
+        {s.called === 0 ? <p className="muted cs-empty">{days ? 'No calls logged in this time.' : 'No calls logged yet.'} The pie fills in as you tap what happened on Call today.</p> : (
           <div className="cs-split">
             <svg className="cs-pie" viewBox="0 0 200 200" role="img" aria-label={`Pie chart: ${slices.map((p) => `${p.label} ${p.pct}%`).join(', ')}`}>
               {slices.length === 1

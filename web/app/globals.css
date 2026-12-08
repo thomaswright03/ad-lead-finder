@@ -829,3 +829,26 @@ a.cc-ads:hover { border-color: var(--ink); background: var(--soft); }
   .cs-boards { gap: var(--space-5); }
 }
 @media (max-width: 640px) { .cs-split { grid-template-columns: 1fr; gap: var(--space-5); } .cs-pie { max-width: 220px; margin: 0 auto; } .cs-big { font-size: var(--fs-4xl); } }
+.cs-range { display: inline-flex; gap: var(--space-half); padding: var(--space-1); border-radius: 12px; background: var(--soft); border: 1px solid var(--line); justify-self: start; }
+.cs-range a { padding: var(--space-2) var(--space-4); border-radius: 9px; font-size: var(--fs-sm); font-weight: 600; color: var(--muted); text-decoration: none; white-space: nowrap; }
+.cs-range a:hover { color: var(--ink); }
+.cs-range a.on { background: var(--card); color: var(--ink); box-shadow: var(--shadow); }
+@media (max-width: 640px) { .cs-range { display: grid; grid-template-columns: repeat(4, 1fr); justify-self: stretch; } .cs-range a { text-align: center; padding: var(--space-2) var(--space-1); } }
+
+/* ---- Phones: the pipeline strip and Up next ---- */
+@media (max-width: 640px) {
+  /* The strip scrolls sideways one stop at a time, with a fade on the right that shows there is more. */
+  main > section.pipeline { padding: var(--space-3) 0 var(--space-2); scroll-snap-type: x mandatory; scroll-padding: 0 var(--space-3); scrollbar-width: none;
+    -webkit-mask-image: linear-gradient(90deg, #000 82%, transparent); mask-image: linear-gradient(90deg, #000 82%, transparent); }
+  main > section.pipeline::-webkit-scrollbar { display: none; }
+  .pipeline header { min-width: 0; position: sticky; left: 0; flex-direction: column; align-items: flex-start; gap: var(--space-2); padding: 0 var(--space-4) var(--space-3); }
+  .pl-key { flex-wrap: wrap; gap: var(--space-1) var(--space-3); white-space: normal; }
+  .pipeline ol { min-width: 0; width: max-content; padding: 0 var(--space-2); }
+  .stop { flex: 0 0 132px; scroll-snap-align: start; padding: var(--space-2) var(--space-3); }
+  .stop:last-child { margin-right: 48px; }
+  .stop-n { font-size: var(--fs-xl); }
+  /* Up next: tags drop under the name instead of squeezing it into one word per line. */
+  .list a { flex-wrap: wrap; row-gap: var(--space-2); }
+  .list-main { flex: 1 1 150px; }
+  .list-side { flex: 0 1 auto; flex-wrap: wrap; gap: var(--space-2); }
+}

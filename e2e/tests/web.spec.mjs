@@ -93,6 +93,9 @@ test('Results shows the calling pie, the rates and the leaderboards', async ({ p
   await page.goto(`${WEB}/report`);
   const stats = page.locator('.callstats');
   await expect(stats).toContainText('How every called lead ended');
+  await stats.locator('.cs-range').getByRole('link', { name: 'Week', exact: true }).click();
+  await expect(page).toHaveURL(/range=week/);
+  await expect(stats.locator('.cs-range a.on')).toHaveText('Week');
   await expect(stats.locator('.cs-pie path, .cs-pie circle').first()).toBeVisible();
   await expect(stats).toContainText('People who answer');
   await expect(stats).toContainText('Closing rate by salesperson');

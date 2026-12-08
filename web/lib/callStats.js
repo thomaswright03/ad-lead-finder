@@ -18,6 +18,12 @@ export const SLICES = [
   ['buy_now', 6], ['disconnected', 7], ['do_not_call', 8], ['no_answer', 'quiet'], ['other', 'other'],
 ];
 
+/** The time filter on Results: how far back the calling numbers look. */
+/** @type {Array<[string, string, number | null]>} */
+export const RANGES = [['week', 'Week', 7], ['month', 'Month', 30], ['year', 'Year', 365], ['all', 'All time', null]];
+/** The range from the page address (?range=week), or All time. */
+export const rangeOf = (v) => RANGES.find(([k]) => k === v) || RANGES[3];
+
 const keyOf = (name) => String(name || '').trim().toLowerCase().replace(/\s+/g, ' ');
 const pct = (a, b) => (b ? Math.round((a / b) * 100) : null);
 
@@ -25,10 +31,12 @@ const pct = (a, b) => (b ? Math.round((a / b) * 100) : null);
  * taps:   [{ outcome, by, n }]            every call button tapped, by who tapped it
  * finals: [{ outcome, n }]                each called lead's latest call button
  * warm:   [{ lead_id, by }]               leads someone marked Interested or Wants to buy now
- * paid:   [{ lead_id, owner, price }]     paid orders, matched to their lead
+ * paid:   [{ lead_id, owner, price }]     paid orders in the time range, matched to their lead
+ * bought: [lead_id]                       every lead with a paid order, any time (for the close rate;
+ *                                         defaults to the leads in paid)
  * uncalled: how many call leads have no call logged yet
  */
-export function shape({ taps = [], finals = [], warm = [], paid = [], uncalled = 0 }) {
+export function shape({ taps = [], finals = [], warm = [], paid = [], bought: boughtIds = null, uncalled = 0 }) {
   // The pie: how each called lead ended.
   const ended = new Map();
   for (const f of finals) {
@@ -45,7 +53,7 @@ export function shape({ taps = [], finals = [], warm = [], paid = [], uncalled =
   const total = taps.filter((t) => CALLS.includes(t.outcome)).reduce((a, t) => a + Number(t.n), 0);
 
   // Who bought: leads with a paid order.
-  const boughtLeads = new Set(paid.filter((p) => p.lead_id != null).map((p) => String(p.lead_id)));
+  const boughtLeads = new Set((boughtIds ?? paid.map((p) => p.lead_id)).filter((id) => id != null).map(String));
   const warmLeads = new Set(warm.map((w) => String(w.lead_id)));
   const bought = [...warmLeads].filter((id) => boughtLeads.has(id)).length;
 
@@ -79,24 +87,29 @@ export function shape({ taps = [], finals = [], warm = [], paid = [], uncalled =
   };
 }
 
-/** Reads the numbers from the database (all time). */
-export async function callStats() {
+/** Reads the numbers from the database, for the last `days` days (null = all time).
+ * @param {number | null} [days] */
+export async function callStats(days = null) {
   const { sql } = await import('./db.js');
   const { ensureSchema } = await import('./schema.js');
   await ensureSchema();
-  const taps = await sql`select outcome, coalesce(by, '') as by, count(*)::int as n from activities where outcome in ${sql(CALLS)} group by 1, 2`;
+  const since = days ? new Date(Date.now() - days * 86400_000) : new Date(0);
+  const taps = await sql`select outcome, coalesce(by, '') as by, count(*)::int as n from activities
+    where outcome in ${sql(CALLS)} and created_at >= ${since} group by 1, 2`;
+  // How each lead called in the range ended: its latest call button in the range.
   const finals = await sql`
     select outcome, count(*)::int as n from (
-      select distinct on (lead_id) lead_id, outcome from activities where outcome in ${sql(CALLS)}
+      select distinct on (lead_id) lead_id, outcome from activities where outcome in ${sql(CALLS)} and created_at >= ${since}
       order by lead_id, created_at desc, id desc) x group by 1`;
   const [{ n: uncalled }] = await sql`
     select count(*)::int as n from leads l where l.kind = 'call'
       and not exists (select 1 from activities a where a.lead_id = l.id and a.outcome in ${sql(CALLS)})`;
-  const warm = await sql`select distinct lead_id, coalesce(by, '') as by from activities where outcome in ${sql(WARM)}`;
+  const warm = await sql`select distinct lead_id, coalesce(by, '') as by from activities where outcome in ${sql(WARM)} and created_at >= ${since}`;
   // A paid order belongs to the lead it names, or, for a website order, to the lead with its phone
   // number. The sale is tied to whoever was credited for it on Payouts, else to the lead's owner.
-  const paid = await sql`
-    select distinct on (o.id) l.id as lead_id, coalesce(pp.name, l.owner) as owner, (o.data->>'price')::float as price
+  const all = await sql`
+    select distinct on (o.id) l.id as lead_id, coalesce(pp.name, l.owner) as owner, (o.data->>'price')::float as price,
+           coalesce((o.data->>'paidAt')::timestamptz, o.created_at) as paid_at
     from orders o
     left join leads l on l.id::text = o.data->>'leadId'
       or (coalesce(o.data->>'leadId', '') = '' and length(regexp_replace(coalesce(l.phone, ''), '\\D', '', 'g')) >= 10
@@ -105,5 +118,7 @@ export async function callStats() {
     left join people pp on pp.key = p.person
     where o.status = 'paid' and (o.data->>'business') not ilike 'TEST ORDER%' and (l.id is not null or pp.key is not null)
     order by o.id, l.id`.catch((e) => { if (e.code === '42P01') return []; throw e; });
-  return shape({ taps, finals, warm, paid, uncalled });
+  // Sales count in the range they were paid; a warm lead from the range counts as closed whenever it paid.
+  const paid = all.filter((o) => new Date(o.paid_at) >= since);
+  return shape({ taps, finals, warm, paid, bought: all.map((o) => o.lead_id), uncalled });
 }
