@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import { TIERS, SALE_LABEL, TURNAROUND, REVISIONS, money } from '@/lib/site';
+import { TIERS, SALE_LABEL, TURNAROUND, money } from '@/lib/site';
 
 export default function Home() {
   return (
@@ -158,10 +158,6 @@ export default function Home() {
             <details>
               <summary>How fast will I get it?</summary>
               <p>Within {TURNAROUND} of your order, by text and email.</p>
-            </details>
-            <details>
-              <summary>What if I don&apos;t like it?</summary>
-              <p>Every order includes {REVISIONS}. Tell us what to fix and we&apos;ll send a new version.</p>
             </details>
             <details>
               <summary>Why only real photos?</summary>

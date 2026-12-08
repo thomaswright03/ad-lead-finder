@@ -43,7 +43,6 @@ export const SALE_LABEL = '40% off';
 
 // Placeholders for Thomas to confirm before the site goes public.
 export const TURNAROUND = '2 business days';
-export const REVISIONS = 'one round of changes';
 
 export const money = (n) => '$' + (Number.isInteger(n) ? n : n.toFixed(2));
 const ALIASES = { three: 'quality-3' }; // old link
