@@ -4,6 +4,7 @@ import { requireAuth } from '@/lib/auth';
 import { fmtTime, sql } from '@/lib/db';
 import { GOOGLE_STEPS, STUCK, googleLink } from '@/lib/flyerPhoto';
 import { PACKAGES } from '@/lib/payoutRules';
+import DeleteOrder from './DeleteOrder';
 import PhotoForm from './PhotoForm';
 
 export const dynamic = 'force-dynamic';
@@ -12,7 +13,7 @@ export const metadata = { title: 'Flyer needs a photo' };
 // One paid order's flyer. The "URGENT FLYER NOTICE" email links here when no background photo was
 // good enough: the page shows why, links to the lead, and takes a photo the owner found by hand.
 export default async function FlyerOrder({ params }) {
-  await requireAuth();
+  const me = await requireAuth();
   const id = String((await params).id || '');
   if (!/^[\w-]{6,64}$/.test(id)) notFound();
   const [o] = await sql`select id, status, flyer_status, flyer_notes, flyer_made_at, sent_at, created_at, data from orders where id = ${id}`;
@@ -65,6 +66,7 @@ export default async function FlyerOrder({ params }) {
             <pre style={{ whiteSpace: 'pre-wrap' }}>{o.flyer_notes}</pre>
           </details>
         )}
+        {me.role === 'owner' && <section className="card"><DeleteOrder id={o.id} name={d.business || 'this customer'} /></section>}
       </main>
     </>
   );
