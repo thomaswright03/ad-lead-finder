@@ -313,7 +313,12 @@ th, td { padding: var(--space-3) var(--space-3) var(--space-3) 0; border-bottom:
 .btn:focus-visible, a:focus-visible, summary:focus-visible, input:focus-visible { outline: 3px solid var(--blue); outline-offset: 2px; }
 .price { transition: transform .18s var(--ease), border-color .18s var(--ease), box-shadow .18s var(--ease); }
 .price:hover { transform: translateY(-3px); box-shadow: 0 18px 40px rgba(0,0,0,.35); }
-.faq details > p { animation: rise .22s var(--ease-out) both; }
+/* FAQ answers open and close smoothly (height and fade) where the browser can animate to "auto";
+   elsewhere they open with a short rise and close at once. */
+:root { interpolate-size: allow-keywords; }
+.faq details::details-content { block-size: 0; overflow: clip; opacity: 0; transition: block-size var(--t-med) var(--ease-out), opacity var(--t-med) var(--ease-out), content-visibility var(--t-med) allow-discrete; }
+.faq details[open]::details-content { block-size: auto; opacity: 1; }
+@supports not selector(::details-content) { .faq details > p { animation: rise .22s var(--ease-out) both; } }
 .faq summary { transition: color .15s var(--ease); }
 .faq summary:hover { color: var(--white); }
 .pick label, .qty label { transition: border-color .15s var(--ease), background-color .15s var(--ease), transform .12s var(--ease); }
@@ -322,8 +327,14 @@ th, td { padding: var(--space-3) var(--space-3) var(--space-3) 0; border-bottom:
 .err, .notice, .field-err, .promo-ok, .promo-bad, .status-row, .card { animation: fade .22s var(--ease-out) both; }
 /* Route changes ease in (app/template.js); dialogs and chosen pictures grow in; removed pictures leave smoothly. */
 .route { animation: fade var(--t-med) var(--ease-out) both; }
-dialog.confirm[open] { animation: rise var(--t-med) var(--ease-out) both; }
-dialog.confirm::backdrop { background: rgba(0,0,0,.6); animation: fade var(--t-med) var(--ease-out) both; }
+/* The confirm dialog rises in and sinks out again (closing used to snap). Browsers without
+   @starting-style simply show and hide it at once. */
+dialog.confirm { opacity: 0; transform: translateY(10px); transition: opacity var(--t-med) var(--ease-out), transform var(--t-med) var(--ease-out), overlay var(--t-med) allow-discrete, display var(--t-med) allow-discrete; }
+dialog.confirm[open] { opacity: 1; transform: none; }
+@starting-style { dialog.confirm[open] { opacity: 0; transform: translateY(10px); } }
+dialog.confirm::backdrop { background: rgba(0,0,0,0); transition: background-color var(--t-med) var(--ease-out), overlay var(--t-med) allow-discrete, display var(--t-med) allow-discrete; }
+dialog.confirm[open]::backdrop { background: rgba(0,0,0,.6); }
+@starting-style { dialog.confirm[open]::backdrop { background: rgba(0,0,0,0); } }
 .picker-thumbs li { animation: thumb-in var(--t-med) var(--ease-out) both; }
 @keyframes thumb-in { from { opacity: 0; transform: scale(.9); } to { opacity: 1; transform: none; } }
 .picker { transition: border-color var(--t-fast) var(--ease), background-color var(--t-fast) var(--ease); }
@@ -403,7 +414,6 @@ dialog.confirm .field { margin: var(--space-4) 0; }
 .pv-flyer::after { content: "EXAMPLE"; position: absolute; left: 50%; top: 34%; transform: translate(-50%, -50%) rotate(-28deg); font-weight: 900; font-size: 15cqw; letter-spacing: .08em;
   color: rgba(255,255,255,.13); pointer-events: none; white-space: nowrap; }
 .pv-flyer:not(.has-photo)::after { top: 12%; left: 38%; font-size: 9cqw; transform: translate(-50%, -50%) rotate(-12deg); }
-.pv-head, .pv-deal, .pv-price { transition: font-size var(--t-med) var(--ease); }
 @media (min-width: 1000px) {
   .form.with-preview { max-width: none; grid-template-columns: minmax(0, 760px) 320px; column-gap: var(--space-8); row-gap: 0; align-items: start; }
   .form.with-preview > * { grid-column: 1; }
