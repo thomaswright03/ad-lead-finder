@@ -26,17 +26,6 @@ export const SLICES = [
   ['other', 'other'],
 ];
 
-/** The time filter on Results: how far back the calling numbers look. */
-/** @type {Array<[string, string, number | null]>} */
-export const RANGES = [
-  ['week', 'Week', 7],
-  ['month', 'Month', 30],
-  ['year', 'Year', 365],
-  ['all', 'All time', null],
-];
-/** The range from the page address (?range=week), or All time. */
-export const rangeOf = (v) => RANGES.find(([k]) => k === v) || RANGES[3];
-
 const keyOf = (name) =>
   String(name || '')
     .trim()

@@ -1,5 +1,4 @@
-import Link from 'next/link';
-import { callStats, RANGES, rangeOf } from '@/lib/callStats';
+import { callStats } from '@/lib/callStats';
 import { logged } from '@/lib/log';
 
 const money = (n) => `$${Number(n || 0).toFixed(2)}`;
@@ -42,24 +41,14 @@ function Board({ title, hint, rows, value, text, empty }) {
 }
 
 // Results, the calling part: a pie of how every called lead ended, how often someone picks up,
-// how many warm leads buy (overall and per salesperson), and three leaderboards. The filter at the
-// top (?range=week, month, year or all) sets how far back they look.
-export default async function CallStats({ range }) {
-  const [key, , days] = rangeOf(range);
+// how many warm leads buy (overall and per salesperson), and three leaderboards. The one period
+// control at the top of Results (?days=) sets how far back they look, the same as for the steps above.
+/** @param {{ days: number }} props */
+export default async function CallStats({ days }) {
   const s = await callStats(days).catch(logged('CallStats: callStats()', null));
-  const filter = (
-    <nav className="cs-range" aria-label="Time range">
-      {RANGES.map(([k, name]) => (
-        <Link key={k} href={k === 'all' ? '/report' : `/report?range=${k}`} scroll={false} className={k === key ? 'on' : undefined} aria-current={k === key ? 'true' : undefined}>
-          {name}
-        </Link>
-      ))}
-    </nav>
-  );
   if (!s)
     return (
       <>
-        {filter}
         <p className="notice">The calling numbers could not be read just now. Reload the page.</p>
       </>
     );
@@ -72,7 +61,6 @@ export default async function CallStats({ range }) {
   });
   return (
     <div className="callstats">
-      {filter}
       <section className="card cs-ends">
         <div className="cs-head">
           <h3>How every called lead ended</h3>

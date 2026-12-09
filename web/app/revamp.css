@@ -253,7 +253,7 @@ main > section.rs-funnel { padding: var(--space-6); border-radius: 22px; }
 .rs-funnel .funnel-n { text-align: right; font-size: var(--fs-2xl); letter-spacing: -.03em; font-variant-numeric: tabular-nums; min-height: 44px; display: grid; align-items: center; justify-content: end; }
 @media (max-width: 900px) { .rs-hero { grid-template-columns: 1fr 1fr 1fr; } .rs-money { grid-column: 1 / -1; } }
 @media (max-width: 640px) {
-  .rs-range { display: grid; grid-template-columns: repeat(3, 1fr); width: 100%; } .rs-range a { text-align: center; padding: var(--space-3) var(--space-1); }
+  .rs-range { display: grid; grid-template-columns: repeat(2, 1fr); width: 100%; } .rs-range a { text-align: center; padding: var(--space-3) var(--space-1); }
   .rs-kpi { padding: var(--space-3); min-height: 108px; } .rs-kpi b { font-size: var(--fs-2xl); } .rs-kpi span { font-size: var(--fs-3xs); letter-spacing: .04em; } .rs-kpi small { font-size: var(--fs-2xs); }
   main > section.rs-funnel { padding: var(--space-4); }
   .rs-funnel li { grid-template-columns: 24px minmax(0, 1fr) 3em; gap: var(--space-3); }

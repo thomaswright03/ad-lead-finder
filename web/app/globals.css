@@ -459,6 +459,8 @@ input.wide-input { width: 100%; font-family: ui-monospace, Menlo, monospace; fon
 .side .on .side-dot.bars i { background: var(--white); }
 .side-name { flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .side-n { font-size: var(--fs-xs); font-weight: 600; font-variant-numeric: tabular-nums; color: var(--pl-dim); }
+.side-name small { display: block; font-size: var(--fs-2xs); font-weight: 500; color: var(--pl-dim); overflow: hidden; text-overflow: ellipsis; }
+.side:not(.closed) .side-n { display: none; } /* the open menu says it in words under the name */
 .side .on .side-n { color: var(--white); }
 .side-alert { width: 7px; height: 7px; border-radius: 50%; background: var(--pl-warn); box-shadow: 0 0 0 3px rgba(255, 149, 128, .18); flex: none; margin-left: calc(-1 * var(--space-1)); }
 .side-rest { margin-top: var(--space-4); padding-top: var(--space-4); border-top: 1px solid rgba(255, 255, 255, .08); }

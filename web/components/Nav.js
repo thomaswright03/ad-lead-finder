@@ -69,8 +69,14 @@ export default async function Nav({ current, wide }) {
                 <span className="side-dot">
                   <i />
                 </span>
-                <span className="side-name">{s.name}</span>
-                <span className="side-n">{s.value}</span>
+                {/* The count with its words ("28 to call") under the name; the bare number only in the narrow menu. */}
+                <span className="side-name">
+                  {s.name}
+                  <small>{s.line}</small>
+                </span>
+                <span className="side-n" aria-hidden="true">
+                  {s.value}
+                </span>
                 {s.alert && <span className="side-alert" title={s.alert.text} />}
               </Link>
             </li>

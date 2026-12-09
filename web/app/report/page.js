@@ -76,7 +76,6 @@ export default async function Report({ searchParams }) {
   // One stretch of time at a time (30 days unless picked): the money, three headline numbers, then the six steps as bars.
   const [span, name] = WINDOWS.find(([d]) => String(d) === sp?.days) || WINDOWS[2];
   const within = String(name).toLowerCase();
-  const range = typeof sp?.range === 'string' ? sp.range : undefined;
   const f = await funnelFor(span).catch((e) => {
     console.error('Results not counted:', e.message);
     return null;
@@ -97,7 +96,7 @@ export default async function Report({ searchParams }) {
             {WINDOWS.map(([d, label]) => (
               <Link
                 key={d}
-                href={`/report?${new URLSearchParams({ ...(range ? { range } : {}), ...(d === 30 ? {} : { days: String(d) }) })}`}
+                href={d === 30 ? '/report' : `/report?days=${d}`}
                 scroll={false}
                 className={d === span ? 'on' : undefined}
                 aria-current={d === span ? 'true' : undefined}
@@ -165,7 +164,7 @@ export default async function Report({ searchParams }) {
           </>
         )}
         <h3 className="sub">Calling</h3>
-        <CallStats range={range} />
+        <CallStats days={Number(span)} />
         <div className="tiles">
           <div>
             <CountUp value={tot.today || 0} />

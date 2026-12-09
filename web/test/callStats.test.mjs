@@ -121,14 +121,6 @@ test('nothing logged yet: no slices, no rates, empty boards', () => {
   assert.deepEqual([s.people, s.boards.calls, s.boards.close, s.boards.sales], [[], [], [], []]);
 });
 
-test('the time filter: week, month, year, all time; anything else is all time', async () => {
-  const { rangeOf } = await import('../lib/callStats.js');
-  assert.deepEqual(
-    ['week', 'month', 'year', 'all', 'nonsense', undefined].map((r) => rangeOf(r)[2]),
-    [7, 30, 365, null, null, null],
-  );
-});
-
 test('a warm lead in the range counts as closed even when it paid outside the range; sales count only in the range', () => {
   const s = shape({ warm: [{ lead_id: 1, by: 'Mike' }], paid: [], bought: [1] });
   assert.deepEqual(s.close, { bought: 1, warm: 1, pct: 100 });

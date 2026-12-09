@@ -36,11 +36,12 @@ export default async function Report({ searchParams }) {
       <Nav current="botreport" />
       <main>
         <p>
-          <Link href="/bot">‹ Back to the bot</Link>
+          <Link href="/report">‹ Results</Link> · <Link href="/bot">The bot</Link>
         </p>
         <h1>Daily bot report</h1>
         <p className="muted">
-          Built each morning for the day before. {mailOn() ? 'It is also emailed to the owner.' : 'It is not emailed yet: email is not set up (see Settings).'}
+          Built each morning for the day before (the bot runs hourly, 8 AM to 7 PM).{' '}
+          {mailOn() ? 'It is also emailed to the owner.' : 'It is not emailed yet: email is not set up (see Settings).'}
         </p>
         <form action={runDailyNow} className="row quiet">
           <span className="muted">{days.length ? `Showing ${d.label}.` : 'No report yet. The first one arrives tomorrow morning.'}</span>
