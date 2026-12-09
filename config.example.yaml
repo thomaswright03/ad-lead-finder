@@ -120,7 +120,8 @@ filters:
   # on this computer (Apple Vision via the ocrmac package; free, no API key).
   require_phone: true
   # The area codes we call are set in ONE place: area-codes.json (or the CALL_AREA_CODES setting).
-  # Leads with other area codes are saved for later, rank last and do not count towards daily_target.
+  # Leads with other area codes are still called and texted (marked "Outside area codes"), rank
+  # after the Arizona ones and do not count towards daily_target.
   ocr_images: true
   # No phone in the ad? First its other ads (already loaded), then the website its ads link to
   # (a plain web request, which Facebook can't block), then its public Facebook page (logged out;

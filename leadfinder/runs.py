@@ -106,6 +106,10 @@ def describe(job: str, result: str, summary: dict | None, *, earlier: int = 0, f
         line = "A copy of the whole database was saved as a private artifact of this run."
         if summary and summary.get("restore_ok"):
             line += f" It was restored into a scratch database and all {summary.get('rows', 0)} rows in {summary.get('tables', 0)} tables were there."
+            if summary.get("checksums"):
+                line += f" The contents of {', '.join(summary['checksums'])} match the live database."
+            if summary.get("restore_seconds") is not None:
+                line += f" Restoring took {summary['restore_seconds']} seconds."
         return line, None, None
     if job != "daily-leads" or not summary:
         return "", None, None

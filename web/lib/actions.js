@@ -147,8 +147,8 @@ export async function buyNow(_prev, form) {
   const result = { ok: true, link, order: orderNo(number, data.id), name: pkg.name, price: pkg.price, code: data.promo, email: data.email, phone: lead.phone, again: Boolean(recent), texted: false, textError: '', emailed: /** @type {boolean | null} */ (null) };
   if (recent) return result;
   // The pay link always goes by text to the number just called: they asked for it on the call.
-  // deliver() still refuses a number that asked to stop, is outside our area codes or has not
-  // passed its Do Not Call check.
+  // deliver() still refuses a number that asked to stop, or one in our area codes that has not
+  // passed its Do Not Call check (a number outside them has no check: see lib/areas.js).
   const res = await deliver(id, payLinkText(data, { from: by }), { by, payLink: true });
   result.texted = Boolean(res.ok);
   result.textError = res.ok ? '' : String(res.error || 'The text was not sent.');

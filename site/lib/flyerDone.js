@@ -106,5 +106,6 @@ export async function flyerDone(id, deps = {}) {
     }
   }
   const sent = await alert(subject, `${text}\n\n${orders}`);
-  return { sent, delivered };
+  // What happened, in one line, for the flyer run's log (leadfinder/orders.py tell_site).
+  return { sent, delivered, said: text.split('\n')[0].slice(0, 300) };
 }

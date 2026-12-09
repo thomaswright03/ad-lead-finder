@@ -847,13 +847,17 @@ printf 'PROBLEMS: none\\n'
     assert orders.pending(data) == [] and len(orders.pending(data, include_unpaid=True)) == 1
 
 
-def test_the_site_is_told_when_an_order_flyer_is_finished():
+def test_the_site_is_told_when_an_order_flyer_is_finished(caplog):
     from leadfinder.orders import tell_site
 
     seen = []
     assert tell_site("20261207-ab12cd", "https://example.test/", seen.append) is True
     assert seen == ["https://example.test/api/alerts/flyer?id=20261207-ab12cd"]
     assert tell_site("x", "") is False  # no site set: nothing to call
+    answer = lambda url: b'{"sent": true, "delivered": true, "said": "Flyer was emailed to a@b.co just now."}'
+    with caplog.at_level("INFO", logger="leadfinder.orders"):
+        assert tell_site("x", "https://example.test", answer) is True
+    assert "customer emailed: yes; owner told: yes (Flyer was emailed to a@b.co just now.)" in caplog.text
 
     def boom(url):
         raise OSError("down")

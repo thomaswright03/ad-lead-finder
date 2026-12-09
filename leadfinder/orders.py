@@ -252,9 +252,21 @@ def tell_site(oid: str, site: str | None = None, post=None) -> bool:
     url = f"{site}/api/alerts/flyer?id={urllib.parse.quote(oid)}"
     try:
         if post:
-            post(url)
+            raw = post(url)
         else:
-            urllib.request.urlopen(urllib.request.Request(url, method="POST", headers={"User-Agent": "flyer-maker"}), timeout=20).read()
+            raw = urllib.request.urlopen(urllib.request.Request(url, method="POST", headers={"User-Agent": "flyer-maker"}), timeout=20).read()
+        # The site's answer says whether the customer was emailed: logged, so the run shows it.
+        try:
+            said = json.loads(raw or b"{}")
+        except ValueError:
+            said = {}
+        if isinstance(said, dict) and said:
+            log.info(
+                "  customer emailed: %s; owner told: %s%s",
+                "yes" if said.get("delivered") else "no",
+                "yes" if said.get("sent") else "no",
+                f" ({said['said']})" if said.get("said") else "",
+            )
         return True
     except Exception as e:  # noqa: BLE001
         log.warning("  could not tell the site about %s: %s", oid, e)

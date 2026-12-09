@@ -74,6 +74,7 @@ jobs:
           # (this took the lead finder and the text bot down on 2026-12-08). The direct address is
           # the same host without "-pooler".
           direct_url="${DATABASE_URL/-pooler./.}"
+          dump_started=$(date -u +%Y-%m-%dT%H:%M:%SZ)
           /usr/lib/postgresql/18/bin/pg_dump --format=custom --compress=9 --no-owner --no-privileges --dbname="$direct_url" --file="$file"
           /usr/lib/postgresql/18/bin/pg_restore --list "$file" > /dev/null   # the file opens and lists every table
           # The restore test: restore the copy into the scratch database and compare every table's
@@ -81,9 +82,11 @@ jobs:
           # is emailed; a passing one is shown on the status page as the latest restore test.
           pip install -q "psycopg[binary]>=3.2"
           scratch="postgresql://postgres:postgres@localhost:5432/restore"
+          restore_from=$SECONDS
           /usr/lib/postgresql/18/bin/pg_restore --no-owner --no-privileges --dbname="$scratch" "$file" 2> restore-errors.txt \
             || { echo "::warning::pg_restore reported $(grep -c . restore-errors.txt) message(s); the row counts below decide."; head -20 restore-errors.txt; }
-          python -m leadfinder.restorecheck --source "$DATABASE_URL" --restored "$scratch" --out backup-check.json
+          python -m leadfinder.restorecheck --source "$DATABASE_URL" --restored "$scratch" --out backup-check.json \
+            --since "$dump_started" --seconds $((SECONDS - restore_from))
           if [ -n "$BACKUP_PASSPHRASE" ]; then
             gpg --batch --yes --pinentry-mode loopback --passphrase "$BACKUP_PASSPHRASE" --symmetric --cipher-algo AES256 "$file" && rm "$file"
           fi

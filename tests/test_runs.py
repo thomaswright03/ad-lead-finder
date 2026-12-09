@@ -104,6 +104,29 @@ def test_backup_restore_check():
     assert compare({"leads": 10}, {"leads": 11}) == ["leads: 11 rows restored, 10 live"]
     detail = runs.describe("db-backup", "success", {"restore_ok": True, "rows": 1234, "tables": 20})[0]
     assert "restored into a scratch database" in detail and "1234 rows in 20 tables" in detail
+    # Same counts, different contents: caught by the key tables' checksums.
+    assert compare({"orders": 3}, {"orders": 3}, {"orders": "abc"}, {"orders": "abd"}) == ["orders: the restored rows' contents differ from the live ones"]
+    detail = runs.describe("db-backup", "success", {"restore_ok": True, "rows": 9, "tables": 2, "checksums": ["leads", "orders"], "restore_seconds": 41})[0]
+    assert "contents of leads, orders match" in detail and "Restoring took 41 seconds" in detail
+
+
+def test_the_restore_checksums_run_on_a_real_database():
+    """Needs a throwaway Postgres: TEST_DATABASE_URL=postgresql://... pytest (CI starts one)."""
+    import pytest
+
+    url = os.environ.get("TEST_DATABASE_URL")
+    if not url:
+        pytest.skip("TEST_DATABASE_URL not set")
+    from leadfinder.pgstore import connect
+    from leadfinder.restorecheck import CHECKSUMS, checksums
+
+    db = connect(url)
+    try:
+        sums = checksums(db, "2099-01-01T00:00:00Z")
+        assert set(sums) == set(CHECKSUMS) and all(len(v) == 32 for v in sums.values())
+        assert checksums(db, "2099-01-01T00:00:00Z") == sums  # the same data gives the same checksum
+    finally:
+        db.close()
 
 
 def test_lead_search_times_agree_in_the_workflow_the_status_pages_and_the_runs():
