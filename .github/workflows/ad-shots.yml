@@ -69,7 +69,7 @@ jobs:
           if [ -n "$design" ]; then echo "FLYER_EXTRA_SKILLS=$design" >> "$GITHUB_ENV"; fi
       - name: Read the screenshots and add the leads
         if: steps.check.outputs.waiting != '0'
-        run: python -m leadfinder.shots --flyers --summary output/shots-summary.json
+        run: python -m leadfinder.shots --summary output/shots-summary.json   # no flyers before payment (owner, 2026-12-08)
       - name: Record the run (and email the owner if it failed)
         if: always()
         run: |
