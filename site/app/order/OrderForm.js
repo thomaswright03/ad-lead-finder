@@ -2,7 +2,7 @@
 import { startTransition, useActionState, useDeferredValue, useEffect, useRef, useState } from 'react';
 import { PACKAGES, TIERS, TURNAROUND, findPackage, money, priceOf } from '@/lib/site';
 import { checkPromo, placeOrder } from './actions';
-import { MAX_TOTAL } from '@/lib/orderCheck';
+import { LIMITS, MAX_TOTAL } from '@/lib/orderCheck';
 import { shrink } from '@/lib/shrink';
 import { DRAFT_KEY } from './draft';
 import FlyerPreview from './FlyerPreview';
@@ -35,11 +35,23 @@ function FieldError({ errors, name }) {
   ) : null;
 }
 
+/** "120 / 2000 characters" under a long box, red near the end. @param {{ n: number, max: number, id: string }} props */
+function Counter({ n, max, id }) {
+  return (
+    <small id={id} className={`count${n > max * 0.9 ? ' near' : ''}`} aria-live={n > max * 0.9 ? 'polite' : 'off'}>
+      {n.toLocaleString('en-US')} / {max.toLocaleString('en-US')} characters
+    </small>
+  );
+}
+
 /**
  * @param {{ name: string, label: string, hint?: string, type?: string, full?: boolean, required?: boolean, note?: string,
  *   v?: any, errors?: any, [key: string]: any }} props
  */
 function Field({ name, label, hint, type = 'text', full, required, note = 'optional', v, errors, ...rest }) {
+  const max = LIMITS[name];
+  const [len, setLen] = useState(String(v?.[name] || '').length);
+  const counted = type === 'textarea' && max;
   return (
     <div className={'field' + (full ? ' full' : '') + (errors?.[name] ? ' has-err' : '')}>
       <label htmlFor={name}>
@@ -47,10 +59,11 @@ function Field({ name, label, hint, type = 'text', full, required, note = 'optio
         {required ? '' : <span className="muted"> ({note})</span>}
       </label>
       {type === 'textarea' ? (
-        <textarea id={name} name={name} defaultValue={v?.[name]} {...problem(errors, name)} {...rest} />
+        <textarea id={name} name={name} defaultValue={v?.[name]} maxLength={max} onInput={(e) => setLen(e.currentTarget.value.length)} {...problem(errors, name)} {...rest} />
       ) : (
-        <input id={name} name={name} type={type} required={required} defaultValue={v?.[name]} {...problem(errors, name)} {...rest} />
+        <input id={name} name={name} type={type} required={required} defaultValue={v?.[name]} maxLength={max} {...problem(errors, name)} {...rest} />
       )}
+      {counted ? <Counter n={len} max={max} id={`${name}-count`} /> : null}
       <FieldError errors={errors} name={name} />
       {hint && <small>{hint}</small>}
     </div>

@@ -45,3 +45,21 @@ export function checkOrder({ pkg, typed, promo, order, signature, files, photos,
   }
   return errors;
 }
+
+// The longest each order box may be. The form's boxes stop typing at these (with a counter under
+// the long ones) and app/order/actions.js keeps the same lengths, so nothing is cut without a word.
+/** @type {Record<string, number>} */
+export const LIMITS = {
+  business: 120,
+  area: 120,
+  name: 120,
+  service: 300,
+  priceInfo: 300,
+  deal: 300,
+  page: 300,
+  website: 200,
+  email: 160,
+  phone: 40,
+  flyerPhoneOther: 40,
+  notes: 2000,
+};

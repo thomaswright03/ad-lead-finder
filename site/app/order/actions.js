@@ -4,7 +4,7 @@ import { redirect } from 'next/navigation';
 import { cleanSignature, signedNow } from '@/lib/agreement';
 import { promoForAnyone } from '@/lib/promo';
 import { CONTACT_EMAIL, findPackage, priceOf, TERMS_VERSION } from '@/lib/site';
-import { checkOrder, flyerPhoneFrom } from '@/lib/orderCheck';
+import { checkOrder, flyerPhoneFrom, LIMITS } from '@/lib/orderCheck';
 import { clearFiles, getOrder, newId, saveFiles, saveOrder } from '@/lib/store';
 import { createCheckout, stripeOn } from '@/lib/stripe';
 import { logged } from '@/lib/log';
@@ -35,7 +35,7 @@ export async function placeOrder(_prev, fd) {
   const signature = cleanSignature(fd.get('signature'));
   // A press after the payment page failed to open carries the order already saved (its long random
   // id is known only to this browser). That unpaid order is updated, never a second one made.
-  const earlier = await reusable(text(fd, 'orderId', 80), text(fd, 'email', 160));
+  const earlier = await reusable(text(fd, 'orderId', 80), text(fd, 'email', LIMITS.email));
   /** @type {Record<string, any>} */
   const order = {
     id: earlier?.id || newId(),
@@ -44,18 +44,18 @@ export async function placeOrder(_prev, fd) {
     // The amount charged. With a good promo code it is the discounted price; fullPrice is kept beside it.
     price: pkg && priceOf(pkg, promo),
     fullPrice: pkg?.price,
-    business: text(fd, 'business', 120),
-    name: text(fd, 'name', 120),
-    phone: text(fd, 'phone', 40),
-    email: text(fd, 'email', 160),
-    page: text(fd, 'page', 300),
-    service: text(fd, 'service', 300),
-    area: text(fd, 'area', 120),
-    priceInfo: text(fd, 'priceInfo', 300),
-    deal: text(fd, 'deal', 300),
-    website: text(fd, 'website', 200),
-    flyerPhone: flyerPhoneFrom(text(fd, 'phoneOn', 10), text(fd, 'phone', 40), text(fd, 'flyerPhoneOther', 40)),
-    notes: text(fd, 'notes', 2000),
+    business: text(fd, 'business', LIMITS.business),
+    name: text(fd, 'name', LIMITS.name),
+    phone: text(fd, 'phone', LIMITS.phone),
+    email: text(fd, 'email', LIMITS.email),
+    page: text(fd, 'page', LIMITS.page),
+    service: text(fd, 'service', LIMITS.service),
+    area: text(fd, 'area', LIMITS.area),
+    priceInfo: text(fd, 'priceInfo', LIMITS.priceInfo),
+    deal: text(fd, 'deal', LIMITS.deal),
+    website: text(fd, 'website', LIMITS.website),
+    flyerPhone: flyerPhoneFrom(text(fd, 'phoneOn', 10), text(fd, 'phone', LIMITS.phone), text(fd, 'flyerPhoneOther', LIMITS.flyerPhoneOther)),
+    notes: text(fd, 'notes', LIMITS.notes),
     promo: promo?.code || '',
     status: 'unpaid',
     // The button sits next to "By continuing you agree to our Terms...": which version, and when.
