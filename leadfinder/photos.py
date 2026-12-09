@@ -44,11 +44,25 @@ _FREE_LICENCE = re.compile(r"^(cc0|public domain|pd\b|cc[ -]by[ -]\d(\.\d)?( [a-
 _UA = "ad-flyer-photo-check/1.0 (free-licence lookup)"
 
 
+COMMONS_GAP = 1.5  # seconds between calls to Wikimedia's API: faster bursts got "429 Too Many Requests" (golden run 2026-12-09)
+_commons_last = 0.0
+
+
+def _commons_wait() -> None:
+    """Space out calls to Wikimedia Commons so it never starts refusing us."""
+    global _commons_last
+    gap = COMMONS_GAP - (time.monotonic() - _commons_last)
+    if gap > 0 and _commons_last:
+        time.sleep(gap)
+    _commons_last = time.monotonic()
+
+
 def commons_lookup(title: str) -> tuple[str, str, str] | None:
     """Ask Wikimedia Commons for a file's image address, author and licence.
     Returns None unless the licence is public domain, CC0 or CC BY (no share-alike, no NC/ND)."""
     q = urllib.parse.urlencode({"action": "query", "format": "json", "prop": "imageinfo", "titles": title, "iiprop": "url|extmetadata", "iiurlwidth": 1600})
     try:
+        _commons_wait()
         req = urllib.request.Request("https://commons.wikimedia.org/w/api.php?" + q, headers={"User-Agent": _UA})
         with urllib.request.urlopen(req, timeout=20) as r:
             info = next(iter(json.load(r)["query"]["pages"].values()))["imageinfo"][0]
@@ -142,6 +156,7 @@ def commons_search(phrase: str) -> list[dict]:
     each is checked later (commons_lookup), so share-alike or non-commercial ones are still dropped."""
     q = urllib.parse.urlencode({"action": "query", "list": "search", "srnamespace": 6, "srsearch": f"{phrase} filetype:bitmap", "srlimit": PER_SEARCH, "format": "json"})
     try:
+        _commons_wait()
         req = urllib.request.Request("https://commons.wikimedia.org/w/api.php?" + q, headers={"User-Agent": _UA})
         with urllib.request.urlopen(req, timeout=20) as r:
             hits = (json.load(r).get("query") or {}).get("search") or []
@@ -302,6 +317,27 @@ def fetch_candidates(
         if len(good) >= MAX_CANDIDATES:
             break
     return good, bad
+
+
+def local_candidates(folder: str | Path, images: list[tuple[bytes, str]], start: int = 1, by: str = "") -> list[Candidate]:
+    """Candidates from pictures already downloaded (the business's own website): a full copy and a
+    phone-shaped crop of each, like fetch_candidates makes. ``images`` are (bytes, address)."""
+    from PIL import Image
+
+    folder, good = Path(folder), []
+    for data, page in images:
+        try:
+            img = Image.open(io.BytesIO(data)).convert("RGB")
+        except Exception:  # noqa: BLE001
+            continue
+        n = start + len(good)
+        c = Candidate(n, page, by[:120], f"cand-{n}.jpg", f"crop-{n}.jpg", img.width, img.height)
+        img.save(folder / c.file, quality=88)
+        cover_crop(img).resize((540, 960)).save(folder / c.crop, quality=85)
+        good.append(c)
+        if len(good) >= MAX_CANDIDATES + 2:
+            break
+    return good
 
 
 def read_pick(folder: str | Path, candidates: list[Candidate]) -> tuple[Candidate | None, str]:

@@ -290,6 +290,32 @@ def look_and_fix(tmp: str, *, command: str, env: dict, model: str | None, timeou
     return (png.read_bytes() if png.exists() else None), "; ".join(found)
 
 
+SITE_ROUND = """
+These photos come from the business's OWN website: their real jobs, crew and the problems they fix.
+Grade them with the same four tests. A photo of their own work that shows the problem (or the job
+clearly in progress on an everyday home) is the best possible background; a logo, a stock-looking
+banner, a portrait of a person, text or a graphic fails. Do not write ./photos.json this time.
+"""
+
+
+def site_round(tmp: str, images: list, *, command: str, env: dict, model: str | None, timeout: int, used: set[str] = frozenset(), by: str = ""):
+    """Offer the photos from the business's own website first. Returns (Candidate or None, log)."""
+    folder = Path(tmp)
+    cands = [c for c in photos.local_candidates(folder, images, 1, by) if photos.photo_key(c.page) not in {photos.photo_key(u) for u in used}]
+    if not cands:
+        return None, "website: no usable photos"
+    (folder / "pick.json").unlink(missing_ok=True)
+    try:
+        _claude(command, PICK.format(crops=", ".join("./" + c.crop for c in cands), more="") + SITE_ROUND, tmp, env, model, timeout)
+    except subprocess.TimeoutExpired:
+        return None, "website: timed out"
+    pick, why = photos.read_pick(folder, cands)
+    if pick:
+        shutil.copy(folder / pick.file, folder / "photo.jpg")
+        return pick, f"website: picked {pick.n} of {len(cands)} ({pick.page}): {why}"
+    return None, f"website: none of {len(cands)} passed: {why}"
+
+
 def choose_photo(tmp: str, *, command: str, env: dict, model: str | None, timeout: int, rounds: int = 2, used: set[str] = frozenset(), proven: list[str] = ()):
     """Download the candidates, have Claude look at each one cropped to phone shape and grade it,
     and copy the winner to photo.jpg. Up to ``rounds`` sets of candidates. ``proven`` are search
@@ -339,6 +365,7 @@ def remake(
     used_photos: set[str] = frozenset(),
     debug_dir: str | Path | None = None,
     customer_photo: bytes | None = None,
+    site_photos: list[tuple[bytes, str]] = (),
 ) -> Flyer | None:
     """Make one flyer. ``d`` has business, trade, city, phone, button, days_running,
     post_text and ad_image_url. Returns None (and logs why) if it can't. ``used_photos`` are
@@ -346,7 +373,9 @@ def remake(
     ``needs_photo`` set and no image, for a person to finish.
 
     ``customer_photo`` is a photo the paying customer sent of a real job or problem. When given
-    it IS the background: no stock photo is looked for, and the headline is written about it."""
+    it IS the background: no stock photo is looked for, and the headline is written about it.
+    ``site_photos`` are (bytes, address) pictures from the business's own website (sitephotos.py);
+    they are graded first, and stock photos are looked for only if none of them passes."""
     # An order from the website brings the ad as an uploaded file ("ad_image": (bytes, media type)),
     # or no ad at all: then "order" (what the customer typed on the form) is enough to work from.
     img = d.get("ad_image") or (download_image(d["ad_image_url"]) if d.get("ad_image_url") else None)
@@ -393,7 +422,12 @@ def remake(
             if customer_photo:
                 photo, photo_log = photos.Candidate(0, "customer", str(d.get("business", ""))[:80]), "customer's own photo"
             else:
-                photo, photo_log = choose_photo(
+                photo, photo_log = None, ""
+                if site_photos:
+                    by = f"{d.get('business', '')} (own website)"
+                    photo, photo_log = site_round(tmp, list(site_photos), command=command, env=env, model=model, timeout=timeout, used=set(used_photos), by=by)
+            if photo is None and not customer_photo:
+                photo, stock_log = choose_photo(
                     tmp,
                     command=command,
                     env=env,
@@ -403,6 +437,7 @@ def remake(
                     used=set(used_photos),
                     proven=photos.trade_searches(str(d.get("trade") or ""), str(d.get("business") or ""), str(d.get("post_text") or "")[:300]),
                 )
+                photo_log = "; ".join(x for x in (photo_log, stock_log) if x)
             log.info("  photo: %s", photo_log)
             if photo is None:
                 return Flyer(flyer.read_text(), notes, tags, review=photo_log, needs_photo=True)

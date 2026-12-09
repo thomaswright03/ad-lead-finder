@@ -535,6 +535,21 @@ def maps_phone(business: str, city: str) -> str:
     return ""
 
 
+def maps_website(business: str, city: str) -> str:
+    """The website on the Google Maps listing whose name matches the business, or ''. Same searches
+    as maps_phone; the scraper's listing carries the site as "web_site"."""
+    query = f"{business} {city}".strip()
+    geo = CITY_GEO.get((city or "").strip().lower())
+    for mode_geo, timeout in ((geo, 90), (None, 150)) if geo else ((None, 150),):
+        results = _maps_search(query, mode_geo, timeout)
+        if results is None:
+            return ""
+        for r in results:
+            if names_match(business, r.get("title", "")) and (site := own_site(str(r.get("web_site") or r.get("website") or ""))):
+                return site
+    return ""
+
+
 # ---------- "Message by hand" ----------
 
 # Kept word for word in db/schema.sql (the one-time rewrite of older saved messages); a test checks.

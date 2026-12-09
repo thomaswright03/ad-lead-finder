@@ -117,7 +117,7 @@ test('with flyer emails on hold, the flyer waits for the owner', async () => {
   assert.match(log.alerts[0], /waiting for you/);
 });
 
-test('no photo was good enough: the customer is emailed straight away with a link to send one', async () => {
+test('no photo was good enough: the customer is told it takes an hour or two, the owner gets an URGENT email linking to the order', async () => {
   const order = { id: '20261208-abc123', number: 1042, name: 'Pat Doe', business: 'Dunkwell Pools', email: 'pat@example.com', status: 'paid', package: 'quality', flyer: { status: 'needs_photo', madeAt: '2026-12-08T15:00:00Z' } };
   const sent = [];
   const alerts = [];
@@ -126,20 +126,25 @@ test('no photo was good enough: the customer is emailed straight away with a lin
     alert: async (subject, text) => { alerts.push([subject, text]); return true; }, mailOn: () => true,
     send: async (mail) => { sent.push(mail); return { id: 'em_1' }; },
   };
-  process.env.SITE_URL = 'https://shop.example';
+  process.env.LEADS_APP_URL = 'https://calls.example/';
   await flyerDone(order.id, deps);
   assert.equal(sent.length, 1);
   assert.equal(sent[0].to, 'pat@example.com');
-  assert.match(sent[0].subject, /One photo needed for your flyer \(order WAS-1042\)/);
-  assert.match(sent[0].text, /https:\/\/shop\.example\/photo\/20261208-abc123/);
+  assert.match(sent[0].subject, /Your flyer is on its way \(order WAS-1042\)/);
+  assert.match(sent[0].text, /issue getting a good background photo/);
+  assert.match(sent[0].text, /an hour or two/);
   assert.match(sent[0].text, /order is safe/);
-  assert.match(sent[0].text, /real job/);
-  assert.match(alerts[0][0], /the customer was asked for a photo/);
-  // Without email set up the owner is told plainly that the customer could not be asked.
+  assert.doesNotMatch(sent[0].text, /\/photo\/|send (us )?a photo/i);
+  assert.match(alerts[0][0], /^URGENT FLYER NOTICE: Dunkwell Pools/);
+  assert.match(alerts[0][1], /https:\/\/calls\.example\/flyers\/20261208-abc123/);
+  assert.match(alerts[0][1], /pat@example\.com was emailed/);
+  // Without email set up the owner is still told, urgently, and that the customer was not told.
   sent.length = 0; alerts.length = 0;
   await flyerDone(order.id, { ...deps, mailOn: () => false });
   assert.equal(sent.length, 0);
-  assert.match(alerts[0][1], /could not be emailed/);
+  assert.match(alerts[0][0], /^URGENT FLYER NOTICE/);
+  assert.match(alerts[0][1], /could not be told/);
+  delete process.env.LEADS_APP_URL;
 });
 
 test('the thank-you text does not promise 2 to 15 minutes when a Quality or Animated order has no photo', async () => {

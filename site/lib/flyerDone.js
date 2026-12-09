@@ -5,22 +5,36 @@ import { claimFlyerAlert, getOrder } from './store';
 import { logged } from './log.js';
 import { BUSINESS, CONTACT_EMAIL, orderNo } from './site';
 
+// The calling app's address, for the link in the owner's urgent email (the order's own page there).
+export const leadsApp = () => (process.env.LEADS_APP_URL || 'https://lead-calls-parkless.vercel.app').replace(/\/$/, '');
+
 /**
- * The email that asks a customer for a photo, when no free photo was good enough for their flyer.
- * It says what is needed, how to send it (a link to their own photo page) and that the order is safe.
+ * The email that tells a customer their flyer will take a little longer, when neither their website
+ * nor a free photo gave a good enough background. They are NOT asked for anything (Thomas, 2026-12-09):
+ * the owner finds a photo by hand and the flyer is emailed as soon as it is made.
  */
-export function photoRequestMail(order, site = process.env.SITE_URL || '') {
+export function delayMail(order) {
   const first = (order.name || '').split(' ')[0] || 'there';
-  const link = `${site.replace(/\/$/, '')}/photo/${order.id}`;
   return {
     to: order.email,
-    subject: `One photo needed for your flyer (order ${orderNo(order)})`,
+    subject: `Your flyer is on its way (order ${orderNo(order)})`,
     text: `Hi ${first},\n\nThank you for your order for ${order.business}. Your payment went through and your order is safe.\n\n`
-      + `To make your flyer we need one photo: none of the free stock photos we tried was a good enough fit for your business. `
-      + `The best photo is one of a real job you did (a finished project, your team at work, or the problem you fix). A clear photo taken on a phone is perfect.\n\n`
-      + `Send it here, it takes a minute:\n${link}\n\n`
-      + `As soon as it arrives your flyer is made and emailed to you, usually within 15 minutes. `
-      + `If you'd rather, reply to this email with the photo attached, or write to ${CONTACT_EMAIL}.\n\n${BUSINESS}`,
+      + `We ran into an issue getting a good background photo for your flyer, and we want to make sure your flyer is perfect, `
+      + `so it may take a little longer than planned: about an hour or two. There is nothing you need to do. `
+      + `We'll email your flyer to you as soon as it's ready.\n\n`
+      + `Questions? Reply to this email or write to ${CONTACT_EMAIL}.\n\n${BUSINESS}`,
+  };
+}
+
+/** The owner's urgent email: subject starts URGENT FLYER NOTICE so his assistant calls him; the link opens the order in the calling app. */
+export function urgentMail(order, told) {
+  const link = `${leadsApp()}/flyers/${order.id}`;
+  return {
+    subject: `URGENT FLYER NOTICE: ${order.business} needs a photo (order ${orderNo(order)})`,
+    text: `A paid flyer for ${order.business} is stuck: no good background photo was found on their website or in the free photo libraries.\n\n`
+      + `${told}\n\n`
+      + `Open the order, find a free photo and make the flyer:\n${link}\n\n`
+      + `The page shows the flyer, why each photo was turned down, and how to find a free-to-use photo on Google.`,
   };
 }
 
@@ -41,20 +55,22 @@ export async function flyerDone(id, deps = {}) {
   let subject = `Flyer for ${order.business} needs you`;
   let text = `${about} ${status === 'needs_photo' ? 'needs a photo before it can be made' : status === 'failed' ? 'could not be made and needs a look' : status}.`;
 
-  // No photo was good enough: ask the customer for one straight away, so they are never left
-  // waiting without a word. The owner is told that they were asked.
+  // No photo was good enough: tell the customer it will take an hour or two (they are not asked for
+  // anything), and send the owner an URGENT email that links straight to the order in the calling app.
   if (status === 'needs_photo' && order.status === 'paid') {
+    let told;
     if (order.email && mailOn()) {
       try {
-        await send(photoRequestMail(order));
-        subject = `Flyer for ${order.business}: the customer was asked for a photo`;
-        text = `${about} needs a photo: no free photo was good enough. ${order.email} was emailed just now with a link to send one; the flyer is made as soon as it arrives. Nothing to do unless they write back by email.`;
+        await send(delayMail(order));
+        told = `${order.email} was emailed just now that the flyer will take about an hour or two.`;
       } catch (e) {
-        text = `${about} needs a photo, and the email asking ${order.email} for one did not send (${e.message}). Ask them for a photo, then add it on the orders page.`;
+        told = `The email telling ${order.email} about the delay did not send (${e.message}).`;
       }
     } else {
-      text = `${about} needs a photo, and the customer could not be emailed (${order.email ? 'email is not set up' : 'no email address'}). Ask them for a photo, then add it on the orders page.`;
+      told = `The customer could not be told about the delay (${order.email ? 'email is not set up' : 'no email address'}).`;
     }
+    ({ subject, text } = urgentMail(order, told));
+    return { sent: await alert(subject, text), delivered: false };
   }
 
   if (status === 'done') {
