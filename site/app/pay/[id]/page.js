@@ -1,7 +1,7 @@
 import Link from 'next/link';
 import { agreementRows } from '@/lib/agreement';
 import { notFound } from 'next/navigation';
-import { orderedPackage, maskEmail, money, orderNo, waitFor } from '@/lib/site';
+import { CONTACT_EMAIL, orderedPackage, maskEmail, money, orderNo, waitFor } from '@/lib/site';
 import { getOrder } from '@/lib/store';
 import { stripeOn } from '@/lib/stripe';
 import { payNow } from './actions';
@@ -11,6 +11,19 @@ export const metadata = { title: 'Pay for your flyer · Wright AI Solutions', ro
 
 // The pay link the texting bot sends once it has taken an order: what was ordered, the price,
 // and one button to Stripe's checkout. Opening the link changes nothing; only the button does.
+// How to reach us: an order taken by text or on a call got our text (with this link), so it can reply
+// to it; a website order never got one, so it gets our email.
+const texted = (/** @type {{ source?: string }} */ order) => order.source === 'text' || order.source === 'call';
+/** @param {{ source?: string }} order */
+const reach = (order) =>
+  texted(order) ? (
+    'reply to our text'
+  ) : (
+    <>
+      email us at <a href={`mailto:${CONTACT_EMAIL}`}>{CONTACT_EMAIL}</a>
+    </>
+  );
+
 export default async function Pay({ params, searchParams }) {
   const { id } = await params;
   const sp = await searchParams;
@@ -61,7 +74,7 @@ export default async function Pay({ params, searchParams }) {
           Your payment is being processed by your bank. There is nothing more to pay: we email you as soon as it clears.
         </p>
       )}
-      {sp.problem && <p className="notice">The payment page didn&apos;t open. Try once more, or reply to our text and we&apos;ll sort it out.</p>}
+      {sp.problem && <p className="notice">The payment page didn&apos;t open. Try once more, or {reach(order)} and we&apos;ll sort it out.</p>}
       {stripeOn() ? (
         <form action={payNow}>
           <input type="hidden" name="id" value={order.id} />
@@ -92,7 +105,16 @@ export default async function Pay({ params, searchParams }) {
         <p className="notice">Payments aren&apos;t connected yet, so nothing can be charged.</p>
       )}
       <p className="muted small">
-        You pay on Stripe&apos;s secure page. We never see your card number. Something wrong with the order? Reply to our text and we&apos;ll fix it before you pay.
+        You pay on Stripe&apos;s secure page. We never see your card number. Something wrong with the order? {texted(order) ? 'Reply to our text' : 'Email us'}
+        {texted(order) ? (
+          ''
+        ) : (
+          <>
+            {' '}
+            at <a href={`mailto:${CONTACT_EMAIL}`}>{CONTACT_EMAIL}</a>
+          </>
+        )}{' '}
+        and we&apos;ll fix it before you pay.
       </p>
       <p className="muted agree">
         By signing and paying you agree to our <Link href="/terms">Terms of service</Link> and <Link href="/privacy">Privacy policy</Link>. All sales are final once your flyer is
