@@ -21,13 +21,13 @@ export const DIGITS = sql`right(regexp_replace(coalesce(l.phone, ''), '\\D', '',
  * registry (checked in the last 31 days). The same exceptions as the lead card: a business that
  * said yes to texts or texted first, and the owner's own test phones, are not held back.
  */
-export const listedSql = () => sql`exists (
+export const listedSql = () => sql`(exists (
   select 1 from dnc_checks d
   where d.phone = ${DIGITS} and d.listed and d.checked_at >= now() - make_interval(days => ${MAX_AGE_DAYS})
     and not exists (select 1 from text_consents c where c.phone = d.phone and c.yes_at is not null)
     and not exists (select 1 from texts t where t.phone = d.phone and t.direction = 'in')
     and not exists (select 1 from bot_settings s where s.key = 'test_phones' and d.phone = any(string_to_array(s.value, ','))))
-    and coalesce(l.source, '') <> 'screenshot'`;
+    and coalesce(l.source, '') <> 'screenshot')`;
 
 /** SQL: the lead `l` came from a screenshot the owner texted in (lib/adShots.js): he picked it, so no Do Not Call check. */
 const SCREENSHOT = () => sql`coalesce(l.source, '') = 'screenshot'`;
