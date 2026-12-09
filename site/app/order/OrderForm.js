@@ -192,7 +192,7 @@ export default function OrderForm({ initialPackage, promo, payOn }) {
           <button type="button" className="btn ghost" onClick={() => apply()}>Apply</button>
         </div>
         {applied && <small className="promo-ok">Code {applied.code} applied: {applied.percent}% off.</small>}
-        {applied === false && <small className="promo-bad">That code is not valid, or it has ended.</small>}
+        {applied === false && !errors.promo && <small className="promo-bad">That code is not valid, or it has ended.</small>}
         <FieldError errors={errors} name="promo" />
       </div>
 

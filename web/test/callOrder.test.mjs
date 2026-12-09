@@ -58,7 +58,7 @@ test('the saved order has the shape the website and the bot save, at the price w
   assert.equal(callOrderData({ id, lead, order, code: null }).promo, PRICE_LIST.promo.code);
   assert.equal(payLink(id), `https://wrightaisolutions.org/pay/${id}`);
   assert.equal(orderNo(1007, id), 'WAS-1007');
-  assert.equal(callOrderSummary(data, 1007), `order WAS-1007 (Quality flyer, $${listed.promo.toFixed(2)} with code MIKE10; advertises: Cedar fence installs; price to show: From $29 a foot; flyer goes to owner@acefence.com)`);
+  assert.equal(callOrderSummary(data, 1007), `order WAS-1007 (Quality flyer, $${listed.promo.toFixed(2)} with promo code MIKE10; advertises: Cedar fence installs; price to show: From $29 a foot; flyer goes to owner@acefence.com)`);
 });
 
 test('every package on the price list can be ordered, and nothing else', () => {

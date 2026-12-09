@@ -87,6 +87,14 @@ export const maskEmail = (email) => {
 export const money = (n) => '$' + (Number.isInteger(n) ? n : n.toFixed(2));
 const ALIASES = { three: 'quality-3' }; // old link
 export const findPackage = (id) => PACKAGES.find((p) => p.id === (ALIASES[id] || id));
+// Packages no longer sold (Basic, retired Dec 9). An order placed before keeps its own saved
+// price, so its pay link, thank-you page and records still work; a new order can't pick one.
+const RETIRED = [
+  { id: 'basic', tier: 'basic', qty: 1, name: 'Basic flyer', retired: true },
+  { id: 'basic-3', tier: 'basic', qty: 3, name: '3 basic flyers', retired: true },
+];
+/** The package of an order that already exists, including one no longer sold. */
+export const orderedPackage = (id) => findPackage(id) || RETIRED.find((p) => p.id === id);
 
 /** The order number a customer sees and can read out ("WAS-1001"). Older local orders without one show their id. */
 export const orderNo = (o) => (o?.number ? `WAS-${o.number}` : o?.id || '');

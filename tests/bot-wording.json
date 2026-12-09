@@ -17,6 +17,8 @@
     {"text": "Should the flyer advertise your pool cleaning, or something else? And is there a price or deal you want on it?", "blocked": false},
     {"text": "Got it. What email should I send the finished flyer to?", "blocked": false},
     {"text": "Is there a discount you offer your customers that should go on the flyer?", "blocked": false},
-    {"text": "Your flyer will be ready within 2 hours.", "blocked": true}
+    {"text": "Your flyer will be ready within 2 hours.", "blocked": true},
+    {"text": "Good news, all our flyers are on sale this week.", "blocked": true},
+    {"text": "Quality is $19.19 with your promo code FLYER40.", "blocked": false}
   ]
 }

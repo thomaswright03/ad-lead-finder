@@ -1,7 +1,7 @@
 import { kickOn } from '@/lib/kick';
 import { requireAuth } from '@/lib/auth';
 import { draftMessage, emailOn } from '@/lib/email';
-import { findPackage, fmtWhen, money, orderNo, PAY_WORDS } from '@/lib/site';
+import { orderedPackage, fmtWhen, money, orderNo, PAY_WORDS } from '@/lib/site';
 import { listOrders } from '@/lib/store';
 import MarkPaid from './MarkPaid';
 import RetryForm from './RetryForm';
@@ -46,12 +46,12 @@ export default async function Orders({ searchParams }) {
           <header>
             <div>
               <strong>{o.business}</strong> <span className="muted">· {dots(o.area, when(o.createdAt))}</span><br />
-              <span className="muted">{dots(`Order ${orderNo(o)}`, findPackage(o.package)?.name, money(o.price), o.promo, o.signed ? `signed by ${o.signed.name}` : 'not signed')}</span>
+              <span className="muted">{dots(`Order ${orderNo(o)}`, orderedPackage(o.package)?.name, money(o.price), o.promo, o.signed ? `signed by ${o.signed.name}` : 'not signed')}</span>
               {o.status === 'paid' && o.paidBy && <><br /><small className="muted">Paid {when(o.paidAt)} · {o.paidBy === 'stripe' ? 'by card (Stripe)' : o.paidBy}</small></>}
             </div>
             <div className="order-pay">
               <span className={`status ${o.status}`}>{PAY_WORDS[o.status] || o.status}</span>
-              {o.status !== 'paid' && <MarkPaid id={o.id} business={o.business} what={findPackage(o.package)?.name || o.package} amount={money(o.price)} email={o.email} />}
+              {o.status !== 'paid' && <MarkPaid id={o.id} business={o.business} what={orderedPackage(o.package)?.name || o.package} amount={money(o.price)} email={o.email} />}
             </div>
           </header>
           <div className="cols">

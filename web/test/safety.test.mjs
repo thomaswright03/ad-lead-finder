@@ -100,3 +100,8 @@ test('wording rules give the same verdict as the bot (tests/bot-wording.json)', 
   assert.ok(cases.length >= 10);
   for (const c of cases) assert.equal(liabilityFlags(c.text).length > 0, c.blocked, c.text);
 });
+
+test('"sale" about our price is flagged, their own sale may be repeated back', () => {
+  assert.ok(liabilityFlags('All our flyers are on sale this week.').some((f) => f.code === 'discount_not_approved'));
+  assert.equal(liabilityFlags('Got it, your holiday sale goes on the flyer.', { leadTexts: ['we are running a holiday sale, 20% off'] }).length, 0);
+});

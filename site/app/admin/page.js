@@ -1,6 +1,6 @@
 import { requireAdmin } from '@/lib/adminAuth';
 import { flyerHold } from '@/lib/settings';
-import { findPackage, money, PAY_WORDS } from '@/lib/site';
+import { orderedPackage, money, PAY_WORDS } from '@/lib/site';
 import { fullStatus } from '@/lib/status';
 import { adminLogout, flyerHoldAction } from './actions';
 import LatestUpdate from './LatestUpdate';
@@ -54,7 +54,7 @@ export default async function Admin() {
                 <tr key={o.id}>
                   <td>{when(o.createdAt)}</td>
                   <td>{o.business}</td>
-                  <td>{findPackage(o.package)?.name || o.package} · {money(Number(o.price) || 0)}</td>
+                  <td>{orderedPackage(o.package)?.name || o.package} · {money(Number(o.price) || 0)}</td>
                   <td><span className={`status ${o.status}`}>{PAY_WORDS[o.status] || o.status}</span></td>
                   <td>{o.flyer ? FLYER[o.flyer.status] || o.flyer.status : o.status === 'paid' ? 'Being made' : '–'}</td>
                   <td>{o.sentAt ? when(o.sentAt) : '–'}</td>

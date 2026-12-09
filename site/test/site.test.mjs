@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import crypto from 'node:crypto';
 import test from 'node:test';
 import { PRICE_LIST } from '../lib/prices.js';
-import { PACKAGES, PROMO_PERCENT, findPackage, priceOf } from '../lib/site.js';
+import { PACKAGES, PROMO_PERCENT, findPackage, orderedPackage, priceOf } from '../lib/site.js';
 import { checkOrder } from '../lib/orderCheck.js';
 import { verifyWebhook } from '../lib/stripe.js';
 import { orderPaid } from '../lib/paid.js';
@@ -197,4 +197,12 @@ test('Stripe that never answers gives up within the timeout with a plain error, 
     server.closeAllConnections();
     server.close();
   }
+});
+
+test('Basic is no longer sold, but an order placed before still opens its pay link', () => {
+  assert.equal(findPackage('basic'), undefined);
+  assert.equal(PACKAGES.some((p) => p.tier === 'basic'), false);
+  assert.equal(orderedPackage('basic')?.name, 'Basic flyer');
+  assert.equal(orderedPackage('basic-3')?.qty, 3);
+  assert.equal(orderedPackage('quality')?.id, 'quality');
 });

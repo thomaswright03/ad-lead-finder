@@ -54,7 +54,7 @@ PRICE_LIST = json.loads((Path(__file__).resolve().parent.parent / "prices.json")
 PROMO_CODE = (os.environ.get("PROMO_CODE") or PRICE_LIST["promo"]["code"]).strip().upper()
 PROMO_PERCENT = PRICE_LIST["promo"]["percent"]
 LOWEST = min(p["promo"] for p in PRICE_LIST["packages"])
-PRICE = os.environ.get("TEXT_PRICE", f"${LOWEST:.2f} with code {PROMO_CODE}")
+PRICE = os.environ.get("TEXT_PRICE", f"${LOWEST:.2f} with promo code {PROMO_CODE}")
 SITE = os.environ.get("TEXT_SITE", "wrightaisolutions.org")
 SENDER = os.environ.get("TEXT_SENDER", "Thomas with Wright AI Solutions")
 DNC_MAX_AGE_DAYS = 31  # the Do Not Call Registry must be re-checked at least this often
@@ -364,7 +364,7 @@ def escalation(body: str) -> str | None:
 LINK = re.compile(r"(?:https?://|www\.)\S+|\b[\w-]+(?:\.[\w-]+)*\.(?:com|org|net|io|co|app|biz|info|us|ly|me)\b\S*", re.I)
 EMAIL = re.compile(r"[\w.+-]+@[\w-]+(?:\.[\w-]+)+")
 MONEY = re.compile(r"\$\s?(\d[\d,]*(?:\.\d{1,2})?)")
-PROMISE = re.compile(r"\b(guarantee|guaranteed|promise|refund|free\b|discount|% ?off|percent off|today only|within \d+ (hours?|days?))", re.I)
+PROMISE = re.compile(r"\b(guarantee|guaranteed|promise|refund|free\b|discount|sale\b|% ?off|percent off|today only|within \d+ (hours?|days?))", re.I)
 # "I can't guarantee more customers" is the honest answer, not a promise: these words are fine when a
 # negation comes just before them (the same rule as web/lib/safety.js, which checks sent texts). The
 # deal words (free, discount, percent off) stay blocked either way: we only ever say "promo code".
@@ -383,7 +383,7 @@ def straight(text: str) -> str:
 
 # Deal words are fine when the bot is talking about the deal on THEIR flyer: repeating a deal they
 # stated (not one they asked us for), or asking what discount they offer their own customers.
-DEAL_WORD = re.compile(r"free|discount|% ?off|percent off", re.I)
+DEAL_WORD = re.compile(r"free|discount|sale|% ?off|percent off", re.I)
 THEIR_DEAL = re.compile(r"\b(discounts?|deals?) (that )?you (offer|run|give|have|want)\b|\byour (own )?(discount|deal)", re.I)
 NUMBER = re.compile(r"\d[\d,]*(?:\.\d{1,2})?")
 
@@ -602,7 +602,7 @@ def order_text(business: str, order: dict, order_id: str, code: str | None = Non
     name, price = PACKAGES[order["package"]]
     flyers = "Your flyers" if order["package"].endswith("-3") else "Your flyer"
     return (
-        f"Got it. {name} for {short_name(business, 60)}: ${price} with your code {code or PROMO_CODE} "
+        f"Got it. {name} for {short_name(business, 60)}: ${price} with your promo code {code or PROMO_CODE} "
         f"(regular ${FULL[order['package']][1]}). Pay here and I'll get started: "
         f"{pay_link(order_id)} {flyers} will be emailed to {order['email']}."
     )
@@ -615,7 +615,7 @@ def paid_text(email: str, package: str = "") -> str:
 
 def order_summary(order: dict, order_id: str, code: str | None = None) -> str:
     name, price = PACKAGES[order["package"]]
-    parts = [f"{name}, ${price} with code {code or PROMO_CODE}", f"advertises: {order['service']}"]
+    parts = [f"{name}, ${price} with promo code {code or PROMO_CODE}", f"advertises: {order['service']}"]
     parts += [
         f"{label}: {order[key]}"
         for label, key in (("price to show", "priceInfo"), ("deal", "deal"), ("website", "website"), ("phone on flyer", "flyerPhone"), ("notes", "notes"))

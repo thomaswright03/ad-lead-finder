@@ -84,7 +84,7 @@ export function callOrderData({ id, lead, order, code, by, now = new Date() }) {
 /** One line for the lead's history and the owner's email. */
 export function callOrderSummary(data, number) {
   const pkg = callPackage(data.package);
-  const parts = [`${pkg.name}, $${Number(data.price).toFixed(2)} with code ${data.promo}`, `advertises: ${data.service}`];
+  const parts = [`${pkg.name}, $${Number(data.price).toFixed(2)} with promo code ${data.promo}`, `advertises: ${data.service}`];
   for (const [label, key] of [['price to show', 'priceInfo'], ['deal', 'deal'], ['notes', 'notes']]) if (data[key]) parts.push(`${label}: ${data[key]}`);
   return `order ${orderNo(number, data.id)} (${parts.join('; ')}; flyer goes to ${data.email})`;
 }

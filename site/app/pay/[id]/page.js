@@ -1,7 +1,7 @@
 import Link from 'next/link';
 import { agreementRows } from '@/lib/agreement';
 import { notFound } from 'next/navigation';
-import { findPackage, maskEmail, money, orderNo, waitFor } from '@/lib/site';
+import { orderedPackage, maskEmail, money, orderNo, waitFor } from '@/lib/site';
 import { getOrder } from '@/lib/store';
 import { stripeOn } from '@/lib/stripe';
 import { payNow } from './actions';
@@ -15,7 +15,7 @@ export default async function Pay({ params, searchParams }) {
   const { id } = await params;
   const sp = await searchParams;
   const order = await getOrder(id);
-  const pkg = order && findPackage(order.package);
+  const pkg = order && orderedPackage(order.package);
   if (!order || !pkg) notFound();   // the friendly page in ./not-found.js, with status 404
   if (order.status === 'paid') {
     return (

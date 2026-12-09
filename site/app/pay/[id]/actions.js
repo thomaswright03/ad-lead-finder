@@ -2,7 +2,7 @@
 import { headers } from 'next/headers';
 import { redirect } from 'next/navigation';
 import { cleanSignature, signedNow } from '@/lib/agreement';
-import { findPackage, TERMS_VERSION } from '@/lib/site';
+import { orderedPackage, TERMS_VERSION } from '@/lib/site';
 import { getOrder, saveOrder } from '@/lib/store';
 import { createCheckout, getCheckout, stripeOn } from '@/lib/stripe';
 import { logged } from '@/lib/log';
@@ -13,7 +13,7 @@ export async function payNow(fd) {
   const order = await getOrder(String(fd.get('id') || ''));
   if (!order) redirect('/order');
   if (order.status === 'paid' || !stripeOn()) redirect(`/pay/${order.id}`);
-  const pkg = findPackage(order.package);
+  const pkg = orderedPackage(order.package);
   if (!pkg) redirect(`/pay/${order.id}?problem=1`);
   // An order taken by text is signed here: their typed full name, before the card page opens.
   const signature = cleanSignature(fd.get('signature'));

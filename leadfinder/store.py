@@ -36,7 +36,7 @@ class Store:
     def __enter__(self) -> Store:
         return self
 
-    def __exit__(self, *exc) -> None:
+    def __exit__(self, *_exc) -> None:
         self.close()
 
     def seen_page_ids(self, recheck_after_days: int = 0) -> set[str]:
