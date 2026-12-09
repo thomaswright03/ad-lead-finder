@@ -509,3 +509,42 @@ def test_kill_switch_off_writes_no_drafts(monkeypatch):
         db.execute("delete from leads where id = %s", (lead,))
     finally:
         db.close()
+
+
+def test_a_text_order_and_its_draft_are_saved_together(monkeypatch):
+    """A run that dies after making the order but before writing its pay-link text leaves neither,
+    so the next run does not make a second order for the same conversation (round 12 finding).
+    Needs a throwaway Postgres: TEST_DATABASE_URL=postgresql://... pytest (CI starts one)."""
+    import os
+
+    url = os.environ.get("TEST_DATABASE_URL")
+    if not url:
+        pytest.skip("TEST_DATABASE_URL not set")
+    from leadfinder.pgstore import connect
+
+    db = connect(url)
+    lead = None
+    try:
+        lead = db.execute("insert into leads (page_id, business, phone, text_ok) values (%s, 'Atomic Pools', '6025550113', true) returning id", (f"atomic-{os.getpid()}",)).fetchone()[0]
+        before = db.execute("select count(*) from orders").fetchone()[0]
+
+        def boom(*a, **k):
+            raise RuntimeError("the run died here")
+
+        monkeypatch.setattr(tb, "save_draft", boom)
+        with pytest.raises(RuntimeError):
+            with tb.atomic(db):
+                tb.make_order(db, lead, {"package": "quality", "service": "Pool cleaning", "email": "a@b.co", "priceInfo": "", "deal": "", "notes": ""}, download=lambda u: None)
+                tb.save_draft(db, lead, "reply", "x", "draft")
+        assert db.execute("select count(*) from orders").fetchone()[0] == before
+    finally:
+        if lead:
+            db.execute("delete from leads where id = %s", (lead,))
+        db.close()
+
+
+def test_nah_means_no_phone_on_the_flyer():
+    for said in ["nah", "Nah no phone", "naw", "nope", "skip it", "leave it off"]:
+        assert tb.flyer_phone(said, "6025550100") == "", said
+    assert tb.flyer_phone("yes", "602-555-0100") == "6025550100"
+    assert tb.flyer_phone("use 480 555 0199", "6025550100") == "4805550199"

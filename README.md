@@ -180,9 +180,42 @@ Edit `keywords` and `cities` in `config.yaml` to change what it searches. Every 
 
 ## Cost
 
-- Scraping: free (runs on your computer).
-- Default (AI off): nothing to pay for.
-- Optional AI judging with `claude-opus-5-5` at low effort: roughly 1-2 cents per ad (estimate), and only ads that pass the free filters are scored. Set `ai.model: claude-haiku-5-5` in `config.yaml` to cut that by about 40x once you trust the scores.
+Everything that runs costs one of these. Prices change; check the linked page before relying on a figure.
+
+| What | Used for | What it costs |
+|---|---|---|
+| GitHub Actions minutes | lead runs (twice a day, up to 75 min each), paid-order flyers, text bot (every 15 min, 8 AM-8 PM), screenshots, nightly backup, CI on every pull request | The repository is private, so minutes are billed against the account's monthly allowance ([github.com/settings/billing](https://github.com/settings/billing)). This setup uses roughly 2,100-2,700 minutes a month (estimate from the 12-09 run list), more than the Free plan's 2,000: on Free with a $0 spending limit, every job stops for the rest of the month once they run out. GitHub Pro includes 3,000. The lead run installs the flyer maker only when a paid order is waiting, to save minutes. |
+| Claude plan (`CLAUDE_CODE_OAUTH_TOKEN`) | flyers, the text bot, screenshots, the golden set | Comes out of the owner's Claude subscription's usage limits, not per call. No API key is used. A run that hits the limit fails and emails the owner. |
+| Vercel (two projects, Hobby) | the calling app and the order site | Free; at most 100 deployments a day (previews are off). |
+| Neon | the database | Free plan (0.5 GB storage, a day of restore window). |
+| Twilio | texts from the A2P number | Per text segment plus carrier fees, the number's monthly fee and the A2P campaign fee ([twilio.com/en-us/sms/pricing/us](https://www.twilio.com/en-us/sms/pricing/us)). |
+| Resend | order, flyer and alert emails | Free up to its monthly email allowance ([resend.com/pricing](https://resend.com/pricing)). |
+| Stripe | card payments | A percentage plus a fixed fee per successful charge ([stripe.com/pricing](https://stripe.com/pricing)). |
+| Domains and Cloudflare | wrightaisolutions.org and its DNS | The yearly domain fee; Cloudflare DNS is free. |
+| Google Maps phone lookup, Pexels, Openverse, Wikimedia | lead phones and flyer photos | Free (no key, or a free key). |
+
+## Undo a bad release
+
+A merge to `main` is a release: Vercel deploys both apps from it within a few minutes, and the
+next scheduled GitHub run uses it. To undo one:
+
+1. **Apps, at once (about a minute):** in Vercel open the project (`lead-calls` for the calling app,
+   `ad-flyer-site` for the order site) > Deployments, find the last good one, and choose
+   "Instant Rollback" (or "Promote to Production") from its menu. Do it for each app the release
+   touched. Nothing is rebuilt, so it does not count toward the 100 deployments a day.
+2. **The code, for good:** on GitHub open the merged pull request and press "Revert", then merge
+   that pull request once CI is green. This also undoes it for the scheduled runs (lead runs, text
+   bot, flyers), which always use `main`. Vercel's rollback stays in place until this deploys.
+3. **Database changes:** `db/schema.sql` only ever adds tables and columns (`if not exists`), so an
+   older release still runs on the newer database and nothing needs undoing. A one-time data fix
+   (see `schema_fixes` in the schema) cannot be rolled back this way: restore the rows from a
+   nightly copy (see Backups and restore below).
+4. **Check:** open both apps' /admin pages; every Important row should be OK. If the release sent
+   something wrong (a text, an email), the apps' Off switches stop it while you undo: Settings >
+   Bot "Off" for texts.
+
+Every merged pull request is listed at Actions > CI on `main` and in each app's Vercel deployments,
+which serve as the release list.
 
 ## Staying out of trouble
 

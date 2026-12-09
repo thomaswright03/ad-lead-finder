@@ -36,6 +36,7 @@ import shutil
 import subprocess
 import tempfile
 import urllib.request
+from contextlib import nullcontext
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
@@ -366,7 +367,9 @@ def escalation(body: str) -> str | None:
 LINK = re.compile(r"(?:https?://|www\.)\S+|\b[\w-]+(?:\.[\w-]+)*\.(?:com|org|net|io|co|app|biz|info|us|ly|me)\b\S*", re.I)
 EMAIL = re.compile(r"[\w.+-]+@[\w-]+(?:\.[\w-]+)+")
 MONEY = re.compile(r"\$\s?(\d[\d,]*(?:\.\d{1,2})?)")
-PROMISE = re.compile(r"\b(guarantee|guaranteed|promise|refund|free\b|discount|sale\b|% ?off|percent off|today only|within \d+ (hours?|days?))", re.I)
+# Ways to say "discount" without the word (round 12): blocked the same way, here and in web/lib/safety.js.
+PARAPHRASE = r"you(?:'ll| will)? save|saves? you|save \$?\d|reduced (?:from|to|price)|marked? ?down|markdown|on special|special (?:price|offer|deal)|knock(?:ed)? (?:\$?\d+ )?off|\d+ ?% (?:less|cheaper)|cheaper"
+PROMISE = re.compile(rf"\b(guarantee|guaranteed|promise|refund|free\b|discount|sale\b|% ?off|percent off|today only|within \d+ (hours?|days?)|{PARAPHRASE})", re.I)
 # "I can't guarantee more customers" is the honest answer, not a promise: these words are fine when a
 # negation comes just before them (the same rule as web/lib/safety.js, which checks sent texts). The
 # deal words (free, discount, percent off) stay blocked either way: we only ever say "promo code".
@@ -385,7 +388,7 @@ def straight(text: str) -> str:
 
 # Deal words are fine when the bot is talking about the deal on THEIR flyer: repeating a deal they
 # stated (not one they asked us for), or asking what discount they offer their own customers.
-DEAL_WORD = re.compile(r"free|discount|sale|% ?off|percent off", re.I)
+DEAL_WORD = re.compile(rf"free|discount|sale|% ?off|percent off|{PARAPHRASE}", re.I)
 THEIR_DEAL = re.compile(r"\b(discounts?|deals?) (that )?you (offer|run|give|have|want)\b|\byour (own )?(discount|deal)", re.I)
 NUMBER = re.compile(r"\d[\d,]*(?:\.\d{1,2})?")
 
@@ -453,7 +456,7 @@ def flyer_phone(said: str, texting: str) -> str:
     digits = re.sub(r"\D", "", said or "")
     if len(digits) >= 10:
         return digits[-10:]
-    if re.fullmatch(r"\s*(no|nope|none|no phone|no number|don'?t|do not|leave it off|no thanks?)\b.*", (said or "").lower()):
+    if re.fullmatch(r"\s*(no|nope|nah|naw|nay|none|no phone|no number|don'?t|do not|leave it off|leave off|skip( it)?|no thanks?|not that one|without)\b.*", (said or "").lower()):
         return ""
     return re.sub(r"\D", "", texting or "")[-10:]
 
@@ -924,6 +927,12 @@ def stop(db, lead_id: int, said: str = "", source: str = "the bot, before writin
     db.execute("insert into activities (lead_id, outcome, notes, by) values (%s, 'do_not_call', 'Asked to stop by text', 'Bot')", (lead_id,))
 
 
+def atomic(db):
+    """A transaction on a real connection (writes inside all happen or none do); a no-op on a test stand-in."""
+    begin = getattr(db, "transaction", None)
+    return begin() if begin else nullcontext()
+
+
 def save_draft(db, lead_id: int, kind: str, body: str, status: str, reply_to: int | None = None, after: dict | None = None) -> None:
     # An older unsent draft for this lead is out of date now.
     db.execute("update bot_drafts set status = 'dismissed' where lead_id = %s and status in ('draft', 'queued')", (lead_id,))
@@ -1037,11 +1046,12 @@ def work(db, *, ask=ask_claude, nudge=ask_nudge, check=ask_handoff, phone: str =
 
     # An order taken by text was paid: one fixed confirmation, and the lead is tagged when it goes out.
     for lead_id, oid, email, package in db.execute(NEED_PAID, {"phone": phone, "limit": MAX_REPLIES}).fetchall():
-        db.execute(
-            "insert into bot_drafts (lead_id, kind, body, status, after) values (%s, 'paid', %s, %s, %s)",
-            (lead_id, paid_text(email, package), status, json.dumps({"note": f"Order {oid} was paid on the pay link. The flyer is being made."})),
-        )
-        db.execute("update orders set data = data || %s::jsonb where id = %s", (json.dumps({"textConfirmed": "written"}), oid))
+        with atomic(db):  # the confirmation and the mark that it was written, or neither
+            db.execute(
+                "insert into bot_drafts (lead_id, kind, body, status, after) values (%s, 'paid', %s, %s, %s)",
+                (lead_id, paid_text(email, package), status, json.dumps({"note": f"Order {oid} was paid on the pay link. The flyer is being made."})),
+            )
+            db.execute("update orders set data = data || %s::jsonb where id = %s", (json.dumps({"textConfirmed": "written"}), oid))
         done["paid"] += 1
 
     for lead_id, business, last_id, waited in db.execute(NEED_REPLY, {"phone": phone, "limit": MAX_REPLIES}).fetchall():
@@ -1065,16 +1075,19 @@ def work(db, *, ask=ask_claude, nudge=ask_nudge, check=ask_handoff, phone: str =
             continue
         if r.order:
             # The order becomes an unpaid order now; the text with the total and the pay link is fixed wording.
-            oid = make_order(db, lead_id, r.order, code=code)
-            save_draft(
-                db,
-                lead_id,
-                "reply",
-                order_text(business, r.order, oid, code),
-                status,
-                last_id,
-                {"tags": [{"tag": "ai-order-link-sent"}], "note": f"AI took an order by text: {order_summary(r.order, oid, code)}. Waiting for payment."},
-            )
+            # One transaction: a run that dies in between leaves neither, so the next run does not
+            # make a second order for the same conversation.
+            with atomic(db):
+                oid = make_order(db, lead_id, r.order, code=code)
+                save_draft(
+                    db,
+                    lead_id,
+                    "reply",
+                    order_text(business, r.order, oid, code),
+                    status,
+                    last_id,
+                    {"tags": [{"tag": "ai-order-link-sent"}], "note": f"AI took an order by text: {order_summary(r.order, oid, code)}. Waiting for payment."},
+                )
             done["orders"] += 1
             continue
         if SAYS_NO.search(last):  # they may still text, but no more nudges

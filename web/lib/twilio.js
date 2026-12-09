@@ -44,7 +44,10 @@ export async function sendSms(to, body, post = fetch, pictures = []) {
   } catch (e) {
     const why = e.name === 'TimeoutError' ? `no answer in ${TWILIO_TIMEOUT_MS / 1000} seconds` : e.cause?.code || e.message;
     console.error(`Twilio: sending a text failed: ${why}`);
-    throw new Error(`Twilio did not answer (${why}). Nothing was sent; try again in a minute.`);
+    // A timeout can come after Twilio took the text, so it may have gone out: never say it didn't.
+    throw new Error(e.name === 'TimeoutError'
+      ? `Twilio did not answer in ${TWILIO_TIMEOUT_MS / 1000} seconds, so it is not known whether the text went out. Check Twilio's Messages log (or wait for their reply) before sending it again.`
+      : `Could not reach Twilio (${why}), so the text was most likely not sent. Try again in a minute.`);
   }
   const data = await res.json().catch(() => ({}));
   if (!res.ok) {

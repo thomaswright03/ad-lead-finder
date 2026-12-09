@@ -286,3 +286,30 @@ test('a customer gets at most one "it may take an hour or two" email per order',
   assert.equal(sent.length, 1);
   assert.match(alerts[1], /already told about the delay/);
 });
+
+test('a Stripe payment that no order matches is retried by Stripe when the owner cannot be emailed', async () => {
+  const dir = (await import('node:fs')).mkdtempSync('/tmp/whk-');
+  Object.assign(process.env, { STRIPE_WEBHOOK_SECRET: 'whsec_test', ORDERS_DIR: dir });
+  delete process.env.DATABASE_URL; delete process.env.RESEND_API_KEY; delete process.env.ORDER_ALERT_TO;
+  const { POST } = await import('../app/api/stripe/webhook/route.js');
+  const body = JSON.stringify({ type: 'checkout.session.completed', data: { object: { id: 'cs_x', payment_status: 'paid', amount_total: 1919, metadata: { order_id: 'WAS-nope' } } } });
+  const t = Math.floor(Date.now() / 1000);
+  const sig = crypto.createHmac('sha256', 'whsec_test').update(`${t}.${body}`).digest('hex');
+  const res = await POST(new Request('http://x/api/stripe/webhook', { method: 'POST', body, headers: { 'stripe-signature': `t=${t},v1=${sig}` } }));
+  assert.equal(res.status, 500);   // the alert could not go out, so Stripe must send it again
+});
+
+test('an email can carry an idempotency key, so a retried flyer email is sent once', async () => {
+  const { sendEmail } = await import('../lib/email.js');
+  const real = globalThis.fetch;
+  let seen;
+  globalThis.fetch = /** @type {any} */ (async (_url, init) => { seen = init; return { ok: true, json: async () => ({ id: 'em_1' }) }; });
+  try {
+    await sendEmail({ to: 'a@b.co', subject: 's', text: 't', key: 'flyer-WAS-1-123' });
+    assert.equal(seen.headers['Idempotency-Key'], 'flyer-WAS-1-123');
+    await sendEmail({ to: 'a@b.co', subject: 's', text: 't' });
+    assert.equal(seen.headers['Idempotency-Key'], undefined);
+  } finally {
+    globalThis.fetch = real;
+  }
+});

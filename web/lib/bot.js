@@ -255,7 +255,7 @@ async function stale(draft) {
 export async function sendDraft(id, body, { by = /** @type {string | null} */ (null), send = sendSms } = {}) {
   await botTables();
   // Claimed first, so two requests can never send the same draft twice.
-  const [draft] = await sql`update bot_drafts set status = 'sending'
+  const [draft] = await sql`update bot_drafts set status = 'sending', sending_at = now()
     where id = ${id} and status in ('draft', 'queued') returning *`;
   if (!draft) return { error: 'That draft was already sent or dismissed.' };
   const [lead] = await sql`select bot_hold, business, phone from leads where id = ${draft.lead_id}`;
@@ -294,7 +294,8 @@ export async function sendDraft(id, body, { by = /** @type {string | null} */ (n
  */
 export async function sendQueued(send = sendSms, wait = 1200) {
   await botTables();
-  if (await botMode() !== 'on') return { sent: 0, why: 'the bot is not switched on' };
+  const stuck = await rescueStuck();
+  if (await botMode() !== 'on') return { sent: 0, why: 'the bot is not switched on', ...(stuck && { stuck }) };
   const now = new Date();
   const queued = await sql`select d.id, d.kind, l.phone from bot_drafts d join leads l on l.id = d.lead_id
                            where d.status = 'queued' order by d.id limit 60`;
@@ -306,5 +307,28 @@ export async function sendQueued(send = sendSms, wait = 1200) {
     const res = await sendDraft(d.id, null, { send });
     if (res.ok) { sent += 1; if (wait) await new Promise((r) => setTimeout(r, wait)); }
   }
-  return { sent, of: queued.length, ...(waiting && { waiting_for_8am: waiting }) };
+  return { sent, of: queued.length, ...(waiting && { waiting_for_8am: waiting }), ...(stuck && { stuck }) };
+}
+
+/** A send that started this long ago and never finished (the function was stopped mid-send). */
+export const STUCK_MINUTES = 10;
+
+/**
+ * Drafts left "sending" by a send that was cut off: if the text is in the texts table it did go
+ * out, so it is marked sent. Otherwise nobody can tell whether Twilio got it, so it is never sent
+ * again by itself: the lead is handed to a person ("ai-needs-human", shown on the Bot page and in
+ * Texts) with a note saying to check Twilio's Messages log before texting. Returns how many.
+ */
+export async function rescueStuck() {
+  const stuck = await sql`update bot_drafts set status = 'unsure'
+    where status = 'sending' and coalesce(sending_at, created_at) < now() - make_interval(mins => ${STUCK_MINUTES})
+    returning id, lead_id, body, sending_at`;
+  for (const d of stuck) {
+    const [went] = await sql`select 1 from texts where lead_id = ${d.lead_id} and direction = 'out' and body = ${d.body.trim()}
+                             and created_at >= coalesce(${d.sending_at}, now() - interval '1 day') limit 1`;
+    if (went) { await sql`update bot_drafts set status = 'sent', sent_at = coalesce(sent_at, now()) where id = ${d.id}`; continue; }
+    await addNote(d.lead_id, `A bot text was being sent when the send was cut off, so it is not known whether it went out: "${d.body.slice(0, 300)}". Check Twilio's Messages log before texting them.`);
+    await addTag(d.lead_id, 'ai-needs-human', { why: 'a bot text may or may not have gone out (the send was cut off)' });
+  }
+  return stuck.length;
 }

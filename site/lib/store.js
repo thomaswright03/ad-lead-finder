@@ -53,7 +53,7 @@ export async function clearFiles(id, kind) {
  */
 export async function resetFlyer(id) {
   if (!okId(id)) return;
-  if (dbOn()) await sql`update orders set flyer_status = null, flyer_notes = null, flyer_claimed_at = null where id = ${id}
+  if (dbOn()) await sql`update orders set flyer_status = null, flyer_notes = null, flyer_claimed_at = null, flyer_attempts = 0 where id = ${id}
     and (flyer_status is distinct from 'done' or (coalesce(flyer_check, '') <> '' and sent_at is null))`;
   else await rm(path.join(FLYERS, id), { recursive: true, force: true });
 }

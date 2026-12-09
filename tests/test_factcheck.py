@@ -108,7 +108,12 @@ def test_two_flyer_runs_never_build_the_same_order():
     db = connect(url)
     oid = f"20261209-claim{os.getpid()}"
     try:
-        db.execute("insert into orders (id, status, data) values (%s, 'paid', %s)", (oid, json.dumps({**ORDER, "id": oid, "package": "quality"})))
+        before, before15 = orders.waiting(db), orders.waiting(db, older=15)
+        db.execute("insert into orders (id, status, data) values (%s, 'paid', %s)", (oid, json.dumps({**ORDER, "id": oid, "package": "quality", "paidAt": "2099-01-01T00:00:00Z"})))
+        assert orders.waiting(db) == before + 1  # the lead run installs the flyer maker only when this is above 0
+        assert orders.waiting(db, older=15) == before15  # just paid: not yet "waiting too long"
+        db.execute("update orders set data = data || jsonb_build_object('paidAt', to_json(now() - interval '20 minutes') #>> '{}') where id = %s", (oid,))
+        assert orders.waiting(db, older=15) == before15 + 1  # the hourly bot run starts the flyer run for it
         built = []
         gate = threading.Barrier(2)
 
@@ -178,3 +183,36 @@ def test_an_animated_order_without_its_animation_is_held():
     assert any("animation could not be made" in p for p in problems.splitlines())
     moving = SimpleNamespace(**{**vars(still), "video": b"mp4"})
     assert "animation" not in orders.fact_check(order, "done", [moving])
+
+
+def test_a_flyer_cut_off_three_times_is_marked_failed_not_retried_forever():
+    """Needs a throwaway Postgres: TEST_DATABASE_URL=postgresql://... pytest (CI starts one)."""
+    import json
+    import os
+
+    import pytest
+
+    url = os.environ.get("TEST_DATABASE_URL")
+    if not url:
+        pytest.skip("TEST_DATABASE_URL not set")
+    from leadfinder.pgstore import connect
+
+    db = connect(url)
+    oid = f"20261209-cap{os.getpid()}"
+    told, built = [], []
+    old = orders.build_all, orders.tell_site
+    try:
+        db.execute(
+            "insert into orders (id, status, data, flyer_attempts, flyer_claimed_at) values (%s, 'paid', %s, %s, now() - interval '3 hours')",
+            (oid, json.dumps({**ORDER, "id": oid, "package": "quality"}), orders.MAX_ATTEMPTS),
+        )
+        orders.build_all = lambda order, *a, **k: (built.append(order["id"]), ("failed", [None]))[1]
+        orders.tell_site = lambda o, *a, **k: told.append(o) or True
+        orders.make_from_db(db, only=None, site_photos=[])
+        status, notes = db.execute("select flyer_status, flyer_notes from orders where id = %s", (oid,)).fetchone()
+        assert status == "failed" and "Stopped after 3 runs" in notes
+        assert oid not in built and oid in told  # never started again; the owner is told
+    finally:
+        orders.build_all, orders.tell_site = old
+        db.execute("delete from orders where id = %s", (oid,))
+        db.close()

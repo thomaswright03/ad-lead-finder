@@ -44,6 +44,9 @@ test('a text goes to Twilio with the right sender and reports refusals', async (
   const no = async () => ({ ok: false, status: 400, json: async () => ({ code: 21610, message: 'unsubscribed' }) });
   await assert.rejects(sendSms('6025550123', 'x', no), (e) => e.code === 21610);
   await assert.rejects(sendSms('123', 'x', ok));
+  // A timeout may come after Twilio took the text: the message must not say it was not sent.
+  const slow = async () => { const e = new Error('t'); e.name = 'TimeoutError'; throw e; };
+  await assert.rejects(sendSms('6025550123', 'x', slow), (e) => /not known whether the text went out/.test(e.message) && !/Nothing was sent/.test(e.message));
 });
 
 test('scripts are filled in for the lead', () => {

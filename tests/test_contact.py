@@ -164,3 +164,25 @@ def test_no_number_on_the_website_falls_back_to_the_facebook_page(monkeypatch, t
     run = _run(monkeypatch, tmp_path, [first], website=lambda url: (_ for _ in ()).throw(AssertionError("switched off")), page_contact=("480-555-0100", "", "ok"))
     run.filter_cfg.lookup_website = False
     assert asyncio.run(run.find_contact(None, first, [first]))[:2] == ("480-555-0100", "facebook page")
+
+
+def test_a_maps_lookup_that_times_out_stops_its_container(monkeypatch):
+    import shutil
+    import subprocess
+
+    from leadfinder import enrich
+
+    calls = []
+
+    def fake_run(cmd, **kw):
+        calls.append(cmd)
+        if cmd[:2] == ["docker", "run"]:
+            raise subprocess.TimeoutExpired(cmd, kw.get("timeout"))
+        return subprocess.CompletedProcess(cmd, 0)
+
+    monkeypatch.delenv("MAPS_SCRAPER", raising=False)
+    monkeypatch.setattr(shutil, "which", lambda name: "/usr/bin/docker")
+    monkeypatch.setattr(subprocess, "run", fake_run)
+    assert enrich._maps_search("Acme Pools Mesa", None, 5) == []
+    name = calls[0][calls[0].index("--name") + 1]
+    assert calls[1] == ["docker", "rm", "-f", name]

@@ -115,12 +115,22 @@ jobs:
           node-version: 22
       - name: Install
         run: |
-          sudo apt-get update -qq && sudo apt-get install -y -qq tesseract-ocr ffmpeg
+          sudo apt-get update -qq && sudo apt-get install -y -qq tesseract-ocr
           pip install -q -r requirements.txt pytesseract pillow
           # Google Maps phone lookup (free gosom scraper, no key): pull its pinned image once, up front.
           docker pull -q "$(python -c 'from leadfinder.enrich import MAPS_IMAGE; print(MAPS_IMAGE)')" \
             || echo "::warning::Could not pull the Google Maps scraper; the Maps phone lookup will be skipped."
           python -m playwright install --with-deps chromium
+      # The flyer maker (Claude Code, ffmpeg, the design skill) is only installed when a paid order is
+      # waiting for its flyer, which is rare at this step: that saves a few billed minutes on most runs.
+      - name: Any paid order waiting for its flyer?
+        id: waiting
+        if: env.CLAUDE_CODE_OAUTH_TOKEN != ''
+        run: echo "n=$(python -m leadfinder.orders --waiting)" >> "$GITHUB_OUTPUT"
+      - name: Install the flyer maker
+        if: steps.waiting.outputs.n != '' && steps.waiting.outputs.n != '0'
+        run: |
+          sudo apt-get install -y -qq ffmpeg   # for animated flyers
           npm install -g --silent "@anthropic-ai/claude-code@$(python -m leadfinder.pins cli)"   # pinned in claude.json
           echo "Using $(python -m leadfinder.pins)"
           bash scripts/fetch-skills.sh   # design skill at the commit pinned in claude.json
@@ -129,7 +139,7 @@ jobs:
       # row goes Down and the owner is emailed).
       - name: Make flyers for paid website orders
         id: orders
-        if: env.CLAUDE_CODE_OAUTH_TOKEN != ''
+        if: steps.waiting.outputs.n != '' && steps.waiting.outputs.n != '0'
         continue-on-error: true
         run: python -m leadfinder.orders --db 2>&1 | tee orders.log
       - name: Record the paid-order flyer run if it failed

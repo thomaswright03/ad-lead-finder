@@ -471,7 +471,7 @@ const RULES = [
   { code: 'results_promise', why: 'promises results from the ad (more calls, customers or sales)', unlessNegated: true,
     pattern: /\b(?:will|you'?ll|gonna|going\s+to)\s+(?:get|see|bring|double|triple)\s+(?:you\s+)?(?:(?:a\s+lot\s+)?more|new|extra|your)\s+(?:calls|customers|clients|leads|business|sales|jobs)\b/i },
   { code: 'discount_not_approved', why: "offers a discount or free work that isn't on the price list", unlessNegated: true,
-    pattern: /\b(?:discount(?:ed|s)?|(?:on\s+)?sale|\d+\s?%\s+off|percent\s+off|half\s+(?:off|price)|waiv(?:e|ed|ing)|price\s+match|we'?ll\s+match|for\s+free|free\s+(?:flyer|ad|one|sample|trial)|on\s+the\s+house|no\s+charge)\b/i },
+    pattern: /\b(?:discount(?:ed|s)?|(?:on\s+)?sale|\d+\s?%\s+off|percent\s+off|half\s+(?:off|price)|waiv(?:e|ed|ing)|price\s+match|we'?ll\s+match|for\s+free|free\s+(?:flyer|ad|one|sample|trial)|on\s+the\s+house|no\s+charge|you(?:'ll|\s+will)?\s+save|saves?\s+you|save\s+\$?\d|reduced\s+(?:from|to|price)|marked?\s?down|markdown|on\s+special|special\s+(?:price|offer|deal)|knock(?:ed)?\s+(?:\$?\d+\s+)?off|\d+\s?%\s+(?:less|cheaper)|cheaper)\b/i },
   { code: 'refund_promise', why: 'talks about a refund', unlessNegated: true,
     pattern: /\b(?:refund(?:s|ed|able)?|money\s+back)\b/i },
   { code: 'delivery_time_promise', why: "promises when the flyer will be ready, which isn't an approved fact", unlessNegated: true,

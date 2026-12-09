@@ -450,15 +450,16 @@ def names_match(a: str, b: str, threshold: float = 0.85) -> bool:
     return len(short) >= 12 and " " in short and f" {short} " in f" {long_} "
 
 
-def _maps_command(workdir: str) -> tuple[list[str], str] | None:
-    """(command prefix, the folder the scraper sees as workdir), or None when no scraper is available."""
+def _maps_command(workdir: str, name: str = "") -> tuple[list[str], str] | None:
+    """(command prefix, the folder the scraper sees as workdir), or None when no scraper is available.
+    ``name`` names the Docker container, so a lookup that runs out of time can stop it."""
     import os
     import shutil
 
     if path := os.environ.get("MAPS_SCRAPER", ""):
         return ([path], workdir) if os.access(path, os.X_OK) else None
     if shutil.which("docker"):
-        return (["docker", "run", "--rm", "-v", f"{workdir}:/w", MAPS_IMAGE], "/w")
+        return (["docker", "run", "--rm", *(["--name", name] if name else []), "-v", f"{workdir}:/w", MAPS_IMAGE], "/w")
     return None
 
 
@@ -488,7 +489,8 @@ def _maps_search(query: str, geo: str | None, timeout: int) -> list[dict] | None
 
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
         os.chmod(tmp, 0o777)  # the Docker image writes as its own user
-        cmd = _maps_command(tmp)
+        name = f"maps-{os.getpid()}-{os.path.basename(tmp)}"
+        cmd = _maps_command(tmp, name)
         if cmd is None:
             return None
         prefix, seen_as = cmd
@@ -502,7 +504,10 @@ def _maps_search(query: str, geo: str | None, timeout: int) -> list[dict] | None
         try:
             subprocess.run(prefix + args, check=False, cwd=tmp, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=timeout)
         except subprocess.TimeoutExpired:
-            pass  # use whatever it wrote before the time ran out
+            # Use whatever it wrote before the time ran out. Stopping `docker run` leaves the
+            # container running, so it is removed by name (it would keep using the runner otherwise).
+            if prefix[0] == "docker":
+                subprocess.run(["docker", "rm", "-f", name], check=False, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=30)
         except OSError as e:
             log.warning("Google Maps scraper could not start: %s", e)
             return []

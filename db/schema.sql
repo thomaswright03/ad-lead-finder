@@ -88,6 +88,7 @@ alter table orders add column if not exists flyer_check text;
 -- Which flyer run is building the order right now, so two runs never build the same one. A claim
 -- older than CLAIM_MINUTES in leadfinder/orders.py belongs to a run that crashed and may be taken.
 alter table orders add column if not exists flyer_claimed_at timestamptz;
+alter table orders add column if not exists flyer_attempts int not null default 0;   -- runs that started this flyer (capped, leadfinder/orders.py)
 -- A short order number for customers ("WAS-1001"). The long id stays the private key in pay and
 -- thank-you links. Existing orders are numbered when the column is added.
 create sequence if not exists order_number_seq start 1001;
@@ -291,6 +292,7 @@ create table if not exists bot_drafts (
   reply_to bigint, created_at timestamptz not null default now(), sent_at timestamptz);
 create index if not exists bot_drafts_open_idx on bot_drafts (status) where status in ('draft', 'queued');
 alter table bot_drafts add column if not exists after jsonb;     -- what to record once the draft is really sent
+alter table bot_drafts add column if not exists sending_at timestamptz;   -- when a send started (a stuck one is handed to a person)
 -- One-time tokens: a scheduled run proves to the calling app that it can write to this database.
 create table if not exists bot_tokens (token text primary key, created_at timestamptz not null default now());
 

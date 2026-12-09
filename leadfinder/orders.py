@@ -36,6 +36,8 @@ log = logging.getLogger(__name__)
 ORDER_ID = re.compile(r"^[0-9a-f-]+$", re.I)
 # A run holds its claim on an order while it builds it; one this old is from a run that died.
 CLAIM_MINUTES = 90
+# Runs that may start one order's flyer before it is marked failed (a run cut off counts as one).
+MAX_ATTEMPTS = 3
 MAX_UPLOAD = 12_000_000
 
 
@@ -259,12 +261,37 @@ def tell_site(oid: str, site: str | None = None, post=None) -> bool:
         return False
 
 
+def waiting(db, older: int = 0) -> int:
+    """How many paid orders wait for a flyer that no run is making right now (what make_from_db would
+    take). ``older``: only those paid at least that many minutes ago."""
+    row = db.execute(
+        """select count(*) from orders where flyer_status is null and status = 'paid'
+             and (flyer_claimed_at is null or flyer_claimed_at < now() - make_interval(mins => %s))
+             and (%s <= 0 or (case when data->>'paidAt' ~ '^\\d{4}-\\d\\d-\\d\\dT' then (data->>'paidAt')::timestamptz else created_at end)
+                 < now() - make_interval(mins => %s))""",
+        (CLAIM_MINUTES, older, older),
+    ).fetchone()
+    return int(row[0])
+
+
 def make_from_db(db, limit: int = 5, include_unpaid: bool = False, only: str | None = None, **kw) -> dict:
     """Make flyers for paid orders in the database that don't have one, and save each back to its
     row. A failed one is left marked 'failed' so it isn't retried every run; --id retries it."""
+    # A flyer whose run was killed (the 75-minute limit) keeps being picked up; after MAX_ATTEMPTS
+    # it is marked failed instead, and the site emails the owner, rather than trying twice a day forever.
+    for (oid,) in db.execute(
+        """update orders set flyer_status = 'failed', flyer_claimed_at = null,
+             flyer_notes = concat_ws(E'\n\n', flyer_notes, %s::text)
+           where flyer_status is null and status = 'paid' and flyer_attempts >= %s
+             and (flyer_claimed_at is null or flyer_claimed_at < now() - make_interval(mins => %s))
+           returning id""",
+        (f"Stopped after {MAX_ATTEMPTS} runs that never finished this flyer (each was cut off). Remake it from the Orders page to try again.", MAX_ATTEMPTS, CLAIM_MINUTES),
+    ).fetchall():
+        log.warning("Order %s: gave up after %d unfinished runs", oid, MAX_ATTEMPTS)
+        tell_site(oid)
     # Claimed in one statement (skip locked): two runs at the same moment never take the same order.
     rows = db.execute(
-        """update orders set flyer_claimed_at = now()
+        """update orders set flyer_claimed_at = now(), flyer_attempts = flyer_attempts + 1
            where id in (
              select id from orders
              where ((%s::text is not null and id = %s) or (%s::text is null and flyer_status is null and (status = 'paid' or %s)))
@@ -317,7 +344,16 @@ def main() -> None:
     ap.add_argument("--id", help="make (or remake) just this order")
     ap.add_argument("--include-unpaid", action="store_true", help="also make flyers for orders not marked paid")
     ap.add_argument("--limit", type=int, default=5)
+    ap.add_argument("--waiting", action="store_true", help="only print how many paid orders wait for a flyer (database)")
+    ap.add_argument("--older", type=int, default=0, help="with --waiting: only orders paid at least this many minutes ago")
     args = ap.parse_args()
+    if args.waiting:
+        from .pgstore import PgStore
+
+        store = PgStore()
+        print(waiting(store.db, args.older))
+        store.db.close()
+        return
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s", datefmt="%H:%M:%S")
     if args.db:
         from .pgstore import PgStore

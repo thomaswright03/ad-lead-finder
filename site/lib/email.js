@@ -6,13 +6,17 @@ export const emailOn = () => Boolean(process.env.RESEND_API_KEY && process.env.E
 /** Resend gets this long; a flyer with a video attached is the biggest request. */
 const EMAIL_TIMEOUT_MS = 20_000;
 
-/** @param {{ to: string, subject: string, text: string, attachments?: { filename: string, content: any }[] }} mail */
-export async function sendEmail({ to, subject, text, attachments = [] }) {
+/**
+ * `key`: the same key twice within 24 hours sends once (Resend's Idempotency-Key), so a retry
+ * after a timeout, when Resend may already have taken the first try, can't email the customer twice.
+ * @param {{ to: string, subject: string, text: string, attachments?: { filename: string, content: any }[], key?: string }} mail
+ */
+export async function sendEmail({ to, subject, text, attachments = [], key = '' }) {
   let res;
   try {
     res = await fetch('https://api.resend.com/emails', {
     method: 'POST',
-    headers: { Authorization: `Bearer ${process.env.RESEND_API_KEY}`, 'Content-Type': 'application/json' },
+    headers: { Authorization: `Bearer ${process.env.RESEND_API_KEY}`, 'Content-Type': 'application/json', ...(key && { 'Idempotency-Key': key.slice(0, 256) }) },
     body: JSON.stringify({
       from: process.env.EMAIL_FROM, to: [to], subject, text,
       ...(process.env.EMAIL_REPLY_TO ? { reply_to: process.env.EMAIL_REPLY_TO } : {}),
