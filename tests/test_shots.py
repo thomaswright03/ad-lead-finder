@@ -2,6 +2,7 @@
 
 import json
 import os
+from pathlib import Path
 
 import pytest
 
@@ -149,24 +150,27 @@ def test_screenshots_arriving_during_a_run_are_read_by_the_same_run(db):
     assert len(calls) == 2 and len(added) == 2 and stats["shots"] == 2 and stats["added"] == 2
 
 
-def test_make_flyers_stops_after_its_time_budget(monkeypatch):
+def test_remake_makes_no_lead_flyer_while_lead_flyers_are_off(tmp_path, monkeypatch):
+    """No lead gets a flyer before paying: with remake.enabled false (the default config) the
+    command stops before it looks at the database or Claude."""
     from leadfinder import remake as remaker
-    from leadfinder import shots
 
-    made = []
+    assert remaker.lead_flyers_enabled(remaker.ROOT / "config.example.yaml") is False
+    monkeypatch.setenv("DATABASE_URL", "postgresql://nobody@127.0.0.1:1/none")
+    monkeypatch.setattr(remaker, "available", lambda *a, **k: (_ for _ in ()).throw(AssertionError("Claude was asked")))
+    assert remaker.main(["--limit", "3", "--config", str(remaker.ROOT / "config.example.yaml")]) == 0
+    off = tmp_path / "off.yaml"
+    off.write_text("remake:\n  max_per_run: 3\n")  # no "enabled" line: off
+    assert remaker.lead_flyers_enabled(off) is False
+    on = tmp_path / "on.yaml"
+    on.write_text("remake:\n  enabled: true\n")
+    assert remaker.lead_flyers_enabled(on) is True
 
-    class FakeStore:
-        def used_photos(self):
-            return set()
 
-        def leads_without_flyer(self, limit, page_ids):
-            return [{"page_id": p, "business": f"Biz {p}"} for p in page_ids]
-
-        def save_flyer(self, page_id, flyer):
-            made.append(page_id)
-
-    ticks = iter([0, 0, 100, 600])  # start, before 1st, before 2nd, before 3rd (past the budget)
-    monkeypatch.setattr(remaker, "available", lambda: True)
-    monkeypatch.setattr(remaker, "remake", lambda d, used_photos: None)
-    shots.make_flyers(FakeStore(), ["a", "b", "c"], budget=300, clock=lambda: next(ticks))
-    assert made == ["a", "b"]
+def test_no_workflow_or_lead_page_remakes_lead_flyers():
+    root = Path(__file__).resolve().parent.parent
+    for wf in (root / ".github/workflows").glob("*.yml"):
+        assert "leadfinder.remake" not in wf.read_text(), f"{wf.name} makes lead flyers"
+    assert not (root / "web/components/RemakeFlyer.js").exists()
+    assert "remakeFlyer" not in (root / "web/lib/actions.js").read_text()
+    assert "RemakeFlyer" not in (root / "web/components/LeadMore.js").read_text()

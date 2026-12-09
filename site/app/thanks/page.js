@@ -23,6 +23,22 @@ export default async function Thanks({ searchParams }) {
   }
 
   const pkg = findPackage(order.package);
+  // Payments not connected (a test or preview site, or lost Stripe keys): the order is only saved.
+  // One plain message, never "paid", and no flyer promise: flyers are made only for paid orders.
+  if (order.status !== 'paid' && !stripeOn()) {
+    return (
+      <main className="wrap page">
+        <div className="kicker">Order {orderNo(order)}</div>
+        <h2>Got it. <em>Your order is saved.</em></h2>
+        <p className="notice saved-only" style={{ maxWidth: '36em' }}>
+          Payments aren&apos;t connected on this site yet, so no card was charged and your flyer is not being made yet.
+          We saved your order for <strong>{order.business}</strong> ({pkg?.name}, {money(order.price)}). Your flyer is made
+          once it is paid: to finish your order, email {CONTACT_EMAIL} with your order number ({orderNo(order)}).
+        </p>
+        <p><Link href="/" prefetch={false}>Back to the home page</Link></p>
+      </main>
+    );
+  }
   return (
     <main className="wrap page">
       <div className="kicker">Order {orderNo(order)}</div>
@@ -33,7 +49,7 @@ export default async function Thanks({ searchParams }) {
       </p>
       <p className="muted" style={{ maxWidth: '36em' }}>{waitFor(order)}</p>
       {order.status !== 'paid' && (
-        <p className="notice">{stripeOn() ? `We haven’t seen your payment come through yet. If you closed the checkout page, email ${CONTACT_EMAIL} with your order number (${orderNo(order)}) and we’ll send a payment link.` : 'Payments aren’t connected yet, so no card was charged.'}</p>
+        <p className="notice">{`We haven’t seen your payment come through yet. If you closed the checkout page, email ${CONTACT_EMAIL} with your order number (${orderNo(order)}) and we’ll send a payment link.`}</p>
       )}
       <p><Link href="/" prefetch={false}>Back to the home page</Link></p>
     </main>

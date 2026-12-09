@@ -179,9 +179,9 @@ def test_leads_earlier_today_adds_up_todays_recorded_runs():
 
 def test_ad_shots_runs_are_recorded_with_their_counts():
     assert "ad-shots" in runs.JOBS and "ad-shots" not in runs.NO_CLAUDE
-    s = {"shots": 3, "added": 2, "flyers": 1, "unreadable": 1, "no_ad": 0}
+    s = {"shots": 3, "added": 2, "unreadable": 1, "no_ad": 0}
     line, leads, target = runs.describe("ad-shots", "success", s)
-    assert line == "Read 3 screenshot texts, added 2 leads and made 1 flyer. Not added: 1 Claude could not read."
+    assert line == "Read 3 screenshot texts, added 2 leads. Not added: 1 Claude could not read."
     assert (leads, target) == (None, None)
     assert runs.describe("ad-shots", "success", None)[0] == "No screenshots were waiting."
     failed = runs.describe("ad-shots", "failure", s)[0]

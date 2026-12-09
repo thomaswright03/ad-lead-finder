@@ -8,10 +8,14 @@ const MAX_TOTAL = 3.9 * 1024 * 1024;
  * Every problem with an order at once, keyed by the form field it belongs to (empty when the order
  * is good), so each message can sit beside its box.
  */
-export function checkOrder({ pkg, typed, promo, order, signature, files, photos }) {
+export function checkOrder({ pkg, typed, promo, order, signature, files, photos, agreed }) {
   const errors = {};
   if (!pkg) errors.package = 'Pick a flyer package.';
   if (typed && !promo) errors.promo = 'That promo code is not valid, or it has ended. Clear this box to order at the regular price.';
+  // The amount in the agreement line they signed must be the amount charged (the form sends it).
+  else if (pkg && agreed != null && agreed !== '' && Math.round(Number(agreed) * 100) !== Math.round(Number(order.price) * 100)) {
+    errors.signature = `The price is $${Number(order.price).toFixed(2)}${promo ? ` with promo code ${promo.code}` : ''}, not the $${Number(agreed).toFixed(2)} shown when you signed. Check the agreement line and press the button again.`;
+  }
   if (!order.business) errors.business = 'Add your business name.';
   if (!order.service) errors.service = 'Tell us what you sell.';
   if (!order.name) errors.name = 'Add your name.';

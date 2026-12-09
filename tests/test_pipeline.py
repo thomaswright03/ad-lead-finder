@@ -986,3 +986,16 @@ def test_prefilter_names_dropped_businesses():
     assert [a.page_id for a in kept2] == [a.page_id for a in kept] and reasons2 == reasons
     named = sum(n for r, n in reasons.items() if r in ("page is a person's name", "blocked business type", "not a local service business"))
     assert len(dropped) == named and all(isinstance(why, str) for _, why in dropped)
+
+
+def test_a_lead_shows_its_longest_running_ad_not_the_sample_ads_age():
+    """Run 48222956899: "longest up 189 days" in the log, but the saved lead said 133 (the sample ad)."""
+    from leadfinder.__main__ import plain_lead
+    from leadfinder.output import HAND_HEADERS, HEADERS, hand_row, lead_row
+
+    sample = _page((133, False, 1))[0]
+    lead = plain_lead(sample, 5, "480-555-0100", "text", longest_days=189)
+    assert lead.days_up == 189 and sample.days_running == 133
+    assert lead_row(lead, for_sheet=False)[HEADERS.index("Days running")] == 189
+    assert hand_row(lead)[HAND_HEADERS.index("Days running")] == 189
+    assert plain_lead(sample, 5).days_up == 133  # unknown longest: the ad's own age

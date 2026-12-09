@@ -2,7 +2,7 @@
 
 import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
-import { botMode, botTables, deliver, kickOn, sendDraft, setMode, startBotRun, startFlyerRemake } from './bot';
+import { botMode, botTables, deliver, sendDraft, setMode, startBotRun } from './bot';
 import { checkPassword, cleanName, requireAuth, requireOwner, signIn, signOut, who } from './auth';
 import { runDaily } from './daily';
 import { sql, today } from './db';
@@ -480,29 +480,6 @@ export async function deleteLead(_prev, form) {
   console.log(`Lead deleted by ${await who()}: ${lead.business}`);
   revalidatePath('/', 'layout');
   redirect('/leads');
-}
-
-/**
- * "Make the flyer again" on a lead whose flyer could not be made. Forgets the failed try, so the
- * flyer maker takes the lead again, and starts that run now when the GitHub link is set up;
- * otherwise the next morning's run makes it.
- */
-export async function remakeFlyer(_prev, form) {
-  await requireAuth();
-  const id = Number(form.get('lead_id'));
-  if (!id) return { error: 'No lead picked.' };
-  const [lead] = await sql`update leads set flyer_status = null, updated_at = now()
-                           where id = ${id} and flyer_status = 'failed' returning id`;
-  if (!lead) return { ok: 'The flyer is already being made again.' };
-  const by = await who();
-  await addNote(id, `${by} asked for the flyer to be made again.`, { by });
-  const started = kickOn() && await startFlyerRemake();
-  revalidatePath(`/leads/${id}`);
-  return {
-    ok: started
-      ? 'Started. The new flyer usually shows on this lead within 15 minutes.'
-      : "Done. The flyer will be made again on tomorrow morning's run.",
-  };
 }
 
 /** Builds yesterday's report now, without waiting for the morning run (and without emailing it). */

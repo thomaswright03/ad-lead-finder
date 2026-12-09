@@ -193,7 +193,7 @@ class PgStore:
                 lead.city or None,
                 int(lead.lazy_score or 0),
                 ", ".join(lead.lazy_reasons or []),
-                ad.days_running,
+                lead.days_up,
                 lead.page_active_ads,
                 ad.page_like_count,
                 ad.image_urls[0] if ad.image_urls else None,
