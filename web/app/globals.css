@@ -219,6 +219,8 @@ section h3 { margin-bottom: var(--space-3); }
 
 /* Texting bot */
 .modes { margin: var(--space-3) 0; }
+.confirm-on { margin: var(--space-3) 0; padding: var(--space-4); border-radius: 12px; border: 1.5px solid var(--accent); background: color-mix(in srgb, var(--accent) 6%, var(--card)); display: grid; gap: var(--space-3); }
+.confirm-on p { margin: 0; }
 .draft, .botdraft { display: grid; gap: var(--space-3); }
 .draft { margin-top: var(--space-3); }
 .botdraft { padding: var(--space-3) var(--space-4); border: 1px dashed var(--accent); border-radius: 12px; margin-bottom: var(--space-3); max-width: 60ch; }

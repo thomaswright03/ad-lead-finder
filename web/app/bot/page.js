@@ -1,5 +1,6 @@
 import Link from 'next/link';
 import Nav from '@/components/Nav';
+import BotModeButtons from '@/components/BotModeButtons';
 import TestNumbers from '@/components/TestNumbers';
 import { approveDraft, releaseHold, runBotNow, setBotMode } from '@/lib/actions';
 import { isOwner, requireAuth } from '@/lib/auth';
@@ -63,13 +64,7 @@ export default async function Bot() {
         <section className="card">
           <h3>The bot is: {MODES[mode]}</h3>
           <p className="muted">{EXPLAIN[mode]}</p>
-          <form action={setBotMode} className="buttons modes">
-            {Object.entries(MODES).map(([key, label]) => (
-              <button key={key} name="mode" value={key} className={`btn choice${mode === key ? ' primary' : ''}`}>
-                {label}
-              </button>
-            ))}
-          </form>
+          <BotModeButtons mode={mode} modes={MODES} onWords={EXPLAIN.on} action={setBotMode} />
           {!twilioOn() && (
             <p className="notice">
               Texting is not set up yet, so nothing can be sent.
