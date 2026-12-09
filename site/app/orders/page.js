@@ -5,6 +5,7 @@ import { factProblems } from '@/lib/flyerDone';
 import { weeklyQuality } from '@/lib/quality';
 import { orderedPackage, fmtWhen, money, orderNo, PAY_WORDS } from '@/lib/site';
 import { listOrders } from '@/lib/store';
+import { showPhone } from '@/lib/orderCheck';
 import MarkPaid from './MarkPaid';
 import RetryForm from './RetryForm';
 import SendForm from './SendForm';
@@ -125,7 +126,7 @@ export default async function Orders({ searchParams }) {
               <p>
                 {o.name ? `${o.name} · ` : ''}
                 {o.source === 'text' && <span className="muted">Ordered by text · </span>}
-                <a href={`tel:${o.phone}`}>{o.phone}</a> · <a href={`mailto:${o.email}`}>{o.email}</a>
+                <a href={`tel:${o.phone}`}>{showPhone(o.phone)}</a> · <a href={`mailto:${o.email}`}>{o.email}</a>
                 {o.page && (
                   <>
                     {' '}

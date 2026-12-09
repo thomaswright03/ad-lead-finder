@@ -3,7 +3,7 @@ import crypto from 'node:crypto';
 import test from 'node:test';
 import { PRICE_LIST } from '../lib/prices.js';
 import { PACKAGES, PROMO_PERCENT, findPackage, orderedPackage, priceOf } from '../lib/site.js';
-import { checkOrder } from '../lib/orderCheck.js';
+import { checkOrder, showPhone } from '../lib/orderCheck.js';
 import { verifyWebhook } from '../lib/stripe.js';
 import { orderPaid } from '../lib/paid.js';
 import { flyerDone } from '../lib/flyerDone.js';
@@ -374,7 +374,7 @@ test('the number on the flyer: the mobile number, another number, or none, check
 test('the order agreement says which number and website go on the flyer', async () => {
   const { agreementRows } = await import('../lib/agreement.js');
   const row = (o) => agreementRows({ package: 'quality', price: 31.99, ...o }).find(([k]) => k === 'On your flyer');
-  assert.deepEqual(row({ flyerPhone: '602-555-0199', website: 'acefence.com' }), ['On your flyer', 'Phone number 602-555-0199, website acefence.com.']);
+  assert.deepEqual(row({ flyerPhone: '602-555-0199', website: 'acefence.com' }), ['On your flyer', 'Phone number (602) 555-0199, website acefence.com.']);
   assert.deepEqual(row({ flyerPhone: '' }), ['On your flyer', 'No phone number.']);
   assert.equal(row({}), undefined); // older orders, from before the question
 });
@@ -461,4 +461,11 @@ test('the page link must be a Facebook or Instagram page', async () => {
   for (const ok of ['https://www.facebook.com/acefence', 'facebook.com/acefence', 'm.facebook.com/profile.php?id=123', 'instagram.com/acefence/', 'https://fb.com/acefence'])
     assert.ok(socialPage(ok), ok);
   for (const bad of ['acefence', 'https://acefence.com', 'facebook.com', 'https://facebook.com.evil.example/x', 'call me 480-555-0100']) assert.ok(!socialPage(bad), bad);
+});
+
+test('phone numbers are shown one way everywhere', () => {
+  assert.equal(showPhone('480.555.0100'), '(480) 555-0100');
+  assert.equal(showPhone('+1 602 555 0199'), '(602) 555-0199');
+  assert.equal(showPhone('555-0100'), '555-0100'); // not a full number: shown as typed
+  assert.equal(showPhone(''), '');
 });

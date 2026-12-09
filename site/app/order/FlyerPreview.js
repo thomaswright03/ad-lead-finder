@@ -1,6 +1,7 @@
 'use client';
 
 import { memo } from 'react';
+import { showPhone } from '@/lib/orderCheck';
 
 // A live sketch of the customer's words on our example flyer design, shown beside the order form
 // (below the business questions on a phone). It is drawn in the browser only: nothing is sent
@@ -91,7 +92,7 @@ function FlyerPreview({ values, photo = null }) {
             <span className="pv-call" data-testid="pv-call">
               {v.phone ? (
                 <>
-                  Call now<small>{v.phone}</small>
+                  Call now<small>{showPhone(v.phone)}</small>
                 </>
               ) : (
                 'Send message'

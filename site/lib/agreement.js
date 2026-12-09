@@ -1,4 +1,5 @@
 import { ADDRESS, BUSINESS_PHONE, CONTACT_EMAIL, LEGAL_NAME, TERMS_VERSION, TIERS, TURNAROUND, findPackage, money } from './site';
+import { showPhone } from './orderCheck';
 
 // The written agreement for one order: who sells, what is sold, the price and the terms, signed
 // by the customer typing their full name. It is shown before they pay, saved with the order
@@ -38,7 +39,7 @@ export function agreementRows(order) {
           [
             'On your flyer',
             order.flyerPhone
-              ? `Phone number ${order.flyerPhone}${order.website ? `, website ${order.website}` : ''}.`
+              ? `Phone number ${showPhone(order.flyerPhone)}${order.website ? `, website ${order.website}` : ''}.`
               : `No phone number${order.website ? `; website ${order.website}` : ''}.`,
           ],
         ]

@@ -2,6 +2,7 @@ import { agreementText } from './agreement';
 import { alertOwner, emailOn, sendEmail } from './email';
 import { startBotRun, startFlyerRun } from './kick';
 import { orderedPackage, money, orderNo, waitFor } from './site';
+import { showPhone } from './orderCheck';
 import { claimPaid } from './store';
 
 const site = () => process.env.SITE_URL || '';
@@ -39,7 +40,7 @@ export async function orderPaid(order, paidBy, deps = {}) {
   await alert(
     `Paid order: ${order.business}`,
     `${order.business} paid for order ${orderNo(order)}: ${orderedPackage(order.package)?.name || order.package} (${money(order.price)}).\n\n` +
-      `${[order.name, order.phone, order.email].filter(Boolean).join(' · ')}${order.source === 'text' ? ' · ordered by text' : ''}\n` +
+      `${[order.name, showPhone(order.phone), order.email].filter(Boolean).join(' · ')}${order.source === 'text' ? ' · ordered by text' : ''}\n` +
       `Sells: ${order.service}\n\n` +
       (started
         ? 'The flyer is being made now. It is emailed to the customer as soon as it is made, and you get an email when that happens (or if it needs you).'

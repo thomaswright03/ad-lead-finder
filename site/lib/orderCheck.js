@@ -5,6 +5,17 @@ const MAX_FILE = 3 * 1024 * 1024;
 export const MAX_TOTAL = 3.9 * 1024 * 1024;
 
 /**
+ * A US phone number written one way everywhere we show it: (480) 555-0100. Anything that is not
+ * 10 digits (or 11 starting with 1) is shown as typed. Saved numbers are left as they came in.
+ * @param {string | null | undefined} phone
+ */
+export function showPhone(phone) {
+  const d = String(phone || '').replace(/\D/g, '');
+  const ten = d.length === 11 && d.startsWith('1') ? d.slice(1) : d;
+  return ten.length === 10 ? `(${ten.slice(0, 3)}) ${ten.slice(3, 6)}-${ten.slice(6)}` : String(phone || '');
+}
+
+/**
  * The phone number printed on the flyer, from "Which number goes on your flyer?": the mobile number
  * they gave ('mobile', the default), another number ('other'), or none ('none' gives ''). Saved as
  * flyerPhone, the same field the texting bot fills, which the flyer maker reads.
