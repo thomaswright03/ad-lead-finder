@@ -1,9 +1,10 @@
+import Link from 'next/link';
 import { ChoosePassword } from '@/components/PeopleForms';
 import { MIN_PASSWORD, personBySetupToken } from '@/lib/people';
 import { logged } from '@/lib/log';
 
 export const dynamic = 'force-dynamic';
-export const metadata = { robots: { index: false, follow: false } };
+export const metadata = { title: 'Choose your password', robots: { index: false, follow: false } };
 
 // The one-time link a new person gets: they choose their own password here. Nobody else sees it.
 export default async function Join({ params }) {
@@ -20,7 +21,12 @@ export default async function Join({ params }) {
           <ChoosePassword token={token} min={MIN_PASSWORD} />
         </>
       ) : (
-        <p>This link has been used or has run out. Ask for a new one.</p>
+        <>
+          <p>This link has been used or has run out. Ask the owner for a new one.</p>
+          <p>
+            Already chose your password? <Link href="/login">Sign in</Link>
+          </p>
+        </>
       )}
     </main>
   );

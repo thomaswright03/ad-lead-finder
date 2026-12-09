@@ -74,7 +74,7 @@ export default async function Queue({ kind }) {
       <main>
         <div className="pagehead">
           <div>
-            <h1>{isCall ? 'Call today' : 'No phone number'}</h1>
+            <h1>{isCall ? 'Call today' : 'No phone'}</h1>
             <p className="muted">
               {isCall
                 ? 'One business at a time. Call, tap what happened, and the next one appears.'
@@ -109,7 +109,7 @@ export default async function Queue({ kind }) {
           <p className="empty">
             <b>All done for today.</b>
             <br />
-            New leads appear here each morning after the lead finder runs.
+            New leads appear here after each lead finder run, twice a day (about 6:17 AM and 2:17 PM).
           </p>
         )}
         {/* The next lead grows out of its Up next row: both carry the same view-transition name. */}

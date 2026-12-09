@@ -21,7 +21,7 @@ import { codeOf } from '@/lib/people';
 import { tenDigits, twilioOn } from '@/lib/twilio';
 
 export const dynamic = 'force-dynamic';
-export const metadata = { title: 'Texts' };
+export const metadata = { title: 'All conversations' }; // the same words as its tab
 
 const TABS = { unread: 'Unread', all: 'All', starred: 'Starred', needs: 'Needs you' };
 
