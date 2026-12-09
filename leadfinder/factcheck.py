@@ -194,6 +194,80 @@ def _places(area: str) -> list[str]:
     return out
 
 
+def _money(shown: str, given: str, pricing: str) -> list[str]:
+    """Amounts and percents. A bare number counts as a price only in the price and deal fields
+    ("99 per driveway"), never in the notes, the name or the area ("since 2009" must not allow "$2009")."""
+    out = []
+    allowed_money = {_amount(m) for m in MONEY.findall(given)} | {_amount(m) for m in re.findall(r"\b(\d[\d,]*(?:\.\d{1,2})?)\b", pricing)}
+    for m in sorted(set(MONEY.findall(shown))):
+        if _amount(m) not in allowed_money:
+            out.append(f"Shows the amount ${m}, which is not in the order's price or deal.")
+    allowed_pct = set(PERCENT.findall(given)) | set(re.findall(r"(?<![$\d.,])\b\d{1,3}\b(?![.,]?\d)", pricing))
+    for p in sorted(set(PERCENT.findall(shown))):
+        if p not in allowed_pct:
+            out.append(f"Shows {p}%, which is not in the order's price or deal.")
+    return out
+
+
+def _wording(shown: str, given: str) -> list[str]:
+    """Dates, deadlines, promises, claims and offers the order never gave."""
+    out = []
+    for rx in DATES:
+        for m in {m.group(0).strip(" .") for m in rx.finditer(shown)}:
+            if m.lower() not in given:
+                out.append(f'Shows a date or deadline the order never gave: "{m}".')
+    said = [
+        (PROMISES, "Makes a promise the order never made"),
+        (RELATIVE, "Shows a deadline the order never gave"),
+        (CLAIMS, "Makes a claim about the business the order never made"),
+        (OFFERS, "Shows an offer the order never gave"),
+    ]
+    for rx, what in said:
+        for m in sorted({m.group(0).strip().lower() for m in rx.finditer(shown)}):
+            if m not in given:
+                out.append(f'{what}: "{m}".')
+    return out
+
+
+def _places_named(order: dict, flyer: str, shown: str, given: str) -> list[str]:
+    """The order's area is on the flyer, and no second, wrong place is ("Chandler" and "Middle Tennessee")."""
+    out = []
+    places = _places(str(order.get("area") or ""))
+    if places and not any(p in flyer.lower() for p in places):
+        out.append(f'The area on the order ("{order.get("area")}") is not on the flyer.')
+    where = f"{given} {str(order.get('website') or '').lower()}"
+    in_az = any(p in AZ_PLACES for p in places) or re.search(r"\b(az|arizona)\b", where)
+    low = shown.lower()
+    for place in AZ_PLACES:
+        if re.search(rf"\b{place}\b", low) and place not in where and not any(place in p or p in place for p in places):
+            out.append(f'Names a place the order never gave: "{place.title()}".')
+    for m in sorted({m.group(0).lower() for m in REGIONS.finditer(shown)}):
+        if m not in where:
+            out.append(f'Names a place the order never gave: "{m.title()}".')
+    for state in STATE_NAMES:
+        if re.search(rf"\b{state}\b", low) and state not in where and not (state == "arizona" and in_az):
+            out.append(f'Names a place the order never gave: "{state.title()}".')
+    return out
+
+
+def _contact(order: dict, flyer: str, shown: str, phone: str) -> list[str]:
+    """Only the phone number and website the order asked for, and both of them."""
+    out = []
+    want = _digits(phone or "")
+    for f in sorted({_digits(m) for m in PHONE.findall(shown)}):
+        if f != want:
+            out.append(f"Shows the phone number {f}, which is not the number the order asked for{'' if want else ' (the order asked for no phone)'}.")
+    if want and want not in {_digits(m) for m in PHONE.findall(flyer)}:
+        out.append("The phone number the order asked for is not on the flyer.")
+    site = host(str(order.get("website") or ""))
+    for d in sorted({host(m) for m in DOMAIN.findall(shown)}):
+        if d != site:
+            out.append(f"Shows the website {d}, which is not the order's website{'' if site else ' (the order gave none)'}.")
+    if site and site not in flyer.lower():
+        out.append(f"The order's website ({site}) is not on the flyer.")
+    return out
+
+
 def check(order: dict, page: str, caption: str = "", review: str = "", phone: str | None = None) -> list[str]:
     """Every way the flyer differs from the order, in plain words. [] means it passed.
 
@@ -206,70 +280,8 @@ def check(order: dict, page: str, caption: str = "", review: str = "", phone: st
     flyer = visible_text(page)
     shown = f"{flyer} {caption or ''}"
     given = " ".join(str(order.get(k) or "") for k in ("priceInfo", "deal", "notes", "service", "business", "area", "promo")).lower()
-    problems: list[str] = []
-
-    # A bare number counts as a price only in the price and deal fields ("99 per driveway"), never
-    # in the notes, the name or the area ("since 2009" must not allow "$2009").
     pricing = " ".join(str(order.get(k) or "") for k in ("priceInfo", "deal", "promo")).lower()
-    allowed_money = {_amount(m) for m in MONEY.findall(given)} | {_amount(m) for m in re.findall(r"\b(\d[\d,]*(?:\.\d{1,2})?)\b", pricing)}
-    for m in sorted({m for m in MONEY.findall(shown)}):
-        if _amount(m) not in allowed_money:
-            problems.append(f"Shows the amount ${m}, which is not in the order's price or deal.")
-    allowed_pct = set(PERCENT.findall(given)) | set(re.findall(r"(?<![$\d.,])\b\d{1,3}\b(?![.,]?\d)", pricing))
-    for p in sorted(set(PERCENT.findall(shown))):
-        if p not in allowed_pct:
-            problems.append(f"Shows {p}%, which is not in the order's price or deal.")
-
-    for rx in DATES:
-        for m in {m.group(0).strip(" .") for m in rx.finditer(shown)}:
-            if m.lower() not in given:
-                problems.append(f'Shows a date or deadline the order never gave: "{m}".')
-
-    for m in sorted({m.group(0).lower() for m in PROMISES.finditer(shown)}):
-        if m not in given:
-            problems.append(f'Makes a promise the order never made: "{m}".')
-    for m in sorted({m.group(0).lower() for m in RELATIVE.finditer(shown)}):
-        if m not in given:
-            problems.append(f'Shows a deadline the order never gave: "{m}".')
-    for m in sorted({m.group(0).strip().lower() for m in CLAIMS.finditer(shown)}):
-        if m not in given:
-            problems.append(f'Makes a claim about the business the order never made: "{m}".')
-    for m in sorted({m.group(0).lower() for m in OFFERS.finditer(shown)}):
-        if m not in given:
-            problems.append(f'Shows an offer the order never gave: "{m}".')
-
-    places = _places(str(order.get("area") or ""))
-    if places and not any(p in flyer.lower() for p in places):
-        problems.append(f'The area on the order ("{order.get("area")}") is not on the flyer.')
-    # A second, wrong place next to the right one ("Chandler" and "Middle Tennessee").
-    where = f"{given} {str(order.get('website') or '').lower()}"
-    in_az = any(p in AZ_PLACES for p in places) or re.search(r"\b(az|arizona)\b", where)
-    low = shown.lower()
-    for place in AZ_PLACES:
-        if re.search(rf"\b{place}\b", low) and place not in where and not any(place in p or p in place for p in places):
-            problems.append(f'Names a place the order never gave: "{place.title()}".')
-    for m in sorted({m.group(0).lower() for m in REGIONS.finditer(shown)}):
-        if m not in where:
-            problems.append(f'Names a place the order never gave: "{m.title()}".')
-    for state in STATE_NAMES:
-        if re.search(rf"\b{state}\b", low) and state not in where and not (state == "arizona" and in_az):
-            problems.append(f'Names a place the order never gave: "{state.title()}".')
-
-    want = _digits(phone or "")
-    found = {_digits(m) for m in PHONE.findall(shown)}
-    for f in sorted(found):
-        if f != want:
-            problems.append(f"Shows the phone number {f}, which is not the number the order asked for{'' if want else ' (the order asked for no phone)'}.")
-    if want and want not in {_digits(m) for m in PHONE.findall(flyer)}:
-        problems.append("The phone number the order asked for is not on the flyer.")
-
-    site = host(str(order.get("website") or ""))
-    for d in sorted({host(m) for m in DOMAIN.findall(shown)}):
-        if d != site:
-            problems.append(f"Shows the website {d}, which is not the order's website{'' if site else ' (the order gave none)'}.")
-    if site and site not in flyer.lower():
-        problems.append(f"The order's website ({site}) is not on the flyer.")
-
+    problems = _money(shown, given, pricing) + _wording(shown, given) + _places_named(order, flyer, shown, given) + _contact(order, flyer, shown, phone)
     if review and CHANGED_FACT.search(review):
         problems.append(f"The look-over pass says it changed a fact: {review.strip()[:240]}")
     return problems

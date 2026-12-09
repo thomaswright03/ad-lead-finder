@@ -9,6 +9,7 @@ from pathlib import Path
 
 import pytest
 
+from leadfinder import botsql
 from leadfinder import textbot as tb
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -53,8 +54,8 @@ def test_the_usual_wait_sentence_matches():
 def test_the_no_do_not_call_check_rule_matches():
     """Python (NO_CHECK) and web/lib/dnc.js (dncFor) both skip the check for screenshot leads and
     numbers outside our area codes, and only those (plus the owner's test phones)."""
-    assert "'screenshot'" in tb.NO_CHECK and "not " in tb.NO_CHECK
+    assert "'screenshot'" in botsql.NO_CHECK and "not " in botsql.NO_CHECK
     src = (ROOT / "web" / "lib" / "dnc.js").read_text()
     body = src[src.index("export async function dncFor") :].split("\n}\n")[0]
     assert "outsideArea(phone)" in body and "source = 'screenshot'" in body and "isTestPhone(phone)" in body
-    assert tb.NO_CHECK in tb.NEED_HELLO and tb.TEST_PHONE in tb.NEED_HELLO
+    assert botsql.NO_CHECK in botsql.NEED_HELLO and botsql.TEST_PHONE in botsql.NEED_HELLO
