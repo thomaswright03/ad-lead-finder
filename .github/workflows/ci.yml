@@ -45,7 +45,7 @@ jobs:
       - uses: actions/setup-node@v7
         with:
           node-version: 22
-      - run: pip install -q -r requirements.txt ruff==0.16.9 mypy==2.4.1
+      - run: pip install -q -r requirements.txt ruff==0.16.9 mypy==2.4.1 pytest-cov==7.1.0
       - name: Shared files are in sync (prices, schema, status page)
         run: |
           node scripts/sync-shared.mjs
@@ -57,7 +57,7 @@ jobs:
       - name: Types (mypy.ini; must stay at zero errors)
         run: mypy leadfinder
       - name: Tests (the database tests run against the throwaway Postgres)
-        run: python -m pytest -q -rs -W error::ResourceWarning -W error::pytest.PytestUnraisableExceptionWarning
+        run: python -m pytest -q -rs -W error::ResourceWarning -W error::pytest.PytestUnraisableExceptionWarning --cov=leadfinder --cov-report=term:skip-covered
 
   app:
     name: ${{ matrix.app }} (lint, test, build)
@@ -89,7 +89,8 @@ jobs:
         run: npm run format:check
       - name: Type check (lib/, app/, components/; JSDoc)
         run: npm run typecheck
-      - run: npm test
+      - name: Tests, with a coverage table at the end of the log
+        run: npm run test:coverage
       - name: Build
         run: npm run build
         env:
