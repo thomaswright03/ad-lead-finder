@@ -86,13 +86,19 @@ export async function saveOrder({ flyer, number, ...order }) {
   // the number lives in its own column
   if (dbOn()) {
     await tables();
-    await sql`insert into orders (id, created_at, status, data)
-              values (${order.id}, ${order.createdAt}, ${order.status}, ${sql.json(order)})
-              on conflict (id) do update set
-                status = case when orders.status = 'paid' then 'paid' else excluded.status end,
+    // Update first, insert only when the order is new: an insert that ends as an update still draws
+    // the next customer number, so every second save used to skip one (WAS-1001, WAS-1003...).
+    const update = () => sql`update orders set
+                status = case when orders.status = 'paid' then 'paid' else ${order.status} end,
                 data = case when orders.status = 'paid'
-                  then excluded.data || jsonb_strip_nulls(jsonb_build_object('status', 'paid', 'paidAt', orders.data->'paidAt', 'paidBy', orders.data->'paidBy', 'paidSession', orders.data->'paidSession'))
-                  else excluded.data end`;
+                  then ${sql.json(order)}::jsonb || jsonb_strip_nulls(jsonb_build_object('status', 'paid', 'paidAt', orders.data->'paidAt', 'paidBy', orders.data->'paidBy', 'paidSession', orders.data->'paidSession'))
+                  else ${sql.json(order)}::jsonb end
+              where id = ${order.id} returning id`;
+    if ((await update()).length) return;
+    const added = await sql`insert into orders (id, created_at, status, data)
+              values (${order.id}, ${order.createdAt}, ${order.status}, ${sql.json(order)})
+              on conflict (id) do nothing returning id`;
+    if (!added.length) await update(); // saved by another request in the same moment
     return;
   }
   await mkdir(ORDERS, { recursive: true });

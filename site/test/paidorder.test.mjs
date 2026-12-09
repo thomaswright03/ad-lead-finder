@@ -27,6 +27,12 @@ test('a stale copy of an unpaid order saved after the payment does not undo it',
     await saveOrder(other);
     await saveOrder({ ...other, deal: '$20 off' });
     assert.equal((await getOrder(other.id)).deal, '$20 off');
+    // Saving an order again never draws another customer number (it used to draw one per save, so
+    // numbers skipped). Five saves; another test file may add an order or two at the same moment.
+    const seq = async () => Number((await sql`select last_value from order_number_seq`)[0].last_value);
+    const before = await seq();
+    for (let i = 0; i < 5; i += 1) await saveOrder({ ...other, notes: `save ${i}` });
+    assert.ok((await seq()) - before < 3, 'saving an existing order drew new order numbers');
     await sql`delete from orders where id in (${order.id}, ${other.id})`;
   } finally {
     await sql.end();
