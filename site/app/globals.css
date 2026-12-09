@@ -38,6 +38,10 @@ nav { display: flex; gap: var(--space-6); align-items: center; }
 nav a { color: var(--muted); text-decoration: none; font-weight: 600; font-size: var(--fs-md); }
 nav a:hover { color: var(--ink); }
 @media (max-width: 560px) { nav a:not(.btn) { display: none; } }
+/* Owner pages: Orders, Status and Sign out stay visible on phones too. */
+.owner-nav a[aria-current=page] { color: var(--ink); }
+.owner-nav form { margin: 0; }
+@media (max-width: 560px) { .owner-nav { gap: var(--space-4); } .owner-nav a:not(.btn) { display: inline-flex; align-items: center; min-height: 44px; } }
 
 .btn { display: inline-block; background: var(--red-fill); color: var(--white) !important; font-weight: 800; text-decoration: none; border: 0; border-radius: 12px; padding: var(--space-4) var(--space-6); font-size: var(--fs-base); cursor: pointer; font-family: inherit; }
 .btn:hover { filter: brightness(1.08); }

@@ -1,5 +1,6 @@
 import './globals.css';
 import Link from 'next/link';
+import OwnerNav from './OwnerNav';
 import { CONTACT_EMAIL, LEGAL_NAME } from '@/lib/site';
 import { BUSINESS } from '@/lib/site';
 import { siteUrl } from '@/lib/urls';
@@ -31,17 +32,7 @@ export default function RootLayout({ children }) {
             <Link href="/" className="logo" prefetch={false}>
               Wright <span>AI</span> Solutions
             </Link>
-            <nav>
-              <Link href="/#how" prefetch={false}>
-                How it works
-              </Link>
-              <Link href="/#pricing" prefetch={false}>
-                Pricing
-              </Link>
-              <Link href="/order" className="btn small">
-                Order
-              </Link>
-            </nav>
+            <OwnerNav />
           </div>
         </header>
         {children}

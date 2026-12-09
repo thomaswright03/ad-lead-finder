@@ -1,7 +1,7 @@
 'use server';
 import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
-import { checkPassword, requireAuth, signIn } from '@/lib/auth';
+import { checkPassword, requireAuth, signIn, signOut } from '@/lib/auth';
 import { emailFlyer } from '@/lib/deliver';
 import { emailOn } from '@/lib/email';
 import { orderPaid } from '@/lib/paid';
@@ -24,6 +24,12 @@ export async function login(_prev, form) {
 }
 
 /** For an order paid some other way (cash, a payment link): lets the flyer maker pick it up. */
+/** The Sign out button in the owner header on the Orders page. */
+export async function ordersLogout() {
+  await signOut();
+  redirect('/login');
+}
+
 export async function markPaid(form) {
   await requireAuth();
   const order = await getOrder(String(form.get('id') || ''));

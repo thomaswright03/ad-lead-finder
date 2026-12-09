@@ -118,7 +118,17 @@ export default async function Orders({ searchParams }) {
             </div>
             <div className="order-pay">
               <span className={`status ${o.status}`}>{PAY_WORDS[o.status] || o.status}</span>
-              {o.status !== 'paid' && <MarkPaid id={o.id} business={o.business} what={orderedPackage(o.package)?.name || o.package} amount={money(o.price)} email={o.email} />}
+              {o.status !== 'paid' && (
+                <MarkPaid
+                  id={o.id}
+                  business={o.business}
+                  what={orderedPackage(o.package)?.name || o.package}
+                  amount={money(o.price)}
+                  email={o.email}
+                  auto={kickOn()}
+                  mail={emailReady}
+                />
+              )}
             </div>
           </header>
           <div className="cols">
