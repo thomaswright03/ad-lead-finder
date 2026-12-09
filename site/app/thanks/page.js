@@ -34,9 +34,9 @@ export default async function Thanks({ searchParams }) {
       <main id="main" tabIndex={-1} className="wrap page">
         <ClearDraft />
         <div className="kicker">Order {orderNo(order)}</div>
-        <h2>
+        <h1 className="page-title">
           Got it. <em>Your order is saved.</em>
-        </h2>
+        </h1>
         <p className="notice saved-only" style={{ maxWidth: '36em' }}>
           Payments aren&apos;t connected on this site yet, so no card was charged and your flyer is not being made yet. We saved your order for <strong>{order.business}</strong> (
           {pkg?.name}, {money(order.price)}). Your flyer is made once it is paid: to finish your order, email {CONTACT_EMAIL} with your order number ({orderNo(order)}).
@@ -53,9 +53,9 @@ export default async function Thanks({ searchParams }) {
     <main id="main" tabIndex={-1} className="wrap page">
       <ClearDraft />
       <div className="kicker">Order {orderNo(order)}</div>
-      <h2>
+      <h1 className="page-title">
         Got it. <em>Your new ad is on the way.</em>
-      </h2>
+      </h1>
       <p className="muted" style={{ maxWidth: '36em' }}>
         We&apos;re remaking the ad for <strong>{order.business}</strong> ({pkg?.name}, {money(order.price)}). You&apos;ll get it by email at {maskEmail(order.email)} {TURNAROUND}.
       </p>

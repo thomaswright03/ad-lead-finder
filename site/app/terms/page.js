@@ -9,7 +9,7 @@ export default function Terms() {
   return (
     <main id="main" tabIndex={-1} className="wrap page legal">
       <div className="kicker">Terms of service</div>
-      <h2>The agreement between you and us.</h2>
+      <h1 className="page-title">The agreement between you and us.</h1>
       <p className="muted">Effective December 8, 2026</p>
 
       <h3>1. Who this is between</h3>

@@ -41,9 +41,9 @@ export default async function Pay({ params, searchParams }) {
     return (
       <main id="main" tabIndex={-1} className="wrap page">
         <div className="kicker">Order {orderNo(order)}</div>
-        <h2>
+        <h1 className="page-title">
           Paid, thank you. <em>Your new ad is on the way.</em>
-        </h2>
+        </h1>
         <p className="muted">
           The flyer for <strong>{order.business}</strong> will be emailed to {maskEmail(order.email)}.
         </p>
@@ -63,9 +63,9 @@ export default async function Pay({ params, searchParams }) {
   return (
     <main id="main" tabIndex={-1} className="wrap page pay">
       <div className="kicker">Order {orderNo(order)}</div>
-      <h2>
+      <h1 className="page-title">
         {pkg.name} for {order.business}
-      </h2>
+      </h1>
       <dl className="pay-rows">
         {rows
           .filter(([, v]) => v)

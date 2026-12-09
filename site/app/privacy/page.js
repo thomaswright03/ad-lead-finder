@@ -9,7 +9,7 @@ export default function Privacy() {
   return (
     <main id="main" tabIndex={-1} className="wrap page legal">
       <div className="kicker">Privacy policy</div>
-      <h2>What we collect and what we do with it.</h2>
+      <h1 className="page-title">What we collect and what we do with it.</h1>
       <p className="muted">Effective December 8, 2026</p>
 
       <h3>Who we are</h3>

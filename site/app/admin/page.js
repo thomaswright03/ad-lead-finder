@@ -24,7 +24,7 @@ export default async function Admin() {
       <div className="row">
         <div>
           <div className="kicker">Admin</div>
-          <h2>Is everything working?</h2>
+          <h1 className="page-title">Is everything working?</h1>
         </div>
         <div className="admin-actions">
           <a href="/admin/status.json" className="btn small ghost">

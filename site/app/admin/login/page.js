@@ -8,7 +8,7 @@ export default function AdminLogin() {
   return (
     <main id="main" tabIndex={-1} className="wrap page">
       <div className="kicker">Admin</div>
-      <h2>Sign in</h2>
+      <h1 className="page-title">Sign in</h1>
       {adminLoginSet() ? (
         <LoginForm />
       ) : (

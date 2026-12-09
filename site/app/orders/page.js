@@ -50,7 +50,7 @@ export default async function Orders({ searchParams }) {
   return (
     <main id="main" tabIndex={-1} className="wrap page">
       <div className="kicker">Orders</div>
-      <h2>{q ? `${orders.length} of ${all.length} orders` : `${orders.length} order${orders.length === 1 ? '' : 's'}`}</h2>
+      <h1 className="page-title">{q ? `${orders.length} of ${all.length} orders` : `${orders.length} order${orders.length === 1 ? '' : 's'}`}</h1>
       <form className="order-search" role="search">
         <input type="search" name="q" defaultValue={q} placeholder="Order number (WAS-1001), business, email or phone" aria-label="Search orders" />
         <button className="btn small ghost">Search</button>

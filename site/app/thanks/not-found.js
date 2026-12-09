@@ -6,7 +6,7 @@ export const metadata = { title: 'Order not found · Wright AI Solutions', robot
 export default function ThanksNotFound() {
   return (
     <main id="main" tabIndex={-1} className="wrap page">
-      <h2>We couldn&apos;t find that order.</h2>
+      <h1 className="page-title">We couldn&apos;t find that order.</h1>
       <p className="muted">
         The link may be old or mistyped. <Link href="/order">Start a new order</Link>, or email us if you already paid.
       </p>

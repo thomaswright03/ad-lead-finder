@@ -437,3 +437,6 @@ main:focus { outline: none; }
 .latest-all summary { cursor: pointer; font-weight: 700; padding: var(--space-2) 0; }
 .field .count { display: block; text-align: right; color: var(--muted); font-size: var(--fs-xs); font-variant-numeric: tabular-nums; }
 .field .count.near { color: var(--amber); }
+
+/* Each page's own title is its h1 (one per page), sized like the section headings it replaced. */
+.page-title { font-size: var(--fs-h2); margin-bottom: var(--space-4); }
