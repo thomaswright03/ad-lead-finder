@@ -39,7 +39,12 @@ export async function queueShots({ textId, mediaIds, note }) {
     values (${textId}, ${mediaIds}, ${note || null}) returning id`;
   // The text's pictures are not a lead's conversation: mark it read so it never sits as unread.
   await sql`update texts set seen = true where id = ${textId}`;
-  await startWorkflow('ad-shots.yml', null, 'screenshot run');
+  // One run reads every waiting screenshot, including ones that arrive while it runs. So a run is
+  // started only when no earlier screenshot is already waiting for one (started in the last 15
+  // minutes): four pictures in a row make one run, not four runs that GitHub cancels.
+  const [waiting] = await sql`select count(*)::int as n from ad_shots
+    where status = 'new' and id < ${row.id} and created_at > now() - interval '15 minutes'`;
+  if (!waiting?.n) await startWorkflow('ad-shots.yml', null, 'screenshot run');
   return row.id;
 }
 

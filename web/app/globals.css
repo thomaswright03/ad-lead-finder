@@ -388,44 +388,6 @@ input.wide-input { width: 100%; font-family: ui-monospace, Menlo, monospace; fon
 .workedby select, .payout-rows select { padding: var(--space-2) var(--space-3); }
 .bubble-pic.ours { display: inline-block; max-height: 240px; margin-right: var(--space-2); vertical-align: top; }
 
-/* The pipeline strip at the top of Call today: seven stops on one rail. It keeps its own dark look
-   in both themes (Thomas, 2026-12-08: it need not match the rest, the whole look is changing).
-   Green stops are yours, grey ones run by themselves, the ring is the customer's. */
-main > section.pipeline {
-  --pl-ink: #f4f6fa; --pl-dim: #8b95a7; --pl-rail: rgba(255, 255, 255, .13); --pl-you: #34d399; --pl-warn: #ff9580;
-  margin: 0 0 var(--space-6); padding: var(--space-4) var(--space-3) var(--space-3); border: 1px solid rgba(255, 255, 255, .07); border-radius: 20px; color: var(--pl-ink); color-scheme: dark;
-  background: radial-gradient(120% 140% at 12% -30%, rgba(52, 211, 153, .16), transparent 55%), linear-gradient(180deg, var(--rail-top), var(--rail-bottom));
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .06), 0 1px 2px rgba(12, 16, 24, .2), 0 22px 44px -22px rgba(12, 16, 24, .55);
-  overflow-x: auto; font-family: ui-sans-serif, -apple-system, "SF Pro Display", "Segoe UI", Roboto, sans-serif; -webkit-font-smoothing: antialiased;
-}
-.pipeline header { display: flex; justify-content: space-between; align-items: center; gap: var(--space-3); padding: 0 var(--space-3) var(--space-4); min-width: 760px; }
-.pl-title { font-size: var(--fs-3xs); font-weight: 600; letter-spacing: .16em; text-transform: uppercase; color: var(--pl-dim); }
-.pl-key { display: flex; gap: var(--space-4); font-size: var(--fs-2xs); color: var(--pl-dim); white-space: nowrap; }
-.pl-k { display: inline-flex; align-items: center; gap: var(--space-2); }
-.pl-k i, .stop-node i { width: 9px; height: 9px; border-radius: 50%; background: var(--rail-dot); flex: none; display: block; box-sizing: border-box; }
-.pl-k.you i, .stop.you .stop-node i { background: var(--pl-you); box-shadow: 0 0 0 4px rgba(52, 211, 153, .16); }
-.pl-k.them i, .stop.them .stop-node i { background: var(--rail-hole); border: 1.5px solid var(--rail-ink); }
-.pipeline ol { list-style: none; margin: 0; padding: 0; display: flex; min-width: 760px; }
-.stop { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; gap: var(--space-2); padding: var(--space-3) var(--space-3) var(--space-3); border-radius: 14px; border: 1px solid transparent;
-  transition: background .15s var(--ease); }
-.stop:hover { background: rgba(255, 255, 255, .04); }
-.stop.here { background: rgba(255, 255, 255, .06); border-color: rgba(255, 255, 255, .08); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .05); }
-.stop-main { position: relative; display: flex; flex-direction: column; color: inherit; text-decoration: none; border-radius: 8px; }
-.stop-main:focus-visible, .stop-alert:focus-visible { outline: 2px solid var(--pl-you); outline-offset: 3px; }
-/* The rail: each stop draws the line from its own dot to the next one. */
-.stop-node { position: relative; display: flex; align-items: center; height: 9px; margin-bottom: var(--space-4); }
-.stop-node i { position: relative; z-index: 1; }
-.stop:not(:last-child) .stop-node::after { content: ""; position: absolute; left: 17px; right: -18px; top: 4px; height: 1px; background: var(--pl-rail); }
-.stop-name { font-size: var(--fs-xs); font-weight: 500; color: var(--rail-ink); white-space: nowrap; letter-spacing: .005em; }
-.stop.you .stop-name { color: var(--pl-ink); }
-.stop-n { font-size: var(--fs-2xl); line-height: 1.15; font-weight: 600; letter-spacing: -.03em; font-variant-numeric: tabular-nums; margin-top: var(--space-1); }
-.stop-unit { font-size: var(--fs-2xs); line-height: 1.3; min-height: 2.6em; color: var(--pl-dim); }
-.stop-alert { align-self: flex-start; display: inline-flex; gap: var(--space-2); align-items: baseline; font-size: var(--fs-3xs); line-height: 1.3; font-weight: 600; color: var(--pl-warn); white-space: nowrap;
-  text-decoration: none; padding: var(--space-1) var(--space-2); border-radius: 999px; background: rgba(255, 149, 128, .1); border: 1px solid rgba(255, 149, 128, .22); }
-.stop-alert::before { content: ""; width: 5px; height: 5px; border-radius: 50%; background: var(--pl-warn); flex: none; transform: translateY(-1px); }
-.stop-alert:hover { background: rgba(255, 149, 128, .18); }
-.pipeline .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-@media (prefers-reduced-motion: reduce) { .stop { transition: none; } }
 /* Shown on Texts and All leads when a stop on the strip opened the page narrowed to one step. */
 .stepfilter { display: flex; justify-content: space-between; align-items: center; gap: var(--space-3); margin: 0 0 var(--space-3); padding: var(--space-2) var(--space-3); border-radius: 10px;
   background: var(--soft); font-size: var(--fs-sm); }

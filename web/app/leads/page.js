@@ -77,7 +77,7 @@ export default async function Leads({ searchParams }) {
                   <small>{[l.trade, l.city].filter(Boolean).join(', ') || ' '}</small>
                 </Link>
                 <span className="list-side">
-                  {l.outside ? <span className="pill outside">Outside our area codes</span> : <span className={`pill s-${l.status}`}>{STATUSES[l.status] || l.status}</span>}
+                  {l.outside ? <span className="pill outside">{OUTSIDE_LABEL}</span> : <span className={`pill s-${l.status}`}>{STATUSES[l.status] || l.status}</span>}
                   {l.next_follow_up && <small>follow up {fmtDate(l.next_follow_up)}</small>}
                 </span>
               </div>
@@ -96,7 +96,7 @@ export default async function Leads({ searchParams }) {
                   <td><Link href={`/leads/${l.id}`}>{l.business}</Link></td>
                   <td className="nowrap">{l.phone || <span className="muted">no phone</span>}</td>
                   <td className="muted">{[l.trade, l.city].filter(Boolean).join(', ')}</td>
-                  <td>{l.outside ? <span className="pill outside" title={OUTSIDE_LABEL}>Outside our area codes</span> : <span className={`pill s-${l.status}`}>{STATUSES[l.status] || l.status}</span>}</td>
+                  <td>{l.outside ? <span className="pill outside" title={OUTSIDE_LABEL}>{OUTSIDE_LABEL}</span> : <span className={`pill s-${l.status}`}>{STATUSES[l.status] || l.status}</span>}</td>
                   <td>{l.attempts}</td>
                   <td className="muted">{fmtTime(l.last_contacted_at)}</td>
                   <td className="muted">{fmtDate(l.next_follow_up)}</td>

@@ -31,6 +31,33 @@ export const JOBS = {
   'text-bot': { name: 'Texting bot run (hourly, 8 AM to 7 PM)', slots: [15, 16, 17, 18, 19, 20, 21, 22, 23, 0, 1, 2].map((h) => [h, 7]), graceH: 2 },
   'bot-daily': { name: 'Daily bot report', slots: [[14, 40]], graceH: 3 },
   'db-backup': { name: 'Nightly database copy', slots: [[10, 30]], graceH: 3 },
+  // .github/workflows/ad-shots.yml: hourly at :37, 7 AM to 8 PM Phoenix (also started by each texted picture).
+  'ad-shots': { name: 'Leads from ad screenshots (hourly, 7 AM to 8 PM)', slots: [14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 0, 1, 2, 3].map((h) => [h, 37]), graceH: 2 },
+};
+
+/** Texted screenshots still waiting this long are a problem (the hourly run should have read them). */
+export const SHOTS_LATE_H = 2;
+
+/**
+ * The "Leads from ad screenshots" row: the job's own state (s, from jobState), the screenshots still
+ * waiting (waiting) and how many of them have waited over SHOTS_LATE_H hours (late). Down when the
+ * last run failed or was missed; Warning when a screenshot has waited too long.
+ */
+export function shotsState(s, { waiting = 0, late = 0, oldest = null } = {}, now = new Date()) {
+  const wait = waiting ? ` ${waiting} screenshot text${waiting === 1 ? ' is' : 's are'} waiting to be read.` : ' No screenshots are waiting.';
+  if (s.status === 'down') return { ...s, detail: `${s.detail}${wait}` };
+  if (late) return { ...s, status: 'warning', detail: `${late} screenshot text${late === 1 ? ' has' : 's have'} waited over ${SHOTS_LATE_H} hours to be read (the oldest since ${phoenix(oldest)}). Check the Ad screenshots runs on GitHub.${s.detail ? ` Last run: ${s.detail}` : ''}` };
+  if (s.status === 'unknown') return { ...s, detail: `${s.detail}${wait}` };
+  return { ...s, detail: `${s.detail ? `Last run: ${s.detail}` : 'The last run worked.'}${wait}` };
+}
+
+/**
+ * True when a screenshot waiting over SHOTS_LATE_H hours means something is wrong: the runs are
+ * hourly from 7:37 AM to 8:37 PM Phoenix, so from 8 AM (after the first run) to 10 PM.
+ */
+export const shotHours = (now = new Date()) => {
+  const h = Number(now.toLocaleString('en-US', { timeZone: TZ, hour: 'numeric', hourCycle: 'h23' }));
+  return h >= 8 && h < 22;
 };
 
 function slotsAround(job, now) {
@@ -240,6 +267,16 @@ export async function databaseRows(sql, now = new Date()) {
 
   for (const [job, key] of [['daily-leads', 'job_daily'], ['text-bot', 'job_textbot'], ['bot-daily', 'job_report']]) out[key] = jobState(job, of(job), now);
 
+  // Key: screenshots the owner texts in, turned into leads by the Ad screenshots runs.
+  out.job_shots = await timed(async () => {
+    const s = jobState('ad-shots', of('ad-shots'), now);
+    const [w] = await sql`select count(*)::int as waiting,
+                                 count(*) filter (where created_at < now() - make_interval(hours => ${SHOTS_LATE_H}))::int as late,
+                                 min(created_at) as oldest
+                          from ad_shots where status = 'new'`;
+    return shotsState(s, { waiting: w.waiting, late: shotHours(now) ? w.late : 0, oldest: w.oldest }, now);
+  });
+
   out.job_orders = await timed(async () => {
     const orders = of('orders');
     if (!orders.length) return { status: 'unknown', detail: 'No flyer run recorded in the last 8 days (one starts when an order is paid).' };
@@ -308,6 +345,7 @@ export const DB_ROWS = [
   ['job_daily', 'key', JOBS['daily-leads'].name],
   ['job_textbot', 'key', JOBS['text-bot'].name],
   ['job_report', 'key', JOBS['bot-daily'].name],
+  ['job_shots', 'key', JOBS['ad-shots'].name],
   ['job_orders', 'key', 'Flyer runs on GitHub'],
   ['golden', 'key', 'AI quality check (golden set)'],
   ['claude', 'key', 'Claude Code sign-in (flyers and bot texts)'],

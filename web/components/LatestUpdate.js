@@ -2,22 +2,27 @@
 // reading code. Each round REPLACES this content: the date, the frontend changes first (what you
 // will see and where), then everything that changed.
 export const LATEST = {
-  date: "December 8, 2026 (round 6a: lost leads, call holds, honest first messages)",
+  date: "December 9, 2026 (round 7: screenshot leads watched, area-code rule stated right; also PRs 48 to 50)",
   frontend: [
-    "Call today, two callers at once: the lead you have open in Call today is now held for you for 15 minutes (or until you tap what happened), so the other caller is given the next business instead of the same one. If they open your lead anyway, its card shows a \"Being called by <name>\" tag and a note to wait. The hold lets go by itself.",
-    "No phone number page: the ready-to-paste first messages no longer offer a free mock-up, redesign or sample of the business's ad (we never send one). They now offer examples of our flyers and mention the promo code. Messages already saved on open leads were rewritten the same way.",
-    "Text script \"1. Straight pitch\" (Texts page): the weak point is now one plain sentence (for example \"There isn't an offer in it, and an offer is usually what gets people to call.\") instead of the internal list (\"short post text, mostly ALL CAPS, no offer\").",
-    "Status pages (/admin in both apps), \"New leads found each day\": now shows each run's count (\"Per run: 6:17 AM 0, 2:17 PM 3.\") and, on a day short of the target, the filters that removed the most companies (\"Removed most: ...\"), so you can see whether a change helped and which filter to loosen.",
-    "Calling app, from PR 46 (merged earlier today): the simpler call card (Answered / Didn't Answer), Wants to buy now with a texted pay link, the 10-second Undo bar, and the Calling section on Results.",
+    "Do Not Call page (/dnc): the garbled intro sentence (with stray \"ldquo;\" and \"rdquo;\" and two opposite rules) is now one sentence: our Do Not Call subscription covers only 480, 520, 602, 623 and 928, so other numbers are called and texted like any other lead, marked \"Outside area codes\", with no registry check; screenshot leads skip the check too.",
+    "Import page, \"Text a screenshot of a weak ad\" box: now states the current rule (screenshot leads skip the Do Not Call check; numbers outside our area codes are still called and texted, marked \"Outside area codes\") instead of the old \"only our area codes are called\".",
+    "Status pages (/admin in both apps): a new Key row \"Leads from ad screenshots (hourly, 7 AM to 8 PM)\" with last run, next run, screenshots waiting and the last result. Down when the last run failed or was missed, Warning when a screenshot has waited over 2 hours.",
+    "Call today: the big dark Pipeline strip at the top is gone; the same steps and counts are in the side menu (the menu button on a phone), so the call card starts higher and the pipeline shows once.",
+    "All leads: the outside-area tag now reads \"Outside area codes\", the same words as the call card.",
+    "Sign-in: a wrong password now shows \"That password didn't work. Check it and try again.\" right under the password box.",
+    "Order site, order form step 2: the screenshot box and the Facebook page link box now both say up front that one of the two is needed (\"Add a screenshot of your ad, or paste your Facebook page link\"), instead of only after pressing Place order.",
+    "From PR 48 (Dec 8): the Import page's \"Text a screenshot of a weak ad\" box and its \"Phones that can text screenshots\" list (owner only, with the PIN). Pictures texted from those phones become leads at the top of Call today.",
+    "From PR 49 (Dec 8): numbers outside our area codes are in Call today with an \"Outside area codes\" tag on the call card, All leads has a filter for them, and the Do Not Call page lists them by area code.",
+    "From PR 50 (Dec 8): screenshot leads show in Call today again (they had been left out by a missing pair of brackets in the Do Not Call filter).",
   ],
   all: [
-    "Lost leads come back: the Dec 8 19:25 UTC run marked nine businesses as checked (Drop-a-Top Tree Service, Best Choice Exteriors, Peron Tree Service, Tru Craig Storage, Cruzs Handyman Services, A&A Drywallers, Marvic Contractors, Arizona Energy Products and Rain Gutters, Adam's Moving & Hauling) and then crashed before saving them. A one-time repair in the database schema, applied by the next lead run or app start, forgets the \"checked\" mark of every company marked as a lead before Dec 8, 9:15 PM UTC that has no saved lead, so the next runs find and save them again. It runs once only, so a lead you delete later stays deleted.",
-    "It cannot happen again: a company is now marked as a lead (never checked again) only if its lead is really saved in the database, and the optional AI-judged path now saves a lead before marking it.",
-    "By-hand messages: new wording in config.example.yaml and the lead finder's defaults; a test checks no template mentions a mock-up, redesign, sample, preview or anything free, and that the one-time rewrite uses the same words.",
-    "Text scripts: every stored weak point (short post text, mostly ALL CAPS, no offer, phone only in the image, no button) has its own natural sentence; anything else is left out. A test fills every script for all 32 combinations and checks no internal phrase appears and every sentence starts with a capital.",
-    "Call holds: two new lead columns (held_by, held_until), added the usual safe way. A hold is taken in one database statement, so two callers opening Call today at the same moment always get different leads; logging an outcome clears it. Tested against a throwaway database.",
-    "Lead finder log: each run now ends with the three filters that removed the most companies. No filter settings were changed.",
-    "From PR 45 (merged earlier today): phone numbers can now also come from Google Maps (Thomas's free gosom scraper, run on GitHub's runners), replacing the paid Google Places lookup.",
+    "Ad screenshots job: every run is now recorded in job_runs like the other jobs (success, failure or cancelled, with screenshots read, leads added and flyers made), and a failed run emails the owner through the same alert path. A run fails when Claude could not read a screenshot, or when screenshots are waiting and the CLAUDE_CODE_OAUTH_TOKEN secret is missing, so a broken token is no longer silent.",
+    "Watchdog: the Ad screenshots job is now checked for missed hourly runs, and the owner is emailed (at most once a day) when a texted screenshot has waited over 2 hours between 8 AM and 10 PM.",
+    "Fewer cancelled runs: the calling app starts an Ad screenshots run only when no earlier screenshot is already waiting for one, and a run keeps reading until nothing is waiting. Four pictures in a row now make one run instead of four that GitHub cancels.",
+    "README and code comments now state the current area-code rule (owner decision Dec 8, PR 49): outside numbers are called and texted with a note and no Do Not Call check, screenshot leads skip the check, and first texts go out only 8 AM to 8 PM where the business is, judged by its area code.",
+    "Tests: the screenshot job's counts and its failure paths (Claude failure, no ad, no saved pictures, screenshots arriving during a run), the new /admin row and run sentence, the watchdog's waiting-screenshot check, and the wording on /dnc and the Import page.",
+    "Out-of-state businesses from Arizona searches (for example a 717 Pennsylvania roofer): no code change. They are already ranked after Arizona leads in Call today and tagged \"Outside area codes\"; filtering them out would go against the owner's rule that they may be called.",
+    "From PRs 48 to 50 (Dec 8): leads from texted ad screenshots (leadfinder/shots.py and the hourly Ad screenshots workflow), the area-code change (outside numbers called with a note; screenshot leads skip the Do Not Call check), and the fix that put screenshot leads back in Call today.",
   ],
 };
 

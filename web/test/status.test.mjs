@@ -129,3 +129,22 @@ test('the watchdog emails a short day once its afternoon run is in, and never a 
   split = splitDays([morning], leadDays([morning], at('2026-12-09T08:00:00Z')));
   assert.deepEqual(split.short.map((d) => [d.leads, d.ids]), [[6, [1]]]);
 });
+
+test('the Ad screenshots row: hourly 7:37 AM to 8:37 PM, Down when the last run failed, Warning when a screenshot waits', async () => {
+  const { shotsState, shotHours, DB_ROWS } = await import('../lib/statusCore.js');
+  assert.ok(DB_ROWS.some(([key, tier]) => key === 'job_shots' && tier === 'key'));
+  const now = at('2026-12-09T18:00:00Z');   // 11 AM Phoenix
+  assert.equal(nextRun('ad-shots', now).toISOString(), '2026-12-09T18:37:00.000Z');
+  assert.equal(nextRun('ad-shots', at('2026-12-10T04:00:00Z')).toISOString(), '2026-12-10T14:37:00.000Z');   // after 8:37 PM: next morning
+  const ok = [{ result: 'success', started_at: at('2026-12-09T17:37:00Z'), finished_at: at('2026-12-09T17:38:00Z'), detail: 'No screenshots were waiting.' }];
+  assert.equal(shotsState(jobState('ad-shots', ok, now), {}, now).status, 'ok');
+  const failed = shotsState(jobState('ad-shots', [{ ...ok[0], result: 'failure' }], now), { waiting: 1 }, now);
+  assert.equal(failed.status, 'down');
+  assert.match(failed.detail, /1 screenshot text is waiting/);
+  const late = shotsState(jobState('ad-shots', ok, now), { waiting: 2, late: 1, oldest: at('2026-12-09T15:00:00Z') }, now);
+  assert.equal(late.status, 'warning');
+  assert.match(late.detail, /waited over 2 hours/);
+  assert.equal(shotsState(jobState('ad-shots', [], now), {}, now).status, 'unknown');
+  assert.equal(shotHours(now), true);
+  assert.equal(shotHours(at('2026-12-09T12:00:00Z')), false);   // 5 AM Phoenix
+});

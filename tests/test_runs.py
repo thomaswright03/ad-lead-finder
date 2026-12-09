@@ -1,4 +1,6 @@
 import os
+import re
+from pathlib import Path
 
 from leadfinder import runs
 
@@ -173,3 +175,25 @@ def test_leads_earlier_today_adds_up_todays_recorded_runs():
     finally:
         db.execute("delete from job_runs where run_id = 'day-test'")
         db.close()
+
+
+def test_ad_shots_runs_are_recorded_with_their_counts():
+    assert "ad-shots" in runs.JOBS and "ad-shots" not in runs.NO_CLAUDE
+    s = {"shots": 3, "added": 2, "flyers": 1, "unreadable": 1, "no_ad": 0}
+    line, leads, target = runs.describe("ad-shots", "success", s)
+    assert line == "Read 3 screenshot texts, added 2 leads and made 1 flyer. Not added: 1 Claude could not read."
+    assert (leads, target) == (None, None)
+    assert runs.describe("ad-shots", "success", None)[0] == "No screenshots were waiting."
+    failed = runs.describe("ad-shots", "failure", s)[0]
+    assert failed.startswith("The run ended in failure.") and "Read 3 screenshot texts" in failed
+
+
+def test_ad_shots_schedule_matches_the_status_page():
+    root = Path(__file__).resolve().parent.parent
+    yml = (root / ".github/workflows/ad-shots.yml").read_text()
+    m = re.search(r'cron:\s*"(\d+) 14-23,0-3 \* \* \*"', yml)
+    assert m, "ad-shots.yml cron changed: update JOBS['ad-shots'] in shared/statusCore.js"
+    js = (root / "shared/statusCore.js").read_text()
+    assert re.search(r"'ad-shots':\s*\{[^}]*slots: \[14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 0, 1, 2, 3\]\.map\(\(h\) => \[h, " + m.group(1) + r"\]\)", js)
+    # Every run records itself, whatever happened before, and passes its counts.
+    assert "if: always()" in yml and "--job ad-shots" in yml and "--summary output/shots-summary.json" in yml

@@ -135,6 +135,17 @@ test('numbers outside our area codes are callable, need no Do Not Call check, an
   await expect(areas).toContainText('505');
   await expect(areas).toContainText('212');
   await expect(page.locator('main')).not.toContainText(/need a list[^.]*505/);
+  // The page's intro states one rule, in plain words with real quotes (it once read "...ldquo;...saved for later...").
+  const intro = page.locator('main > p.muted').first();
+  await expect(intro).toContainText('\u201cOutside area codes\u201d');
+  await expect(intro).toContainText('screenshots skip the check');
+  await expect(intro).not.toContainText(/ldquo|rdquo|saved for later|only the area codes/);
+  // The Import page's screenshot box states the same rule.
+  await page.goto(`${WEB}/import`);
+  const shots = page.locator('section.shots');
+  await expect(shots).toContainText('skip the Do Not Call check');
+  await expect(shots).toContainText('still called and texted');
+  await expect(shots).not.toContainText(/only our area codes are called|Do Not Call check still applies/);
 
   const sql = db();
   let id;

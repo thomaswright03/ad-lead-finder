@@ -1,3 +1,4 @@
+import { listAreas } from '@/lib/areas';
 import Link from 'next/link';
 import ImportForm from '@/components/ImportForm';
 import Nav from '@/components/Nav';
@@ -34,8 +35,9 @@ export default async function Import() {
           <p className="muted">
             See a bad Instagram or Facebook ad? Screenshot it and text the picture to <b>{appNumber()}</b> from your phone.
             No grading: the business goes straight to the top of Call today. The phone number is read off the ad, or
-            found on Google Maps when the ad has none. The usual rules still hold: only our area codes are called, and
-            the Do Not Call check still applies. Up to 4 pictures a text.
+            found on Google Maps when the ad has none. Screenshot leads skip the Do Not Call check, since you picked
+            them yourself. A number outside our area codes ({listAreas()}) is still called and texted, marked
+            &ldquo;Outside area codes&rdquo;. Up to 4 pictures a text.
           </p>
           {owner && <ShotPhones phones={phones} />}
           {shots.length > 0 && (
