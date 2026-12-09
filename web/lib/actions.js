@@ -28,7 +28,13 @@ const SAID_YES_ON_IMPORT = 'Imported with the box ticked: they said yes on a cal
 export async function login(_prev, form) {
   const name = cleanName(form.get('name'));
   const values = { name };
-  const locked = await lockedFor('app');
+  let locked;
+  try {
+    locked = await lockedFor('app');
+  } catch (e) {
+    console.error('login: database unreachable', e);
+    return { error: "Signing in isn't working because the app can't reach its database right now. Nothing is lost. Try again in a few minutes; if it keeps happening, tell the owner.", values };
+  }
   if (locked) return { error: lockedWords(locked), values };
   if (!name) return { error: 'Type your name so your texts show who sent them.', values };
   const password = String(form.get('password') || '');

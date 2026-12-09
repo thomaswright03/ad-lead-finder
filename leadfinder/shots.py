@@ -30,6 +30,7 @@ import logging
 import re
 import subprocess
 import tempfile
+import time
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -266,15 +267,26 @@ def finish(db, shot_id: int, status: str, result: str, lead_ids: list[int]) -> N
     )
 
 
-def make_flyers(store, page_ids: list[str]) -> int:
-    """The new leads' flyers, now rather than at the next lead run. Returns how many were made."""
+FLYER_BUDGET_SECONDS = 8 * 60  # a flyer takes about 2.5 minutes; past this the run stops making them
+
+
+def make_flyers(store, page_ids: list[str], budget: float = FLYER_BUDGET_SECONDS, clock=time.monotonic) -> int:
+    """The new leads' flyers, now rather than at the next lead run. Returns how many were made.
+    Stops starting new flyers after ``budget`` seconds, so a batch of screenshots can never keep the
+    job busy for most of an hour (on 2026-12-08 one run spent 48 minutes on flyers and held up every
+    newer screenshot). Leads left without a flyer get one from "Make the flyer again" on their card."""
     from . import remake as remaker
 
     if not page_ids or not remaker.available():
         return 0
     made = 0
     used = store.used_photos()
-    for d in store.leads_without_flyer(limit=len(page_ids), page_ids=page_ids):
+    start = clock()
+    todo = store.leads_without_flyer(limit=len(page_ids), page_ids=page_ids)
+    for i, d in enumerate(todo):
+        if clock() - start > budget:
+            log.warning("Flyer time limit reached: %d lead(s) left without a flyer (%s)", len(todo) - i, ", ".join(x["business"] for x in todo[i:]))
+            break
         log.info("Making the flyer for %s", d["business"])
         flyer = remaker.remake(d, used_photos=used)
         store.save_flyer(d["page_id"], flyer)
