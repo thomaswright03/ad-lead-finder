@@ -260,3 +260,13 @@ main > section.rs-funnel { padding: var(--space-6); border-radius: 22px; }
   .rs-n { width: 24px; height: 24px; } .rs-rate { display: none; }
 }
 @media (prefers-reduced-motion: reduce) { .rs-funnel li, .rs-bar i { animation: none; } .rs-money:hover { transform: none; } }
+
+/* Phones: the loading outline has the phone's shape too: the title on its own line above the tabs
+   (as the real top bar wraps), a narrower gutter and tighter cards. */
+@media (max-width: 560px) {
+  .navsk-head { height: auto; flex-wrap: wrap; row-gap: var(--space-3); padding-block: var(--space-4) var(--space-3); }
+  .navsk-head > :first-child { flex-basis: calc(100% - var(--space-4)); }
+  .navsk-head > :nth-child(n + 4) { display: none; }
+  .navsk-body { padding: var(--space-4) var(--space-3); gap: var(--space-3); }
+  .navsk-card { padding: var(--space-4); border-radius: 16px; }
+}

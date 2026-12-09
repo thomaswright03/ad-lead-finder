@@ -119,7 +119,7 @@ export default async function Payouts({ searchParams }) {
               </div>
               {mine.length > 0 && (
                 <div className="payout-scroll">
-                  <table className="payout-rows">
+                  <table className="payout-rows stack">
                     <thead>
                       <tr>
                         <th>Date</th>
@@ -135,16 +135,24 @@ export default async function Payouts({ searchParams }) {
                     <tbody>
                       {mine.map((r) => (
                         <tr key={r.order_id} className={r.removed_at ? 'gone' : ''}>
-                          <td className="day">{dayOf(r.paid_at)}</td>
-                          <td>{r.business || 'Order ' + r.order_id.slice(0, 13)}</td>
-                          <td>
+                          <td className="day" data-label="Date">
+                            {dayOf(r.paid_at)}
+                          </td>
+                          <td data-label="Business" className="cell-name">
+                            {r.business || 'Order ' + r.order_id.slice(0, 13)}
+                          </td>
+                          <td data-label="Order">
                             {PACKAGES[r.package] || r.package || ''}
                             {r.source === 'text' ? ' · by text' : ''}
                           </td>
-                          <td>{r.why || (r.basis === 'code' ? 'Used their promo code' : 'Their name was on the lead')}</td>
-                          <td className="num">{dollars(r.amount_cents)}</td>
-                          <td className="num">{dollars(r.cents)}</td>
-                          <td>
+                          <td data-label="Why it counts">{r.why || (r.basis === 'code' ? 'Used their promo code' : 'Their name was on the lead')}</td>
+                          <td className="num" data-label="Paid">
+                            {dollars(r.amount_cents)}
+                          </td>
+                          <td className="num" data-label="Share">
+                            {dollars(r.cents)}
+                          </td>
+                          <td data-label="Status">
                             {r.removed_at
                               ? `Removed: ${r.removed_why}${r.paid_out_at ? (r.taken_back_at ? ' (taken back)' : ' (already paid out, to take back)') : ''}`
                               : r.paid_out_at

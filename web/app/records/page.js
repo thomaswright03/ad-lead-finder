@@ -22,7 +22,7 @@ export default async function Records() {
         </p>
         <section className="card">
           <h2>{due.length ? 'Past their period now' : 'Nothing is past its period'}</h2>
-          <table>
+          <table className="stack">
             <thead>
               <tr>
                 <th>Records</th>
@@ -40,9 +40,9 @@ export default async function Records() {
                     <br />
                     <span className="muted">{g.note}</span>
                   </td>
-                  <td>{g.rule}</td>
-                  <td>{g.count}</td>
-                  <td>{g.oldest ? fmtDate(g.oldest) : ''}</td>
+                  <td data-label="Kept">{g.rule}</td>
+                  <td data-label="Past the period">{g.count}</td>
+                  <td data-label="Oldest">{g.oldest ? fmtDate(g.oldest) : ''}</td>
                   <td>{g.count > 0 && <DeleteOld group={g.id} count={g.count} />}</td>
                 </tr>
               ))}

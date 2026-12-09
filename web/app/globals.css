@@ -860,3 +860,21 @@ a.cc-ads:hover { border-color: var(--ink); background: var(--soft); }
 .shotpics img { width: 64px; height: 112px; object-fit: cover; border-radius: 8px; border: 1px solid var(--line); background: var(--soft); }
 .shotstatus.done { color: var(--good); }
 .shotstatus.failed { color: var(--bad); }
+
+/* Phones (round 12): a table marked .stack becomes one block per row, each cell under its own small
+   label (data-label), instead of four squeezed columns of one or two words a line. */
+@media (max-width: 560px) {
+  table.stack thead { display: none; }
+  table.stack, table.stack tbody, table.stack tr, table.stack td { display: block; width: 100%; }
+  table.stack tr { padding: var(--space-3) 0; border-bottom: 1px solid var(--line); }
+  table.stack tr:last-child { border-bottom: 0; }
+  table.stack td { border: 0; padding: var(--space-1) 0; text-align: left; white-space: normal; }
+  table.stack td[data-label]:not(:empty)::before { content: attr(data-label); display: block; color: var(--muted); font-size: var(--fs-xs); font-weight: 700; letter-spacing: .04em; text-transform: uppercase; }
+  table.stack td.cell-name { font-weight: 700; overflow-wrap: anywhere; }
+  .payout-scroll:has(table.stack) { overflow: visible; }
+  /* A list row's text keeps its own height when the row turns into a column (no 150px gap). */
+  .list-row .list-main { flex: 0 0 auto; }
+  .month-pick { grid-template-columns: 1fr 1fr; }
+  .month-pick b { grid-column: 1 / -1; grid-row: 1; }
+  .month-pick a { white-space: nowrap; }
+}
