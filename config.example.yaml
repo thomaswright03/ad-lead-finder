@@ -6,15 +6,13 @@
 # matches words in the ad's text, so a city name only finds ads that say it; that is why the list of
 # Arizona cities is long. That is far more searches than one run has time for: each run starts with
 # the searches it ran longest ago (and, among those, the ones that found leads before), so the whole
-# grid is covered every few days. Phrases local businesses actually write ("free estimate",
-# "call today") work well. See "Per search" at the end of a run's log for what each one found.
+# grid is covered every few days. Phrases local businesses actually write ("call or text",
+# "licensed and insured") work well. See "Per search" at the end of a run's log for what each one found.
 keywords:
-  - free estimate
   - call or text
   - licensed and insured
   - family owned
   - plumbing
-  - lawn care
   - landscaping
   - house cleaning
   - pool cleaning
@@ -70,8 +68,50 @@ cities:
   - East Valley
   - West Valley
 
-# Extra searches used exactly as written.
-queries: []
+# Extra searches used exactly as written (area-code, weak-ad and Spanish phrases). Searches that found
+# no ads on two runs are skipped for a week; those that found the most leads per run go first.
+queries:
+  # Arizona phone numbers written in the ad itself: the Ad Library searches ad text, so these find
+  # ads whose only contact is a phone number, which is exactly the weak ad we sell against.
+  - call 480
+  - call 602
+  - call 623
+  - call 520
+  - call 928
+  - text 480
+  - text 602
+  - text 623
+  - text 520
+  - text 928
+  - (480)
+  - (602)
+  - (623)
+  - (520)
+  - (928)
+  - 480-
+  - 602-
+  - 623-
+  - 520-
+  - 928-
+  - 480.
+  - 602.
+  - 623.
+  - 520.
+  - 928.
+  # Phrases weak ads use, with an Arizona number nearby.
+  - text us 480
+  - text us 602
+  - DM us Arizona
+  - call now Arizona
+  - free quote Arizona
+  - same day Arizona
+  # Spanish-language ads (the bot answers in Spanish).
+  - llame Arizona
+  - cotización gratis Phoenix
+  - servicio de Phoenix
+  - llame 602
+  - llame 480
+  - se habla español Phoenix
 
 scrape:
   country: US

@@ -214,10 +214,10 @@ def test_ad_shots_runs_are_recorded_with_their_counts():
 def test_ad_shots_schedule_matches_the_status_page():
     root = Path(__file__).resolve().parent.parent
     yml = (root / ".github/workflows/ad-shots.yml").read_text()
-    m = re.search(r'cron:\s*"(\d+) 14-23,0-3 \* \* \*"', yml)
+    m = re.search(r'cron:\s*"(\d+) 14,17,20,23,2 \* \* \*"', yml)
     assert m, "ad-shots.yml cron changed: update JOBS['ad-shots'] in shared/statusCore.js"
     js = (root / "shared/statusCore.js").read_text()
-    assert re.search(r"'ad-shots':\s*\{[^}]*slots: \[14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 0, 1, 2, 3\]\.map\(\(h\) => \[h, " + m.group(1) + r"\]\)", js)
+    assert re.search(r"'ad-shots':\s*\{[^}]*slots: \[14, 17, 20, 23, 2\]\.map\(\(h\) => \[h, " + m.group(1) + r"\]\)", js)
     # Every run records itself, whatever happened before, and passes its counts.
     assert "if: always()" in yml and "--job ad-shots" in yml and "--summary output/shots-summary.json" in yml
 
