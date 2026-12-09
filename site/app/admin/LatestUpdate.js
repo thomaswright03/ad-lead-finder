@@ -38,12 +38,14 @@ export default function LatestUpdate() {
       ) : (
         <p className="muted">No frontend changes in this round.</p>
       )}
-      <h3>Everything that changed</h3>
-      <ul>
-        {LATEST.all.map((x) => (
-          <li key={x}>{x}</li>
-        ))}
-      </ul>
+      <details className="latest-all">
+        <summary>Everything that changed ({LATEST.all.length} items, more technical)</summary>
+        <ul>
+          {LATEST.all.map((x) => (
+            <li key={x}>{x}</li>
+          ))}
+        </ul>
+      </details>
     </section>
   );
 }

@@ -24,7 +24,7 @@ export const LATEST = {
 
 export default function LatestUpdate() {
   return (
-    <section className="card latest">
+    <section className="card latest" id="latest-update">
       <h2>
         Latest update <span className="muted">{LATEST.date}</span>
       </h2>
@@ -38,12 +38,15 @@ export default function LatestUpdate() {
       ) : (
         <p className="muted">No frontend changes in this round.</p>
       )}
-      <h3>Everything that changed</h3>
-      <ul>
-        {LATEST.all.map((x) => (
-          <li key={x}>{x}</li>
-        ))}
-      </ul>
+      {/* The full list is long and technical: folded away until asked for. */}
+      <details className="latest-all">
+        <summary>Everything that changed ({LATEST.all.length} items, more technical)</summary>
+        <ul>
+          {LATEST.all.map((x) => (
+            <li key={x}>{x}</li>
+          ))}
+        </ul>
+      </details>
     </section>
   );
 }

@@ -63,10 +63,9 @@ export default async function Settings() {
       <main id="main" tabIndex={-1}>
         <h1>Settings</h1>
         <p className="muted">
-          Only you (the owner) can see this page. Is everything working right now? Open the <Link href="/admin">status page</Link>.
+          Only you (the owner) can see this page. Is everything working right now? Open the <Link href="/admin">status page</Link>. What changed lately is at the{' '}
+          <a href="#latest-update">bottom of this page</a>.
         </p>
-
-        <LatestUpdate />
 
         <section className="card">
           <h2>Flyer emails to customers</h2>
@@ -134,6 +133,7 @@ export default async function Settings() {
             })}
           </ul>
         </section>
+        <LatestUpdate />
       </main>
     </>
   );
