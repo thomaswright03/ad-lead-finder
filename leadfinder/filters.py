@@ -14,7 +14,7 @@ from .parse import Ad
 class FilterConfig:
     min_days_running: int = 7  # longest-running active ad must be up this long (a week: it is paying)
     max_active_ads_per_page: int = 9  # fewer than 10 active ads; dropped at 10+
-    allow_video: bool = False  # skip companies running any video ad
+    allow_video: bool = True  # owner, 2026-12-08: a company running video ads still qualifies (False skips them)
     max_page_likes: int = 5000
     require_image: bool = True
     max_days_running: int = 730  # skip companies whose longest ad is older than this (two years)

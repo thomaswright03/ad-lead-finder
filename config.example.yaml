@@ -101,7 +101,7 @@ filters:
   min_days_running: 7           # its longest-running ad has been up this many days (it's paying)
   max_days_running: 730         # ...but not longer than this
   max_active_ads_per_page: 9    # it runs fewer than 10 ads (was fewer than 5; Thomas, 2026-12-08)
-  allow_video: false            # none of its ads are videos
+  allow_video: true             # video ads are fine (false: skip companies running any video ad)
   max_page_likes: 5000
   require_image: true
   # Pages named only a person's name, like "Liz Garcia" or "Mike Johnson" (lists in leadfinder/names.py).
