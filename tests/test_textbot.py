@@ -38,6 +38,33 @@ def test_stop_in_any_wording():
     assert tb.SAYS_NO.search("not interested") and tb.SAYS_NO.search("No thanks")
 
 
+def test_stop_in_spanish():
+    for body in [
+        "ALTO",
+        "Parar",
+        "baja",
+        "CANCELAR",
+        "alto por favor",
+        "Por favor quítenme de la lista",
+        "ya no me manden mensajes",
+        "Dejen de enviar textos",
+        "déjenme en paz",
+        "no quiero más mensajes",
+    ]:
+        assert tb.is_stop(body), body
+    for body in ["Hola, me interesa", "cuánto cuesta", "sí, mándame los ejemplos", "para qué sirve", "me gusta el segundo"]:
+        assert not tb.is_stop(body), body
+
+
+def test_spanish_drafts_follow_the_same_rules():
+    ok = "El volante de calidad cuesta $19.19 con su código. Mire ejemplos en wrightaisolutions.org"
+    assert tb.problem(ok) is None
+    for bad in ["Le damos una garantía de por vida", "Le hacemos un descuento", "Es gratis", "Estará listo en 10 minutos", "Solo hoy, última oportunidad"]:
+        assert tb.problem(bad), bad
+    assert tb.problem("No podemos garantizar más clientes") is None
+    assert tb.problem("Claro, pongo su descuento del 20% en el volante", ["quiero un descuento del 20% en el volante"]) is None
+
+
 def test_messages_a_person_should_answer():
     assert tb.escalation("can you call me instead")
     assert tb.escalation("I want a refund")

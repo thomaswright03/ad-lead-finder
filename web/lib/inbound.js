@@ -1,9 +1,19 @@
 import { botMode, deliver, startBotRun } from './bot';
-import { afterHello, afterYes, consentFor, examplePictures, isHello, recordYes, saysNo, saysYes } from './consent';
+import { afterHello, afterYes, consentFor, examplePictures, isHello, isSpanish, recordYes, saysNo, saysYes } from './consent';
 import { sql, today } from './db';
 import { mailOwner } from './mail';
 import { recordOptOut } from './optout';
-import { asksNoFollowUp, CRISIS_REASON, CRISIS_REPLY, escalationReasons, isCarrierOptOutKeyword, isResubscribeKeyword, stopNeedsPersonReasons, stopRequestReason } from './safety';
+import {
+  asksNoFollowUp,
+  CRISIS_REASON,
+  CRISIS_REPLY,
+  escalationReasons,
+  isCarrierOptOutKeyword,
+  isResubscribeKeyword,
+  isSpanishStop,
+  stopNeedsPersonReasons,
+  stopRequestReason,
+} from './safety';
 import { addNote, addTag, funnel, tagsOf } from './tags';
 import { twilioOn } from './twilio';
 import { logged } from './log.js';
@@ -13,6 +23,9 @@ import { logged } from './log.js';
 // already has it, bot switched off, a reply a person must read, and only then the bot.
 
 export const STOP_CONFIRMATION = `got it, you won't get any more texts from ${process.env.TEXT_COMPANY || 'Wright AI Solutions'}.`;
+
+/** The same confirmation for a Spanish stop request (ALTO, PARAR, BAJA, ...). */
+export const STOP_CONFIRMATION_ES = `Entendido, no recibirá más mensajes de ${process.env.TEXT_COMPANY || 'Wright AI Solutions'}.`;
 
 const markRead = (textId) => sql`update texts set seen = true where id = ${textId}`;
 const quote = (body) => `"${String(body).slice(0, 500)}"`;
@@ -29,7 +42,7 @@ async function handleStopRequest(lead, tags, body, textId, reason, { mode, sourc
   // bot is off, or for a possible crisis.
   let confirmed = false;
   if (mode !== 'off' && twilioOn() && !personHasThread && !isCarrierOptOutKeyword(body) && !alsoNeeds.includes(CRISIS_REASON)) {
-    const res = await deliver(lead.id, STOP_CONFIRMATION, { by: 'Bot', confirmStop: true, ...(send && { send }) });
+    const res = await deliver(lead.id, isSpanish(body) || isSpanishStop(body) ? STOP_CONFIRMATION_ES : STOP_CONFIRMATION, { by: 'Bot', confirmStop: true, ...(send && { send }) });
     confirmed = Boolean(res.ok);
   }
   if (flagged) {
@@ -158,7 +171,9 @@ export async function handleInbound({ lead, phone, body, textId, send }) {
       // Text 2 carries the example flyers as pictures and is signed with a first name: whoever
       // sent text 1, or whose lead it is when the bot sent it.
       const [own] = first ? await sql`select owner from leads where id = ${lead.id}`.catch(logged('inbound: database read', [])) : [];
-      const next = first ? afterHello(consent.asked_by, own?.owner) : afterYes();
+      // Answer in the language they used (or the first text was in).
+      const spanish = isSpanish(body) || /^Hola, ¿es usted /.test(String(consent.wording || ''));
+      const next = first ? afterHello(consent.asked_by, own?.owner, { spanish }) : afterYes({ spanish });
       if (mode === 'on') {
         const res = await deliver(lead.id, next, { by: 'Bot', pictures: first ? examplePictures() : [], ...(send && { send }) });
         if (res.ok) await addTag(lead.id, 'ai-outreach-sent');

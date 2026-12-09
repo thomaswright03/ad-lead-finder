@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import html as htmllib
 import re
+import unicodedata
 
 MONEY = re.compile(r"\$\s?(\d[\d,]*(?:\.\d{1,2})?)")
 PERCENT = re.compile(r"(\d{1,3})\s?(?:%|percent)", re.I)
@@ -29,6 +30,12 @@ DATES = [
 PROMISES = re.compile(
     r"\b(guarantee[ds]?|same[- ]day|24/7|today only|limited time|while (?:they|supplies) last|this week only|"
     r"free|licensed|insured|bonded|certified|award[- ]winning|number one|\d+\+?\s*years?|family[- ]owned|locally owned)\b",
+    re.I,
+)
+# The same kinds of claims in a Spanish flyer (the text is compared without accents).
+SPANISH_PROMISES = re.compile(
+    r"\b(garantia|garantizado|garantizamos|24/7|mismo dia|solo hoy|tiempo limitado|mientras dure|esta semana solamente|"
+    r"gratis|licenciado|asegurado|certificado|premiado|numero uno|\d+\+?\s*anos|negocio familiar|empresa familiar|dueno local)\b",
     re.I,
 )
 # Deadlines that need no date to be invented: "Ends tomorrow", "Book this weekend".
@@ -209,9 +216,17 @@ def _money(shown: str, given: str, pricing: str) -> list[str]:
     return out
 
 
+def _plain(text: str) -> str:
+    return "".join(c for c in unicodedata.normalize("NFD", text or "") if not unicodedata.combining(c))
+
+
 def _wording(shown: str, given: str) -> list[str]:
     """Dates, deadlines, promises, claims and offers the order never gave."""
     out = []
+    plain_given = _plain(given)
+    for m in sorted({m.group(0).strip().lower() for m in SPANISH_PROMISES.finditer(_plain(shown))}):
+        if m not in plain_given:
+            out.append(f'Makes a promise or claim the order never made: "{m}".')
     for rx in DATES:
         for m in {m.group(0).strip(" .") for m in rx.finditer(shown)}:
             if m.lower() not in given:

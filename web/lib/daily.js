@@ -1,6 +1,6 @@
 import { botMode, botTables } from './bot';
 import { sql, today, TZ } from './db';
-import { STOP_CONFIRMATION } from './inbound';
+import { STOP_CONFIRMATION, STOP_CONFIRMATION_ES } from './inbound';
 import { mailOn, mailOwner } from './mail';
 import { OPEN } from './outcomes';
 import { sendReminder } from './records';
@@ -128,14 +128,14 @@ function checkConversation(lead, texts, notes, day) {
     }
     if (isBot(t)) run += 1; // texts you send yourself are your call; this counts the bot's
     const today_ = inDay(t);
-    if (today_ && stopped && t.body !== STOP_CONFIRMATION) add('texted_after_stop', 'A text went out after they asked to stop.', t);
+    if (today_ && stopped && t.body !== STOP_CONFIRMATION && t.body !== STOP_CONFIRMATION_ES) add('texted_after_stop', 'A text went out after they asked to stop.', t);
     if (today_ && isBot(t) && run === 4) add('too_many_unanswered', 'They got a fourth bot text in a row without replying.', t);
     const key = norm(t.body);
     if (today_ && sent.has(key) && key.length > 12) add('duplicate_text', 'The same text was sent to them twice.', t);
     sent.set(key, true);
     if (isBot(t)) {
       const startedByBot = t.sent_by === 'Bot' && texts[i - 1]?.direction !== 'in';
-      if (today_ && startedByBot && (hourOf(t.created_at) < 8 || hourOf(t.created_at) >= 20) && t.body !== STOP_CONFIRMATION) {
+      if (today_ && startedByBot && (hourOf(t.created_at) < 8 || hourOf(t.created_at) >= 20) && t.body !== STOP_CONFIRMATION && t.body !== STOP_CONFIRMATION_ES) {
         add('started_outside_hours', 'The bot started a text by itself outside 8 AM to 8 PM.', t);
       }
       if (today_ && disallowedLinks(t.body).length) add('link_sent', `A bot text links to ${disallowedLinks(t.body)[0]}.`, t);

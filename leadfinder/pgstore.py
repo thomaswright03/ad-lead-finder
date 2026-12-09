@@ -8,6 +8,7 @@ from __future__ import annotations
 import logging
 import os
 import re
+from datetime import UTC, datetime
 from pathlib import Path
 
 log = logging.getLogger(__name__)
@@ -135,18 +136,25 @@ class PgStore:
         )
 
     def order_queries(self, queries: list[str]) -> list[str]:
-        """Searches never run first, then the ones run longest ago; among equals, the ones that found
-        leads. A search that has come back empty (no ads at all) on two or more runs goes to the end,
-        so the run's time goes to searches that show ads (about 1 search in 5 found none on 2026-12-08)."""
+        """Searches never run first (so every new one gets tried), then the ones that found the most leads
+        per run, and among equals the ones run longest ago. A search that showed no ads at all on two or
+        more runs is left out for a week (about 1 search in 5 found none on 2026-12-08), then tried again."""
         known = {q: (last, leads, runs, ads) for q, last, leads, runs, ads in self.db.execute("select query, last_run, leads, runs, ads from lead_searches")}
+        week_ago = datetime.now(UTC).timestamp() - 7 * 86400
+
+        def dead(q):
+            if q not in known:
+                return False
+            last, _, runs, ads = known[q]
+            return (runs or 0) >= 2 and not ads and last.timestamp() > week_ago
 
         def key(q):
             if q not in known:
-                return (False, False, 0.0, 0)
-            last, leads, runs, ads = known[q]
-            return (True, (runs or 0) >= 2 and not ads, last.timestamp(), -(leads or 0))
+                return (False, 0.0, 0.0)
+            last, leads, runs, _ = known[q]
+            return (True, -(leads or 0) / max(runs or 1, 1), last.timestamp())
 
-        return sorted(queries, key=key)
+        return sorted((q for q in queries if not dead(q)), key=key)
 
     def record_searches(self, by_query: dict) -> None:
         for q, c in by_query.items():

@@ -107,9 +107,16 @@ def test_searches_that_keep_finding_nothing_go_last():
         store.db.execute(
             """insert into lead_searches (query, last_run, runs, ads, leads) values
                ('zz empty', now() - interval '9 days', 3, 0, 0), ('zz busy', now() - interval '2 days', 3, 40, 1),
-               ('zz once empty', now() - interval '5 days', 1, 0, 0)"""
+               ('zz once empty', now() - interval '5 days', 1, 0, 0),
+               ('zz recent empty', now() - interval '2 days', 3, 0, 0), ('zz winner', now() - interval '1 day', 4, 60, 8)"""
         )
-        assert store.order_queries(["zz empty", "zz busy", "zz new", "zz once empty"]) == ["zz new", "zz once empty", "zz busy", "zz empty"]
+        assert store.order_queries(["zz empty", "zz busy", "zz new", "zz once empty", "zz recent empty", "zz winner"]) == [
+            "zz new",
+            "zz winner",
+            "zz busy",
+            "zz empty",
+            "zz once empty",
+        ]
     finally:
         store.db.execute("delete from lead_searches where query like 'zz %%'")
         store.db.close()
