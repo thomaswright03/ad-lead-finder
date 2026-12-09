@@ -11,7 +11,6 @@
 import { deliver } from './bot';
 import { hello } from './consent';
 import { sql } from './db';
-import { isOutsideArea } from './dnc';
 import { nameKey } from './payoutRules';
 import { worked } from './people';
 import { addNote, addTag, removeTag } from './tags';
@@ -29,7 +28,7 @@ const keyFor = (name) => `undo:${nameKey(name)}`;
  */
 export async function markYes(leadId, by) {
   const [lead] = await sql`select phone from leads where id = ${leadId}`;
-  if (!lead || await isOutsideArea(lead.phone)) return false;   // never texted: outside our area codes
+  if (!lead) return false;
   const added = await addTag(leadId, 'ai-outreach-eligible', { by });
   if (added) await addNote(leadId, SAID_YES, { by });
   return Boolean(added);

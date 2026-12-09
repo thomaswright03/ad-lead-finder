@@ -112,7 +112,7 @@ def describe(job: str, result: str, summary: dict | None, *, earlier: int = 0, f
         f"{summary.get('searches', 0)} searches ({summary.get('checked', 0)} companies looked up)."
     )
     if outside:
-        line += f" {outside} more had a number outside our area codes and were saved for later."
+        line += f" {outside} more had a number outside our area codes (saved with that note)."
     if summary.get("limit") is not None:
         line += f" A test run limited to {summary['limit']} companies, so the target does not apply."
         target = None

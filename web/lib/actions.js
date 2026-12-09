@@ -65,12 +65,6 @@ export async function logOutcome(form) {
     : /^\d{4}-\d{2}-\d{2}$/.test(picked) ? picked : today(o.follow);
   await botTables();
   const by = await who();
-  // A number outside the area codes we call cannot be called (lib/areas.js), so only a note or a
-  // dead end (not interested, wrong number, do not contact) can be recorded on it.
-  if (['miss', 'talk'].includes(o.group) && o.kind !== 'message') {
-    const [lead] = await sql`select phone, kind from leads where id = ${id}`;
-    if (lead?.kind === 'call' && await isOutsideArea(lead.phone)) return;
-  }
 
   // The person's earlier tap can no longer be undone once the next one comes: it stands now.
   await settleUndo(by);
@@ -219,10 +213,9 @@ export async function importLeads(_prev, form) {
   let already = 0;
   let outside = 0;
   for (const r of rows) {
-    // Kept, but never offered to the bot: a number outside the area codes we call is not texted.
-    const far = await isOutsideArea(r.digits);
-    if (far) outside += 1;
-    const eligible = ok && !far;
+    // A number outside our area codes is called and texted like any other, with a note (lib/areas.js).
+    if (await isOutsideArea(r.digits)) outside += 1;
+    const eligible = ok;
     const [old] = await sql`select id from leads
       where regexp_replace(coalesce(phone, ''), '\\D', '', 'g') = ${r.digits} limit 1`;
     if (old) {
@@ -379,11 +372,6 @@ export async function addLeadTag(form) {
   const tag = cleanTag(tagFromLabel(form.get('tag')));
   if (!id || !tag) return;
   const by = await who();
-  if (tag === 'ai-outreach-eligible') {
-    // The bot never texts a number outside the area codes we call (lib/areas.js), so it is not offered to it.
-    const [lead] = await sql`select phone from leads where id = ${id}`;
-    if (await isOutsideArea(lead?.phone)) return;
-  }
   if (await addTag(id, tag, { by, why: 'you added the tag' }) && tag === 'ai-opted-out') {
     await addNote(id, `${by} blocked texts to this number (added the ai-opted-out tag).`, { by });
   }

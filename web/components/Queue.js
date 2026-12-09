@@ -3,7 +3,7 @@ import { ViewTransition } from 'react';
 import CountUp from './CountUp';
 import { isOwner, requireAuth, who } from '@/lib/auth';
 import { TZ, fmtDate, safe, sql, today } from '@/lib/db';
-import { dncDueSql, dncTable, listedSql, outsideAreaSql } from '@/lib/dnc';
+import { dncDueSql, dncTable, listedSql } from '@/lib/dnc';
 import { OPEN, STATUSES } from '@/lib/outcomes';
 import LeadCard from './LeadCard';
 import Nav from './Nav';
@@ -21,8 +21,8 @@ export default async function Queue({ kind }) {
   await dncTable().catch(logged('Queue: dncTable()', {}));
   // A number on the Do Not Call Registry never enters the call queue (it is on the Do Not Call
   // page instead). A number that still needs its check stays, marked, with its Call button hidden.
-  // A number outside the area codes we call (lib/areas.js) is kept for later but never enters the queue.
-  const held = isCallKind(kind) ? sql`and not ${listedSql()} and not ${outsideAreaSql()}` : sql``;
+  // A number outside our area codes is called like any other, with a note (lib/areas.js).
+  const held = isCallKind(kind) ? sql`and not ${listedSql()}` : sql``;
   // Leads another caller has open right now go to the end (lib/holds.js).
   const me = await who();
   const leads = await safe(sql`
@@ -46,8 +46,6 @@ export default async function Queue({ kind }) {
   const [{ n: dncDue } = { n: 0 }] = !isCallKind(kind) ? [] : await sql`
     select count(*)::int as n from leads l
     where l.kind = 'call' and l.status in ${sql(OPEN)} and ${dncDueSql()} and not ${listedSql()}`.catch(logged('Queue: Do Not Call checks', []));
-  const [{ n: outside } = { n: 0 }] = !isCallKind(kind) ? [] : await sql`
-    select count(*)::int as n from leads l where l.kind = 'call' and l.status in ${sql(OPEN)} and ${outsideAreaSql()}`.catch(logged('Queue: outside area codes', []));
   const [{ n: listed } = { n: 0 }] = !isCallKind(kind) ? [] : await sql`
     select count(*)::int as n from leads l where l.kind = 'call' and l.status in ${sql(OPEN)} and ${listedSql()}`.catch(logged('Queue: Do Not Call listed', []));
   const [next, ...rest] = leads;
@@ -83,11 +81,6 @@ export default async function Queue({ kind }) {
         {isCall && listed > 0 && (
           <p className="muted">
             {listed} lead{listed === 1 ? ' is' : 's are'} on the Do Not Call list and left out of this queue. <Link href="/dnc">See them on the Do Not Call page</Link>.
-          </p>
-        )}
-        {isCall && outside > 0 && (
-          <p className="muted">
-            {outside} lead{outside === 1 ? ' has a number' : 's have numbers'} outside our area codes, saved for later and left out of this queue. <Link href="/dnc#outside">See them by area code</Link>.
           </p>
         )}
         {!next && <p className="empty"><b>All done for today.</b><br />New leads appear here each morning after the lead finder runs.</p>}

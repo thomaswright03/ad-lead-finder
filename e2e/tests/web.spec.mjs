@@ -127,13 +127,9 @@ test('/admin shows the database as Down when it is unreachable', async ({ page, 
   expect(json.functions.find((f) => /database/i.test(f.name)).status).toBe('down');
 });
 
-test('numbers outside our area codes are saved, never queued or callable, and counted by area code', async ({ page }) => {
+test('numbers outside our area codes are callable, need no Do Not Call check, and carry a note', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await signIn(page);
-  const main = page.locator('main');
-  await expect(main).not.toContainText('E2E Faraway Pools');
-  await expect(main).toContainText('outside our area codes, saved for later and left out of this queue');
-
   await page.goto(`${WEB}/dnc#outside`);
   const areas = page.locator('#outside table');
   await expect(areas).toContainText('505');
@@ -145,12 +141,9 @@ test('numbers outside our area codes are saved, never queued or callable, and co
   try { [{ id }] = await sql`select id from leads where page_id = 'e2e-out-1'`; } finally { await sql.end(); }
   await page.goto(`${WEB}/leads/${id}`);
   const card = page.locator('article.lead');
-  await expect(card).toContainText('Outside our area codes — saved for later');
-  await expect(card).toContainText('Do not call or text.');
-  await expect(card.locator('a[href^="tel:"]')).toHaveCount(0);
-  // It can only be closed: no Answered / Didn't Answer cards, so no way to log a call.
-  await expect(card.locator('.cc-big')).toHaveCount(0);
-  await expect(card.locator('button.choice b')).toHaveText(['Not Interested', 'Wrong Number', 'DO NOT CONTACT AGAIN']);
+  await expect(card).toContainText('Outside area codes');
+  await expect(card).not.toContainText('Do not call or text');
+  await expect(card.locator('a[href^="tel:"]')).toHaveCount(1);
 });
 
 test('all leads on a phone: a card per lead, every phone number on one line', async ({ page }) => {

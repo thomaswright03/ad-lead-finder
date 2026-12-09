@@ -19,7 +19,7 @@ test('the pay link text: who it is, what, the price with the code, the link, the
 // Needs a throwaway Postgres (CI starts one): TEST_DATABASE_URL=postgresql://... npm test
 const url = process.env.TEST_DATABASE_URL;
 
-test('a pay link text goes out before any first text, but only from a person and only to a number that may be contacted', { skip: !url && 'TEST_DATABASE_URL not set' }, async () => {
+test('a pay link text goes out before any first text, but only from a person and only to a number that may be contacted (outside area codes too)', { skip: !url && 'TEST_DATABASE_URL not set' }, async () => {
   process.env.DATABASE_URL = url;
   for (const k of ['TWILIO_ACCOUNT_SID', 'TWILIO_AUTH_TOKEN', 'TWILIO_FROM']) process.env[k] = 'test-not-real';
   const { sql } = await import('../lib/db.js');
@@ -49,12 +49,14 @@ test('a pay link text goes out before any first text, but only from a person and
     assert.match((await deliver(ok, body, { by: 'Tester', send })).error, /has not had its first text/);
     // The bot never sends one.
     assert.match((await deliver(ok, body, { by: 'Bot', payLink: true, send })).error, /only the person on the call/);
-    // Not to a number whose Do Not Call check is due, that asked to stop, is outside our area codes or opted out.
+    // Not to a number whose Do Not Call check is due, that asked to stop or opted out.
     assert.match((await deliver(due, body, { by: 'Tester', payLink: true, send })).error, /Do Not Call/);
     assert.equal((await deliver(stop, body, { by: 'Tester', payLink: true, send })).stopped, true);
-    assert.equal((await deliver(far, body, { by: 'Tester', payLink: true, send })).outside, true);
     assert.equal((await deliver(out, body, { by: 'Tester', payLink: true, send })).stopped, true);
     assert.equal(sent.length, 0, 'nothing was sent so far');
+    // A number outside our area codes goes out like any other (Thomas, 2026-12-08): it needs no check.
+    assert.equal((await deliver(far, body, { by: 'Tester', payLink: true, send })).ok, true);
+    sent.length = 0;
 
     // To a checked number it goes out, is recorded under the caller's name, and the lead stays where it was.
     assert.equal((await deliver(ok, body, { by: 'Tester', payLink: true, send })).ok, true);

@@ -33,10 +33,10 @@ export default async function CallCard({ lead }) {
   // Do Not Call Registry: no call unless the number passed the check in the last 31 days. A
   // business that gave written permission, or texted first, may still be contacted.
   const ten = tenDigits(lead.phone);
-  // A number outside the area codes we call: kept for later, never called or texted (lib/areas.js).
+  // A number outside our area codes: called and texted like any other, with a note (lib/areas.js).
   const outside = Boolean(ten && !stopped && await isOutsideArea(ten).catch(logged('CallCard: isOutsideArea()', false)));
   let dnc = 'clear';
-  if (ten && !stopped && !outside) {
+  if (ten && !stopped) {
     dnc = await dncFor(ten).catch(logged('CallCard: dncFor()', 'clear'));
     if (dnc !== 'clear') {
       const consent = await consentFor(ten).catch(logged('CallCard: consentFor()', null));
@@ -44,7 +44,7 @@ export default async function CallCard({ lead }) {
       if (theyTexted) dnc = 'clear';
     }
   }
-  const held = dnc !== 'clear' || outside;
+  const held = dnc !== 'clear';
   const canCall = Boolean(tel && !stopped && !held);
   const [{ n: texts } = { n: 0 }] = ten ? await sql`select count(*)::int as n from texts where lead_id = ${lead.id}`.catch(logged('CallCard: texts', [])) : [];
   const code = canCall ? (await codeOf(await who()).catch(logged('CallCard: codeOf()', null)) || CODE) : CODE;
@@ -84,9 +84,9 @@ export default async function CallCard({ lead }) {
       {busyWith && <p className="notice"><b>{busyWith} has this lead open right now.</b> Wait until they log what happened (or {HOLD_MINUTES} minutes) before calling, so the business is not phoned twice.</p>}
       {stopped && <p className="notice">This business asked not to be contacted. Do not call or text.</p>}
       {outside && (
-        <p className="notice"><b>Do not call or text.</b> {outsideWhy()} <Link href="/dnc#outside">See how many are saved by area code</Link></p>
+        <p className="muted">{outsideWhy()}</p>
       )}
-      {held && !outside && (
+      {held && (
         <p className="notice">
           <b>{dnc === 'listed' ? 'Do not call or text.' : 'Do not call or text yet.'}</b> {DNC_WHY[dnc]}{' '}
           {dnc === 'listed' ? 'It stays blocked unless they contact you first.' : <Link href="/dnc">Run the Do Not Call check</Link>}

@@ -40,6 +40,7 @@ from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
 
+from .areas import in_area_sql
 from .pins import BOT_MODEL
 from .pins import describe as pins
 
@@ -784,9 +785,14 @@ NOT_ASKED = f"not exists (select 1 from text_consents c where c.phone = right({D
 TEST_PHONE = f"""right({DIGITS}, 10) = any(string_to_array(coalesce(
          (select s.value from bot_settings s where s.key = 'test_phones'), ''), ','))"""
 
+# A number that needs no Do Not Call check (the same rule as web/lib/dnc.js, dncFor): outside our
+# area codes (our registry subscription does not cover it) or a business from the owner's own
+# screenshot (Thomas, 2026-12-08).
+NO_CHECK = f"(coalesce(l.source, '') = 'screenshot' or not {in_area_sql(f'right({DIGITS}, 10)')})"
+
 # Tagged as having said yes on a call and never texted: they get text 1. Only after the number
-# passed the Do Not Call Registry check (the app's Do Not Call page) in the last 31 days. The app
-# checks the same thing again before sending.
+# passed the Do Not Call Registry check (the app's Do Not Call page) in the last 31 days, unless it
+# needs none (NO_CHECK). The app checks the same thing again before sending.
 NEED_HELLO = f"""
 select l.id, l.business from leads l
 where {MINE} and length({DIGITS}) >= 10 and {NOT_ASKED}
@@ -794,7 +800,7 @@ where {MINE} and length({DIGITS}) >= 10 and {NOT_ASKED}
   and not exists (select 1 from bot_drafts d where d.lead_id = l.id and d.kind in ('hello', 'consent'))
   and (exists (select 1 from dnc_checks k where k.phone = right({DIGITS}, 10) and not k.listed
                  and k.checked_at > now() - interval '{DNC_MAX_AGE_DAYS} days')
-       or {TEST_PHONE})
+       or {TEST_PHONE} or {NO_CHECK})
 order by l.id limit %(limit)s"""
 
 # Tagged, but the business texted first and nothing was ever stored for the number: it is asked

@@ -88,7 +88,7 @@ def test_a_number_already_here_is_not_added_twice_and_outside_area_says_so(db):
     added = shots.work(db, read=lambda p: found, lookup=lambda b, c: "")
     assert added == ["shot:8015550177"]
     result = db.execute("select result from ad_shots").fetchone()[0]
-    assert "already a lead (Old Lead)" in result and "not one we call" in result
+    assert "already a lead (Old Lead)" in result and "marked Outside area codes" in result
 
 
 def test_unreadable_or_empty_screenshot_fails_with_a_reason(db):
