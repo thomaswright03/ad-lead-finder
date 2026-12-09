@@ -1,7 +1,7 @@
 import { agreementText } from './agreement';
 import { alertOwner, emailOn, sendEmail } from './email';
 import { startBotRun, startFlyerRun } from './kick';
-import { findPackage, money, orderNo, waitFor } from './site';
+import { orderedPackage, money, orderNo, waitFor } from './site';
 import { claimPaid } from './store';
 
 const site = () => process.env.SITE_URL || '';
@@ -27,7 +27,7 @@ export async function orderPaid(order, paidBy, deps = {}) {
   if (order.source === 'text') await startBot(order.phone);   // the bot texts them that the payment arrived
   await alert(
     `Paid order: ${order.business}`,
-    `${order.business} paid for order ${orderNo(order)}: ${findPackage(order.package)?.name || order.package} (${money(order.price)}).\n\n`
+    `${order.business} paid for order ${orderNo(order)}: ${orderedPackage(order.package)?.name || order.package} (${money(order.price)}).\n\n`
       + `${[order.name, order.phone, order.email].filter(Boolean).join(' · ')}${order.source === 'text' ? ' · ordered by text' : ''}\n`
       + `Sells: ${order.service}\n\n`
       + (started ? 'The flyer is being made now. It is emailed to the customer as soon as it is made, and you get an email when that happens (or if it needs you).' : 'The flyer is made on the next daily run.')

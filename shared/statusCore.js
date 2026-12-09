@@ -396,7 +396,8 @@ export async function remoteRows(app, baseUrl, now = new Date()) {
     const res = await fetch(`${baseUrl.replace(/\/$/, '')}/admin/status.json?scope=local`, {
       headers: { authorization: `Bearer ${token}` }, cache: 'no-store', signal: AbortSignal.timeout(LIMIT_MS),
     });
-    if (!res.ok) return unknown(`${label} answered ${res.status} when asked for its status.`);
+    if (res.status === 401 || res.status === 403) return unknown(`${label} refused the status check: ADMIN_STATUS_TOKEN must be the same in both Vercel projects. Copy it from one to the other and redeploy.`);
+    if (!res.ok) return unknown(`${label} could not give its status right now (error ${res.status}). Open ${baseUrl.replace(/\/$/, '')}/admin to see it there.`);
     const json = await res.json();
     const got = Object.fromEntries((json.functions || []).map((f) => [f.key, f]));
     return APP_ROWS[app].map(([key, tier, name]) => (got[key] ? { ...got[key], tier, name } : row(key, tier, name, { status: 'unknown', detail: `${label} did not report this.` }, now)));

@@ -196,7 +196,7 @@ def test_the_bot_uses_the_one_price_list():
     assert {k: v[1] for k, v in tb.FULL.items()} == {"quality": "31.99", "quality-3": "64.99", "animated": "42.99", "animated-3": "86.99"}
     assert {k: v[1] for k, v in tb.PACKAGES.items()} == {"quality": "19.19", "quality-3": "38.99", "animated": "25.79", "animated-3": "52.19"}
     assert tb.PRICES == {p for _, p in tb.FULL.values()} | {p for _, p in tb.PACKAGES.values()}
-    assert tb.PROMO_CODE == "FLYER40" and tb.PRICE.startswith("$19.19 with code")
+    assert tb.PROMO_CODE == "FLYER40" and tb.PRICE.startswith("$19.19 with promo code")
 
 
 def test_reading_an_order():
@@ -212,7 +212,7 @@ def test_reading_an_order():
 def test_the_order_text_is_fixed_wording_with_our_price_and_our_link():
     order = tb.read_reply(f"<order>{GOOD_ORDER}</order>").order
     text = tb.order_text("Ace Fence", order, "20261207-ab12cd34")
-    assert "$19.19 with your code FLYER40 (regular $31.99)" in text and f"{tb.SITE}/pay/20261207-ab12cd34" in text and "bob@acefence.com" in text
+    assert "$19.19 with your promo code FLYER40 (regular $31.99)" in text and f"{tb.SITE}/pay/20261207-ab12cd34" in text and "bob@acefence.com" in text
     assert len(text) <= tb.MAX_LEN and tb.problem(text) is None
     assert tb.problem(tb.paid_text("bob@acefence.com")) is None
     # The price always comes from the list, whatever the bot was told.
@@ -318,8 +318,8 @@ def test_a_three_pack_is_called_flyers_and_a_hand_off_reason_has_one_full_stop()
 
 def test_a_persons_own_promo_code_replaces_the_usual_one_everywhere_the_bot_uses_it():
     order = {"package": "quality", "service": "fence repair", "priceInfo": "", "deal": "", "notes": "", "email": "a@b.co"}
-    assert "with your code MIKE40 " in tb.order_text("Ace Fence", order, "x", "MIKE40")
-    assert "with code MIKE40" in tb.order_summary(order, "x", "MIKE40")
+    assert "with your promo code MIKE40 " in tb.order_text("Ace Fence", order, "x", "MIKE40")
+    assert "with promo code MIKE40" in tb.order_summary(order, "x", "MIKE40")
     told = tb.instructions("Ace Fence", "MIKE40")
     assert "MIKE40" in told and tb.PROMO_CODE not in told
     assert tb.PROMO_CODE in tb.instructions("Ace Fence") and tb.PROMO_CODE in tb.order_text("Ace Fence", order, "x")
@@ -470,3 +470,9 @@ def test_a_text_order_keeps_the_website_and_the_phone_choice():
     order = tb.read_reply('<order>{"package": "quality", "service": "fence repair", "email": "a@b.co", "website": "acefence.com", "flyerPhone": "no"}</order>').order
     saved = db.orders[tb.make_order(db, 7, order, download=lambda url: None)]
     assert saved["website"] == "acefence.com" and saved["flyerPhone"] == ""
+
+
+def test_the_bot_never_calls_our_price_a_sale_but_may_repeat_their_own():
+    assert tb.problem("All our flyers are on sale this week.")
+    assert tb.problem("Got it, your holiday sale goes on the flyer.", ["we are running a holiday sale, 20% off"]) is None
+    assert "promo code" in tb.PRICE and "promo code" in tb.order_text("Ace", {"package": "quality", "email": "a@b.co"}, "x")

@@ -70,13 +70,13 @@ export const USUAL_WAIT = `Flyers usually arrive in 2 to 15 minutes. If you have
 
 /**
  * True when a Quality or Animated order came without a photo of the customer's own. Its flyer then
- * needs a free stock photo that passes our checks, and when none does we have to ask for one, so
- * the 2-to-15-minute promise is not made for it.
+ * needs a photo from their website or a free library that passes our checks, and when none does a
+ * person picks one by hand, so the 2-to-15-minute promise is not made for it.
  */
 export const photoMissing = (order) => ['quality', 'animated'].includes(String(order?.package || '').split('-')[0]) && !(order?.photoFiles || []).length;
 
 /** What to expect after paying, for this order. */
-export const NO_PHOTO_WAIT = `You didn't send a photo, so we first look for a free photo that fits your business. If one is good enough, your flyer is emailed to you, usually within 15 minutes. If none is, we email you within about 15 minutes asking for one photo of a real job, with a link to send it. Your order is paid and kept safe in the meantime, and your flyer is made as soon as the photo arrives. Questions: ${CONTACT_EMAIL}.`;
+export const NO_PHOTO_WAIT = `You didn't send a photo, so we look for a good background photo for your flyer, first on your own website and then in free photo libraries. If we find one, your flyer is emailed to you, usually within 15 minutes. If not, we'll email you that it may take an hour or two longer while we pick a photo by hand; there's nothing you need to do. Questions: ${CONTACT_EMAIL}.`;
 export const waitFor = (order) => (photoMissing(order) ? NO_PHOTO_WAIT : USUAL_WAIT);
 
 /** "pat@example.com" -> "p•••@example.com": enough for the buyer to recognise, useless to anyone else. */
@@ -87,6 +87,14 @@ export const maskEmail = (email) => {
 export const money = (n) => '$' + (Number.isInteger(n) ? n : n.toFixed(2));
 const ALIASES = { three: 'quality-3' }; // old link
 export const findPackage = (id) => PACKAGES.find((p) => p.id === (ALIASES[id] || id));
+// Packages no longer sold (Basic, retired Dec 9). An order placed before keeps its own saved
+// price, so its pay link, thank-you page and records still work; a new order can't pick one.
+const RETIRED = [
+  { id: 'basic', tier: 'basic', qty: 1, name: 'Basic flyer', retired: true },
+  { id: 'basic-3', tier: 'basic', qty: 3, name: '3 basic flyers', retired: true },
+];
+/** The package of an order that already exists, including one no longer sold. */
+export const orderedPackage = (id) => findPackage(id) || RETIRED.find((p) => p.id === id);
 
 /** The order number a customer sees and can read out ("WAS-1001"). Older local orders without one show their id. */
 export const orderNo = (o) => (o?.number ? `WAS-${o.number}` : o?.id || '');

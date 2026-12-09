@@ -72,7 +72,8 @@ export default async function Nav({ current, wide }) {
       <header className="stephead">
         <div className={`stephead-in${wide ? ' wide' : ''}`}>
           <b className="stephead-name">{at >= 0 && <i>{at + 1}</i>}{title}</b>
-          <div className="tabs">
+          {/* One tab with the same name as the heading would only repeat it ("Settings / Settings"). */}
+          {!(TABS[place].length === 1 && TABS[place][0][1] === title) && <div className="tabs">
             {TABS[place].map(([key, label, href]) => {
               const [count, hot] = badge[key] || [];
               return (
@@ -81,7 +82,7 @@ export default async function Nav({ current, wide }) {
                 </Link>
               );
             })}
-          </div>
+          </div>}
         </div>
       </header>
     </>

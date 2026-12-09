@@ -111,7 +111,8 @@ section.alt { background: var(--panel); border-block: 1px solid var(--line); }
 .page { padding-block: var(--space-12) var(--space-20); }
 .form { display: grid; gap: var(--space-6); max-width: 760px; margin-top: var(--space-6); }
 fieldset { min-width: 0; border: 1px solid var(--line); border-radius: 18px; padding: var(--space-6); margin: 0; background: var(--panel); }
-legend { font-weight: 800; padding: 0 var(--space-2); font-size: var(--fs-base); }
+legend { float: left; width: 100%; padding: 0; margin: 0 0 var(--space-4); font-weight: 800; font-size: var(--fs-lg); line-height: 1.3; }
+legend ~ * { clear: both; }
 .pick { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: var(--space-3); }
 .pick label { border: 2px solid var(--line); border-radius: 14px; padding: var(--space-4); cursor: pointer; display: block; }
 .pick label:has(input:checked) { border-color: var(--red); background: rgba(255,45,61,.07); }

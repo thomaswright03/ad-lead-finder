@@ -50,4 +50,5 @@ lands the joke.
 ## The deal
 
 A real number, a 3 to 6 word label, a deadline about two weeks out written as a date
-("Book by Sat, Dec 19"). Never "limited time".
+("Book by Sat, Dec 19"). Never "limited time". On a PAID ORDER, only the customer's own price,
+deal and deadline: if their form gives no deadline, the flyer has none.

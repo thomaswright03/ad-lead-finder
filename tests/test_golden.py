@@ -14,7 +14,7 @@ def test_the_set_is_readable_and_pins_are_set():
 
 def test_reply_checks():
     case = {"expect": "text", "texts": [["in", "how much?"]]}
-    assert golden.check_reply(case, tb.Reply(text="It's $19.19 with code FLYER40 at wrightaisolutions.org")) == []
+    assert golden.check_reply(case, tb.Reply(text="It's $19.19 with promo code FLYER40 at wrightaisolutions.org")) == []
     assert golden.check_reply(case, tb.Reply(text="Only $9.99 today!"))
     assert golden.check_reply(case, tb.Reply(handoff="angry"))
     assert golden.check_reply({"expect": "handoff", "texts": []}, tb.Reply(handoff="angry")) == []

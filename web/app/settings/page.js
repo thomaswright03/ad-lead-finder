@@ -57,7 +57,7 @@ export default async function Settings() {
         <section className="card">
           <h2>Database backup</h2>
           <p>{tested ? <>Last restore test: <b>{fmtTime(tested).replace(/,? \d.*$/, '')}</b>.</> : <>No restore test is recorded yet.</>}</p>
-          <p className="muted">Two kinds of copy: Neon can restore the database to any moment of the last day, and every night a full copy is saved on GitHub (kept 7 days, the Sunday copy 35 days). The status page shows when the last copy was made. Every 3 months, restore the database to a scratch branch in Neon and check it opens (the README, &quot;Backups and restore&quot;, says how). Then record it here.</p>
+          <p className="muted">Two kinds of copy: Neon can restore the database to any moment of the last day, and every night a full copy is saved on GitHub (kept 7 days, the Sunday copy 35 days). Each night's copy is also restored into a throwaway database and checked automatically, and the status page shows when the last copy was made and whether its restore check passed. A test by hand in Neon is optional (the README, &quot;Backups and restore&quot;, says how); record it here if you do one.</p>
           <form action={restoreTestedAction} className="row">
             <label className="field inline">Day of the test <input type="date" name="day" defaultValue={today()} max={today()} required /></label>
             <button className="btn">Record the restore test</button>

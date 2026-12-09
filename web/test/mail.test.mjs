@@ -4,7 +4,7 @@ import { mailOwner, orderAgreedMail } from '../lib/mail.js';
 
 test('the order email says who agreed to buy, what, and that nothing is paid yet', () => {
   const m = orderAgreedMail({ business: 'Ace Fence', phone: '(602) 555-0142' },
-    'AI took an order by text: order 20261208-abc (Animated flyer, $25.79 with code FLYER40; flyer goes to ace@example.com). Waiting for payment.',
+    'AI took an order by text: order 20261208-abc (Animated flyer, $25.79 with promo code FLYER40; flyer goes to ace@example.com). Waiting for payment.',
     'Your total is $25.79. Pay here: https://wrightaisolutions.org/pay/20261208-abc');
   assert.equal(m.subject, 'Order agreed: Ace Fence (waiting for payment)');
   for (const part of ['Ace Fence agreed to buy by text', 'The order: order 20261208-abc (Animated flyer', 'ace@example.com', 'Pay here: https://wrightaisolutions.org/pay/20261208-abc', '/texts?c=6025550142', 'another email when they do']) {

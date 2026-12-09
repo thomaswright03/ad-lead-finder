@@ -7,7 +7,7 @@ import { PRICE_LIST } from './prices.js';
 export const CODE = (process.env.PROMO_CODE || PRICE_LIST.promo.code).trim().toUpperCase();
 /** The lowest price with the promo code, from the one price list (prices.json). */
 export const LOWEST = Math.min(...PRICE_LIST.packages.map((p) => p.promo)).toFixed(2);
-const PRICE = process.env.TEXT_PRICE || `$${LOWEST} with code ${CODE}`;
+const PRICE = process.env.TEXT_PRICE || `$${LOWEST} with promo code ${CODE}`;
 export const SITE = process.env.TEXT_SITE || 'wrightaisolutions.org';
 
 export const TEMPLATES = [

@@ -1,6 +1,6 @@
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
-import { CONTACT_EMAIL, findPackage, maskEmail, money, orderNo, TURNAROUND, waitFor } from '@/lib/site';
+import { CONTACT_EMAIL, orderedPackage, maskEmail, money, orderNo, TURNAROUND, waitFor } from '@/lib/site';
 import { getOrder } from '@/lib/store';
 import { getCheckout, isOrdersCheckout, stripeOn } from '@/lib/stripe';
 import { orderPaid } from '@/lib/paid';
@@ -22,7 +22,7 @@ export default async function Thanks({ searchParams }) {
     } catch {}
   }
 
-  const pkg = findPackage(order.package);
+  const pkg = orderedPackage(order.package);
   // Payments not connected (a test or preview site, or lost Stripe keys): the order is only saved.
   // One plain message, never "paid", and no flyer promise: flyers are made only for paid orders.
   if (order.status !== 'paid' && !stripeOn()) {
