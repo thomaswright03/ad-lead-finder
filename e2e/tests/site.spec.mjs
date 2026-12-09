@@ -13,7 +13,7 @@ for (const width of [375, 390, 768, 1440, 2560]) {
       const r = e.getBoundingClientRect();
       return { name: e.getAttribute('src') || e.getAttribute('poster'), w: r.width, h: r.height };
     }));
-    expect(boxes.length).toBeGreaterThanOrEqual(5);
+    expect(boxes.length).toBeGreaterThanOrEqual(4); // the before-and-after pair, then Quality and Animated (Basic retired Dec 9)
     for (const b of boxes) expect(Math.abs(b.w / b.h - 0.5625), `${b.name} is ${b.w}x${b.h}`).toBeLessThan(0.0057);
     const { scrollWidth, clientWidth } = await page.evaluate(() => ({ scrollWidth: document.documentElement.scrollWidth, clientWidth: document.documentElement.clientWidth }));
     expect(scrollWidth).toBeLessThanOrEqual(clientWidth);
