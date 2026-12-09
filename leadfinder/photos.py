@@ -355,7 +355,7 @@ def local_candidates(folder: str | Path, images: list[tuple[bytes, str]], start:
         img.save(folder / c.file, quality=88)
         cover_crop(img).resize((540, 960)).save(folder / c.crop, quality=85)
         good.append(c)
-        if len(good) >= MAX_CANDIDATES + 2:
+        if len(good) >= 20:  # all the photos sitephotos took (MAX_IMAGES)
             break
     return good
 
