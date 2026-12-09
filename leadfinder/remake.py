@@ -117,7 +117,10 @@ NO_AD = """  The customer sent no ad, so the "screenshot" is a blank image: skip
 ORDER = """
 - THIS IS A PAID ORDER. The customer filled in the form below, and it wins over the ad wherever
   the two disagree. Use their price and their deal exactly as written: never invent, round or
-  improve a price, a discount or a deadline. If they gave a website, put it in the footer under the
+  improve a price, a discount or a deadline, and never promise anything the form does not say
+  (no "same day", "gone today", "guaranteed", years in business). Write their area exactly as the
+  form gives it, on the flyer and in the caption alike, and the caption's call to action must
+  match the flyer's button. If they gave a website, put it in the footer under the
   business name, small but readable (e.g. "acefence.com", without "https://" or "www."). If the
   Phone line above says "none found", they asked for no phone on the flyer: show none. Where a line says "(not given)", leave that part off
   the flyer and list it first in your notes under "ASK THE CUSTOMER".
@@ -151,6 +154,10 @@ look at it closely. Then check it against ./.claude/skills/flyer-remake/checklis
 The background photo (photo.jpg) was chosen separately and is final: do not replace it or link to
 another one. You may move it (background-position) or change the dark gradient so the problem
 stays visible and the text stays readable.
+
+Never add, remove or change a fact while fixing: the price, the deal, a deadline, the area, the
+phone, the website, the button, or any promise ("today", "same day"). If a fact is wrong, say so
+in your final message instead of changing it.
 
 If every point passes, change nothing. If anything fails (text cut off or overlapping, a thin
 headline because the font did not load, weak contrast, text in the safe zones, the problem in the

@@ -1038,3 +1038,13 @@ def test_the_flyer_shows_the_website_and_only_the_phone_they_chose():
     assert d["phone"] == "" and d["website"] == "acefence.com" and d["order"]["website"] == "acefence.com" and d["button"] != "Call now"
     d, _ = orders.details({"id": "x", "business": "Ace", "phone": "4805550100"}, None)
     assert d["phone"] == "4805550100" and d["button"] == "Call now"
+
+
+def test_paid_flyers_never_get_facts_the_customer_did_not_give():
+    # Order WAS-1005 (Dec 9): the look-and-fix pass added "Book by Wed, Dec 23" on its own.
+    from leadfinder import remake
+
+    assert "Never add, remove or change a fact" in remake.REVIEW and "deadline" in remake.REVIEW
+    assert "gone today" in remake.ORDER and "match the flyer's button" in remake.ORDER
+    checklist = (Path(__file__).resolve().parent.parent / "skills" / "flyer-remake" / "checklist.md").read_text()
+    assert "never add one that isn't there" in checklist
