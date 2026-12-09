@@ -1,6 +1,6 @@
 'use client';
 
-import { useActionState } from 'react';
+import { useActionState, useState } from 'react';
 import { useFormStatus } from 'react-dom';
 import { buyNow, logOutcome } from '@/lib/actions';
 import CopyButton from './CopyButton';
@@ -20,6 +20,9 @@ function Done() {
 /** @param {{ leadId: number, packages: { id: string, name: string, price: string, qty: number }[], code: string, service: string, email: string, business: string, phone: string, onBack: () => void }} props */
 export default function BuyNow({ leadId, packages, code, service, email, business, phone, onBack }) {
   const [state, action, pending] = useActionState(buyNow, null);
+  // A box left empty is named here, under the button, instead of the browser's own bubble (which
+  // could sit under the sticky top bar); the empty box is scrolled to and gets the focus.
+  const [missing, setMissing] = useState('');
   if (state?.ok) {
     return (
       <div className="cc-buy cc-done" role="status">
@@ -69,7 +72,19 @@ export default function BuyNow({ leadId, packages, code, service, email, busines
   }
   const v = state?.values || { package: '', email, service, priceInfo: '', deal: '', notes: '', email_link: 'no' };
   return (
-    <form action={action} className="cc-buy">
+    <form
+      action={action}
+      className="cc-buy"
+      onInvalidCapture={(e) => {
+        e.preventDefault(); // no browser bubble
+        const box = /** @type {HTMLInputElement} */ (e.target);
+        if (box !== e.currentTarget.querySelector(':invalid')) return; // name only the first empty box
+        const name = box.closest('label')?.querySelector('span')?.firstChild?.textContent?.trim() || 'the marked box';
+        setMissing(box.type === 'email' && box.value ? `${name}: that email address does not look right.` : `Please fill in: ${name}`);
+        box.focus();
+      }}
+      onSubmit={() => setMissing('')}
+    >
       <input type="hidden" name="lead_id" value={leadId} />
       <div className="cc-buy-head">
         <div>
@@ -86,7 +101,7 @@ export default function BuyNow({ leadId, packages, code, service, email, busines
         </legend>
         {packages.map((p) => (
           <label key={p.id} className="cc-pkg">
-            <input type="radio" name="package" value={p.id} defaultChecked={v.package === p.id} required />
+            <input type="radio" name="package" value={p.id} defaultChecked={(v.package || packages[0]?.id) === p.id} required />
             <span>
               <b>{p.name}</b>
               <small>${p.price}</small>
@@ -130,6 +145,11 @@ export default function BuyNow({ leadId, packages, code, service, email, busines
           Send via email too <em className="muted">(the pay link is always texted to {phone})</em>
         </span>
       </label>
+      {missing && (
+        <p className="error" role="alert">
+          {missing}
+        </p>
+      )}
       {state?.error && (
         <p className="error" role="alert">
           {state.error}

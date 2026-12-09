@@ -707,11 +707,12 @@ a.cc-ads:hover { border-color: var(--ink); background: var(--soft); }
 .cc-note { display: grid; gap: var(--space-2); }
 
 .cc-buy { margin-top: var(--space-6); padding: var(--space-6); border-radius: 18px; border: 1.5px solid color-mix(in srgb, var(--good) 40%, var(--line)); background: color-mix(in srgb, var(--good) 5%, var(--card)); display: grid; gap: var(--space-4); animation: rise .22s var(--ease-out) both; }
+.cc-buy input, .cc-buy select { scroll-margin-top: 96px; } /* clear of the sticky top bar when focused */
 .cc-buy-head { display: flex; justify-content: space-between; align-items: flex-start; gap: var(--space-3); }
 .cc-buy h3 { margin: 0; font-size: var(--fs-xl); letter-spacing: -.01em; }
 .cc-buy p { margin: 0; }
 .cc-kicker { font-size: var(--fs-xs); font-weight: 700; letter-spacing: .1em; text-transform: uppercase; color: var(--good); }
-.cc-pkgs { border: 0; padding: 0; margin: 0; display: grid; grid-template-columns: repeat(3, 1fr); gap: var(--space-2); }
+.cc-pkgs { border: 0; padding: 0; margin: 0; display: grid; grid-template-columns: repeat(2, 1fr); gap: var(--space-2); }
 .cc-pkgs legend { padding: 0; margin-bottom: var(--space-2); font-weight: 700; }
 .cc-pkgs legend span { font-weight: 500; font-size: var(--fs-sm); margin-left: var(--space-2); }
 .cc-pkg { position: relative; cursor: pointer; }
