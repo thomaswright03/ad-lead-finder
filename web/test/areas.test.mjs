@@ -80,8 +80,8 @@ test('outside leads are marked, need no Do Not Call check, and can be texted', {
     // A business from the owner's own screenshot needs no check either, even one on the registry.
     const [shot] = await sql`insert into leads (page_id, business, kind, phone, source) values (${`${tag}-shot`}, 'Sunny Pools', 'call', '480-555-0191', 'screenshot') returning id`;
     await sql`insert into dnc_checks (phone, listed) values ('4805550191', true) on conflict (phone) do update set listed = true, checked_at = now()`;
-    const [row] = await sql`select ${dncDueSql()} as due, ${listedSql()} as listed from leads l where l.id = ${shot.id}`;
-    assert.deepEqual([row.due, row.listed], [false, false]);
+    const [row] = await sql`select ${dncDueSql()} as due, ${listedSql()} as listed, not ${listedSql()} as callable from leads l where l.id = ${shot.id}`;
+    assert.deepEqual([row.due, row.listed, row.callable], [false, false, true]);
     assert.equal(await dncFor('4805550191'), 'clear');
   } finally {
     await sql`delete from dnc_checks where phone = '4805550191'`;
