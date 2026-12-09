@@ -1,0 +1,5 @@
+# Approved by Thomas on 2026-12-09 (decision card: "3 TEST orders + your own (Thomas)").
+order 20261207-2d4699  # 1001 TEST ORDER Animated - please ignore
+order 20261207-adcfb4  # 1002 TEST ORDER - please ignore
+order 20261207-b9cd1c  # 1003 TEST ORDER Basic - please ignore
+order 20261208-213fe2dc6afa0ef13e154d95c9c7816a  # 1004 Thomas (own test purchase)
