@@ -28,7 +28,8 @@ export function checkOrder({ pkg, typed, promo, order, signature, files, photos,
   if (!order.name) errors.name = 'Add your name.';
   if (order.phone.replace(/\D/g, '').length < 10) errors.phone = 'Add a phone number with area code (10 digits).';
   if (phoneOn === 'other' && String(order.flyerPhone || '').replace(/\D/g, '').length < 10) errors.flyerPhoneOther = 'Add the number for your flyer, with area code (10 digits).';
-  if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(order.email)) errors.email = 'Add an email we can send your flyer to.';
+  if (!order.email) errors.email = 'Add an email we can send your flyer to.';
+  else if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(order.email)) errors.email = "That email doesn't look right. Check it is like name@example.com.";
   if (!signature) errors.signature = 'Type your full name (first and last) to sign the order.';
   if (!files.length && !order.page) errors.ad = 'Upload a screenshot of your current ad, or paste your Facebook page link below.';
   // The page link stands in for the screenshot, so it must really be a Facebook or Instagram page.

@@ -73,7 +73,17 @@ function Field({ name, label, hint, type = 'text', full, required, note = 'optio
 export default function OrderForm({ initialPackage, promo, payOn }) {
   const [state, action, pending] = useActionState(/** @type {(prev: any, fd: FormData) => Promise<any>} */ (placeOrder), null);
   const v = state?.values;
-  const errors = state?.errors || {};
+  // A box's message goes away as soon as they change that box, so fixed problems don't linger.
+  const [fixed, setFixed] = useState(/** @type {string[]} */ ([]));
+  useEffect(() => setFixed([]), [state]);
+  const errors = Object.fromEntries(Object.entries(state?.errors || {}).filter(([k]) => !fixed.includes(k)));
+  /** @param {any} e */
+  const markFixed = (e) => {
+    const t = e.target;
+    // A pasted page link also answers "upload a screenshot or paste your page".
+    const keys = [t?.name, t?.id, t?.name === 'page' ? 'ad' : ''].filter(Boolean);
+    if (keys.some((k) => state?.errors?.[k] && !fixed.includes(k))) setFixed((f) => [...f, ...keys]);
+  };
   const start = findPackage(v?.package || initialPackage) || findPackage('quality') || PACKAGES[0];
   const [tier, setTier] = useState(start.tier);
   const [qty, setQty] = useState(start.qty);
@@ -226,10 +236,12 @@ export default function OrderForm({ initialPackage, promo, payOn }) {
       onSubmit={submit}
       onInput={(e) => {
         onInput(e);
+        markFixed(e);
         dirty.current = true;
         saveDraft();
       }}
-      onChange={() => {
+      onChange={(e) => {
+        markFixed(e);
         dirty.current = true;
         saveDraft();
       }}

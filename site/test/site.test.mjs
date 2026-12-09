@@ -40,6 +40,9 @@ test('every problem with an order is reported at once, next to its own box', () 
   assert.deepEqual(Object.keys(errors).sort(), ['ad', 'business', 'email', 'package', 'phone', 'promo', 'signature']);
   assert.match(errors.phone, /10 digits/);
   assert.match(errors.promo, /regular price/);
+  // A blank email and a mistyped one get different messages.
+  assert.match(errors.email, /doesn't look right/);
+  assert.match(checkOrder({ ...good, order: { ...good.order, email: '' } }).email, /^Add an email/);
 });
 
 test('the price in the signed agreement line must be the price charged', () => {
