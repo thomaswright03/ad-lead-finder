@@ -122,3 +122,10 @@ test('a Spanish speaker gets the fixed texts in Spanish, with ALTO named as a wa
   assert.equal(saysNo('Número equivocado'), true);
   assert.equal(saysNo('Sí, soy yo'), false);
 });
+
+test('a Spanish ad is spotted from its post text', () => {
+  assert.equal(isSpanish('¿Necesitas limpieza de patio? Llámanos hoy para una cotización gratis'), true);
+  assert.equal(isSpanish('Servicio de plomería en Phoenix. Llame ahora, hablamos español'), true);
+  assert.equal(isSpanish('Call or text for a free estimate. Licensed and insured'), false);
+  assert.equal(isSpanish(null), false);
+});

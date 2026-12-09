@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import SpanishMark from './SpanishMark';
 import { ViewTransition } from 'react';
 import CountUp from './CountUp';
 import { requireAuth, who } from '@/lib/auth';
@@ -129,7 +130,10 @@ export default async function Queue({ kind }) {
                   <li>
                     <Link href={`/leads/${l.id}`}>
                       <span className="list-main">
-                        <b>{l.business}</b>
+                        <b>
+                          {l.business}
+                          <SpanishMark lead={l} />
+                        </b>
                         <small>{[l.trade, l.city].filter(Boolean).join(', ')}</small>
                       </span>
                       <span className="list-side">

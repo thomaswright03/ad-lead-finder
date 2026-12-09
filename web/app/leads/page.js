@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import SpanishMark from '@/components/SpanishMark';
 import Nav from '@/components/Nav';
 import { requireAuth } from '@/lib/auth';
 import { fmtDate, fmtTime, safe, sql } from '@/lib/db';
@@ -104,7 +105,10 @@ export default async function Leads({ searchParams }) {
             <li key={l.id}>
               <div className="lead-card-row">
                 <Link href={`/leads/${l.id}`} className="list-main">
-                  <b>{l.business}</b>
+                  <b>
+                    {l.business}
+                    <SpanishMark lead={l} />
+                  </b>
                   <small>{[l.trade, l.city].filter(Boolean).join(', ') || ' '}</small>
                 </Link>
                 <span className="list-side">
@@ -137,6 +141,7 @@ export default async function Leads({ searchParams }) {
                 <tr key={l.id}>
                   <td>
                     <Link href={`/leads/${l.id}`}>{l.business}</Link>
+                    <SpanishMark lead={l} />
                   </td>
                   <td className="nowrap">{l.phone || <span className="muted">no phone</span>}</td>
                   <td className="muted">{[l.trade, l.city].filter(Boolean).join(', ') || DASH}</td>
