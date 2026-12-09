@@ -8,7 +8,7 @@ grading: he already judged the ad. For each screenshot this:
   2. takes the phone from the ad, or from Google Maps when the ad shows none (enrich.maps_phone),
   3. adds the business to the calling app at the top of Call today ("message" list when no phone
      turned up), unless its number or name is already a lead,
-  4. with --flyers, makes its flyer straight away (remake.py), like any other lead.
+  4. with --flyers (not used by the workflow: no lead gets a flyer before paying, owner 2026-12-08), makes its flyer.
 
 The owner's rule since 2026-12-08 (PR 49): a number outside our area codes is still added to Call
 today, marked "Outside area codes", and screenshot leads skip the Do Not Call check (he picked them).
