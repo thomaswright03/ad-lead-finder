@@ -21,7 +21,7 @@ from .scorer import download_image
 log = logging.getLogger(__name__)
 
 MAX_PAGES = 5  # the home page plus up to four of its own pages
-MAX_IMAGES = 12  # downloaded and offered to Claude
+MAX_IMAGES = 20  # downloaded and offered to Claude
 MIN_SIDE = 800  # narrower than this would look soft stretched over a 1080px flyer
 PAUSE = 1.0  # seconds between requests to the same site
 
@@ -95,10 +95,29 @@ def image_urls(page_html: str, base: str) -> list[str]:
     return out
 
 
-def own_pages(page_html: str, base: str, limit: int = MAX_PAGES - 1) -> list[str]:
-    """Up to ``limit`` of the site's own pages that likely show its work (gallery, projects, services)."""
+_STOP = {"and", "the", "for", "with", "service", "services", "cleaning", "repair", "company", "llc", "inc"}
+
+
+def _words(text: str) -> set[str]:
+    return {w for w in re.findall(r"[a-z]{3,}", (text or "").lower()) if w not in _STOP}
+
+
+def own_pages(page_html: str, base: str, limit: int = MAX_PAGES - 1, about: str = "") -> list[str]:
+    """Up to ``limit`` of the site's own pages that likely show its work (gallery, projects, services).
+    Pages whose address or link text shares words with ``about`` (the order's service, e.g. "green
+    pool cleanup") come first: that page usually has the photo of exactly the problem."""
     host = urlparse(base).netloc.lower().removeprefix("www.")
+    want = _words(about)
+    matched: list[str] = []
     out: list[str] = []
+    for href, label in _LINK.findall(page_html):
+        url = urljoin(base, href.strip()).split("#")[0]
+        p = urlparse(url)
+        if p.scheme not in ("http", "https") or p.netloc.lower().removeprefix("www.") != host or url.rstrip("/") == base.rstrip("/"):
+            continue
+        if want and want & _words(p.path + " " + re.sub(r"<[^>]+>", " ", label)) and url not in matched:
+            matched.append(url)
+    out = matched[:limit]
     for href, label in _LINK.findall(page_html):
         url = urljoin(base, href.strip()).split("#")[0]
         p = urlparse(url)
@@ -113,9 +132,9 @@ def own_pages(page_html: str, base: str, limit: int = MAX_PAGES - 1) -> list[str
     return out
 
 
-def site_photos(site: str, fetch=fetch_html, download=download_image, pause: float = PAUSE) -> list[tuple[bytes, str]]:
-    """(image bytes, image address) for up to MAX_IMAGES larger photos on the website. [] when the
-    site can't be read or has none."""
+def site_photos(site: str, fetch=fetch_html, download=download_image, pause: float = PAUSE, about: str = "") -> list[tuple[bytes, str]]:
+    """(image bytes, image address) for up to MAX_IMAGES larger photos on the website, photos from
+    the page about ``about`` (the order's service) first. [] when the site can't be read or has none."""
     from io import BytesIO
 
     from PIL import Image
@@ -125,12 +144,14 @@ def site_photos(site: str, fetch=fetch_html, download=download_image, pause: flo
         log.info("  website %s could not be read", site[:80])
         return []
     base = final or site
-    urls = image_urls(home, base)
-    for page in own_pages(home, base):
+    pages = own_pages(home, base, about=about)
+    urls: list[str] = []
+    for page in pages:  # the matching service page first, the home page's own pictures after them
         time.sleep(pause)
         text, at = fetch(page)
         if text:
             urls += [u for u in image_urls(text, at or page) if u not in urls]
+    urls += [u for u in image_urls(home, base) if u not in urls]
     out: list[tuple[bytes, str]] = []
     for u in urls[: MAX_IMAGES * 4]:
         time.sleep(pause)
@@ -146,5 +167,5 @@ def site_photos(site: str, fetch=fetch_html, download=download_image, pause: flo
         out.append((got[0], u))
         if len(out) >= MAX_IMAGES:
             break
-    log.info("  website %s: %d page(s) read, %d usable photo(s)", site[:80], 1 + len(own_pages(home, base)), len(out))
+    log.info("  website %s: %d page(s) read (%s), %d usable photo(s)", site[:80], 1 + len(pages), ", ".join(urlparse(p).path for p in pages)[:200], len(out))
     return out

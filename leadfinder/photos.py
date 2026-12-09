@@ -48,6 +48,17 @@ COMMONS_GAP = 1.5  # seconds between calls to Wikimedia's API: faster bursts got
 _commons_last = 0.0
 
 
+_commons_off = False  # set at Wikimedia's first "429 Too Many Requests": no more Commons calls this run
+
+
+def _commons_refused(e: Exception) -> None:
+    """After Wikimedia's first refusal, stop asking it for the rest of the run (more calls only get refused)."""
+    global _commons_off
+    if "429" in str(e) and not _commons_off:
+        _commons_off = True
+        log.warning("Wikimedia Commons refused (too many requests): skipping it for the rest of this run.")
+
+
 def _commons_wait() -> None:
     """Space out calls to Wikimedia Commons so it never starts refusing us."""
     global _commons_last
@@ -61,6 +72,8 @@ def commons_lookup(title: str) -> tuple[str, str, str] | None:
     """Ask Wikimedia Commons for a file's image address, author and licence.
     Returns None unless the licence is public domain, CC0 or CC BY (no share-alike, no NC/ND)."""
     q = urllib.parse.urlencode({"action": "query", "format": "json", "prop": "imageinfo", "titles": title, "iiprop": "url|extmetadata", "iiurlwidth": 1600})
+    if _commons_off:
+        return None
     try:
         _commons_wait()
         req = urllib.request.Request("https://commons.wikimedia.org/w/api.php?" + q, headers={"User-Agent": _UA})
@@ -68,6 +81,7 @@ def commons_lookup(title: str) -> tuple[str, str, str] | None:
             info = next(iter(json.load(r)["query"]["pages"].values()))["imageinfo"][0]
     except Exception as e:  # noqa: BLE001
         log.warning("Commons lookup failed: %s", e)
+        _commons_refused(e)
         return None
     meta = info.get("extmetadata") or {}
     licence = str((meta.get("LicenseShortName") or {}).get("value", "")).strip()
@@ -155,6 +169,8 @@ def commons_search(phrase: str) -> list[dict]:
     """Photo pages on Wikimedia Commons for a phrase ({"page", "url": "", "by": ""}); the licence of
     each is checked later (commons_lookup), so share-alike or non-commercial ones are still dropped."""
     q = urllib.parse.urlencode({"action": "query", "list": "search", "srnamespace": 6, "srsearch": f"{phrase} filetype:bitmap", "srlimit": PER_SEARCH, "format": "json"})
+    if _commons_off:
+        return []
     try:
         _commons_wait()
         req = urllib.request.Request("https://commons.wikimedia.org/w/api.php?" + q, headers={"User-Agent": _UA})
@@ -162,6 +178,7 @@ def commons_search(phrase: str) -> list[dict]:
             hits = (json.load(r).get("query") or {}).get("search") or []
     except Exception as e:  # noqa: BLE001
         log.warning("Commons search failed for %r: %s", phrase, e)
+        _commons_refused(e)
         return []
     out = []
     for h in hits:
@@ -294,6 +311,9 @@ def fetch_candidates(
                 continue
             url, by = found[0], f"{found[1] or by} ({found[2]}, Wikimedia Commons)"
         host = urllib.parse.urlsplit(url).netloc
+        if _commons_off and host.endswith("wikimedia.org"):
+            bad.append(f"{page}: skipped (Wikimedia is refusing requests this run)")
+            continue
         if host in asked_hosts and fetch is download_image:
             time.sleep(HOST_PAUSE)  # one photo at a time per site, never a burst
         asked_hosts.add(host)

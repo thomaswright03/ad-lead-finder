@@ -11,6 +11,8 @@ export const LATEST = {
   all: [
     "Flyer maker, paid Quality and Animated orders without a customer photo: it first finds the business's own website (the order's website, else the Google Maps listing's), reads the home page and up to four of its gallery/project/service pages, downloads up to 12 large photos, and Claude grades them with the same four photo tests. Free stock photos are tried only if none passes (leadfinder/sitephotos.py, tests added).",
     "When nothing passes: the customer gets the \"hour or two\" email and you get an email titled \"URGENT FLYER NOTICE: <business> needs a photo\" with a link to the order's page in the calling app. Adding a photo there replaces the order's photos and starts the flyer run; the finished flyer is emailed to the customer by itself.",
+    "Website photos, after the first real test (Backyard Springs Pool Services): the page about the ordered service (e.g. their green-pool-cleanup page) is read first, up to 20 photos are taken, and a clear photo of their own finished work (a clean pool they serviced) is accepted when none shows the problem; the headline still names the problem (the clean-photo backup approved Dec 8).",
+    "After Wikimedia's first \"too many requests\" refusal, it is skipped for the rest of the run instead of being asked again and again.",
     "Wikimedia Commons calls are spaced 1.5 seconds apart: the golden run of Dec 9 was refused 136 times (\"429 Too Many Requests\") for asking too fast.",
     "Setting (optional, order site): LEADS_APP_URL, the calling app's address for the urgent email's link; it defaults to lead-calls-parkless.vercel.app.",
   ],

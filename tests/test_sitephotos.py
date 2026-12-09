@@ -43,7 +43,7 @@ def test_site_photos_downloads_big_pictures_only():
         return None
 
     got = sitephotos.site_photos("https://acmepools.com", fetch=fetch, download=download, pause=0)
-    assert [u for _, u in got] == ["https://acmepools.com/img/hero.jpg", "https://acmepools.com/img/pool-1600.jpg", "https://acmepools.com/img/job1.jpg"]
+    assert [u for _, u in got] == ["https://acmepools.com/img/job1.jpg", "https://acmepools.com/img/hero.jpg", "https://acmepools.com/img/pool-1600.jpg"]
 
 
 def test_website_for_uses_order_site_then_maps():
@@ -57,12 +57,35 @@ def test_website_for_uses_order_site_then_maps():
 
 def test_own_photos_skips_basic_and_customer_photo(monkeypatch):
     monkeypatch.setattr(sitephotos, "website_for", lambda order: "https://acmepools.com")
-    find = lambda site: [(b"x", site)]  # noqa: E731
+    find = lambda site, about="": [(b"x", site + "#" + about)]  # noqa: E731
     assert orders.own_photos({"package": "basic"}, None, find) == []
     assert orders.own_photos({"package": "quality"}, b"photo", find) == []
-    assert orders.own_photos({"package": "animated-3"}, None, find) == [(b"x", "https://acmepools.com")]
+    assert orders.own_photos({"package": "animated-3", "service": "green pool cleanup"}, None, find) == [(b"x", "https://acmepools.com#green pool cleanup ")]
 
 
 def test_local_candidates_makes_crops(tmp_path):
     c = photos.local_candidates(tmp_path, [(jpg(1600, 1000), "https://acmepools.com/a.jpg"), (b"junk", "x")], 1, "Acme")
     assert len(c) == 1 and (tmp_path / c[0].crop).exists() and c[0].page == "https://acmepools.com/a.jpg"
+
+
+def test_the_page_about_the_ordered_service_comes_first():
+    pages = sitephotos.own_pages(HOME, "https://acmepools.com/", about="green pool cleanup")
+    assert pages[0] == "https://acmepools.com/services/green-pool-cleanup"
+    assert "https://acmepools.com/gallery" in pages and len(pages) == len(set(pages))
+
+
+def test_wikimedia_is_skipped_for_the_run_after_its_first_refusal(monkeypatch):
+    import urllib.error
+
+    calls = []
+
+    def refuse(*a, **k):
+        calls.append(1)
+        raise urllib.error.HTTPError("u", 429, "Too Many Requests", {}, None)
+
+    monkeypatch.setattr(photos, "_commons_off", False)
+    monkeypatch.setattr(photos, "COMMONS_GAP", 0)
+    monkeypatch.setattr(photos.urllib.request, "urlopen", refuse)
+    assert photos.commons_search("green pool") == []
+    assert photos.commons_lookup("File:A.jpg") is None and photos.commons_search("algae pool") == []
+    assert len(calls) == 1 and photos._commons_off

@@ -292,9 +292,14 @@ def look_and_fix(tmp: str, *, command: str, env: dict, model: str | None, timeou
 
 SITE_ROUND = """
 These photos come from the business's OWN website: their real jobs, crew and the problems they fix.
-Grade them with the same four tests. A photo of their own work that shows the problem (or the job
-clearly in progress on an everyday home) is the best possible background; a logo, a stock-looking
-banner, a portrait of a person, text or a graphic fails. Do not write ./photos.json this time.
+A photo of their own work that shows the problem is the best possible background: grade those with
+the four tests. If none shows the problem, a clear photo of their own FINISHED work also passes
+(Thomas approved this backup on 2026-12-08), for example a clean, sparkling backyard pool they
+serviced: tests 2 and 4 must still pass, and it must clearly show the thing they work on. If you pick
+one of those, the headline still names the problem in words (for example "Pool turning green?") and
+the photo shows the result. A logo, a badge, a banner graphic, text, a portrait or group photo of
+people, equipment on its own, or a dark or blurry photo fails. Do not write ./photos.json this time.
+In pick.json, say in "why" whether the winner shows the problem or their finished work.
 """
 
 
