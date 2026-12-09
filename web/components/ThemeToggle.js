@@ -7,12 +7,24 @@ import { flushSync } from 'react-dom';
 // The pick is kept in a cookie; app/layout.js sets it before the page paints, so there is no flash.
 const NEXT = { auto: 'light', light: 'dark', dark: 'auto' };
 const LABEL = { auto: 'Theme: Auto', light: 'Theme: Light', dark: 'Theme: Dark' };
+// The phone's own bars (address bar, status bar) match the page: app/layout.js gives the colours for
+// "auto"; a pick here overrides them. The same two colours as --bg in app/revamp.css.
+const BAR = { light: '#f3f4f8', dark: '#090b10' };
+function barColour(t) {
+  for (const m of document.querySelectorAll('meta[name="theme-color"]')) {
+    const own = /dark/.test(m.getAttribute('media') || '') ? BAR.dark : BAR.light;
+    m.setAttribute('content', t === 'auto' ? own : BAR[t]);
+  }
+}
 
 export default function ThemeToggle() {
   const [theme, setTheme] = useState('auto');
   useEffect(() => {
     const t = document.documentElement.dataset.theme;
-    if (t === 'light' || t === 'dark') setTheme(t);
+    if (t === 'light' || t === 'dark') {
+      setTheme(t);
+      barColour(t);
+    }
   }, []);
   const apply = (t) => {
     if (t === 'auto') {
@@ -22,6 +34,7 @@ export default function ThemeToggle() {
       document.documentElement.dataset.theme = t;
       document.cookie = `theme=${t}; path=/; max-age=31536000; samesite=lax`;
     }
+    barColour(t);
     setTheme(t);
   };
   // The new colours open in a circle from the button (app/revamp.css, "theme-open"), where the

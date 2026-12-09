@@ -7,7 +7,9 @@ export const metadata = {
   title: `${BUSINESS}: better Facebook ads for local businesses`,
   description: 'We remake your boosted Facebook and Instagram post into a flyer that gets calls.',
 };
-export const viewport = { width: 'device-width', initialScale: 1 };
+// The site is dark only: the phone's bars and the browser's own controls (scroll bars, date and
+// file pickers, autofill) are dark too.
+export const viewport = { width: 'device-width', initialScale: 1, themeColor: '#0d0f14', colorScheme: 'dark' };
 
 export default function RootLayout({ children }) {
   return (

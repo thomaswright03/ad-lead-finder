@@ -5,7 +5,15 @@ import './globals.css';
 import './revamp.css';
 
 export const metadata = { title: { default: 'Lead calls', template: '%s · Lead calls' }, robots: { index: false, follow: false } };
-export const viewport = { width: 'device-width', initialScale: 1 };
+export const viewport = {
+  width: 'device-width',
+  initialScale: 1,
+  // The phone's address and status bars take the page's colour (components/ThemeToggle.js follows a pick).
+  themeColor: [
+    { media: '(prefers-color-scheme: light)', color: '#f3f4f8' },
+    { media: '(prefers-color-scheme: dark)', color: '#090b10' },
+  ],
+};
 
 // Light or dark picked with the Theme button in the side menu (components/ThemeToggle.js), set
 // before the page paints so it never flashes the other colours. No pick: the device's own setting.
