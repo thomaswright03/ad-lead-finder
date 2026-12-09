@@ -1,13 +1,12 @@
 import Link from 'next/link';
 import { ViewTransition } from 'react';
 import CountUp from './CountUp';
-import { isOwner, requireAuth, who } from '@/lib/auth';
+import { requireAuth, who } from '@/lib/auth';
 import { TZ, fmtDate, safe, sql, today } from '@/lib/db';
 import { dncDueSql, dncTable, listedSql } from '@/lib/dnc';
 import { OPEN, STATUSES } from '@/lib/outcomes';
 import LeadCard from './LeadCard';
 import Nav from './Nav';
-import Pipeline from './Pipeline';
 import Undo from './Undo';
 import { logged } from '@/lib/log';
 import { heldByOtherSql, holdFirst } from '@/lib/holds';
@@ -56,7 +55,6 @@ export default async function Queue({ kind }) {
     <>
       <Nav current={isCall ? 'calls' : 'messages'} />
       <main>
-        {isCall && <Pipeline owner={await isOwner()} name={await who()} />}
         <div className="pagehead">
           <div>
             <h1>{isCall ? 'Call today' : 'No phone number'}</h1>

@@ -26,7 +26,7 @@ from zoneinfo import ZoneInfo
 
 log = logging.getLogger("leadfinder.runs")
 
-JOBS = {"daily-leads", "orders", "text-bot", "bot-daily", "db-backup", "golden"}
+JOBS = {"daily-leads", "orders", "text-bot", "bot-daily", "db-backup", "golden", "ad-shots"}
 # Jobs that never use Claude, so their runs say nothing about the Claude sign-in.
 NO_CLAUDE = {"db-backup"}
 
@@ -96,7 +96,12 @@ def describe(job: str, result: str, summary: dict | None, *, earlier: int = 0, f
     if result == NO_SUMMARY:
         return "The lead finder stopped before writing its run summary, so it crashed or did not run. Open the run on GitHub to see the error.", None, None
     if result != "success":
-        return f"The run ended in {result}. Open the run on GitHub to see which step failed.", None, None
+        line = f"The run ended in {result}. Open the run on GitHub to see which step failed."
+        if job == "ad-shots" and summary:
+            line += " " + shots_line(summary)
+        return line, None, None
+    if job == "ad-shots":
+        return (shots_line(summary) if summary else "No screenshots were waiting."), None, None
     if job == "db-backup":
         line = "A copy of the whole database was saved as a private artifact of this run."
         if summary and summary.get("restore_ok"):
@@ -128,6 +133,18 @@ def describe(job: str, result: str, summary: dict | None, *, earlier: int = 0, f
             else:
                 line += f" {target - day} more wanted today for the daily target of {target}; the afternoon run adds to it."
     return line, leads, target
+
+
+def shots_line(s: dict) -> str:
+    """One plain sentence on an Ad screenshots run (leadfinder/shots.py --summary)."""
+    n, added, flyers = int(s.get("shots") or 0), int(s.get("added") or 0), int(s.get("flyers") or 0)
+    if not n:
+        return "No screenshots were waiting."
+    line = f"Read {n} screenshot text{'s' if n != 1 else ''}, added {added} lead{'s' if added != 1 else ''} and made {flyers} flyer{'s' if flyers != 1 else ''}."
+    bad = [f"{s[k]} {why}" for k, why in (("unreadable", "Claude could not read"), ("no_ad", "showed no ad"), ("no_pictures", "had no saved pictures")) if s.get(k)]
+    if bad:
+        line += f" Not added: {', '.join(bad)}."
+    return line
 
 
 def record(

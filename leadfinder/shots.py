@@ -10,8 +10,13 @@ grading: he already judged the ad. For each screenshot this:
      turned up), unless its number or name is already a lead,
   4. with --flyers, makes its flyer straight away (remake.py), like any other lead.
 
-The usual rules are not changed here: the calling app keeps numbers outside our area codes out of
-Call today and holds numbers that still need their Do Not Call check.
+The owner's rule since 2026-12-08 (PR 49): a number outside our area codes is still added to Call
+today, marked "Outside area codes", and screenshot leads skip the Do Not Call check (he picked them).
+
+Every run writes a summary (--summary FILE: screenshots read, leads added, flyers made, failures) that
+the workflow's last step records in job_runs (leadfinder/runs.py), which emails the owner when the
+run failed. A run fails (exit 1) when Claude could not read a screenshot, so a broken token or
+scraper is never silent.
 
     python -m leadfinder.shots            # read every new screenshot
     python -m leadfinder.shots --flyers   # and make the new leads' flyers
@@ -203,21 +208,41 @@ def pictures_of(db, media_ids: list[int]) -> list[tuple[int, bytes, str]]:
     return out
 
 
-def work(db, *, read=read_pictures, lookup=maps_phone) -> list[str]:
-    """Reads every new screenshot. Returns the page ids of the leads it added."""
+def work(db, *, read=read_pictures, lookup=maps_phone, stats: dict | None = None) -> list[str]:
+    """Reads every new screenshot, including ones texted in while it runs (so one run handles a
+    burst of pictures). Returns the page ids of the leads it added. ``stats`` gets the counts the
+    run records: shots (texts read), added, unreadable (Claude failed) and no_ad."""
+    stats = stats if stats is not None else {}
+    for k in ("shots", "added", "unreadable", "no_ad", "no_pictures"):
+        stats.setdefault(k, 0)
     added: list[str] = []
-    shots = db.execute("select id, media_ids from ad_shots where status = 'new' order by id").fetchall()
-    log.info("%d screenshot text(s) to read", len(shots))
+    seen: set[int] = set()
+    while True:
+        shots = [s for s in db.execute("select id, media_ids from ad_shots where status = 'new' order by id").fetchall() if s[0] not in seen]
+        if not shots:
+            break
+        log.info("%d screenshot text(s) to read", len(shots))
+        _work(db, shots, read, lookup, stats, added, seen)
+    stats["added"] = len(added)
+    return added
+
+
+def _work(db, shots, read, lookup, stats, added, seen) -> None:
     for shot_id, media_ids in shots:
+        seen.add(shot_id)
+        stats["shots"] += 1
         pics = pictures_of(db, media_ids or [])
         if not pics:
+            stats["no_pictures"] += 1
             finish(db, shot_id, "failed", "The pictures were not saved, so there was nothing to read. Please text them again.", [])
             continue
         found = read([(d, mt) for _, d, mt in pics])
         if found is None:
+            stats["unreadable"] += 1
             finish(db, shot_id, "failed", "The screenshot could not be read this time. Please text it again.", [])
             continue
         if not found:
+            stats["no_ad"] += 1
             finish(db, shot_id, "failed", "No ad with a business name was found in the picture.", [])
             continue
         names = {f"shot-{i}.{EXT.get(mt, 'jpg')}": mid for i, (mid, _, mt) in enumerate(pics, 1)}
@@ -232,7 +257,6 @@ def work(db, *, read=read_pictures, lookup=maps_phone) -> list[str]:
                 if line.startswith("Added"):
                     added.append(db.execute("select page_id from leads where id = %s", (lead_id,)).fetchone()[0])
         finish(db, shot_id, "done", " ".join(lines), ids)
-    return added
 
 
 def finish(db, shot_id: int, status: str, result: str, lead_ids: list[int]) -> None:
@@ -242,12 +266,13 @@ def finish(db, shot_id: int, status: str, result: str, lead_ids: list[int]) -> N
     )
 
 
-def make_flyers(store, page_ids: list[str]) -> None:
-    """The new leads' flyers, now rather than at the next lead run."""
+def make_flyers(store, page_ids: list[str]) -> int:
+    """The new leads' flyers, now rather than at the next lead run. Returns how many were made."""
     from . import remake as remaker
 
     if not page_ids or not remaker.available():
-        return
+        return 0
+    made = 0
     used = store.used_photos()
     for d in store.leads_without_flyer(limit=len(page_ids), page_ids=page_ids):
         log.info("Making the flyer for %s", d["business"])
@@ -255,6 +280,14 @@ def make_flyers(store, page_ids: list[str]) -> None:
         store.save_flyer(d["page_id"], flyer)
         if flyer and not flyer.needs_photo:
             used.add(flyer.photo_page)
+            made += 1
+    return made
+
+
+def write_summary(path: str | None, stats: dict) -> None:
+    if path:
+        Path(path).parent.mkdir(parents=True, exist_ok=True)
+        Path(path).write_text(json.dumps(stats))
 
 
 def main() -> None:
@@ -263,6 +296,7 @@ def main() -> None:
     ap = argparse.ArgumentParser(prog="leadfinder.shots")
     ap.add_argument("--flyers", action="store_true", help="Also make the new leads' flyers")
     ap.add_argument("--check", action="store_true", help="Only print how many screenshot texts are waiting")
+    ap.add_argument("--summary", help="Write the run's counts here as JSON (recorded by leadfinder.runs)")
     args = ap.parse_args()
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s", datefmt="%H:%M:%S")
     if not database_url():
@@ -271,10 +305,16 @@ def main() -> None:
     if args.check:
         print(store.db.execute("select count(*) from ad_shots where status = 'new'").fetchone()[0])
         return
-    added = work(store.db)
+    stats: dict = {}
+    added = work(store.db, stats=stats)
     log.info("Done: %d lead(s) added", len(added))
+    stats["flyers"] = 0
+    write_summary(args.summary, stats)
     if args.flyers:
-        make_flyers(store, added)
+        stats["flyers"] = make_flyers(store, added)
+        write_summary(args.summary, stats)
+    if stats["unreadable"]:
+        raise SystemExit(f"Claude could not read {stats['unreadable']} screenshot text(s). Check the CLAUDE_CODE_OAUTH_TOKEN secret.")
 
 
 if __name__ == "__main__":

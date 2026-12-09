@@ -1,5 +1,6 @@
 """Leads from texted screenshots (leadfinder/shots.py)."""
 
+import json
 import os
 
 import pytest
@@ -109,3 +110,40 @@ def test_flyer_maker_gets_the_texted_picture(db):
     store.db = db
     [d] = store.leads_without_flyer(page_ids=["shot:4805550199"])
     assert d["ad_image"][1] == "image/png" and d["ad_image"][0].startswith(b"\x89PNG")
+
+
+def test_failure_paths_are_counted_and_a_claude_failure_fails_the_run(db, tmp_path, monkeypatch):
+    _shot(db)  # Claude could not run
+    db.execute("insert into ad_shots (media_ids) values (%s)", ([987654321],))  # pictures not saved
+    stats = {}
+    assert shots.work(db, read=lambda p: None, lookup=lambda b, c: "", stats=stats) == []
+    assert stats == {"shots": 2, "added": 0, "unreadable": 1, "no_ad": 0, "no_pictures": 1}
+    assert [r[0] for r in db.execute("select status from ad_shots order by id").fetchall()] == ["failed", "failed"]
+
+    _shot(db)
+    summary = tmp_path / "s.json"
+    monkeypatch.setattr("sys.argv", ["shots", "--summary", str(summary)])
+    monkeypatch.setenv("DATABASE_URL", os.environ["TEST_DATABASE_URL"])
+    monkeypatch.setattr(shots, "work", lambda d, stats: _real_work(d, read=lambda p: None, lookup=lambda b, c: "", stats=stats))
+    with pytest.raises(SystemExit) as e:
+        shots.main()
+    assert "could not read 1" in str(e.value)
+    assert json.loads(summary.read_text())["unreadable"] == 1
+
+
+_real_work = shots.work
+
+
+def test_screenshots_arriving_during_a_run_are_read_by_the_same_run(db):
+    _shot(db)
+    calls = []
+
+    def read(pics):
+        if not calls:
+            _shot(db)  # texted in while the first one is being read
+        calls.append(1)
+        return [Found(f"Biz {len(calls)}", phone=f"480-555-01{len(calls):02d}")]
+
+    stats = {}
+    added = shots.work(db, read=read, lookup=lambda b, c: "", stats=stats)
+    assert len(calls) == 2 and len(added) == 2 and stats["shots"] == 2 and stats["added"] == 2

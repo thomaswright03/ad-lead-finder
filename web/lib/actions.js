@@ -41,7 +41,7 @@ export async function login(_prev, form) {
   if (!right) {
     await wrongTry('app');
     await new Promise((r) => setTimeout(r, 800)); // slow down guessing
-    return { error: person ? 'Wrong name or password.' : 'Wrong password.', values };
+    return { error: person ? "That name and password didn't work. Check them and try again." : "That password didn't work. Check it and try again.", field: 'password', values };
   }
   await signIn(person ? person.name : name, person ? 'person' : 'owner');
   redirect('/');

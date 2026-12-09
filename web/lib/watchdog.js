@@ -1,7 +1,7 @@
 import { sql } from './db';
 import { mailOwner } from './mail';
 import { ensureSchema } from './schema';
-import { JOBS, dayName, jobState, leadDays, phoenix, phoenixDay } from './statusCore';
+import { JOBS, SHOTS_LATE_H, dayName, jobState, leadDays, phoenix, phoenixDay, shotHours } from './statusCore';
 
 // Emails the owner when a scheduled job needs him: a run failed, the lead search's runs of a day
 // (twice a day) saved fewer leads, added up, than the daily target, or a job has not run when it
@@ -44,6 +44,16 @@ export async function watch(now = new Date(), send = mailOwner) {
     const [last] = await sql`select value from bot_settings where key = ${key}`;
     if (last && now.getTime() - new Date(last.value).getTime() < 23 * 3600000) continue;
     missed.push({ key, line: `${JOBS[job].name}: ${s.detail}` });
+  }
+  // Screenshots the owner texted that no run has read in SHOTS_LATE_H hours (during the run hours).
+  if (shotHours(now)) {
+    const [w] = await sql`select count(*)::int as n, min(created_at) as oldest from ad_shots
+                          where status = 'new' and created_at < now() - make_interval(hours => ${SHOTS_LATE_H})`;
+    const key = 'watchdog:ad-shots-waiting';
+    const [last] = w.n ? await sql`select value from bot_settings where key = ${key}` : [];
+    if (w.n && !(last && now.getTime() - new Date(last.value).getTime() < 23 * 3600000)) {
+      missed.push({ key, line: `${JOBS['ad-shots'].name}: ${w.n} screenshot text${w.n === 1 ? ' has' : 's have'} waited over ${SHOTS_LATE_H} hours to be read (the oldest since ${phoenix(w.oldest)}). Check the Ad screenshots runs on GitHub.` });
+    }
   }
   lines.push(...missed.map((m) => m.line));
   if (!lines.length) return { sent: false, problems: 0 };

@@ -30,7 +30,7 @@ export default async function Dnc() {
         <p className="muted">
           Before a business is called or sent its first text, its number is checked against the National Do Not Call Registry.
           The check has to be repeated at least every {MAX_AGE_DAYS} days, so this page tells you when it is due.
-          Our Do Not Call list covers the area codes {listAreas(areas)}; other numbers are called with an We call and text only the area codes {listAreas(areas)}; other numbers are saved for later (see the bottom of this page).ldquo;Outside area codesWe call and text only the area codes {listAreas(areas)}; other numbers are saved for later (see the bottom of this page).rdquo; note and no check (see the bottom of this page).
+          Our Do Not Call subscription covers only the area codes {listAreas(areas)}, so a number in any other area code is called and texted like any other lead, marked &ldquo;Outside area codes&rdquo;, with no registry check (see the bottom of this page); leads from the owner&rsquo;s own ad screenshots skip the check too.
         </p>
 
         <section className="card">

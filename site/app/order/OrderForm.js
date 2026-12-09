@@ -121,9 +121,10 @@ export default function OrderForm({ initialPackage, promo, payOn }) {
         <div className="fields">
           <div className={`field full${errors.ad ? ' has-err' : ''}`}>
             <PicturePicker id="ad" name="ad" limit={2} label="Screenshot of the ad or post you&apos;re boosting" cta="Add a screenshot of your ad"
-              hint="Up to 2 images. A phone screenshot is perfect." error={errors.ad} invalid={Boolean(errors.ad)} />
+              hint="Add a screenshot of your ad, or paste your Facebook page link below. Up to 2 images; a phone screenshot is perfect." error={errors.ad} invalid={Boolean(errors.ad)} />
           </div>
-          <Field name="page" type="url" label="Your Facebook page link" full v={v} errors={errors} placeholder="https://facebook.com/yourbusiness" />
+          <Field name="page" type="url" label="Your Facebook page link" full v={v} errors={errors} placeholder="https://facebook.com/yourbusiness"
+            hint="Add a screenshot of your ad, or paste your Facebook page link. One of the two is needed." />
           <div className={`field full photo-ask${errors.photos ? ' has-err' : ''}`}>
             <PicturePicker id="photos" name="photos" limit={4} label="A photo of a real job or the problem you fix" extra={<span className="rec">Strongly recommended</span>}
               cta="Add a photo of a real job" error={errors.photos} onFiles={(f) => setPhotoFile(f[0] || null)} invalid={Boolean(errors.photos)}

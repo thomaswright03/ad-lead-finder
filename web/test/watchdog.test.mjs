@@ -33,7 +33,24 @@ test('watchdog: a day whose two lead runs together fell short is emailed once, a
     const again = [];
     await watch(now, async (m) => { again.push(m); return true; });
     assert.ok(!again.some((m) => /below the daily target/.test(m.text)));
+
+    // A texted screenshot left unread for over 2 hours in the run hours (11 AM Phoenix) is emailed once a day.
+    await sql`delete from ad_shots`;
+    await sql`insert into ad_shots (media_ids, created_at) values ('{1}', now() - interval '3 hours')`;
+    const noon = new Date(`${phoenixDay(now)}T18:00:00Z`);
+    const shots = [];
+    await watch(noon, async (m) => { shots.push(m); return true; });
+    assert.match(shots.map((m) => m.text).join('\n'), /Leads from ad screenshots[^:]*: 1 screenshot text has waited over 2 hours/);
+    const twice = [];
+    await watch(noon, async (m) => { twice.push(m); return true; });
+    assert.ok(!twice.some((m) => /screenshot text/.test(m.text)));
+    // At night (5 AM Phoenix) nothing is said about it.
+    await sql`delete from bot_settings where key = 'watchdog:ad-shots-waiting'`;
+    const night = [];
+    await watch(new Date(`${phoenixDay(now)}T12:00:00Z`), async (m) => { night.push(m); return true; });
+    assert.ok(!night.some((m) => /screenshot text/.test(m.text)));
   } finally {
+    await sql`delete from ad_shots`;
     await sql`delete from job_runs where run_id = 'wd-test'`;
     await sql`delete from bot_settings where key like 'watchdog:%'`;
     await sql.end();
