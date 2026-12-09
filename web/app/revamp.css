@@ -42,18 +42,19 @@
   }
 }
 
-/* ---- The page: a soft wash of colour that drifts very slowly behind everything ---- */
+/* ---- The page: a soft wash of colour that drifts once, slowly, behind everything (no endless loop) ---- */
 body { font-family: ui-sans-serif, -apple-system, "SF Pro Text", "Segoe UI", Roboto, sans-serif; -webkit-font-smoothing: antialiased; text-rendering: optimizeLegibility; }
 body::before { content: ""; position: fixed; inset: -20vmax; z-index: -1; pointer-events: none;
   background: radial-gradient(38vmax 38vmax at 22% 18%, var(--aurora-a), transparent 70%), radial-gradient(34vmax 34vmax at 82% 12%, var(--aurora-b), transparent 70%), radial-gradient(40vmax 40vmax at 70% 88%, var(--aurora-c), transparent 70%);
-  animation: drift 28s var(--ease-in-out) infinite alternate; }
+  animation: drift 28s var(--ease-in-out) both; }
 @keyframes drift { from { transform: translate3d(0, 0, 0) rotate(0deg); } to { transform: translate3d(3vmax, -2vmax, 0) rotate(8deg); } }
 ::selection { background: color-mix(in srgb, var(--accent) 28%, transparent); }
 h1 { letter-spacing: -.032em; font-weight: 800; }
 h2 { letter-spacing: -.022em; }
 
-/* ---- Top bar: frosted glass, with a bar that slides under the tab you are on ---- */
-.stephead { background: var(--glass); -webkit-backdrop-filter: saturate(1.7) blur(18px); backdrop-filter: saturate(1.7) blur(18px); }
+/* ---- Top bar: nearly solid (text scrolling under it never shows through), with a light frost and a
+   bar that slides under the tab you are on ---- */
+.stephead { background: color-mix(in srgb, var(--card) 94%, var(--bg)); -webkit-backdrop-filter: saturate(1.4) blur(8px); backdrop-filter: saturate(1.4) blur(8px); }
 .stephead-name i { background: linear-gradient(135deg, var(--accent), var(--accent-2)); color: var(--accent-ink); box-shadow: var(--glow); }
 .tabs a { position: relative; border-bottom: 0; padding: var(--space-4) var(--space-3) var(--space-4); }
 .tabs a.on { color: var(--ink); }
@@ -64,8 +65,8 @@ h2 { letter-spacing: -.022em; }
 
 /* ---- Side menu: same glass and colours as the page, in light and in dark ---- */
 .side { --pl-ink: var(--s-ink); --pl-dim: var(--s-dim); --pl-soft: var(--s-soft); --pl-you: var(--s-you); --pl-warn: var(--s-warn); color: var(--pl-ink); color-scheme: inherit; border-right: 1px solid var(--side-line);
-  background: radial-gradient(140% 42% at 0% 0%, color-mix(in srgb, var(--accent) 9%, transparent), transparent 62%), var(--glass);
-  -webkit-backdrop-filter: saturate(1.7) blur(22px); backdrop-filter: saturate(1.7) blur(22px); font-family: inherit; }
+  background: radial-gradient(140% 42% at 0% 0%, color-mix(in srgb, var(--accent) 9%, transparent), transparent 62%), color-mix(in srgb, var(--card) 96%, var(--bg));
+  font-family: inherit; }
 .side .brand { color: var(--pl-ink); display: flex; align-items: center; gap: var(--space-3); font-weight: 800; letter-spacing: -.02em; }
 .side .brand::before, .login h1::before { content: ""; flex: none; width: 28px; height: 28px; border-radius: 9px; box-shadow: var(--glow), inset 0 1px 0 rgba(255, 255, 255, .35);
   background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 28 28'%3E%3Cpath d='M11.2 8.2c.4-.4 1-.4 1.3.1l1.2 1.9c.2.4.2.9-.2 1.2l-.8.8c.7 1.3 1.8 2.4 3.1 3.1l.8-.8c.3-.4.8-.4 1.2-.2l1.9 1.2c.5.3.5.9.1 1.3l-.9.9c-.7.7-1.8.9-2.7.5-3.3-1.4-5.9-4-7.3-7.3-.4-.9-.2-2 .5-2.7z' fill='%23fff'/%3E%3C/svg%3E") center / contain no-repeat, linear-gradient(135deg, var(--accent), var(--accent-2)); }
@@ -85,13 +86,12 @@ h2 { letter-spacing: -.022em; }
 .side .on .side-dot.bars i { background: var(--pl-ink); }
 .side .on .side-dot.gear i { border-color: var(--pl-ink); }
 .side .on .side-n { color: var(--pl-ink); }
-.side-alert { box-shadow: 0 0 0 3px color-mix(in srgb, var(--pl-warn) 20%, transparent); animation: ping 2.4s var(--ease-out) infinite; }
+.side-alert { box-shadow: 0 0 0 3px color-mix(in srgb, var(--pl-warn) 20%, transparent); animation: ping 2.4s var(--ease-out) 3; }
 @keyframes ping { 0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--pl-warn) 55%, transparent); } 70%, 100% { box-shadow: 0 0 0 8px transparent; } }
 .side-rest { border-top-color: var(--side-line); }
-.side-shade { -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); }
 @media (max-width: 860px) {
   .side { background: radial-gradient(140% 42% at 0% 0%, color-mix(in srgb, var(--accent) 9%, transparent), transparent 62%), color-mix(in srgb, var(--card) 92%, transparent); transition: transform .32s var(--ease-out); }
-  .side-menu { background: var(--glass); -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px); }
+  .side-menu { background: color-mix(in srgb, var(--card) 94%, var(--bg)); }
 }
 
 /* ---- Surfaces: one kind of card, with real depth ---- */
@@ -118,10 +118,10 @@ input, select, textarea { border-radius: 12px; transition: border-color var(--t-
 input:hover, select:hover, textarea:hover { border-color: color-mix(in srgb, var(--ink) 22%, var(--line)); }
 input:focus, select:focus, textarea:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent) 18%, transparent); }
 
-/* The big green Call button: a light sweeps across it, and it lifts under the pointer. */
+/* The big green Call button: a light sweeps across it three times when the lead opens, and it lifts under the pointer. */
 .callbtn { position: relative; overflow: hidden; border-radius: 16px; background: linear-gradient(135deg, var(--call), var(--call-2)); transition: transform var(--t-med) var(--ease-out), box-shadow var(--t-med) var(--ease-out), filter var(--t-fast) var(--ease); }
 .cc-reach .callbtn { box-shadow: 0 12px 28px -8px color-mix(in srgb, var(--call) 60%, transparent), inset 0 1px 0 rgba(255, 255, 255, .25); }
-.callbtn::after { content: ""; position: absolute; inset: 0; background: linear-gradient(105deg, transparent 35%, rgba(255, 255, 255, .32) 50%, transparent 65%); transform: translateX(-120%); animation: sweep 4.5s var(--ease-in-out) 1s infinite; }
+.callbtn::after { content: ""; position: absolute; inset: 0; background: linear-gradient(105deg, transparent 35%, rgba(255, 255, 255, .32) 50%, transparent 65%); transform: translateX(-120%); animation: sweep 4.5s var(--ease-in-out) 1s 3; }
 @keyframes sweep { 0%, 55% { transform: translateX(-120%); } 85%, 100% { transform: translateX(120%); } }
 .callbtn:hover { transform: translateY(-2px); }
 .callbtn:active { transform: scale(.985); }
@@ -161,15 +161,15 @@ a.cc-ads:hover { border-color: var(--accent); background: color-mix(in srgb, var
 
 /* ---- Sign in: glass card over the colour wash ---- */
 body:has(.login)::before { --aurora-a: color-mix(in srgb, var(--accent) 30%, transparent); --aurora-b: color-mix(in srgb, var(--call-2) 22%, transparent); --aurora-c: color-mix(in srgb, var(--accent-2) 24%, transparent); animation-duration: 16s; }
-.login { background: var(--glass); -webkit-backdrop-filter: saturate(1.6) blur(24px); backdrop-filter: saturate(1.6) blur(24px); border-radius: 26px; padding: var(--space-8); box-shadow: 0 40px 80px -30px rgba(13, 18, 32, .35), inset 0 1px 0 rgba(255, 255, 255, .4); animation: rise-in .7s var(--ease-out) backwards; }
+.login { background: var(--glass); -webkit-backdrop-filter: saturate(1.6) blur(12px); backdrop-filter: saturate(1.6) blur(12px); border-radius: 26px; padding: var(--space-8); box-shadow: 0 40px 80px -30px rgba(13, 18, 32, .35), inset 0 1px 0 rgba(255, 255, 255, .4); animation: rise-in .7s var(--ease-out) backwards; }
 .login h1 { display: flex; align-items: center; gap: var(--space-3); margin-bottom: var(--space-3); }
 .login h1::before { width: 38px; height: 38px; border-radius: 12px; }
 .login .btn.primary { min-height: 48px; }
 
 /* ---- Motion ---- */
 /* A page opens piece by piece: each part rises into place just after the one above it. */
-@keyframes rise-in { from { opacity: 0; transform: translateY(16px) scale(.985); filter: blur(5px); } to { opacity: 1; transform: none; filter: none; } }
-main { animation: none; }
+/* Only transform and opacity move (cheap for the browser); one layer of entrance motion, this one. */
+@keyframes rise-in { from { opacity: 0; transform: translateY(12px) scale(.985); } to { opacity: 1; transform: none; } }
 main > *, .card, .status-row, .funnel-wrap { animation: rise-in .6s var(--ease-out) backwards; animation-delay: calc(var(--i, 0) * 60ms); }
 main > :nth-child(2) { --i: 1; } main > :nth-child(3) { --i: 2; } main > :nth-child(4) { --i: 3; } main > :nth-child(5) { --i: 4; } main > :nth-child(6) { --i: 5; } main > :nth-child(n+7) { --i: 6; }
 .list li { animation: rise-in .45s var(--ease-out) backwards; animation-delay: calc(min(var(--n, 0), 10) * 35ms + 120ms); }
@@ -180,10 +180,10 @@ main > :nth-child(2) { --i: 1; } main > :nth-child(3) { --i: 2; } main > :nth-ch
 ::view-transition-group(.glide) { animation-duration: .42s; animation-timing-function: var(--ease-spring); }
 
 /* While the next page loads: a line across the top at once, then the page's outline in grey
-   (components/RouteFx.js). The page you were on blurs away under it; the menu stays put. */
+   (components/RouteFx.js). The outline covers the page you were on; the menu stays put. */
 .navline { position: fixed; top: 0; left: 0; right: 0; height: 3px; z-index: 60; transform-origin: left center; background: linear-gradient(90deg, var(--accent), var(--accent-2), var(--call-2)); box-shadow: 0 0 14px var(--accent); animation: trickle 5s cubic-bezier(.08, .7, .1, 1) forwards; pointer-events: none; }
 @keyframes trickle { from { transform: scaleX(0); } to { transform: scaleX(.92); } }
-.navsk { position: fixed; inset: 0; z-index: 15; overflow: hidden; background: color-mix(in srgb, var(--bg) 78%, transparent); -webkit-backdrop-filter: blur(22px); backdrop-filter: blur(22px); animation: fade .22s var(--ease-out) both; }
+.navsk { position: fixed; inset: 0; z-index: 15; overflow: hidden; background: color-mix(in srgb, var(--bg) 96%, transparent); animation: fade .16s var(--ease-out) both; }
 @media (min-width: 861px) { body:has(.side) .navsk { left: var(--side-w); } body:has(.side.closed) .navsk { left: var(--side-w-closed); } }
 .navsk-head { height: 53px; border-bottom: 1px solid var(--line); display: flex; align-items: center; gap: var(--space-4); padding: 0 var(--space-4); max-width: 860px; margin: 0 auto; }
 .navsk-body { max-width: 860px; margin: 0 auto; padding: var(--space-6) var(--space-4); display: grid; gap: var(--space-4); }
@@ -200,6 +200,10 @@ main > :nth-child(2) { --i: 1; } main > :nth-child(3) { --i: 2; } main > :nth-ch
 @media (max-width: 860px) { .navsk-head { padding-left: var(--menu-gutter); } }
 @media (max-width: 720px) { .navsk.inbox .navsk-body { grid-template-columns: 1fr; } .navsk.inbox .navsk-card:nth-child(2) { display: none; } .navsk-tiles { grid-template-columns: 1fr 1fr; } }
 
+/* Page to page: the old page fades out first, then the new one in, so text never overlaps mid-way. */
+::view-transition-old(root) { animation: fade var(--t-fast) var(--ease) reverse both; }
+::view-transition-new(root) { animation: fade var(--t-fast) var(--ease-out) var(--t-fast) both; }
+
 /* Light to dark: the new colours open in a circle from the Theme button (components/ThemeToggle.js). */
 html.theme-vt::view-transition-old(root) { animation: none; z-index: 0; }
 html.theme-vt::view-transition-new(root) { animation: theme-open .6s var(--ease-out) both; z-index: 1; }
@@ -212,7 +216,7 @@ html.theme-vt::view-transition-new(root) { animation: theme-open .6s var(--ease-
   .btn:hover:not(:disabled), .callbtn:hover, .cc-big:hover, .cc-sub:hover:not(:disabled), .tiles div:hover, .cc-big:hover i, .side-link:hover .side-dot i { transform: none; }
   .list a:hover { padding-left: var(--space-4); }
   .side, .side-link, .side-dot i, .cc-big, .cc-big i, .cc-sub, .callbtn, .tiles div, .list a, input, select, textarea, .convo { transition: none; }
-  html.theme-vt::view-transition-new(root) { animation: none; }
+  html.theme-vt::view-transition-new(root), ::view-transition-old(root), ::view-transition-new(root) { animation: none; }
 }
 
 /* ---- Results (app/report/page.js): the money, three headline numbers, then the steps as bars ---- */

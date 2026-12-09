@@ -569,8 +569,6 @@ input[type="file"] { width: 100%; font-size: var(--fs-sm); }
 /* Motion: quick (150-250 ms), transform and opacity only, and none of it delays an action. */
 @keyframes rise { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
 @keyframes fade { from { opacity: 0; } to { opacity: 1; } }
-main { animation: rise .22s var(--ease-out) both; }
-.card, .status-row, .funnel-wrap { animation: rise .25s var(--ease-out) both; }
 .notice, .error, .ok-saved, [role="alert"] { animation: fade .2s var(--ease-out) both; }
 .btn { transition: transform .12s var(--ease), background-color .15s var(--ease), border-color .15s var(--ease), box-shadow .15s var(--ease), opacity .15s var(--ease); }
 .btn:active:not(:disabled) { transform: scale(.97); }
@@ -578,8 +576,7 @@ main { animation: rise .22s var(--ease-out) both; }
 .tabs a { transition: color .15s var(--ease), border-color .2s var(--ease); }
 .list li, .tag { transition: background-color .15s var(--ease), opacity .15s var(--ease); }
 .side-shade { animation: fade .2s var(--ease-out) both; }
-/* Route changes: each page eases in (app/template.js wraps every page in .route). */
-.route { animation: fade var(--t-med) var(--ease-out) both; }
+/* Route changes: the page's parts rise in (revamp.css, rise-in); .route (app/template.js) adds no second fade. */
 /* Outcome -> next lead: while a tap saves, the card settles back; the next lead slides in from the right. */
 .lead { transition: opacity var(--t-med) var(--ease), transform var(--t-med) var(--ease); }
 .lead:has(.outcome button[aria-busy]) { opacity: .55; transform: scale(.99); }
@@ -591,9 +588,7 @@ main { animation: rise .22s var(--ease-out) both; }
 .bar span { transform-origin: left center; animation: fill var(--t-slow) var(--ease-out) both; }
 @keyframes fill { from { transform: scaleX(0); } to { transform: none; } }
 .btn.choice.saving { background: var(--soft); }
-/* Lists: a new row grows in; a row that goes away leaves through the view transition and the gap closes. */
-.list li { animation: row-in var(--t-med) var(--ease-out) both; }
-@keyframes row-in { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: none; } }
+/* Lists: rows rise in (revamp.css); a row that goes away leaves through the view transition and the gap closes. */
 ::view-transition-group(*) { animation-duration: var(--t-med); animation-timing-function: var(--ease-in-out); }
 ::view-transition-old(*):only-child { animation: fade var(--t-fast) var(--ease) reverse both; }
 /* A number or a status that changes pops once, so the eye catches it. */
@@ -601,11 +596,10 @@ main { animation: rise .22s var(--ease-out) both; }
 .bump { display: inline-block; animation: pop var(--t-slow) var(--ease-out); }
 .pill { transition: color var(--t-med) var(--ease), background-color var(--t-med) var(--ease); }
 @media (prefers-reduced-motion: reduce) {
-  .route, .lead-in, .list li, .bump, .bar span { animation: none; }
+  .lead-in, .bump, .bar span { animation: none; }
   .lead, .pill { transition: none; }
   .lead:has(.outcome button[aria-busy]) { transform: none; }
   ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation: none !important; }
-  main, .card, .status-row, .funnel-wrap { animation: fade .01s both; }
   .notice, .error, .ok-saved, [role="alert"], .side-shade { animation: none; }
   .btn, .tabs a, .list li, .tag { transition: none; }
   .btn:active:not(:disabled) { transform: none; }
@@ -696,7 +690,7 @@ a.cc-ads:hover { border-color: var(--ink); background: var(--soft); }
 .cc-big.on.f-answered i { background: #34d399; color: #06281c; }
 .cc-big.on.f-missed i { background: rgba(255, 255, 255, .13); color: #f4f6fa; }
 
-.cc-subs { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: var(--space-3); animation: rise .22s var(--ease-out) both; }
+.cc-subs { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: var(--space-3); }
 .cc-sub { display: flex; flex-direction: column; justify-content: center; align-items: flex-start; text-align: left; gap: var(--space-half); min-height: 76px; padding: var(--space-3) var(--space-4); border-radius: 14px; border-width: 1.5px; background: var(--card); }
 .cc-sub b { font-size: var(--fs-base); font-weight: 700; }
 .cc-sub small { color: var(--muted); font-size: var(--fs-xs); font-weight: 500; line-height: 1.35; }
