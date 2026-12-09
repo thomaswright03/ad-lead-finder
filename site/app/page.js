@@ -56,20 +56,16 @@ export default function Home() {
       <section id="examples">
         <div className="wrap reveal">
           <div className="kicker">Examples</div>
-          <h2>One business, three ways.</h2>
+          <h2>One business, two ways.</h2>
           <p className="muted">Dunkwell Pool Care is a made-up business we use for examples. Here&apos;s the same deal at each level.</p>
           <div className="examples">
             <figure>
-              <img src="/examples/basic.webp" width="720" height="1280" loading="lazy" alt="Basic example: plain template with the business name, $75 off and the phone number" />
-              <figcaption><strong>Basic</strong> · {money(TIERS[0].single)}<span>Clean template with your name, deal and number.</span></figcaption>
-            </figure>
-            <figure>
               <img src="/examples/quality.webp" width="720" height="1280" loading="lazy" alt="Quality example: real photo of a green pool with the hook 'That's not a pool. That's a pond.'" />
-              <figcaption><strong>Quality</strong> · {money(TIERS[1].single)}<span>A hook about the problem, a real photo and a dated deal.</span></figcaption>
+              <figcaption><strong>Quality</strong> · {money(TIERS[0].single)}<span>A hook about the problem, a real photo and a dated deal.</span></figcaption>
             </figure>
             <figure>
               <LazyVideo src="/examples/animated.mp4" poster="/examples/quality.webp" label="Animated example: the hook types itself out, then the deal appears" />
-              <figcaption><strong>Animated</strong> · {money(TIERS[2].single)}<span>The quality flyer, moving: the hook types out and the deal lands.</span></figcaption>
+              <figcaption><strong>Animated</strong> · {money(TIERS[1].single)}<span>The quality flyer, moving: the hook types out and the deal lands.</span></figcaption>
             </figure>
           </div>
         </div>

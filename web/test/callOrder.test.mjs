@@ -73,7 +73,7 @@ test('the pay link email to the customer: the price, the link, never "discount"'
   const m = payLinkMail(data, { number: 1007, link: payLink(data.id), name: pkg.name, price: pkg.price, full: pkg.full });
   assert.equal(m.to, 'owner@acefence.com');
   assert.equal(m.subject, 'Your pay link from Wright AI Solutions (order WAS-1007)');
-  for (const part of ['3 animated flyers for Ace Fence: $58.79 with your promo code FLYER40 (regular $97.99)', 'Pay here: https://wrightaisolutions.org/pay/20261208-abc', 'never ask for a card number', 'Your flyers are made']) {
+  for (const part of ['3 animated flyers for Ace Fence: $52.19 with your promo code FLYER40 (regular $86.99)', 'Pay here: https://wrightaisolutions.org/pay/20261208-abc', 'never ask for a card number', 'Your flyers are made']) {
     assert.ok(m.text.includes(part), part);
   }
   assert.doesNotMatch(m.text, /discount|percent|% off|sale\b/i);

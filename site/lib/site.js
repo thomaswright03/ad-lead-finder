@@ -28,14 +28,6 @@ const listed = (id) => {
 // Each tier sells as 1 flyer or a 3-pack.
 export const TIERS = [
   {
-    id: 'basic',
-    name: 'Basic',
-    single: listed('basic').full,
-    pack: listed('basic-3').full,
-    blurb: 'Your ad on a clean template: your headline, price and phone number.',
-    includes: ['9:16 for Stories and Reels', 'Plain template layout', 'Caption with hashtags'],
-  },
-  {
     id: 'quality',
     name: 'Quality',
     single: listed('quality').full,

@@ -39,7 +39,7 @@ export default function OrderForm({ initialPackage, promo, payOn }) {
   const [state, action, pending] = useActionState(/** @type {(prev: any, fd: FormData) => Promise<any>} */ (placeOrder), null);
   const v = state?.values;
   const errors = state?.errors || {};
-  const start = findPackage(v?.package || initialPackage) || PACKAGES[2];
+  const start = findPackage(v?.package || initialPackage) || findPackage('quality') || PACKAGES[0];
   const [tier, setTier] = useState(start.tier);
   const [qty, setQty] = useState(start.qty);
   const pkg = findPackage(qty === 3 ? `${tier}-3` : tier) || start;
