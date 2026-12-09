@@ -2,12 +2,11 @@
 // reading code. Each round REPLACES this content: the date, the frontend changes first (what you
 // will see and where), then everything that changed.
 export const LATEST = {
-  date: "December 9, 2026 (businesses turned down before are checked again; dropped names are logged)",
+  date: "December 9, 2026 (only the owner's 12 business types are blocked)",
   frontend: [],
   all: [
-    "Lead finder: every company that was looked at and turned down before (too many ads, a video ad, no phone number) is forgotten once, so the next runs check it again under the looser Dec 8 filters. Companies that are already leads stay marked, so no lead or called business is added twice. Done once through the normal database setup (schema_fixes 'recheck-rejected-2026-12-09').",
-    "Lead finder run log: each business dropped for being a person's name, a blocked business type or not a local service is now listed by name with its Facebook categories and Ad Library link (\"drop  NAME [categories]: reason\"), so the owner can check whether the rules drop businesses that need us.",
-    "Earlier today (round 7, PR 51): screenshot leads watched on /admin with alerts, the Do Not Call and Import wording fixed, the Pipeline strip shown once, a clearer wrong-password message.",
+    "Lead finder: only pages whose Facebook category is government, staffing, media, blogs, brands, fashion, clothing, shopping, e-commerce, digital or video creators, public figures or sports are dropped. Every other business type (restaurants, insurance, real estate, churches, apartments...) is now kept; the old \"not a local service\" rule no longer drops anyone (it can be turned back on with filters.require_allowed_category: true).",
+    "Earlier today (PR 52): businesses turned down before are checked again on the next run, and the run log names every business dropped for its name or type.",
   ],
 };
 
