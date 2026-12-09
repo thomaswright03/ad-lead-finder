@@ -7,7 +7,9 @@ import { OPEN } from './outcomes';
 
 // National Do Not Call Registry: what the last check said about each lead's number. Kept by phone
 // number, not by lead, so it survives a lead being deleted and imported again.
-// How the check is done, and why the list itself is never stored: lib/dncWords.js.
+// The imported list itself stays saved until the next import (dnc_lists in db/schema.sql); a lead
+// saved later is checked against it by the database the moment it is saved. How the file is read:
+// lib/dncWords.js.
 
 export { DNC_WHY, MAX_AGE_DAYS } from './dncWords.js';
 
@@ -55,6 +57,7 @@ export const dncDueSql = () => sql`(length(${DIGITS}) = 10 and not ${outsideArea
  * check: the owner's own test phones (lib/testNumbers.js), a number outside our area codes (our
  * registry subscription does not cover it) and a business from the owner's own screenshot.
  */
+/** @param {string} phone */
 export async function dncFor(phone) {
   if (outsideArea(phone) || (await isTestPhone(phone))) return 'clear';
   await dncTable();
@@ -65,33 +68,48 @@ export async function dncFor(phone) {
   return dncState(row);
 }
 
-/** Every distinct ten-digit number among the leads. The browser compares these with the list. */
-export async function leadPhones() {
+/** The registry list in place (one row per area code), newest import first. Empty before the first import. */
+export async function savedList() {
   await dncTable();
-  const rows = await sql`select distinct ${DIGITS} as phone from leads l where length(${DIGITS}) = 10`;
-  return rows.map((r) => r.phone);
+  return sql`select area, numbers, file_name, list_date, imported_at, imported_by from dnc_lists order by area`;
+}
+
+/** Imports are uploaded one area code at a time; an upload left unfinished for a day is thrown away. */
+/** @param {{ upload: string, area: string, numbers: number, bits: Buffer }} part */
+export async function stageArea({ upload, area, numbers, bits }) {
+  await dncTable();
+  await sql`delete from dnc_list_uploads where created_at < now() - interval '1 day'`;
+  await sql`insert into dnc_list_uploads (upload, area, bits, numbers) values (${upload}, ${area}, ${bits}, ${numbers})
+            on conflict (upload, area) do update set bits = excluded.bits, numbers = excluded.numbers`;
 }
 
 /**
- * Saves a check. `areas` are the area codes whose whole list was just read, `found` the lead
- * numbers that were in it. Every lead number in those area codes gets today's result; numbers in
- * other area codes are left as they were.
+ * The uploaded area codes replace the whole saved list at once (Thomas, 2026-12-09: an imported
+ * list stays in place until the next import), then every lead number in them is checked. `listDate`
+ * is when the file was downloaded: the 31 days count from it.
  */
-export async function saveCheck({ areas, found }, by = /** @type {string | null} */ (null)) {
+/** @param {{ upload: string, areas: string[], fileName: string, listDate: string | Date }} list */
+export async function replaceList({ upload, areas, fileName, listDate }, by = /** @type {string | null} */ (null)) {
   await dncTable();
-  const codes = [...new Set(areas)].filter((a) => /^\d{3}$/.test(a));
-  if (!codes.length) return { checked: 0, listed: 0, areas: [] };
-  const hits = [...new Set(found)].filter((p) => /^\d{10}$/.test(p) && codes.includes(p.slice(0, 3)));
-  const phones = (await leadPhones()).filter((p) => codes.includes(p.slice(0, 3)));
-  if (phones.length) {
-    await sql`insert into dnc_checks (phone, listed, checked_by)
-              select p, p = any(${hits}), ${by} from unnest(${phones}::text[]) as p
-              on conflict (phone) do update set listed = excluded.listed, checked_at = now(), checked_by = excluded.checked_by`;
-  }
-  return { checked: phones.length, listed: phones.filter((p) => hits.includes(p)).length, areas: codes };
+  return sql.begin(async (tx) => {
+    const staged = await tx`select area from dnc_list_uploads where upload = ${upload}`;
+    const got = staged.map((r) => r.area).sort();
+    if (got.join() !== [...areas].sort().join()) return { error: 'Part of the list did not arrive. Choose the file again.' };
+    await tx`delete from dnc_lists`;
+    await tx`insert into dnc_lists (area, bits, numbers, file_name, list_date, imported_by)
+             select area, bits, numbers, ${fileName}, ${listDate}, ${by} from dnc_list_uploads where upload = ${upload}`;
+    await tx`delete from dnc_list_uploads where upload = ${upload}`;
+    await tx`select dnc_check_from_saved_list()`;
+    const [row] = await tx`
+      select count(*)::int as checked, count(*) filter (where d.listed)::int as listed
+      from (select distinct ${DIGITS} as phone from leads l) p join dnc_checks d on d.phone = p.phone
+      where left(p.phone, 3) = any(${got}::text[])`;
+    return { ...row, areas: got };
+  });
 }
 
 /** Counts for the page: leads still being worked, by where their number stands. */
+/** @param {string[]} openStatuses */
 export async function dncSummary(openStatuses) {
   await dncTable();
   const [row] = await sql`
@@ -127,6 +145,7 @@ export async function outsideByArea() {
 }
 
 /** True when this one number is outside our area codes (and is not one of the owner's test phones): it gets the "Outside area codes" note. */
+/** @param {string} phone */
 export async function isOutsideArea(phone) {
   if (!outsideArea(phone)) return false;
   return !(await isTestPhone(phone));

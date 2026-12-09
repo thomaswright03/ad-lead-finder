@@ -2,8 +2,8 @@ import Link from 'next/link';
 import DncCheck from '@/components/DncCheck';
 import Nav from '@/components/Nav';
 import { requireAuth } from '@/lib/auth';
-import { fmtTime, sql } from '@/lib/db';
-import { DIGITS, MAX_AGE_DAYS, dncSummary, dncTable } from '@/lib/dnc';
+import { fmtDate, fmtTime, sql } from '@/lib/db';
+import { DIGITS, MAX_AGE_DAYS, dncSummary, dncTable, savedList } from '@/lib/dnc';
 import { OPEN } from '@/lib/outcomes';
 import { callAreaCodes, listAreas, OUTSIDE_LABEL } from '@/lib/areas';
 
@@ -13,6 +13,12 @@ export const metadata = { title: 'Do Not Call' };
 export default async function Dnc() {
   await requireAuth();
   const s = await dncSummary(OPEN);
+  const list = await savedList();
+  const first = list[0];
+  const listNumbers = list.reduce((n, a) => n + a.numbers, 0);
+  const ageDays = first ? Math.floor((Date.now() - new Date(first.list_date).getTime()) / 86400000) : 0;
+  const goodUntil = first ? new Date(new Date(first.list_date).getTime() + MAX_AGE_DAYS * 86400000) : null;
+  const old = first && ageDays > MAX_AGE_DAYS;
   await dncTable();
   const listed = await sql`
     select l.id, l.business, l.phone, d.checked_at from leads l join dnc_checks d on d.phone = ${DIGITS}
@@ -28,10 +34,10 @@ export default async function Dnc() {
       <main id="main" tabIndex={-1}>
         <h1>Do Not Call check</h1>
         <p className="muted">
-          Before a business is called or sent its first text, its number is checked against the National Do Not Call Registry. The check has to be repeated at least every{' '}
-          {MAX_AGE_DAYS} days, so this page tells you when it is due. Our Do Not Call subscription covers only the area codes {listAreas(areas)}, so a number in any other area code
-          is called and texted like any other lead, marked &ldquo;Outside area codes&rdquo;, with no registry check (see the bottom of this page); leads from the owner&rsquo;s own
-          ad screenshots skip the check too.
+          Before a business is called or sent its first text, its number is checked against the National Do Not Call Registry. The list you import stays in place until you import
+          the next one, and new leads are checked against it as they come in. The law wants a fresh download at least every {MAX_AGE_DAYS} days, so this page tells you when it is
+          due. Our Do Not Call subscription covers only the area codes {listAreas(areas)}, so a number in any other area code is called and texted like any other lead, marked
+          &ldquo;Outside area codes&rdquo;, with no registry check (see the bottom of this page); leads from the owner&rsquo;s own ad screenshots skip the check too.
         </p>
 
         <section className="card">
@@ -56,6 +62,35 @@ export default async function Dnc() {
           </p>
         </section>
 
+        <section className="card" id="list">
+          <h2>List in place</h2>
+          {!first ? (
+            <p className="empty">No list imported yet. Import one below; it stays here until you import the next one.</p>
+          ) : (
+            <>
+              <p>
+                <b>{first.file_name || 'Registry download'}</b>, downloaded {fmtDate(first.list_date)} ({ageDays === 0 ? 'today' : `${ageDays} day${ageDays === 1 ? '' : 's'} ago`}
+                ). Area code{list.length === 1 ? '' : 's'} {list.map((a) => a.area).join(', ')}: {listNumbers.toLocaleString('en-US')} registry numbers. Imported{' '}
+                {fmtTime(first.imported_at)}
+                {first.imported_by ? ` by ${first.imported_by}` : ''}.
+              </p>
+              <p className={old ? 'notice' : 'muted'}>
+                {old ? (
+                  <>
+                    This list is more than {MAX_AGE_DAYS} days old, so the law no longer lets you rely on it: every lead in these area codes needs a check before any contact.
+                    Download a fresh list and import it to replace this one.
+                  </>
+                ) : (
+                  <>
+                    It stays in place until you import a new list, and every lead found meanwhile is checked against it as soon as it is saved. The law wants a fresh download at
+                    least every {MAX_AGE_DAYS} days: replace it by {fmtDate(goodUntil)}.
+                  </>
+                )}
+              </p>
+            </>
+          )}
+        </section>
+
         <section className="card">
           <h2>Run the check</h2>
           <ol className="steps-plain">
@@ -67,7 +102,7 @@ export default async function Dnc() {
               (the registry&apos;s site for businesses). The first time, create a profile for the company and pick your area codes.
             </li>
             <li>Download the full list for each of our area codes ({listAreas(areas)}), as a text file.</li>
-            <li>Choose those files here. It takes a few seconds per file.</li>
+            <li>Choose those files here. It takes a few seconds per file. They replace the list in place.</li>
           </ol>
           <DncCheck />
         </section>

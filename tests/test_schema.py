@@ -166,3 +166,41 @@ def test_lost_leads_are_found_again_once_and_listed_needs_a_saved_lead():
     assert store.db.execute("select listed from checked_pages where page_id = 'lost-d'").fetchone() == (True,)
     store.db.execute("delete from leads where page_id like 'lost-%'")
     store.db.execute("delete from checked_pages where page_id like 'lost-%'")
+
+
+def test_the_imported_do_not_call_list_stays_and_checks_leads_saved_later():
+    """Thomas, 2026-12-09: an imported Do Not Call list stays in place until the next import, so a
+    lead saved after the import (lead finder, import, a new phone) is checked against it at once."""
+    import os
+
+    import pytest
+
+    url = os.environ.get("TEST_DATABASE_URL")
+    if not url:
+        pytest.skip("TEST_DATABASE_URL not set")
+    from leadfinder.pgstore import PgStore
+
+    db = PgStore(url).db
+    db.execute("delete from leads where page_id like 'dnclist-%'")
+    db.execute("delete from dnc_checks where phone like '602555%' or phone like '480555%'")
+    db.execute("delete from dnc_lists")
+    # 602-555-0123 on the list (bit 5550123), downloaded two days ago
+    db.execute(
+        """insert into dnc_lists (area, bits, numbers, list_date)
+           values ('602', set_bit(decode(repeat('00', 1250000), 'hex'), 5550123, 1), 1, now() - interval '2 days')"""
+    )
+    db.execute(
+        """insert into leads (page_id, business, phone) values
+           ('dnclist-a', 'On the list', '(602) 555-0123'), ('dnclist-b', 'Not on it', '602-555-0124'),
+           ('dnclist-c', 'Other area code', '480 555 0123')"""
+    )
+    rows = dict(db.execute("select phone, listed from dnc_checks where phone in ('6025550123', '6025550124', '4805550123')").fetchall())
+    assert rows == {"6025550123": True, "6025550124": False}
+    # a new number on an existing lead is checked too
+    db.execute("update leads set phone = '602 555 0125' where page_id = 'dnclist-c'")
+    assert db.execute("select listed from dnc_checks where phone = '6025550125'").fetchone() == (False,)
+    # dated the list's download day, so the 31 days count from it
+    assert db.execute("select bool_and(checked_at < now() - interval '1 day') from dnc_checks where phone like '602555012%'").fetchone() == (True,)
+    db.execute("delete from leads where page_id like 'dnclist-%'")
+    db.execute("delete from dnc_checks where phone like '602555012%'")
+    db.execute("delete from dnc_lists")

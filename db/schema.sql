@@ -180,13 +180,69 @@ create table if not exists text_consents (
 );
 
 -- National Do Not Call Registry: what the last check said about each lead's number (web/lib/dnc.js).
--- The registry itself is never stored; the list is read in the browser and only lead numbers are kept.
 create table if not exists dnc_checks (
   phone      text primary key,                        -- ten digits
   listed     boolean not null,
   checked_at timestamptz not null default now(),
   checked_by text
 );
+
+-- The last Do Not Call list the owner imported (web/app/dnc): it stays in place until the next
+-- import replaces it (Thomas, 2026-12-09), so a lead found later is checked against it at once.
+-- Kept small: one row per area code, a bit for each of its 10,000,000 seven-digit numbers
+-- (1.25 MB). Bit n is set when the number area + n is on the registry. Stored uncompressed
+-- ("external") so a lookup reads only the byte it needs.
+create table if not exists dnc_lists (
+  area        text primary key,                        -- three digits
+  bits        bytea not null,
+  numbers     int not null,                            -- how many registry numbers it holds
+  file_name   text,
+  list_date   timestamptz not null,                    -- when the file was downloaded: the 31 days count from here
+  imported_at timestamptz not null default now(),
+  imported_by text
+);
+alter table dnc_lists alter column bits set storage external;
+-- An import in progress: each area code is uploaded on its own, then all of them replace the list at once.
+create table if not exists dnc_list_uploads (
+  upload     text not null,
+  area       text not null,
+  bits       bytea not null,
+  numbers    int not null,
+  created_at timestamptz not null default now(),
+  primary key (upload, area)
+);
+-- True or false when this ten-digit number's area code is on the saved list, null when it is not.
+create or replace function dnc_on_saved_list(d text) returns boolean language sql stable as $$
+  select (get_byte(substring(l.bits from (substr(d, 4)::int >> 3) + 1 for 1), 0) >> (substr(d, 4)::int & 7)) & 1 = 1
+  from public.dnc_lists l where d ~ '^\d{10}$' and l.area = left(d, 3)
+$$;
+-- Writes the saved list's answer into dnc_checks for these numbers (all lead numbers when null),
+-- dated the list's own date, unless a newer check is already there.
+create or replace function dnc_check_from_saved_list(phones text[] default null) returns int language plpgsql as $$
+declare n int;
+begin
+  insert into public.dnc_checks (phone, listed, checked_at, checked_by)
+    select p.d, public.dnc_on_saved_list(p.d), l.list_date, 'Saved list (' || coalesce(l.imported_by, 'import') || ')'
+    from (select distinct right(regexp_replace(coalesce(phone, ''), '\D', '', 'g'), 10) as d from public.leads
+          where phones is null
+          union select x from unnest(phones) as x) p
+    join public.dnc_lists l on l.area = left(p.d, 3)
+    where p.d ~ '^\d{10}$'
+    on conflict (phone) do update set listed = excluded.listed, checked_at = excluded.checked_at, checked_by = excluded.checked_by
+      where public.dnc_checks.checked_at < excluded.checked_at;
+  get diagnostics n = row_count;
+  return n;
+end $$;
+-- A lead saved or given a new number (lead finder, import, Maps phone) is checked straight away.
+create or replace function dnc_check_new_lead() returns trigger language plpgsql as $$
+declare d text := right(regexp_replace(coalesce(new.phone, ''), '\D', '', 'g'), 10);
+begin
+  if length(d) = 10 then perform public.dnc_check_from_saved_list(array[d]); end if;
+  return new;
+end $$;
+drop trigger if exists dnc_check_new_lead on leads;
+create trigger dnc_check_new_lead after insert or update of phone on leads
+  for each row execute function dnc_check_new_lead();
 
 -- Wrong sign-in tries, so five from one address in 15 minutes lock that address out (both apps).
 create table if not exists login_tries (
