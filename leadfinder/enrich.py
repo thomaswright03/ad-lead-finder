@@ -205,7 +205,7 @@ def is_local(phone: str, area_codes: list[int | str] | None = None) -> bool:
     if not area_codes:
         from .areas import call_area_codes
 
-        area_codes = call_area_codes()
+        area_codes = list(call_area_codes())
     digits = re.sub(r"\D", "", phone or "")
     digits = digits[1:] if len(digits) == 11 and digits.startswith("1") else digits
     return len(digits) == 10 and digits[:3] in {str(c) for c in area_codes}
@@ -345,8 +345,8 @@ def phone_in_html(html: str) -> str:
         if phone := valid_phone(unquote(m.group(1))):
             return phone
     text = _TAG.sub(" ", _HIDDEN.sub(" ", html))
-    m = _WRITTEN_PHONE.search(text.replace("&nbsp;", " ").replace("&#8209;", "-"))
-    return f"{m.group(1)}-{m.group(2)}-{m.group(3)}" if m else ""
+    w = _WRITTEN_PHONE.search(text.replace("&nbsp;", " ").replace("&#8209;", "-"))
+    return f"{w.group(1)}-{w.group(2)}-{w.group(3)}" if w else ""
 
 
 def contact_page(html: str, base_url: str) -> str:

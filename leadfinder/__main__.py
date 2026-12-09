@@ -74,7 +74,7 @@ def ranked(leads: list[ScoredLead]) -> list[ScoredLead]:
 class Run:
     """Holds one run's state; ``handle`` is called with the new ads from each search."""
 
-    def __init__(self, cfg: dict, args, store: Store, scorer=None, fetch_page_ads=fetch_page_ads, fetch_page_contact=fetch_page_contact):
+    def __init__(self, cfg: dict, args, store: Store | PgStore, scorer=None, fetch_page_ads=fetch_page_ads, fetch_page_contact=fetch_page_contact):
         self.cfg, self.args, self.store, self.scorer = cfg, args, store, scorer
         self.fetch_page_ads = fetch_page_ads
         self.fetch_page_contact = fetch_page_contact
@@ -373,9 +373,9 @@ class Run:
 
         if passed:  # AI on: Claude judges the companies that passed the page check
             ads = [p.ad for p in passed]
-            n = {p.ad.page_id: p.page_active_ads for p in passed}
+            ads_of = {p.ad.page_id: p.page_active_ads for p in passed}
             workers = self.cfg.get("ai", {}).get("workers", 4)
-            scored = await asyncio.to_thread(self.scorer.score_many, ads, n, workers)
+            scored = await asyncio.to_thread(self.scorer.score_many, ads, ads_of, workers)
             plain = {p.ad.page_id: p for p in passed}
             new_leads = []
             for s in scored:
@@ -425,6 +425,7 @@ def main() -> None:
     cfg = yaml.safe_load(Path(args.config).read_text())
     queries = build_queries(cfg)
     load_dotenv()
+    store: Store | PgStore
     if database_url():  # Neon: shared with the calling app, and the "never repeat" memory lives there
         store = PgStore()
         log.info("Saving to the Postgres database (DATABASE_URL)")

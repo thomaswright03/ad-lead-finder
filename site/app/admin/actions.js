@@ -5,6 +5,7 @@ import { revalidatePath } from 'next/cache';
 import { adminSignIn, adminSignOut, checkAdmin, requireAdmin } from '@/lib/adminAuth';
 import { setFlyerHold } from '@/lib/settings';
 
+/** @param {unknown} _prev @param {FormData} form */
 export async function adminLogin(_prev, form) {
   const locked = await lockedFor('admin');
   if (locked) return { error: lockedWords(locked), user: String(form.get('user') || '').slice(0, 100) };

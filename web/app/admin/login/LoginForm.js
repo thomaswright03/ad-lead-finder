@@ -3,7 +3,7 @@ import { useActionState } from 'react';
 import { adminLogin } from '../actions';
 
 export default function LoginForm() {
-  const [state, action, pending] = useActionState(adminLogin, {});
+  const [state, action, pending] = useActionState(adminLogin, /** @type {any} */ ({}));
   return (
     <form action={action} className="stack">
       <label className="field">Admin name

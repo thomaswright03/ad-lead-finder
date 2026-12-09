@@ -6,6 +6,7 @@ export const dynamic = 'force-dynamic';
 export const maxDuration = 120;
 
 // The bot's morning run calls this to build yesterday's report. Same one-time token as /api/bot/send.
+/** @param {Request} req */
 export async function POST(req) {
   const token = (req.headers.get('authorization') || '').replace(/^Bearer\s+/i, '');
   if (token.length < 20) return new Response('No', { status: 401 });

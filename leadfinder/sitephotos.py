@@ -13,6 +13,7 @@ import html as htmllib
 import logging
 import re
 import time
+from collections.abc import Collection
 from urllib.parse import urljoin, urlparse
 
 from .enrich import fetch_html, own_site
@@ -127,7 +128,7 @@ def _rank(urls_labels: list[tuple[str, str]], want: set[str]) -> list[str]:
     return out
 
 
-def own_pages(page_html: str, base: str, limit: int = MAX_PAGES - 1, about: str = "", extra: list[str] = ()) -> list[str]:
+def own_pages(page_html: str, base: str, limit: int = MAX_PAGES - 1, about: str = "", extra: Collection[str] = ()) -> list[str]:
     """Up to ``limit`` of the site's own pages that likely show its work (gallery, projects, services).
     Pages whose address or link text shares the most words with ``about`` (the order's service, e.g.
     "green pool cleanup") come first: that page usually has the photo of exactly the problem.

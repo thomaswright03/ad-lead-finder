@@ -109,7 +109,8 @@ def describe(job: str, result: str, summary: dict | None, *, earlier: int = 0, f
         return line, None, None
     if job != "daily-leads" or not summary:
         return "", None, None
-    leads, target = int(summary.get("leads") or 0), int(summary.get("target") or 0)
+    leads = int(summary.get("leads") or 0)
+    target: int | None = int(summary.get("target") or 0)
     hand = int(summary.get("to_message") or 0)
     outside = int(summary.get("outside_area") or 0)
     line = (

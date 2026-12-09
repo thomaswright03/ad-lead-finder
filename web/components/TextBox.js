@@ -6,7 +6,7 @@ import { sendText } from '@/lib/actions';
 export default function TextBox({ leadId, templates, rows = 3 }) {
   const [state, action, pending] = useActionState(sendText, null);
   const [body, setBody] = useState('');
-  const last = useRef(null);
+  const last = useRef(/** @type {unknown} */ (null));
   useEffect(() => {
     if (state?.sent && state.sent !== last.current) { last.current = state.sent; setBody(''); }
   }, [state]);

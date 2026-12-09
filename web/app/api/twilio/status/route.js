@@ -8,6 +8,7 @@ export const dynamic = 'force-dynamic';
 // (with an error code, such as 30007 carrier filtering). sendSms asks for it on every text, so the
 // Texts page can show which texts never arrived. A later report never goes back to an earlier
 // stage (Twilio's callbacks can arrive out of order).
+/** @param {Request} req */
 export async function POST(req) {
   const params = Object.fromEntries(new URLSearchParams(await req.text()));
   const h = req.headers;
@@ -17,10 +18,11 @@ export async function POST(req) {
   if (!validSignature(url, params, h.get('x-twilio-signature'))) return new Response('Not from Twilio', { status: 403 });
   const sid = String(params.MessageSid || '');
   const status = String(params.MessageStatus || '').toLowerCase();
-  if (!sid || !(status in DELIVERY_RANK)) return new Response(null, { status: 204 });
+  const rank = /** @type {Record<string, number>} */ (DELIVERY_RANK)[status];
+  if (!sid || !rank) return new Response(null, { status: 204 });
   const code = params.ErrorCode ? String(params.ErrorCode).slice(0, 12) : null;
   await sql`update texts set status = ${status}, error_code = coalesce(${code}, error_code)
             where sid = ${sid} and direction = 'out'
-              and coalesce((${sql.json(DELIVERY_RANK)}::jsonb ->> coalesce(status, ''))::int, 0) <= ${DELIVERY_RANK[status]}`;
+              and coalesce((${sql.json(DELIVERY_RANK)}::jsonb ->> coalesce(status, ''))::int, 0) <= ${rank}`;
   return new Response(null, { status: 204 });
 }

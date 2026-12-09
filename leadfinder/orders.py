@@ -110,7 +110,7 @@ def build(order: dict, d: dict, photo: bytes | None, version: int = 1, **kw):
     if which == "basic":
         return tiers.basic({**order, "phone": d.get("phone")}, version)
     flyer = remake({**d, "version": version}, customer_photo=photo, **kw)
-    if which == "animated" and _status(flyer) == "done":
+    if which == "animated" and flyer is not None and _status(flyer) == "done":
         flyer.video = tiers.animate(flyer.html) or tiers.animate(flyer.html)  # one more try before giving up
         if not flyer.video:
             flyer.notes += "\n\nThe animation could not be made (tried twice), so the flyer was held: it was NOT emailed as a still. Remake this order to try again."
@@ -295,11 +295,11 @@ def make_from_db(db, limit: int = 5, include_unpaid: bool = False, only: str | N
                  flyer_notes = %s, flyer_caption = %s, flyer_check = %s, flyer_made_at = now(), flyer_claimed_at = null where id = %s""",
             (
                 status,
-                first.html if done else None,
-                first.png if done else None,
-                first.video if done else None,
+                first.html if done and first else None,
+                first.png if done and first else None,
+                first.video if done and first else None,
                 with_check(all_notes(flyers), check),
-                first.caption if done else None,
+                first.caption if done and first else None,
                 check,
                 oid,
             ),

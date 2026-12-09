@@ -99,8 +99,8 @@ def parse_answer(text: str) -> list[Found] | None:
         handle = " ".join(str(it.get("handle") or "").split())[:100]
         if not name and not handle:
             continue
-        probs = it.get("problems") if isinstance(it.get("problems"), list) else []
-        pics = it.get("pictures") if isinstance(it.get("pictures"), list) else []
+        probs: list = it["problems"] if isinstance(it.get("problems"), list) else []
+        pics: list = it["pictures"] if isinstance(it.get("pictures"), list) else []
         out.append(
             Found(
                 business=name or handle,

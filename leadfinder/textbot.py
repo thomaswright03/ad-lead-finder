@@ -39,6 +39,7 @@ import urllib.request
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
+from typing import Any
 
 from .areas import in_area_sql
 from .pins import BOT_MODEL
@@ -142,7 +143,9 @@ def says_no(body: str) -> bool:
 # The written request for a business that texted this number first and was never called: it asks
 # them to reply YES and ends with the fine print. It must not mention a call, since there was none.
 FINE_PRINT = "(You're agreeing to marketing texts from us, some automated. Not required to buy. Msg & data rates may apply. STOP to opt out.)"
-CONSENT_REQUEST = "Hey, it's {company}, thanks for your text. We make ads for local businesses like {business}. Can we text you a few examples and pricing? Reply YES and we'll send them.\n\n" + FINE_PRINT
+CONSENT_REQUEST = (
+    "Hey, it's {company}, thanks for your text. We make ads for local businesses like {business}. Can we text you a few examples and pricing? Reply YES and we'll send them.\n\n" + FINE_PRINT
+)
 
 
 def consent_request(business: str) -> str:
@@ -495,8 +498,8 @@ def read_reply(raw: str, lead_texts=()) -> Reply:
     m = re.search(r"<text>(.*?)</text>", raw, re.S)
     if m:
         text = re.sub(r"\s+", " ", m.group(1)).strip()
-        bad = problem(text, lead_texts)
-        return Reply(handoff=f"the bot's draft was blocked: {bad}") if bad else Reply(text=text)
+        why = problem(text, lead_texts)
+        return Reply(handoff=f"the bot's draft was blocked: {why}") if why else Reply(text=text)
     m = re.search(r"HANDOFF:\s*(.+)", raw)
     if m:
         return Reply(handoff=m.group(1).strip()[:200].rstrip(". "))  # notes add their own full stop
@@ -546,9 +549,9 @@ def known(trade: str | None = None, ad: str | None = None) -> str:
     """What we already know about what the business does, for the bot to guess the service from."""
     lines = []
     if (trade or "").strip():
-        lines.append(f"- Their line of work, from our list: {' '.join(trade.split())[:80]}")
+        lines.append(f"- Their line of work, from our list: {' '.join((trade or '').split())[:80]}")
     if (ad or "").strip():
-        lines.append(f'- The words of the ad they run now: "{" ".join(ad.split())[:400]}"')
+        lines.append(f'- The words of the ad they run now: "{" ".join((ad or "").split())[:400]}"')
     return ("WHAT WE KNOW ABOUT THEM (use it to guess what the flyer should advertise, then ask them to confirm):\n" + "\n".join(lines) + "\n") if lines else ""
 
 
@@ -1021,7 +1024,7 @@ def make_order(db, lead_id: int, order: dict, *, download=None, code: str | None
 def work(db, *, ask=ask_claude, nudge=ask_nudge, check=ask_handoff, phone: str = "") -> dict:
     """Writes every draft that is due. Returns counts for the log. `phone` (ten digits) limits it to one lead."""
     m = mode(db)
-    done = {"mode": m, "openers": 0, "replies": 0, "nudges": 0, "handed_over": 0, "stopped": 0, "nudges_skipped": 0, "not_written": 0, "orders": 0, "paid": 0}
+    done: dict[str, Any] = {"mode": m, "openers": 0, "replies": 0, "nudges": 0, "handed_over": 0, "stopped": 0, "nudges_skipped": 0, "not_written": 0, "orders": 0, "paid": 0}
     if m == "off":
         return done
     status = "queued" if m == "on" else "draft"
@@ -1078,7 +1081,7 @@ def work(db, *, ask=ask_claude, nudge=ask_nudge, check=ask_handoff, phone: str =
             tag(db, lead_id, "ai-followups-stopped")
             note(db, lead_id, f'AI stopped follow-ups: the lead said no ("{last[:300]}"). The bot still answers if they text.')
         # Does the reply hand them to a person, or promise that one will do something? Recorded when it is sent.
-        save_draft(db, lead_id, "reply", r.text, status, last_id, after_reply(check(r.text), last))
+        save_draft(db, lead_id, "reply", r.text or "", status, last_id, after_reply(check(r.text), last))
         done["replies"] += 1
 
     for lead_id, business, last_id, second in db.execute(NEED_NUDGE, {"phone": phone, "limit": MAX_NUDGES}).fetchall():

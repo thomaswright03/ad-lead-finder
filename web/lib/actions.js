@@ -25,6 +25,7 @@ import { logged } from './log.js';
 
 const SAID_YES_ON_IMPORT = 'Imported with the box ticked: they said yes on a call to being texted.';
 
+/** @param {unknown} _prev @param {FormData} form */
 export async function login(_prev, form) {
   const name = cleanName(form.get('name'));
   const values = { name };
@@ -58,6 +59,7 @@ export async function logout() {
   redirect('/login');
 }
 
+/** @param {FormData} form */
 export async function logOutcome(form) {
   await requireAuth();
   const id = Number(form.get('lead_id'));
@@ -167,6 +169,7 @@ export async function buyNow(_prev, form) {
   return result;
 }
 
+/** @param {FormData} form */
 export async function savePhone(form) {
   await requireAuth();
   const id = Number(form.get('lead_id'));
@@ -248,6 +251,7 @@ export async function importLeads(_prev, form) {
 
 // ---- the texting bot ----
 
+/** @param {FormData} form */
 export async function setBotMode(form) {
   await requireOwner();
   const mode = String(form.get('mode') || '');
@@ -328,6 +332,7 @@ export async function runBotNow() {
   revalidatePath('/bot');
 }
 
+/** @param {FormData} form */
 export async function toggleStar(form) {
   await requireAuth();
   const id = Number(form.get('lead_id'));
@@ -375,6 +380,7 @@ export async function clearConversation(_prev, form) {
 
 // ---- tags, notes and do-not-disturb (the parts of GoHighLevel the Kaizen bot leans on) ----
 
+/** @param {FormData} form */
 export async function addLeadTag(form) {
   await requireAuth();
   const id = Number(form.get('lead_id'));
@@ -388,6 +394,7 @@ export async function addLeadTag(form) {
   revalidatePath('/', 'layout');
 }
 
+/** @param {FormData} form */
 export async function removeLeadTag(form) {
   await requireAuth();
   const id = Number(form.get('lead_id'));
@@ -399,6 +406,7 @@ export async function removeLeadTag(form) {
   revalidatePath('/', 'layout');
 }
 
+/** @param {FormData} form */
 export async function addLeadNote(form) {
   await requireAuth();
   const id = Number(form.get('lead_id'));
@@ -418,6 +426,7 @@ export async function answerNow(form) {
 
 // ---- a lead's own details ----
 
+/** @param {unknown} _prev @param {FormData} form */
 export async function saveDetails(_prev, form) {
   await requireAuth();
   const id = Number(form.get('lead_id'));

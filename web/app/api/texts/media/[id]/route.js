@@ -5,6 +5,7 @@ import { textTables } from '@/lib/texts';
 export const dynamic = 'force-dynamic';
 
 // A picture a lead texted, for the inbox. Only shown to someone signed in.
+/** @param {Request} _req @param {{ params: Promise<Record<string, string>> }} ctx */
 export async function GET(_req, { params }) {
   await requireAuth();
   const id = Number((await params).id);

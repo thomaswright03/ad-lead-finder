@@ -4,7 +4,7 @@ import { login } from '@/lib/actions';
 
 // The name stays filled in after a wrong password, so the second try only needs the password.
 export default function LoginForm() {
-  const [state, action, pending] = useActionState(login, {});
+  const [state, action, pending] = useActionState(login, /** @type {any} */ ({}));
   const name = state?.values?.name || '';
   return (
     <form action={action}>

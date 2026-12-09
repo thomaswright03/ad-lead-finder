@@ -20,6 +20,7 @@ import os
 import shutil
 import subprocess
 import tempfile
+from collections.abc import Collection, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -222,7 +223,7 @@ def order_facts(o: dict) -> str:
     return "\n".join(f"{label}: {str(o.get(key) or '').strip()[:2000] or '(not given)'}" for label, key in rows)
 
 
-def build_prompt(d: dict, image_name: str, used: set[str] = frozenset()) -> str:
+def build_prompt(d: dict, image_name: str, used: Collection[str] = frozenset()) -> str:
     return WRAPPER.format(
         used=", ".join(sorted(used)[-60:]) or "(none yet)",
         prompt=PROMPT_FILE.read_text().strip(),
@@ -287,7 +288,8 @@ def _claude(command: str, prompt: str, tmp: str, env: dict, model: str | None, t
 
 def look_and_fix(tmp: str, *, command: str, env: dict, model: str | None, timeout: int, rounds: int = 2) -> tuple[bytes | None, str]:
     """Render the flyer, have Claude look at the image and fix what's off. Up to ``rounds`` passes."""
-    html, png, found, shown = Path(tmp) / "flyer.html", Path(tmp) / "flyer.png", [], None
+    html, png, shown = Path(tmp) / "flyer.html", Path(tmp) / "flyer.png", None
+    found: list = []
     for n in range(1, rounds + 1):
         if not render(html, png):
             return None, "; ".join(found)
@@ -317,7 +319,7 @@ Do not write ./photos.json this time.
 """
 
 
-def site_round(tmp: str, images: list, *, command: str, env: dict, model: str | None, timeout: int, used: set[str] = frozenset(), by: str = ""):
+def site_round(tmp: str, images: list, *, command: str, env: dict, model: str | None, timeout: int, used: Collection[str] = frozenset(), by: str = ""):
     """Offer the photos from the business's own website first. Returns (Candidate or None, log)."""
     folder = Path(tmp)
     cands = [c for c in photos.local_candidates(folder, images, 1, by) if photos.photo_key(c.page) not in {photos.photo_key(u) for u in used}]
@@ -335,7 +337,7 @@ def site_round(tmp: str, images: list, *, command: str, env: dict, model: str | 
     return None, f"website: none of {len(cands)} passed: {why}"
 
 
-def choose_photo(tmp: str, *, command: str, env: dict, model: str | None, timeout: int, rounds: int = 2, used: set[str] = frozenset(), proven: list[str] = ()):
+def choose_photo(tmp: str, *, command: str, env: dict, model: str | None, timeout: int, rounds: int = 2, used: Collection[str] = frozenset(), proven: Sequence[str] = ()):
     """Download the candidates, have Claude look at each one cropped to phone shape and grade it,
     and copy the winner to photo.jpg. Up to ``rounds`` sets of candidates. ``proven`` are search
     phrases known to find the trade's problem (photos.trade_searches); a few run first each round.
@@ -381,10 +383,10 @@ def remake(
     timeout: int = 600,
     review_rounds: int = 2,
     photo_rounds: int = 3,  # sets of candidates before giving up (free photos of a problem are scarce)
-    used_photos: set[str] = frozenset(),
+    used_photos: Collection[str] = frozenset(),
     debug_dir: str | Path | None = None,
     customer_photo: bytes | None = None,
-    site_photos: list[tuple[bytes, str]] = (),
+    site_photos: Collection[tuple[bytes, str]] = (),
 ) -> Flyer | None:
     """Make one flyer. ``d`` has business, trade, city, phone, button, days_running,
     post_text and ad_image_url. Returns None (and logs why) if it can't. ``used_photos`` are

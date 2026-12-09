@@ -23,6 +23,7 @@ async function reusable(id, email) {
   return o && o.status === 'unpaid' && String(o.email || '').toLowerCase() === email.toLowerCase() ? o : null;
 }
 
+/** @param {unknown} _prev @param {FormData} fd */
 export async function placeOrder(_prev, fd) {
   const pkg = findPackage(text(fd, 'package'));
   const typed = text(fd, 'promo', 40);

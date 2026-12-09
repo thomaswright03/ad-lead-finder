@@ -10,6 +10,7 @@ import { kickOn } from '@/lib/kick';
 import { getOrder } from '@/lib/store';
 import { photoProblem, photosFrom, remakeRefused, remakeWith } from '@/lib/remake';
 
+/** @param {unknown} _prev @param {FormData} form */
 export async function login(_prev, form) {
   const locked = await lockedFor('orders');
   if (locked) return { error: lockedWords(locked) };

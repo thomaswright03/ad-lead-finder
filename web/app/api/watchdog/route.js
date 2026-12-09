@@ -9,6 +9,7 @@ export const maxDuration = 60;
 // POST: every scheduled run calls this at its end (leadfinder/runs.py), with the same one-time
 // token as /api/bot/send. GET: Vercel's daily cron (vercel.json), with CRON_SECRET when it is set.
 // Either way it only emails the owner about failed, short or missed runs (lib/watchdog.js).
+/** @param {Request} req */
 export async function POST(req) {
   const token = (req.headers.get('authorization') || '').replace(/^Bearer\s+/i, '');
   if (token.length < 20) return new Response('No', { status: 401 });
@@ -18,6 +19,7 @@ export async function POST(req) {
   return Response.json(await watch());
 }
 
+/** @param {Request} req */
 export async function GET(req) {
   const secret = process.env.CRON_SECRET;
   const ok = secret ? req.headers.get('authorization') === `Bearer ${secret}` : /vercel-cron/i.test(req.headers.get('user-agent') || '');

@@ -9,6 +9,7 @@ export const dynamic = 'force-dynamic';
 
 // Stripe calls this when a checkout finishes, so an order is marked paid even if the customer
 // closes the tab before the thank-you page loads.
+/** @param {Request} req */
 export async function POST(req) {
   const body = await req.text();
   if (!verifyWebhook(body, req.headers.get('stripe-signature'))) return new Response('bad signature', { status: 400 });

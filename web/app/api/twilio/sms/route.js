@@ -18,6 +18,7 @@ const EMPTY = new Response('<?xml version="1.0" encoding="UTF-8"?><Response></Re
 
 const xml = (text) => new Response(text, { headers: { 'content-type': 'text/xml' } });
 
+/** @param {Request} req */
 export async function POST(req) {
   const params = Object.fromEntries(new URLSearchParams(await req.text()));
   const h = req.headers;

@@ -10,6 +10,7 @@ import { logged } from '@/lib/log';
 
 // The "Pay" button on a pay link. Opens Stripe's own checkout page for this order's amount:
 // the card is typed there, never here and never by text.
+/** @param {FormData} fd */
 export async function payNow(fd) {
   const order = await getOrder(String(fd.get('id') || ''));
   if (!order) redirect('/order');

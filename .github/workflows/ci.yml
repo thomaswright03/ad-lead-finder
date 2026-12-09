@@ -45,7 +45,7 @@ jobs:
       - uses: actions/setup-node@v7
         with:
           node-version: 22
-      - run: pip install -q -r requirements.txt ruff==0.16.9
+      - run: pip install -q -r requirements.txt ruff==0.16.9 mypy==2.4.1
       - name: Shared files are in sync (prices, schema, status page)
         run: |
           node scripts/sync-shared.mjs
@@ -54,6 +54,8 @@ jobs:
         run: ruff check .
       - name: Formatting (ruff format; run `ruff format .` to fix)
         run: ruff format --check .
+      - name: Types (mypy.ini; must stay at zero errors)
+        run: mypy leadfinder
       - name: Tests (the database tests run against the throwaway Postgres)
         run: python -m pytest -q -rs -W error::ResourceWarning -W error::pytest.PytestUnraisableExceptionWarning
 

@@ -154,5 +154,5 @@ def write_sheet(leads: list[ScoredLead], sheet_id: str, credentials_file: str, t
         ws.format(f"A1:{chr(64 + len(headers))}1", {"textFormat": {"bold": True}})
     if leads:
         rows = [hand_row(l) if hand_list else lead_row(l, for_sheet=True) for l in leads]
-        ws.append_rows(rows, value_input_option="USER_ENTERED")
+        ws.append_rows(rows, value_input_option="USER_ENTERED")  # type: ignore[arg-type]
     return sh.url

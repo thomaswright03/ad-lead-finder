@@ -7,7 +7,7 @@
     "start": "next start -p 3001",
     "lint": "eslint .",
     "test": "node --import ./test/loader.mjs --test test/*.test.mjs",
-    "typecheck": "tsc -p tsconfig.check.json"
+    "typecheck": "tsc -p tsconfig.check.json && node ../scripts/type-debt.mjs site"
   },
   "dependencies": {
     "next": "^16.5.0",
