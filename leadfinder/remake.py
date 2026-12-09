@@ -290,9 +290,7 @@ def look_and_fix(tmp: str, *, command: str, env: dict, model: str | None, timeou
     return (png.read_bytes() if png.exists() else None), "; ".join(found)
 
 
-def choose_photo(
-    tmp: str, *, command: str, env: dict, model: str | None, timeout: int, rounds: int = 2, used: set[str] = frozenset(), proven: list[str] = ()
-):
+def choose_photo(tmp: str, *, command: str, env: dict, model: str | None, timeout: int, rounds: int = 2, used: set[str] = frozenset(), proven: list[str] = ()):
     """Download the candidates, have Claude look at each one cropped to phone shape and grade it,
     and copy the winner to photo.jpg. Up to ``rounds`` sets of candidates. ``proven`` are search
     phrases known to find the trade's problem (photos.trade_searches); a few run first each round.
@@ -452,7 +450,7 @@ def lead_flyers_enabled(config_path: str | Path | None = None) -> bool:
     """remake.enabled from config.yaml (or config.example.yaml when there is none). Off by default."""
     import yaml
 
-    for p in ([Path(config_path)] if config_path else [ROOT / "config.yaml", ROOT / "config.example.yaml"]):
+    for p in [Path(config_path)] if config_path else [ROOT / "config.yaml", ROOT / "config.example.yaml"]:
         if p.exists():
             cfg = yaml.safe_load(p.read_text()) or {}
             return bool((cfg.get("remake") or {}).get("enabled", False))
@@ -467,8 +465,7 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--retry-failed", action="store_true", help="Also retry leads whose remake failed before")
     ap.add_argument("--model", default=None)
     ap.add_argument("--config", default=None, help="Config file (default config.yaml, else config.example.yaml)")
-    ap.add_argument("--force", action="store_true",
-                    help="Remake even though remake.enabled is false (by hand only; never used by a workflow)")
+    ap.add_argument("--force", action="store_true", help="Remake even though remake.enabled is false (by hand only; never used by a workflow)")
     args = ap.parse_args(argv)
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s", datefmt="%H:%M:%S")
     if not args.force and not lead_flyers_enabled(args.config):

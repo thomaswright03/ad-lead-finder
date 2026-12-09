@@ -140,9 +140,7 @@ def trade_searches(*texts: str) -> list[str]:
 def commons_search(phrase: str) -> list[dict]:
     """Photo pages on Wikimedia Commons for a phrase ({"page", "url": "", "by": ""}); the licence of
     each is checked later (commons_lookup), so share-alike or non-commercial ones are still dropped."""
-    q = urllib.parse.urlencode(
-        {"action": "query", "list": "search", "srnamespace": 6, "srsearch": f"{phrase} filetype:bitmap", "srlimit": PER_SEARCH, "format": "json"}
-    )
+    q = urllib.parse.urlencode({"action": "query", "list": "search", "srnamespace": 6, "srsearch": f"{phrase} filetype:bitmap", "srlimit": PER_SEARCH, "format": "json"})
     try:
         req = urllib.request.Request("https://commons.wikimedia.org/w/api.php?" + q, headers={"User-Agent": _UA})
         with urllib.request.urlopen(req, timeout=20) as r:

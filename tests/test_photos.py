@@ -64,9 +64,7 @@ def test_a_pool_flyer_searches_for_green_swampy_pools_first(tmp_path):
         asked.append(q)
         return [{"page": f"https://example.org/{q.replace(' ', '-')}", "url": f"https://example.org/{q.replace(' ', '-')}.jpg", "by": "A (CC0, x)"}]
 
-    good, _ = photos.fetch_candidates(
-        tmp_path, fetch=lambda url: (_jpeg(), "image/jpeg"), search=search, extra_searches=["green pool", "algae pool"]
-    )
+    good, _ = photos.fetch_candidates(tmp_path, fetch=lambda url: (_jpeg(), "image/jpeg"), search=search, extra_searches=["green pool", "algae pool"])
     assert asked == ["green pool", "algae pool", "luxury pool"]  # proven first, Claude's repeat dropped
     assert [c.page for c in good][:2] == ["https://example.org/green-pool", "https://example.org/algae-pool"]
     # Proven phrases still work when Claude wrote no photos.json at all.
