@@ -11,7 +11,7 @@ export default async function Admin() {
   await requireAdmin();
   const status = await fullStatus();
   return (
-    <main className="wrap admin-page">
+    <main id="main" tabIndex={-1} className="wrap admin-page">
       <nav className="admin-back" aria-label="Back to the app">
         <Link href="/">← Back to Call today</Link>
         <Link href="/settings">Settings</Link>

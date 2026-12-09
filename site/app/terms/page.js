@@ -7,7 +7,7 @@ const mail = <a href={`mailto:${CONTACT_EMAIL}`}>{CONTACT_EMAIL}</a>;
 
 export default function Terms() {
   return (
-    <main className="wrap page legal">
+    <main id="main" tabIndex={-1} className="wrap page legal">
       <div className="kicker">Terms of service</div>
       <h2>The agreement between you and us.</h2>
       <p className="muted">Effective December 8, 2026</p>

@@ -9,6 +9,9 @@ import { OUTSIDE_LABEL } from '@/lib/areas';
 import { dncDueSql, dncTable, listedSql, outsideAreaSql } from '@/lib/dnc';
 import { logged } from '@/lib/log';
 
+// An empty cell says so (read as "none"), instead of looking like a missing value.
+const DASH = <span aria-label="none">—</span>;
+
 export const dynamic = 'force-dynamic';
 export const metadata = { title: 'All leads' };
 const PER_PAGE = 100;
@@ -51,7 +54,7 @@ export default async function Leads({ searchParams }) {
   return (
     <>
       <Nav current={step || 'leads'} />
-      <main className="wide">
+      <main id="main" tabIndex={-1} className="wide">
         <h1>All leads</h1>
         {step && (
           <p className="stepfilter">
@@ -63,8 +66,14 @@ export default async function Leads({ searchParams }) {
         )}
         <form className="row filter">
           {step && <input type="hidden" name="step" value={step} />}
-          <input name="q" className="grow" placeholder="Search by business, phone or city" defaultValue={q} />
-          <select name="status" defaultValue={status}>
+          <label htmlFor="lead-search" className="sr-only">
+            Search leads
+          </label>
+          <input id="lead-search" name="q" type="search" className="grow" placeholder="Search by business, phone or city" defaultValue={q} />
+          <label htmlFor="lead-status" className="sr-only">
+            Status
+          </label>
+          <select id="lead-status" name="status" defaultValue={status}>
             <option value="">Any status</option>
             {Object.entries(STATUSES).map(([k, v]) => (
               <option key={k} value={k}>
@@ -74,6 +83,11 @@ export default async function Leads({ searchParams }) {
             <option value="outside">{OUTSIDE_LABEL}</option>
           </select>
           <button className="btn primary">Search</button>
+          {(q || status) && (
+            <Link href={step ? `/leads?step=${step}` : '/leads'} className="btn">
+              Clear
+            </Link>
+          )}
         </form>
         <p className="muted" aria-live="polite">
           {total ? (
@@ -125,7 +139,7 @@ export default async function Leads({ searchParams }) {
                     <Link href={`/leads/${l.id}`}>{l.business}</Link>
                   </td>
                   <td className="nowrap">{l.phone || <span className="muted">no phone</span>}</td>
-                  <td className="muted">{[l.trade, l.city].filter(Boolean).join(', ')}</td>
+                  <td className="muted">{[l.trade, l.city].filter(Boolean).join(', ') || DASH}</td>
                   <td>
                     {l.outside ? (
                       <span className="pill outside" title={OUTSIDE_LABEL}>
@@ -136,9 +150,9 @@ export default async function Leads({ searchParams }) {
                     )}
                   </td>
                   <td>{l.attempts}</td>
-                  <td className="muted">{fmtTime(l.last_contacted_at)}</td>
-                  <td className="muted">{fmtDate(l.next_follow_up)}</td>
-                  <td className="muted">{fmtTime(l.found_at)}</td>
+                  <td className="muted">{fmtTime(l.last_contacted_at) || DASH}</td>
+                  <td className="muted">{fmtDate(l.next_follow_up) || DASH}</td>
+                  <td className="muted">{fmtTime(l.found_at) || DASH}</td>
                 </tr>
               ))}
             </tbody>

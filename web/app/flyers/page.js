@@ -34,7 +34,7 @@ export default async function Flyers() {
   return (
     <>
       <Nav current="flyers" />
-      <main className="wide">
+      <main id="main" tabIndex={-1} className="wide">
         <div className="pagehead">
           <div>
             <h1>Flyer made</h1>

@@ -121,7 +121,7 @@ export default async function TextsPage({ searchParams }) {
   return (
     <>
       <Nav current={step || 'texts'} wide />
-      <main className={`inbox${open ? ' has-open' : ''}`}>
+      <main id="main" tabIndex={-1} className={`inbox${open ? ' has-open' : ''}`}>
         <aside className="pane inbox-list">
           <div className="pane-head">
             <h1>Inbox</h1>

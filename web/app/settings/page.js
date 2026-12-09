@@ -60,7 +60,7 @@ export default async function Settings() {
   return (
     <>
       <Nav current="settings" />
-      <main>
+      <main id="main" tabIndex={-1}>
         <h1>Settings</h1>
         <p className="muted">
           Only you (the owner) can see this page. Is everything working right now? Open the <Link href="/admin">status page</Link>.

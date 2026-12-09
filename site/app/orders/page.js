@@ -47,7 +47,7 @@ export default async function Orders({ searchParams }) {
   const emailReady = emailOn();
   const week = weeklyQuality(all);
   return (
-    <main className="wrap page">
+    <main id="main" tabIndex={-1} className="wrap page">
       <div className="kicker">Orders</div>
       <h2>{q ? `${orders.length} of ${all.length} orders` : `${orders.length} order${orders.length === 1 ? '' : 's'}`}</h2>
       <form className="order-search" role="search">

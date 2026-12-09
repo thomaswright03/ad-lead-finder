@@ -25,7 +25,7 @@ export default async function Dnc() {
   return (
     <>
       <Nav current="dnc" />
-      <main>
+      <main id="main" tabIndex={-1}>
         <h1>Do Not Call check</h1>
         <p className="muted">
           Before a business is called or sent its first text, its number is checked against the National Do Not Call Registry. The check has to be repeated at least every{' '}

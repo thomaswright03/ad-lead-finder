@@ -6,7 +6,7 @@ export const metadata = { title: 'Sign in · Wright AI Solutions', robots: { ind
 
 export default function Login() {
   return (
-    <main className="wrap page">
+    <main id="main" tabIndex={-1} className="wrap page">
       <div className="kicker">Orders</div>
       <h2>Sign in</h2>
       {passwordSet() ? (

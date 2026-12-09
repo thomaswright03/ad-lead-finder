@@ -6,7 +6,7 @@ export const metadata = { title: 'Admin sign-in' };
 
 export default function AdminLogin() {
   return (
-    <main className="login">
+    <main id="main" tabIndex={-1} className="login">
       <h1>Status page</h1>
       <p className="muted">The admin account is separate from the app&apos;s sign-in.</p>
       {adminLoginSet() ? (

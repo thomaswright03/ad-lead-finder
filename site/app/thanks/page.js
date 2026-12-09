@@ -31,7 +31,7 @@ export default async function Thanks({ searchParams }) {
   // One plain message, never "paid", and no flyer promise: flyers are made only for paid orders.
   if (order.status !== 'paid' && !stripeOn()) {
     return (
-      <main className="wrap page">
+      <main id="main" tabIndex={-1} className="wrap page">
         <ClearDraft />
         <div className="kicker">Order {orderNo(order)}</div>
         <h2>
@@ -50,7 +50,7 @@ export default async function Thanks({ searchParams }) {
     );
   }
   return (
-    <main className="wrap page">
+    <main id="main" tabIndex={-1} className="wrap page">
       <ClearDraft />
       <div className="kicker">Order {orderNo(order)}</div>
       <h2>

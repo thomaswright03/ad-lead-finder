@@ -5,7 +5,7 @@ export const metadata = { title: 'Order not found · Wright AI Solutions', robot
 // A photo link that matches no order. Shown with status 404 (the page calls notFound()).
 export default function PhotoNotFound() {
   return (
-    <main className="wrap page">
+    <main id="main" tabIndex={-1} className="wrap page">
       <h2>We couldn&apos;t find that order.</h2>
       <p className="muted">
         The link may be mistyped. Use the link in our email, or write to us and we&apos;ll send it again, or <Link href="/order">order here</Link>.

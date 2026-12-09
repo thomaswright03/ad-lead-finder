@@ -8,7 +8,7 @@ export default function GlobalError({ reset }) {
   return (
     <html lang="en">
       <body>
-        <main className="wrap oops">
+        <main id="main" tabIndex={-1} className="wrap oops">
           <h1>The site didn&apos;t load.</h1>
           <p>Please try again in a moment.</p>
           <div className="cta">

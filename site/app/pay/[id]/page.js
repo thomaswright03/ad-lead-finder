@@ -19,7 +19,7 @@ export default async function Pay({ params, searchParams }) {
   if (!order || !pkg) notFound(); // the friendly page in ./not-found.js, with status 404
   if (order.status === 'paid') {
     return (
-      <main className="wrap page">
+      <main id="main" tabIndex={-1} className="wrap page">
         <div className="kicker">Order {orderNo(order)}</div>
         <h2>
           Paid, thank you. <em>Your new ad is on the way.</em>
@@ -41,7 +41,7 @@ export default async function Pay({ params, searchParams }) {
     ['Promo code', order.promo && order.fullPrice ? `${order.promo}: ${money(order.fullPrice)} regular price, you pay ${money(order.price)}` : ''],
   ];
   return (
-    <main className="wrap page pay">
+    <main id="main" tabIndex={-1} className="wrap page pay">
       <div className="kicker">Order {orderNo(order)}</div>
       <h2>
         {pkg.name} for {order.business}

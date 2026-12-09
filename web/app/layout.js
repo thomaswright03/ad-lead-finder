@@ -26,6 +26,10 @@ export default function RootLayout({ children }) {
         <script dangerouslySetInnerHTML={{ __html: THEME }} />
       </head>
       <body>
+        {/* First thing a keyboard reaches: straight past the menu to the page (every page's <main id="main">). */}
+        <a className="skip-link" href="#main">
+          Skip to content
+        </a>
         {children}
         <Live />
         <Suspense>

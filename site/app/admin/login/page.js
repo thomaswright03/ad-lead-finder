@@ -6,7 +6,7 @@ export const metadata = { title: 'Admin sign-in · Wright AI Solutions', robots:
 
 export default function AdminLogin() {
   return (
-    <main className="wrap page">
+    <main id="main" tabIndex={-1} className="wrap page">
       <div className="kicker">Admin</div>
       <h2>Sign in</h2>
       {adminLoginSet() ? (

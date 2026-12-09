@@ -15,6 +15,9 @@ export default function RootLayout({ children }) {
   return (
     <html lang="en">
       <body>
+        <a className="skip-link" href="#main">
+          Skip to content
+        </a>
         <header className="top">
           <div className="wrap row">
             {/* Links to the home page are not prefetched: a prefetch brings the home page's hero flyer

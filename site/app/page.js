@@ -6,7 +6,7 @@ const QUALITY = money(TIERS.find((t) => t.id === 'quality')?.single ?? 0);
 
 export default function Home() {
   return (
-    <main>
+    <main id="main" tabIndex={-1}>
       <div className="wrap hero">
         <div>
           <div className="kicker">For local businesses running Facebook ads</div>

@@ -171,6 +171,9 @@ td a { font-weight: 600; text-decoration: none; }
     radial-gradient(farthest-side at 100% 50%, rgba(0, 0, 0, .22), transparent) right center / 14px 100% no-repeat scroll,
     var(--card); }
 .scroll table { min-width: 760px; }
+/* A long table scrolls inside its box, with its column names staying in view. */
+.scroll.lead-table { max-height: calc(100dvh - 260px); overflow: auto; }
+.scroll thead th { position: sticky; top: 0; z-index: 1; background: var(--card); box-shadow: 0 1px 0 var(--line); }
 .scroll tr:last-child td { border-bottom: 0; }
 .filter { margin: var(--space-3) 0; }
 /* The search box gets the room it needs (never squeezed by the select and button beside it):
@@ -884,3 +887,10 @@ a.cc-ads:hover { border-color: var(--ink); background: var(--soft); }
   .month-pick b { grid-column: 1 / -1; grid-row: 1; }
   .month-pick a { white-space: nowrap; }
 }
+
+/* Keyboard and screen reader helpers (round 12): a "Skip to content" link that shows only when
+   focused, and labels that are read aloud but not shown. */
+.skip-link { position: absolute; left: var(--space-3); top: -100px; z-index: 100; padding: var(--space-3) var(--space-4); border-radius: 10px; background: var(--ink); color: var(--bg); font-weight: 700; text-decoration: none; }
+.skip-link:focus { top: var(--space-3); }
+main:focus { outline: none; }
+.sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }

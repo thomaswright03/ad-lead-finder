@@ -8,7 +8,7 @@ export default async function OrderPage({ searchParams }) {
   const sp = await searchParams;
   const pkg = findPackage(sp.package)?.id || 'quality';
   return (
-    <main className="wrap page">
+    <main id="main" tabIndex={-1} className="wrap page">
       <div className="kicker">Order</div>
       <h2>Let&apos;s fix your ad.</h2>
       <p className="muted">Takes about two minutes. You&apos;ll get your flyer by email.</p>

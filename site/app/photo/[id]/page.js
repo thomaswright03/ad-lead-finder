@@ -16,7 +16,7 @@ export default async function Photo({ params }) {
   const status = order.flyer?.status;
   const waiting = order.status === 'paid' && (status === 'needs_photo' || status === 'failed');
   return (
-    <main className="wrap page">
+    <main id="main" tabIndex={-1} className="wrap page">
       <div className="kicker">Order {orderNo(order)}</div>
       {waiting ? (
         <>

@@ -58,7 +58,7 @@ export default async function Payouts({ searchParams }) {
   return (
     <>
       <Nav current="payouts" />
-      <main className="wide">
+      <main id="main" tabIndex={-1} className="wide">
         <h1>Payouts</h1>
         <p className="muted">
           {owner

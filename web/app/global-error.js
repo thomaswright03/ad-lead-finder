@@ -8,7 +8,7 @@ export default function GlobalError({ reset }) {
   return (
     <html lang="en">
       <body>
-        <main className="oops">
+        <main id="main" tabIndex={-1} className="oops">
           <h1>The app didn&apos;t load.</h1>
           <p>Try again in a moment. If it keeps happening, the owner can see what is down on the status page.</p>
           <div className="row">

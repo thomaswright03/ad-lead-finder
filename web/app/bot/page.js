@@ -53,7 +53,7 @@ export default async function Bot() {
   return (
     <>
       <Nav current="bot" />
-      <main>
+      <main id="main" tabIndex={-1}>
         <h1>Texting bot</h1>
         <p className="muted">
           The bot works only on leads tagged <b>OK to text</b> (they said yes on a call). It first sends one text, "Hey is this [business] or the owner of [business]?", and writes

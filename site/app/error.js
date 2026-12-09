@@ -8,7 +8,7 @@ export default function Error({ error, reset }) {
     console.error(error);
   }, [error]);
   return (
-    <main className="wrap oops">
+    <main id="main" tabIndex={-1} className="wrap oops">
       <p className="code">Something went wrong</p>
       <h1>This page didn&apos;t load.</h1>
       <p>Please try again in a moment. If you were placing an order, you have not been charged unless you reached the card payment page and finished it.</p>

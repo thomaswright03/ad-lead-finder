@@ -7,7 +7,7 @@ export const metadata = { title: 'Sign in' };
 export default async function Login({ searchParams }) {
   const ready = (await searchParams)?.ready;
   return (
-    <main className="login">
+    <main id="main" tabIndex={-1} className="login">
       <h1>Lead calls</h1>
       {ready && <p className="notice">Your password is saved. Sign in with your name and that password.</p>}
       <p className="muted">Enter your name and your password. Your name goes under each text you send.</p>

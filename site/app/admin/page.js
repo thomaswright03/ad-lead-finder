@@ -20,7 +20,7 @@ export default async function Admin() {
   const [{ status, extras }, hold] = await Promise.all([fullStatus(), flyerHold().catch(logged('admin page: flyerHold()', false))]);
   const s = extras.stats || {};
   return (
-    <main className="wrap page admin">
+    <main id="main" tabIndex={-1} className="wrap page admin">
       <div className="row">
         <div>
           <div className="kicker">Admin</div>

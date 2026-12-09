@@ -8,7 +8,7 @@ export default function Error({ error, reset }) {
     console.error(error);
   }, [error]);
   return (
-    <main className="oops">
+    <main id="main" tabIndex={-1} className="oops">
       <p className="code">Something went wrong</p>
       <h1>This page didn&apos;t load.</h1>
       <p className="muted">Nothing you typed on another page was lost. Try again in a moment. If it keeps happening, the owner can see what is down on the status page.</p>

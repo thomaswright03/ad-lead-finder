@@ -29,7 +29,7 @@ export default async function FlyerOrder({ params }) {
   return (
     <>
       <Nav current="flyers" />
-      <main>
+      <main id="main" tabIndex={-1}>
         <div className="pagehead">
           <div>
             <h1>{d.business || 'Order'}</h1>

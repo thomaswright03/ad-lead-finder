@@ -86,7 +86,7 @@ export default async function Report({ searchParams }) {
   return (
     <>
       <Nav current="report" />
-      <main>
+      <main id="main" tabIndex={-1}>
         <div className="rs-top">
           <div>
             <h1>Results</h1>

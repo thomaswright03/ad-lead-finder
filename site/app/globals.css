@@ -424,3 +424,10 @@ dialog.confirm .field { margin: var(--space-4) 0; }
 @media (max-width: 420px) { .preview { padding: var(--space-4); } .pv-flyer { max-width: 260px; } }
 /* Phones and touch screens: the questions are at least 44px tall to tap. */
 @media (pointer: coarse), (max-width: 760px) { .faq summary { padding-block: 10px; } }
+
+/* Keyboard and screen reader helpers (round 12): a "Skip to content" link that shows only when
+   focused, and labels that are read aloud but not shown. */
+.skip-link { position: absolute; left: var(--space-3); top: -100px; z-index: 100; padding: var(--space-3) var(--space-4); border-radius: 10px; background: var(--ink); color: var(--bg); font-weight: 700; text-decoration: none; }
+.skip-link:focus { top: var(--space-3); }
+main:focus { outline: none; }
+.sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }

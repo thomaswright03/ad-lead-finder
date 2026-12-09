@@ -29,7 +29,7 @@ export default async function Import() {
   return (
     <>
       <Nav current="import" />
-      <main>
+      <main id="main" tabIndex={-1}>
         <h1>Import leads</h1>
 
         <section className="card shots">

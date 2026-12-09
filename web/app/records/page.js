@@ -14,7 +14,7 @@ export default async function Records() {
   return (
     <>
       <Nav current="records" />
-      <main className="wide">
+      <main id="main" tabIndex={-1} className="wide">
         <h1>Old records</h1>
         <p className="muted">
           The privacy policy on your site says how long each kind of record is kept. This page shows what is past its period. Nothing is deleted by itself: you get an email on the

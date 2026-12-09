@@ -34,7 +34,7 @@ export default async function Report({ searchParams }) {
   return (
     <>
       <Nav current="botreport" />
-      <main>
+      <main id="main" tabIndex={-1}>
         <p>
           <Link href="/report">‹ Results</Link> · <Link href="/bot">The bot</Link>
         </p>

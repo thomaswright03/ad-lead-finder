@@ -29,7 +29,7 @@ export default async function Lead({ params }) {
   return (
     <>
       <Nav current="leads" />
-      <main>
+      <main id="main" tabIndex={-1}>
         {stuck && (
           <p className="notice">
             <b>Their paid flyer needs a photo.</b> <a href={`/flyers/${stuck.id}`}>Add one and make the flyer</a>

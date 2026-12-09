@@ -20,7 +20,7 @@ export default async function ResultList({ searchParams }) {
   return (
     <>
       <Nav current="report" />
-      <main>
+      <main id="main" tabIndex={-1}>
         <p>
           <Link href="/report">← Results</Link>
         </p>

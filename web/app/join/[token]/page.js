@@ -10,7 +10,7 @@ export default async function Join({ params }) {
   const { token } = await params;
   const person = await personBySetupToken(token).catch(logged('join page: personBySetupToken()', null));
   return (
-    <main className="login">
+    <main id="main" tabIndex={-1} className="login">
       <h1>Lead calls</h1>
       {person ? (
         <>
