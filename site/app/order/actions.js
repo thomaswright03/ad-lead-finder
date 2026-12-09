@@ -4,7 +4,7 @@ import { redirect } from 'next/navigation';
 import { cleanSignature, signedNow } from '@/lib/agreement';
 import { promoForAnyone } from '@/lib/promo';
 import { CONTACT_EMAIL, findPackage, priceOf, TERMS_VERSION } from '@/lib/site';
-import { checkOrder, flyerPhoneFrom, LIMITS } from '@/lib/orderCheck';
+import { checkOrder, flyerPhoneFrom, LIMITS, notPictures } from '@/lib/orderCheck';
 import { clearFiles, getOrder, newId, saveFiles, saveOrder } from '@/lib/store';
 import { createCheckout, stripeOn } from '@/lib/stripe';
 import { logged } from '@/lib/log';
@@ -74,6 +74,13 @@ export async function placeOrder(_prev, fd) {
     .filter((f) => f && typeof f === 'object' && f.size > 0)
     .slice(0, 4);
   const errors = checkOrder({ pkg, typed, promo, order, signature, files, photos, agreed: text(fd, 'agreed', 20), phoneOn: text(fd, 'phoneOn', 10) });
+  for (const [key, list] of /** @type {const} */ ([
+    ['ad', files],
+    ['photos', photos],
+  ])) {
+    const bad = await notPictures(/** @type {File[]} */ (list));
+    if (bad.length && !errors[key]) errors[key] = `"${bad[0]}" isn't a picture we can open. Please choose a photo or screenshot (JPG, PNG, WEBP or HEIC).`;
+  }
   if (Object.keys(errors).length) {
     const n = Object.keys(errors).length;
     return { error: n === 1 ? 'Please fix the box marked below.' : `Please fix the ${n} boxes marked below.`, errors, values };

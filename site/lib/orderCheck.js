@@ -63,3 +63,23 @@ export const LIMITS = {
   flyerPhoneOther: 40,
   notes: 2000,
 };
+
+/** The first bytes of a real picture: JPEG, PNG, GIF, WEBP or HEIC/HEIF/AVIF. A file only named
+ * .png fails, so it is never stored as a picture (round 12). @param {Uint8Array} b */
+export function looksLikeImage(b) {
+  const at = (/** @type {number} */ i, /** @type {string} */ s) => [...s].every((c, k) => b[i + k] === c.charCodeAt(0));
+  return (
+    (b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff) ||
+    (b[0] === 0x89 && at(1, 'PNG')) ||
+    at(0, 'GIF8') ||
+    (at(0, 'RIFF') && at(8, 'WEBP')) ||
+    (at(4, 'ftyp') && /^(hei[cfsx]|mif1|msf1|avif)$/.test(String.fromCharCode(...b.slice(8, 12))))
+  );
+}
+
+/** Each picture that is not really one, by its name: the order is refused with a plain message. @param {File[]} files */
+export async function notPictures(files) {
+  const bad = /** @type {string[]} */ ([]);
+  for (const f of files) if (!looksLikeImage(new Uint8Array(await f.slice(0, 16).arrayBuffer()))) bad.push(f.name);
+  return bad;
+}
