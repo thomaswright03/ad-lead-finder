@@ -43,7 +43,8 @@ export default async function FlyerOrder({ params }) {
             <b>Service:</b> {d.service || '—'}<br />
             <b>Area:</b> {d.area || '—'}<br />
             <b>Price to show:</b> {d.priceInfo || '—'} · <b>Deal:</b> {d.deal || '—'}<br />
-            <b>Customer:</b> {d.name || ''} {d.email ? `(${d.email})` : ''}{d.website ? <> · <a href={d.website} target="_blank" rel="noreferrer">website</a></> : null}
+            <b>Website:</b> {d.website || '—'} · <b>Phone on flyer:</b> {'flyerPhone' in d ? (d.flyerPhone || 'none') : (d.phone || '—')}<br />
+            <b>Customer:</b> {d.name || ''} {d.email ? `(${d.email})` : ''}{d.website ? <> · <a href={`https://${String(d.website).replace(/^[a-z]+:\/*/i, '')}`} target="_blank" rel="noreferrer">website</a></> : null}
           </p>
         </section>
 

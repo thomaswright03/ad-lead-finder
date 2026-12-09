@@ -38,6 +38,7 @@ export async function placeOrder(_prev, fd) {
     area: text(fd, 'area', 120),
     priceInfo: text(fd, 'priceInfo', 300),
     deal: text(fd, 'deal', 300),
+    website: text(fd, 'website', 200),
     notes: text(fd, 'notes', 2000),
     promo: promo?.code || '',
     status: 'unpaid',

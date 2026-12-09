@@ -46,6 +46,9 @@ test('only our own site may be linked', () => {
   assert.deepEqual(disallowedLinks('see bit.ly/abc'), ['bit.ly']);
   assert.equal(disallowedLinks('go to https://wrightaisolutions.com now').length, 1);
   assert.deepEqual(disallowedLinks('Basic is $14.99, Quality $18.99'), []);
+  // Their own website, which the bot asks for (it goes on the flyer), may be repeated back.
+  assert.equal(liabilityFlags('Got it, acefence.com goes on the flyer.', { leadTexts: ['our site is www.AceFence.com'] }).length, 0);
+  assert.equal(liabilityFlags('Got it, acefence.com goes on the flyer.').length, 1);
 });
 
 test('wording in a bot text that a person should read', () => {

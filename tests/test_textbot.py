@@ -447,3 +447,26 @@ def test_an_honest_no_guarantee_answer_can_be_sent():
     assert tb.problem("Nobody can promise results, but a real photo helps.") is None
     assert tb.problem("We guarantee more customers.")
     assert tb.problem("No discount, but your promo code works.")  # we never say discount, negated or not
+
+
+def test_the_bot_asks_for_a_website_and_whether_this_number_goes_on_the_flyer():
+    told = tb.instructions("Ace Fence")
+    assert "website" in told and "number they are texting from should go on the flyer" in told
+    r = tb.read_reply('<order>{"package": "quality", "service": "fence repair", "email": "a@b.co", "website": "yes, www.AceFence.com/", "flyerPhone": "no"}</order>')
+    assert r.order["website"] == "acefence.com" and r.order["flyerPhone"] == "no"
+    assert tb.website("we don't have one") == "" and tb.website("none") == ""
+    # The phone on the flyer: this number unless they said no or gave another one.
+    assert tb.flyer_phone("yes", "(480) 555-0100") == "4805550100"
+    assert tb.flyer_phone("", "(480) 555-0100") == "4805550100"
+    assert tb.flyer_phone("no", "(480) 555-0100") == ""
+    assert tb.flyer_phone("use 602-555-0142 instead", "(480) 555-0100") == "6025550142"
+    # Their own website may be repeated back; any other link still may not.
+    assert tb.problem("Got it, acefence.com goes on the flyer.", ["site is AceFence.com"]) is None
+    assert tb.problem("Got it, acefence.com goes on the flyer.") == "link to acefence.com"
+
+
+def test_a_text_order_keeps_the_website_and_the_phone_choice():
+    db = OrderDb()
+    order = tb.read_reply('<order>{"package": "quality", "service": "fence repair", "email": "a@b.co", "website": "acefence.com", "flyerPhone": "no"}</order>').order
+    saved = db.orders[tb.make_order(db, 7, order, download=lambda url: None)]
+    assert saved["website"] == "acefence.com" and saved["flyerPhone"] == ""

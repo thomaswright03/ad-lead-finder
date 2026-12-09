@@ -167,6 +167,7 @@ export default function OrderForm({ initialPackage, promo, payOn }) {
           <Field errors={errors} name="service" label="What do you sell?" required full v={v} placeholder="AC repair and tune-ups" />
           <Field errors={errors} name="priceInfo" label="What do you charge for it?" full v={v} placeholder="Tune-up $89, service call $59" hint="A real number on the flyer tells people what to expect." />
           <Field errors={errors} name="deal" label="Any deal you want to run?" full v={v} placeholder="$20 off if you book by Dec 20" />
+          <Field errors={errors} name="website" label="Your website" full v={v} placeholder="acefence.com" hint="Recommended: it goes on your flyer, and photos of your real work there can become its background." />
           <Field errors={errors} name="notes" type="textarea" label="Anything else we should know?" full v={v} hint="Please don't include health, financial or ID information. We only need what goes on the flyer." />
         </div>
       </fieldset>

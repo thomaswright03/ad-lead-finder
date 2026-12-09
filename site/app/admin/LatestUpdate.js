@@ -2,21 +2,17 @@
 // reading code. Each round REPLACES this content: the date, the frontend changes first (what you
 // will see and where), then everything that changed.
 export const LATEST = {
-  date: "December 9, 2026 (flyer photos: the customer's website first, then an urgent email to you)",
+  date: "December 9, 2026 (your website and phone choice on every flyer)",
   frontend: [
-    "Calling app, Flyer made: each order opens its own page (/flyers/<order>). A flyer stuck on \"needs a photo\" shows what it is for, why each photo was turned down, a Google Images link with the free-to-use filter already on, the 4 steps to check a photo's licence, and an upload box with \"Make the flyer\".",
-    "Calling app, a lead's page: if that lead's paid flyer needs a photo, a yellow line at the top links straight to it.",
-    "Customer email when no photo fits: no longer asks them for a photo. It says we ran into an issue getting a good background photo, want the flyer to be perfect, and it may take about an hour or two; nothing for them to do.",
+    "Order site, order form, step 3: a new \"Your website\" box (optional, marked recommended). It goes on the flyer, and photos of their real work there can become its background.",
+    "Order site, Orders page, and calling app, an order's page (/flyers/<order>): the website, and which phone goes on the flyer (\"none\" when they asked for no phone).",
   ],
   all: [
-    "Flyer maker, paid Quality and Animated orders without a customer photo: it first finds the business's own website (the order's website, else the Google Maps listing's), reads the home page and up to four of its gallery/project/service pages, downloads up to 12 large photos, and Claude grades them with the same four photo tests. Free stock photos are tried only if none passes (leadfinder/sitephotos.py, tests added).",
-    "When nothing passes: the customer gets the \"hour or two\" email and you get an email titled \"URGENT FLYER NOTICE: <business> needs a photo\" with a link to the order's page in the calling app. Adding a photo there replaces the order's photos and starts the flyer run; the finished flyer is emailed to the customer by itself.",
-    "Website photos, after the first real test (Backyard Springs Pool Services): the page about the ordered service (e.g. their green-pool-cleanup page) is read first, up to 20 photos are taken, and a clear photo of their own finished work (a clean pool they serviced) is accepted when none shows the problem; the headline still names the problem (the clean-photo backup approved Dec 8).",
-    "Photo checks softened (Thomas, Dec 9: too many and too specific): the four strict tests are now three loose checks. The photo fits the service (the problem is best, their kind of work or a clean result is fine), looks real and normal, and you can tell what it is (part of it running off the edge is fine). Claude is told not to reject a good photo over details.",
-    "Website photos also read the site's page list (sitemap.xml / wp-sitemap.xml), so a service page the home page doesn't link to (e.g. a green-pool-cleanup page) is still found; pages sharing the most words with the ordered service are read first, and Claude now sees all 20 photos instead of 12.",
-    "After Wikimedia's first \"too many requests\" refusal, it is skipped for the rest of the run instead of being asked again and again.",
-    "Wikimedia Commons calls are spaced 1.5 seconds apart: the golden run of Dec 9 was refused 136 times (\"429 Too Many Requests\") for asking too fast.",
-    "Setting (optional, order site): LEADS_APP_URL, the calling app's address for the urgent email's link; it defaults to lead-calls-parkless.vercel.app.",
+    "Texting bot (Thomas, Dec 9): with the email question it now also asks for their website (not required, asked once) and whether the number they are texting from should go on the flyer. No answer means this number; \"no\" means no phone on the flyer; another number they give is used instead.",
+    "The bot's order now carries \"website\" and \"flyerPhone\"; a text order saves both. \"phone\" stays the number they text from, so nothing else about the lead changes.",
+    "Flyers from today on: Quality and Animated flyers put the website small in the footer under the business name, and show no phone when they asked for none; Basic flyers show the website under the phone (or alone, with \"Visit us\", when there is no phone). Captions follow the same rule.",
+    "The bot may repeat a customer's own website back to them; every other link in a bot text is still blocked (both the bot's check and the calling app's).",
+    "A website typed on the form or by text is also where the flyer maker looks first for background photos.",
   ],
 };
 
