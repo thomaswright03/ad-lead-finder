@@ -2,7 +2,7 @@ import Nav from '@/components/Nav';
 import { requireAuth } from '@/lib/auth';
 import { fmtTime, safe, sql } from '@/lib/db';
 import { PACKAGES } from '@/lib/payoutRules';
-import { SITE } from '@/lib/templates';
+import { siteUrl } from '@/lib/urls';
 
 export const dynamic = 'force-dynamic';
 export const metadata = { title: 'Orders and flyers' };
@@ -22,7 +22,7 @@ export default async function Flyers() {
     order by (flyer_status in ('needs_photo', 'failed')) desc nulls last, created_at desc limit 300`, []);
   const stuck = rows.filter((r) => r.flyer_status === 'needs_photo' || r.flyer_status === 'failed').length;
   const making = rows.filter((r) => !r.flyer_status).length;
-  const orders = `https://${SITE}/orders`;
+  const orders = `${siteUrl()}/orders`;
   const firstStuck = rows.find((r) => r.flyer_status === 'needs_photo' || r.flyer_status === 'failed');
 
   return (

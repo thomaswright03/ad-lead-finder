@@ -7,6 +7,7 @@
 //   RESEND_API_KEY, EMAIL_FROM   your Resend key and a sender on your verified domain
 //   BOT_ALERT_TO                 where alerts and the daily report go (ORDER_ALERT_TO is used when unset)
 // Without them nothing is emailed; everything is still on the Bot page and in the inbox.
+import { appUrl as ownUrl } from './urls';
 const to = () => String(process.env.BOT_ALERT_TO || process.env.ORDER_ALERT_TO || '').split(',').map((s) => s.trim()).filter(Boolean);
 
 export const mailOn = () => Boolean(process.env.RESEND_API_KEY && process.env.EMAIL_FROM && to().length);
@@ -45,7 +46,7 @@ export function orderAgreedMail(lead, note, text) {
   };
 }
 
-const appUrl = () => (process.env.APP_URL || process.env.CALLING_APP_URL || 'https://lead-calls-parkless.vercel.app').replace(/\/$/, '');
+const appUrl = () => ownUrl({ self: true });
 
 /** The email to you for "a lead ordered on a call and has the pay link". `summary` is callOrderSummary(). */
 export function callOrderMail(lead, summary, { by = '', link = '', emailed = false, texted = false } = {}) {

@@ -12,6 +12,7 @@ import { sendSms, tenDigits, twilioOn } from './twilio';
 import { DNC_WHY, dncFor } from './dnc';
 import { testPhones } from './testNumbers';
 import { logged } from './log.js';
+import { kickOn, startWorkflow } from './dispatch';
 
 // The texting bot's side of the calling app. The bot itself (leadfinder/textbot.py, a GitHub
 // Actions run on your Claude plan) only writes drafts into the database. Everything that actually
@@ -55,43 +56,11 @@ export async function setMode(mode) {
   if (mode !== 'on') await sql`update bot_drafts set status = 'draft' where status = 'queued'`;
 }
 
-export const kickOn = () => Boolean(process.env.GITHUB_REPO && process.env.GITHUB_DISPATCH_TOKEN);
-
-/** How long a call to GitHub may take before it is given up (it then counts as "could not start"). */
-const GITHUB_TIMEOUT_MS = 10_000;
-
-/**
- * Starts a GitHub Actions workflow of this repository now. Never throws and never waits more than
- * GITHUB_TIMEOUT_MS: the scheduled run picks the work up if this fails.
- */
-export async function startWorkflow(workflow, inputs, what, { post = fetch, timeoutMs = GITHUB_TIMEOUT_MS } = {}) {
-  if (!kickOn()) return false;
-  try {
-    const res = await post(
-      `https://api.github.com/repos/${process.env.GITHUB_REPO}/actions/workflows/${workflow}/dispatches`,
-      {
-        method: 'POST',
-        headers: {
-          Authorization: `Bearer ${process.env.GITHUB_DISPATCH_TOKEN}`,
-          Accept: 'application/vnd.github+json',
-          'X-GitHub-Api-Version': '2022-11-28',
-          'User-Agent': 'lead-calls',
-        },
-        body: JSON.stringify({ ref: 'main', ...(inputs && { inputs }) }),
-        signal: AbortSignal.timeout(timeoutMs),
-      },
-    );
-    if (!res.ok) console.error(`GitHub: could not start the ${what}:`, res.status, (await res.text()).slice(0, 200));
-    return res.ok;
-  } catch (e) {
-    console.error(`GitHub: could not start the ${what}:`, e.name === 'TimeoutError' ? `no answer in ${timeoutMs / 1000} seconds` : e.message);
-    return false;
-  }
-}
+export { kickOn, startWorkflow };
 
 /** Starts a bot run on GitHub now. With `phone` (ten digits) the run works on that one lead only. */
 export const startBotRun = ({ phone = '', post = fetch } = {}) =>
-  startWorkflow('text-bot.yml', phone ? { phone } : null, 'bot run', { post });
+  startWorkflow('text-bot.yml', phone ? { phone } : null, 'bot run', { post, agent: 'lead-calls' });
 
 export { textingHours };
 

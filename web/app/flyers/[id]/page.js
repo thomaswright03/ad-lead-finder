@@ -6,6 +6,7 @@ import { GOOGLE_STEPS, STUCK, googleLink } from '@/lib/flyerPhoto';
 import { PACKAGES } from '@/lib/payoutRules';
 import DeleteOrder from './DeleteOrder';
 import PhotoForm from './PhotoForm';
+import { logged } from '@/lib/log';
 
 export const dynamic = 'force-dynamic';
 export const metadata = { title: 'Flyer needs a photo' };
@@ -20,7 +21,7 @@ export default async function FlyerOrder({ params }) {
   if (!o) notFound();
   const d = o.data || {};
   const leadId = Number(d.leadId);
-  const [lead] = Number.isInteger(leadId) && leadId > 0 ? await sql`select id, business, phone from leads where id = ${leadId}`.catch(() => []) : [];
+  const [lead] = Number.isInteger(leadId) && leadId > 0 ? await sql`select id, business, phone from leads where id = ${leadId}`.catch(logged('flyer page: lead', [])) : [];
   const stuck = o.status === 'paid' && STUCK.includes(o.flyer_status);
   const state = o.flyer_status === 'done' ? 'Made' : stuck ? (o.flyer_status === 'needs_photo' ? 'Needs a photo' : 'Could not be made') : o.status === 'paid' ? 'Being made' : 'Not paid';
 

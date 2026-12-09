@@ -2,6 +2,7 @@ import { sql } from './db';
 import { mailOwner } from './mail';
 import { ensureSchema } from './schema';
 import { JOBS, SHOTS_LATE_H, dayName, jobState, leadDays, phoenix, phoenixDay, shotHours } from './statusCore';
+import { appUrl } from './urls';
 
 // Emails the owner when a scheduled job needs him: a run failed, the lead search's runs of a day
 // (twice a day) saved fewer leads, added up, than the daily target, or a job has not run when it
@@ -13,7 +14,7 @@ import { JOBS, SHOTS_LATE_H, dayName, jobState, leadDays, phoenix, phoenixDay, s
 // reads the database and sends email to the owner; it never texts or charges anyone.
 // Recorded runs that are not on a daily timetable (so not in JOBS), by their plain names.
 const OTHER_JOBS = { orders: 'Flyer run for paid orders', golden: 'AI quality check (golden set)' };
-const APP = () => (process.env.APP_URL || process.env.CALLING_APP_URL || 'https://lead-calls-parkless.vercel.app').replace(/\/$/, '');
+const APP = () => appUrl({ self: true });
 
 export async function watch(now = new Date(), send = mailOwner) {
   await ensureSchema();

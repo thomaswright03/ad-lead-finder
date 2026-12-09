@@ -3,6 +3,8 @@
 // (site/app/privacy/page.js): change both together. Nothing is deleted automatically: once a
 // month the owner gets an email saying what is past its period, and deletes it on the Old records
 // page with the PIN.
+import { appUrl as ownUrl } from './urls';
+
 export const GROUPS = [
   { id: 'orders', years: 2, title: 'Orders and the files customers uploaded',
     rule: '2 years after the order', note: 'Deletes the order, the ad and photos they uploaded, and the flyers. Stripe keeps its own record of the payment, which is your sales record for taxes.' },
@@ -14,7 +16,7 @@ export const GROUPS = [
     rule: '10 years', note: 'Deletes stop requests and Do not contact leads older than 10 years. Arizona asks for this list to be kept 10 years, so nothing shows here before then.' },
 ];
 
-const appUrl = () => (process.env.APP_URL || process.env.CALLING_APP_URL || 'https://lead-calls-parkless.vercel.app').replace(/\/$/, '');
+const appUrl = () => ownUrl({ self: true });
 
 /** The monthly reminder, as plain text: what is past its period and exactly what to do. */
 export function reminderText(groups, url = appUrl()) {

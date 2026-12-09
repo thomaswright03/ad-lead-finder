@@ -4,9 +4,10 @@ import { flyerHold } from './settings';
 import { claimDelayMail, claimFlyerAlert, getOrder } from './store';
 import { logged } from './log.js';
 import { BUSINESS, CONTACT_EMAIL, orderNo } from './site';
+import { appUrl } from './urls';
 
 // The calling app's address, for the link in the owner's urgent email (the order's own page there).
-const leadsApp = () => (process.env.LEADS_APP_URL || 'https://lead-calls-parkless.vercel.app').replace(/\/$/, '');
+const leadsApp = () => appUrl();
 
 /**
  * The email that tells a customer their flyer will take a little longer, when neither their website

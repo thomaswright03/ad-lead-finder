@@ -6,6 +6,7 @@
 //   shared/StatusView.js -> web/components/StatusView.js, site/app/admin/StatusView.js  (how that page looks)
 //   shared/eslint.config.mjs -> web/eslint.config.mjs, site/eslint.config.mjs  (the lint rules)
 //   area-codes.json -> web/lib/areaCodes.js  (the area codes we call and text)
+//   shared/urls.js, shared/dispatch.js -> web/lib, site/lib  (the apps' addresses; starting a GitHub run)
 // Run after changing either file:   node scripts/sync-shared.mjs
 // Tests (tests/test_prices.py, tests/test_schema.py, tests/test_shared.py) fail when a copy differs.
 import { createHash } from 'node:crypto';
@@ -24,11 +25,13 @@ const core = readFileSync(join(root, 'shared', 'statusCore.js'), 'utf8');
 const view = readFileSync(join(root, 'shared', 'StatusView.js'), 'utf8');
 const lint = readFileSync(join(root, 'shared', 'eslint.config.mjs'), 'utf8');
 const areas = JSON.parse(readFileSync(join(root, 'area-codes.json'), 'utf8'));
+const plain = ['urls.js', 'dispatch.js'].map((f) => [f, readFileSync(join(root, 'shared', f), 'utf8')]);
 writeFileSync(join(root, 'web', 'lib', 'areaCodes.js'),
   `${HEAD('area-codes.json')}export const CALL_AREA_CODES = ${JSON.stringify(areas.call_area_codes)};\n`);
 const VIEW = { web: 'web/components/StatusView.js', site: 'site/app/admin/StatusView.js' };
 for (const app of ['web', 'site']) {
   writeFileSync(join(root, app, 'lib', 'statusCore.js'), `${HEAD('shared/statusCore.js')}${core}`);
+  for (const [f, text] of plain) writeFileSync(join(root, app, 'lib', f), `${HEAD(`shared/${f}`)}${text}`);
   mkdirSync(join(root, ...VIEW[app].split('/').slice(0, -1)), { recursive: true });
   writeFileSync(join(root, VIEW[app]), `${HEAD('shared/StatusView.js')}${view}`);
   writeFileSync(join(root, app, 'eslint.config.mjs'), `${HEAD('shared/eslint.config.mjs')}${lint}`);
@@ -36,4 +39,4 @@ for (const app of ['web', 'site']) {
   writeFileSync(join(root, app, 'lib', 'schemaSql.js'),
     `${HEAD('db/schema.sql')}export const SCHEMA_VERSION = '${version}';\nexport const SCHEMA_SQL = ${JSON.stringify(schema)};\n`);
 }
-console.log(`copied prices.json, area-codes.json, shared/statusCore.js and db/schema.sql (version ${version}) into web/lib and site/lib`);
+console.log(`copied prices.json, area-codes.json, shared/statusCore.js, urls.js, dispatch.js and db/schema.sql (version ${version}) into web/lib and site/lib`);

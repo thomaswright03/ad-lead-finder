@@ -7,6 +7,7 @@ import { CONTACT_EMAIL, findPackage, priceOf, TERMS_VERSION } from '@/lib/site';
 import { checkOrder, flyerPhoneFrom } from '@/lib/orderCheck';
 import { clearFiles, getOrder, newId, saveFiles, saveOrder } from '@/lib/store';
 import { createCheckout, stripeOn } from '@/lib/stripe';
+import { logged } from '@/lib/log';
 
 const text = (fd, k, max = 500) => String(fd.get(k) || '').trim().slice(0, max);
 
@@ -19,7 +20,7 @@ export async function checkPromo(code) {
 /** The unpaid order a retry carries, if it really is this customer's (same email). */
 async function reusable(id, email) {
   if (!id) return null;
-  const o = await getOrder(id).catch(() => null);
+  const o = await getOrder(id).catch(logged('order: reading the order to retry', null));
   return o && o.status === 'unpaid' && String(o.email || '').toLowerCase() === email.toLowerCase() ? o : null;
 }
 

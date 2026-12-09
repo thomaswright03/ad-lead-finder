@@ -5,6 +5,7 @@ import { getOrder } from '@/lib/store';
 import { getCheckout, isOrdersCheckout, stripeOn } from '@/lib/stripe';
 import { orderPaid } from '@/lib/paid';
 import ClearDraft from './ClearDraft';
+import { logged } from '@/lib/log';
 
 export const metadata = { title: 'Order received · Wright AI Solutions' };
 export const dynamic = 'force-dynamic';
@@ -20,7 +21,9 @@ export default async function Thanks({ searchParams }) {
       if (s.payment_status === 'paid') {
         Object.assign(order, await orderPaid({ ...order, paidSession: sp.session }, 'stripe'));
       }
-    } catch {}
+    } catch (e) {
+      logged('thanks: checking the Stripe payment', null)(e);   // the webhook still marks it paid
+    }
   }
 
   const pkg = orderedPackage(order.package);

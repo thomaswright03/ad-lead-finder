@@ -1,4 +1,5 @@
 import { CODE, LOWEST, SITE } from './templates.js';
+import { appUrl, LIVE } from './urls';
 
 // The fixed wording of the first texts, with nothing else in this file so it can be tested on its
 // own. How it goes (Thomas, 2026-12-07): they agree to texts on the call; text 1 only asks if it
@@ -44,7 +45,10 @@ export const STOP_LINE = "(if you say STOP we'll leave you alone)";
  *  Animated (Basic is no longer sold; about 330 KB, small enough for a picture text). They are files of this
  *  app (public/examples), so the address always matches the version that is live. */
 export const examplePictures = () => {
-  const app = (process.env.APP_URL || process.env.CALLING_APP_URL || 'https://lead-calls-parkless.vercel.app').replace(/\/$/, '');
+  // Twilio fetches the pictures itself, so they need a public https address: a local copy uses the
+  // live app's (the same public example files), since Twilio can't reach localhost.
+  const own = appUrl({ self: true });
+  const app = own.startsWith('https://') ? own : LIVE.app;
   return ['quality.jpg', 'animated.mp4'].map((n) => `${app}/examples/${n}`);
 };
 

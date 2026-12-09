@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createHmac } from 'node:crypto';
-import { appUrl, LIVE_APP_URL } from '../lib/appUrl.js';
+import { appUrl, LIVE, siteUrl } from '../lib/urls.js';
 import { deliveryLabel } from '../lib/textStatus.js';
 
 test('the line under a text we sent says whether it arrived, in plain words', () => {
@@ -12,10 +12,13 @@ test('the line under a text we sent says whether it arrived, in plain words', ()
 });
 
 test('only production falls back to the live address; a test copy links to itself', () => {
-  assert.equal(appUrl({ APP_URL: 'https://x.example/' }), 'https://x.example');
-  assert.equal(appUrl({ VERCEL_ENV: 'production' }), LIVE_APP_URL);
-  assert.equal(appUrl({ VERCEL_ENV: 'preview', VERCEL_URL: 'lead-calls-abc.vercel.app' }), 'https://lead-calls-abc.vercel.app');
-  assert.equal(appUrl({}), 'http://localhost:3000');
+  assert.equal(appUrl({ env: { APP_URL: 'https://x.example/' } }), 'https://x.example');
+  assert.equal(appUrl({ env: { VERCEL_ENV: 'production' } }), LIVE.app);
+  assert.equal(appUrl({ self: true, env: { VERCEL_ENV: 'preview', VERCEL_URL: 'lead-calls-abc.vercel.app' } }), 'https://lead-calls-abc.vercel.app');
+  assert.equal(appUrl({ env: {} }), 'http://localhost:3000');
+  // The other app, seen from a preview: never the production address.
+  assert.equal(siteUrl({ env: { VERCEL_ENV: 'preview', VERCEL_URL: 'lead-calls-abc.vercel.app' } }), 'http://localhost:3001');
+  assert.equal(siteUrl({ env: { VERCEL_ENV: 'production' } }), LIVE.site);
 });
 
 const url = process.env.TEST_DATABASE_URL;
