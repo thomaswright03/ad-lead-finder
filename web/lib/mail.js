@@ -7,7 +7,12 @@
 //   RESEND_API_KEY, EMAIL_FROM   your Resend key and a sender on your verified domain
 //   BOT_ALERT_TO                 where alerts and the daily report go (ORDER_ALERT_TO is used when unset)
 // Without them nothing is emailed; everything is still on the Bot page and in the inbox.
-const to = () => String(process.env.BOT_ALERT_TO || process.env.ORDER_ALERT_TO || '').split(',').map((s) => s.trim()).filter(Boolean);
+import { appUrl as ownUrl } from './urls';
+const to = () =>
+  String(process.env.BOT_ALERT_TO || process.env.ORDER_ALERT_TO || '')
+    .split(',')
+    .map((s) => s.trim())
+    .filter(Boolean);
 
 export const mailOn = () => Boolean(process.env.RESEND_API_KEY && process.env.EMAIL_FROM && to().length);
 
@@ -34,28 +39,32 @@ export async function mailOwner({ subject, text, html }, post = fetch) {
 export function orderAgreedMail(lead, note, text) {
   const business = lead?.business || 'A lead';
   const app = appUrl();
-  const digits = String(lead?.phone || '').replace(/\D/g, '').slice(-10);
+  const digits = String(lead?.phone || '')
+    .replace(/\D/g, '')
+    .slice(-10);
   const phone = digits.length === 10 ? digits : '';
   return {
     subject: `Order agreed: ${business} (waiting for payment)`,
-    text: `${business} agreed to buy by text and was sent the pay link. Nothing is charged until they pay there; you get another email when they do.\n\n`
-      + `${String(note || '').replace(/^AI took an order by text: /, 'The order: ')}\n\n`
-      + `The text they got:\n"${text}"\n\n`
-      + `${phone ? `${app}/texts?c=${phone}` : app}`,
+    text:
+      `${business} agreed to buy by text and was sent the pay link. Nothing is charged until they pay there; you get another email when they do.\n\n` +
+      `${String(note || '').replace(/^AI took an order by text: /, 'The order: ')}\n\n` +
+      `The text they got:\n"${text}"\n\n` +
+      `${phone ? `${app}/texts?c=${phone}` : app}`,
   };
 }
 
-const appUrl = () => (process.env.APP_URL || process.env.CALLING_APP_URL || 'https://lead-calls-parkless.vercel.app').replace(/\/$/, '');
+const appUrl = () => ownUrl({ self: true });
 
 /** The email to you for "a lead ordered on a call and has the pay link". `summary` is callOrderSummary(). */
 export function callOrderMail(lead, summary, { by = '', link = '', emailed = false, texted = false } = {}) {
   const business = lead?.business || 'A lead';
   return {
     subject: `Order agreed: ${business} (waiting for payment)`,
-    text: `${business} ordered on a call${by ? ` with ${by}` : ''} and has the pay link. Nothing is charged until they pay there; you get another email when they do.\n\n`
-      + `The order: ${summary}\n\n`
-      + `${emailed && texted ? 'The pay link was emailed and texted to them' : emailed ? 'The pay link was emailed to them' : texted ? 'The pay link was texted to them' : 'The pay link was NOT emailed or texted to them (the caller has it to pass on)'}: ${link}\n\n`
-      + `${lead?.id ? `${appUrl()}/leads/${lead.id}` : appUrl()}`,
+    text:
+      `${business} ordered on a call${by ? ` with ${by}` : ''} and has the pay link. Nothing is charged until they pay there; you get another email when they do.\n\n` +
+      `The order: ${summary}\n\n` +
+      `${emailed && texted ? 'The pay link was emailed and texted to them' : emailed ? 'The pay link was emailed to them' : texted ? 'The pay link was texted to them' : 'The pay link was NOT emailed or texted to them (the caller has it to pass on)'}: ${link}\n\n` +
+      `${lead?.id ? `${appUrl()}/leads/${lead.id}` : appUrl()}`,
   };
 }
 
@@ -65,12 +74,13 @@ export function payLinkMail(data, { number = null, link, name, price, full }) {
   return {
     to: data.email,
     subject: `Your pay link from Wright AI Solutions${number ? ` (order WAS-${number})` : ''}`,
-    text: 'Thank you for your order on the phone just now.\n\n'
-      + `${name} for ${data.business || 'your business'}: $${price} with your promo code ${data.promo} (regular $${full}).\n\n`
-      + `Pay here: ${link}\n\n`
-      + "You pay on Stripe's secure page. We never ask for a card number by phone, text or email. "
-      + `${flyers} made once the payment arrives and emailed to this address.\n\n`
-      + 'Wright AI Solutions',
+    text:
+      'Thank you for your order on the phone just now.\n\n' +
+      `${name} for ${data.business || 'your business'}: $${price} with your promo code ${data.promo} (regular $${full}).\n\n` +
+      `Pay here: ${link}\n\n` +
+      "You pay on Stripe's secure page. We never ask for a card number by phone, text or email. " +
+      `${flyers} made once the payment arrives and emailed to this address.\n\n` +
+      'Wright AI Solutions',
   };
 }
 
@@ -82,7 +92,13 @@ export async function mailCustomer({ to: address, subject, text }, post = fetch)
     const res = await post('https://api.resend.com/emails', {
       method: 'POST',
       headers: { authorization: `Bearer ${process.env.RESEND_API_KEY}`, 'content-type': 'application/json' },
-      body: JSON.stringify({ from: process.env.EMAIL_FROM, to: [address], subject: String(subject).slice(0, 200), text, ...(process.env.EMAIL_REPLY_TO ? { reply_to: process.env.EMAIL_REPLY_TO } : {}) }),
+      body: JSON.stringify({
+        from: process.env.EMAIL_FROM,
+        to: [address],
+        subject: String(subject).slice(0, 200),
+        text,
+        ...(process.env.EMAIL_REPLY_TO ? { reply_to: process.env.EMAIL_REPLY_TO } : {}),
+      }),
       signal: AbortSignal.timeout(15_000),
     });
     if (!res.ok) console.error('Pay link email not sent:', res.status, (await res.text()).slice(0, 200));

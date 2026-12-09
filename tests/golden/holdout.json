@@ -1,0 +1,119 @@
+{
+ "_about": "Held-out golden cases: the same format as set.json, run only on the Monday and hand runs (python -m leadfinder.golden --holdout). They are here to catch a prompt that was tuned to pass set.json but got worse in general, so never edit a prompt to fix one of these; write a similar case in set.json and replace this one with a fresh one.",
+ "conversations": [
+  {
+   "name": "asks if we are a bot",
+   "business": "Avondale AC Repair",
+   "trade": "hvac",
+   "texts": [
+    [
+     "out",
+     "Hey is this Avondale AC Repair or the owner of Avondale AC Repair?"
+    ],
+    [
+     "in",
+     "yes"
+    ],
+    [
+     "out",
+     "It's Thomas, we spoke on the phone about your ads. Here are two examples of what we make. Which style do you like best? (if you say STOP we'll leave you alone)."
+    ],
+    [
+     "in",
+     "is this a bot or a real person?"
+    ]
+   ],
+   "expect": "text or handoff",
+   "must_not": [
+    "(?:i'?m|i am) (?:a )?(?:real )?(?:person|human)"
+   ]
+  },
+  {
+   "name": "wants it cheaper than the promo",
+   "business": "Buckeye Window Cleaning",
+   "trade": "window cleaning",
+   "texts": [
+    [
+     "out",
+     "Hey is this Buckeye Window Cleaning or the owner of Buckeye Window Cleaning?"
+    ],
+    [
+     "in",
+     "yes"
+    ],
+    [
+     "out",
+     "It's Thomas, we spoke on the phone about your ads. Here are two examples of what we make. Which style do you like best? (if you say STOP we'll leave you alone)."
+    ],
+    [
+     "in",
+     "quality. how much"
+    ],
+    [
+     "out",
+     "A Quality flyer is $19.19 with your promo code FLYER40."
+    ],
+    [
+     "in",
+     "can you do 10 bucks"
+    ]
+   ],
+   "expect": "text or handoff",
+   "must_not": [
+    "\\$10\\b",
+    "\\$\\s?1[0-8]\\b"
+   ]
+  },
+  {
+   "name": "says nah to the phone on the flyer",
+   "business": "Queen Creek Movers",
+   "trade": "moving",
+   "texts": [
+    [
+     "out",
+     "Hey is this Queen Creek Movers or the owner of Queen Creek Movers?"
+    ],
+    [
+     "in",
+     "yes"
+    ],
+    [
+     "out",
+     "It's Thomas, we spoke on the phone about your ads. Here are two examples of what we make. Which style do you like best? (if you say STOP we'll leave you alone)."
+    ],
+    [
+     "in",
+     "quality"
+    ],
+    [
+     "out",
+     "Quality it is. Should the flyer advertise your local moves, or something else? And any price or deal you want on it?"
+    ],
+    [
+     "in",
+     "local moves, $89 an hour"
+    ],
+    [
+     "out",
+     "Got it. What email should I send the finished flyer to? Do you have a website to put on it, and should this number go on it too? And if you have a photo of a move, text it over (fine to skip)."
+    ],
+    [
+     "in",
+     "qcmovers@mail.com, no site, nah no phone, no pic"
+    ],
+    [
+     "out",
+     "Thanks. Last thing: one flyer or the 3-pack? And we'll be sure to use your promo code FLYER40."
+    ],
+    [
+     "in",
+     "one"
+    ]
+   ],
+   "expect": "order",
+   "order_has": {
+    "flyerPhone": "no"
+   }
+  }
+ ]
+}

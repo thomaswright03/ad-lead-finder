@@ -7,12 +7,17 @@ for (const width of [375, 390, 768, 1440, 2560]) {
     await page.setViewportSize({ width, height: 900 });
     await page.goto(`${SITE}/`);
     await page.evaluate(async () => {
-      for (let y = 0; y < document.body.scrollHeight; y += 400) { window.scrollTo(0, y); await new Promise((r) => setTimeout(r, 20)); }
+      for (let y = 0; y < document.body.scrollHeight; y += 400) {
+        window.scrollTo(0, y);
+        await new Promise((r) => setTimeout(r, 20));
+      }
     });
-    const boxes = await page.$$eval('main img, main video', (els) => els.map((e) => {
-      const r = e.getBoundingClientRect();
-      return { name: e.getAttribute('src') || e.getAttribute('poster'), w: r.width, h: r.height };
-    }));
+    const boxes = await page.$$eval('main img, main video', (els) =>
+      els.map((e) => {
+        const r = e.getBoundingClientRect();
+        return { name: e.getAttribute('src') || e.getAttribute('poster'), w: r.width, h: r.height };
+      }),
+    );
     expect(boxes.length).toBeGreaterThanOrEqual(4); // the before-and-after pair, then Quality and Animated (Basic retired Dec 9)
     for (const b of boxes) expect(Math.abs(b.w / b.h - 0.5625), `${b.name} is ${b.w}x${b.h}`).toBeLessThan(0.0057);
     const { scrollWidth, clientWidth } = await page.evaluate(() => ({ scrollWidth: document.documentElement.scrollWidth, clientWidth: document.documentElement.clientWidth }));
@@ -21,15 +26,14 @@ for (const width of [375, 390, 768, 1440, 2560]) {
 }
 
 test('order form: every problem at once, the promo code, and one order for a double click', async ({ page }, info) => {
-  const business = `E2E Pool Co (${info.project.name})`;   // each browser places its own order
+  const business = `E2E Pool Co (${info.project.name})`; // each browser places its own order
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto(`${SITE}/order?package=quality`);
   await page.getByRole('button', { name: /place order|continue to payment/i }).click();
   await expect(page.locator('.err[role=alert]')).toContainText('Please fix');
   await expect(page.locator('.field-err').first()).toBeVisible();
 
-  await page.fill('#promo', 'FLYER40');
-  await page.getByRole('button', { name: 'Apply' }).click();
+  await page.fill('#promo', 'FLYER40'); // checked by itself as you type: there is no Apply button
   await expect(page.locator('.promo-ok')).toContainText('40% off');
   await expect(page.locator('.summary .total')).toHaveText('$19.19');
 
@@ -47,11 +51,14 @@ test('order form: every problem at once, the promo code, and one order for a dou
   try {
     const rows = await sql`select data->>'business' as b from orders where data->>'business' = ${business}`;
     expect(rows.length).toBe(1);
-  } finally { await sql.end(); }
+  } finally {
+    await sql.end();
+  }
 });
 
-// A tiny real PNG (1x1), as an upload from the phone's photo library.
-const PNG = Buffer.from('89504e470d0a1a0a0000000d4948445200000001000000010802000000907753de0000000c49444154789c63f8ffff3f0005fe02fea7359d510000000049454e44ae426082', 'hex');
+// A tiny real PNG (1x1, valid checksums: the form refuses files a browser can't open), as an upload
+// from the phone's photo library.
+const PNG = Buffer.from('89504e470d0a1a0a0000000d4948445200000001000000010802000000907753de0000000c49444154789c63f8ffff3f0005fe02fe0def46b80000000049454e44ae426082', 'hex');
 
 test('order form: pictures stay chosen after a failed try, and the customer picks the number on the flyer', async ({ page }, info) => {
   const business = `E2E Phone Choice (${info.project.name})`;
@@ -67,8 +74,8 @@ test('order form: pictures stay chosen after a failed try, and the customer pick
   await page.fill('#signature', 'Pat Example');
   await page.getByLabel('A different business number').check();
   await page.fill('#flyerPhoneOther', '602-555-0199');
-  await expect(page.getByTestId('pv-call')).toContainText('602-555-0199');
-  await expect(page.locator('.agreement-line')).toContainText('Phone on your flyer: 602-555-0199');
+  await expect(page.getByTestId('pv-call')).toContainText('(602) 555-0199');
+  await expect(page.locator('.agreement-line')).toContainText('Phone on your flyer: (602) 555-0199');
   // Business name left empty: the order comes back with a problem, and both pictures are still chosen.
   await page.getByRole('button', { name: /place order|continue to payment/i }).click();
   await expect(page.locator('.err[role=alert]')).toContainText('Please fix');
@@ -83,7 +90,9 @@ test('order form: pictures stay chosen after a failed try, and the customer pick
     expect(row.data.flyerPhone).toBe('602-555-0199');
     expect(row.data.adFiles.length).toBe(1);
     expect(row.data.photoFiles.length).toBe(1);
-  } finally { await sql.end(); }
+  } finally {
+    await sql.end();
+  }
 });
 
 test('order form: a typed promo code changes the signed price without pressing Apply', async ({ page }, info) => {
@@ -91,7 +100,7 @@ test('order form: a typed promo code changes the signed price without pressing A
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto(`${SITE}/order?package=quality`);
   await expect(page.locator('.agreement-line')).toContainText('$31.99');
-  await page.fill('#promo', 'FLYER40');   // typed, Apply never pressed
+  await page.fill('#promo', 'FLYER40'); // typed, Apply never pressed
   await expect(page.locator('.agreement-line')).toContainText('$19.19');
   await expect(page.locator('.summary .total')).toHaveText('$19.19');
   await page.fill('#business', business);
@@ -107,7 +116,9 @@ test('order form: a typed promo code changes the signed price without pressing A
   try {
     const [o] = await sql`select data->>'price' as price, data->>'promo' as promo from orders where data->>'business' = ${business}`;
     expect([Number(o.price), o.promo]).toEqual([19.19, 'FLYER40']);
-  } finally { await sql.end(); }
+  } finally {
+    await sql.end();
+  }
 });
 
 test('unknown order pages answer 404 with a friendly page', async ({ page }) => {
@@ -132,7 +143,9 @@ for (const width of [390, 1440]) {
     await expect(page.getByTestId('pv-business')).toHaveText('Dunkwell Pool Care');
 
     const requests = [];
-    page.on('request', (r) => { if (!r.url().startsWith('data:') && !r.url().startsWith('blob:')) requests.push(r.url()); });
+    page.on('request', (r) => {
+      if (!r.url().startsWith('data:') && !r.url().startsWith('blob:')) requests.push(r.url());
+    });
     await page.locator('#business').pressSequentially('Saguaro Pool Pros', { delay: 5 });
     await page.fill('#service', 'Weekly pool cleaning');
     await page.fill('#priceInfo', '$129 a month');

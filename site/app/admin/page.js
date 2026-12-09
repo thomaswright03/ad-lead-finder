@@ -20,15 +20,19 @@ export default async function Admin() {
   const [{ status, extras }, hold] = await Promise.all([fullStatus(), flyerHold().catch(logged('admin page: flyerHold()', false))]);
   const s = extras.stats || {};
   return (
-    <main className="wrap page admin">
+    <main id="main" tabIndex={-1} className="wrap page admin">
       <div className="row">
         <div>
           <div className="kicker">Admin</div>
-          <h2>Is everything working?</h2>
+          <h1 className="page-title">Is everything working?</h1>
         </div>
         <div className="admin-actions">
-          <a href="/admin/status.json" className="btn small ghost">As JSON</a>
-          <form action={adminLogout}><button className="btn small ghost">Sign out</button></form>
+          <a href="/admin/status.json" className="btn small ghost">
+            As JSON
+          </a>
+          <form action={adminLogout}>
+            <button className="btn small ghost">Sign out</button>
+          </form>
         </div>
       </div>
       <Refresh checkedAt={status.checked_at} />
@@ -36,26 +40,63 @@ export default async function Admin() {
 
       <h3>Orders</h3>
       <div className="stats">
-        <div><b>{s.day ?? '–'}</b><span>orders today</span></div>
-        <div><b>{s.week ?? '–'}</b><span>orders this week</span></div>
-        <div><b>{s.paidWeek ?? '–'}</b><span>paid this week</span></div>
-        <div><b>{s.revenueWeek != null ? money(Math.round(s.revenueWeek * 100) / 100) : '–'}</b><span>taken in this week</span></div>
-        <div className={s.stuck ? 'bad' : ''}><b>{s.stuck ?? '–'}</b><span>paid, no flyer after 1 hr</span></div>
-        <div className={s.failed ? 'bad' : ''}><b>{s.failed ?? '–'}</b><span>flyers failed</span></div>
-        <div><b>{s.needsPhoto ?? '–'}</b><span>need a photo</span></div>
-        <div><b>{s.toSend ?? '–'}</b><span>ready to send</span></div>
+        <div>
+          <b>{s.day ?? '–'}</b>
+          <span>orders today</span>
+        </div>
+        <div>
+          <b>{s.week ?? '–'}</b>
+          <span>orders this week</span>
+        </div>
+        <div>
+          <b>{s.paidWeek ?? '–'}</b>
+          <span>paid this week</span>
+        </div>
+        <div>
+          <b>{s.revenueWeek != null ? money(Math.round(s.revenueWeek * 100) / 100) : '–'}</b>
+          <span>taken in this week</span>
+        </div>
+        <div className={s.stuck ? 'bad' : ''}>
+          <b>{s.stuck ?? '–'}</b>
+          <span>paid, no flyer after 1 hr</span>
+        </div>
+        <div className={s.failed ? 'bad' : ''}>
+          <b>{s.failed ?? '–'}</b>
+          <span>flyers failed</span>
+        </div>
+        <div>
+          <b>{s.needsPhoto ?? '–'}</b>
+          <span>need a photo</span>
+        </div>
+        <div>
+          <b>{s.toSend ?? '–'}</b>
+          <span>ready to send</span>
+        </div>
       </div>
       {extras.recent.length > 0 && (
         <div className="scroll-x">
           <table>
-            <thead><tr><th>When</th><th>Business</th><th>Package</th><th>Payment</th><th>Flyer</th><th>Sent</th></tr></thead>
+            <thead>
+              <tr>
+                <th>When</th>
+                <th>Business</th>
+                <th>Package</th>
+                <th>Payment</th>
+                <th>Flyer</th>
+                <th>Sent</th>
+              </tr>
+            </thead>
             <tbody>
               {extras.recent.map((o) => (
                 <tr key={o.id}>
                   <td>{when(o.createdAt)}</td>
                   <td>{o.business}</td>
-                  <td>{orderedPackage(o.package)?.name || o.package} · {money(Number(o.price) || 0)}</td>
-                  <td><span className={`status ${o.status}`}>{PAY_WORDS[o.status] || o.status}</span></td>
+                  <td>
+                    {orderedPackage(o.package)?.name || o.package} · {money(Number(o.price) || 0)}
+                  </td>
+                  <td>
+                    <span className={`status ${o.status}`}>{PAY_WORDS[o.status] || o.status}</span>
+                  </td>
                   <td>{o.flyer ? FLYER[o.flyer.status] || o.flyer.status : o.status === 'paid' ? 'Being made' : '–'}</td>
                   <td>{o.sentAt ? when(o.sentAt) : '–'}</td>
                 </tr>
@@ -64,25 +105,41 @@ export default async function Admin() {
           </table>
         </div>
       )}
-      <p><a href="/orders">Open the orders inbox</a></p>
+      <p>
+        <a href="/orders">Open the orders inbox</a>
+      </p>
 
       <h3>Recent flyer runs</h3>
       {extras.runs.length ? (
         <div className="scroll-x">
           <table>
-            <thead><tr><th>Started</th><th>Started by</th><th>Result</th></tr></thead>
+            <thead>
+              <tr>
+                <th>Started</th>
+                <th>Started by</th>
+                <th>Result</th>
+              </tr>
+            </thead>
             <tbody>
               {extras.runs.map((r) => (
                 <tr key={r.id}>
-                  <td><a href={r.url} target="_blank" rel="noreferrer">{when(r.at)}</a></td>
+                  <td>
+                    <a href={r.url} target="_blank" rel="noreferrer">
+                      {when(r.at)}
+                    </a>
+                  </td>
                   <td>{r.event === 'workflow_dispatch' ? 'Paid order or by hand' : r.event === 'schedule' ? 'Daily run' : r.event}</td>
-                  <td><span className={`run ${r.conclusion || r.status}`}>{RUN(r)}</span></td>
+                  <td>
+                    <span className={`run ${r.conclusion || r.status}`}>{RUN(r)}</span>
+                  </td>
                 </tr>
               ))}
             </tbody>
           </table>
         </div>
-      ) : <p className="muted">No runs to show.</p>}
+      ) : (
+        <p className="muted">No runs to show.</p>
+      )}
 
       <section className="settings-area" aria-labelledby="settings">
         <h2 id="settings">Settings</h2>
@@ -90,9 +147,17 @@ export default async function Admin() {
 
         <div className="card">
           <h3>Flyer emails to customers</h3>
-          <p>{hold
-            ? <><b>On hold.</b> A finished flyer waits for you on the orders page and is not emailed to the customer until you press Send there.</>
-            : <><b>Sent automatically.</b> A finished flyer on a paid order is emailed to the customer as soon as it is made.</>}</p>
+          <p>
+            {hold ? (
+              <>
+                <b>On hold.</b> A finished flyer waits for you on the orders page and is not emailed to the customer until you press Send there.
+              </>
+            ) : (
+              <>
+                <b>Sent automatically.</b> A finished flyer on a paid order is emailed to the customer as soon as it is made.
+              </>
+            )}
+          </p>
           <p className="muted">Hold them if flyers start coming out wrong. It takes effect for the next flyer, with no redeploy.</p>
           <form action={flyerHoldAction}>
             <input type="hidden" name="hold" value={hold ? 'off' : 'on'} />
@@ -105,7 +170,9 @@ export default async function Admin() {
         <div className="settings">
           {extras.settings.map((x) => (
             <div key={x.key} className={x.problem ? 'missing' : x.set ? 'on' : x.optional ? 'opt' : 'missing'} title={x.problem || undefined}>
-              <code>{x.key}</code><span>{x.problem || x.use}</span><b>{x.problem ? 'Too short' : x.set ? 'Set' : x.optional ? 'Not set' : 'Missing'}</b>
+              <code>{x.key}</code>
+              <span>{x.problem || x.use}</span>
+              <b>{x.problem ? 'Too short' : x.set ? 'Set' : x.optional ? 'Not set' : 'Missing'}</b>
             </div>
           ))}
         </div>

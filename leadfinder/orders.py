@@ -34,6 +34,10 @@ from .scorer import _media_type
 log = logging.getLogger(__name__)
 
 ORDER_ID = re.compile(r"^[0-9a-f-]+$", re.I)
+# A run holds its claim on an order while it builds it; one this old is from a run that died.
+CLAIM_MINUTES = 90
+# Runs that may start one order's flyer before it is marked failed (a run cut off counts as one).
+MAX_ATTEMPTS = 3
 MAX_UPLOAD = 12_000_000
 
 
@@ -108,10 +112,10 @@ def build(order: dict, d: dict, photo: bytes | None, version: int = 1, **kw):
     if which == "basic":
         return tiers.basic({**order, "phone": d.get("phone")}, version)
     flyer = remake({**d, "version": version}, customer_photo=photo, **kw)
-    if which == "animated" and _status(flyer) == "done":
-        flyer.video = tiers.animate(flyer.html)
+    if which == "animated" and flyer is not None and _status(flyer) == "done":
+        flyer.video = tiers.animate(flyer.html) or tiers.animate(flyer.html)  # one more try before giving up
         if not flyer.video:
-            flyer.notes += "\n\nThe animation could not be made, so only the still flyer is here. Remake this order to try again."
+            flyer.notes += "\n\nThe animation could not be made (tried twice), so the flyer was held: it was NOT emailed as a still. Remake this order to try again."
     return flyer
 
 
@@ -165,6 +169,11 @@ def fact_check(order: dict, status: str, flyers: list) -> str | None:
     if status != "done":
         return None
     problems = check_all(order, flyers, flyer_phone(order))
+    if tier(order) == "animated":  # an Animated order is never sent as a still, as if it were complete
+        missing = [n for n, f in enumerate(flyers, 1) if f is not None and not getattr(f, "video", None)]
+        if missing:
+            which = "" if len(flyers) == 1 else f" (version {', '.join(map(str, missing))})"
+            problems.append(f"The animation could not be made{which}, so the Animated order would only be a still.")
     if problems:
         log.warning("  fact check: %d problem(s), held for the owner: %s", len(problems), " | ".join(problems))
     else:
@@ -243,23 +252,65 @@ def tell_site(oid: str, site: str | None = None, post=None) -> bool:
     url = f"{site}/api/alerts/flyer?id={urllib.parse.quote(oid)}"
     try:
         if post:
-            post(url)
+            raw = post(url)
         else:
-            urllib.request.urlopen(urllib.request.Request(url, method="POST", headers={"User-Agent": "flyer-maker"}), timeout=20).read()
+            raw = urllib.request.urlopen(urllib.request.Request(url, method="POST", headers={"User-Agent": "flyer-maker"}), timeout=20).read()
+        # The site's answer says whether the customer was emailed: logged, so the run shows it.
+        try:
+            said = json.loads(raw or b"{}")
+        except ValueError:
+            said = {}
+        if isinstance(said, dict) and said:
+            log.info(
+                "  customer emailed: %s; owner told: %s%s",
+                "yes" if said.get("delivered") else "no",
+                "yes" if said.get("sent") else "no",
+                f" ({said['said']})" if said.get("said") else "",
+            )
         return True
     except Exception as e:  # noqa: BLE001
         log.warning("  could not tell the site about %s: %s", oid, e)
         return False
 
 
+def waiting(db, older: int = 0) -> int:
+    """How many paid orders wait for a flyer that no run is making right now (what make_from_db would
+    take). ``older``: only those paid at least that many minutes ago."""
+    row = db.execute(
+        """select count(*) from orders where flyer_status is null and status = 'paid'
+             and (flyer_claimed_at is null or flyer_claimed_at < now() - make_interval(mins => %s))
+             and (%s <= 0 or (case when data->>'paidAt' ~ '^\\d{4}-\\d\\d-\\d\\dT' then (data->>'paidAt')::timestamptz else created_at end)
+                 < now() - make_interval(mins => %s))""",
+        (CLAIM_MINUTES, older, older),
+    ).fetchone()
+    return int(row[0])
+
+
 def make_from_db(db, limit: int = 5, include_unpaid: bool = False, only: str | None = None, **kw) -> dict:
     """Make flyers for paid orders in the database that don't have one, and save each back to its
     row. A failed one is left marked 'failed' so it isn't retried every run; --id retries it."""
+    # A flyer whose run was killed (the 75-minute limit) keeps being picked up; after MAX_ATTEMPTS
+    # it is marked failed instead, and the site emails the owner, rather than trying twice a day forever.
+    for (oid,) in db.execute(
+        """update orders set flyer_status = 'failed', flyer_claimed_at = null,
+             flyer_notes = concat_ws(E'\n\n', flyer_notes, %s::text)
+           where flyer_status is null and status = 'paid' and flyer_attempts >= %s
+             and (flyer_claimed_at is null or flyer_claimed_at < now() - make_interval(mins => %s))
+           returning id""",
+        (f"Stopped after {MAX_ATTEMPTS} runs that never finished this flyer (each was cut off). Remake it from the Orders page to try again.", MAX_ATTEMPTS, CLAIM_MINUTES),
+    ).fetchall():
+        log.warning("Order %s: gave up after %d unfinished runs", oid, MAX_ATTEMPTS)
+        tell_site(oid)
+    # Claimed in one statement (skip locked): two runs at the same moment never take the same order.
     rows = db.execute(
-        """select id, data from orders
-           where (%s::text is not null and id = %s) or (%s::text is null and flyer_status is null and (status = 'paid' or %s))
-           order by created_at limit %s""",
-        (only, only, only, include_unpaid, limit),
+        """update orders set flyer_claimed_at = now(), flyer_attempts = flyer_attempts + 1
+           where id in (
+             select id from orders
+             where ((%s::text is not null and id = %s) or (%s::text is null and flyer_status is null and (status = 'paid' or %s)))
+               and (flyer_claimed_at is null or flyer_claimed_at < now() - make_interval(mins => %s))
+             order by created_at limit %s for update skip locked)
+           returning id, data""",
+        (only, only, only, include_unpaid, CLAIM_MINUTES, limit),
     ).fetchall()
     log.info("%d order(s) to make", len(rows))
     counts: dict[str, int] = {}
@@ -280,14 +331,14 @@ def make_from_db(db, limit: int = 5, include_unpaid: bool = False, only: str | N
             db.execute("insert into order_flyers (order_id, n, html, png, video, caption) values (%s, %s, %s, %s, %s, %s)", (oid, n, extra.html, extra.png, extra.video, extra.caption))
         db.execute(
             """update orders set flyer_status = %s, flyer_html = %s, flyer_png = %s, flyer_video = %s,
-                 flyer_notes = %s, flyer_caption = %s, flyer_check = %s, flyer_made_at = now() where id = %s""",
+                 flyer_notes = %s, flyer_caption = %s, flyer_check = %s, flyer_made_at = now(), flyer_claimed_at = null where id = %s""",
             (
                 status,
-                first.html if done else None,
-                first.png if done else None,
-                first.video if done else None,
+                first.html if done and first else None,
+                first.png if done and first else None,
+                first.video if done and first else None,
                 with_check(all_notes(flyers), check),
-                first.caption if done else None,
+                first.caption if done and first else None,
                 check,
                 oid,
             ),
@@ -305,7 +356,16 @@ def main() -> None:
     ap.add_argument("--id", help="make (or remake) just this order")
     ap.add_argument("--include-unpaid", action="store_true", help="also make flyers for orders not marked paid")
     ap.add_argument("--limit", type=int, default=5)
+    ap.add_argument("--waiting", action="store_true", help="only print how many paid orders wait for a flyer (database)")
+    ap.add_argument("--older", type=int, default=0, help="with --waiting: only orders paid at least this many minutes ago")
     args = ap.parse_args()
+    if args.waiting:
+        from .pgstore import PgStore
+
+        store = PgStore()
+        print(waiting(store.db, args.older))
+        store.db.close()
+        return
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s", datefmt="%H:%M:%S")
     if args.db:
         from .pgstore import PgStore

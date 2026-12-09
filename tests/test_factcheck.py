@@ -89,3 +89,130 @@ def test_a_failed_check_holds_the_order_flyer(tmp_path, monkeypatch):
     bad.html = GOOD
     assert orders.make(order, tmp_path) == "done"
     assert json.loads((tmp_path / "flyers" / order["id"] / "status.json").read_text())["check"] == ""
+
+
+def test_two_flyer_runs_never_build_the_same_order():
+    """make_from_db claims each order in one statement, so a second run at the same time skips it.
+    Needs a throwaway Postgres: TEST_DATABASE_URL=postgresql://... pytest (CI starts one)."""
+    import json
+    import os
+    import threading
+
+    import pytest
+
+    url = os.environ.get("TEST_DATABASE_URL")
+    if not url:
+        pytest.skip("TEST_DATABASE_URL not set")
+    from leadfinder.pgstore import connect
+
+    db = connect(url)
+    oid = f"20261209-claim{os.getpid()}"
+    try:
+        before, before15 = orders.waiting(db), orders.waiting(db, older=15)
+        db.execute("insert into orders (id, status, data) values (%s, 'paid', %s)", (oid, json.dumps({**ORDER, "id": oid, "package": "quality", "paidAt": "2099-01-01T00:00:00Z"})))
+        assert orders.waiting(db) == before + 1  # the lead run installs the flyer maker only when this is above 0
+        assert orders.waiting(db, older=15) == before15  # just paid: not yet "waiting too long"
+        db.execute("update orders set data = data || jsonb_build_object('paidAt', to_json(now() - interval '20 minutes') #>> '{}') where id = %s", (oid,))
+        assert orders.waiting(db, older=15) == before15 + 1  # the hourly bot run starts the flyer run for it
+        built = []
+        gate = threading.Barrier(2)
+
+        def fake_build(order, d, photo, **kw):
+            built.append(order["id"])
+            return "failed", [None]
+
+        def run():
+            conn = connect(url)
+            try:
+                gate.wait()
+                orders.make_from_db(conn, only=None, site_photos=[])
+            finally:
+                conn.close()
+
+        old_build, old_own, old_tell = orders.build_all, orders.own_photos, orders.tell_site
+        orders.build_all, orders.own_photos, orders.tell_site = fake_build, (lambda *a, **k: []), (lambda *a, **k: False)
+        try:
+            threads = [threading.Thread(target=run) for _ in range(2)]
+            for t in threads:
+                t.start()
+            for t in threads:
+                t.join()
+        finally:
+            orders.build_all, orders.own_photos, orders.tell_site = old_build, old_own, old_tell
+        assert built.count(oid) == 1
+        assert db.execute("select flyer_claimed_at from orders where id = %s", (oid,)).fetchone()[0] is None  # released when saved
+    finally:
+        db.execute("delete from orders where id = %s", (oid,))
+        db.close()
+
+
+def test_blind_spots_found_in_round_12():
+    from leadfinder.factcheck import check
+
+    order = {
+        "business": "Ace Fence",
+        "service": "Wood fence repair",
+        "area": "Chandler",
+        "priceInfo": "$129 a month",
+        "deal": "",
+        "notes": "Family owned since 2009",
+        "promo": "",
+        "flyerPhone": "6025550123",
+        "website": "acefence.com",
+    }
+    tail = "<p>Chandler</p><p>602-555-0123</p><p>acefence.com</p>"
+    assert check(order, "<h1>Fence broken?</h1><p>$129 a month</p>" + tail) == []
+    assert any("$2009" in p for p in check(order, "<p>$2009 value</p>" + tail))  # a year is not a price
+    assert any("129%" in p for p in check(order, "<p>129% better</p>" + tail))
+    assert any("Tennessee" in p for p in check(order, "<p>Serving Middle Tennessee</p>" + tail))
+    assert any("Scottsdale" in p for p in check(order, "<p>Chandler and Scottsdale</p><p>602-555-0123</p><p>acefence.com</p>"))
+    assert any("tomorrow" in p for p in check(order, "<p>Ends tomorrow</p>" + tail))
+    assert any("5-star" in p for p in check(order, "<p>5-star rated</p>" + tail))
+    assert any("#1" in p for p in check(order, "<p>#1 choice</p>" + tail))
+    assert any("bogo" in p for p in check(order, "<p>BOGO</p>" + tail))
+    # Arizona next to an Arizona town, and the order's own words, are fine.
+    assert check(order, "<h1>Fence broken?</h1><p>Chandler, Arizona</p><p>602-555-0123</p><p>acefence.com</p>") == []
+    deal = {**order, "deal": "Buy one gate, get one half off this weekend"}
+    assert check(deal, "<p>Half off this weekend</p>" + tail) == []
+
+
+def test_an_animated_order_without_its_animation_is_held():
+    order = {"package": "animated", "business": "Ace Fence", "service": "Fence repair", "area": "Chandler", "flyerPhone": "6025550123"}
+    still = SimpleNamespace(html="<p>Fence broken? Chandler 602-555-0123</p>", caption="", fixes="", video=None)
+    problems = orders.fact_check(order, "done", [still])
+    assert any("animation could not be made" in p for p in problems.splitlines())
+    moving = SimpleNamespace(**{**vars(still), "video": b"mp4"})
+    assert "animation" not in orders.fact_check(order, "done", [moving])
+
+
+def test_a_flyer_cut_off_three_times_is_marked_failed_not_retried_forever():
+    """Needs a throwaway Postgres: TEST_DATABASE_URL=postgresql://... pytest (CI starts one)."""
+    import json
+    import os
+
+    import pytest
+
+    url = os.environ.get("TEST_DATABASE_URL")
+    if not url:
+        pytest.skip("TEST_DATABASE_URL not set")
+    from leadfinder.pgstore import connect
+
+    db = connect(url)
+    oid = f"20261209-cap{os.getpid()}"
+    told, built = [], []
+    old = orders.build_all, orders.tell_site
+    try:
+        db.execute(
+            "insert into orders (id, status, data, flyer_attempts, flyer_claimed_at) values (%s, 'paid', %s, %s, now() - interval '3 hours')",
+            (oid, json.dumps({**ORDER, "id": oid, "package": "quality"}), orders.MAX_ATTEMPTS),
+        )
+        orders.build_all = lambda order, *a, **k: (built.append(order["id"]), ("failed", [None]))[1]
+        orders.tell_site = lambda o, *a, **k: told.append(o) or True
+        orders.make_from_db(db, only=None, site_photos=[])
+        status, notes = db.execute("select flyer_status, flyer_notes from orders where id = %s", (oid,)).fetchone()
+        assert status == "failed" and "Stopped after 3 runs" in notes
+        assert oid not in built and oid in told  # never started again; the owner is told
+    finally:
+        orders.build_all, orders.tell_site = old
+        db.execute("delete from orders where id = %s", (oid,))
+        db.close()

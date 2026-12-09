@@ -5,4 +5,11 @@ import { tenDigits } from './twilio.js';
 export const MAX_TEST_PHONES = 5;
 
 /** "(801) 555-0100, 602-555-0101" -> ['8015550100', '6025550101'], without doubles. */
-export const readTestPhones = (text) => [...new Set(String(text || '').split(/[,;\n]+/).map(tenDigits).filter(Boolean))];
+export const readTestPhones = (text) => [
+  ...new Set(
+    String(text || '')
+      .split(/[,;\n]+/)
+      .map(tenDigits)
+      .filter(Boolean),
+  ),
+];

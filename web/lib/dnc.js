@@ -57,8 +57,9 @@ export const dncDueSql = () => sql`(length(${DIGITS}) = 10 and not ${outsideArea
  * check: the owner's own test phones (lib/testNumbers.js), a number outside our area codes (our
  * registry subscription does not cover it) and a business from the owner's own screenshot.
  */
+/** @param {string} phone */
 export async function dncFor(phone) {
-  if (outsideArea(phone) || await isTestPhone(phone)) return 'clear';
+  if (outsideArea(phone) || (await isTestPhone(phone))) return 'clear';
   await dncTable();
   const [shot] = await sql`select 1 from leads where source = 'screenshot'
     and right(regexp_replace(coalesce(phone, ''), '\\D', '', 'g'), 10) = ${phone} limit 1`;
@@ -74,6 +75,7 @@ export async function savedList() {
 }
 
 /** Imports are uploaded one area code at a time; an upload left unfinished for a day is thrown away. */
+/** @param {{ upload: string, area: string, numbers: number, bits: Buffer }} part */
 export async function stageArea({ upload, area, numbers, bits }) {
   await dncTable();
   await sql`delete from dnc_list_uploads where created_at < now() - interval '1 day'`;
@@ -86,6 +88,7 @@ export async function stageArea({ upload, area, numbers, bits }) {
  * list stays in place until the next import), then every lead number in them is checked. `listDate`
  * is when the file was downloaded: the 31 days count from it.
  */
+/** @param {{ upload: string, areas: string[], fileName: string, listDate: string | Date }} list */
 export async function replaceList({ upload, areas, fileName, listDate }, by = /** @type {string | null} */ (null)) {
   await dncTable();
   return sql.begin(async (tx) => {
@@ -106,6 +109,7 @@ export async function replaceList({ upload, areas, fileName, listDate }, by = /*
 }
 
 /** Counts for the page: leads still being worked, by where their number stands. */
+/** @param {string[]} openStatuses */
 export async function dncSummary(openStatuses) {
   await dncTable();
   const [row] = await sql`
@@ -141,6 +145,7 @@ export async function outsideByArea() {
 }
 
 /** True when this one number is outside our area codes (and is not one of the owner's test phones): it gets the "Outside area codes" note. */
+/** @param {string} phone */
 export async function isOutsideArea(phone) {
   if (!outsideArea(phone)) return false;
   return !(await isTestPhone(phone));

@@ -1,4 +1,5 @@
 import { CODE, LOWEST, SITE } from './templates.js';
+import { appUrl, LIVE } from './urls';
 
 // The fixed wording of the first texts, with nothing else in this file so it can be tested on its
 // own. How it goes (Thomas, 2026-12-07): they agree to texts on the call; text 1 only asks if it
@@ -7,14 +8,23 @@ import { CODE, LOWEST, SITE } from './templates.js';
 
 const COMPANY = () => process.env.TEXT_COMPANY || 'Wright AI Solutions';
 
-const firstName = (from) => (/^bot/i.test(String(from || '').trim()) ? '' : String(from || '').trim().split(/\s+/)[0].replace(/[^\p{L}'-]/gu, '').slice(0, 20));
+const firstName = (from) =>
+  /^bot/i.test(String(from || '').trim())
+    ? ''
+    : String(from || '')
+        .trim()
+        .split(/\s+/)[0]
+        .replace(/[^\p{L}'-]/gu, '')
+        .slice(0, 20);
 
 const SUFFIX = /[\s,]+(?:l\.?l\.?c\.?|p\.?l\.?l\.?c\.?|inc\.?|incorporated|corp\.?|corporation|co\.?|ltd\.?|company)$/i;
 
 /** The business name as a person would say it in a text: no "LLC" or "Inc." on the end, and a long
  *  name cut at a whole word, never mid-word (short_name in leadfinder/textbot.py is the same). */
 export const shortName = (business, limit = 40) => {
-  let name = String(business || '').trim().replace(/\s+/g, ' ');
+  let name = String(business || '')
+    .trim()
+    .replace(/\s+/g, ' ');
   name = name.replace(SUFFIX, '').replace(/^[\s,.-]+|[\s,.-]+$/g, '') || name;
   if (name.length > limit) {
     const words = name.split(' ');
@@ -44,7 +54,10 @@ export const STOP_LINE = "(if you say STOP we'll leave you alone)";
  *  Animated (Basic is no longer sold; about 330 KB, small enough for a picture text). They are files of this
  *  app (public/examples), so the address always matches the version that is live. */
 export const examplePictures = () => {
-  const app = (process.env.APP_URL || process.env.CALLING_APP_URL || 'https://lead-calls-parkless.vercel.app').replace(/\/$/, '');
+  // Twilio fetches the pictures itself, so they need a public https address: a local copy uses the
+  // live app's (the same public example files), since Twilio can't reach localhost.
+  const own = appUrl({ self: true });
+  const app = own.startsWith('https://') ? own : LIVE.app;
   return ['quality.jpg', 'animated.mp4'].map((n) => `${app}/examples/${n}`);
 };
 
@@ -60,7 +73,13 @@ export const afterHello = (from, owner) => {
 /** An answer to text 1 that means "not me": a person reads it and nothing more is sent. */
 export const saysNo = (body) =>
   /^(no|nope|nah|n|no sorry|sorry no|not me|no its not|no it isnt|wrong number|wrong person|you have the wrong number|not the owner|im not the owner)$/.test(
-    String(body || '').trim().toLowerCase().replace(/[^a-z ]/g, '').replace(/\s+/g, ' ').trim());
+    String(body || '')
+      .trim()
+      .toLowerCase()
+      .replace(/[^a-z ]/g, '')
+      .replace(/\s+/g, ' ')
+      .trim(),
+  );
 
 /** The fine print that makes their YES count as written permission. It stays in the same text as
  *  the question: a YES only agrees to what the text told them. */
@@ -69,11 +88,16 @@ export const FINE_PRINT = "(You're agreeing to marketing texts from us, some aut
 /** What they get right after their YES. Fixed wording, no AI. It ends with a question, so the next
  *  thing they do is answer it, and carries the "how often" line the first text has no room for. */
 export const afterYes = () =>
-  `Perfect. Here's what we make: ${SITE} Your promo code ${CODE} gets flyers from $${LOWEST}. `
-  + `Take a look and tell me which style you like best. ${STOP_LINE}`;
+  `Perfect. Here's what we make: ${SITE} Your promo code ${CODE} gets flyers from $${LOWEST}. ` + `Take a look and tell me which style you like best. ${STOP_LINE}`;
 
 /** A whole-message yes: "YES", "Yes.", "yes please", "ya", "send them", "go ahead".
  *  Not "yes but call me first": anything with more in it is read by a person. */
 export const saysYes = (body) =>
   /^(yes|y|ya|yea|yep|yeah|yup|yes sir|ok|okay|k|kk|sure|sure thing|ok sure|okay sure|for sure|absolutely|definitely|please do|go ahead|sounds good|yes please|yes thanks|yes thank you|yes you can|(yes |ya |yeah |sure |ok |okay |please )?send (them|it|em)( over)?( please)?)$/.test(
-    String(body || '').trim().toLowerCase().replace(/[^a-z ]/g, '').replace(/\s+/g, ' ').trim());
+    String(body || '')
+      .trim()
+      .toLowerCase()
+      .replace(/[^a-z ]/g, '')
+      .replace(/\s+/g, ' ')
+      .trim(),
+  );

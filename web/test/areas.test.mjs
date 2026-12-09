@@ -36,7 +36,10 @@ test('outside leads are marked, need no Do Not Call check, and can be texted', {
   const { OPEN } = await import('../lib/outcomes.js');
   const tag = `area-test-${Date.now()}`;
   const sent = [];
-  const send = async (to, body) => { sent.push([to, body]); return { sid: `SM${Date.now()}`, status: 'queued' }; };
+  const send = async (to, body) => {
+    sent.push([to, body]);
+    return { sid: `SM${Date.now()}`, status: 'queued' };
+  };
   try {
     await dncTable();
     await sql`delete from bot_settings where key = 'test_phones'`;
@@ -50,10 +53,16 @@ test('outside leads are marked, need no Do Not Call check, and can be texted', {
     const mine = sql`l.id in ${sql(ids)}`;
     // Kept in the database, and told apart by the same rule the queue uses.
     const flagged = await sql`select l.phone, ${outsideAreaSql()} as outside from leads l where ${mine} order by l.id`;
-    assert.deepEqual(flagged.map((r) => r.outside), [false, true, true, true]);
+    assert.deepEqual(
+      flagged.map((r) => r.outside),
+      [false, true, true, true],
+    );
     // Never "needs a Do Not Call check": our registry subscription does not cover it.
     const due = await sql`select l.phone from leads l where ${mine} and ${dncDueSql()}`;
-    assert.deepEqual(due.map((r) => r.phone), ['602-555-0177']);
+    assert.deepEqual(
+      due.map((r) => r.phone),
+      ['602-555-0177'],
+    );
     // The Do Not Call page lists only our area codes as needing a list, and counts the rest by area code.
     const s = await dncSummary(OPEN);
     assert.ok(!s.byArea.some((a) => ['801', '702'].includes(a.area)), 'no outside area code in the to-do');
@@ -78,7 +87,8 @@ test('outside leads are marked, need no Do Not Call check, and can be texted', {
     assert.equal(outside, false);
 
     // A business from the owner's own screenshot needs no check either, even one on the registry.
-    const [shot] = await sql`insert into leads (page_id, business, kind, phone, source) values (${`${tag}-shot`}, 'Sunny Pools', 'call', '480-555-0191', 'screenshot') returning id`;
+    const [shot] =
+      await sql`insert into leads (page_id, business, kind, phone, source) values (${`${tag}-shot`}, 'Sunny Pools', 'call', '480-555-0191', 'screenshot') returning id`;
     await sql`insert into dnc_checks (phone, listed) values ('4805550191', true) on conflict (phone) do update set listed = true, checked_at = now()`;
     const [row] = await sql`select ${dncDueSql()} as due, ${listedSql()} as listed, not ${listedSql()} as callable from leads l where l.id = ${shot.id}`;
     assert.deepEqual([row.due, row.listed, row.callable], [false, false, true]);
@@ -91,4 +101,3 @@ test('outside leads are marked, need no Do Not Call check, and can be texted', {
     await sql.end();
   }
 });
-

@@ -1,0 +1,85 @@
+"""The texting bot's database queries: which leads get a first text, an opener, a reply, a nudge or
+a "paid" text (leadfinder/textbot.py runs them)."""
+
+from .areas import in_area_sql
+
+DNC_MAX_AGE_DAYS = 31  # the Do Not Call Registry must be re-checked at least this often
+NUDGE_1_AFTER_HOURS = 24  # quiet for a day after our last text
+NUDGE_2_AFTER_HOURS = 24 * 7  # a week after the first nudge; there is never a third
+MAX_LEAD_AGE_DAYS = 30  # no nudges to someone first texted longer ago than this
+
+# ---- queries ----------------------------------------------------------------------------------
+
+# The tables come from db/schema.sql, the one schema, applied by connect().
+
+DIGITS = "regexp_replace(coalesce(l.phone, ''), '\\D', '', 'g')"
+# With any of these tags a lead gets no more nudges (the same list as web/lib/tags.js).
+DRIP_DONE = ("ai-followup-2-sent", "ai-opted-out", "ai-needs-human", "ai-followups-stopped", "ai-order-placed")
+HAS_TAG = "exists (select 1 from lead_tags g where g.lead_id = l.id and g.tag = '{}')"
+# The bot's own leads: tagged eligible, not stopped, not with a person. %(phone)s narrows a run to one lead.
+MINE = f"""{HAS_TAG.format("ai-outreach-eligible")} and l.status <> 'do_not_call' and l.bot_hold is null
+  and not {HAS_TAG.format("ai-needs-human")} and not {HAS_TAG.format("ai-opted-out")}
+  and not exists (select 1 from text_optouts o where o.phone = right({DIGITS}, 10))
+  and (%(phone)s = '' or right({DIGITS}, 10) = %(phone)s)"""
+LAST = "join lateral (select t.id, t.direction, t.created_at from texts t where t.lead_id = l.id order by t.created_at desc, t.id desc limit 1) last on true"
+
+# Texting is open for a number once its answer to the first text is stored (table text_consents,
+# yes_at). Without it the bot writes nothing for a lead except that first text.
+SAID_YES = f"exists (select 1 from text_consents c where c.phone = right({DIGITS}, 10) and c.yes_at is not null)"
+NOT_ASKED = f"not exists (select 1 from text_consents c where c.phone = right({DIGITS}, 10))"
+
+# The owner's own test phones (the Bot page's "Your test numbers", bot_settings key test_phones,
+# ten digits with commas). They need no Do Not Call check; the app also lets them skip the hours wait.
+TEST_PHONE = f"""right({DIGITS}, 10) = any(string_to_array(coalesce(
+         (select s.value from bot_settings s where s.key = 'test_phones'), ''), ','))"""
+
+# A number that needs no Do Not Call check (the same rule as web/lib/dnc.js, dncFor): outside our
+# area codes (our registry subscription does not cover it) or a business from the owner's own
+# screenshot (Thomas, 2026-12-08).
+NO_CHECK = f"(coalesce(l.source, '') = 'screenshot' or not {in_area_sql(f'right({DIGITS}, 10)')})"
+
+# Tagged as having said yes on a call and never texted: they get text 1. Only after the number
+# passed the Do Not Call Registry check (the app's Do Not Call page) in the last 31 days, unless it
+# needs none (NO_CHECK). The app checks the same thing again before sending.
+NEED_HELLO = f"""
+select l.id, l.business from leads l
+where {MINE} and length({DIGITS}) >= 10 and {NOT_ASKED}
+  and not exists (select 1 from texts t where t.lead_id = l.id)
+  and not exists (select 1 from bot_drafts d where d.lead_id = l.id and d.kind in ('hello', 'consent'))
+  and (exists (select 1 from dnc_checks k where k.phone = right({DIGITS}, 10) and not k.listed
+                 and k.checked_at > now() - interval '{DNC_MAX_AGE_DAYS} days')
+       or {TEST_PHONE} or {NO_CHECK})
+order by l.id limit %(limit)s"""
+
+# Tagged, but the business texted first and nothing was ever stored for the number: it is asked
+# once, in writing, to reply YES.
+NEED_OPENER = f"""
+select l.id, l.business from leads l
+where {MINE} and length({DIGITS}) >= 10 and {NOT_ASKED}
+  and not exists (select 1 from bot_drafts d where d.lead_id = l.id and d.kind in ('hello', 'consent'))
+  and exists (select 1 from texts t where t.lead_id = l.id and t.direction = 'in')
+order by l.id limit %(limit)s"""
+
+NEED_REPLY = f"""
+select l.id, l.business, last.id, extract(epoch from now() - last.created_at) / 3600 from leads l {LAST}
+where {MINE} and {SAID_YES} and last.direction = 'in'
+  and not exists (select 1 from bot_drafts d where d.lead_id = l.id and d.reply_to = last.id)
+order by last.id limit %(limit)s"""
+
+# Quiet since our last text: a day for the first nudge, a week more for the second, never a third.
+NEED_NUDGE = f"""
+select l.id, l.business, last.id, {HAS_TAG.format("ai-followup-1-sent")} as second from leads l {LAST}
+where {MINE} and {SAID_YES} and last.direction = 'out'
+  and not exists (select 1 from lead_tags g where g.lead_id = l.id and g.tag in {DRIP_DONE})
+  and last.created_at < now() - make_interval(hours => case when {HAS_TAG.format("ai-followup-1-sent")}
+                                                         then {NUDGE_2_AFTER_HOURS} else {NUDGE_1_AFTER_HOURS} end)
+  and (select min(t.created_at) from texts t where t.lead_id = l.id and t.direction = 'out') > now() - interval '{MAX_LEAD_AGE_DAYS} days'
+  and not exists (select 1 from bot_drafts d where d.lead_id = l.id and (d.status in ('draft', 'queued', 'sending') or d.reply_to = last.id))
+order by last.created_at limit %(limit)s"""
+
+
+# A text order that was paid and not yet confirmed by text. An order row keeps the lead it came from.
+NEED_PAID = f"""
+select l.id, o.id, o.data->>'email', o.data->>'package' from orders o join leads l on l.id::text = o.data->>'leadId'
+where o.status = 'paid' and o.data->>'source' = 'text' and o.data->>'textConfirmed' is null and {MINE} and {SAID_YES}
+order by o.created_at limit %(limit)s"""

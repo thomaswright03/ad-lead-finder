@@ -7,7 +7,10 @@ export const STUCK = ['needs_photo', 'failed'];
 
 /** A Google Images search for this order with the "Creative Commons licenses" filter already on. */
 export function googleLink(order = {}) {
-  const what = String(order.service || order.trade || order.business || 'home repair').replace(/\s+/g, ' ').trim().slice(0, 80);
+  const what = String(order.service || order.trade || order.business || 'home repair')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, 80);
   const q = `${what} ${/clean|repair|fix|removal|control/i.test(what) ? '' : 'problem '}house`.replace(/\s+/g, ' ').trim();
   return `https://www.google.com/search?${new URLSearchParams({ q, udm: '2', tbs: 'sur:cl' })}`;
 }

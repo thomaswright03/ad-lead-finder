@@ -107,18 +107,6 @@ def connect(url: str | None = None):
     return db
 
 
-def load_dotenv(path: str | Path = ".env") -> None:
-    """Read KEY=value lines from .env (gitignored) without overriding real environment variables."""
-    p = Path(path)
-    if not p.exists():
-        return
-    for line in p.read_text().splitlines():
-        line = line.strip()
-        if line and not line.startswith("#") and "=" in line:
-            k, v = line.split("=", 1)
-            os.environ.setdefault(k.strip(), v.strip().strip("'\""))
-
-
 class PgStore:
     def __init__(self, url: str | None = None):
         self.db = connect(url)
@@ -169,6 +157,14 @@ class PgStore:
                 (q, c.get("ads", 0), c.get("leads", 0) + c.get("message by hand", 0)),
             )
 
+    def lead_with_phone(self, digits: str, page_id: str) -> str | None:
+        """The business name of a saved lead on another page with this phone number (last 10 digits)."""
+        row = self.db.execute(
+            "select business from leads where page_id <> %s and right(regexp_replace(coalesce(phone, ''), '[^0-9]', '', 'g'), 10) = %s limit 1",
+            (page_id, digits[-10:]),
+        ).fetchone()
+        return row[0] if row else None
+
     def save_lead(self, lead, kind: str = "call") -> None:
         """Add a lead for the calling app. An existing lead is left alone, so call
         notes and status are never overwritten by a later run."""
@@ -206,51 +202,6 @@ class PgStore:
             ),
         )
 
-    def leads_without_flyer(self, limit: int = 10, retry_failed: bool = False, page_ids: list[str] | None = None) -> list[dict]:
-        """Open leads with no flyer yet: ones to call first, our area codes first, then best-ranked.
-        ``page_ids`` keeps only those leads. A lead from a texted screenshot (leadfinder/shots.py)
-        has its ad picture in the database, so it comes with the picture itself in "ad_image"."""
-        from psycopg.rows import dict_row
-
-        skip = ("not_interested", "bad_number", "do_not_call")
-        with self.db.cursor(row_factory=dict_row) as cur:
-            cur.execute(
-                """select page_id, business, trade, city, phone, button, days_running, post_text, ad_image_url
-                   from leads
-                   where (flyer_status is null or (%s and flyer_status = 'failed'))
-                     and status <> all(%s) and ad_image_url is not null
-                     and (%s::text[] is null or page_id = any(%s::text[]))
-                   order by (kind = 'call') desc, local_number desc, lazy_score desc, found_at
-                   limit %s""",
-                (retry_failed, list(skip), page_ids, page_ids, limit),
-            )
-            rows = cur.fetchall()
-        for d in rows:
-            if m := re.fullmatch(r"/api/texts/media/(\d+)", d.get("ad_image_url") or ""):
-                pic = self.db.execute("select data, media_type from text_media where id = %s", (int(m.group(1)),)).fetchone()
-                if pic:
-                    d["ad_image"] = (bytes(pic[0]), pic[1])
-        return rows
-
     def used_photos(self) -> set[str]:
         """Stock photo pages that flyers already use, so no two businesses get the same photo."""
         return {r[0] for r in self.db.execute("select flyer_photo_url from leads where flyer_photo_url is not null")}
-
-    def save_flyer(self, page_id: str, flyer) -> None:
-        if flyer is not None and getattr(flyer, "needs_photo", False):
-            # No stock photo passed the tests: keep the notes and wait for a hand-picked photo.
-            self.db.execute(
-                """update leads set flyer_notes = %s, flyer_tags = %s, flyer_status = 'needs_photo',
-                     updated_at = now() where page_id = %s""",
-                (f"{flyer.notes}\n\nPHOTO: {flyer.review}", flyer.tags or None, page_id),
-            )
-            return
-        if flyer is None:
-            self.db.execute("update leads set flyer_status = 'failed', updated_at = now() where page_id = %s", (page_id,))
-            return
-        self.db.execute(
-            """update leads set flyer_html = %s, flyer_notes = %s, flyer_tags = %s, flyer_status = 'done',
-                 flyer_photo_url = %s, flyer_photo_by = %s,
-                 flyer_made_at = now(), updated_at = now() where page_id = %s""",
-            (flyer.html, flyer.notes, flyer.tags or None, getattr(flyer, "photo_page", "") or None, getattr(flyer, "photo_by", "") or None, page_id),
-        )

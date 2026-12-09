@@ -21,12 +21,36 @@ export const metadata = { title: 'Settings' };
 /** @type {[() => boolean, string, string, string, string][]} */
 const SETUP = [
   [twilioOn, 'Texting', 'Texts can go out.', 'Texts cannot go out yet: add the Twilio account details', 'TWILIO_ACCOUNT_SID, TWILIO_AUTH_TOKEN, TWILIO_FROM'],
-  [mailOn, 'Emails to you', 'Alerts, missed-run emails and the daily report reach you.', 'You get no alert emails yet: add the email settings', 'RESEND_API_KEY, EMAIL_FROM, BOT_ALERT_TO'],
-  [kickOn, 'Quick bot answers', 'The bot answers within a couple of minutes of a reply.', 'The bot only checks for work once an hour: add the GitHub link', 'GITHUB_REPO, GITHUB_DISPATCH_TOKEN'],
-  [adminLoginSet, 'Status page sign-in', 'The status page has its own admin sign-in.', 'The status page cannot be opened yet: add an admin name and password', 'ADMIN_USER, ADMIN_PASSWORD'],
-  [() => Boolean(process.env.ADMIN_STATUS_TOKEN) && !tokenProblem(), 'Status of the order site', 'The status page includes the order site.',
-    tokenProblem() ? `The status token is too short (${String(process.env.ADMIN_STATUS_TOKEN || '').length} characters), so both apps refuse it: make one of at least ${MIN_TOKEN_LENGTH} characters and set it in both apps`
-      : `The status page cannot ask the order site yet: add the same status token (at least ${MIN_TOKEN_LENGTH} characters) to both apps`, 'ADMIN_STATUS_TOKEN'],
+  [
+    mailOn,
+    'Emails to you',
+    'Alerts, missed-run emails and the daily report reach you.',
+    'You get no alert emails yet: add the email settings',
+    'RESEND_API_KEY, EMAIL_FROM, BOT_ALERT_TO',
+  ],
+  [
+    kickOn,
+    'Quick bot answers',
+    'The bot answers within a couple of minutes of a reply.',
+    'The bot only checks for work once an hour: add the GitHub link',
+    'GITHUB_REPO, GITHUB_DISPATCH_TOKEN',
+  ],
+  [
+    adminLoginSet,
+    'Status page sign-in',
+    'The status page has its own admin sign-in.',
+    'The status page cannot be opened yet: add an admin name and password',
+    'ADMIN_USER, ADMIN_PASSWORD',
+  ],
+  [
+    () => Boolean(process.env.ADMIN_STATUS_TOKEN) && !tokenProblem(),
+    'Status of the order site',
+    'The status page includes the order site.',
+    tokenProblem()
+      ? `The status token is too short (${String(process.env.ADMIN_STATUS_TOKEN || '').length} characters), so both apps refuse it: make one of at least ${MIN_TOKEN_LENGTH} characters and set it in both apps`
+      : `The status page cannot ask the order site yet: add the same status token (at least ${MIN_TOKEN_LENGTH} characters) to both apps`,
+    'ADMIN_STATUS_TOKEN',
+  ],
   [pinSet, 'Owner PIN', 'Clearing a conversation asks for your PIN.', 'Clearing a conversation is locked until you add a 4-digit PIN', 'PIN'],
 ];
 
@@ -36,17 +60,26 @@ export default async function Settings() {
   return (
     <>
       <Nav current="settings" />
-      <main>
+      <main id="main" tabIndex={-1}>
         <h1>Settings</h1>
-        <p className="muted">Only you (the owner) can see this page. Is everything working right now? Open the <Link href="/admin">status page</Link>.</p>
-
-        <LatestUpdate />
+        <p className="muted">
+          Only you (the owner) can see this page. Is everything working right now? Open the <Link href="/admin">status page</Link>. What changed lately is at the{' '}
+          <a href="#latest-update">bottom of this page</a>.
+        </p>
 
         <section className="card">
           <h2>Flyer emails to customers</h2>
-          <p>{hold
-            ? <><b>On hold.</b> A finished flyer waits for you on the orders page and is not emailed to the customer until you send it.</>
-            : <><b>Sent automatically.</b> A finished flyer on a paid order is emailed to the customer the moment it is made.</>}</p>
+          <p>
+            {hold ? (
+              <>
+                <b>On hold.</b> A finished flyer waits for you on the orders page and is not emailed to the customer until you send it.
+              </>
+            ) : (
+              <>
+                <b>Sent automatically.</b> A finished flyer on a paid order is emailed to the customer the moment it is made.
+              </>
+            )}
+          </p>
           <p className="muted">Put them on hold if flyers start coming out wrong. It takes effect for the next flyer, with no redeploy, and the status page shows it.</p>
           <form action={flyerHoldAction}>
             <input type="hidden" name="hold" value={hold ? 'off' : 'on'} />
@@ -56,10 +89,24 @@ export default async function Settings() {
 
         <section className="card">
           <h2>Database backup</h2>
-          <p>{tested ? <>Last restore test: <b>{fmtTime(tested).replace(/,? \d.*$/, '')}</b>.</> : <>No restore test is recorded yet.</>}</p>
-          <p className="muted">Two kinds of copy: Neon can restore the database to any moment of the last day, and every night a full copy is saved on GitHub (kept 7 days, the Sunday copy 35 days). Each night's copy is also restored into a throwaway database and checked automatically, and the status page shows when the last copy was made and whether its restore check passed. A test by hand in Neon is optional (the README, &quot;Backups and restore&quot;, says how); record it here if you do one.</p>
+          <p>
+            {tested ? (
+              <>
+                Last restore test: <b>{fmtTime(tested).replace(/,? \d.*$/, '')}</b>.
+              </>
+            ) : (
+              <>No restore test is recorded yet.</>
+            )}
+          </p>
+          <p className="muted">
+            Two kinds of copy: Neon can restore the database to any moment of the last day, and every night a full copy is saved on GitHub (kept 7 days, the Sunday copy 35 days).
+            Each night's copy is also restored into a throwaway database and checked automatically, and the status page shows when the last copy was made and whether its restore
+            check passed. A test by hand in Neon is optional (the README, &quot;Backups and restore&quot;, says how); record it here if you do one.
+          </p>
           <form action={restoreTestedAction} className="row">
-            <label className="field inline">Day of the test <input type="date" name="day" defaultValue={today()} max={today()} required /></label>
+            <label className="field inline">
+              Day of the test <input type="date" name="day" defaultValue={today()} max={today()} required />
+            </label>
             <button className="btn">Record the restore test</button>
           </form>
         </section>
@@ -72,12 +119,21 @@ export default async function Settings() {
               return (
                 <li key={name} className={ok ? 'ok' : 'todo'}>
                   <b>{name}</b>
-                  <span>{ok ? good : <>{bad} in this app&apos;s Vercel settings <small className="muted">({names})</small>, then redeploy.</>}</span>
+                  <span>
+                    {ok ? (
+                      good
+                    ) : (
+                      <>
+                        {bad} in this app&apos;s Vercel settings <small className="muted">({names})</small>, then redeploy.
+                      </>
+                    )}
+                  </span>
                 </li>
               );
             })}
           </ul>
         </section>
+        <LatestUpdate />
       </main>
     </>
   );

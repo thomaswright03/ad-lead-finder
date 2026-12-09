@@ -70,7 +70,7 @@ The rest of this file explains each part, then how to run the lead finder on you
 4. **Optional, not used in production: Claude judges** (`leadfinder/scorer.py`, off by default; its package is in `requirements-ai.txt`, which production never installs). With `ai.enabled: true` and Claude credentials, Claude also rates each surviving ad image and only `terrible` ones become leads (see the rubric below). With it off, no Anthropic key is needed and the phone number comes from the post text.
 5. **Rank and output** (`leadfinder/output.py`). Leads with a number in one of the area codes we call (`area-codes.json`, see "Area codes we call") are listed first; other numbers are kept, just lower, with a "Local number" column. Within each group, each lead gets a 0-5 **lazy score** (not a filter, just the sort order): post text under 150 characters, mostly ALL CAPS, no offer (free/%/$/off/special...), phone number only in the image, no button. At the end of the run, leads are appended to your Google Sheet (with an ad thumbnail) and to `output/leads-YYYY-MM-DD.csv`, laziest first, with the reasons. AI columns stay blank when AI is off. There's no button requirement: everything in the Ad Library is already a paid ad. The run stops once it has `target_leads`.
 
-**No account twice.** Every company whose ad list is checked, lead or not, is saved in `data/leads.db` and skipped forever after. Keep that file; deleting it resets the memory. (`--dry-run` runs the same checks but saves nothing.)
+**No account twice.** Every company whose ad list is checked, lead or not, is saved in the database (`checked_pages` in Neon; `data/leads.db` when run without `DATABASE_URL`) and skipped after that. A business that was turned down is looked at again when the filters change (a one-time fix in `db/schema.sql`, as on 2026-12-09). (`--dry-run` runs the same checks but saves nothing.)
 
 ### The rubric (not used in production: only with `ai.enabled: true` and `pip install -r requirements-ai.txt`, max 10)
 
@@ -91,7 +91,7 @@ The score ranks leads. The gate is Claude's quality rating: an ad must be rated 
 
 `web/` is a small calling app (Next.js) that reads the leads from a free Neon Postgres database: a call queue (follow-ups due first, then new leads, Arizona numbers and laziest ads first), tap-to-call, one-tap outcomes with notes and a follow-up date, a message queue for companies with no phone, an all-leads list and a report.
 
-**Area codes we call.** Our Do Not Call Registry subscription covers the five Arizona area codes 480, 520, 602, 623 and 928. The list is in one place, `area-codes.json` at the top of the repository (copied into the calling app by `node scripts/sync-shared.mjs` and read by the lead finder). To add an area code without a code change, set `CALL_AREA_CODES` (for example `480,520,602,623,928,505`) in the calling app's Vercel project and as a GitHub Actions variable or secret. Since 2026-12-08 (owner decision, PR 49) a number outside the list is called and texted like any other lead: it is in Call today (after the Arizona leads of the same kind) and gets a flyer, but does not count toward the daily target of leads; it is marked "Outside area codes" on its call card and in All leads (`web/lib/areas.js`). Because the subscription does not cover it, it has no Do Not Call check. Leads from the owner's own ad screenshots (`source = 'screenshot'`, see the Import page) also skip the Do Not Call check, whatever their area code (`web/lib/dnc.js`). Every other lead still needs a fresh check before its first call or text. Texts that go out by themselves (first texts and nudges) are sent only 8 AM to 8 PM where the business is, judged by its area code (`web/lib/hours.js`): Arizona numbers by Phoenix time, Hawaii and Alaska by their own, and any other number only while it is 8 AM to 8 PM on both coasts at once. The Do Not Call page (`/dnc#outside`) shows how many outside numbers there are for each area code, and All leads has an "Outside area codes" filter.
+**Area codes we call.** Our Do Not Call Registry subscription covers the five Arizona area codes 480, 520, 602, 623 and 928. The list is in one place, `area-codes.json` at the top of the repository (copied into the calling app by `node scripts/sync-shared.mjs` and read by the lead finder). To add an area code without a code change, set `CALL_AREA_CODES` (for example `480,520,602,623,928,505`) in the calling app's Vercel project and as a GitHub Actions variable or secret. Since 2026-12-08 (owner decision, PR 49) a number outside the list is called and texted like any other lead: it is in Call today (after the Arizona leads of the same kind) and can order a flyer like anyone else, but does not count toward the daily target of leads; it is marked "Outside area codes" on its call card and in All leads (`web/lib/areas.js`). Because the subscription does not cover it, it has no Do Not Call check. Leads from the owner's own ad screenshots (`source = 'screenshot'`, see the Import page) also skip the Do Not Call check, whatever their area code (`web/lib/dnc.js`). Every other lead still needs a fresh check before its first call or text. Texts that go out by themselves (first texts and nudges) are sent only 8 AM to 8 PM where the business is, judged by its area code (`web/lib/hours.js`): Arizona numbers by Phoenix time, Hawaii and Alaska by their own, and any other number only while it is 8 AM to 8 PM on both coasts at once. The Do Not Call page (`/dnc#outside`) shows how many outside numbers there are for each area code, and All leads has an "Outside area codes" filter.
 
 **Stopped after 5 tries.** After 5 tries with no answer or a voicemail, and no other contact, a lead leaves Call today with the status "Stopped after 5 tries" (`MAX_TRIES` in `web/lib/outcomes.js`). It stays in All leads, and logging any outcome on it brings it back.
 
@@ -112,23 +112,14 @@ To run the app locally: `cd web && npm install`, export `DATABASE_URL` (a throwa
 
 ## Step 2: flyers (Claude Code, no API key)
 
-**Lead flyers are switched off** (`remake.enabled: false` in `config.example.yaml`, and the daily run passes `--no-remake`): a lead never sees a flyer before paying, and a paid order gets its own flyer made from the order form, so a flyer for every new lead used the Claude plan on pictures nobody received. Flyers are made for paid orders (below). The rest of this section describes how a flyer is made, which is the same for both, and how to turn lead flyers back on if you ever want them.
-
-When lead flyers are on, after a run finds its leads it hands each one's ad (the image plus the caption, button, phone and city) to Claude Code with the prompt in `prompts/flyer-remake.md`. Claude tags what's wrong with the ad, finds a real photo of the customer's problem, and writes a 9:16 flyer plus a caption with hashtags. The flyer and notes are saved to `output/flyers/`, and with `DATABASE_URL` set they also show up on the lead's page in the calling app, with a "flyer ready" mark in the queue.
+Flyers are made only for **paid orders**: a lead never sees a flyer before paying, so the lead finder makes none (the code that remade every new lead's ad was removed in round 12). A paid order's details (the order form, or the texting bot's order) go to Claude Code with the flyer skill, which writes a 9:16 flyer plus a caption with hashtags.
 
 This uses your Claude subscription through the `claude` command line, not an Anthropic API key:
 
 - **On the Mac:** if Claude Code is installed and you are signed in, there is nothing to set up.
-- **Anywhere else (a GitHub daily run, another computer):** run `claude setup-token` once in Terminal, and save the token it prints as a GitHub secret named `CLAUDE_CODE_OAUTH_TOKEN` (or as an environment variable of that name on that computer). Treat it like a password: never paste it into chat or commit it.
+- **Anywhere else (a GitHub run, another computer):** run `claude setup-token` once in Terminal, and save the token it prints as a GitHub secret named `CLAUDE_CODE_OAUTH_TOKEN` (or as an environment variable of that name on that computer). Treat it like a password: never paste it into chat or commit it.
 
-Each flyer takes one to three minutes and counts against your Claude plan's usage, so `remake.max_per_run` in `config.yaml` caps it (10 by default). `--no-remake` skips this step, and it is skipped on `--dry-run` or when `claude` isn't installed. To make flyers for leads already in the database, or retry failures:
-
-```
-python -m leadfinder.remake --limit 5           # does nothing while remake.enabled is false
-python -m leadfinder.remake --limit 5 --force   # by hand only, for testing: makes them anyway
-```
-
-The calling app has no "make the flyer again" button on leads, and no workflow remakes lead flyers: a lead gets a flyer only by paying for an order. A paid order whose flyer failed is retried from the order site's Orders page.
+Each flyer takes one to three minutes and counts against your Claude plan's usage. The calling app has no "make the flyer again" button on leads, and no workflow makes lead flyers. A paid order whose flyer failed is retried from the order site's Orders page.
 
 **How a flyer is made.** Claude follows the flyer skill in `skills/flyer-remake/` (hooks by trade, a layout example, a checklist and the photo rules). Then the flyer is rendered to a picture, Claude looks at that picture and fixes what looks wrong (up to two passes).
 
@@ -136,9 +127,9 @@ The calling app has no "make the flyer again" button on leads, and no workflow r
 
 **Orders from the website.** `python -m leadfinder.orders --dir site/data` makes the flyer for every paid order the website has saved and puts it in `site/data/flyers/<order id>/` (the flyer, a picture of it, the notes, and a small status file). The price and deal come from the order form and are used exactly as typed; anything the customer left blank is left off the flyer and listed in the notes under "ASK THE CUSTOMER". Their own photo is the background when they sent one. `--include-unpaid` also makes flyers for orders not marked paid, and `--id` remakes a single order.
 
-To try changes on a side branch without touching the database, run the "Daily leads" workflow by hand on that branch with `example` set to a number (it remakes that many existing leads and saves old and new pictures to `example-out/` on the branch).
+To try flyer changes without touching the database, run the Golden set workflow on a branch (it makes flyers for made-up orders and checks them).
 
-Claude runs in an empty temporary folder with only read, write and web-search tools. The price, offer and deadline on a flyer may be made up; the notes list what to confirm with the owner. Edit `prompts/flyer-remake.md` to change how flyers are made.
+Claude runs in an empty temporary folder with only read, write and web-search tools. The price, offer and deadline on a paid flyer come only from the order; `leadfinder/factcheck.py` holds a flyer that says anything else, and the notes list what to confirm with the customer. Edit `prompts/flyer-remake.md` to change how flyers are made.
 
 ## Running it on your own computer
 
@@ -157,16 +148,11 @@ cp config.example.yaml config.yaml
 
 **Claude access.** Flyers and the bot use the Claude Code command line: signed in on the Mac, or `CLAUDE_CODE_OAUTH_TOKEN` set in your environment. The optional AI judging of ads (`ai.enabled: true`, off in production) is the only part that would use an Anthropic API key; leave it off unless you are experimenting.
 
-**Google Sheet (optional, local runs only).** Production keeps leads in Neon, not a Sheet.
-1. In Google Cloud Console, create a project, enable the **Google Sheets API**, and create a **service account**. Under Keys, add a JSON key and save it in this folder as `google-service-account.json`.
-2. Create a blank Google Sheet and share it (Editor) with the service account's email (it looks like `name@project.iam.gserviceaccount.com`).
-3. Paste the Sheet's ID (the long string in its URL between `/d/` and `/edit`) into `google_sheet.sheet_id` in `config.yaml`.
-
 ### Running it
 
 ```bash
 python -m leadfinder --dry-run --no-headless   # first time: watch it work, saves nothing
-python -m leadfinder --limit 10 --no-sheet     # check at most 10 companies, CSV only
+python -m leadfinder --limit 10                # check at most 10 companies
 python -m leadfinder                           # full run
 ```
 
@@ -180,9 +166,42 @@ Edit `keywords` and `cities` in `config.yaml` to change what it searches. Every 
 
 ## Cost
 
-- Scraping: free (runs on your computer).
-- Default (AI off): nothing to pay for.
-- Optional AI judging with `claude-opus-5-5` at low effort: roughly 1-2 cents per ad (estimate), and only ads that pass the free filters are scored. Set `ai.model: claude-haiku-5-5` in `config.yaml` to cut that by about 40x once you trust the scores.
+Everything that runs costs one of these. Prices change; check the linked page before relying on a figure.
+
+| What | Used for | What it costs |
+|---|---|---|
+| GitHub Actions minutes | lead runs (twice a day, up to 75 min each), paid-order flyers, text bot (every 15 min, 8 AM-8 PM), screenshots, nightly backup, CI on every pull request | The repository is private, so minutes are billed against the account's monthly allowance ([github.com/settings/billing](https://github.com/settings/billing)). This setup uses roughly 2,100-2,700 minutes a month (estimate from the 12-09 run list), more than the Free plan's 2,000: on Free with a $0 spending limit, every job stops for the rest of the month once they run out. GitHub Pro includes 3,000. The lead run installs the flyer maker only when a paid order is waiting, to save minutes. |
+| Claude plan (`CLAUDE_CODE_OAUTH_TOKEN`) | flyers, the text bot, screenshots, the golden set | Comes out of the owner's Claude subscription's usage limits, not per call. No API key is used. A run that hits the limit fails and emails the owner. |
+| Vercel (two projects, Hobby) | the calling app and the order site | Free; at most 100 deployments a day (previews are off). |
+| Neon | the database | Free plan (0.5 GB storage, a day of restore window). |
+| Twilio | texts from the A2P number | Per text segment plus carrier fees, the number's monthly fee and the A2P campaign fee ([twilio.com/en-us/sms/pricing/us](https://www.twilio.com/en-us/sms/pricing/us)). |
+| Resend | order, flyer and alert emails | Free up to its monthly email allowance ([resend.com/pricing](https://resend.com/pricing)). |
+| Stripe | card payments | A percentage plus a fixed fee per successful charge ([stripe.com/pricing](https://stripe.com/pricing)). |
+| Domains and Cloudflare | wrightaisolutions.org and its DNS | The yearly domain fee; Cloudflare DNS is free. |
+| Google Maps phone lookup, Pexels, Openverse, Wikimedia | lead phones and flyer photos | Free (no key, or a free key). |
+
+## Undo a bad release
+
+A merge to `main` is a release: Vercel deploys both apps from it within a few minutes, and the
+next scheduled GitHub run uses it. To undo one:
+
+1. **Apps, at once (about a minute):** in Vercel open the project (`lead-calls` for the calling app,
+   `ad-flyer-site` for the order site) > Deployments, find the last good one, and choose
+   "Instant Rollback" (or "Promote to Production") from its menu. Do it for each app the release
+   touched. Nothing is rebuilt, so it does not count toward the 100 deployments a day.
+2. **The code, for good:** on GitHub open the merged pull request and press "Revert", then merge
+   that pull request once CI is green. This also undoes it for the scheduled runs (lead runs, text
+   bot, flyers), which always use `main`. Vercel's rollback stays in place until this deploys.
+3. **Database changes:** `db/schema.sql` only ever adds tables and columns (`if not exists`), so an
+   older release still runs on the newer database and nothing needs undoing. A one-time data fix
+   (see `schema_fixes` in the schema) cannot be rolled back this way: restore the rows from a
+   nightly copy (see Backups and restore below).
+4. **Check:** open both apps' /admin pages; every Important row should be OK. If the release sent
+   something wrong (a text, an email), the apps' Off switches stop it while you undo: Settings >
+   Bot "Off" for texts.
+
+Every merged pull request is listed at Actions > CI on `main` and in each app's Vercel deployments,
+which serve as the release list.
 
 ## Staying out of trouble
 
@@ -380,7 +399,9 @@ row shows the latest copy and the last restore test; a missed night emails you.
 
 **Every night's copy is restore-tested automatically.** The backup run restores the fresh copy into
 a scratch PostgreSQL 18 database on the runner (thrown away afterwards) and compares the row count of
-every table with the live database (`leadfinder/restorecheck.py`, read only). If a table is missing
+every table with the live database (`leadfinder/restorecheck.py`, read only), and compares the
+contents of the key tables (orders, leads, texts) by checksum. Each run records how long the
+restore took, shown on the status page's backup row. If a table is missing
 or short, the run fails and you are emailed; when it passes, the status page shows it as the latest
 restore test ("all N rows restored into a scratch database").
 
@@ -442,5 +463,8 @@ it at the real database.
 
 **GitHub Actions secrets**: `DATABASE_URL`, `CLAUDE_CODE_OAUTH_TOKEN` (from `claude setup-token`),
 and optionally `MAPS_SCRAPER` (path to a local Google Maps scraper; GitHub uses Docker). The workflows also read `TEXT_HELP_EMAIL`,
-`TEXT_COMPANY`, `TEXT_SENDER`, `TEXT_SITE`, `TEXT_PRICE`, `PROMO_CODE`, `FLYER_MODEL` and
-`TEXT_BOT_MODEL` when they are set; the two model names override `claude.json` for one run only.
+`TEXT_COMPANY`, `TEXT_SENDER`, `TEXT_SITE`, `TEXT_PRICE`, `PROMO_CODE`, `FLYER_MODEL`, `TEXT_BOT_MODEL` and
+`TEXT_CHECK_MODEL` when they are set; the model names override `claude.json` for one run only.
+The texting bot's yes/no handoff check uses the smaller `check_model` from `claude.json`, and every
+bot run ends its log with a "Claude use" line: calls, tokens and cost for each part (replies,
+nudges, handoff check, daily review).

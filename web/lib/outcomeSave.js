@@ -20,7 +20,17 @@ export async function saveOutcome(db, args) {
  * `before` is the lead as it was (status, tries, follow-up, whose lead), `since` the database's
  * clock just before anything was written.
  */
-export async function logOne(db, { id, key, notes = /** @type {string | null} */ (null), by = /** @type {string | null} */ (null), status = /** @type {string | null} */ (null), follow = /** @type {string | null} */ (null) }) {
+export async function logOne(
+  db,
+  {
+    id,
+    key,
+    notes = /** @type {string | null} */ (null),
+    by = /** @type {string | null} */ (null),
+    status = /** @type {string | null} */ (null),
+    follow = /** @type {string | null} */ (null),
+  },
+) {
   return db.begin(async (tx) => {
     const [before] = await tx`
       select status, attempts, next_follow_up::text as next_follow_up, last_contacted_at, owner, owner_since, owner_at,

@@ -25,7 +25,14 @@ const ago = (t, now) => {
 // start time a finished run must be on record before the job counts as missed.
 export const JOBS = {
   // Twice a day (6:17 AM and 2:17 PM Phoenix); the daily target is per day, added up across both runs.
-  'daily-leads': { name: 'Lead search, twice a day (Meta Ad Library)', slots: [[13, 17], [21, 17]], graceH: 3 },
+  'daily-leads': {
+    name: 'Lead search, twice a day (Meta Ad Library)',
+    slots: [
+      [13, 17],
+      [21, 17],
+    ],
+    graceH: 3,
+  },
   'text-bot': { name: 'Texting bot run (hourly, 8 AM to 7 PM)', slots: [15, 16, 17, 18, 19, 20, 21, 22, 23, 0, 1, 2].map((h) => [h, 7]), graceH: 2 },
   'bot-daily': { name: 'Daily bot report', slots: [[14, 40]], graceH: 3 },
   'db-backup': { name: 'Nightly database copy', slots: [[10, 30]], graceH: 3 },
@@ -44,7 +51,12 @@ export const SHOTS_LATE_H = 2;
 export function shotsState(s, { waiting = 0, late = 0, oldest = null } = {}, now = new Date()) {
   const wait = waiting ? ` ${waiting} screenshot text${waiting === 1 ? ' is' : 's are'} waiting to be read.` : ' No screenshots are waiting.';
   if (s.status === 'down') return { ...s, detail: `${s.detail}${wait}` };
-  if (late) return { ...s, status: 'warning', detail: `${late} screenshot text${late === 1 ? ' has' : 's have'} waited over ${SHOTS_LATE_H} hours to be read (the oldest since ${phoenix(oldest)}). Check the Ad screenshots runs on GitHub.${s.detail ? ` Last run: ${s.detail}` : ''}` };
+  if (late)
+    return {
+      ...s,
+      status: 'warning',
+      detail: `${late} screenshot text${late === 1 ? ' has' : 's have'} waited over ${SHOTS_LATE_H} hours to be read (the oldest since ${phoenix(oldest)}). Check the Ad screenshots runs on GitHub.${s.detail ? ` Last run: ${s.detail}` : ''}`,
+    };
   if (s.status === 'unknown') return { ...s, detail: `${s.detail}${wait}` };
   return { ...s, detail: `${s.detail ? `Last run: ${s.detail}` : 'The last run worked.'}${wait}` };
 }
@@ -67,12 +79,18 @@ function slotsAround(job, now) {
 /** The next time GitHub is due to start this job. */
 export const nextRun = (job, now = new Date()) => slotsAround(job, now).find((s) => s > now) || null;
 /** The latest start time whose run should be on record by now (start + grace), or null. */
-export const dueSlot = (job, now = new Date()) => slotsAround(job, now).filter((s) => s.getTime() + JOBS[job].graceH * HOUR <= now.getTime()).pop() || null;
+export const dueSlot = (job, now = new Date()) =>
+  slotsAround(job, now)
+    .filter((s) => s.getTime() + JOBS[job].graceH * HOUR <= now.getTime())
+    .pop() || null;
 
 /** The business's calendar day ("2026-12-08") of a moment, in Phoenix. */
 export const phoenixDay = (t) => new Date(t).toLocaleDateString('en-CA', { timeZone: TZ });
 /** When a job's last scheduled start of a Phoenix day is (Phoenix has no daylight saving: UTC-7). */
-const lastSlotOfDay = (job, day) => slotsAround(job, new Date(`${day}T12:00:00-07:00`)).filter((s) => phoenixDay(s) === day).pop();
+const lastSlotOfDay = (job, day) =>
+  slotsAround(job, new Date(`${day}T12:00:00-07:00`))
+    .filter((s) => phoenixDay(s) === day)
+    .pop();
 
 /**
  * The lead search's days, newest first. It runs twice a day and daily_target is per DAY, so each day
@@ -110,12 +128,17 @@ export function leadDays(runs, now = new Date()) {
 export function perRunLine(d) {
   if (!d?.each?.length) return '';
   const time = (t) => t.toLocaleTimeString('en-US', { timeZone: TZ, hour: 'numeric', minute: '2-digit' });
-  return ` Per run: ${[...d.each].sort((a, b) => a.at - b.at).map((e) => `${time(e.at)} ${e.leads}`).join(', ')}.`;
+  return ` Per run: ${[...d.each]
+    .sort((a, b) => a.at - b.at)
+    .map((e) => `${time(e.at)} ${e.leads}`)
+    .join(', ')}.`;
 }
 
 /** The filters that removed the most companies that day, biggest first, for the owner to decide on. */
 export function biggestFilters(d, n = 3) {
-  const top = Object.entries(d?.dropped || {}).sort((a, b) => b[1] - a[1]).slice(0, n);
+  const top = Object.entries(d?.dropped || {})
+    .sort((a, b) => b[1] - a[1])
+    .slice(0, n);
   return top.length ? ` Removed most: ${top.map(([why, k]) => `${why} (${k})`).join(', ')}.` : '';
 }
 
@@ -145,13 +168,25 @@ export function jobState(job, runs, now = new Date()) {
   if (!last) return { ...base, status: 'unknown', detail: 'No run has been recorded yet. Runs are recorded from the first one after this version went live.' };
   const started = new Date(last.started_at || last.finished_at);
   if (due && started < new Date(due.getTime() - 15 * 60000)) {
-    return { ...base, status: 'down', detail: `Missed: no run since ${phoenix(last.finished_at)}, and one was due at ${phoenix(due)}. Check GitHub > Actions: the workflow may be switched off or out of minutes.` };
+    return {
+      ...base,
+      status: 'down',
+      detail: `Missed: no run since ${phoenix(last.finished_at)}, and one was due at ${phoenix(due)}. Check GitHub > Actions: the workflow may be switched off or out of minutes.`,
+    };
   }
   if (last.result !== 'success') {
-    return { ...base, status: 'down', detail: `The last run (${phoenix(last.finished_at)}) ended in ${last.result}. Open it on GitHub to see the failed step${last.url ? `: ${last.url}` : ''}.` };
+    return {
+      ...base,
+      status: 'down',
+      detail: `The last run (${phoenix(last.finished_at)}) ended in ${last.result}. Open it on GitHub to see the failed step${last.url ? `: ${last.url}` : ''}.`,
+    };
   }
   if (!succeeded(job, last)) {
-    return { ...base, status: 'down', detail: `The last run (${phoenix(last.finished_at)}) recorded no lead count, so the lead finder did not finish. Open it on GitHub to see the error${last.url ? `: ${last.url}` : ''}.` };
+    return {
+      ...base,
+      status: 'down',
+      detail: `The last run (${phoenix(last.finished_at)}) recorded no lead count, so the lead finder did not finish. Open it on GitHub to see the error${last.url ? `: ${last.url}` : ''}.`,
+    };
   }
   return { ...base, status: 'ok', detail: last.detail || '' };
 }
@@ -166,28 +201,61 @@ export function leadsState(s, days, n, now = new Date()) {
   const met = days.find((d) => d.complete && d.leads >= d.target);
   const today = days[0] && days[0].day === phoenixDay(now) && !days[0].complete ? days[0] : null;
   const plural = (k, word) => `${k} ${word}${k === 1 ? '' : 's'}`;
-  const soFar = today ? ` Today so far: ${plural(today.leads, 'lead')} to call from ${plural(today.runs, 'run')}${s.next_expected_run ? `; the next run starts ${phoenix(s.next_expected_run)}` : ''}.` : '';
+  const soFar = today
+    ? ` Today so far: ${plural(today.leads, 'lead')} to call from ${plural(today.runs, 'run')}${s.next_expected_run ? `; the next run starts ${phoenix(s.next_expected_run)}` : ''}.`
+    : '';
   const last_success = iso(met?.last.finished_at);
   if (s.status !== 'ok') return { ...s, last_success, detail: `${s.detail} ${n} leads to call were saved in the last 26 hours.` };
   if (judged && judged.leads < judged.target) {
     const runs = judged.runs === 1 ? 'its one run' : `its ${judged.runs} runs added up`;
-    return { ...s, status: 'warning', last_success, detail: `${dayName(judged.day, now)} the lead search saved ${judged.leads} leads to call (${runs}); the daily target is ${judged.target}.${perRunLine(judged)}${biggestFilters(judged)}${soFar} ${judged.last.detail || ''}`.trim() };
+    return {
+      ...s,
+      status: 'warning',
+      last_success,
+      detail:
+        `${dayName(judged.day, now)} the lead search saved ${judged.leads} leads to call (${runs}); the daily target is ${judged.target}.${perRunLine(judged)}${biggestFilters(judged)}${soFar} ${judged.last.detail || ''}`.trim(),
+    };
   }
   const dayLine = judged ? `${dayName(judged.day, now)}: ${judged.leads} leads to call, daily target ${judged.target} met.${perRunLine(judged)}` : '';
   return { ...s, last_success: last_success || s.last_success, detail: `${dayLine}${soFar} ${n} leads to call saved in the last 26 hours.`.trim() };
+}
+
+/**
+ * A failed network call in words the owner can act on, instead of ENOTFOUND or "fetch failed".
+ * @param {any} e
+ */
+export function plainError(e) {
+  const code = e?.cause?.code || e?.code || '';
+  const name = e?.name || '';
+  if (name === 'TimeoutError' || name === 'AbortError' || code === 'UND_ERR_CONNECT_TIMEOUT' || code === 'ETIMEDOUT' || /no answer in/.test(e?.message || ''))
+    return 'it did not answer in time';
+  if (code === 'ENOTFOUND' || code === 'EAI_AGAIN') return 'its address could not be found (a wrong address, or no internet connection here)';
+  if (code === 'ECONNREFUSED') return 'nothing answered at that address (the service may be down)';
+  if (code === 'ECONNRESET' || code === 'UND_ERR_SOCKET') return 'the connection dropped part way';
+  if (/certificate|CERT_|SSL/i.test(`${code} ${e?.message || ''}`)) return 'its security certificate was refused';
+  if ((e?.message || '') === 'fetch failed') return 'the connection failed';
+  return String(e?.message || e);
 }
 
 async function timed(fn) {
   try {
     return await Promise.race([fn(), new Promise((_, rej) => setTimeout(() => rej(new Error(`no answer in ${LIMIT_MS / 1000} s`)), LIMIT_MS))]);
   } catch (e) {
-    return { status: 'down', detail: `Could not check: ${e.message || e}` };
+    return { status: 'down', detail: `Could not check: ${plainError(e)}.` };
   }
 }
 
 const row = (key, tier, name, r, now) => ({
-  key, tier, name, status: r.status, last_checked: now.toISOString(), last_success: r.last_success ?? (r.status === 'ok' ? now.toISOString() : null),
-  last_run: r.last_run ?? null, next_expected_run: r.next_expected_run ?? null, detail: r.status === 'ok' ? (r.detail || '') : (r.detail || 'Not working.'),
+  // last_success is only ever a real recorded success; null means it has never succeeded (shown as "never").
+  key,
+  tier,
+  name,
+  status: r.status,
+  last_checked: now.toISOString(),
+  last_success: r.last_success ?? null,
+  last_run: r.last_run ?? null,
+  next_expected_run: r.next_expected_run ?? null,
+  detail: r.status === 'ok' ? r.detail || '' : r.detail || 'Not working.',
 });
 
 /** The rows both apps can work out from the shared database. `sql` is a postgres.js client or null. */
@@ -197,7 +265,10 @@ export async function databaseRows(sql, now = new Date()) {
     return DB_ROWS.map(([key, tier, name]) => row(key, tier, name, none, now));
   }
   const t0 = Date.now();
-  const db = await timed(async () => { await sql`select 1`; return { status: 'ok', detail: `Answered in ${Date.now() - t0} ms.` }; });
+  const db = await timed(async () => {
+    await sql`select 1`;
+    return { status: 'ok', detail: `Answered in ${Date.now() - t0} ms.` };
+  });
   if (db.status !== 'ok') {
     const down = { status: 'down', detail: `The database did not answer (${db.detail}). Everything below depends on it.` };
     return DB_ROWS.map(([key, tier, name]) => row(key, tier, name, key === 'database' ? db : down, now));
@@ -205,7 +276,12 @@ export async function databaseRows(sql, now = new Date()) {
   const runs = await sql`select job, started_at, finished_at, result, leads, target, counts, detail, url from job_runs
                          where finished_at > now() - interval '8 days' order by finished_at desc limit 400`.catch(logged('status page: recent job runs', []));
   const of = (job) => runs.filter((r) => r.job === job);
-  const settings = Object.fromEntries((await sql`select key, value from bot_settings where key in ('mode', 'flyer_email_hold', 'backup_restore_tested')`.catch(logged('status page: settings', []))).map((r) => [r.key, r.value]));
+  const settings = Object.fromEntries(
+    (await sql`select key, value from bot_settings where key in ('mode', 'flyer_email_hold', 'backup_restore_tested')`.catch(logged('status page: settings', []))).map((r) => [
+      r.key,
+      r.value,
+    ]),
+  );
   const out = {};
 
   out.database = db;
@@ -230,40 +306,89 @@ export async function databaseRows(sql, now = new Date()) {
                             and not exists (select 1 from texts o where o.lead_id = t.lead_id and o.direction = 'out' and o.created_at > t.created_at)`;
     const [sent] = await sql`select max(created_at) as at from texts where direction = 'out' and sent_by like 'Bot%'`;
     const base = { last_success: iso(sent?.at), last_run: bot.last_run, next_expected_run: bot.next_expected_run };
-    if (q.stuck) return { ...base, status: 'down', detail: `${q.stuck} bot text${q.stuck === 1 ? ' was' : 's were'} written but not sent for over 30 minutes. Check the Twilio row and the Bot page.` };
-    if (mode !== 'off' && bot.status === 'down') return { ...base, status: 'down', detail: `The bot is ${mode === 'on' ? 'On' : 'on Drafts only'}, but its runs are not working: ${bot.detail}` };
-    if (mode === 'drafts' && q.waiting) return { ...base, status: 'warning', detail: `${q.waiting} draft${q.waiting === 1 ? ' has' : 's have'} waited over 2 hours for you to send or skip on the Bot page.` };
-    if (w.n) return { ...base, status: 'warning', detail: `${w.n} conversation${w.n === 1 ? ' has' : 's have'} a reply from a lead with no answer for over 2 hours${mode === 'off' ? ' (the bot is switched Off, so a person answers)' : ''}.` };
-    return { ...base, status: 'ok', detail: mode === 'off' ? 'The bot is switched Off on purpose; people answer the texts. Nothing is waiting.' : `The bot is ${mode === 'on' ? 'On' : 'on Drafts only'} and nothing is waiting.` };
+    if (q.stuck)
+      return {
+        ...base,
+        status: 'down',
+        detail: `${q.stuck} bot text${q.stuck === 1 ? ' was' : 's were'} written but not sent for over 30 minutes. Check the Twilio row and the Bot page.`,
+      };
+    if (mode !== 'off' && bot.status === 'down')
+      return { ...base, status: 'down', detail: `The bot is ${mode === 'on' ? 'On' : 'on Drafts only'}, but its runs are not working: ${bot.detail}` };
+    if (mode === 'drafts' && q.waiting)
+      return { ...base, status: 'warning', detail: `${q.waiting} draft${q.waiting === 1 ? ' has' : 's have'} waited over 2 hours for you to send or skip on the Bot page.` };
+    if (w.n)
+      return {
+        ...base,
+        status: 'warning',
+        detail: `${w.n} conversation${w.n === 1 ? ' has' : 's have'} a reply from a lead with no answer for over 2 hours${mode === 'off' ? ' (the bot is switched Off, so a person answers)' : ''}.`,
+      };
+    return {
+      ...base,
+      status: 'ok',
+      detail:
+        mode === 'off'
+          ? 'The bot is switched Off on purpose; people answer the texts. Nothing is waiting.'
+          : `The bot is ${mode === 'on' ? 'On' : 'on Drafts only'} and nothing is waiting.`,
+    };
   });
 
   // Important: flyers made for paid orders.
   out.flyers_made = await timed(async () => {
-    const [o] = await sql`select count(*) filter (where status = 'paid' and flyer_status is null and coalesce((data->>'paidAt')::timestamptz, created_at) < now() - interval '1 hour')::int as stuck,
+    const [o] =
+      await sql`select count(*) filter (where status = 'paid' and flyer_status is null and coalesce((data->>'paidAt')::timestamptz, created_at) < now() - interval '1 hour')::int as stuck,
                                  count(*) filter (where flyer_status = 'failed')::int as failed,
                                  count(*) filter (where flyer_status = 'needs_photo')::int as photo,
                                  max(flyer_made_at) filter (where flyer_status = 'done') as last
                           from orders`;
     const orders = of('orders');
     const base = { last_success: iso(o.last), last_run: iso(orders[0]?.finished_at) };
-    if (o.stuck) return { ...base, status: 'down', detail: `${o.stuck} paid order${o.stuck === 1 ? ' has' : 's have'} had no flyer for over an hour. Check the flyer runs on GitHub, then use "Make the flyer again" on the orders page.` };
-    if (orders[0] && orders[0].result !== 'success') return { ...base, status: 'down', detail: `The last flyer run (${phoenix(orders[0].finished_at)}) ended in ${orders[0].result}.` };
-    if (o.failed || o.photo) return { ...base, status: 'warning', detail: [o.failed && `${o.failed} flyer${o.failed === 1 ? '' : 's'} failed`, o.photo && `${o.photo} need${o.photo === 1 ? 's' : ''} a photo`].filter(Boolean).join(', ') + '. See the orders page.' };
+    if (o.stuck)
+      return {
+        ...base,
+        status: 'down',
+        detail: `${o.stuck} paid order${o.stuck === 1 ? ' has' : 's have'} had no flyer for over an hour. Check the flyer runs on GitHub, then use "Make the flyer again" on the orders page.`,
+      };
+    if (orders[0] && orders[0].result !== 'success')
+      return { ...base, status: 'down', detail: `The last flyer run (${phoenix(orders[0].finished_at)}) ended in ${orders[0].result}.` };
+    if (o.failed || o.photo)
+      return {
+        ...base,
+        status: 'warning',
+        detail:
+          [o.failed && `${o.failed} flyer${o.failed === 1 ? '' : 's'} failed`, o.photo && `${o.photo} need${o.photo === 1 ? 's' : ''} a photo`].filter(Boolean).join(', ') +
+          '. See the orders page.',
+      };
     return { ...base, status: 'ok', detail: 'Every paid order has its flyer or is within its first hour.' };
   });
 
   // Important: finished flyers emailed to customers.
   out.flyers_emailed = await timed(async () => {
     const hold = settings.flyer_email_hold === 'on';
-    const [o] = await sql`select count(*) filter (where status = 'paid' and flyer_status = 'done' and sent_at is null and flyer_made_at < now() - interval '30 minutes')::int as late,
+    const [o] =
+      await sql`select count(*) filter (where status = 'paid' and flyer_status = 'done' and sent_at is null and flyer_made_at < now() - interval '30 minutes')::int as late,
                                  max(sent_at) as last from orders`;
     const base = { last_success: iso(o.last) };
-    if (hold) return { ...base, status: 'warning', detail: `Flyer emails are on hold (Settings), so finished flyers wait for you${o.late ? `: ${o.late} waiting` : ''}. Send them from the orders page, or turn the hold off.` };
-    if (o.late) return { ...base, status: 'down', detail: `${o.late} finished flyer${o.late === 1 ? ' has' : 's have'} not been emailed after 30 minutes. Check the Email (Resend) row, then send from the orders page.` };
+    if (hold)
+      return {
+        ...base,
+        status: 'warning',
+        detail: `Flyer emails are on hold (Settings), so finished flyers wait for you${o.late ? `: ${o.late} waiting` : ''}. Send them from the orders page, or turn the hold off.`,
+      };
+    if (o.late)
+      return {
+        ...base,
+        status: 'down',
+        detail: `${o.late} finished flyer${o.late === 1 ? ' has' : 's have'} not been emailed after 30 minutes. Check the Email (Resend) row, then send from the orders page.`,
+      };
     return { ...base, status: 'ok', detail: 'Every finished flyer on a paid order has been emailed.' };
   });
 
-  for (const [job, key] of [['daily-leads', 'job_daily'], ['text-bot', 'job_textbot'], ['bot-daily', 'job_report']]) out[key] = jobState(job, of(job), now);
+  for (const [job, key] of [
+    ['daily-leads', 'job_daily'],
+    ['text-bot', 'job_textbot'],
+    ['bot-daily', 'job_report'],
+  ])
+    out[key] = jobState(job, of(job), now);
 
   // Key: screenshots the owner texts in, turned into leads by the Ad screenshots runs.
   out.job_shots = await timed(async () => {
@@ -280,7 +405,8 @@ export async function databaseRows(sql, now = new Date()) {
     if (!orders.length) return { status: 'unknown', detail: 'No flyer run recorded in the last 8 days (one starts when an order is paid).' };
     const ok = orders.find((r) => r.result === 'success');
     const base = { last_run: iso(orders[0].finished_at), last_success: iso(ok?.finished_at) };
-    return orders[0].result === 'success' ? { ...base, status: 'ok', detail: `Last run ${ago(orders[0].finished_at, now)} succeeded.` }
+    return orders[0].result === 'success'
+      ? { ...base, status: 'ok', detail: `Last run ${ago(orders[0].finished_at, now)} succeeded.` }
       : { ...base, status: 'down', detail: `The last flyer run (${phoenix(orders[0].finished_at)}) ended in ${orders[0].result}.${orders[0].url ? ` ${orders[0].url}` : ''}` };
   });
 
@@ -291,8 +417,13 @@ export async function databaseRows(sql, now = new Date()) {
     if (!g.length) return { status: 'unknown', detail: 'No golden set run on main recorded in the last 8 days. It runs every Monday (GitHub > Actions > Golden set).' };
     const ok = g.find((r) => r.result === 'success');
     const base = { last_run: iso(g[0].finished_at), last_success: iso(ok?.finished_at) };
-    return g[0].result === 'success' ? { ...base, status: 'ok', detail: `Every sample text and flyer passed ${ago(g[0].finished_at, now)}.` }
-      : { ...base, status: 'down', detail: `The last golden set run (${phoenix(g[0].finished_at)}) failed: the pinned model wrote a text or flyer that is off. Open it to see which case${g[0].url ? `: ${g[0].url}` : ''}.` };
+    return g[0].result === 'success'
+      ? { ...base, status: 'ok', detail: `Every sample text and flyer passed ${ago(g[0].finished_at, now)}.` }
+      : {
+          ...base,
+          status: 'down',
+          detail: `The last golden set run (${phoenix(g[0].finished_at)}) failed: the pinned model wrote a text or flyer that is off. Open it to see which case${g[0].url ? `: ${g[0].url}` : ''}.`,
+        };
   });
 
   // Key: the Claude Code sign-in the flyers and the bot use (recorded by each run).
@@ -302,8 +433,18 @@ export async function databaseRows(sql, now = new Date()) {
     if (!last) return { status: 'unknown', detail: 'No run has recorded the Claude sign-in yet.' };
     const okRun = withToken.find((r) => r.counts.claude === 'set' && r.result === 'success');
     const base = { last_run: iso(last.finished_at), last_success: iso(okRun?.finished_at) };
-    if (last.counts.claude === 'missing') return { ...base, status: 'down', detail: 'The CLAUDE_CODE_OAUTH_TOKEN secret is missing in GitHub, so no flyers or bot texts are written. Make one with `claude setup-token` and save it as that secret.' };
-    if (last.result !== 'success') return { ...base, status: 'warning', detail: `The last run that uses Claude (${last.job}, ${phoenix(last.finished_at)}) failed. If its log says the token was refused, make a new one with \`claude setup-token\`.` };
+    if (last.counts.claude === 'missing')
+      return {
+        ...base,
+        status: 'down',
+        detail: 'The CLAUDE_CODE_OAUTH_TOKEN secret is missing in GitHub, so no flyers or bot texts are written. Make one with `claude setup-token` and save it as that secret.',
+      };
+    if (last.result !== 'success')
+      return {
+        ...base,
+        status: 'warning',
+        detail: `The last run that uses Claude (${last.job}, ${phoenix(last.finished_at)}) failed. If its log says the token was refused, make a new one with \`claude setup-token\`.`,
+      };
     return { ...base, status: 'ok', detail: `Used by the ${last.job} run ${ago(last.finished_at, now)}.` };
   });
 
@@ -313,11 +454,16 @@ export async function databaseRows(sql, now = new Date()) {
     // The latest restore test: the nightly one (each backup run restores its copy into a scratch
     // database and compares row counts) or one recorded by hand in Settings, whichever is newer.
     const nightly = of('db-backup').find((r) => r.result === 'success' && r.counts?.restore_ok);
-    const tested = [settings.backup_restore_tested, iso(nightly?.finished_at)].filter(Boolean).sort((a, b) => new Date(a).getTime() - new Date(b).getTime()).pop();
+    const tested = [settings.backup_restore_tested, iso(nightly?.finished_at)]
+      .filter(Boolean)
+      .sort((a, b) => new Date(a).getTime() - new Date(b).getTime())
+      .pop();
     const days = tested ? (now.getTime() - new Date(tested).getTime()) / (24 * HOUR) : Infinity;
     const copy = jobState('db-backup', of('db-backup'), now);
     const copyLine = copy.last_success ? `Latest database copy ${phoenix(copy.last_success)}.` : 'No nightly database copy is recorded yet.';
-    const testLine = tested ? `Last restore test ${phoenix(tested)}${nightly && iso(nightly.finished_at) === tested ? ` (all ${nightly.counts.rows} rows restored into a scratch database)` : ''}.` : 'No restore test is recorded yet: the nightly backup run does one from tonight, or record one done by hand in Settings.';
+    const testLine = tested
+      ? `Last restore test ${phoenix(tested)}${nightly && iso(nightly.finished_at) === tested ? ` (all ${nightly.counts.rows} rows restored into a scratch database)` : ''}.`
+      : 'No restore test is recorded yet: the nightly backup run does one from tonight, or record one done by hand in Settings.';
     const base = { last_success: copy.last_success, last_run: copy.last_run, next_expected_run: copy.next_expected_run };
     const detail = `${copyLine} ${testLine}`;
     if (copy.status === 'down') return { ...base, status: 'warning', detail: `${copy.detail} ${testLine}` };
@@ -373,7 +519,9 @@ export const APP_ROWS = {
 
 /** Runs this app's own checks: `checks` maps a row key to an async function returning { status, detail, ... }. */
 export async function appRows(app, checks, now = new Date()) {
-  return Promise.all(APP_ROWS[app].map(async ([key, tier, name]) => row(key, tier, name, checks[key] ? await timed(checks[key]) : { status: 'unknown', detail: 'Not checked.' }, now)));
+  return Promise.all(
+    APP_ROWS[app].map(async ([key, tier, name]) => row(key, tier, name, checks[key] ? await timed(checks[key]) : { status: 'unknown', detail: 'Not checked.' }, now)),
+  );
 }
 
 /** ADMIN_STATUS_TOKEN must be at least this long; a shorter one is refused by both apps. */
@@ -396,27 +544,58 @@ export async function remoteRows(app, baseUrl, now = new Date()) {
   const token = process.env.ADMIN_STATUS_TOKEN;
   const unknown = (why) => APP_ROWS[app].map(([key, tier, name]) => row(key, tier, name, { status: 'unknown', detail: why }, now));
   const label = app === 'web' ? 'the calling app' : 'the order site';
-  if (!baseUrl) return unknown(`${label}'s address is not set (${app === 'web' ? 'CALLING_APP_URL' : 'SITE_URL'}), so it was not asked. Outside production this is on purpose: a test copy never asks the live apps.`);
+  if (!baseUrl)
+    return unknown(
+      `${label}'s address is not set (${app === 'web' ? 'CALLING_APP_URL' : 'SITE_URL'}), so it was not asked. Outside production this is on purpose: a test copy never asks the live apps.`,
+    );
   if (!token) return unknown(`Can't ask ${label}: set the same ADMIN_STATUS_TOKEN in both Vercel projects.`);
   if (tokenProblem(token)) return unknown(`Can't ask ${label}: ${tokenProblem(token)}`);
   try {
     const res = await fetch(`${baseUrl.replace(/\/$/, '')}/admin/status.json?scope=local`, {
-      headers: { authorization: `Bearer ${token}` }, cache: 'no-store', signal: AbortSignal.timeout(LIMIT_MS),
+      headers: { authorization: `Bearer ${token}` },
+      cache: 'no-store',
+      signal: AbortSignal.timeout(LIMIT_MS),
     });
-    if (res.status === 401 || res.status === 403) return unknown(`${label} refused the status check: ADMIN_STATUS_TOKEN must be the same in both Vercel projects. Copy it from one to the other and redeploy.`);
+    if (res.status === 401 || res.status === 403)
+      return unknown(`${label} refused the status check: ADMIN_STATUS_TOKEN must be the same in both Vercel projects. Copy it from one to the other and redeploy.`);
     if (!res.ok) return unknown(`${label} could not give its status right now (error ${res.status}). Open ${baseUrl.replace(/\/$/, '')}/admin to see it there.`);
     const json = await res.json();
     const got = Object.fromEntries((json.functions || []).map((f) => [f.key, f]));
-    return APP_ROWS[app].map(([key, tier, name]) => (got[key] ? { ...got[key], tier, name } : row(key, tier, name, { status: 'unknown', detail: `${label} did not report this.` }, now)));
+    return APP_ROWS[app].map(([key, tier, name]) =>
+      got[key] ? { ...got[key], tier, name } : row(key, tier, name, { status: 'unknown', detail: `${label} did not report this.` }, now),
+    );
   } catch (e) {
-    return unknown(`Could not reach ${label} (${e.message}).`);
+    return unknown(`Could not reach ${label}: ${plainError(e)}.`);
   }
 }
 
 /** The whole page: rows in group order, the overall status (the worst Important one) and the time. */
+// What each Important function needs in order to work. When one of these rows is Down, the function
+// cannot work either, so it is Down too, with the reason, before any customer has to wait.
+export const NEEDS = {
+  flyers_made: ['github', 'claude', 'job_orders'],
+  flyers_emailed: ['resend'],
+  texting: ['twilio'],
+};
+
+/** Marks each row whose prerequisite is Down as Down itself, naming the prerequisite and what to fix. */
+export function withNeeds(rows) {
+  const by = Object.fromEntries(rows.map((r) => [r.key, r]));
+  return rows.map((r) => {
+    if (r.status === 'down') return r;
+    const broken = (NEEDS[r.key] || []).map((k) => by[k]).filter((d) => d && d.status === 'down');
+    if (!broken.length) return r;
+    return {
+      ...r,
+      status: 'down',
+      detail: `Can't work right now: ${broken.map((d) => `"${d.name}" is down (${d.detail.replace(/\.$/, '')})`).join('; ')}. Fix that first. ${r.detail}`.trim(),
+    };
+  });
+}
+
 export function assemble(product, rows, now = new Date()) {
   const order = Object.keys(TIERS);
-  const functions = [...rows].sort((a, b) => order.indexOf(a.tier) - order.indexOf(b.tier));
+  const functions = withNeeds(rows).sort((a, b) => order.indexOf(a.tier) - order.indexOf(b.tier));
   const important = functions.filter((f) => f.tier === 'important');
   const overall = important.reduce((w, f) => (RANK[f.status] > RANK[w] ? f.status : w), 'ok');
   return { product, checked_at: now.toISOString(), overall, functions };

@@ -37,6 +37,8 @@
 body { margin: 0; background: var(--bg); color: var(--ink); font: 16px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; -webkit-text-size-adjust: 100%; }
 a { color: var(--accent); }
 main { max-width: 860px; margin: 0 auto; padding: var(--space-5) var(--space-4) var(--space-16); }
+/* Pages built around a table get the room the table needs on a wide screen. */
+main.wide { max-width: 1280px; }
 h1 { font-size: var(--fs-3xl); line-height: 1.15; letter-spacing: -.02em; margin: 0 0 var(--space-1); }
 h2 { font-size: var(--fs-2xl); line-height: 1.2; letter-spacing: -.01em; margin: 0; }
 h2 a { color: inherit; text-decoration: none; }
@@ -160,10 +162,28 @@ table { width: 100%; border-collapse: collapse; }
 th { text-align: left; font-size: var(--fs-2xs); letter-spacing: .05em; text-transform: uppercase; color: var(--muted); font-weight: 700; }
 th, td { padding: var(--space-3) var(--space-3) var(--space-3) 0; border-bottom: 1px solid var(--line); vertical-align: top; }
 td a { font-weight: 600; text-decoration: none; }
-.scroll { overflow-x: auto; background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: var(--space-1) var(--space-4); }
+.scroll { overflow-x: auto; border: 1px solid var(--line); border-radius: 14px; padding: var(--space-1) var(--space-4);
+  /* A shadow on the side that has more to scroll to: it disappears once you reach that edge. */
+  background:
+    linear-gradient(to right, var(--card) 30%, transparent) left center / 40px 100% no-repeat local,
+    linear-gradient(to left, var(--card) 30%, transparent) right center / 40px 100% no-repeat local,
+    radial-gradient(farthest-side at 0 50%, rgba(0, 0, 0, .22), transparent) left center / 14px 100% no-repeat scroll,
+    radial-gradient(farthest-side at 100% 50%, rgba(0, 0, 0, .22), transparent) right center / 14px 100% no-repeat scroll,
+    var(--card); }
 .scroll table { min-width: 760px; }
+/* A long table scrolls inside its box, with its column names staying in view. */
+.scroll.lead-table { max-height: calc(100dvh - 260px); overflow: auto; }
+.scroll thead th { position: sticky; top: 0; z-index: 1; background: var(--card); box-shadow: 0 1px 0 var(--line); }
 .scroll tr:last-child td { border-bottom: 0; }
 .filter { margin: var(--space-3) 0; }
+/* The search box gets the room it needs (never squeezed by the select and button beside it):
+   at least 16rem, a full row of its own on a phone, with the status and Search below it. */
+.filter .grow { flex: 1 1 16rem; min-width: min(16rem, 100%); }
+@media (max-width: 560px) { .filter .grow { flex-basis: 100%; } .filter select { flex: 1 1 auto; } }
+/* A call outcome that did not save: the message and its Try again button, on the same card. */
+.cc-unsaved { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); flex-wrap: wrap; margin-top: var(--space-3); }
+.cc-unsaved p { margin: 0; }
+.cc-sub.unsaved { outline: 2px dashed var(--warn, #c2410c); outline-offset: 2px; }
 
 /* Results */
 .tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: var(--space-3); margin: var(--space-4) 0 var(--space-2); }
@@ -202,6 +222,8 @@ section h3 { margin-bottom: var(--space-3); }
 
 /* Texting bot */
 .modes { margin: var(--space-3) 0; }
+.confirm-on { margin: var(--space-3) 0; padding: var(--space-4); border-radius: 12px; border: 1.5px solid var(--accent); background: color-mix(in srgb, var(--accent) 6%, var(--card)); display: grid; gap: var(--space-3); }
+.confirm-on p { margin: 0; }
 .draft, .botdraft { display: grid; gap: var(--space-3); }
 .draft { margin-top: var(--space-3); }
 .botdraft { padding: var(--space-3) var(--space-4); border: 1px dashed var(--accent); border-radius: 12px; margin-bottom: var(--space-3); max-width: 60ch; }
@@ -284,6 +306,12 @@ main.inbox { max-width: 1400px; padding: var(--space-4) var(--space-4) var(--spa
 main.inbox > section.pane { padding: 0; margin-top: 0; border-radius: 16px; }
 .pane-head h2 { flex: 1; min-width: 0; }
 .pane-head .btn { flex: none; padding: var(--space-2) var(--space-4); }
+@media (max-width: 560px) {
+  /* The business name is always readable on a phone: it wraps, and the buttons move to a second row. */
+  .inbox-thread .pane-head { flex-wrap: wrap; row-gap: var(--space-2); }
+  .inbox-thread .pane-head h2 { flex: 1 1 calc(100% - 7rem); white-space: normal; overflow-wrap: anywhere; line-height: 1.25; }
+  .inbox-thread .pane-head form { margin-left: auto; }
+}
 .convo-sub small { min-width: 0; }
 .info { grid-template-columns: minmax(0, 1fr); }
 .info .history li { overflow: hidden; }
@@ -436,6 +464,8 @@ input.wide-input { width: 100%; font-family: ui-monospace, Menlo, monospace; fon
 .side .on .side-dot.bars i { background: var(--white); }
 .side-name { flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .side-n { font-size: var(--fs-xs); font-weight: 600; font-variant-numeric: tabular-nums; color: var(--pl-dim); }
+.side-name small { display: block; font-size: var(--fs-2xs); font-weight: 500; color: var(--pl-dim); overflow: hidden; text-overflow: ellipsis; }
+.side:not(.closed) .side-n { display: none; } /* the open menu says it in words under the name */
 .side .on .side-n { color: var(--white); }
 .side-alert { width: 7px; height: 7px; border-radius: 50%; background: var(--pl-warn); box-shadow: 0 0 0 3px rgba(255, 149, 128, .18); flex: none; margin-left: calc(-1 * var(--space-1)); }
 .side-rest { margin-top: var(--space-4); padding-top: var(--space-4); border-top: 1px solid rgba(255, 255, 255, .08); }
@@ -513,7 +543,7 @@ input[type="file"] { width: 100%; font-size: var(--fs-sm); }
 .funnel-money th, .funnel-money td { background: var(--soft); }
 
 /* /admin: the status page */
-.admin-page { max-width: 980px; }
+.admin-page { max-width: 980px; margin-inline: auto; } /* centred, like every other page */
 .admin-head { display: flex; justify-content: space-between; align-items: flex-end; gap: var(--space-4); flex-wrap: wrap; margin: var(--space-3) 0 var(--space-5); }
 .admin-actions { display: flex; gap: var(--space-2); flex-wrap: wrap; }
 .kicker { text-transform: uppercase; letter-spacing: .12em; font-size: var(--fs-2xs); color: var(--muted); font-weight: 700; margin: 0; }
@@ -546,8 +576,6 @@ input[type="file"] { width: 100%; font-size: var(--fs-sm); }
 /* Motion: quick (150-250 ms), transform and opacity only, and none of it delays an action. */
 @keyframes rise { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
 @keyframes fade { from { opacity: 0; } to { opacity: 1; } }
-main { animation: rise .22s var(--ease-out) both; }
-.card, .status-row, .funnel-wrap { animation: rise .25s var(--ease-out) both; }
 .notice, .error, .ok-saved, [role="alert"] { animation: fade .2s var(--ease-out) both; }
 .btn { transition: transform .12s var(--ease), background-color .15s var(--ease), border-color .15s var(--ease), box-shadow .15s var(--ease), opacity .15s var(--ease); }
 .btn:active:not(:disabled) { transform: scale(.97); }
@@ -555,8 +583,7 @@ main { animation: rise .22s var(--ease-out) both; }
 .tabs a { transition: color .15s var(--ease), border-color .2s var(--ease); }
 .list li, .tag { transition: background-color .15s var(--ease), opacity .15s var(--ease); }
 .side-shade { animation: fade .2s var(--ease-out) both; }
-/* Route changes: each page eases in (app/template.js wraps every page in .route). */
-.route { animation: fade var(--t-med) var(--ease-out) both; }
+/* Route changes: the page's parts rise in (revamp.css, rise-in); .route (app/template.js) adds no second fade. */
 /* Outcome -> next lead: while a tap saves, the card settles back; the next lead slides in from the right. */
 .lead { transition: opacity var(--t-med) var(--ease), transform var(--t-med) var(--ease); }
 .lead:has(.outcome button[aria-busy]) { opacity: .55; transform: scale(.99); }
@@ -568,9 +595,7 @@ main { animation: rise .22s var(--ease-out) both; }
 .bar span { transform-origin: left center; animation: fill var(--t-slow) var(--ease-out) both; }
 @keyframes fill { from { transform: scaleX(0); } to { transform: none; } }
 .btn.choice.saving { background: var(--soft); }
-/* Lists: a new row grows in; a row that goes away leaves through the view transition and the gap closes. */
-.list li { animation: row-in var(--t-med) var(--ease-out) both; }
-@keyframes row-in { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: none; } }
+/* Lists: rows rise in (revamp.css); a row that goes away leaves through the view transition and the gap closes. */
 ::view-transition-group(*) { animation-duration: var(--t-med); animation-timing-function: var(--ease-in-out); }
 ::view-transition-old(*):only-child { animation: fade var(--t-fast) var(--ease) reverse both; }
 /* A number or a status that changes pops once, so the eye catches it. */
@@ -578,11 +603,10 @@ main { animation: rise .22s var(--ease-out) both; }
 .bump { display: inline-block; animation: pop var(--t-slow) var(--ease-out); }
 .pill { transition: color var(--t-med) var(--ease), background-color var(--t-med) var(--ease); }
 @media (prefers-reduced-motion: reduce) {
-  .route, .lead-in, .list li, .bump, .bar span { animation: none; }
+  .lead-in, .bump, .bar span { animation: none; }
   .lead, .pill { transition: none; }
   .lead:has(.outcome button[aria-busy]) { transform: none; }
   ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation: none !important; }
-  main, .card, .status-row, .funnel-wrap { animation: fade .01s both; }
   .notice, .error, .ok-saved, [role="alert"], .side-shade { animation: none; }
   .btn, .tabs a, .list li, .tag { transition: none; }
   .btn:active:not(:disabled) { transform: none; }
@@ -651,7 +675,8 @@ main { animation: rise .22s var(--ease-out) both; }
 .cc-phone { display: inline-flex; align-items: center; padding: var(--space-3) var(--space-5); border-radius: 14px; background: var(--soft); color: var(--muted); font-size: var(--fs-xl); font-weight: 700; font-variant-numeric: tabular-nums; }
 .cc-ads { display: inline-flex; align-items: center; gap: var(--space-2); padding: var(--space-3) var(--space-5); border-radius: 14px; border: 1.5px solid var(--line); background: var(--card); color: var(--ink); font-weight: 700; text-decoration: none; transition: border-color var(--t-fast) var(--ease), background-color var(--t-fast) var(--ease); }
 a.cc-ads:hover { border-color: var(--ink); background: var(--soft); }
-.cc-ads.none { color: var(--muted); font-weight: 500; border-style: dashed; }
+/* Not a link: plain words, nothing that looks like a button to press. */
+.cc-ads.none { color: var(--muted); font-weight: 500; font-size: var(--fs-sm); border: 0; background: none; padding: 0; }
 .callcard > .notice { margin: var(--space-3) 0 0; }
 
 .cc-outcome { margin-top: var(--space-6); gap: var(--space-3); }
@@ -673,7 +698,7 @@ a.cc-ads:hover { border-color: var(--ink); background: var(--soft); }
 .cc-big.on.f-answered i { background: #34d399; color: #06281c; }
 .cc-big.on.f-missed i { background: rgba(255, 255, 255, .13); color: #f4f6fa; }
 
-.cc-subs { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: var(--space-3); animation: rise .22s var(--ease-out) both; }
+.cc-subs { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: var(--space-3); }
 .cc-sub { display: flex; flex-direction: column; justify-content: center; align-items: flex-start; text-align: left; gap: var(--space-half); min-height: 76px; padding: var(--space-3) var(--space-4); border-radius: 14px; border-width: 1.5px; background: var(--card); }
 .cc-sub b { font-size: var(--fs-base); font-weight: 700; }
 .cc-sub small { color: var(--muted); font-size: var(--fs-xs); font-weight: 500; line-height: 1.35; }
@@ -690,11 +715,12 @@ a.cc-ads:hover { border-color: var(--ink); background: var(--soft); }
 .cc-note { display: grid; gap: var(--space-2); }
 
 .cc-buy { margin-top: var(--space-6); padding: var(--space-6); border-radius: 18px; border: 1.5px solid color-mix(in srgb, var(--good) 40%, var(--line)); background: color-mix(in srgb, var(--good) 5%, var(--card)); display: grid; gap: var(--space-4); animation: rise .22s var(--ease-out) both; }
+.cc-buy input, .cc-buy select { scroll-margin-top: 96px; } /* clear of the sticky top bar when focused */
 .cc-buy-head { display: flex; justify-content: space-between; align-items: flex-start; gap: var(--space-3); }
 .cc-buy h3 { margin: 0; font-size: var(--fs-xl); letter-spacing: -.01em; }
 .cc-buy p { margin: 0; }
 .cc-kicker { font-size: var(--fs-xs); font-weight: 700; letter-spacing: .1em; text-transform: uppercase; color: var(--good); }
-.cc-pkgs { border: 0; padding: 0; margin: 0; display: grid; grid-template-columns: repeat(3, 1fr); gap: var(--space-2); }
+.cc-pkgs { border: 0; padding: 0; margin: 0; display: grid; grid-template-columns: repeat(2, 1fr); gap: var(--space-2); }
 .cc-pkgs legend { padding: 0; margin-bottom: var(--space-2); font-weight: 700; }
 .cc-pkgs legend span { font-weight: 500; font-size: var(--fs-sm); margin-left: var(--space-2); }
 .cc-pkg { position: relative; cursor: pointer; }
@@ -749,6 +775,9 @@ a.cc-ads:hover { border-color: var(--ink); background: var(--soft); }
 .undo-btn:hover:not(:disabled) { background: rgba(255, 255, 255, .16); }
 .undo-btn i { font-style: normal; font-weight: 600; font-size: var(--fs-sm); color: #8b95a7; font-variant-numeric: tabular-nums; min-width: 2.2ch; text-align: right; }
 .undo-line { height: 4px; background: rgba(255, 255, 255, .1); }
+.callcard { scroll-margin-top: 72px; }
+.delivery.bad { color: var(--bad, #c62828); font-weight: 700; }
+.undo.done.failed { background: linear-gradient(180deg, #7a1620, #5c0f17); box-shadow: 0 18px 48px rgba(8, 12, 20, .38), 0 0 0 1px rgba(255, 140, 150, .35) inset; }
 .undo-line i { display: block; height: 100%; background: #34d399; border-radius: 0 4px 4px 0; animation: undo-run linear forwards; }
 .undo.done .undo-row { padding: var(--space-4) var(--space-5); }
 @keyframes undo-run { to { width: 0; } }
@@ -840,3 +869,32 @@ a.cc-ads:hover { border-color: var(--ink); background: var(--soft); }
 .shotpics img { width: 64px; height: 112px; object-fit: cover; border-radius: 8px; border: 1px solid var(--line); background: var(--soft); }
 .shotstatus.done { color: var(--good); }
 .shotstatus.failed { color: var(--bad); }
+
+/* Phones (round 12): a table marked .stack becomes one block per row, each cell under its own small
+   label (data-label), instead of four squeezed columns of one or two words a line. */
+@media (max-width: 560px) {
+  table.stack thead { display: none; }
+  table.stack, table.stack tbody, table.stack tr, table.stack td { display: block; width: 100%; }
+  table.stack tr { padding: var(--space-3) 0; border-bottom: 1px solid var(--line); }
+  table.stack tr:last-child { border-bottom: 0; }
+  table.stack td { border: 0; padding: var(--space-1) 0; text-align: left; white-space: normal; }
+  table.stack td[data-label]:not(:empty)::before { content: attr(data-label); display: block; color: var(--muted); font-size: var(--fs-xs); font-weight: 700; letter-spacing: .04em; text-transform: uppercase; }
+  table.stack td.cell-name { font-weight: 700; overflow-wrap: anywhere; }
+  .payout-scroll:has(table.stack) { overflow: visible; }
+  /* A list row's text keeps its own height when the row turns into a column (no 150px gap). */
+  .list-row .list-main { flex: 0 0 auto; }
+  .month-pick { grid-template-columns: 1fr 1fr; }
+  .month-pick b { grid-column: 1 / -1; grid-row: 1; }
+  .month-pick a { white-space: nowrap; }
+}
+
+/* Keyboard and screen reader helpers (round 12): a "Skip to content" link that shows only when
+   focused, and labels that are read aloud but not shown. */
+.skip-link { position: absolute; left: var(--space-3); top: -100px; z-index: 100; padding: var(--space-3) var(--space-4); border-radius: 10px; background: var(--ink); color: var(--bg); font-weight: 700; text-decoration: none; }
+.skip-link:focus { top: var(--space-3); }
+main:focus { outline: none; }
+.sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
+.file-pick { align-items: center; gap: var(--space-3); flex-wrap: wrap; }
+.file-pick .btn:focus-within { outline: 2px solid var(--accent); outline-offset: 2px; }
+.latest-all { margin-top: var(--space-3); }
+.latest-all summary { cursor: pointer; font-weight: 700; padding: var(--space-2) 0; }

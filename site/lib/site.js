@@ -100,9 +100,17 @@ export const orderedPackage = (id) => findPackage(id) || RETIRED.find((p) => p.i
 export const orderNo = (o) => (o?.number ? `WAS-${o.number}` : o?.id || '');
 
 /** "Tue, Dec 8, 10:22 AM" in Arizona time, the same style as the calling app. */
-export const fmtWhen = (d) => (d ? new Date(d).toLocaleString('en-US', {
-  timeZone: 'America/Phoenix', weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit',
-}) : '');
+export const fmtWhen = (d) =>
+  d
+    ? new Date(d).toLocaleString('en-US', {
+        timeZone: 'America/Phoenix',
+        weekday: 'short',
+        month: 'short',
+        day: 'numeric',
+        hour: 'numeric',
+        minute: '2-digit',
+      })
+    : '';
 
 /** An order's payment state in plain words. */
 export const PAY_WORDS = { paid: 'Paid', unpaid: 'Waiting for payment' };

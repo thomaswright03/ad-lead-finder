@@ -2,6 +2,7 @@ import { signedIn } from '@/lib/auth';
 import { getFile } from '@/lib/store';
 
 // A customer's upload, for the orders inbox only. "photos-1.jpg" is their own photo, "1.jpg" their ad.
+/** @param {Request} _req @param {{ params: Promise<Record<string, string>> }} ctx */
 export async function GET(_req, { params }) {
   if (!(await signedIn())) return new Response('Not found', { status: 404 });
   const { id, name } = await params;

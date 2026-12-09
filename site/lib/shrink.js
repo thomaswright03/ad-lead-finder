@@ -19,6 +19,20 @@ export async function shrink(file, max = 1800) {
   }
 }
 
+/** Can this file be opened as a picture? A file named .png that is really something else cannot.
+ * HEIC (iPhone photos) is let through even where this browser can't draw it: the flyer maker can.
+ * @param {File} file */
+export async function canOpen(file) {
+  if (/hei[cf]/i.test(file.type) || /\.hei[cf]$/i.test(file.name)) return true;
+  try {
+    const img = await createImageBitmap(file);
+    img.close?.();
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 export async function shrinkInput(e, limit) {
   const input = e.target;
   const files = [...input.files].slice(0, limit);

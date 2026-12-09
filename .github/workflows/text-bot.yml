@@ -15,12 +15,21 @@ on:
 
 permissions:
   contents: read
+  actions: write   # only to start the flyer run for a paid order still waiting (see below)
 
 # Every run step uses `bash -eo pipefail`: a step fails when any command in a pipe fails, so
 # `python ... | tee run.log` is red when Python crashes (without it, tee's success hid the crash).
 defaults:
   run:
     shell: bash
+
+# When a run can't reach the database to record itself, leadfinder/runs.py emails the owner through
+# Resend directly (no database needed) and fails the job, so GitHub's own failure email goes out too.
+# Set these three repository secrets to the same values as in the calling app's Vercel project.
+env:
+  RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
+  EMAIL_FROM: ${{ secrets.EMAIL_FROM }}
+  BOT_ALERT_TO: ${{ secrets.BOT_ALERT_TO }}
 
 jobs:
   bot:
@@ -59,10 +68,24 @@ jobs:
         run: |
           npm install -g --silent "@anthropic-ai/claude-code@$(python -m leadfinder.pins cli)"   # pinned in claude.json
           python -m leadfinder.textbot --phone "$ONE_PHONE"
+      # Safety net for paid flyers: the site starts the flyer run the moment an order is paid, but if
+      # that start failed (an expired token, GitHub down), an order paid 15+ minutes ago with no run
+      # making it gets one now, instead of waiting for the next lead run (up to about 16 hours).
+      - name: Start the flyer run for paid orders still waiting
+        if: env.DATABASE_URL != '' && env.ONE_PHONE == ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          pip install -q "psycopg[binary]>=3.2"
+          n=$(python -m leadfinder.orders --waiting --older 15)
+          if [ "$n" != "0" ]; then
+            echo "::warning::$n paid order(s) have waited 15+ minutes for their flyer with no run making it; starting the flyer run."
+            gh workflow run daily-leads.yml --ref main -f orders=yes
+          fi
       # Every run is recorded, even one with nothing to do, so the status page knows the bot is alive.
       - name: Record the run (and email the owner if it failed)
         if: always()
         run: |
           if [ -z "$DATABASE_URL" ]; then exit 0; fi
           pip install -q "psycopg[binary]>=3.2"
-          python -m leadfinder.runs --job text-bot --result "${{ job.status }}" || echo "::warning::The run could not be recorded."
+          python -m leadfinder.runs --job text-bot --result "${{ job.status }}" || { echo "::error::The run could not be recorded (the owner was emailed directly where Resend is set)."; exit 1; }

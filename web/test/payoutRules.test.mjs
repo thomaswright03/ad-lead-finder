@@ -47,7 +47,10 @@ test('the name matches whatever the capitals and spaces', () => {
 });
 
 test('two earning people on one lead: the first one earns, unless the owner gave it to the other', () => {
-  const touches = [{ person: 'Sam', kind: 'call', at: at('09:00') }, { person: 'Mike', kind: 'text', at: at('10:00') }];
+  const touches = [
+    { person: 'Sam', kind: 'call', at: at('09:00') },
+    { person: 'Mike', kind: 'text', at: at('10:00') },
+  ];
   assert.equal(creditFor({ order: { paidAt }, touches, people }).person.key, 'sam');
   const given = [...touches, { person: 'Mike', kind: 'given', at: at('11:00') }];
   assert.equal(creditFor({ order: { paidAt }, touches: given, people }).person.key, 'mike');
@@ -62,7 +65,7 @@ test('a note, an edit or handing a chat back to the bot keeps his name on the le
   assert.deepEqual(EARNS, ['import', 'call', 'text', 'given']);
 });
 
-test('only the first order of a business earns: a repeat order is the owner\'s', () => {
+test("only the first order of a business earns: a repeat order is the owner's", () => {
   const touches = [{ person: 'Mike', kind: 'import', at: at('09:00') }];
   assert.ok(creditFor({ order: { paidAt }, touches, people, repeat: false }));
   assert.equal(creditFor({ order: { paidAt }, touches, people, repeat: true }), null);

@@ -6,8 +6,26 @@ import { sendSms } from '../lib/twilio.js';
 import { textingHours } from '../lib/hours.js';
 
 test('only a whole-message yes counts as written permission', () => {
-  for (const yes of ['YES', 'Yes.', 'yes!', ' y ', 'Yes please', 'ok', 'Yep', 'sure', 'ya', 'Send them', 'yes send them over', 'go ahead', 'Sounds good!', 'please do', 'sure send it']) assert.equal(saysYes(yes), true, yes);
-  for (const no of ['', 'yes but call me first', 'no', 'who is this?', 'yesterday', 'STOP', 'maybe', 'send me a price first', 'ok who is this', 'not sure', 'dont send them']) assert.equal(saysYes(no), false, no);
+  for (const yes of [
+    'YES',
+    'Yes.',
+    'yes!',
+    ' y ',
+    'Yes please',
+    'ok',
+    'Yep',
+    'sure',
+    'ya',
+    'Send them',
+    'yes send them over',
+    'go ahead',
+    'Sounds good!',
+    'please do',
+    'sure send it',
+  ])
+    assert.equal(saysYes(yes), true, yes);
+  for (const no of ['', 'yes but call me first', 'no', 'who is this?', 'yesterday', 'STOP', 'maybe', 'send me a price first', 'ok who is this', 'not sure', 'dont send them'])
+    assert.equal(saysYes(no), false, no);
 });
 
 test('the message after their YES carries the site, the promo code and the stop line', () => {
@@ -21,7 +39,7 @@ test('texting hours follow the lead’s area code', () => {
   const at = (iso) => new Date(iso);
   // 15:30 UTC in December: 8:30 AM Phoenix, 7:30 AM Los Angeles, 10:30 AM New York, 5:30 AM Honolulu.
   assert.equal(textingHours(at('2026-12-08T15:30:00Z'), '602-555-0142'), true);
-  assert.equal(textingHours(at('2026-12-08T15:30:00Z'), '212-555-0142'), false);   // could be a Pacific phone
+  assert.equal(textingHours(at('2026-12-08T15:30:00Z'), '212-555-0142'), false); // could be a Pacific phone
   assert.equal(textingHours(at('2026-12-08T15:30:00Z'), '808-555-0142'), false);
   // 00:30 UTC: 5:30 PM Phoenix, 7:30 PM New York, 4:30 PM Los Angeles.
   assert.equal(textingHours(at('2026-12-08T00:30:00Z'), '212-555-0142'), true);
@@ -42,7 +60,10 @@ test('text 1 asks if it is them, and text 2 says who we are and sends the exampl
   assert.equal(isHello(one), true);
   assert.equal(isHello('Hey, can we text you a few examples? Reply YES.'), false);
   const two = afterHello('Thomas Wright');
-  assert.equal(two, "It's Thomas, we spoke on the phone about your ads. Here are two examples of what we make. Which style do you like best? (if you say STOP we'll leave you alone).");
+  assert.equal(
+    two,
+    "It's Thomas, we spoke on the phone about your ads. Here are two examples of what we make. Which style do you like best? (if you say STOP we'll leave you alone).",
+  );
   assert.equal(STOP_LINE, "(if you say STOP we'll leave you alone)");
   for (const not of ['wrightaisolutions.org', 'FLYER40', '$']) assert.ok(!two.includes(not), not);
   assert.ok(afterHello('Bot', 'Mike Jones').startsWith("It's Mike, we spoke"));
@@ -58,11 +79,19 @@ test('only a plain no or wrong number counts as "not me"', () => {
 
 test('text 2 goes out with the two examples', async () => {
   const pics = examplePictures();
-  assert.deepEqual(pics, ['quality.jpg', 'animated.mp4'].map((n) => `https://lead-calls-parkless.vercel.app/examples/${n}`));
+  assert.deepEqual(
+    pics,
+    ['quality.jpg', 'animated.mp4'].map((n) => `https://lead-calls-parkless.vercel.app/examples/${n}`),
+  );
   for (const p of pics) assert.ok(existsSync(new URL(`../public/examples/${p.split('/').pop()}`, import.meta.url)), p);
-  process.env.TWILIO_ACCOUNT_SID = 'ACtest'; process.env.TWILIO_AUTH_TOKEN = 'tok'; process.env.TWILIO_FROM = '+16025550100';
+  process.env.TWILIO_ACCOUNT_SID = 'ACtest';
+  process.env.TWILIO_AUTH_TOKEN = 'tok';
+  process.env.TWILIO_FROM = '+16025550100';
   let sent;
-  const post = async (url, opts) => { sent = opts.body; return new Response(JSON.stringify({ sid: 'SM1', status: 'queued' }), { status: 201 }); };
+  const post = async (url, opts) => {
+    sent = opts.body;
+    return new Response(JSON.stringify({ sid: 'SM1', status: 'queued' }), { status: 201 });
+  };
   await sendSms('602-555-0123', 'hi', post, pics);
   assert.deepEqual(sent.getAll('MediaUrl'), pics);
   await sendSms('602-555-0123', 'hi', post);

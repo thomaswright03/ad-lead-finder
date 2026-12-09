@@ -8,3 +8,6 @@ google-service-account.json
 data/
 output/
 .pytest_cache/
+
+# Written by `next dev` (Next 16); not part of the repo
+AGENTS.md

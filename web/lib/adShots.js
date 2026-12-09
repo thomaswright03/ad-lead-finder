@@ -59,5 +59,5 @@ export async function recentShots(limit = 20) {
 export const shotsReply = (n) => `Got ${n === 1 ? 'your screenshot' : `${n} screenshots`}. Adding the business to Call today in about 5 minutes.`;
 
 /** TwiML that answers the text with `words`. */
-export const twimlReply = (words) => `<?xml version="1.0" encoding="UTF-8"?><Response><Message>${String(words)
-  .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')}</Message></Response>`;
+export const twimlReply = (words) =>
+  `<?xml version="1.0" encoding="UTF-8"?><Response><Message>${String(words).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')}</Message></Response>`;

@@ -11,14 +11,17 @@ const good = { package: 'quality', email: ' Owner@AceFence.com ', service: 'Ceda
 
 test('the call card shows exactly the buttons Thomas listed, in his order', () => {
   const labels = (id) => CALL_FLOW.find((f) => f.id === id).items.map((k) => OUTCOMES[k].label);
-  assert.deepEqual(CALL_FLOW.map((f) => f.title), ['Answered', "Didn't Answer"]);
+  assert.deepEqual(
+    CALL_FLOW.map((f) => f.title),
+    ['Answered', "Didn't Answer"],
+  );
   assert.deepEqual(labels('answered'), ['Wants to buy now', 'Interested', 'Not Interested', 'Wrong Number', 'AI/Robot answered', 'DO NOT CONTACT AGAIN']);
   assert.deepEqual(labels('missed'), ['Disconnected Number', 'Rang and no answer', "Didn't ring (straight to voicemail)"]);
   for (const key of [...CALL_FLOW.flatMap((f) => f.items), ...CLOSING]) assert.ok(OUTCOMES[key] && CALL_HINTS[key], key);
 });
 
 test('what each call outcome does to the lead', () => {
-  assert.equal(OUTCOMES.do_not_call.status, 'do_not_call');            // the no-call list (no_contact trigger)
+  assert.equal(OUTCOMES.do_not_call.status, 'do_not_call'); // the no-call list (no_contact trigger)
   assert.deepEqual([OUTCOMES.disconnected.status, OUTCOMES.disconnected.follow], ['bad_number', null]);
   assert.deepEqual([OUTCOMES.wrong_number.status, OUTCOMES.wrong_number.follow], ['bad_number', null]);
   assert.deepEqual([OUTCOMES.robot.status, OUTCOMES.robot.follow], ['attempted', 1]);
@@ -58,11 +61,17 @@ test('the saved order has the shape the website and the bot save, at the price w
   assert.equal(callOrderData({ id, lead, order, code: null }).promo, PRICE_LIST.promo.code);
   assert.equal(payLink(id), `https://wrightaisolutions.org/pay/${id}`);
   assert.equal(orderNo(1007, id), 'WAS-1007');
-  assert.equal(callOrderSummary(data, 1007), `order WAS-1007 (Quality flyer, $${listed.promo.toFixed(2)} with promo code MIKE10; advertises: Cedar fence installs; price to show: From $29 a foot; flyer goes to owner@acefence.com)`);
+  assert.equal(
+    callOrderSummary(data, 1007),
+    `order WAS-1007 (Quality flyer, $${listed.promo.toFixed(2)} with promo code MIKE10; advertises: Cedar fence installs; price to show: From $29 a foot; flyer goes to owner@acefence.com)`,
+  );
 });
 
 test('every package on the price list can be ordered, and nothing else', () => {
-  assert.deepEqual(CALL_PACKAGES.map((p) => p.id), PRICE_LIST.packages.map((p) => p.id));
+  assert.deepEqual(
+    CALL_PACKAGES.map((p) => p.id),
+    PRICE_LIST.packages.map((p) => p.id),
+  );
   assert.throws(() => callPackage('gold'), /price list/);
 });
 
@@ -73,7 +82,12 @@ test('the pay link email to the customer: the price, the link, never "discount"'
   const m = payLinkMail(data, { number: 1007, link: payLink(data.id), name: pkg.name, price: pkg.price, full: pkg.full });
   assert.equal(m.to, 'owner@acefence.com');
   assert.equal(m.subject, 'Your pay link from Wright AI Solutions (order WAS-1007)');
-  for (const part of ['3 animated flyers for Ace Fence: $52.19 with your promo code FLYER40 (regular $86.99)', 'Pay here: https://wrightaisolutions.org/pay/20261208-abc', 'never ask for a card number', 'Your flyers are made']) {
+  for (const part of [
+    '3 animated flyers for Ace Fence: $52.19 with your promo code FLYER40 (regular $86.99)',
+    'Pay here: https://wrightaisolutions.org/pay/20261208-abc',
+    'never ask for a card number',
+    'Your flyers are made',
+  ]) {
     assert.ok(m.text.includes(part), part);
   }
   assert.doesNotMatch(m.text, /discount|percent|% off|sale\b/i);
@@ -85,10 +99,18 @@ test('the pay link email goes to the customer through Resend, and a failure is r
   process.env.RESEND_API_KEY = 're_test';
   process.env.EMAIL_FROM = 'Wright AI Solutions <orders@example.com>';
   const calls = [];
-  const post = async (url, opts) => { calls.push([url, JSON.parse(opts.body)]); return { ok: true }; };
+  const post = async (url, opts) => {
+    calls.push([url, JSON.parse(opts.body)]);
+    return { ok: true };
+  };
   assert.equal(await mailCustomer(mail, post), true);
   assert.deepEqual(calls[0][1].to, ['owner@acefence.com']);
-  assert.equal(await mailCustomer(mail, async () => { throw new Error('down'); }), false);
+  assert.equal(
+    await mailCustomer(mail, async () => {
+      throw new Error('down');
+    }),
+    false,
+  );
   process.env.RESEND_API_KEY = '';
   assert.equal(await mailCustomer(mail, post), false);
   process.env.RESEND_API_KEY = before.key || '';
@@ -98,6 +120,12 @@ test('the pay link email goes to the customer through Resend, and a failure is r
 test('the email to the owner about an order taken on a call', () => {
   const m = callOrderMail({ id: 42, business: 'Ace Fence' }, 'order WAS-1007 (Quality flyer)', { by: 'Mike', link: 'https://wrightaisolutions.org/pay/x', emailed: true });
   assert.equal(m.subject, 'Order agreed: Ace Fence (waiting for payment)');
-  for (const part of ['Ace Fence ordered on a call with Mike', 'The order: order WAS-1007 (Quality flyer)', 'The pay link was emailed to them: https://wrightaisolutions.org/pay/x', '/leads/42']) assert.ok(m.text.includes(part), part);
+  for (const part of [
+    'Ace Fence ordered on a call with Mike',
+    'The order: order WAS-1007 (Quality flyer)',
+    'The pay link was emailed to them: https://wrightaisolutions.org/pay/x',
+    '/leads/42',
+  ])
+    assert.ok(m.text.includes(part), part);
   assert.ok(callOrderMail({}, 's', { emailed: false }).text.includes('NOT emailed'));
 });

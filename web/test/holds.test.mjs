@@ -39,7 +39,10 @@ test('two callers are given different leads; an outcome or the time running out 
     await sql`update leads set held_by = null, held_until = null where id = ${ids[0]}`;
     await holdFirst(sql, [ids[1]], 'Thomas');
     const order = await sql`select l.id from leads l where l.id in ${sql(ids)} order by ${heldByOtherSql(sql, 'Thomas')} asc, l.id asc`;
-    assert.deepEqual(order.map((r) => r.id), ids);
+    assert.deepEqual(
+      order.map((r) => r.id),
+      ids,
+    );
     await sql`delete from leads where page_id like ${`${tag}-%`}`;
   } finally {
     await sql.end();

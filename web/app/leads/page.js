@@ -9,6 +9,9 @@ import { OUTSIDE_LABEL } from '@/lib/areas';
 import { dncDueSql, dncTable, listedSql, outsideAreaSql } from '@/lib/dnc';
 import { logged } from '@/lib/log';
 
+// An empty cell says so (read as "none"), instead of looking like a missing value.
+const DASH = <span aria-label="none">—</span>;
+
 export const dynamic = 'force-dynamic';
 export const metadata = { title: 'All leads' };
 const PER_PAGE = 100;
@@ -20,7 +23,9 @@ export default async function Leads({ searchParams }) {
   const outsideOnly = sp.status === 'outside';
   const status = STATUSES[sp.status] || outsideOnly ? sp.status : '';
   await dncTable().catch(logged('leads: dncTable()', null));
-  const q = String(sp.q || '').trim().slice(0, 100);
+  const q = String(sp.q || '')
+    .trim()
+    .slice(0, 100);
   // The Find leads stop on the pipeline strip opens this page showing only what was found today.
   const step = sp.step === 'new' ? 'new' : '';
   const atStep = step ? await leadsAt(step) : null;
@@ -32,11 +37,14 @@ export default async function Leads({ searchParams }) {
   const [{ n: total } = { n: 0 }] = await safe(sql`select count(*)::int as n from leads l ${where}`, []);
   const pages = Math.max(1, Math.ceil(total / PER_PAGE));
   const page = Math.min(pages, Math.max(1, Number.parseInt(sp.page, 10) || 1));
-  const leads = await safe(sql`
+  const leads = await safe(
+    sql`
     select l.*, l.kind = 'call' and ${outsideAreaSql()} as outside,
            (l.kind = 'call' and l.status <> 'do_not_call' and not ${dncDueSql()} and not ${listedSql()}) as callable
     from leads l ${where}
-    order by l.found_at desc, l.id desc limit ${PER_PAGE} offset ${(page - 1) * PER_PAGE}`, []);
+    order by l.found_at desc, l.id desc limit ${PER_PAGE} offset ${(page - 1) * PER_PAGE}`,
+    [],
+  );
   const first = total ? (page - 1) * PER_PAGE + 1 : 0;
   const last = (page - 1) * PER_PAGE + leads.length;
   // Every link keeps the search, the status and the step, so paging never loses a filter.
@@ -46,26 +54,49 @@ export default async function Leads({ searchParams }) {
   return (
     <>
       <Nav current={step || 'leads'} />
-      <main>
+      <main id="main" tabIndex={-1} className="wide">
         <h1>All leads</h1>
         {step && (
           <p className="stepfilter">
-            <span>Pipeline step: <b>{STEP_NAMES[step]}</b></span>
+            <span>
+              Pipeline step: <b>{STEP_NAMES[step]}</b>
+            </span>
             <Link href="/leads">Show all</Link>
           </p>
         )}
         <form className="row filter">
           {step && <input type="hidden" name="step" value={step} />}
-          <input name="q" className="grow" placeholder="Search by business, phone or city" defaultValue={q} />
-          <select name="status" defaultValue={status}>
+          <label htmlFor="lead-search" className="sr-only">
+            Search leads
+          </label>
+          <input id="lead-search" name="q" type="search" className="grow" placeholder="Search by business, phone or city" defaultValue={q} />
+          <label htmlFor="lead-status" className="sr-only">
+            Status
+          </label>
+          <select id="lead-status" name="status" defaultValue={status}>
             <option value="">Any status</option>
-            {Object.entries(STATUSES).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+            {Object.entries(STATUSES).map(([k, v]) => (
+              <option key={k} value={k}>
+                {v}
+              </option>
+            ))}
             <option value="outside">{OUTSIDE_LABEL}</option>
           </select>
           <button className="btn primary">Search</button>
+          {(q || status) && (
+            <Link href={step ? `/leads?step=${step}` : '/leads'} className="btn">
+              Clear
+            </Link>
+          )}
         </form>
         <p className="muted" aria-live="polite">
-          {total ? <>Showing {n(first)}–{n(last)} of {n(total)} lead{total === 1 ? '' : 's'}</> : 'No leads match.'}
+          {total ? (
+            <>
+              Showing {n(first)}–{n(last)} of {n(total)} lead{total === 1 ? '' : 's'}
+            </>
+          ) : (
+            'No leads match.'
+          )}
         </p>
         {/* A phone gets a list of cards (one per lead); a wider screen gets the full table. */}
         <ul className="list lead-cards">
@@ -81,26 +112,47 @@ export default async function Leads({ searchParams }) {
                   {l.next_follow_up && <small>follow up {fmtDate(l.next_follow_up)}</small>}
                 </span>
               </div>
-              <div className="lead-card-foot"><Phone lead={l} /></div>
+              <div className="lead-card-foot">
+                <Phone lead={l} />
+              </div>
             </li>
           ))}
         </ul>
         <div className="scroll lead-table">
           <table>
             <thead>
-              <tr><th>Business</th><th>Phone</th><th>Trade, city</th><th>Status</th><th>Tries</th><th>Last contact</th><th>Follow up</th><th>Found</th></tr>
+              <tr>
+                <th>Business</th>
+                <th>Phone</th>
+                <th>Trade, city</th>
+                <th>Status</th>
+                <th>Tries</th>
+                <th>Last contact</th>
+                <th>Follow up</th>
+                <th>Found</th>
+              </tr>
             </thead>
             <tbody>
               {leads.map((l) => (
                 <tr key={l.id}>
-                  <td><Link href={`/leads/${l.id}`}>{l.business}</Link></td>
+                  <td>
+                    <Link href={`/leads/${l.id}`}>{l.business}</Link>
+                  </td>
                   <td className="nowrap">{l.phone || <span className="muted">no phone</span>}</td>
-                  <td className="muted">{[l.trade, l.city].filter(Boolean).join(', ')}</td>
-                  <td>{l.outside ? <span className="pill outside" title={OUTSIDE_LABEL}>{OUTSIDE_LABEL}</span> : <span className={`pill s-${l.status}`}>{STATUSES[l.status] || l.status}</span>}</td>
+                  <td className="muted">{[l.trade, l.city].filter(Boolean).join(', ') || DASH}</td>
+                  <td>
+                    {l.outside ? (
+                      <span className="pill outside" title={OUTSIDE_LABEL}>
+                        {OUTSIDE_LABEL}
+                      </span>
+                    ) : (
+                      <span className={`pill s-${l.status}`}>{STATUSES[l.status] || l.status}</span>
+                    )}
+                  </td>
                   <td>{l.attempts}</td>
-                  <td className="muted">{fmtTime(l.last_contacted_at)}</td>
-                  <td className="muted">{fmtDate(l.next_follow_up)}</td>
-                  <td className="muted">{fmtTime(l.found_at)}</td>
+                  <td className="muted">{fmtTime(l.last_contacted_at) || DASH}</td>
+                  <td className="muted">{fmtDate(l.next_follow_up) || DASH}</td>
+                  <td className="muted">{fmtTime(l.found_at) || DASH}</td>
                 </tr>
               ))}
             </tbody>
@@ -109,9 +161,23 @@ export default async function Leads({ searchParams }) {
         {pages > 1 && (
           <nav className="pager" aria-label="Pages of leads">
             {page > 1 ? <Link href={href(1)}>« First</Link> : <span>« First</span>}
-            {page > 1 ? <Link href={href(page - 1)} rel="prev">‹ Newer</Link> : <span>‹ Newer</span>}
-            <b>Page {n(page)} of {n(pages)}</b>
-            {page < pages ? <Link href={href(page + 1)} rel="next">Older ›</Link> : <span>Older ›</span>}
+            {page > 1 ? (
+              <Link href={href(page - 1)} rel="prev">
+                ‹ Newer
+              </Link>
+            ) : (
+              <span>‹ Newer</span>
+            )}
+            <b>
+              Page {n(page)} of {n(pages)}
+            </b>
+            {page < pages ? (
+              <Link href={href(page + 1)} rel="next">
+                Older ›
+              </Link>
+            ) : (
+              <span>Older ›</span>
+            )}
             {page < pages ? <Link href={href(pages)}>Last »</Link> : <span>Last »</span>}
           </nav>
         )}
@@ -127,7 +193,11 @@ export default async function Leads({ searchParams }) {
  */
 function Phone({ lead }) {
   if (!lead.phone) return <span className="lead-card-phone muted">No phone number</span>;
-  return lead.callable
-    ? <a className="lead-card-phone" href={`tel:+1${lead.phone.replace(/\D/g, '').slice(-10)}`}>{lead.phone}</a>
-    : <span className="lead-card-phone muted">{lead.phone}</span>;
+  return lead.callable ? (
+    <a className="lead-card-phone" href={`tel:+1${lead.phone.replace(/\D/g, '').slice(-10)}`}>
+      {lead.phone}
+    </a>
+  ) : (
+    <span className="lead-card-phone muted">{lead.phone}</span>
+  );
 }

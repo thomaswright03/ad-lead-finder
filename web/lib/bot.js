@@ -12,6 +12,7 @@ import { sendSms, tenDigits, twilioOn } from './twilio';
 import { DNC_WHY, dncFor } from './dnc';
 import { testPhones } from './testNumbers';
 import { logged } from './log.js';
+import { kickOn, startWorkflow } from './dispatch';
 
 // The texting bot's side of the calling app. The bot itself (leadfinder/textbot.py, a GitHub
 // Actions run on your Claude plan) only writes drafts into the database. Everything that actually
@@ -31,8 +32,13 @@ export const MODES = {
 /** What each kind of bot text is called on screen. */
 // What each kind of bot draft is, in the words the owner sees on the Bot page and on a lead.
 export const KINDS = {
-  hello: 'First text', consent: 'Asking permission to text', opener: 'First text', reply: 'Answer to their text',
-  followup1: 'First nudge (a day with no answer)', followup2: 'Last nudge (a week later)', paid: 'Payment received',
+  hello: 'First text',
+  consent: 'Asking permission to text',
+  opener: 'First text',
+  reply: 'Answer to their text',
+  followup1: 'First nudge (a day with no answer)',
+  followup2: 'Last nudge (a week later)',
+  paid: 'Payment received',
 };
 /** The plain label for a draft's kind; never the internal name. */
 export const kindLabel = (kind) => KINDS[kind] || 'Text';
@@ -55,43 +61,10 @@ export async function setMode(mode) {
   if (mode !== 'on') await sql`update bot_drafts set status = 'draft' where status = 'queued'`;
 }
 
-export const kickOn = () => Boolean(process.env.GITHUB_REPO && process.env.GITHUB_DISPATCH_TOKEN);
-
-/** How long a call to GitHub may take before it is given up (it then counts as "could not start"). */
-const GITHUB_TIMEOUT_MS = 10_000;
-
-/**
- * Starts a GitHub Actions workflow of this repository now. Never throws and never waits more than
- * GITHUB_TIMEOUT_MS: the scheduled run picks the work up if this fails.
- */
-export async function startWorkflow(workflow, inputs, what, { post = fetch, timeoutMs = GITHUB_TIMEOUT_MS } = {}) {
-  if (!kickOn()) return false;
-  try {
-    const res = await post(
-      `https://api.github.com/repos/${process.env.GITHUB_REPO}/actions/workflows/${workflow}/dispatches`,
-      {
-        method: 'POST',
-        headers: {
-          Authorization: `Bearer ${process.env.GITHUB_DISPATCH_TOKEN}`,
-          Accept: 'application/vnd.github+json',
-          'X-GitHub-Api-Version': '2022-11-28',
-          'User-Agent': 'lead-calls',
-        },
-        body: JSON.stringify({ ref: 'main', ...(inputs && { inputs }) }),
-        signal: AbortSignal.timeout(timeoutMs),
-      },
-    );
-    if (!res.ok) console.error(`GitHub: could not start the ${what}:`, res.status, (await res.text()).slice(0, 200));
-    return res.ok;
-  } catch (e) {
-    console.error(`GitHub: could not start the ${what}:`, e.name === 'TimeoutError' ? `no answer in ${timeoutMs / 1000} seconds` : e.message);
-    return false;
-  }
-}
+export { kickOn, startWorkflow };
 
 /** Starts a bot run on GitHub now. With `phone` (ten digits) the run works on that one lead only. */
-export const startBotRun = ({ phone = '', post = fetch } = {}) =>
-  startWorkflow('text-bot.yml', phone ? { phone } : null, 'bot run', { post });
+export const startBotRun = ({ phone = '', post = fetch } = {}) => startWorkflow('text-bot.yml', phone ? { phone } : null, 'bot run', { post, agent: 'lead-calls' });
 
 export { textingHours };
 
@@ -102,8 +75,11 @@ export { textingHours };
 async function flagSentText(lead, text, flags) {
   try {
     await addTag(lead.id, 'ai-liability-flag');
-    await addNote(lead.id, `AI liability flag: a text the bot sent should be read by a person. Why: ${describeFlags(flags)}. `
-      + `Text sent: "${text.slice(0, 800)}". The bot was not stopped. If the text was wrong, correct it with the lead, then remove the ai-liability-flag tag.`);
+    await addNote(
+      lead.id,
+      `AI liability flag: a text the bot sent should be read by a person. Why: ${describeFlags(flags)}. ` +
+        `Text sent: "${text.slice(0, 800)}". The bot was not stopped. If the text was wrong, correct it with the lead, then remove the ai-liability-flag tag.`,
+    );
   } catch (e) {
     console.error('Could not flag a sent text:', e.message);
   }
@@ -139,12 +115,25 @@ async function noteSendFailure(e, by) {
  * same Do Not Call check as a first text. It opens nothing else: later texts still wait for the
  * first text and its answer. It does not move the lead on either; the call outcome does that.
  */
-export async function deliver(leadId, body, { by = /** @type {string | null} */ (null), send = sendSms, confirmStop = false, consentRequest = false, hello = false, payLink = false, safety = false, pictures = /** @type {string[]} */ ([]) } = {}) {
+export async function deliver(
+  leadId,
+  body,
+  {
+    by = /** @type {string | null} */ (null),
+    send = sendSms,
+    confirmStop = false,
+    consentRequest = false,
+    hello = false,
+    payLink = false,
+    safety = false,
+    pictures = /** @type {string[]} */ ([]),
+  } = {},
+) {
   if (!twilioOn()) return { error: 'Texting is not set up yet (the Twilio settings are missing).' };
   const [lead] = await sql`select id, business, phone, status from leads where id = ${leadId}`;
   const phone = tenDigits(lead?.phone);
   if (!phone) return { error: 'This lead has no usable phone number.' };
-  if (!confirmStop && (lead.status === 'do_not_call' || await optedOut(phone))) {
+  if (!confirmStop && (lead.status === 'do_not_call' || (await optedOut(phone)))) {
     return { error: 'This number asked not to be contacted, so nothing was sent.', stopped: true };
   }
   const fromBot = /^Bot/.test(by || '');
@@ -162,7 +151,8 @@ export async function deliver(leadId, body, { by = /** @type {string | null} */ 
         const [theyTexted] = await sql`select 1 from texts where phone = ${phone} and direction = 'in' limit 1`;
         if (!theyTexted) return { error: `Not sent. ${DNC_WHY[dnc]}${dnc === 'listed' ? '' : ' Run the Do Not Call check first.'}`, stopped: true, dnc };
       }
-      if (consent && !payLink) return { error: consent.yes_at ? 'Texting is already open for this number.' : 'They already got a first text. Nothing more is sent until they answer it.', stopped: true };
+      if (consent && !payLink)
+        return { error: consent.yes_at ? 'Texting is already open for this number.' : 'They already got a first text. Nothing more is sent until they answer it.', stopped: true };
     } else if (!consent?.yes_at) {
       const [theyTexted] = fromBot ? [] : await sql`select 1 from texts where phone = ${phone} and direction = 'in' limit 1`;
       if (!theyTexted) {
@@ -184,14 +174,19 @@ export async function deliver(leadId, body, { by = /** @type {string | null} */ 
     }
     const stop = latestStopRequest(earlier);
     if (stop && !(await optOutAlreadyRecorded(leadId, stop.at))) {
-      await recordOptOut(leadId, { reason: stop.reason, said: stop.text, source: "check of the lead's earlier texts before sending", needsHuman: 'asked to stop in an earlier text' });
+      await recordOptOut(leadId, {
+        reason: stop.reason,
+        said: stop.text,
+        source: "check of the lead's earlier texts before sending",
+        needsHuman: 'asked to stop in an earlier text',
+      });
       return { error: 'They asked to stop in an earlier text, so nothing was sent. It is recorded now.', stopped: true };
     }
   }
   let sent;
   let withPictures = (pictures || []).filter(Boolean);
   const carrierSaysStopped = async (e) => {
-    if (e.code !== 21610) return null;   // 21610: they replied STOP to this number at some point
+    if (e.code !== 21610) return null; // 21610: they replied STOP to this number at some point
     await recordOptOut(leadId, { reason: 'the phone company says this number replied STOP', said: '', source: 'the phone company refusing a text' });
     return { error: 'This number has opted out of texts. It is now marked Do not contact.', stopped: true };
   };
@@ -244,9 +239,9 @@ const ANSWERS = ['reply', 'paid'];
 async function stale(draft) {
   const [last] = await sql`select id, direction from texts where lead_id = ${draft.lead_id}
                            order by created_at desc, id desc limit 1`;
-  if (draft.kind === 'consent' || draft.kind === 'hello') return false;   // deliver() refuses a second one by itself
+  if (draft.kind === 'consent' || draft.kind === 'hello') return false; // deliver() refuses a second one by itself
   if (draft.kind === 'opener') return Boolean(last);
-  if (draft.kind === 'paid') return false;   // they paid: true whatever was texted since
+  if (draft.kind === 'paid') return false; // they paid: true whatever was texted since
   if (!last || String(last.id) !== String(draft.reply_to)) return true;
   return draft.kind === 'reply' ? last.direction !== 'in' : last.direction !== 'out';
 }
@@ -255,22 +250,29 @@ async function stale(draft) {
 export async function sendDraft(id, body, { by = /** @type {string | null} */ (null), send = sendSms } = {}) {
   await botTables();
   // Claimed first, so two requests can never send the same draft twice.
-  const [draft] = await sql`update bot_drafts set status = 'sending'
+  const [draft] = await sql`update bot_drafts set status = 'sending', sending_at = now()
     where id = ${id} and status in ('draft', 'queued') returning *`;
   if (!draft) return { error: 'That draft was already sent or dismissed.' };
   const [lead] = await sql`select bot_hold, business, phone from leads where id = ${draft.lead_id}`;
   const tags = await tagsOf(draft.lead_id);
   const nudge = draft.kind.startsWith('followup');
-  if (lead?.bot_hold || await stale(draft) || (nudge && tags.some((t) => DRIP_DONE.includes(t)))) {
+  if (lead?.bot_hold || (await stale(draft)) || (nudge && tags.some((t) => DRIP_DONE.includes(t)))) {
     await sql`update bot_drafts set status = 'dismissed' where id = ${id}`;
     return { error: nudge ? 'Things changed since this nudge was written, so it was not sent.' : 'They texted again since this was written, so it was not sent.' };
   }
-  const text = String(body || draft.body).trim().slice(0, 1200);
+  const text = String(body || draft.body)
+    .trim()
+    .slice(0, 1200);
   // Who the text is from: the bot when it went out by itself, the bot plus the person who pressed
   // Send when they sent it as written, and just the person when they changed the wording.
   const sender = !by ? 'Bot' : text === draft.body.trim() ? `Bot, sent by ${by}` : by;
-  const res = await deliver(draft.lead_id, text, { by: sender, send, consentRequest: draft.kind === 'consent', hello: draft.kind === 'hello',
-    pictures: draft.after?.pictures ? examplePictures() : [] });
+  const res = await deliver(draft.lead_id, text, {
+    by: sender,
+    send,
+    consentRequest: draft.kind === 'consent',
+    hello: draft.kind === 'hello',
+    pictures: draft.after?.pictures ? examplePictures() : [],
+  });
   if (!res.ok) {
     await sql`update bot_drafts set status = ${res.stopped ? 'dismissed' : 'draft'} where id = ${id}`;
     return res;
@@ -286,7 +288,6 @@ export async function sendDraft(id, body, { by = /** @type {string | null} */ (n
   return res;
 }
 
-
 /**
  * Sends everything the bot queued (mode "On"). Called by the bot run through /api/bot/send.
  * Replies go out at any hour: they texted you, so they are awake. Texts the bot starts by
@@ -294,17 +295,53 @@ export async function sendDraft(id, body, { by = /** @type {string | null} */ (n
  */
 export async function sendQueued(send = sendSms, wait = 1200) {
   await botTables();
-  if (await botMode() !== 'on') return { sent: 0, why: 'the bot is not switched on' };
+  const stuck = await rescueStuck();
+  if ((await botMode()) !== 'on') return { sent: 0, why: 'the bot is not switched on', ...(stuck && { stuck }) };
   const now = new Date();
   const queued = await sql`select d.id, d.kind, l.phone from bot_drafts d join leads l on l.id = d.lead_id
                            where d.status = 'queued' order by d.id limit 60`;
   let sent = 0;
   let waiting = 0;
-  const tests = queued.length ? await testPhones() : [];   // your own phones do not wait for morning
+  const tests = queued.length ? await testPhones() : []; // your own phones do not wait for morning
   for (const d of queued) {
-    if (!ANSWERS.includes(d.kind) && !textingHours(now, d.phone) && !tests.includes(tenDigits(d.phone))) { waiting += 1; continue; }
+    if (!ANSWERS.includes(d.kind) && !textingHours(now, d.phone) && !tests.includes(tenDigits(d.phone))) {
+      waiting += 1;
+      continue;
+    }
     const res = await sendDraft(d.id, null, { send });
-    if (res.ok) { sent += 1; if (wait) await new Promise((r) => setTimeout(r, wait)); }
+    if (res.ok) {
+      sent += 1;
+      if (wait) await new Promise((r) => setTimeout(r, wait));
+    }
   }
-  return { sent, of: queued.length, ...(waiting && { waiting_for_8am: waiting }) };
+  return { sent, of: queued.length, ...(waiting && { waiting_for_8am: waiting }), ...(stuck && { stuck }) };
+}
+
+/** A send that started this long ago and never finished (the function was stopped mid-send). */
+export const STUCK_MINUTES = 10;
+
+/**
+ * Drafts left "sending" by a send that was cut off: if the text is in the texts table it did go
+ * out, so it is marked sent. Otherwise nobody can tell whether Twilio got it, so it is never sent
+ * again by itself: the lead is handed to a person ("ai-needs-human", shown on the Bot page and in
+ * Texts) with a note saying to check Twilio's Messages log before texting. Returns how many.
+ */
+export async function rescueStuck() {
+  const stuck = await sql`update bot_drafts set status = 'unsure'
+    where status = 'sending' and coalesce(sending_at, created_at) < now() - make_interval(mins => ${STUCK_MINUTES})
+    returning id, lead_id, body, sending_at`;
+  for (const d of stuck) {
+    const [went] = await sql`select 1 from texts where lead_id = ${d.lead_id} and direction = 'out' and body = ${d.body.trim()}
+                             and created_at >= coalesce(${d.sending_at}, now() - interval '1 day') limit 1`;
+    if (went) {
+      await sql`update bot_drafts set status = 'sent', sent_at = coalesce(sent_at, now()) where id = ${d.id}`;
+      continue;
+    }
+    await addNote(
+      d.lead_id,
+      `A bot text was being sent when the send was cut off, so it is not known whether it went out: "${d.body.slice(0, 300)}". Check Twilio's Messages log before texting them.`,
+    );
+    await addTag(d.lead_id, 'ai-needs-human', { why: 'a bot text may or may not have gone out (the send was cut off)' });
+  }
+  return stuck.length;
 }

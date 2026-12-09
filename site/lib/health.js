@@ -2,6 +2,8 @@
 // and never shows a secret: only whether a setting exists and what the service says back.
 import { dbOn, sql, tables } from './db';
 import { listOrders } from './store';
+import { plainError } from './statusCore';
+import { API as stripeApi } from './stripe';
 
 const LIMIT_MS = 6000;
 const ok = (detail, extra) => ({ level: 'ok', detail, ...extra });
@@ -15,7 +17,7 @@ export async function timed(fn) {
     const r = await Promise.race([fn(), new Promise((_, rej) => setTimeout(() => rej(new Error(`no answer in ${LIMIT_MS / 1000}s`)), LIMIT_MS))]);
     return { ...r, ms: Date.now() - t };
   } catch (e) {
-    return { ...fail(e.message || String(e)), ms: Date.now() - t };
+    return { ...fail(`Could not check: ${plainError(e)}.`), ms: Date.now() - t };
   }
 }
 
@@ -24,7 +26,7 @@ async function getJson(url, headers) {
   try {
     res = await fetch(url, { headers, cache: 'no-store', signal: AbortSignal.timeout(8_000) });
   } catch (e) {
-    throw new Error(`Couldn\u2019t reach ${new URL(url).host}: ${e.cause?.code || e.message}`);
+    throw new Error(`Couldn\u2019t reach ${new URL(url).host}: ${plainError(e)}`);
   }
   const json = await res.json().catch(() => ({}));
   return { res, json };
@@ -45,7 +47,7 @@ export async function stripeKey() {
   const key = process.env.STRIPE_SECRET_KEY;
   if (!key) return off('STRIPE_SECRET_KEY is not set, so customers can’t pay by card.');
   const mode = key.includes('_live_') ? 'live' : 'test';
-  const { res, json } = await getJson('https://api.stripe.com/v1/balance', stripeHeaders());
+  const { res, json } = await getJson(`${stripeApi()}/balance`, stripeHeaders());
   if (!res.ok) return fail(`Stripe rejected the key: ${json.error?.message || res.status}`);
   const pending = (json.pending || []).find((b) => b.currency === 'usd')?.amount ?? 0;
   const avail = (json.available || []).find((b) => b.currency === 'usd')?.amount ?? 0;
@@ -57,9 +59,10 @@ export async function stripeKey() {
 export async function stripeWebhook() {
   if (!process.env.STRIPE_SECRET_KEY) return off('Needs Stripe first.');
   const secret = Boolean(process.env.STRIPE_WEBHOOK_SECRET);
-  const { res, json } = await getJson('https://api.stripe.com/v1/webhook_endpoints?limit=100', stripeHeaders());
+  const { res, json } = await getJson(`${stripeApi()}/webhook_endpoints?limit=100`, stripeHeaders());
   if (!res.ok) {
-    return secret ? warn(`STRIPE_WEBHOOK_SECRET is set, but the key can’t list webhooks to confirm it: ${json.error?.message || res.status}`)
+    return secret
+      ? warn(`STRIPE_WEBHOOK_SECRET is set, but the key can’t list webhooks to confirm it: ${json.error?.message || res.status}`)
       : fail('STRIPE_WEBHOOK_SECRET is not set, so paid orders depend on the customer returning to the site.');
   }
   const hook = (json.data || []).find((w) => (w.url || '').endsWith('/api/stripe/webhook'));
@@ -98,13 +101,20 @@ export async function flyerRuns() {
   const repo = process.env.GITHUB_REPO;
   const tok = process.env.GITHUB_DISPATCH_TOKEN;
   if (!repo || !tok) return { ...off('GITHUB_REPO or GITHUB_DISPATCH_TOKEN is not set, so flyers wait for the daily run.'), runs: [] };
-  const { res, json } = await getJson(
-    `https://api.github.com/repos/${repo}/actions/workflows/daily-leads.yml/runs?per_page=8`,
-    { Authorization: `Bearer ${tok}`, Accept: 'application/vnd.github+json', 'X-GitHub-Api-Version': '2022-11-28', 'User-Agent': 'flyer-site' },
-  );
+  const { res, json } = await getJson(`https://api.github.com/repos/${repo}/actions/workflows/daily-leads.yml/runs?per_page=8`, {
+    Authorization: `Bearer ${tok}`,
+    Accept: 'application/vnd.github+json',
+    'X-GitHub-Api-Version': '2022-11-28',
+    'User-Agent': 'flyer-site',
+  });
   if (!res.ok) return { ...fail(`GitHub rejected the token: ${json.message || res.status}. Paid orders can’t start a flyer run.`), runs: [] };
   const runs = (json.workflow_runs || []).map((r) => ({
-    id: r.id, url: r.html_url, event: r.event, status: r.status, conclusion: r.conclusion, at: r.run_started_at || r.created_at,
+    id: r.id,
+    url: r.html_url,
+    event: r.event,
+    status: r.status,
+    conclusion: r.conclusion,
+    at: r.run_started_at || r.created_at,
   }));
   const last = runs.find((r) => r.status === 'completed');
   if (!last) return { ...ok('Token works. No finished runs yet.'), runs };
@@ -126,7 +136,10 @@ export async function orders() {
     week: all.filter((o) => age(o.createdAt) < 168).length,
     paidWeek: paid.filter((o) => age(o.paidAt || o.createdAt) < 168).length,
     revenueWeek: paid.filter((o) => age(o.paidAt || o.createdAt) < 168).reduce((s, o) => s + (Number(o.price) || 0), 0),
-    stuck: stuck.length, failed: failed.length, needsPhoto: needsPhoto.length, toSend: toSend.length,
+    stuck: stuck.length,
+    failed: failed.length,
+    needsPhoto: needsPhoto.length,
+    toSend: toSend.length,
   };
   const problems = [
     stuck.length && `${stuck.length} paid order${stuck.length === 1 ? ' has' : 's have'} had no flyer for over an hour`,
@@ -143,11 +156,21 @@ export async function orders() {
 
 /** @type {Array<[string, string, boolean?]>} */
 export const SETTINGS = [
-  ['DATABASE_URL', 'Database'], ['STRIPE_SECRET_KEY', 'Card payments'], ['STRIPE_WEBHOOK_SECRET', 'Stripe webhook'],
-  ['RESEND_API_KEY', 'Email'], ['EMAIL_FROM', 'Email sender'], ['EMAIL_REPLY_TO', 'Email replies', true],
-  ['ORDER_ALERT_TO', 'Owner alerts'], ['GITHUB_REPO', 'Flyer runs'], ['GITHUB_DISPATCH_TOKEN', 'Flyer runs'],
-  ['SITE_URL', 'Stripe return links'], ['APP_PASSWORD', 'Orders inbox login'], ['ADMIN_USER', 'This page’s login'],
-  ['ADMIN_PASSWORD', 'This page’s login'], ['ADMIN_STATUS_TOKEN', 'Status of both apps on one page'],
-  ['CALLING_APP_URL', 'Where the calling app is', true], ['PROMO_CODE', 'The promo code (FLYER40 when unset)', true],
+  ['DATABASE_URL', 'Database'],
+  ['STRIPE_SECRET_KEY', 'Card payments'],
+  ['STRIPE_WEBHOOK_SECRET', 'Stripe webhook'],
+  ['RESEND_API_KEY', 'Email'],
+  ['EMAIL_FROM', 'Email sender'],
+  ['EMAIL_REPLY_TO', 'Email replies', true],
+  ['ORDER_ALERT_TO', 'Owner alerts'],
+  ['GITHUB_REPO', 'Flyer runs'],
+  ['GITHUB_DISPATCH_TOKEN', 'Flyer runs'],
+  ['SITE_URL', 'Stripe return links'],
+  ['APP_PASSWORD', 'Orders inbox login'],
+  ['ADMIN_USER', 'This page’s login'],
+  ['ADMIN_PASSWORD', 'This page’s login'],
+  ['ADMIN_STATUS_TOKEN', 'Status of both apps on one page'],
+  ['CALLING_APP_URL', 'Where the calling app is', true],
+  ['PROMO_CODE', 'The promo code (FLYER40 when unset)', true],
   ['PROMO_ENDS', 'Last day of the promo code', true],
 ];

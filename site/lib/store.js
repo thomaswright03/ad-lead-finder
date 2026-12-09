@@ -53,7 +53,8 @@ export async function clearFiles(id, kind) {
  */
 export async function resetFlyer(id) {
   if (!okId(id)) return;
-  if (dbOn()) await sql`update orders set flyer_status = null, flyer_notes = null where id = ${id}
+  if (dbOn())
+    await sql`update orders set flyer_status = null, flyer_notes = null, flyer_claimed_at = null, flyer_attempts = 0 where id = ${id}
     and (flyer_status is distinct from 'done' or (coalesce(flyer_check, '') <> '' and sent_at is null))`;
   else await rm(path.join(FLYERS, id), { recursive: true, force: true });
 }
@@ -72,26 +73,58 @@ export async function getFile(id, kind, name) {
   }
 }
 
-/** @param {Record<string, any>} order */
-export async function saveOrder({ flyer, number, ...order }) {   // the number lives in its own column
+// What marks an order paid. A write from a copy of the order read before it was paid must never
+// undo these (the Stripe webhook can mark it paid while the pay link is still working on its copy).
+const PAID_KEYS = ['status', 'paidAt', 'paidBy', 'paidSession'];
+
+/**
+ * Save an order. A paid order is never turned back into unpaid: when the stored order is already
+ * paid, its status and payment details are kept whatever the saved copy says.
+ * @param {Record<string, any>} order
+ */
+export async function saveOrder({ flyer, number, ...order }) {
+  // the number lives in its own column
   if (dbOn()) {
     await tables();
-    await sql`insert into orders (id, created_at, status, data)
+    // Update first, insert only when the order is new: an insert that ends as an update still draws
+    // the next customer number, so every second save used to skip one (WAS-1001, WAS-1003...).
+    const update = () => sql`update orders set
+                status = case when orders.status = 'paid' then 'paid' else ${order.status} end,
+                data = case when orders.status = 'paid'
+                  then ${sql.json(order)}::jsonb || jsonb_strip_nulls(jsonb_build_object('status', 'paid', 'paidAt', orders.data->'paidAt', 'paidBy', orders.data->'paidBy', 'paidSession', orders.data->'paidSession'))
+                  else ${sql.json(order)}::jsonb end
+              where id = ${order.id} returning id`;
+    if ((await update()).length) return;
+    const added = await sql`insert into orders (id, created_at, status, data)
               values (${order.id}, ${order.createdAt}, ${order.status}, ${sql.json(order)})
-              on conflict (id) do update set status = excluded.status, data = excluded.data`;
+              on conflict (id) do nothing returning id`;
+    if (!added.length) await update(); // saved by another request in the same moment
     return;
   }
   await mkdir(ORDERS, { recursive: true });
-  await writeFile(path.join(ORDERS, `${order.id}.json`), JSON.stringify(order, null, 2));
+  const file = path.join(ORDERS, `${order.id}.json`);
+  const before = await readFile(file, 'utf8').then(JSON.parse, () => null);
+  const kept = before?.status === 'paid' ? Object.fromEntries(PAID_KEYS.filter((k) => before[k] != null).map((k) => [k, before[k]])) : {};
+  await writeFile(file, JSON.stringify({ ...order, ...kept }, null, 2));
 }
 
 const fromRow = (r) => ({
-  ...r.data, status: r.status, number: r.number != null ? Number(r.number) : undefined,
-  flyer: r.flyer_status ? { status: r.flyer_status, caption: r.flyer_caption || '', notes: r.flyer_notes || '', madeAt: r.flyer_made_at, hasVideo: Boolean(r.has_video),
-    // What the fact check found ('' = matches the order, null = not checked). Problems hold the flyer.
-    check: r.flyer_check ?? null,
-    // Versions 2 and 3 of a 3-pack: [{ n, caption, hasVideo }]. Empty for a single flyer.
-    more: r.flyer_status === 'done' ? (r.more || []) : [] } : null,
+  ...r.data,
+  status: r.status,
+  number: r.number != null ? Number(r.number) : undefined,
+  flyer: r.flyer_status
+    ? {
+        status: r.flyer_status,
+        caption: r.flyer_caption || '',
+        notes: r.flyer_notes || '',
+        madeAt: r.flyer_made_at,
+        hasVideo: Boolean(r.has_video),
+        // What the fact check found ('' = matches the order, null = not checked). Problems hold the flyer.
+        check: r.flyer_check ?? null,
+        // Versions 2 and 3 of a 3-pack: [{ n, caption, hasVideo }]. Empty for a single flyer.
+        more: r.flyer_status === 'done' ? r.more || [] : [],
+      }
+    : null,
   sentAt: r.sent_at,
 });
 
@@ -100,11 +133,28 @@ async function fileFlyer(id) {
     const dir = path.join(FLYERS, id);
     const s = JSON.parse(await readFile(path.join(dir, 'status.json'), 'utf8'));
     const read = (n) => readFile(path.join(dir, n), 'utf8').catch(() => '');
-    const hasVideo = await readFile(path.join(dir, 'flyer.mp4')).then(() => true, () => false);
+    const hasVideo = await readFile(path.join(dir, 'flyer.mp4')).then(
+      () => true,
+      () => false,
+    );
     const more = [];
     for (const n of [2, 3]) {
-      if (s.status !== 'done' || !(await readFile(path.join(dir, `flyer-${n}.png`)).then(() => true, () => false))) break;
-      more.push({ n, caption: await read(`caption-${n}.txt`), hasVideo: await readFile(path.join(dir, `flyer-${n}.mp4`)).then(() => true, () => false) });
+      if (
+        s.status !== 'done' ||
+        !(await readFile(path.join(dir, `flyer-${n}.png`)).then(
+          () => true,
+          () => false,
+        ))
+      )
+        break;
+      more.push({
+        n,
+        caption: await read(`caption-${n}.txt`),
+        hasVideo: await readFile(path.join(dir, `flyer-${n}.mp4`)).then(
+          () => true,
+          () => false,
+        ),
+      });
     }
     return { status: s.status, madeAt: s.madeAt, caption: await read('caption.txt'), notes: await read('notes.md'), hasVideo, more, check: s.check ?? null };
   } catch {
@@ -138,7 +188,11 @@ export async function listOrders() {
     return rows.map(fromRow);
   }
   let files = [];
-  try { files = await readdir(ORDERS); } catch { return []; }
+  try {
+    files = await readdir(ORDERS);
+  } catch {
+    return [];
+  }
   const all = await Promise.all(files.filter((f) => f.endsWith('.json')).map((f) => getOrder(f.slice(0, -5))));
   return all.filter(Boolean).sort((a, b) => b.createdAt.localeCompare(a.createdAt));
 }
@@ -180,10 +234,11 @@ export async function getFlyerVideo(id, n = 1) {
  */
 export async function claimPaid(order, paidBy, at = new Date().toISOString()) {
   const paid = { ...order, status: 'paid', paidAt: at, paidBy };
-  delete paid.flyer; delete paid.sentAt;
+  delete paid.flyer;
+  delete paid.sentAt;
   if (dbOn()) {
     await tables();
-    const { number, ...stored } = paid;   // the number lives in its own column
+    const { number, ...stored } = paid; // the number lives in its own column
     const won = await sql`update orders set status = 'paid', data = ${sql.json(stored)}
                           where id = ${order.id} and status <> 'paid' returning id`;
     return won.length ? paid : null;
@@ -192,6 +247,22 @@ export async function claimPaid(order, paidBy, at = new Date().toISOString()) {
   if (!now || now.status === 'paid') return null;
   await saveOrder(paid);
   return paid;
+}
+
+/** Claims the one "your flyer will take a little longer" email an order may get. True once. */
+export async function claimDelayMail(id) {
+  if (!okId(id)) return false;
+  if (dbOn()) {
+    await tables();
+    const won = await sql`update orders set data = data || ${sql.json({ delayMailedAt: new Date().toISOString() })}
+                          where id = ${id} and data->>'delayMailedAt' is null returning id`;
+    return won.length > 0;
+  }
+  const o = await getOrder(id);
+  if (!o || o.delayMailedAt) return false;
+  const { flyer, sentAt, ...rest } = o;
+  await saveOrder({ ...rest, delayMailedAt: new Date().toISOString() });
+  return true;
 }
 
 /**

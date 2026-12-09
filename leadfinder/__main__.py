@@ -25,6 +25,7 @@ import argparse
 import asyncio
 import json
 import logging
+import re
 import time
 from collections import Counter, defaultdict
 from datetime import UTC, datetime
@@ -32,12 +33,11 @@ from pathlib import Path
 
 import yaml
 
-from . import remake as remaker
 from .enrich import DEFAULT_TEMPLATES, city_of, fill_message, find_phone, is_local, lazy_score, maps_phone, messenger_link, own_site, trade_of, valid_phone, website_phone
 from .filters import FilterConfig, check_page, prefilter, shortfall
-from .output import write_csv, write_hand_csv, write_sheet
+from .output import write_csv, write_hand_csv
 from .parse import Ad
-from .pgstore import PgStore, database_url, load_dotenv
+from .pgstore import PgStore, database_url
 from .runs import is_last_run_of_day, leads_earlier_today
 from .scorer import ScoredLead, phone_from_text
 from .scraper import fetch_page_ads, fetch_page_contact, scrape_all
@@ -73,7 +73,7 @@ def ranked(leads: list[ScoredLead]) -> list[ScoredLead]:
 class Run:
     """Holds one run's state; ``handle`` is called with the new ads from each search."""
 
-    def __init__(self, cfg: dict, args, store: Store, scorer=None, fetch_page_ads=fetch_page_ads, fetch_page_contact=fetch_page_contact):
+    def __init__(self, cfg: dict, args, store: Store | PgStore, scorer=None, fetch_page_ads=fetch_page_ads, fetch_page_contact=fetch_page_contact):
         self.cfg, self.args, self.store, self.scorer = cfg, args, store, scorer
         self.fetch_page_ads = fetch_page_ads
         self.fetch_page_contact = fetch_page_contact
@@ -145,45 +145,9 @@ class Run:
             )
         if hand:
             log.info("Message by hand: %s", write_hand_csv(hand))
-        sheet = self.cfg.get("google_sheet", {})
-        if hand and not self.args.no_sheet and sheet.get("sheet_id"):
-            write_sheet(hand, sheet["sheet_id"], sheet.get("credentials_file", "google-service-account.json"), "Message by hand", hand_list=True)
         if not new_leads:
             return
         write_csv(new_leads)
-        sheet = self.cfg.get("google_sheet", {})
-        if not self.args.no_sheet and sheet.get("sheet_id"):
-            write_sheet(new_leads, sheet["sheet_id"], sheet.get("credentials_file", "google-service-account.json"), sheet.get("tab", "Leads"))
-
-    def remake_ads(self) -> None:
-        """Step 2: remake each new lead's ad into a flyer with Claude Code (see remake.py)."""
-        rc = self.cfg.get("remake", {})
-        # Our area codes first, then the rest (called too, with an "Outside area codes" note).
-        outside = [lead for lead in self.leads if not lead.local_number]
-        leads = (ranked(self.callable_leads()) + ranked(self.to_message) + ranked(outside))[: rc.get("max_per_run", 10)]
-        if self.args.dry_run or self.args.no_remake or not rc.get("enabled", False) or not leads:
-            return
-        command = rc.get("command", "claude")
-        if not remaker.available(command):
-            log.info("Flyer remakes skipped: the `%s` command isn't installed (see README, step 2)", command)
-            return
-        from .pins import describe
-
-        log.info("Remaking %d ad(s) into flyers with Claude Code (%s)...", len(leads), describe())
-        made = 0
-        used = self.store.used_photos() if hasattr(self.store, "used_photos") else set()
-        for lead in leads:
-            log.info("  remaking %s", lead.ad.page_name)
-            flyer = remaker.remake(remaker.lead_details(lead), command=command, model=rc.get("model"), timeout=rc.get("timeout_seconds", 600), used_photos=used)
-            if hasattr(self.store, "save_flyer"):
-                self.store.save_flyer(lead.ad.page_id, flyer)
-            if flyer and flyer.needs_photo:
-                log.info("    no photo passed the tests: marked for a hand-picked photo")
-            elif flyer:
-                used.add(flyer.photo_page)
-                made += 1
-                log.info("    flyer: %s (problems: %s)", remaker.save_files(lead.ad.page_id, lead.ad.page_name, flyer), flyer.tags or "n/a")
-        log.info("Flyers made: %d of %d", made, len(leads))
 
     def summary(self, ads_seen: int) -> dict:
         """What this run did, for leadfinder/runs.py (the status page and the below-target email)."""
@@ -210,6 +174,19 @@ class Run:
         lead already saved is never changed; write_leads saves them all again at the end)."""
         if not self.args.dry_run and hasattr(self.store, "save_lead"):
             self.store.save_lead(lead, kind)
+
+    def _same_phone(self, phone: str, page_id: str) -> str:
+        """The name of a lead (this run's, or one already saved) with the same phone number on
+        another Facebook page, or '' when there is none."""
+        digits = re.sub(r"\D", "", phone or "")[-10:]
+        if len(digits) < 10:
+            return ""
+        for lead in [*self.leads, *self.to_message]:
+            other = getattr(lead, "ad", None)
+            if other and other.page_id != page_id and re.sub(r"\D", "", getattr(lead, "phone", "") or "")[-10:] == digits:
+                return other.page_name
+        lookup = getattr(self.store, "lead_with_phone", None)
+        return (lookup(digits, page_id) or "") if lookup else ""
 
     def _remember(self, ad: Ad, listed: bool, score: int = 0) -> None:
         if not self.args.dry_run:
@@ -279,6 +256,26 @@ class Run:
     async def handle(self, new_ads: list[Ad], page=None) -> bool:
         """Filter one search's ads, check each new company's full ad list, and
         (if AI is on) judge the survivors. Returns True when the run should stop."""
+        passed: list[ScoredLead] = []
+        for ad in self._prefilter(new_ads):
+            if self._stop():
+                return True
+            lead = await self._check_company(ad, page)
+            if lead is None:
+                continue
+            if self.scorer is None:
+                self._save_now(lead, "call")
+                self._remember(ad, listed=True)
+                self.leads.append(lead)
+                self.by_query[ad.search_query]["leads"] += 1
+            else:
+                passed.append(lead)
+        if passed:  # AI on: Claude judges the companies that passed the page check
+            await self._judge(passed)
+        return self._stop()
+
+    def _prefilter(self, new_ads: list[Ad]) -> list[Ad]:
+        """Count one search's ads and drop accounts already checked and ones the cheap rules reject."""
         self.searches += 1
         self.all_ads.extend(new_ads)
         for a in new_ads:
@@ -298,92 +295,91 @@ class Run:
                 log.info("    drop  %s [%s]: %s | %s", ad.page_name, ", ".join(ad.page_categories or []) or "no category", why, ad.ad_library_url)
         self.funnel.update(reasons)
         self.funnel["companies to look up"] += len(kept)
+        return kept
 
-        passed: list[ScoredLead] = []
-        for ad in kept:
-            if self._stop():
-                return True
-            self.seen_pages.add(ad.page_id)  # never look at this account again
-            self.checked += 1
-            self.by_query[ad.search_query]["looked up"] += 1
-            page_ads = await self.fetch_page_ads(page, ad.page_id, country=self.country, pause=self.lookup_pause)
-            fail = check_page(page_ads, self.filter_cfg)
-            if fail and fail[0] == "couldn't load its ads":
+    def _fail(self, ad: Ad, reason: str, detail: str, remember: bool = True) -> None:
+        if remember:
+            self._remember(ad, listed=False)
+        self.failed[reason] += 1
+        log.info("    fail  %s: %s", ad.page_name, detail)
+
+    async def _check_company(self, ad: Ad, page) -> ScoredLead | None:
+        """Look up one company's full ad list and contact details: a lead, or None (counted as failed)."""
+        self.seen_pages.add(ad.page_id)  # never look at this account again
+        self.checked += 1
+        self.by_query[ad.search_query]["looked up"] += 1
+        page_ads = await self.fetch_page_ads(page, ad.page_id, country=self.country, pause=self.lookup_pause)
+        fail = check_page(page_ads, self.filter_cfg)
+        if fail:
+            retry = fail[0] == "couldn't load its ads"
+            if retry:
                 self.seen_pages.discard(ad.page_id)  # try again on a later run
-            if fail:
-                if fail[0] != "couldn't load its ads":
-                    self._remember(ad, listed=False)
-                self.failed[fail[0]] += 1
-                log.info("    fail  %s: %s (%s)", ad.page_name, fail[0], fail[1])
-                continue
-            n_ads = sum(max(a.collation_count, 1) for a in page_ads if a.is_active)
-            longest = max(a.days_running or 0 for a in page_ads if a.is_active)
-            phone, source, email = await self.find_contact(page, ad, page_ads)
-            if self.filter_cfg.require_phone and not phone:
-                if self.filter_cfg.message_by_hand:
-                    self._add_to_message(ad, n_ads, email, longest)
-                    continue
-                self._remember(ad, listed=False)
-                self.failed["no phone number"] += 1
-                log.info("    fail  %s: no phone number found", ad.page_name)
-                continue
-            lead = plain_lead(ad, n_ads, phone, source, longest_days=longest)
-            lead.local_number = is_local(phone, self.filter_cfg.local_area_codes)
-            lead.email = email
-            lead.trade = trade_of(ad.page_categories)
-            lead.city = city_of(ad.search_query, self.cities)
-            log.info(
-                "    PASS  %s: %d ad(s), longest up %d days, phone %s (%s%s), lazy %d | %s",
-                ad.page_name,
-                n_ads,
-                longest,
-                phone or "none",
-                source or "-",
-                ", local" if lead.local_number else ", not local",
-                lead.lazy_score,
-                ad.ad_library_url,
-            )
-            if self.scorer is None:
-                self._save_now(lead, "call")
-                self._remember(ad, listed=True)
-                self.leads.append(lead)
-                self.by_query[ad.search_query]["leads"] += 1
+            self._fail(ad, fail[0], f"{fail[0]} ({fail[1]})", remember=not retry)
+            return None
+        n_ads = sum(max(a.collation_count, 1) for a in page_ads if a.is_active)
+        longest = max(a.days_running or 0 for a in page_ads if a.is_active)
+        phone, source, email = await self.find_contact(page, ad, page_ads)
+        if self.filter_cfg.require_phone and not phone:
+            if self.filter_cfg.message_by_hand:
+                self._add_to_message(ad, n_ads, email, longest)
             else:
-                passed.append(lead)
+                self._fail(ad, "no phone number", "no phone number found")
+            return None
+        if same := self._same_phone(phone, ad.page_id):
+            # Two pages of one business (same number) are one lead: it is never called twice.
+            self._fail(ad, "same phone as another lead", f"same phone number as {same}")
+            return None
+        lead = plain_lead(ad, n_ads, phone, source, longest_days=longest)
+        lead.local_number = is_local(phone, self.filter_cfg.local_area_codes)
+        lead.email = email
+        lead.trade = trade_of(ad.page_categories)
+        lead.city = city_of(ad.search_query, self.cities)
+        log.info(
+            "    PASS  %s: %d ad(s), longest up %d days, phone %s (%s%s), lazy %d | %s",
+            ad.page_name,
+            n_ads,
+            longest,
+            phone or "none",
+            source or "-",
+            ", local" if lead.local_number else ", not local",
+            lead.lazy_score,
+            ad.ad_library_url,
+        )
+        return lead
 
-        if passed:  # AI on: Claude judges the companies that passed the page check
-            ads = [p.ad for p in passed]
-            n = {p.ad.page_id: p.page_active_ads for p in passed}
-            workers = self.cfg.get("ai", {}).get("workers", 4)
-            scored = await asyncio.to_thread(self.scorer.score_many, ads, n, workers)
-            plain = {p.ad.page_id: p for p in passed}
-            new_leads = []
-            for s in scored:
-                p = plain[s.ad.page_id]
-                if p.phone:  # the free text/OCR phone wins over the model's reading
-                    s.phone, s.phone_source = p.phone, p.phone_source
-                elif s.phone:
-                    s.phone_source = "image"
-                s.lazy_score, s.lazy_reasons = p.lazy_score, p.lazy_reasons
-                s.longest_days = p.longest_days
-                s.local_number = is_local(s.phone, self.filter_cfg.local_area_codes)
-                ok = qualifies(s, self.accept_quality, self.min_score)
-                if ok:
-                    self._save_now(s, "call")  # saved before it is marked listed
-                if not s.error:
-                    self._remember(s.ad, listed=ok, score=s.score)
-                verdict = "LEAD" if ok else ("error" if s.error else f"pass ({s.quality or 'n/a'})")
-                log.info("    %-14s %s | %s", verdict, s.ad.page_name, s.what_is_wrong or s.error)
-                if ok:
-                    new_leads.append(s)
-                else:
-                    self.failed["error" if s.error else f"AI: {s.quality or 'other'}"] += 1
-            self.judged += len(scored)
-            self.leads.extend(new_leads)
-            for l in new_leads:
-                self.by_query[l.ad.search_query]["leads"] += 1
-
-        return self._stop()
+    async def _judge(self, passed: list[ScoredLead]) -> None:
+        """AI on (off in production): Claude judges the companies that passed the page check."""
+        assert self.scorer is not None
+        ads = [p.ad for p in passed]
+        ads_of = {p.ad.page_id: p.page_active_ads for p in passed}
+        workers = self.cfg.get("ai", {}).get("workers", 4)
+        scored = await asyncio.to_thread(self.scorer.score_many, ads, ads_of, workers)
+        plain = {p.ad.page_id: p for p in passed}
+        new_leads = []
+        for s in scored:
+            p = plain[s.ad.page_id]
+            if p.phone:  # the free text/OCR phone wins over the model's reading
+                s.phone, s.phone_source = p.phone, p.phone_source
+            elif s.phone:
+                s.phone_source = "image"
+            s.lazy_score, s.lazy_reasons = p.lazy_score, p.lazy_reasons
+            s.longest_days = p.longest_days
+            s.local_number = is_local(s.phone, self.filter_cfg.local_area_codes)
+            ok = qualifies(s, self.accept_quality, self.min_score)
+            if ok:
+                self._save_now(s, "call")  # saved before it is marked listed
+            if not s.error:
+                self._remember(s.ad, listed=ok, score=s.score)
+            verdict = "LEAD" if ok else ("error" if s.error else f"pass ({s.quality or 'n/a'})")
+            log.info("    %-14s %s | %s", verdict, s.ad.page_name, s.what_is_wrong or s.error)
+            if ok:
+                new_leads.append(s)
+            else:
+                self.failed["error" if s.error else f"AI: {s.quality or 'other'}"] += 1
+        self.judged += len(scored)
+        self.leads.extend(new_leads)
+        for l in new_leads:
+            self.by_query[l.ad.search_query]["leads"] += 1
 
 
 def main() -> None:
@@ -392,8 +388,6 @@ def main() -> None:
     ap.add_argument("--dry-run", action="store_true", help="Search and check companies, but save nothing and skip AI")
     ap.add_argument("--limit", type=int, default=None, help="Check at most this many companies in total")
     ap.add_argument("--no-headless", action="store_true", help="Show the browser window")
-    ap.add_argument("--no-remake", action="store_true", help="Skip step 2 (remaking each lead's ad into a flyer)")
-    ap.add_argument("--no-sheet", action="store_true", help="Write CSV only")
     ap.add_argument("-v", "--verbose", action="store_true")
     args = ap.parse_args()
 
@@ -404,7 +398,7 @@ def main() -> None:
     )
     cfg = yaml.safe_load(Path(args.config).read_text())
     queries = build_queries(cfg)
-    load_dotenv()
+    store: Store | PgStore
     if database_url():  # Neon: shared with the calling app, and the "never repeat" memory lives there
         store = PgStore()
         log.info("Saving to the Postgres database (DATABASE_URL)")
@@ -452,7 +446,6 @@ def main() -> None:
     run.write_leads()
     if not args.dry_run and hasattr(store, "record_searches"):
         store.record_searches(run.by_query)
-    run.remake_ads()
     Path("output").mkdir(exist_ok=True)
     Path("output/raw-ads.json").write_text(json.dumps([a.to_dict() for a in ads], indent=1, default=str))
     summary = run.summary(len(ads))

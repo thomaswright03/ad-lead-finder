@@ -34,17 +34,22 @@ export async function markYes(leadId, by) {
   return Boolean(added);
 }
 
-/** Text 1 ("Hey is this ...?") to a lead marked yes. A failure is left as a note; the tag stays. */
+/**
+ * Text 1 ("Hey is this ...?") to a lead marked yes. A failure is left as a note; the tag stays.
+ * Returns { ok, error } so the undo bar can tell the caller whether it went out.
+ */
 async function sendHello(leadId, by) {
   const [lead] = await sql`select business, status from leads where id = ${leadId}`;
-  if (!lead) return;
+  if (!lead) return { ok: false, error: 'the lead is gone' };
   const res = await deliver(leadId, hello(lead.business), { by, hello: true });
   if (res.ok) {
     await sql`update bot_drafts set status = 'dismissed' where lead_id = ${leadId} and kind in ('hello', 'consent') and status in ('draft', 'queued')`;
     await worked(leadId, by, 'text');
-  } else if (!/already/i.test(res.error || '')) {
-    await addNote(leadId, `The first text did not go out: ${res.error}`);
+    return { ok: true, error: '' };
   }
+  if (/already/i.test(res.error || '')) return { ok: true, error: '' };
+  await addNote(leadId, `The first text did not go out: ${res.error}`);
+  return { ok: false, error: res.error || 'unknown error' };
 }
 
 /** Remembers the tap just saved, replacing the person's earlier one. */
@@ -54,7 +59,13 @@ export async function rememberUndo(name, rec) {
             on conflict (key) do update set value = excluded.value`;
 }
 
-const read = (value) => { try { return JSON.parse(value); } catch { return null; } };
+const read = (value) => {
+  try {
+    return JSON.parse(value);
+  } catch {
+    return null;
+  }
+};
 const age = (rec) => (Date.now() - new Date(rec.at).getTime()) / 1000;
 
 /** The person's latest tap while it can still be undone, with the milliseconds left; else null. */
@@ -78,7 +89,7 @@ async function claim(name) {
  */
 export async function settleUndo(name) {
   const rec = await claim(name);
-  if (rec?.hello) await sendHello(rec.leadId, rec.by || name);
+  if (rec?.hello) return { ...rec, sent: await sendHello(rec.leadId, rec.by || name) };
   return rec;
 }
 

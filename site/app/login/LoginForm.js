@@ -11,7 +11,9 @@ export default function LoginForm() {
         <label htmlFor="password">Password</label>
         <input id="password" name="password" type="password" required autoFocus />
       </div>
-      <button className="btn" disabled={pending}>{pending ? 'Checking…' : 'Sign in'}</button>
+      <button className="btn" disabled={pending}>
+        {pending ? 'Checking…' : 'Sign in'}
+      </button>
     </form>
   );
 }

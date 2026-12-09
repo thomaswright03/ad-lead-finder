@@ -1,0 +1,30 @@
+// What Twilio says happened to a text we sent, in the order it can happen. A failed or
+// undelivered text ranks last, so a late "sent" report never hides it.
+export const DELIVERY_RANK = { accepted: 1, scheduled: 1, queued: 2, sending: 3, sent: 4, delivered: 5, read: 6, undelivered: 7, failed: 7, canceled: 7 };
+
+// The carrier error codes people actually see, in plain words.
+const CODES = {
+  30003: 'the phone is off or out of service',
+  30004: 'the number blocked it',
+  30005: 'the number does not exist',
+  30006: 'it is a landline or cannot get texts',
+  30007: 'the carrier filtered it as spam',
+  30008: 'the carrier gave no reason',
+  21610: 'they replied STOP',
+};
+
+/**
+ * The line under a text we sent: { text, bad } or null for a text that is not ours or not tracked.
+ * @param {{ direction: string, status?: string | null, error_code?: string | null }} m
+ */
+export function deliveryLabel(m) {
+  if (m.direction !== 'out' || !m.status) return null;
+  const s = m.status.toLowerCase();
+  if (s === 'failed' || s === 'undelivered' || s === 'canceled') {
+    const why = CODES[Number(m.error_code)] || (m.error_code ? `error ${m.error_code}` : '');
+    return { text: `Not delivered${why ? `: ${why}` : ''}`, bad: true };
+  }
+  if (s === 'delivered' || s === 'read') return { text: 'Delivered', bad: false };
+  if (s === 'sent') return { text: 'Sent', bad: false };
+  return { text: 'Sending…', bad: false };
+}

@@ -14,17 +14,23 @@ const WARM = ['interested', 'buy_now'];
 // (app/globals.css, .cs-1 to .cs-8, in the validated order); "Rang and no answer" is the neutral
 // grey, and the buttons that no longer exist are folded into "Older buttons".
 export const SLICES = [
-  ['interested', 1], ['not_interested', 2], ['robot', 3], ['wrong_number', 4], ['voicemail', 5],
-  ['buy_now', 6], ['disconnected', 7], ['do_not_call', 8], ['no_answer', 'quiet'], ['other', 'other'],
+  ['interested', 1],
+  ['not_interested', 2],
+  ['robot', 3],
+  ['wrong_number', 4],
+  ['voicemail', 5],
+  ['buy_now', 6],
+  ['disconnected', 7],
+  ['do_not_call', 8],
+  ['no_answer', 'quiet'],
+  ['other', 'other'],
 ];
 
-/** The time filter on Results: how far back the calling numbers look. */
-/** @type {Array<[string, string, number | null]>} */
-export const RANGES = [['week', 'Week', 7], ['month', 'Month', 30], ['year', 'Year', 365], ['all', 'All time', null]];
-/** The range from the page address (?range=week), or All time. */
-export const rangeOf = (v) => RANGES.find(([k]) => k === v) || RANGES[3];
-
-const keyOf = (name) => String(name || '').trim().toLowerCase().replace(/\s+/g, ' ');
+const keyOf = (name) =>
+  String(name || '')
+    .trim()
+    .toLowerCase()
+    .replace(/\s+/g, ' ');
 const pct = (a, b) => (b ? Math.round((a / b) * 100) : null);
 
 /**
@@ -45,7 +51,11 @@ export function shape({ taps = [], finals = [], warm = [], paid = [], bought: bo
   }
   const called = [...ended.values()].reduce((a, b) => a + b, 0);
   const pie = SLICES.map(([key, slot]) => ({
-    key, slot, label: key === 'other' ? 'Older buttons' : OUTCOMES[key].label, n: ended.get(key) || 0, pct: pct(ended.get(key) || 0, called) ?? 0,
+    key,
+    slot,
+    label: key === 'other' ? 'Older buttons' : OUTCOMES[key].label,
+    n: ended.get(key) || 0,
+    pct: pct(ended.get(key) || 0, called) ?? 0,
   })).filter((s) => s.n > 0);
 
   // How often someone picks up: taps under Answered out of all call taps.
@@ -65,9 +75,21 @@ export function shape({ taps = [], finals = [], warm = [], paid = [], bought: bo
     if (!people.has(k)) people.set(k, { name: String(name).trim(), calls: 0, warm: new Set(), sales: 0, revenue: 0 });
     return people.get(k);
   };
-  for (const t of taps) { const p = CALLS.includes(t.outcome) && person(t.by); if (p) p.calls += Number(t.n); }
-  for (const w of warm) { const p = person(w.by); if (p) p.warm.add(String(w.lead_id)); }
-  for (const s of paid) { const p = person(s.owner); if (p) { p.sales += 1; p.revenue += Number(s.price) || 0; } }
+  for (const t of taps) {
+    const p = CALLS.includes(t.outcome) && person(t.by);
+    if (p) p.calls += Number(t.n);
+  }
+  for (const w of warm) {
+    const p = person(w.by);
+    if (p) p.warm.add(String(w.lead_id));
+  }
+  for (const s of paid) {
+    const p = person(s.owner);
+    if (p) {
+      p.sales += 1;
+      p.revenue += Number(s.price) || 0;
+    }
+  }
   const rows = [...people.values()].map((p) => {
     const closed = [...p.warm].filter((id) => boughtLeads.has(id)).length;
     return { name: p.name, calls: p.calls, warm: p.warm.size, closed, closePct: pct(closed, p.warm.size), sales: p.sales, revenue: p.revenue };
@@ -75,7 +97,9 @@ export function shape({ taps = [], finals = [], warm = [], paid = [], bought: bo
   const by = (f) => (a, b) => f(b) - f(a) || a.name.localeCompare(b.name);
 
   return {
-    called, uncalled: Number(uncalled) || 0, pie,
+    called,
+    uncalled: Number(uncalled) || 0,
+    pie,
     answer: { answered, total, pct: pct(answered, total) },
     close: { bought, warm: warmLeads.size, pct: pct(bought, warmLeads.size) },
     people: rows.filter((p) => p.warm > 0).sort((a, b) => (b.closePct ?? -1) - (a.closePct ?? -1) || b.closed - a.closed || a.name.localeCompare(b.name)),
@@ -117,7 +141,10 @@ export async function callStats(days = null) {
     left join payouts p on p.order_id = o.id and p.removed_at is null
     left join people pp on pp.key = p.person
     where o.status = 'paid' and (o.data->>'business') not ilike 'TEST ORDER%' and (l.id is not null or pp.key is not null)
-    order by o.id, l.id`.catch((e) => { if (e.code === '42P01') return []; throw e; });
+    order by o.id, l.id`.catch((e) => {
+    if (e.code === '42P01') return [];
+    throw e;
+  });
   // Sales count in the range they were paid; a warm lead from the range counts as closed whenever it paid.
   const paid = all.filter((o) => new Date(o.paid_at) >= since);
   return shape({ taps, finals, warm, paid, bought: all.map((o) => o.lead_id), uncalled });

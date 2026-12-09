@@ -12,6 +12,8 @@ export async function optedOut(phone) {
 
 /** Leads whose phone (stored as 602-555-0123) matches these ten digits. */
 export const leadByPhone = async (digits) =>
-  (await sql`select id, business, status from leads
+  (
+    await sql`select id, business, status from leads
              where regexp_replace(coalesce(phone, ''), '\\D', '', 'g') = ${digits}
-             order by id desc limit 1`)[0];
+             order by id desc limit 1`
+  )[0];

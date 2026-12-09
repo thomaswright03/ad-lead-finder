@@ -10,7 +10,11 @@ export default function AdImage({ src, href }) {
     if (ref.current?.complete && ref.current.naturalWidth === 0) setBroken(true);
   }, []);
   if (!src || broken) {
-    return <a className="adimg missing" href={href} target="_blank" rel="noreferrer">Open the ad in the Ad Library</a>;
+    return (
+      <a className="adimg missing" href={href} target="_blank" rel="noreferrer">
+        Open the ad in the Ad Library
+      </a>
+    );
   }
   return (
     <a className="adimg" href={href} target="_blank" rel="noreferrer">

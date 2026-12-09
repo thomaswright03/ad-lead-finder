@@ -1,13 +1,33 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
-  asksNoFollowUp, disallowedLinks, escalationReasons, isCarrierOptOutKeyword, isResubscribeKeyword,
-  latestStopRequest, liabilityFlags, stopNeedsPersonReasons, stopRequestReason, CRISIS_REASON,
+  asksNoFollowUp,
+  disallowedLinks,
+  escalationReasons,
+  isCarrierOptOutKeyword,
+  isResubscribeKeyword,
+  latestStopRequest,
+  liabilityFlags,
+  stopNeedsPersonReasons,
+  stopRequestReason,
+  CRISIS_REASON,
 } from '../lib/safety.js';
 
 test('stop requests in everyday words (the Kaizen rules)', () => {
-  for (const t of ['STOP', 'stop!!', 'Unsubscribe', 'please remove me from your contact list', 'leave me alone', 'Stop texts',
-    'revoke', 'WHOA! STOP! I already have someone', 'I never signed up for this, stop', "don't text me again", 'take me off your list', 'lose my number']) {
+  for (const t of [
+    'STOP',
+    'stop!!',
+    'Unsubscribe',
+    'please remove me from your contact list',
+    'leave me alone',
+    'Stop texts',
+    'revoke',
+    'WHOA! STOP! I already have someone',
+    'I never signed up for this, stop',
+    "don't text me again",
+    'take me off your list',
+    'lose my number',
+  ]) {
     assert.ok(stopRequestReason(t), t);
   }
   for (const t of ['can you stop by Tuesday?', 'how much is it', 'cancel my order', 'sounds good', 'not interested', 'no thanks']) {
@@ -25,14 +45,27 @@ test('the phone company answers STOP itself, so only everyday wording gets our c
 
 test('an earlier stop request counts until they text START', () => {
   const at = new Date();
-  assert.equal(latestStopRequest([{ direction: 'in', body: 'remove me', created_at: at }, { direction: 'out', body: 'ok' }, { direction: 'in', body: 'hello?' }]).text, 'remove me');
-  assert.equal(latestStopRequest([{ direction: 'in', body: 'remove me' }, { direction: 'in', body: 'START' }]), null);
+  assert.equal(
+    latestStopRequest([
+      { direction: 'in', body: 'remove me', created_at: at },
+      { direction: 'out', body: 'ok' },
+      { direction: 'in', body: 'hello?' },
+    ]).text,
+    'remove me',
+  );
+  assert.equal(
+    latestStopRequest([
+      { direction: 'in', body: 'remove me' },
+      { direction: 'in', body: 'START' },
+    ]),
+    null,
+  );
   assert.equal(latestStopRequest([{ direction: 'out', body: 'stop by any time' }]), null);
 });
 
 test('replies a person must read', () => {
   assert.deepEqual(escalationReasons('I want a refund or I will sue'), ['legal or complaint wording', 'refund or billing dispute']);
-  assert.equal(escalationReasons("I don’t want to live anymore")[0], CRISIS_REASON);
+  assert.equal(escalationReasons('I don’t want to live anymore')[0], CRISIS_REASON);
   assert.ok(escalationReasons('can you call me').length);
   assert.ok(escalationReasons("where's my flyer, I paid yesterday").length);
   // A roofer or plumber talking about their trade is not an emergency.
@@ -87,9 +120,18 @@ test('the bot may talk about the deal on their flyer without a flag', () => {
   const said = ['$50 off any repair over $300', '10% off and free estimates'];
   assert.deepEqual(liabilityFlags('What price or deal should it show, like a starting price or a discount you offer?'), []);
   assert.deepEqual(liabilityFlags('Got it, fence repair with $50 off any repair over $300.', { leadTexts: said }), []);
-  assert.deepEqual(liabilityFlags('So the flyer says 10% off, right?', { leadTexts: said }).map((f) => f.code), []);
-  assert.deepEqual(liabilityFlags('Sure, I can give you a discount').map((f) => f.code), ['discount_not_approved']);
-  assert.deepEqual(liabilityFlags('You get 10% off', { leadTexts: ['can I get 10% off?'] }).map((f) => f.code), ['discount_not_approved']);
+  assert.deepEqual(
+    liabilityFlags('So the flyer says 10% off, right?', { leadTexts: said }).map((f) => f.code),
+    [],
+  );
+  assert.deepEqual(
+    liabilityFlags('Sure, I can give you a discount').map((f) => f.code),
+    ['discount_not_approved'],
+  );
+  assert.deepEqual(
+    liabilityFlags('You get 10% off', { leadTexts: ['can I get 10% off?'] }).map((f) => f.code),
+    ['discount_not_approved'],
+  );
 });
 
 // The same list of bot texts is judged by the bot's own check before sending (leadfinder/textbot.py)

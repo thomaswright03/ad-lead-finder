@@ -19,9 +19,6 @@ on:
       limit:
         description: "Check at most this many companies (blank = full run)"
         required: false
-      example:
-        description: "Test only: remake this many existing leads and save old vs new images to this branch (no database changes)"
-        required: false
       orders:
         description: "Only make flyers for paid website orders (the website starts this when an order is paid)"
         required: false
@@ -34,6 +31,14 @@ permissions:
 defaults:
   run:
     shell: bash
+
+# When a run can't reach the database to record itself, leadfinder/runs.py emails the owner through
+# Resend directly (no database needed) and fails the job, so GitHub's own failure email goes out too.
+# Set these three repository secrets to the same values as in the calling app's Vercel project.
+env:
+  RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
+  EMAIL_FROM: ${{ secrets.EMAIL_FROM }}
+  BOT_ALERT_TO: ${{ secrets.BOT_ALERT_TO }}
 
 jobs:
   # Started by the website the moment an order is paid, so the customer is not waiting for the next lead run.
@@ -67,17 +72,15 @@ jobs:
           python -m playwright install --with-deps chromium
           npm install -g --silent "@anthropic-ai/claude-code@$(python -m leadfinder.pins cli)"   # pinned in claude.json
           echo "Using $(python -m leadfinder.pins)"
-          git clone -q --depth 1 https://github.com/anthropics/skills "$RUNNER_TEMP/anthropic-skills" || true
-          design=$(find "$RUNNER_TEMP/anthropic-skills" -type d -name frontend-design 2>/dev/null | head -1)
-          if [ -n "$design" ]; then echo "FLYER_EXTRA_SKILLS=$design" >> "$GITHUB_ENV"; fi
+          bash scripts/fetch-skills.sh   # design skill at the commit pinned in claude.json
       - name: Make flyers for paid website orders
         run: python -m leadfinder.orders --db
       - name: Record the run (and email the owner if it failed)
         if: always()
-        run: python -m leadfinder.runs --job orders --result "${{ job.status }}" || echo "::warning::The run could not be recorded."
+        run: python -m leadfinder.runs --job orders --result "${{ job.status }}" || { echo "::error::The run could not be recorded (the owner was emailed directly where Resend is set)."; exit 1; }
 
   leads:
-    if: ${{ !inputs.example && !inputs.orders }}
+    if: ${{ !inputs.orders }}
     runs-on: ubuntu-latest
     # Searching stops after scrape.search_minutes; paid-order flyers come first (rarely more than a few).
     timeout-minutes: 150
@@ -109,96 +112,53 @@ jobs:
           node-version: 22
       - name: Install
         run: |
-          sudo apt-get update -qq && sudo apt-get install -y -qq tesseract-ocr ffmpeg
+          sudo apt-get update -qq && sudo apt-get install -y -qq tesseract-ocr
           pip install -q -r requirements.txt pytesseract pillow
           # Google Maps phone lookup (free gosom scraper, no key): pull its pinned image once, up front.
           docker pull -q "$(python -c 'from leadfinder.enrich import MAPS_IMAGE; print(MAPS_IMAGE)')" \
             || echo "::warning::Could not pull the Google Maps scraper; the Maps phone lookup will be skipped."
           python -m playwright install --with-deps chromium
+      # The flyer maker (Claude Code, ffmpeg, the design skill) is only installed when a paid order is
+      # waiting for its flyer, which is rare at this step: that saves a few billed minutes on most runs.
+      - name: Any paid order waiting for its flyer?
+        id: waiting
+        if: env.CLAUDE_CODE_OAUTH_TOKEN != ''
+        run: echo "n=$(python -m leadfinder.orders --waiting)" >> "$GITHUB_OUTPUT"
+      - name: Install the flyer maker
+        if: steps.waiting.outputs.n != '' && steps.waiting.outputs.n != '0'
+        run: |
+          sudo apt-get install -y -qq ffmpeg   # for animated flyers
           npm install -g --silent "@anthropic-ai/claude-code@$(python -m leadfinder.pins cli)"   # pinned in claude.json
           echo "Using $(python -m leadfinder.pins)"
-          # Anthropic's public design skill, used alongside this repo's flyer skill when it is there.
-          git clone -q --depth 1 https://github.com/anthropics/skills "$RUNNER_TEMP/anthropic-skills" || true
-          design=$(find "$RUNNER_TEMP/anthropic-skills" -type d -name frontend-design 2>/dev/null | head -1)
-          if [ -n "$design" ]; then echo "FLYER_EXTRA_SKILLS=$design" >> "$GITHUB_ENV"; fi
+          bash scripts/fetch-skills.sh   # design skill at the commit pinned in claude.json
       # A paid order whose flyer fails must not stop the lead search, so this step may fail without
       # failing the job; its own result is recorded as an "orders" run (the status page's flyer-run
       # row goes Down and the owner is emailed).
       - name: Make flyers for paid website orders
         id: orders
-        if: env.CLAUDE_CODE_OAUTH_TOKEN != ''
+        if: steps.waiting.outputs.n != '' && steps.waiting.outputs.n != '0'
         continue-on-error: true
         run: python -m leadfinder.orders --db 2>&1 | tee orders.log
       - name: Record the paid-order flyer run if it failed
         if: steps.orders.outcome == 'failure'
-        run: python -m leadfinder.runs --job orders --result failure || echo "::warning::The run could not be recorded."
-      # Lead flyers are no longer made here (remake.enabled is false in config.example.yaml): a lead
-      # never sees a flyer before paying, and a paid order gets its own flyer, so they used the
-      # Claude plan for pictures nobody received. The whole run is spent finding leads instead.
+        run: python -m leadfinder.runs --job orders --result failure || { echo "::error::The run could not be recorded (the owner was emailed directly where Resend is set)."; exit 1; }
+      # No flyers are made for leads: a lead never sees a flyer before paying, and a paid order
+      # gets its own flyer (the orders step above). The whole run is spent finding leads.
       - name: Find leads
         run: |
           cp config.example.yaml config.yaml
-          args="--no-sheet"
-          if [ -n "$LIMIT" ]; then args="$args --limit $LIMIT"; fi
-          args="$args --no-remake"
+          args=""
+          if [ -n "$LIMIT" ]; then args="--limit $LIMIT"; fi
           python -m leadfinder $args 2>&1 | tee run.log
       - name: Record the run (and email the owner if it failed or saved too few leads)
         if: always()
         run: |
           if [ -z "$DATABASE_URL" ]; then exit 0; fi
           python -m leadfinder.runs --job daily-leads --result "${{ job.status }}" --summary output/run-summary.json \
-            || echo "::warning::The run could not be recorded."
+            || { echo "::error::The run could not be recorded (the owner was emailed directly where Resend is set)."; exit 1; }
       - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: run-log
           path: run.log
           retention-days: 14
-
-  # One-off comparison for reviewing flyer changes before they go live. Reads leads, writes
-  # nothing to the database, and saves the images to example-out/ on the branch it ran from.
-  example:
-    if: ${{ inputs.example && !inputs.orders }}
-    runs-on: ubuntu-latest
-    timeout-minutes: 45
-    permissions:
-      contents: write
-    env:
-      DATABASE_URL: ${{ secrets.DATABASE_URL }}
-      CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
-      PEXELS_API_KEY: ${{ secrets.PEXELS_API_KEY }}   # optional, free: flyer photo search on Pexels
-      COUNT: ${{ inputs.example }}
-    steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-python@v7
-        with:
-          python-version: "3.12"
-      - uses: actions/setup-node@v7
-        with:
-          node-version: 22
-      - name: Install
-        run: |
-          pip install -q -r requirements.txt pillow
-          python -m playwright install --with-deps chromium
-          npm install -g --silent "@anthropic-ai/claude-code@$(python -m leadfinder.pins cli)"   # pinned in claude.json
-          echo "Using $(python -m leadfinder.pins)"
-          git clone -q --depth 1 https://github.com/anthropics/skills "$RUNNER_TEMP/anthropic-skills" || true
-          design=$(find "$RUNNER_TEMP/anthropic-skills" -type d -name frontend-design 2>/dev/null | head -1)
-          if [ -n "$design" ]; then echo "FLYER_EXTRA_SKILLS=$design" >> "$GITHUB_ENV"; else echo "::warning::frontend-design skill not found"; fi
-      - name: Remake and compare
-        run: |
-          if [ "$COUNT" = "order" ]; then
-            # Pretend website orders saved under example-in/ in the website's own layout.
-            python -m leadfinder.orders --dir example-in --include-unpaid 2>&1 | tee example-out.log
-            mkdir -p example-out && cp -r example-in/flyers example-out/order-flyers
-            exit 0
-          fi
-          case "$COUNT" in ''|*[!0-9]*) COUNT=2;; esac
-          python -m leadfinder.example --limit "$COUNT" --out example-out 2>&1 | tee example-out.log
-      - name: Save the images to this branch
-        run: |
-          mkdir -p example-out && mv example-out.log example-out/run.log
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add -f example-out
-          git commit -q -m "Example flyers: old vs new" && git push -q origin "HEAD:${GITHUB_REF_NAME}"

@@ -23,7 +23,10 @@ export async function emailFlyer(order, message) {
   await sendEmail({
     to: order.email,
     subject: `${all.length > 1 ? `Your ${all.length} new ads for ${order.business} are ready` : `Your new ad for ${order.business} is ready`} (order ${orderNo(order)})`,
-    text: message, attachments,
+    text: message,
+    attachments,
+    // One key per finished flyer: a retry of the same flyer is sent once; a remade flyer is a new email.
+    key: `flyer-${order.id}-${order.flyer?.madeAt ? new Date(order.flyer.madeAt).getTime() : ''}`,
   });
   await markSent(order.id);
 }

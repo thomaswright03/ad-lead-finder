@@ -71,7 +71,11 @@ export async function setPasswordWithToken(token, password) {
   return { ok: true, name: p.name };
 }
 
-const cleanCode = (code) => String(code || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 20);
+const cleanCode = (code) =>
+  String(code || '')
+    .toUpperCase()
+    .replace(/[^A-Z0-9]/g, '')
+    .slice(0, 20);
 
 export async function addPerson({ name, rate, code }) {
   await peopleTables();
@@ -152,10 +156,15 @@ export async function creditPaidOrders() {
     select o.id, o.data from orders o left join payouts p on p.order_id = o.id
     where o.status = 'paid' and p.order_id is null and o.data->>'paidAt' is not null
       and (o.data->>'business') not ilike 'TEST ORDER%'
-    order by o.created_at`.catch((e) => { if (e.code === '42P01') return []; throw e; });
+    order by o.created_at`.catch((e) => {
+    if (e.code === '42P01') return [];
+    throw e;
+  });
   let made = 0;
   for (const { id, data } of orders) {
-    const digits = String(data.phone || '').replace(/\D/g, '').slice(-10);
+    const digits = String(data.phone || '')
+      .replace(/\D/g, '')
+      .slice(-10);
     const [lead] = /^\d+$/.test(String(data.leadId || ''))
       ? await sql`select id, phone from leads where id = ${Number(data.leadId)}`
       : digits.length === 10
@@ -165,22 +174,34 @@ export async function creditPaidOrders() {
         : [];
     // Only a business's first paid order earns. "The same business" is the same lead, or the same
     // phone number as the order or its lead.
-    const phones = [...new Set([digits, String(lead?.phone || '').replace(/\D/g, '').slice(-10)].filter((d) => d.length === 10))];
+    const phones = [
+      ...new Set(
+        [
+          digits,
+          String(lead?.phone || '')
+            .replace(/\D/g, '')
+            .slice(-10),
+        ].filter((d) => d.length === 10),
+      ),
+    ];
     const leadIds = [...new Set([String(data.leadId || ''), String(lead?.id || '')].filter(Boolean))];
-    const [earlier] = phones.length || leadIds.length ? await sql`
+    const [earlier] =
+      phones.length || leadIds.length
+        ? await sql`
       select 1 from orders o where o.status = 'paid' and o.id <> ${id} and o.data->>'paidAt' is not null
         and (o.data->>'paidAt')::timestamptz < ${data.paidAt}::timestamptz
         and (o.data->>'business') not ilike 'TEST ORDER%'
         and (o.data->>'leadId' = any(${leadIds})
           or right(regexp_replace(coalesce(o.data->>'phone', ''), '\\D', '', 'g'), 10) = any(${phones}))
-      limit 1` : [];
+      limit 1`
+        : [];
     const credit = creditFor({ order: data, touches: await touchesFor(lead?.id), people, repeat: Boolean(earlier) });
     const amount = cents(data.price);
     if (!credit || amount <= 0) continue;
     const why = credit.basis === 'code' ? `Used the code ${credit.person.code}` : `${KINDS[credit.kind]} ${dayTime(credit.at)}`;
     await sql`insert into payouts (order_id, person, lead_id, basis, amount_cents, rate, cents, paid_at, why)
               values (${id}, ${credit.person.key}, ${lead?.id ?? null}, ${credit.basis}, ${amount}, ${credit.person.rate},
-                      ${Math.round(amount * credit.person.rate / 100)}, ${data.paidAt}, ${why})
+                      ${Math.round((amount * credit.person.rate) / 100)}, ${data.paidAt}, ${why})
               on conflict (order_id) do nothing`;
     made += 1;
   }
@@ -195,7 +216,7 @@ export async function giveOrder(orderId, personKey, by) {
   if (!person || !order?.data?.paidAt) return false;
   const amount = cents(order.data.price);
   await sql`insert into payouts (order_id, person, basis, amount_cents, rate, cents, paid_at, why)
-            values (${order.id}, ${person.key}, 'manual', ${amount}, ${person.rate}, ${Math.round(amount * person.rate / 100)},
+            values (${order.id}, ${person.key}, 'manual', ${amount}, ${person.rate}, ${Math.round((amount * person.rate) / 100)},
                     ${order.data.paidAt}, ${`Credited by ${by || 'the owner'}`})
             on conflict (order_id) do update set person = excluded.person, basis = 'manual', rate = excluded.rate,
               cents = excluded.cents, why = excluded.why, removed_at = null, removed_why = null

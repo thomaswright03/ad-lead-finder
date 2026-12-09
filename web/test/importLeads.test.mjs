@@ -22,5 +22,8 @@ test('no header: the phone is found wherever it is', () => {
 test('bad lines are skipped with a reason, never guessed', () => {
   const { rows, skipped } = parseList('Ace Fence,480-555-0102\nNo Phone Co,call us\n,602-555-0105\nAce Again,(480) 555 0102');
   assert.equal(rows.length, 1);
-  assert.deepEqual(skipped.map((s) => s.why), ['no 10-digit phone number', 'no business name', 'same number twice in this list']);
+  assert.deepEqual(
+    skipped.map((s) => s.why),
+    ['no 10-digit phone number', 'no business name', 'same number twice in this list'],
+  );
 });

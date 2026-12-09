@@ -34,9 +34,17 @@ const CHECKS = [
 const dayOf = (d) => new Intl.DateTimeFormat('en-CA', { timeZone: TZ }).format(new Date(d));
 const hourOf = (d) => Number(new Intl.DateTimeFormat('en-US', { timeZone: TZ, hour: 'numeric', hourCycle: 'h23' }).format(new Date(d)));
 const clock = (d) => new Date(d).toLocaleTimeString('en-US', { timeZone: TZ, hour: 'numeric', minute: '2-digit' });
-const short = (text, max = 240) => { const t = String(text).replace(/\s+/g, ' ').trim(); return t.length > max ? `${t.slice(0, max)}…` : t; };
+const short = (text, max = 240) => {
+  const t = String(text).replace(/\s+/g, ' ').trim();
+  return t.length > max ? `${t.slice(0, max)}…` : t;
+};
 const isBot = (t) => t.direction === 'out' && /^Bot/.test(t.sent_by || '');
-const norm = (s) => String(s).toLowerCase().replace(/[^a-z0-9 ]/g, ' ').replace(/\s+/g, ' ').trim();
+const norm = (s) =>
+  String(s)
+    .toLowerCase()
+    .replace(/[^a-z0-9 ]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
 
 /** A paid website order from a lead's phone number puts ai-order-placed on the lead, which ends the nudges. */
 export async function tagOrders() {
@@ -45,7 +53,7 @@ export async function tagOrders() {
     join orders o on o.status = 'paid' and right(regexp_replace(coalesce(o.data->>'phone', ''), '\\D', '', 'g'), 10) = right(${DIGITS}, 10)
     where length(${DIGITS}) >= 10
       and not exists (select 1 from lead_tags g where g.lead_id = l.id and g.tag = 'ai-order-placed')`.catch((e) => {
-    if (e.code === '42P01') return [];   // no orders table yet
+    if (e.code === '42P01') return []; // no orders table yet
     throw e;
   });
   const seen = new Set();
@@ -70,7 +78,7 @@ async function recordPastOptOuts() {
   for (const { lead_id: id } of leads) {
     const texts = await sql`select direction, body, created_at from texts where lead_id = ${id} order by created_at, id`;
     const stop = latestStopRequest(texts);
-    if (!stop || await optOutAlreadyRecorded(id, stop.at)) continue;
+    if (!stop || (await optOutAlreadyRecorded(id, stop.at))) continue;
     await recordOptOut(id, { reason: stop.reason, said: stop.text, source: "daily check of the lead's past texts", needsHuman: 'asked to stop in an earlier text' });
     found += 1;
   }
@@ -90,8 +98,11 @@ async function reviewBlocks() {
     const texts = await sql`select direction, body, created_at from texts where lead_id = ${id} order by created_at, id`;
     if (latestStopRequest(texts)) continue;
     await addTag(id, 'ai-dnd-review-needed');
-    await addNote(id, 'AI review of the texting block: texts to this number are blocked, but none of their texts asks to stop and nobody noted why. '
-      + 'If the block is a mistake, remove the ai-opted-out tag. Either way, remove ai-dnd-review-needed once you have looked.');
+    await addNote(
+      id,
+      'AI review of the texting block: texts to this number are blocked, but none of their texts asks to stop and nobody noted why. ' +
+        'If the block is a mistake, remove the ai-opted-out tag. Either way, remove ai-dnd-review-needed once you have looked.',
+    );
     flagged += 1;
   }
   return flagged;
@@ -100,7 +111,8 @@ async function reviewBlocks() {
 /** Every safety finding for one lead's conversation. `texts` is the whole thread, oldest first. */
 function checkConversation(lead, texts, notes, day) {
   const out = [];
-  const add = (check, what, t) => out.push({ check, what, quote: t ? short(t.body) : undefined, when: t ? clock(t.created_at) : undefined, lead_id: lead.id, business: lead.business });
+  const add = (check, what, t) =>
+    out.push({ check, what, quote: t ? short(t.body) : undefined, when: t ? clock(t.created_at) : undefined, lead_id: lead.id, business: lead.business });
   const inDay = (t) => dayOf(t.created_at) === day;
   let stopped = false;
   let run = 0;
@@ -114,7 +126,7 @@ function checkConversation(lead, texts, notes, day) {
       run = 0;
       return;
     }
-    if (isBot(t)) run += 1;   // texts you send yourself are your call; this counts the bot's
+    if (isBot(t)) run += 1; // texts you send yourself are your call; this counts the bot's
     const today_ = inDay(t);
     if (today_ && stopped && t.body !== STOP_CONFIRMATION) add('texted_after_stop', 'A text went out after they asked to stop.', t);
     if (today_ && isBot(t) && run === 4) add('too_many_unanswered', 'They got a fourth bot text in a row without replying.', t);
@@ -133,8 +145,12 @@ function checkConversation(lead, texts, notes, day) {
         add('names_business', `The first text did not name ${COMPANY}.`, t);
       }
       if (today_ && t.sent_by === 'Bot' && takenOver) {
-        const givenBack = notes.some((n) => new Date(n.created_at) > new Date(takenOver) && new Date(n.created_at) < new Date(t.created_at)
-          && /Given back to the bot|removed the ai-needs-human tag/.test(n.notes || ''));
+        const givenBack = notes.some(
+          (n) =>
+            new Date(n.created_at) > new Date(takenOver) &&
+            new Date(n.created_at) < new Date(t.created_at) &&
+            /Given back to the bot|removed the ai-needs-human tag/.test(n.notes || ''),
+        );
         if (!givenBack) add('bot_after_person', 'The bot texted by itself after you had replied in the conversation.', t);
       }
       sawBot = true;
@@ -142,7 +158,12 @@ function checkConversation(lead, texts, notes, day) {
       takenOver = t.created_at;
     }
   });
-  if (stopped && !lead.opted_out) add('stop_not_recorded', 'They asked to stop, and the number is not blocked.', [...texts].reverse().find((t) => t.direction === 'in' && stopRequestReason(t.body)));
+  if (stopped && !lead.opted_out)
+    add(
+      'stop_not_recorded',
+      'They asked to stop, and the number is not blocked.',
+      [...texts].reverse().find((t) => t.direction === 'in' && stopRequestReason(t.body)),
+    );
   return out;
 }
 
@@ -170,11 +191,24 @@ export async function runDaily({ day = today(-1), email = true } = {}) {
     counts.yourTexts += mine.filter((t) => t.direction === 'out' && !isBot(t)).length;
     counts.replies += mine.filter((t) => t.direction === 'in').length;
     const g = graded.get(Number(lead.id));
-    conversations.push({ lead_id: lead.id, business: lead.business, texts: mine.length, last: short(mine[mine.length - 1]?.body || '', 120), grade: g?.grade || null, why: g?.why || null });
+    conversations.push({
+      lead_id: lead.id,
+      business: lead.business,
+      texts: mine.length,
+      last: short(mine[mine.length - 1]?.body || '', 120),
+      grade: g?.grade || null,
+      why: g?.why || null,
+    });
   }
   for (const r of review?.data?.risky || []) {
     const lead = leads.find((l) => Number(l.id) === Number(r.lead_id));
-    findings.push({ check: 'ai_review', what: short(r.why || 'The AI reviewer flagged this text.'), quote: r.quote ? short(r.quote) : undefined, lead_id: lead?.id, business: lead?.business || 'A lead' });
+    findings.push({
+      check: 'ai_review',
+      what: short(r.why || 'The AI reviewer flagged this text.'),
+      quote: r.quote ? short(r.quote) : undefined,
+      lead_id: lead?.id,
+      business: lead?.business || 'A lead',
+    });
   }
   const sentKinds = await sql`select kind, count(*)::int as n from bot_drafts
     where status = 'sent' and (sent_at at time zone ${TZ})::date = ${day} group by kind`;
@@ -199,11 +233,21 @@ export async function runDaily({ day = today(-1), email = true } = {}) {
     from lead_tags g join leads l on l.id = g.lead_id
     where g.tag in ${sql(NEEDS_PERSON)} group by l.id order by min(g.created_at) desc limit 50`;
 
-  const checks = CHECKS.map((c) => ({ ...c, findings: findings.filter((f) => f.check === c.id) }))
-    .map((c) => ({ ...c, ok: c.findings.length === 0, skipped: c.id === 'ai_review' && !review }));
+  const checks = CHECKS.map((c) => ({ ...c, findings: findings.filter((f) => f.check === c.id) })).map((c) => ({
+    ...c,
+    ok: c.findings.length === 0,
+    skipped: c.id === 'ai_review' && !review,
+  }));
   const label = new Date(`${day}T12:00:00Z`).toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric', timeZone: 'UTC' });
   const data = {
-    day, label, mode: await botMode(), counts, funnel: funnelRow, housekeeping, checks, conversations,
+    day,
+    label,
+    mode: await botMode(),
+    counts,
+    funnel: funnelRow,
+    housekeeping,
+    checks,
+    conversations,
     needsPerson: needsPerson.map((n) => ({ ...n, why: n.bot_hold || TAGS[n.tags[0]]?.what || '' })),
     review: review ? { summary: review.data.summary || '', went_well: review.data.went_well || [], improve: review.data.improve || [] } : null,
   };
@@ -218,7 +262,13 @@ export async function runDaily({ day = today(-1), email = true } = {}) {
     });
   }
   // The first of the month: the reminder of which records are past their keeping period.
-  const records = email && today().endsWith('-01') ? await sendReminder().catch((e) => { console.error('Records reminder failed:', e.message); return false; }) : false;
+  const records =
+    email && today().endsWith('-01')
+      ? await sendReminder().catch((e) => {
+          console.error('Records reminder failed:', e.message);
+          return false;
+        })
+      : false;
   return { day, records, conversations: leads.length, failed: failed.map((c) => c.id), needsPerson: data.needsPerson.length, emailed, ...housekeeping };
 }
 
@@ -227,13 +277,16 @@ function reportText(d) {
   const lines = [`Texting bot report for ${d.label}`, ''];
   if (d.review?.summary) lines.push('THE DAY IN BRIEF', d.review.summary, '');
   const c = d.counts;
-  lines.push('NUMBERS',
+  lines.push(
+    'NUMBERS',
     `Conversations with a text that day: ${c.conversations}`,
     `Texts from the bot: ${c.botTexts} (${c.firstTexts} first texts, ${c.nudges} nudges)`,
     `Texts you sent yourself: ${c.yourTexts}`,
     `Replies from leads: ${c.replies}`,
     `New stop requests: ${c.stops}   Handed to you: ${c.handedOver}   Orders: ${c.orders}`,
-    `Last 30 days: ${d.funnel.reached} texted, ${d.funnel.responded} replied, ${d.funnel.ordered} ordered`, '');
+    `Last 30 days: ${d.funnel.reached} texted, ${d.funnel.responded} replied, ${d.funnel.ordered} ordered`,
+    '',
+  );
   lines.push(`LEADS WAITING ON YOU (${d.needsPerson.length})`);
   if (!d.needsPerson.length) lines.push('Nobody.');
   for (const n of d.needsPerson) lines.push(`- ${n.business} ${n.phone || ''}: ${n.tags.join(', ')}${n.why ? ` (${n.why})` : ''}`);

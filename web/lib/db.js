@@ -1,10 +1,19 @@
 import postgres from 'postgres';
 
 // One small pool, reused across requests. prepare:false works with Neon's pooled address.
+// When the database is down a page must fail fast with its friendly error, not hang: a connection
+// gives up after 5 s (default 30), and a retry waits a quarter second (the default back-off grows
+// to 20 s per try, so queued queries waited minutes).
+export const FAIL_FAST = { connect_timeout: 5, backoff: () => 0.25 };
 const g = globalThis;
 export const sql =
-  g.__sql ?? (g.__sql = postgres(process.env.DATABASE_URL || 'postgresql://localhost/missing', {
-    prepare: false, max: 3, idle_timeout: 20, onnotice: () => {},
+  g.__sql ??
+  (g.__sql = postgres(process.env.DATABASE_URL || 'postgresql://localhost/missing', {
+    prepare: false,
+    max: 3,
+    idle_timeout: 20,
+    onnotice: () => {},
+    ...FAIL_FAST,
   }));
 
 export const TZ = process.env.APP_TIMEZONE || 'America/Phoenix';
@@ -31,7 +40,11 @@ export function fmtDate(d) {
 export function fmtTime(d) {
   if (!d) return '';
   return new Date(d).toLocaleString('en-US', {
-    timeZone: TZ, month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit',
+    timeZone: TZ,
+    month: 'short',
+    day: 'numeric',
+    hour: 'numeric',
+    minute: '2-digit',
   });
 }
 

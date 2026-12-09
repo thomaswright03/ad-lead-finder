@@ -6,8 +6,10 @@
     "build": "next build",
     "start": "next start -p 3001",
     "lint": "eslint .",
+    "format:check": "npx --yes prettier@3.10.2 --check \"{app,components,lib,test}/**/*.{js,mjs}\" \"*.mjs\"",
     "test": "node --import ./test/loader.mjs --test test/*.test.mjs",
-    "typecheck": "tsc -p tsconfig.check.json"
+    "test:coverage": "node --import ./test/loader.mjs --experimental-test-coverage --test-coverage-exclude=\"test/**\" --test-coverage-exclude=\"node_modules/**\" --test test/*.test.mjs",
+    "typecheck": "tsc -p tsconfig.check.json && node ../scripts/type-debt.mjs site"
   },
   "dependencies": {
     "next": "^16.5.0",

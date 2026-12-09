@@ -3,7 +3,7 @@ import crypto from 'node:crypto';
 import test from 'node:test';
 import { PRICE_LIST } from '../lib/prices.js';
 import { PACKAGES, PROMO_PERCENT, findPackage, orderedPackage, priceOf } from '../lib/site.js';
-import { checkOrder } from '../lib/orderCheck.js';
+import { checkOrder, showPhone } from '../lib/orderCheck.js';
 import { verifyWebhook } from '../lib/stripe.js';
 import { orderPaid } from '../lib/paid.js';
 import { flyerDone } from '../lib/flyerDone.js';
@@ -22,9 +22,13 @@ test('every package costs what the one price list says, with and without the pro
 });
 
 const good = {
-  pkg: { id: 'basic' }, typed: '', promo: null, signature: 'Pat Smith',
+  pkg: { id: 'basic' },
+  typed: '',
+  promo: null,
+  signature: 'Pat Smith',
   order: { business: 'Dunkwell Pool Care', service: 'Pool cleaning', name: 'Pat', phone: '(480) 555-0100', email: 'pat@example.com', page: '' },
-  files: [{ name: 'ad.png', type: 'image/png', size: 1000 }], photos: [],
+  files: [{ name: 'ad.png', type: 'image/png', size: 1000 }],
+  photos: [],
 };
 
 test('a complete order has no problems', () => {
@@ -36,6 +40,9 @@ test('every problem with an order is reported at once, next to its own box', () 
   assert.deepEqual(Object.keys(errors).sort(), ['ad', 'business', 'email', 'package', 'phone', 'promo', 'signature']);
   assert.match(errors.phone, /10 digits/);
   assert.match(errors.promo, /regular price/);
+  // A blank email and a mistyped one get different messages.
+  assert.match(errors.email, /doesn't look right/);
+  assert.match(checkOrder({ ...good, order: { ...good.order, email: '' } }).email, /^Add an email/);
 });
 
 test('the price in the signed agreement line must be the price charged', () => {
@@ -45,7 +52,7 @@ test('the price in the signed agreement line must be the price charged', () => {
   assert.deepEqual(at(31.99, '31.99', null), {});
   // FLYER40 typed but the line still showed the full price: refused, nothing saved or charged.
   assert.match(at(19.19, '31.99').signature, /\$19\.19 with promo code FLYER40, not the \$31\.99 shown/);
-  assert.deepEqual(at(19.19, undefined), {});   // older pages that do not send it are still checked by price alone
+  assert.deepEqual(at(19.19, undefined), {}); // older pages that do not send it are still checked by price alone
 });
 
 test('files that are not pictures, or too large, are named in the message', () => {
@@ -55,7 +62,9 @@ test('files that are not pictures, or too large, are named in the message', () =
 });
 
 test('a Stripe webhook is accepted only with a fresh, correct signature', () => {
-  const secret = 'whsec_test', body = '{"id":"evt_1"}', now = 1_765_000_000_000;
+  const secret = 'whsec_test',
+    body = '{"id":"evt_1"}',
+    now = 1_765_000_000_000;
   const t = Math.floor(now / 1000);
   const sig = crypto.createHmac('sha256', secret).update(`${t}.${body}`).digest('hex');
   assert.equal(verifyWebhook(body, `t=${t},v1=${sig}`, secret, now), true);
@@ -70,14 +79,37 @@ test('an order paid twice at once starts one flyer and sends one alert', async (
   let paid = false;
   const calls = { flyer: 0, alert: 0, email: 0 };
   const deps = {
-    claim: async (order) => { await new Promise((r) => setTimeout(r, 5)); if (paid) return null; paid = true; return { ...order, status: 'paid' }; },
-    startFlyer: async () => { calls.flyer++; return true; },
+    claim: async (order) => {
+      await new Promise((r) => setTimeout(r, 5));
+      if (paid) return null;
+      paid = true;
+      return { ...order, status: 'paid' };
+    },
+    startFlyer: async () => {
+      calls.flyer++;
+      return true;
+    },
     startBot: async () => {},
-    send: async () => { calls.email++; },
-    alert: async () => { calls.alert++; },
+    send: async () => {
+      calls.email++;
+    },
+    alert: async () => {
+      calls.alert++;
+    },
     mailOn: () => true,
   };
-  const order = { id: 'o1', status: 'unpaid', business: 'Dunkwell', package: 'quality', price: 31.99, email: 'p@example.com', signed: true, service: 'Pools', name: 'Pat', phone: '4805550100' };
+  const order = {
+    id: 'o1',
+    status: 'unpaid',
+    business: 'Dunkwell',
+    package: 'quality',
+    price: 31.99,
+    email: 'p@example.com',
+    signed: true,
+    service: 'Pools',
+    name: 'Pat',
+    phone: '4805550100',
+  };
   await Promise.all([orderPaid(order, 'stripe', deps), orderPaid(order, 'return', deps)]);
   assert.deepEqual(calls, { flyer: 1, alert: 1, email: 1 });
   assert.equal((await orderPaid({ ...order, status: 'paid' }, 'stripe', deps)).status, 'paid');
@@ -95,8 +127,13 @@ function flyerDeps(hold = false) {
       get: async () => made,
       claim: async (id, at) => (seen.has(at) ? false : (seen.add(at), true)),
       held: async () => hold,
-      deliver: async () => { log.delivered++; },
-      alert: async (subject) => { log.alerts.push(subject); return true; },
+      deliver: async () => {
+        log.delivered++;
+      },
+      alert: async (subject) => {
+        log.alerts.push(subject);
+        return true;
+      },
       mailOn: () => true,
     },
   };
@@ -121,14 +158,35 @@ test('a flyer that does not match its order is held for the owner, not emailed, 
   const order = { ...made, flyer: { ...made.flyer, check: 'Shows a date or deadline the order never gave: "Book by".\nThe area on the order ("Tempe") is not on the flyer.' } };
   const alerts = [];
   let delivered = 0;
-  await flyerDone(order.id, { get: async () => order, claim: async () => true, held: async () => false, deliver: async () => { delivered++; }, alert: async (s, t) => { alerts.push([s, t]); return true; }, mailOn: () => true });
+  await flyerDone(order.id, {
+    get: async () => order,
+    claim: async () => true,
+    held: async () => false,
+    deliver: async () => {
+      delivered++;
+    },
+    alert: async (s, t) => {
+      alerts.push([s, t]);
+      return true;
+    },
+    mailOn: () => true,
+  });
   assert.equal(delivered, 0);
   assert.match(alerts[0][0], /is held: it doesn't match the order/);
   assert.match(alerts[0][1], /- Shows a date or deadline/);
   assert.match(alerts[0][1], /- The area on the order/);
   // A flyer that passed (check '') is emailed as usual.
   const ok = { ...made, flyer: { ...made.flyer, madeAt: '2026-12-08T16:00:00Z', check: '' } };
-  await flyerDone(ok.id, { get: async () => ok, claim: async () => true, held: async () => false, deliver: async () => { delivered++; }, alert: async () => true, mailOn: () => true });
+  await flyerDone(ok.id, {
+    get: async () => ok,
+    claim: async () => true,
+    held: async () => false,
+    deliver: async () => {
+      delivered++;
+    },
+    alert: async () => true,
+    mailOn: () => true,
+  });
   assert.equal(delivered, 1);
 });
 
@@ -144,29 +202,61 @@ test("the week's quality check lists the newest paid flyers with the fact check'
   const { weeklyQuality } = await import('../lib/quality.js');
   const now = Date.parse('2026-12-09T12:00:00Z');
   const o = (id, madeAt, check, status = 'paid') => ({ id, business: id, status, flyer: { status: 'done', madeAt, check } });
-  const w = weeklyQuality([
-    o('a', '2026-12-09T10:00:00Z', ''),
-    o('b', '2026-12-08T10:00:00Z', 'Shows the amount $10.'),
-    o('c', '2026-12-07T10:00:00Z', null),
-    o('d', '2026-11-20T10:00:00Z', ''), // older than a week
-    o('e', '2026-12-09T09:00:00Z', '', 'unpaid'),
-  ], now);
+  const w = weeklyQuality(
+    [
+      o('a', '2026-12-09T10:00:00Z', ''),
+      o('b', '2026-12-08T10:00:00Z', 'Shows the amount $10.'),
+      o('c', '2026-12-07T10:00:00Z', null),
+      o('d', '2026-11-20T10:00:00Z', ''), // older than a week
+      o('e', '2026-12-09T09:00:00Z', '', 'unpaid'),
+    ],
+    now,
+  );
   assert.equal(w.total, 3);
   assert.equal(w.checked, 2);
   assert.equal(w.passed, 1);
   assert.equal(w.rate, 50);
-  assert.deepEqual(w.sample.map((m) => [m.order.id, m.verdict]), [['a', 'passed'], ['b', 'held'], ['c', 'not checked']]);
+  assert.deepEqual(
+    w.sample.map((m) => [m.order.id, m.verdict]),
+    [
+      ['a', 'passed'],
+      ['b', 'held'],
+      ['c', 'not checked'],
+    ],
+  );
   assert.deepEqual(w.sample[1].problems, ['Shows the amount $10.']);
 });
 
 test('no photo was good enough: the customer is told it takes an hour or two, the owner gets an URGENT email linking to the order', async () => {
-  const order = { id: '20261208-abc123', number: 1042, name: 'Pat Doe', business: 'Dunkwell Pools', email: 'pat@example.com', status: 'paid', package: 'quality', flyer: { status: 'needs_photo', madeAt: '2026-12-08T15:00:00Z' } };
+  const order = {
+    id: '20261208-abc123',
+    number: 1042,
+    name: 'Pat Doe',
+    business: 'Dunkwell Pools',
+    email: 'pat@example.com',
+    status: 'paid',
+    package: 'quality',
+    flyer: { status: 'needs_photo', madeAt: '2026-12-08T15:00:00Z' },
+  };
   const sent = [];
   const alerts = [];
   const deps = {
-    get: async () => order, claim: async () => true, held: async () => false, deliver: async () => { throw new Error('no flyer to send'); },
-    alert: async (subject, text) => { alerts.push([subject, text]); return true; }, mailOn: () => true,
-    send: async (mail) => { sent.push(mail); return { id: 'em_1' }; },
+    get: async () => order,
+    claim: async () => true,
+    claimDelay: async () => true,
+    held: async () => false,
+    deliver: async () => {
+      throw new Error('no flyer to send');
+    },
+    alert: async (subject, text) => {
+      alerts.push([subject, text]);
+      return true;
+    },
+    mailOn: () => true,
+    send: async (mail) => {
+      sent.push(mail);
+      return { id: 'em_1' };
+    },
   };
   process.env.LEADS_APP_URL = 'https://calls.example/';
   await flyerDone(order.id, deps);
@@ -181,7 +271,8 @@ test('no photo was good enough: the customer is told it takes an hour or two, th
   assert.match(alerts[0][1], /https:\/\/calls\.example\/flyers\/20261208-abc123/);
   assert.match(alerts[0][1], /pat@example\.com was emailed/);
   // Without email set up the owner is still told, urgently, and that the customer was not told.
-  sent.length = 0; alerts.length = 0;
+  sent.length = 0;
+  alerts.length = 0;
   await flyerDone(order.id, { ...deps, mailOn: () => false });
   assert.equal(sent.length, 0);
   assert.match(alerts[0][0], /^URGENT FLYER NOTICE/);
@@ -208,20 +299,31 @@ test('a photo from the customer replaces the old ones and starts the flyer again
   assert.match(remakeRefused({ ...order, status: 'unpaid' }), /not paid/);
   assert.match(photoProblem([{ name: 'a.pdf', type: 'application/pdf', size: 10 }]), /isn't a picture/);
   const calls = [];
-  const started = await remakeWith(order, [{ name: 'job.jpg', type: 'image/jpeg', size: 1000 }], {}, {
-    clear: async (id, kind) => calls.push(['clear', id, kind]),
-    save: async () => { calls.push(['save']); return ['1.jpg']; },
-    store: async (o) => calls.push(['store', o.photoFiles, 'flyer' in o]),
-    reset: async (id) => calls.push(['reset', id]),
-    start: async () => { calls.push(['start']); return true; },
-  });
+  const started = await remakeWith(
+    order,
+    [{ name: 'job.jpg', type: 'image/jpeg', size: 1000 }],
+    {},
+    {
+      clear: async (id, kind) => calls.push(['clear', id, kind]),
+      save: async () => {
+        calls.push(['save']);
+        return ['1.jpg'];
+      },
+      store: async (o) => calls.push(['store', o.photoFiles, 'flyer' in o]),
+      reset: async (id) => calls.push(['reset', id]),
+      start: async () => {
+        calls.push(['start']);
+        return true;
+      },
+    },
+  );
   assert.equal(started, true);
   assert.deepEqual(calls, [['clear', 'o-1', 'photo'], ['save'], ['store', ['1.jpg'], false], ['reset', 'o-1'], ['start']]);
 });
 
 test('Stripe that never answers gives up within the timeout with a plain error, and nothing hangs', async () => {
   const http = await import('node:http');
-  const server = http.createServer(() => {});   // takes the request and never answers
+  const server = http.createServer(() => {}); // takes the request and never answers
   await new Promise((r) => server.listen(0, '127.0.0.1', r));
   process.env.STRIPE_API_URL = `http://127.0.0.1:${server.address().port}/v1`;
   process.env.STRIPE_SECRET_KEY = 'sk_test_not_real';
@@ -243,7 +345,10 @@ test('Stripe that never answers gives up within the timeout with a plain error, 
 
 test('Basic is no longer sold, but an order placed before still opens its pay link', () => {
   assert.equal(findPackage('basic'), undefined);
-  assert.equal(PACKAGES.some((p) => p.tier === 'basic'), false);
+  assert.equal(
+    PACKAGES.some((p) => p.tier === 'basic'),
+    false,
+  );
   assert.equal(orderedPackage('basic')?.name, 'Basic flyer');
   assert.equal(orderedPackage('basic-3')?.qty, 3);
   assert.equal(orderedPackage('quality')?.id, 'quality');
@@ -269,7 +374,123 @@ test('the number on the flyer: the mobile number, another number, or none, check
 test('the order agreement says which number and website go on the flyer', async () => {
   const { agreementRows } = await import('../lib/agreement.js');
   const row = (o) => agreementRows({ package: 'quality', price: 31.99, ...o }).find(([k]) => k === 'On your flyer');
-  assert.deepEqual(row({ flyerPhone: '602-555-0199', website: 'acefence.com' }), ['On your flyer', 'Phone number 602-555-0199, website acefence.com.']);
+  assert.deepEqual(row({ flyerPhone: '602-555-0199', website: 'acefence.com' }), ['On your flyer', 'Phone number (602) 555-0199, website acefence.com.']);
   assert.deepEqual(row({ flyerPhone: '' }), ['On your flyer', 'No phone number.']);
-  assert.equal(row({}), undefined);   // older orders, from before the question
+  assert.equal(row({}), undefined); // older orders, from before the question
+});
+
+test('a customer gets at most one "it may take an hour or two" email per order', async () => {
+  const order = {
+    id: '20261209-abcdef',
+    number: 1050,
+    name: 'Pat',
+    business: 'Once Pools',
+    email: 'pat@example.com',
+    status: 'paid',
+    package: 'quality',
+    flyer: { status: 'needs_photo', madeAt: '2026-12-09T15:00:00Z' },
+  };
+  const sent = [];
+  const alerts = [];
+  let first = true;
+  const deps = {
+    get: async () => order,
+    claim: async () => true,
+    claimDelay: async () => {
+      const ok = first;
+      first = false;
+      return ok;
+    },
+    held: async () => false,
+    deliver: async () => {},
+    alert: async (s, t) => {
+      alerts.push(t);
+      return true;
+    },
+    mailOn: () => true,
+    send: async (m) => {
+      sent.push(m);
+      return {};
+    },
+  };
+  await flyerDone(order.id, deps);
+  await flyerDone(order.id, { ...deps, get: async () => ({ ...order, flyer: { ...order.flyer, madeAt: '2026-12-09T16:00:00Z' } }) });
+  assert.equal(sent.length, 1);
+  assert.match(alerts[1], /already told about the delay/);
+});
+
+test('a Stripe payment that no order matches is retried by Stripe when the owner cannot be emailed', async () => {
+  const dir = (await import('node:fs')).mkdtempSync('/tmp/whk-');
+  Object.assign(process.env, { STRIPE_WEBHOOK_SECRET: 'whsec_test', ORDERS_DIR: dir });
+  delete process.env.DATABASE_URL;
+  delete process.env.RESEND_API_KEY;
+  delete process.env.ORDER_ALERT_TO;
+  const { POST } = await import('../app/api/stripe/webhook/route.js');
+  const body = JSON.stringify({
+    type: 'checkout.session.completed',
+    data: { object: { id: 'cs_x', payment_status: 'paid', amount_total: 1919, metadata: { order_id: 'WAS-nope' } } },
+  });
+  const t = Math.floor(Date.now() / 1000);
+  const sig = crypto.createHmac('sha256', 'whsec_test').update(`${t}.${body}`).digest('hex');
+  const res = await POST(new Request('http://x/api/stripe/webhook', { method: 'POST', body, headers: { 'stripe-signature': `t=${t},v1=${sig}` } }));
+  assert.equal(res.status, 500); // the alert could not go out, so Stripe must send it again
+});
+
+test('an email can carry an idempotency key, so a retried flyer email is sent once', async () => {
+  const { sendEmail } = await import('../lib/email.js');
+  const real = globalThis.fetch;
+  let seen;
+  globalThis.fetch = /** @type {any} */ (
+    async (_url, init) => {
+      seen = init;
+      return { ok: true, json: async () => ({ id: 'em_1' }) };
+    }
+  );
+  try {
+    await sendEmail({ to: 'a@b.co', subject: 's', text: 't', key: 'flyer-WAS-1-123' });
+    assert.equal(seen.headers['Idempotency-Key'], 'flyer-WAS-1-123');
+    await sendEmail({ to: 'a@b.co', subject: 's', text: 't' });
+    assert.equal(seen.headers['Idempotency-Key'], undefined);
+  } finally {
+    globalThis.fetch = real;
+  }
+});
+
+test('the page link must be a Facebook or Instagram page', async () => {
+  const { socialPage } = await import('../lib/orderCheck.js');
+  for (const ok of ['https://www.facebook.com/acefence', 'facebook.com/acefence', 'm.facebook.com/profile.php?id=123', 'instagram.com/acefence/', 'https://fb.com/acefence'])
+    assert.ok(socialPage(ok), ok);
+  for (const bad of ['acefence', 'https://acefence.com', 'facebook.com', 'https://facebook.com.evil.example/x', 'call me 480-555-0100']) assert.ok(!socialPage(bad), bad);
+});
+
+test('phone numbers are shown one way everywhere', () => {
+  assert.equal(showPhone('480.555.0100'), '(480) 555-0100');
+  assert.equal(showPhone('+1 602 555 0199'), '(602) 555-0199');
+  assert.equal(showPhone('555-0100'), '555-0100'); // not a full number: shown as typed
+  assert.equal(showPhone(''), '');
+});
+
+test('/admin says network failures in plain words, and the Stripe check uses STRIPE_API_URL', async () => {
+  const { plainError } = await import('../lib/statusCore.js');
+  assert.match(plainError(Object.assign(new TypeError('fetch failed'), { cause: { code: 'ENOTFOUND' } })), /address could not be found/);
+  assert.equal(plainError(new TypeError('fetch failed')), 'the connection failed');
+  assert.match(plainError(Object.assign(new Error('x'), { name: 'TimeoutError' })), /did not answer in time/);
+  const { stripeKey, timed } = await import('../lib/health.js');
+  const keep = { key: process.env.STRIPE_SECRET_KEY, api: process.env.STRIPE_API_URL };
+  process.env.STRIPE_SECRET_KEY = 'sk_test_x';
+  process.env.STRIPE_API_URL = 'http://127.0.0.1:9/v1'; // nothing listens on port 9
+  try {
+    const r = await timed(stripeKey);
+    assert.equal(r.level, 'fail');
+    assert.match(r.detail, /127\.0\.0\.1/); // asked the test address, not api.stripe.com
+    assert.doesNotMatch(r.detail, /ECONNREFUSED|fetch failed/);
+  } finally {
+    for (const [k, v] of [
+      ['STRIPE_SECRET_KEY', keep.key],
+      ['STRIPE_API_URL', keep.api],
+    ]) {
+      if (v === undefined) delete process.env[k];
+      else process.env[k] = v;
+    }
+  }
 });

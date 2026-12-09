@@ -22,7 +22,8 @@ def test_first_text_asks_if_it_is_them_and_the_second_sends_the_examples():
 
 def test_permission_request_is_a_follow_up_with_the_fine_print_last():
     text = tb.consent_request("Ace Fence")
-    assert text.startswith("Hey, it's Wright AI Solutions, following up on our call about ads for Ace Fence. Can we text you a few examples and pricing?")
+    assert text.startswith("Hey, it's Wright AI Solutions, thanks for your text. We make ads for local businesses like Ace Fence. Can we text you a few examples and pricing?")
+    assert "call" not in text.lower()  # they texted first and were never called
     assert "Reply YES" in text and text.endswith(tb.FINE_PRINT) and len(text) <= 320
     for part in ("marketing texts", "some automated", "Not required to buy", "STOP to opt out"):
         assert part in text
@@ -508,3 +509,81 @@ def test_kill_switch_off_writes_no_drafts(monkeypatch):
         db.execute("delete from leads where id = %s", (lead,))
     finally:
         db.close()
+
+
+def test_a_text_order_and_its_draft_are_saved_together(monkeypatch):
+    """A run that dies after making the order but before writing its pay-link text leaves neither,
+    so the next run does not make a second order for the same conversation (round 12 finding).
+    Needs a throwaway Postgres: TEST_DATABASE_URL=postgresql://... pytest (CI starts one)."""
+    import os
+
+    url = os.environ.get("TEST_DATABASE_URL")
+    if not url:
+        pytest.skip("TEST_DATABASE_URL not set")
+    from leadfinder.pgstore import connect
+
+    db = connect(url)
+    lead = None
+    try:
+        lead = db.execute("insert into leads (page_id, business, phone, text_ok) values (%s, 'Atomic Pools', '6025550113', true) returning id", (f"atomic-{os.getpid()}",)).fetchone()[0]
+        before = db.execute("select count(*) from orders").fetchone()[0]
+
+        def boom(*a, **k):
+            raise RuntimeError("the run died here")
+
+        monkeypatch.setattr(tb, "save_draft", boom)
+        with pytest.raises(RuntimeError):
+            with tb.atomic(db):
+                tb.make_order(db, lead, {"package": "quality", "service": "Pool cleaning", "email": "a@b.co", "priceInfo": "", "deal": "", "notes": ""}, download=lambda u: None)
+                tb.save_draft(db, lead, "reply", "x", "draft")
+        assert db.execute("select count(*) from orders").fetchone()[0] == before
+    finally:
+        if lead:
+            db.execute("delete from leads where id = %s", (lead,))
+        db.close()
+
+
+def test_nah_means_no_phone_on_the_flyer():
+    for said in ["nah", "Nah no phone", "naw", "nope", "skip it", "leave it off"]:
+        assert tb.flyer_phone(said, "6025550100") == "", said
+    assert tb.flyer_phone("yes", "602-555-0100") == "6025550100"
+    assert tb.flyer_phone("use 480 555 0199", "6025550100") == "4805550199"
+
+
+def test_usage_is_recorded_per_feature_and_the_handoff_check_uses_the_small_model(monkeypatch):
+    """Round 12: Claude Code answers in JSON, so each part of the bot's calls and tokens are logged,
+    and the yes/no handoff check runs on CHECK_MODEL (claude.json), not the writer's model."""
+    import json as _json
+
+    monkeypatch.setattr(tb, "USAGE", {})
+    cmds = []
+
+    class R:
+        returncode = 0
+        stderr = ""
+        stdout = _json.dumps(
+            {
+                "type": "result",
+                "is_error": False,
+                "result": '{"handoff": false}',
+                "total_cost_usd": 0.0012,
+                "usage": {"input_tokens": 900, "cache_read_input_tokens": 100, "output_tokens": 20},
+            }
+        )
+
+    def run(cmd, **kw):
+        cmds.append(cmd)
+        return R()
+
+    tb.ask_handoff("Sounds good, I'll get that started.", run=run, model="claude-opus-5-5")
+    assert cmds[0][cmds[0].index("--model") + 1] == tb.CHECK_MODEL != "claude-opus-5-5"
+    assert "--output-format" in cmds[0]
+    assert tb.USAGE["handoff check"] == {"calls": 1, "tokens_in": 1000, "tokens_out": 20, "cost_usd": 0.0012}
+    assert "handoff check: 1 call(s), 1,000 tokens in, 20 out" in tb.usage_line()
+
+    class Bad(R):
+        stdout = _json.dumps({"type": "result", "is_error": True, "result": "usage limit reached"})
+
+    monkeypatch.setattr(tb, "FAILURES", [])
+    assert tb.claude("hi", "system", run=lambda cmd, **kw: Bad()) is None
+    assert tb.FAILURES == ["usage limit reached"]

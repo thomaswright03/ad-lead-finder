@@ -24,6 +24,7 @@ import time
 import webbrowser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
+from typing import Any
 
 from . import textbot as tb
 
@@ -39,7 +40,7 @@ MODEL = os.environ.get("TEXT_BOT_MODEL") or None
 
 def app_rules(body: str | None = None, draft: str | None = None, lead_texts: list[str] | None = None) -> dict:
     """The calling app's own verdict on a lead's text and on a text the bot wants to send."""
-    out = {
+    out: dict[str, Any] = {
         "simplified": True,
         "stop": None,
         "carrierKeyword": False,
@@ -260,7 +261,7 @@ class Lab:
             self.tag("ai-followups-stopped")
             self.note(f'AI stopped follow-ups: the lead said no ("{last[:300]}"). The bot still answers if they text.')
         after = tb.after_reply(self._check(r.text), last)
-        if not self.deliver(r.text, "Written by Claude", time.monotonic() - began):
+        if not self.deliver(r.text or "", "Written by Claude", time.monotonic() - began):
             return
         if tb.SAYS_NO.search(last):
             self.event("They said no, so nudges are off. The bot still answers if they text.", "info")

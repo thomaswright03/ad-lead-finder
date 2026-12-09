@@ -18,9 +18,17 @@ export function checkPassword(pw) {
 
 export async function signIn() {
   (await cookies()).set(COOKIE, token(process.env.APP_PASSWORD), {
-    httpOnly: true, sameSite: 'lax', secure: process.env.NODE_ENV === 'production',
-    maxAge: 60 * 60 * 24 * 30, path: '/',
+    httpOnly: true,
+    sameSite: 'lax',
+    secure: process.env.NODE_ENV === 'production',
+    maxAge: 60 * 60 * 24 * 30,
+    path: '/',
   });
+}
+
+/** Sign out of the Orders page on this device. */
+export async function signOut() {
+  (await cookies()).delete(COOKIE);
 }
 
 /** Call at the top of every page and action. Without APP_PASSWORD nothing is shown at all. */

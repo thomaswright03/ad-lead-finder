@@ -8,6 +8,7 @@ export const dynamic = 'force-dynamic';
 // goes to the owner only. With flyer emails on hold (Settings), a finished flyer waits for the owner.
 // It takes no secret because all it can do is that one email to the address already on the order,
 // about a flyer result that really is saved there.
+/** @param {Request} req */
 export async function POST(req) {
   return Response.json(await flyerDone(new URL(req.url).searchParams.get('id') || ''));
 }

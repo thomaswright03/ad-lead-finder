@@ -2,22 +2,46 @@
 import { startTransition, useActionState, useDeferredValue, useEffect, useRef, useState } from 'react';
 import { PACKAGES, TIERS, TURNAROUND, findPackage, money, priceOf } from '@/lib/site';
 import { checkPromo, placeOrder } from './actions';
+import { LIMITS, MAX_TOTAL, showPhone } from '@/lib/orderCheck';
+import { shrink } from '@/lib/shrink';
+import { DRAFT_KEY } from './draft';
 import FlyerPreview from './FlyerPreview';
 import PicturePicker from './PicturePicker';
 
 // The boxes the example flyer beside the form shows as the customer types.
 const PREVIEWED = ['business', 'service', 'priceInfo', 'deal', 'area', 'phone', 'flyerPhoneOther'];
 // "Which number goes on your flyer?"
-const PHONE_ON = [['mobile', 'The mobile number above'], ['other', 'A different business number'], ['none', 'No phone number on my flyer']];
+const PHONE_ON = [
+  ['mobile', 'The mobile number above'],
+  ['other', 'A different business number'],
+  ['none', 'No phone number on my flyer'],
+];
 
 function Submit({ label, pending }) {
-  return <button className="btn" disabled={pending} aria-busy={pending}>{pending ? 'Sending…' : label}</button>;
+  return (
+    <button className="btn" disabled={pending} aria-busy={pending}>
+      {pending ? 'Sending…' : label}
+    </button>
+  );
 }
 
 /** The message under a box, and what the box needs so a screen reader says it too. */
 const problem = (errors, name) => (errors?.[name] ? { 'aria-invalid': true, 'aria-describedby': `${name}-err` } : {});
 function FieldError({ errors, name }) {
-  return errors?.[name] ? <p className="field-err" id={`${name}-err`}>{errors[name]}</p> : null;
+  return errors?.[name] ? (
+    <p className="field-err" id={`${name}-err`}>
+      {errors[name]}
+    </p>
+  ) : null;
+}
+
+/** "120 / 2000 characters" under a long box, red near the end. @param {{ n: number, max: number, id: string }} props */
+function Counter({ n, max, id }) {
+  return (
+    <small id={id} className={`count${n > max * 0.9 ? ' near' : ''}`} aria-live={n > max * 0.9 ? 'polite' : 'off'}>
+      {n.toLocaleString('en-US')} / {max.toLocaleString('en-US')} characters
+    </small>
+  );
 }
 
 /**
@@ -25,12 +49,21 @@ function FieldError({ errors, name }) {
  *   v?: any, errors?: any, [key: string]: any }} props
  */
 function Field({ name, label, hint, type = 'text', full, required, note = 'optional', v, errors, ...rest }) {
+  const max = LIMITS[name];
+  const [len, setLen] = useState(String(v?.[name] || '').length);
+  const counted = type === 'textarea' && max;
   return (
     <div className={'field' + (full ? ' full' : '') + (errors?.[name] ? ' has-err' : '')}>
-      <label htmlFor={name}>{label}{required ? '' : <span className="muted"> ({note})</span>}</label>
-      {type === 'textarea'
-        ? <textarea id={name} name={name} defaultValue={v?.[name]} {...problem(errors, name)} {...rest} />
-        : <input id={name} name={name} type={type} required={required} defaultValue={v?.[name]} {...problem(errors, name)} {...rest} />}
+      <label htmlFor={name}>
+        {label}
+        {required ? '' : <span className="muted"> ({note})</span>}
+      </label>
+      {type === 'textarea' ? (
+        <textarea id={name} name={name} defaultValue={v?.[name]} maxLength={max} onInput={(e) => setLen(e.currentTarget.value.length)} {...problem(errors, name)} {...rest} />
+      ) : (
+        <input id={name} name={name} type={type} required={required} defaultValue={v?.[name]} maxLength={max} {...problem(errors, name)} {...rest} />
+      )}
+      {counted ? <Counter n={len} max={max} id={`${name}-count`} /> : null}
       <FieldError errors={errors} name={name} />
       {hint && <small>{hint}</small>}
     </div>
@@ -40,24 +73,39 @@ function Field({ name, label, hint, type = 'text', full, required, note = 'optio
 export default function OrderForm({ initialPackage, promo, payOn }) {
   const [state, action, pending] = useActionState(/** @type {(prev: any, fd: FormData) => Promise<any>} */ (placeOrder), null);
   const v = state?.values;
-  const errors = state?.errors || {};
+  // A box's message goes away as soon as they change that box, so fixed problems don't linger.
+  const [fixed, setFixed] = useState(/** @type {string[]} */ ([]));
+  useEffect(() => setFixed([]), [state]);
+  const errors = Object.fromEntries(Object.entries(state?.errors || {}).filter(([k]) => !fixed.includes(k)));
+  /** @param {any} e */
+  const markFixed = (e) => {
+    const t = e.target;
+    // A pasted page link also answers "upload a screenshot or paste your page".
+    const keys = [t?.name, t?.id, t?.name === 'page' ? 'ad' : ''].filter(Boolean);
+    if (keys.some((k) => state?.errors?.[k] && !fixed.includes(k))) setFixed((f) => [...f, ...keys]);
+  };
   const start = findPackage(v?.package || initialPackage) || findPackage('quality') || PACKAGES[0];
   const [tier, setTier] = useState(start.tier);
   const [qty, setQty] = useState(start.qty);
   const pkg = findPackage(qty === 3 ? `${tier}-3` : tier) || start;
   // Promo code: checked on the server (the code itself is not in this page), and checked again when the order is placed.
   const [code, setCode] = useState(v?.promo ?? promo ?? '');
-  const [applied, setApplied] = useState(/** @type {any} */ (null));   // { code, percent } | false (not valid) | null (not checked)
-  const asked = useRef('');   // the code the latest check was for, so an older answer never wins
+  const [applied, setApplied] = useState(/** @type {any} */ (null)); // { code, percent } | false (not valid) | null (not checked)
+  const asked = useRef(''); // the code the latest check was for, so an older answer never wins
   const apply = async (c = code) => {
     asked.current = c;
-    if (!c.trim()) { setApplied(null); return null; }
+    if (!c.trim()) {
+      setApplied(null);
+      return null;
+    }
     const r = await checkPromo(c);
     const result = r.ok ? r : false;
     if (asked.current === c) setApplied(result);
     return result;
   };
-  useEffect(() => { if (code.trim()) apply(code); }, []);   // a code that came in the link, or after a failed submit
+  useEffect(() => {
+    if (code.trim()) apply(code);
+  }, []); // a code that came in the link, or after a failed submit
   // A typed code is checked by itself a moment after typing stops (no Apply press needed), so the
   // price in the agreement line below always follows the code in the box.
   useEffect(() => {
@@ -94,7 +142,10 @@ export default function OrderForm({ initialPackage, promo, payOn }) {
   const [photoFile, setPhotoFile] = useState(/** @type {File | null} */ (null));
   const [photo, setPhoto] = useState(/** @type {string | null} */ (null));
   useEffect(() => {
-    if (!photoFile) { setPhoto(null); return undefined; }
+    if (!photoFile) {
+      setPhoto(null);
+      return undefined;
+    }
     const url = URL.createObjectURL(photoFile);
     setPhoto(url);
     return () => URL.revokeObjectURL(url);
@@ -102,10 +153,68 @@ export default function OrderForm({ initialPackage, promo, payOn }) {
   // The signed amount and the charged amount are always the same: a code not checked yet is
   // checked first, and when that changes the price the order is not sent, so the customer sees the
   // new price in the agreement line before signing it. The server checks the amount again (agreed).
+  // The pictures must fit in one request (about 4 MB). Too big together: shrink them harder first;
+  // still too big, say so here and send nothing, so nothing typed is ever lost to a rejected upload.
+  const [tooBig, setTooBig] = useState('');
+  const fitPictures = async (fd) => {
+    const size = () => ['ad', 'photos'].flatMap((k) => fd.getAll(k)).reduce((n, f) => n + (typeof f === 'object' ? f.size : 0), 0);
+    if (size() <= MAX_TOTAL) return true;
+    for (const k of ['ad', 'photos']) {
+      const smaller = await Promise.all(fd.getAll(k).map((f) => (typeof f === 'object' && f.size ? shrink(f, 1200) : f)));
+      fd.delete(k);
+      smaller.forEach((f) => fd.append(k, f));
+    }
+    if (size() <= MAX_TOTAL) return true;
+    setTooBig(
+      `Your pictures are too large to send together (${(size() / 1048576).toFixed(1)} MB; the limit is about 4 MB). Remove one or two photos above, then press the button again. Everything you typed is still here.`,
+    );
+    form.current?.querySelector('#photos')?.closest('.field')?.scrollIntoView({ block: 'center' });
+    return false;
+  };
+
+  // A draft of everything typed is kept in this tab, so a refresh (or a phone dropping the tab in the
+  // background) brings it back; leaving with unsent input asks first. The thank-you page clears it.
+  const dirty = useRef(false);
+  const saveDraft = () => {
+    if (!form.current) return;
+    const fields = Object.fromEntries([...new FormData(form.current).entries()].filter(([k, v]) => typeof v === 'string' && !['agreed', 'orderId'].includes(k)));
+    try {
+      sessionStorage.setItem(DRAFT_KEY, JSON.stringify(fields));
+    } catch {}
+  };
+  useEffect(() => {
+    if (state) return; // after a try the server's values are on the form already
+    let saved = null;
+    try {
+      saved = JSON.parse(sessionStorage.getItem(DRAFT_KEY) || 'null');
+    } catch {}
+    if (!saved || !form.current) return;
+    for (const [k, val] of Object.entries(saved)) {
+      const el = /** @type {any} */ (form.current.elements.namedItem(k));
+      if (el && 'value' in el && !(el instanceof RadioNodeList) && el.type !== 'hidden' && el.type !== 'file' && !el.value) el.value = val;
+    }
+    if (saved.tier) setTier(saved.tier);
+    if (saved.qty) setQty(Number(saved.qty));
+    if (saved.phoneOn) setPhoneOn(saved.phoneOn);
+    if (saved.promo) setCode(saved.promo);
+    setTyped((t) => ({ ...t, ...Object.fromEntries(PREVIEWED.filter((k) => saved[k]).map((k) => [k, saved[k]])) }));
+  }, []);
+  useEffect(() => {
+    const warn = (e) => {
+      if (dirty.current) {
+        e.preventDefault();
+        e.returnValue = '';
+      }
+    };
+    window.addEventListener('beforeunload', warn);
+    return () => window.removeEventListener('beforeunload', warn);
+  }, []);
+
   const submit = async (e) => {
     e.preventDefault();
     const el = e.currentTarget;
     setRepriced('');
+    setTooBig('');
     if (code.trim() && applied === null) {
       const r = await apply(code);
       const now = priceOf(pkg, r);
@@ -116,12 +225,40 @@ export default function OrderForm({ initialPackage, promo, payOn }) {
       }
     }
     const fd = new FormData(el);
+    if (!(await fitPictures(fd))) return;
+    dirty.current = false; // sending: going on to the payment page must not ask "leave this page?"
     startTransition(() => action(fd));
   };
 
   return (
-    <form action={action} onSubmit={submit} onInput={onInput} className="form with-preview" ref={form} noValidate>
-      {state?.error && <div className="err" ref={err} role="alert">{state.error}</div>}
+    <form
+      action={action}
+      onSubmit={submit}
+      onInput={(e) => {
+        onInput(e);
+        markFixed(e);
+        dirty.current = true;
+        saveDraft();
+      }}
+      onChange={(e) => {
+        markFixed(e);
+        dirty.current = true;
+        saveDraft();
+      }}
+      className="form with-preview"
+      ref={form}
+      noValidate
+    >
+      {state?.error && (
+        <div className="err" ref={err} role="alert">
+          {state.error}
+        </div>
+      )}
+      {tooBig && (
+        <div className="err" role="alert">
+          {tooBig}
+        </div>
+      )}
 
       <fieldset>
         <legend>1. Pick your flyer</legend>
@@ -134,7 +271,15 @@ export default function OrderForm({ initialPackage, promo, payOn }) {
             <label key={t.id}>
               <input type="radio" name="tier" value={t.id} checked={tier === t.id} onChange={() => setTier(t.id)} />
               <strong>{t.name}</strong>
-              <div className="p"><b>{money(qty === 3 ? t.pack : t.single)}</b></div>
+              <div className="p">
+                {applied ? (
+                  <>
+                    <s className="was">{money(qty === 3 ? t.pack : t.single)}</s> <b>{money(priceOf(findPackage(qty === 3 ? `${t.id}-3` : t.id) || pkg, applied))}</b>
+                  </>
+                ) : (
+                  <b>{money(qty === 3 ? t.pack : t.single)}</b>
+                )}
+              </div>
             </label>
           ))}
         </div>
@@ -152,15 +297,43 @@ export default function OrderForm({ initialPackage, promo, payOn }) {
         <legend>2. Your ad and a photo</legend>
         <div className="fields">
           <div className={`field full${errors.ad ? ' has-err' : ''}`}>
-            <PicturePicker id="ad" name="ad" limit={2} label="Screenshot of the ad or post you&apos;re boosting" cta="Add a screenshot of your ad"
-              hint="A phone screenshot is perfect." error={errors.ad} invalid={Boolean(errors.ad)} attempt={state} />
+            <PicturePicker
+              id="ad"
+              name="ad"
+              limit={2}
+              label="Screenshot of the ad or post you're boosting"
+              cta="Add a screenshot of your ad"
+              hint="A phone screenshot is perfect."
+              error={errors.ad}
+              invalid={Boolean(errors.ad)}
+              attempt={state}
+            />
           </div>
-          <Field name="page" type="url" label="Or your Facebook page link" note="if you have no screenshot" full v={v} errors={errors} placeholder="https://facebook.com/yourbusiness"
-            hint="We need one of the two: a screenshot of your ad or your Facebook page link." />
+          <Field
+            name="page"
+            inputMode="url"
+            label="Or your Facebook page link"
+            note="if you have no screenshot"
+            full
+            v={v}
+            errors={errors}
+            placeholder="https://facebook.com/yourbusiness"
+            hint="We need one of the two: a screenshot of your ad or your Facebook page link."
+          />
           <div className={`field full photo-ask${errors.photos ? ' has-err' : ''}`}>
-            <PicturePicker id="photos" name="photos" limit={4} label="A photo of a real job or the problem you fix" extra={<span className="rec">Strongly recommended</span>}
-              cta="Add a photo of a real job" error={errors.photos} onFiles={(f) => setPhotoFile(f[0] || null)} invalid={Boolean(errors.photos)} attempt={state}
-              hint="For example a green pool, a leaning fence or a dented garage door. Step back so the whole thing is in the shot. This becomes the background of your flyer. We never use AI people or fake before‑and‑afters." />
+            <PicturePicker
+              id="photos"
+              name="photos"
+              limit={4}
+              label="A photo of a real job or the problem you fix"
+              extra={<span className="rec">Strongly recommended</span>}
+              cta="Add a photo of a real job"
+              error={errors.photos}
+              onFiles={(f) => setPhotoFile(f[0] || null)}
+              invalid={Boolean(errors.photos)}
+              attempt={state}
+              hint="For example a green pool, a leaning fence or a dented garage door. Step back so the whole thing is in the shot. This becomes the background of your flyer. We never use AI people or fake before‑and‑afters."
+            />
           </div>
         </div>
       </fieldset>
@@ -171,10 +344,34 @@ export default function OrderForm({ initialPackage, promo, payOn }) {
           <Field errors={errors} name="business" label="Business name" required v={v} />
           <Field errors={errors} name="area" label="City or area you serve" v={v} placeholder="Phoenix metro" />
           <Field errors={errors} name="service" label="What do you sell?" required full v={v} placeholder="AC repair and tune-ups" />
-          <Field errors={errors} name="priceInfo" label="What do you charge for it?" full v={v} placeholder="Tune-up $89, service call $59" hint="A real number on the flyer tells people what to expect." />
+          <Field
+            errors={errors}
+            name="priceInfo"
+            label="What do you charge for it?"
+            full
+            v={v}
+            placeholder="Tune-up $89, service call $59"
+            hint="A real number on the flyer tells people what to expect."
+          />
           <Field errors={errors} name="deal" label="Any deal you want to run?" full v={v} placeholder="$20 off if you book by Dec 20" />
-          <Field errors={errors} name="website" label="Your website" full v={v} placeholder="acefence.com" hint="Recommended: it goes on your flyer, and photos of your real work there can become its background." />
-          <Field errors={errors} name="notes" type="textarea" label="Anything else we should know?" full v={v} hint="Please don't include health, financial or ID information. We only need what goes on the flyer." />
+          <Field
+            errors={errors}
+            name="website"
+            label="Your website"
+            full
+            v={v}
+            placeholder="acefence.com"
+            hint="Recommended: it goes on your flyer, and photos of your real work there can become its background."
+          />
+          <Field
+            errors={errors}
+            name="notes"
+            type="textarea"
+            label="Anything else we should know?"
+            full
+            v={v}
+            hint="Please don't include health, financial or ID information. We only need what goes on the flyer."
+          />
         </div>
       </fieldset>
 
@@ -187,7 +384,9 @@ export default function OrderForm({ initialPackage, promo, payOn }) {
           <Field errors={errors} name="phone" type="tel" label="Mobile number" required v={v} autoComplete="tel" />
           <Field errors={errors} name="email" type="email" label="Email" required full v={v} autoComplete="email" />
           <div className="field full phone-on" role="radiogroup" aria-labelledby="phone-on-label">
-            <span className="label" id="phone-on-label">Which number goes on your flyer?</span>
+            <span className="label" id="phone-on-label">
+              Which number goes on your flyer?
+            </span>
             {PHONE_ON.map(([id, words]) => (
               <label key={id} className="choice">
                 <input type="radio" name="phoneOn" value={id} checked={phoneOn === id} onChange={() => setPhoneOn(id)} /> {words}
@@ -195,42 +394,102 @@ export default function OrderForm({ initialPackage, promo, payOn }) {
             ))}
             <small>Your flyer is a public ad, so pick the number you want customers to call.</small>
           </div>
-          {phoneOn === 'other' && (
-            <Field errors={errors} name="flyerPhoneOther" type="tel" label="Number for your flyer" required full v={v} placeholder="602-555-0199" />
-          )}
+          {phoneOn === 'other' && <Field errors={errors} name="flyerPhoneOther" type="tel" label="Number for your flyer" required full v={v} placeholder="602-555-0199" />}
         </div>
       </fieldset>
 
       <div className={`field promo${errors.promo ? ' has-err' : ''}`}>
-        <label htmlFor="promo">Promo code <span className="muted">(optional)</span></label>
+        <label htmlFor="promo">
+          Promo code <span className="muted">(optional)</span>
+        </label>
         <div className="promo-row">
-          <input id="promo" name="promo" type="text" value={code} autoCapitalize="characters" autoComplete="off" maxLength={40}
-            onChange={(e) => { setCode(e.target.value); setApplied(null); }}
-            onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); apply(); } }} {...problem(errors, 'promo')} />
-          <button type="button" className="btn ghost" onClick={() => apply()}>Apply</button>
+          <input
+            id="promo"
+            name="promo"
+            type="text"
+            value={code}
+            autoCapitalize="characters"
+            autoComplete="off"
+            maxLength={40}
+            onChange={(e) => {
+              setCode(e.target.value);
+              setApplied(null);
+            }}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter') {
+                e.preventDefault();
+                apply();
+              }
+            }}
+            {...problem(errors, 'promo')}
+          />
         </div>
-        {applied && <small className="promo-ok">Code {applied.code} applied: {applied.percent}% off.</small>}
+        {!applied && applied !== false && <small className="muted">Checked by itself as you type.</small>}
+        {applied && (
+          <small className="promo-ok">
+            Code {applied.code} applied: {applied.percent}% off.
+          </small>
+        )}
         {applied === false && !errors.promo && <small className="promo-bad">That code is not valid, or it has ended.</small>}
         <FieldError errors={errors} name="promo" />
       </div>
 
       <div className={`field sign${errors.signature ? ' has-err' : ''}`}>
         <label htmlFor="signature">Sign your order: type your full name</label>
-        <input id="signature" name="signature" type="text" required autoComplete="off" maxLength={120} defaultValue={v?.signature} placeholder="First and last name" {...problem(errors, 'signature')} />
+        <input
+          id="signature"
+          name="signature"
+          type="text"
+          required
+          autoComplete="off"
+          maxLength={120}
+          defaultValue={v?.signature}
+          placeholder="First and last name"
+          {...problem(errors, 'signature')}
+        />
         <FieldError errors={errors} name="signature" />
         <input type="hidden" name="agreed" value={total.toFixed(2)} />
-        <small className="agreement-line">Typing your name signs the order agreement: {pkg.name} for {money(total)}, charged once, emailed {TURNAROUND}. Phone on your flyer: {flyerPhone ? flyerPhone : phoneOn === 'none' ? 'none' : 'the number you typed'}. Full refund on request before delivery; once your flyer is delivered the sale is final. You get a copy by email.</small>
+        <small className="agreement-line">
+          Typing your name signs the order agreement: {pkg.name} for {money(total)}, charged once, emailed {TURNAROUND}. Phone on your flyer:{' '}
+          {flyerPhone ? showPhone(flyerPhone) : phoneOn === 'none' ? 'none' : 'the number you typed'}. Full refund on request before delivery; once your flyer is delivered the sale
+          is final. You get a copy by email.
+        </small>
       </div>
 
       <div className="summary">
         <div>
-          <div className="muted">{pkg.name}{applied ? ` · code ${applied.code}, ${applied.percent}% off` : ''}</div>
-          <b key={total} className="total">{money(total)}</b>{applied && <> <s className="muted">{money(pkg.price)}</s></>}
+          <div className="muted">
+            {pkg.name}
+            {applied ? ` · code ${applied.code}, ${applied.percent}% off` : ''}
+          </div>
+          <b key={total} className="total">
+            {money(total)}
+          </b>
+          {applied && (
+            <>
+              {' '}
+              <s className="muted">{money(pkg.price)}</s>
+            </>
+          )}
         </div>
         <Submit pending={pending} label={payOn ? `Continue to payment` : 'Place order'} />
       </div>
-      {repriced && <p className="notice repriced" role="status">{repriced}</p>}
-      <p className="muted agree">By signing and continuing you agree to our <a href="/terms" target="_blank">Terms of service</a> and <a href="/privacy" target="_blank">Privacy policy</a>. All sales are final once your flyer is delivered.</p>
+      {repriced && (
+        <p className="notice repriced" role="status">
+          {repriced}
+        </p>
+      )}
+      <p className="muted agree">
+        By signing and continuing you agree to our{' '}
+        <a href="/terms" target="_blank">
+          Terms of service
+        </a>{' '}
+        and{' '}
+        <a href="/privacy" target="_blank">
+          Privacy policy
+        </a>
+        . All sales are final once your flyer is delivered.
+      </p>
       {!payOn && <p className="notice">Payments aren&apos;t connected yet, so this saves the order without charging a card.</p>}
     </form>
   );

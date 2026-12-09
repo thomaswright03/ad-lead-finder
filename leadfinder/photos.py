@@ -24,6 +24,7 @@ import re
 import time
 import urllib.parse
 import urllib.request
+from collections.abc import Collection
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -109,7 +110,7 @@ def openverse_search(phrase: str) -> list[dict]:
         try:
             req = urllib.request.Request("https://api.openverse.org/v1/images/?" + q, headers={"User-Agent": _UA})
             with urllib.request.urlopen(req, timeout=20) as r:
-                results = json.load(r).get("results") or []
+                results = list(json.load(r).get("results") or [])
             break
         except Exception as e:  # noqa: BLE001
             log.warning("Openverse search failed for %r (try %d): %s", phrase, attempt, e)
@@ -118,7 +119,7 @@ def openverse_search(phrase: str) -> list[dict]:
                 continue
             return []
     out = []
-    for x in results:
+    for x in results or []:
         licence = str(x.get("license", "")).lower()
         page, url = str(x.get("foreign_landing_url") or ""), str(x.get("url") or "")
         if licence not in ("cc0", "pdm", "by") or not page.startswith("https://") or not url.startswith("https://"):
@@ -257,7 +258,7 @@ def cover_crop(img, size=FLYER, focus=(0.5, 0.3)):
 
 
 def fetch_candidates(
-    folder: str | Path, used: set[str] = frozenset(), start: int = 1, fetch=None, lookup=None, search=None, extra_searches: list[str] = ()
+    folder: str | Path, used: Collection[str] = frozenset(), start: int = 1, fetch=None, lookup=None, search=None, extra_searches: Collection[str] = ()
 ) -> tuple[list[Candidate], list[str]]:
     """Read photos.json (written by Claude), download each allowed photo and save a full copy and a
     phone-shaped crop. ``extra_searches`` (proven phrases for the trade) run before Claude's rows.
@@ -278,7 +279,9 @@ def fetch_candidates(
         rows = []
     asked = {p.lower() for p in extra_searches}
     rows = extra + [r for r in rows if not (isinstance(r, dict) and str(r.get("search", "")).strip().lower() in asked)]
-    good, bad, seen, asked_hosts = [], [], set(used), set()
+    good: list = []
+    bad: list[str] = []
+    seen, asked_hosts = set(used), set()
     # Search phrases become real photos here; their licence was already filtered by the search.
     found_by_search, expanded = {}, []
     for row in rows[: MAX_CANDIDATES * 2 + len(extra)]:
@@ -310,7 +313,7 @@ def fetch_candidates(
                 bad.append(f"{page}: licence doesn't allow use in an ad (or it couldn't be checked)")
                 continue
             url, by = found[0], f"{found[1] or by} ({found[2]}, Wikimedia Commons)"
-        host = urllib.parse.urlsplit(url).netloc
+        host = urllib.parse.urlsplit(str(url)).netloc
         if _commons_off and host.endswith("wikimedia.org"):
             bad.append(f"{page}: skipped (Wikimedia is refusing requests this run)")
             continue
@@ -344,7 +347,8 @@ def local_candidates(folder: str | Path, images: list[tuple[bytes, str]], start:
     phone-shaped crop of each, like fetch_candidates makes. ``images`` are (bytes, address)."""
     from PIL import Image
 
-    folder, good = Path(folder), []
+    folder = Path(folder)
+    good: list = []
     for data, page in images:
         try:
             img = Image.open(io.BytesIO(data)).convert("RGB")

@@ -19,12 +19,14 @@ PINS = json.loads((Path(__file__).resolve().parent.parent / "claude.json").read_
 CLI_VERSION: str = PINS["cli_version"]
 FLYER_MODEL: str = os.environ.get("FLYER_MODEL") or PINS["flyer_model"]
 BOT_MODEL: str = os.environ.get("TEXT_BOT_MODEL") or PINS["bot_model"]
+# The yes/no handoff check only classifies a finished draft, so a smaller, cheaper model does it.
+CHECK_MODEL: str = os.environ.get("TEXT_CHECK_MODEL") or PINS.get("check_model") or BOT_MODEL
 
 
 def describe() -> str:
-    return f"Claude Code {CLI_VERSION}, flyers by {FLYER_MODEL}, texts by {BOT_MODEL}"
+    return f"Claude Code {CLI_VERSION}, flyers by {FLYER_MODEL}, texts by {BOT_MODEL}, handoff check by {CHECK_MODEL}"
 
 
 if __name__ == "__main__":
     what = sys.argv[1] if len(sys.argv) > 1 else ""
-    print({"cli": CLI_VERSION, "flyer": FLYER_MODEL, "bot": BOT_MODEL}.get(what, describe()))
+    print({"cli": CLI_VERSION, "flyer": FLYER_MODEL, "bot": BOT_MODEL, "check": CHECK_MODEL}.get(what, describe()))

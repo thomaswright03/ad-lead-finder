@@ -190,8 +190,8 @@ async def fetch_page_contact(page: Page, page_url: str, *, pause: tuple[float, f
             return phone, email, "blocked"
         if "login" in page.url or "checkpoint" in page.url:
             return phone, email, "blocked"
-        p, e = contact_from_page_text(await page.inner_text("body"))
-        phone, email = phone or p, email or e
+        p, em = contact_from_page_text(await page.inner_text("body"))
+        phone, email = phone or p, email or em
         if phone:
             return phone, email, "ok"
     return phone, email, "none"

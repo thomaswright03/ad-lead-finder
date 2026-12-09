@@ -3,7 +3,12 @@ import { ensureSchema } from './schema';
 
 // Results: from a lead found to money in the bank, for today, 7 and 30 days, straight from the
 // leads, texts, tags and orders tables. Each number has a list of the records behind it.
-export const WINDOWS = [[1, 'Today'], [7, 'Last 7 days'], [30, 'Last 30 days']];
+export const WINDOWS = [
+  [1, 'Today'],
+  [7, 'Last 7 days'],
+  [30, 'Last 30 days'],
+  [365, 'Last 12 months'],
+];
 export const STEPS = [
   ['found', 'Leads found'],
   ['contacted', 'Contacted (call or text)'],
@@ -21,15 +26,22 @@ const paidAt = sql`coalesce((data->>'paidAt')::timestamptz, created_at)`;
 function query(what, days) {
   const from = since(days);
   switch (what) {
-    case 'found': return sql`select id from leads where ${local('found_at')} >= ${from}`;
-    case 'contacted': return sql`
+    case 'found':
+      return sql`select id from leads where ${local('found_at')} >= ${from}`;
+    case 'contacted':
+      return sql`
       select distinct lead_id as id from activities where outcome <> 'note' and ${local('created_at')} >= ${from}
       union select distinct lead_id from texts where direction = 'out' and lead_id is not null and ${local('created_at')} >= ${from}`;
-    case 'yes': return sql`select lead_id as id from lead_tags where tag = 'ai-outreach-eligible' and ${local('created_at')} >= ${from}`;
-    case 'replied': return sql`select lead_id as id from funnel_events where event = 'responded' and (at at time zone ${TZ})::date >= ${from}`;
-    case 'ordered': return sql`select id from orders where ${local('created_at')} >= ${from}`;
-    case 'paid': return sql`select id from orders where status = 'paid' and (${paidAt} at time zone ${TZ})::date >= ${from}`;
-    default: return null;
+    case 'yes':
+      return sql`select lead_id as id from lead_tags where tag = 'ai-outreach-eligible' and ${local('created_at')} >= ${from}`;
+    case 'replied':
+      return sql`select lead_id as id from funnel_events where event = 'responded' and (at at time zone ${TZ})::date >= ${from}`;
+    case 'ordered':
+      return sql`select id from orders where ${local('created_at')} >= ${from}`;
+    case 'paid':
+      return sql`select id from orders where status = 'paid' and (${paidAt} at time zone ${TZ})::date >= ${from}`;
+    default:
+      return null;
   }
 }
 

@@ -6,17 +6,21 @@ extend-exclude = ["web", "site", "output"]
 
 [lint]
 # E/W pycodestyle, F pyflakes, B bugbear, BLE blind except, I import order, UP modern syntax,
-# PLW1510 subprocess.run without check=.
-select = ["E", "W", "F", "B", "BLE", "I", "UP", "PLW1510"]
+# PLW1510 subprocess.run without check=, C901 too complex (a ceiling: no function may grow past 20;
+# round 12 split the two that had, the fact check and the lead finder's per-search step).
+select = ["E", "W", "F", "B", "BLE", "I", "UP", "PLW1510", "C901"]
 ignore = [
   "E731",  # a one-line lambda given a name reads better than a def in the table-like code here
   "E741",  # `l` for a lead row is the house style, and the font in use tells l and 1 apart
 ]
 
+[lint.mccabe]
+max-complexity = 20
+
 [lint.per-file-ignores]
-"tests/**" = ["B011"]
+"tests/**" = ["B011"]   # assert False in a test is intended
 # The bot's prompts are text sent to Claude exactly as written; one example line is longer than 190.
-"leadfinder/textbot.py" = ["E501"]
-"scripts/make-icons.py" = ["E402", "E702", "E231", "E225"]   # a one-off drawing script, kept compact   # assert False in a test is intended
+"leadfinder/botprompts.py" = ["E501"]
+"scripts/make-icons.py" = ["E402", "E702", "E231", "E225"]   # a one-off drawing script, kept compact
 
 [format]

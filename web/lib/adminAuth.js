@@ -20,7 +20,11 @@ export function checkAdmin(user, pw) {
 
 export async function adminSignIn() {
   (await cookies()).set(COOKIE, token(), {
-    httpOnly: true, sameSite: 'lax', secure: process.env.NODE_ENV === 'production', maxAge: 60 * 60 * 12, path: '/admin',
+    httpOnly: true,
+    sameSite: 'lax',
+    secure: process.env.NODE_ENV === 'production',
+    maxAge: 60 * 60 * 12,
+    path: '/admin',
   });
 }
 

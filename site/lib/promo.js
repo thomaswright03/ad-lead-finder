@@ -11,7 +11,9 @@ const PROMO_CODE = (process.env.PROMO_CODE || PRICE_LIST.promo.code).trim().toUp
 
 /** { code, percent } when this is the code and it has not ended, otherwise null. */
 function promoFor(typed, now = new Date()) {
-  const code = String(typed || '').trim().toUpperCase();
+  const code = String(typed || '')
+    .trim()
+    .toUpperCase();
   if (!code || code !== PROMO_CODE) return null;
   const ends = process.env.PROMO_ENDS;
   if (ends && now > new Date(`${ends}T23:59:59-07:00`)) return null;
@@ -26,7 +28,9 @@ function promoFor(typed, now = new Date()) {
 export async function promoForAnyone(typed, now = new Date()) {
   const general = promoFor(typed, now);
   if (general) return general;
-  const code = String(typed || '').trim().toUpperCase();
+  const code = String(typed || '')
+    .trim()
+    .toUpperCase();
   if (!/^[A-Z0-9]{4,20}$/.test(code) || !dbOn()) return null;
   const ends = process.env.PROMO_ENDS;
   if (ends && now > new Date(`${ends}T23:59:59-07:00`)) return null;

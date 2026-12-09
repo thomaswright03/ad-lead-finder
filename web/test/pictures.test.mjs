@@ -4,7 +4,10 @@ import { fetchMedia } from '../lib/twilio.js';
 
 process.env.TWILIO_ACCOUNT_SID = 'ACtest';
 process.env.TWILIO_AUTH_TOKEN = 'tok';
-const picture = (type, bytes = 10) => async () => new Response(Buffer.alloc(bytes, 1), { headers: { 'content-type': type } });
+const picture =
+  (type, bytes = 10) =>
+  async () =>
+    new Response(Buffer.alloc(bytes, 1), { headers: { 'content-type': type } });
 
 test('a texted picture is downloaded from Twilio with the account password', async () => {
   let seen;
@@ -19,7 +22,10 @@ test('a texted picture is downloaded from Twilio with the account password', asy
 
 test('the password is never sent to an address that is not Twilio', async () => {
   let called = false;
-  const get = async () => { called = true; return new Response('x', { headers: { 'content-type': 'image/png' } }); };
+  const get = async () => {
+    called = true;
+    return new Response('x', { headers: { 'content-type': 'image/png' } });
+  };
   for (const url of ['https://evil.example/pic.png', 'http://api.twilio.com/x', 'https://api.twilio.com.evil.example/x', '', undefined]) {
     assert.equal(await fetchMedia(url, get), null, String(url));
   }
@@ -32,6 +38,11 @@ test('only pictures of a sensible size are kept', async () => {
   assert.equal(await fetchMedia(url, picture('text/html')), null);
   assert.equal(await fetchMedia(url, picture('image/png', 6 * 1024 * 1024)), null);
   assert.equal(await fetchMedia(url, picture('image/png', 0)), null);
-  assert.equal(await fetchMedia(url, async () => { throw new Error('network down'); }), null);
+  assert.equal(
+    await fetchMedia(url, async () => {
+      throw new Error('network down');
+    }),
+    null,
+  );
   assert.ok(await fetchMedia(url, picture('image/webp')));
 });

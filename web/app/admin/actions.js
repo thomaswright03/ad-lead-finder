@@ -3,6 +3,7 @@ import { redirect } from 'next/navigation';
 import { adminSignIn, adminSignOut, checkAdmin } from '@/lib/adminAuth';
 import { lockedFor, lockedWords, wrongTry } from '@/lib/loginLimit';
 
+/** @param {unknown} _prev @param {FormData} form */
 export async function adminLogin(_prev, form) {
   const user = String(form.get('user') || '').trim();
   const values = { user };

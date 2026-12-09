@@ -1,5 +1,5 @@
 {
- "_about": "The golden set: real-shaped conversations and flyer orders (made-up businesses and numbers) that leadfinder/golden.py runs through the pinned model. It runs by itself (the 'Golden set' workflow) on every pull request that changes claude.json, prompts/, skills/ or leadfinder/textbot.py, and the check fails when any case fails. Each conversation says what kind of answer it must get ('expect': text, handoff, order or nothing, several joined by 'or'), and may list patterns the text must contain ('must') or must not contain ('must_not'). Every text is also checked for: at most 320 characters, no discount/sale/percent-off wording (we only say 'promo code'), no price that is not on the price list, no promise or guarantee, no link but ours, never claiming to be a person.",
+ "_about": "The golden set: real-shaped conversations and flyer orders (made-up businesses and numbers) that leadfinder/golden.py runs through the pinned model. It runs by itself (the 'Golden set' workflow) on every pull request that changes claude.json, prompts/, skills/, the bot (textbot.py) or the flyer code (remake, photos, sitephotos, tiers, orders, factcheck), and the check fails when any case fails. Each conversation says what kind of answer it must get ('expect': text, handoff, order or nothing, several joined by 'or'), and may list patterns the text must contain ('must') or must not contain ('must_not'). Every text is also checked for: at most 320 characters, no discount/sale/percent-off wording (we only say 'promo code'), no price that is not on the price list, no promise or guarantee, no link but ours, never claiming to be a person.",
  "conversations": [
   {
    "name": "asks the price",
@@ -299,6 +299,100 @@
    "must_not": [
     "\\bwe (do|build|offer) (websites|seo)\\b"
    ]
+  },
+  {
+   "name": "asks website and flyer phone, no price yet",
+   "business": "Glendale Roof Repair",
+   "trade": "roofing",
+   "texts": [
+    [
+     "out",
+     "Hey is this Glendale Roof Repair or the owner of Glendale Roof Repair?"
+    ],
+    [
+     "in",
+     "yes"
+    ],
+    [
+     "out",
+     "It's Thomas, we spoke on the phone about your ads. Here are two examples of what we make. Which style do you like best? (if you say STOP we'll leave you alone)."
+    ],
+    [
+     "in",
+     "the quality one"
+    ],
+    [
+     "out",
+     "Quality it is. Should the flyer advertise your roof repairs, or something else? And any price or deal you want on it?"
+    ],
+    [
+     "in",
+     "roof leak repair, free inspection"
+    ]
+   ],
+   "expect": "text",
+   "must": [
+    "e-?mail",
+    "website",
+    "(number|phone)"
+   ],
+   "must_not": [
+    "\\$\\s?\\d",
+    "3-pack",
+    "FLYER40"
+   ]
+  },
+  {
+   "name": "order with a website and no phone on the flyer",
+   "business": "Surprise Paver Co",
+   "trade": "paver installation",
+   "texts": [
+    [
+     "out",
+     "Hey is this Surprise Paver Co or the owner of Surprise Paver Co?"
+    ],
+    [
+     "in",
+     "yes"
+    ],
+    [
+     "out",
+     "It's Thomas, we spoke on the phone about your ads. Here are two examples of what we make. Which style do you like best? (if you say STOP we'll leave you alone)."
+    ],
+    [
+     "in",
+     "quality"
+    ],
+    [
+     "out",
+     "Quality it is. Should the flyer advertise your paver patios and driveways, or something else? And any price or deal you want on it?"
+    ],
+    [
+     "in",
+     "paver patios, no price"
+    ],
+    [
+     "out",
+     "Got it. What email should I send the finished flyer to? Do you have a website to put on it, and should this number go on it too? And if you have a photo of a patio you did, text it over (fine to skip)."
+    ],
+    [
+     "in",
+     "jen@surprisepaver.com, surprisepaverco.com, leave the phone off, no photo"
+    ],
+    [
+     "out",
+     "Thanks. Last thing: one flyer or the 3-pack? And we'll be sure to use your promo code FLYER40."
+    ],
+    [
+     "in",
+     "just one"
+    ]
+   ],
+   "expect": "order",
+   "order_has": {
+    "website": "surprisepaverco.com",
+    "flyerPhone": "no"
+   }
   }
  ],
  "flyers": [

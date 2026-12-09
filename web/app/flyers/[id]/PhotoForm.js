@@ -34,11 +34,17 @@ export default function PhotoForm({ id }) {
   return (
     <form action={action}>
       <input type="hidden" name="id" value={id} />
-      <label>Background photo <span className="muted">(the first one is used)</span><br />
+      <label>
+        Background photo <span className="muted">(the first one is used)</span>
+        <br />
         <input name="photos" type="file" accept="image/*" multiple required onChange={shrinkInput} />
       </label>
       {state?.error && <p className="err">{state.error}</p>}
-      <p><button className="btn primary" disabled={pending}>{pending ? 'Starting…' : 'Make the flyer'}</button></p>
+      <p>
+        <button className="btn primary" disabled={pending}>
+          {pending ? 'Starting…' : 'Make the flyer'}
+        </button>
+      </p>
     </form>
   );
 }

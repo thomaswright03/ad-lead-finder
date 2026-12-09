@@ -18,8 +18,11 @@ export async function recordOptOut(leadId, { reason, said, source = 'reply', nee
   if (needsHuman) await addTag(leadId, 'ai-needs-human', { why: needsHuman });
   const quote = String(said || '').length > 500 ? `${String(said).slice(0, 500)}…` : String(said || '');
   const where = source === 'reply' ? '' : ` Found by: ${source}.`;
-  await addNote(leadId, `${OPT_OUT_NOTE}: ${reason}. Lead said: "${quote}"${where} Texts to this number are now blocked. `
-    + `Don't remove the ai-opted-out tag unless they text START or ask to hear from you again.${extra}`);
+  await addNote(
+    leadId,
+    `${OPT_OUT_NOTE}: ${reason}. Lead said: "${quote}"${where} Texts to this number are now blocked. ` +
+      `Don't remove the ai-opted-out tag unless they text START or ask to hear from you again.${extra}`,
+  );
   if (fresh) await sql`insert into activities (lead_id, outcome, notes, by) values (${leadId}, 'do_not_call', 'Asked to stop by text', 'Bot')`;
   return { fresh };
 }

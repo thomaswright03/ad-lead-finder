@@ -8,18 +8,30 @@ import { logged } from './log.js';
 // that lead again). You can also add any tag of your own; the bot ignores tags it doesn't know.
 
 export const TAGS = {
-  'ai-outreach-eligible':  { label: 'OK to text', tone: 'good', what: 'They said yes on a call to being texted. The bot may text them first and answers their replies. Without this tag the bot leaves the lead alone.' },
-  'ai-outreach-sent':      { label: 'First text sent', tone: '',     what: 'The bot’s first text went out.' },
-  'ai-followup-1-sent':    { label: 'First nudge sent', tone: '',     what: 'First nudge sent, after a day with no reply.' },
-  'ai-followup-2-sent':    { label: 'Last nudge sent', tone: '',     what: 'Second and last nudge sent, a week after the first. No more nudges.' },
-  'ai-followups-stopped':  { label: 'No more nudges', tone: '',     what: 'No more nudges (they said no, or asked not to be followed up). The bot still answers if they text.' },
-  'ai-needs-human':        { label: 'A person has this', tone: 'warn', what: 'A person has this conversation. The bot writes nothing for this lead until you remove the tag.' },
+  'ai-outreach-eligible': {
+    label: 'OK to text',
+    tone: 'good',
+    what: 'They said yes on a call to being texted. The bot may text them first and answers their replies. Without this tag the bot leaves the lead alone.',
+  },
+  'ai-outreach-sent': { label: 'First text sent', tone: '', what: 'The bot’s first text went out.' },
+  'ai-followup-1-sent': { label: 'First nudge sent', tone: '', what: 'First nudge sent, after a day with no reply.' },
+  'ai-followup-2-sent': { label: 'Last nudge sent', tone: '', what: 'Second and last nudge sent, a week after the first. No more nudges.' },
+  'ai-followups-stopped': { label: 'No more nudges', tone: '', what: 'No more nudges (they said no, or asked not to be followed up). The bot still answers if they text.' },
+  'ai-needs-human': { label: 'A person has this', tone: 'warn', what: 'A person has this conversation. The bot writes nothing for this lead until you remove the tag.' },
   'ai-follow-up-promised': { label: 'Follow-up promised', tone: 'warn', what: 'The bot told them a person would do something. Do it, then remove the tag.' },
-  'ai-liability-flag':     { label: 'Read this text', tone: 'warn', what: 'The bot sent a text you should read (see the note). Remove the tag once you have.' },
-  'ai-dnd-review-needed':  { label: 'Check the text block', tone: 'warn', what: 'Texts to this number are blocked but nothing shows they asked to stop. Check whether the block is a mistake.' },
-  'ai-opted-out':          { label: 'Asked to stop', tone: 'bad',  what: 'They asked to stop. Nothing texts them. Only a person removes this, and only if they ask to hear from you again.' },
-  'ai-order-link-sent':    { label: 'Pay link sent', tone: '',     what: 'Their order was taken, by the bot by text or by a caller on the phone, and they have the pay link. Not paid yet (see the note for what they ordered).' },
-  'ai-order-placed':       { label: 'Paid order', tone: 'good', what: 'A paid order from this phone number, by text or on the website. Nudges stop.' },
+  'ai-liability-flag': { label: 'Read this text', tone: 'warn', what: 'The bot sent a text you should read (see the note). Remove the tag once you have.' },
+  'ai-dnd-review-needed': {
+    label: 'Check the text block',
+    tone: 'warn',
+    what: 'Texts to this number are blocked but nothing shows they asked to stop. Check whether the block is a mistake.',
+  },
+  'ai-opted-out': { label: 'Asked to stop', tone: 'bad', what: 'They asked to stop. Nothing texts them. Only a person removes this, and only if they ask to hear from you again.' },
+  'ai-order-link-sent': {
+    label: 'Pay link sent',
+    tone: '',
+    what: 'Their order was taken, by the bot by text or by a caller on the phone, and they have the pay link. Not paid yet (see the note for what they ordered).',
+  },
+  'ai-order-placed': { label: 'Paid order', tone: 'good', what: 'A paid order from this phone number, by text or on the website. Nudges stop.' },
 };
 
 /** Tags that mean a person has something to do. These fill the inbox's "Needs you" tab. */
@@ -32,11 +44,19 @@ export const tagLabel = (tag) => TAGS[tag]?.label || tag;
 
 /** A tag typed as its label ("OK to text") is that tag. */
 export const tagFromLabel = (typed) => {
-  const t = String(typed || '').trim().toLowerCase();
+  const t = String(typed || '')
+    .trim()
+    .toLowerCase();
   return Object.keys(TAGS).find((k) => TAGS[k].label.toLowerCase() === t) || typed;
 };
 
-export const cleanTag = (tag) => String(tag || '').toLowerCase().replace(/[^a-z0-9 _-]/g, '').replace(/\s+/g, ' ').trim().slice(0, 40);
+export const cleanTag = (tag) =>
+  String(tag || '')
+    .toLowerCase()
+    .replace(/[^a-z0-9 _-]/g, '')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, 40);
 
 const DIGITS = sql`regexp_replace(coalesce(l.phone, ''), '\\D', '', 'g')`;
 
@@ -93,7 +113,9 @@ export async function removeTag(leadId, rawTag, { db = sql } = {}) {
 
 /** A note on the lead, shown under Notes. The bot leaves one whenever it tags, stops or flags. */
 export async function addNote(leadId, body, { by = 'Bot', db = sql } = {}) {
-  const text = String(body || '').trim().slice(0, 2000);
+  const text = String(body || '')
+    .trim()
+    .slice(0, 2000);
   if (!leadId || !text) return;
   await tagTables();
   await db`insert into activities (lead_id, outcome, notes, by) values (${leadId}, 'note', ${text}, ${by})`;

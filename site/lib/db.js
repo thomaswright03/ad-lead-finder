@@ -7,7 +7,9 @@ export const dbOn = () => Boolean(process.env.DATABASE_URL);
 
 const g = globalThis;
 export const sql = dbOn()
-  ? (g.__siteSql ?? (g.__siteSql = postgres(process.env.DATABASE_URL || '', { prepare: false, max: 3, idle_timeout: 20, onnotice: () => {} })))
+  ? // Fails fast when the database is down (5 s to connect, a quarter second between tries), as in the calling app.
+    (g.__siteSql ??
+    (g.__siteSql = postgres(process.env.DATABASE_URL || '', { prepare: false, max: 3, idle_timeout: 20, onnotice: () => {}, connect_timeout: 5, backoff: () => 0.25 })))
   : null;
 
 // The database schema lives in one place: db/schema.sql (copied here as lib/schemaSql.js by

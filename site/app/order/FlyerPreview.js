@@ -1,6 +1,7 @@
 'use client';
 
 import { memo } from 'react';
+import { showPhone } from '@/lib/orderCheck';
 
 // A live sketch of the customer's words on our example flyer design, shown beside the order form
 // (below the business questions on a phone). It is drawn in the browser only: nothing is sent
@@ -17,7 +18,11 @@ export const EXAMPLE = {
   phone: '602-555-0142',
 };
 
-const clean = (s, max) => String(s || '').replace(/\s+/g, ' ').trim().slice(0, max);
+const clean = (s, max) =>
+  String(s || '')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, max);
 /** Longer headlines get smaller type, so a long one still fits the flyer. */
 const headlineSize = (text) => (text.length > 60 ? 'xs' : text.length > 38 ? 's' : text.length > 20 ? 'm' : 'l');
 
@@ -43,10 +48,14 @@ function FlyerPreview({ values, photo = null }) {
     <aside className="preview" aria-labelledby="preview-title" data-testid="flyer-preview">
       <h3 id="preview-title">Your words on our example design</h3>
       <p className="muted preview-note">
-        {mine ? 'Updates as you type.' : 'Start typing your business details and they appear here.'} This is a rough example,
-        not your finished flyer: yours is made from your details and photo after you order.
+        {mine ? 'Updates as you type.' : 'Start typing your business details and they appear here. The price and deal shown now are made-up examples, not our prices.'} This is a
+        rough example, not your finished flyer: yours is made from your details and photo after you order.
       </p>
-      <div className={`pv-flyer${photo ? ' has-photo' : ''}`} role="img" aria-label={`Example flyer: ${v.service}${v.deal ? `, ${v.deal}` : ''}${v.priceInfo ? `, ${v.priceInfo}` : ''}, ${v.business}`}>
+      <div
+        className={`pv-flyer${photo ? ' has-photo' : ''}`}
+        role="img"
+        aria-label={`Example flyer: ${v.service}${v.deal ? `, ${v.deal}` : ''}${v.priceInfo ? `, ${v.priceInfo}` : ''}, ${v.business}`}
+      >
         <div className="pv-photo" style={photo ? { backgroundImage: `url("${photo}")` } : undefined}>
           {!photo && (
             <div className="pv-nophoto">
@@ -58,19 +67,42 @@ function FlyerPreview({ values, photo = null }) {
         </div>
         <div className="pv-shade" aria-hidden="true" />
         <div className="pv-text" aria-hidden="true">
-          <p className={`pv-head pv-${headlineSize(v.service)}`} data-testid="pv-head">{v.service}</p>
+          <p className={`pv-head pv-${headlineSize(v.service)}`} data-testid="pv-head">
+            {v.service}
+          </p>
           {(v.deal || v.priceInfo) && (
             <div className="pv-offer">
-              {v.deal && <span className="pv-deal" data-testid="pv-deal">{v.deal}</span>}
-              {v.priceInfo && <span className="pv-price" data-testid="pv-price">{v.priceInfo}</span>}
+              {v.deal && (
+                <span className="pv-deal" data-testid="pv-deal">
+                  {v.deal}
+                </span>
+              )}
+              {v.priceInfo && (
+                <span className="pv-price" data-testid="pv-price">
+                  {v.priceInfo}
+                </span>
+              )}
             </div>
           )}
           <div className="pv-foot">
-            <span><b data-testid="pv-business">{v.business}</b>{v.area && <small>{v.area}</small>}</span>
-            <span className="pv-call" data-testid="pv-call">{v.phone ? <>Call now<small>{v.phone}</small></> : 'Send message'}</span>
+            <span>
+              <b data-testid="pv-business">{v.business}</b>
+              {v.area && <small>{v.area}</small>}
+            </span>
+            <span className="pv-call" data-testid="pv-call">
+              {v.phone ? (
+                <>
+                  Call now<small>{showPhone(v.phone)}</small>
+                </>
+              ) : (
+                'Send message'
+              )}
+            </span>
           </div>
         </div>
-        <span className="pv-mark" aria-hidden="true">Example</span>
+        <span className="pv-mark" aria-hidden="true">
+          Example
+        </span>
       </div>
       {!photo && <p className="muted pv-tip">Tip: with your own photo behind the words, the flyer looks like your business, not a template.</p>}
     </aside>

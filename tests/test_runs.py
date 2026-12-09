@@ -104,6 +104,29 @@ def test_backup_restore_check():
     assert compare({"leads": 10}, {"leads": 11}) == ["leads: 11 rows restored, 10 live"]
     detail = runs.describe("db-backup", "success", {"restore_ok": True, "rows": 1234, "tables": 20})[0]
     assert "restored into a scratch database" in detail and "1234 rows in 20 tables" in detail
+    # Same counts, different contents: caught by the key tables' checksums.
+    assert compare({"orders": 3}, {"orders": 3}, {"orders": "abc"}, {"orders": "abd"}) == ["orders: the restored rows' contents differ from the live ones"]
+    detail = runs.describe("db-backup", "success", {"restore_ok": True, "rows": 9, "tables": 2, "checksums": ["leads", "orders"], "restore_seconds": 41})[0]
+    assert "contents of leads, orders match" in detail and "Restoring took 41 seconds" in detail
+
+
+def test_the_restore_checksums_run_on_a_real_database():
+    """Needs a throwaway Postgres: TEST_DATABASE_URL=postgresql://... pytest (CI starts one)."""
+    import pytest
+
+    url = os.environ.get("TEST_DATABASE_URL")
+    if not url:
+        pytest.skip("TEST_DATABASE_URL not set")
+    from leadfinder.pgstore import connect
+    from leadfinder.restorecheck import CHECKSUMS, checksums
+
+    db = connect(url)
+    try:
+        sums = checksums(db, "2099-01-01T00:00:00Z")
+        assert set(sums) == set(CHECKSUMS) and all(len(v) == 32 for v in sums.values())
+        assert checksums(db, "2099-01-01T00:00:00Z") == sums  # the same data gives the same checksum
+    finally:
+        db.close()
 
 
 def test_lead_search_times_agree_in_the_workflow_the_status_pages_and_the_runs():
@@ -116,8 +139,8 @@ def test_lead_search_times_agree_in_the_workflow_the_status_pages_and_the_runs()
     root = Path(__file__).resolve().parent.parent
     crons = re.findall(r'cron:\s*"(\d+) (\d+) \* \* \*"', (root / ".github/workflows/daily-leads.yml").read_text())
     from_yaml = sorted((int(h), int(m)) for m, h in crons)
-    js = re.search(r"'daily-leads':\s*\{[^}]*slots:\s*(\[\[.*?\]\])", (root / "shared/statusCore.js").read_text()).group(1)
-    from_js = sorted(tuple(pair) for pair in json.loads(js))
+    js = re.search(r"'daily-leads':\s*\{[^}]*?slots:\s*(\[\s*\[.*?\]\s*,?\s*\])", (root / "shared/statusCore.js").read_text(), re.S).group(1)
+    from_js = sorted(tuple(pair) for pair in json.loads(re.sub(r",\s*\]", "]", js)))  # Prettier adds trailing commas
     assert from_yaml == from_js == sorted(runs.LEAD_RUN_SLOTS_UTC) == [(13, 17), (21, 17)]
 
 
@@ -197,3 +220,39 @@ def test_ad_shots_schedule_matches_the_status_page():
     assert re.search(r"'ad-shots':\s*\{[^}]*slots: \[14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 0, 1, 2, 3\]\.map\(\(h\) => \[h, " + m.group(1) + r"\]\)", js)
     # Every run records itself, whatever happened before, and passes its counts.
     assert "if: always()" in yml and "--job ad-shots" in yml and "--summary output/shots-summary.json" in yml
+
+
+def test_a_run_that_cannot_reach_the_database_emails_the_owner_directly_and_fails(monkeypatch, tmp_path):
+    """The database itself is down: the owner still hears about it (Resend, no database), and the
+    job fails so GitHub's own failure email goes out as well."""
+    import pytest
+
+    from leadfinder import runs
+
+    sent = []
+    monkeypatch.setenv("DATABASE_URL", "postgresql://postgres@127.0.0.1:1/nothing")
+    for k, v in (("RESEND_API_KEY", "re_test"), ("EMAIL_FROM", "Bot <bot@example.com>"), ("BOT_ALERT_TO", "owner@example.com")):
+        monkeypatch.setenv(k, v)
+    monkeypatch.setattr(runs, "email_owner_directly", lambda subject, text: sent.append((subject, text)) or True)
+    monkeypatch.setattr("sys.argv", ["runs", "--job", "text-bot", "--result", "success"])
+    with pytest.raises(SystemExit) as e:
+        runs.main()
+    assert e.value.code == 1
+    assert sent and "database did not answer" in sent[0][0]
+    assert "Check Neon" in sent[0][1]
+
+
+def test_direct_owner_email_uses_resend_and_needs_all_three_secrets(monkeypatch):
+    from leadfinder import runs
+
+    for k in ("RESEND_API_KEY", "EMAIL_FROM", "BOT_ALERT_TO"):
+        monkeypatch.delenv(k, raising=False)
+    assert runs.email_owner_directly("s", "t", post=lambda r: None) is False
+    for k, v in (("RESEND_API_KEY", "re_test"), ("EMAIL_FROM", "Bot <bot@example.com>"), ("BOT_ALERT_TO", "a@example.com, b@example.com")):
+        monkeypatch.setenv(k, v)
+    got = []
+    assert runs.email_owner_directly("Subject", "Text", post=got.append) is True
+    import json
+
+    assert got[0].full_url == "https://api.resend.com/emails"
+    assert json.loads(got[0].data)["to"] == ["a@example.com", "b@example.com"]

@@ -11,7 +11,12 @@ const asRow = (r, extra = {}) => ({ status: WORD[r.level] || 'unknown', detail: 
 
 async function checksOnce() {
   const [stripe, webhook, mail, runs, ord, db] = await Promise.all([timed(stripeKey), timed(stripeWebhook), timed(email), timed(flyerRuns), timed(orders), timed(database)]);
-  const paid = (ord.recent || []).filter((o) => o.status === 'paid').map((o) => o.paidAt || o.createdAt).sort().pop() || null;
+  const paid =
+    (ord.recent || [])
+      .filter((o) => o.status === 'paid')
+      .map((o) => o.paidAt || o.createdAt)
+      .sort()
+      .pop() || null;
   const owner = alerts();
   const checks = {
     orders: async () => asRow(stripe, { last_success: paid, detail: `${stripe.detail}${paid ? '' : ' No paid order yet.'}` }),
@@ -21,9 +26,13 @@ async function checksOnce() {
       const r = asRow(mail);
       return r.status === 'ok' && owner.level !== 'ok' ? { status: 'warning', detail: `${mail.detail} ${owner.detail}` } : r;
     },
-    signin_site: async () => (process.env.APP_PASSWORD && process.env.ADMIN_USER && process.env.ADMIN_PASSWORD
-      ? { status: 'ok', detail: 'The orders inbox and this status page each have their own sign-in.' }
-      : { status: 'down', detail: `Missing: ${[!process.env.APP_PASSWORD && 'the orders inbox password (APP_PASSWORD)', !(process.env.ADMIN_USER && process.env.ADMIN_PASSWORD) && 'the admin sign-in (ADMIN_USER, ADMIN_PASSWORD)'].filter(Boolean).join(' and ')}.` }),
+    signin_site: async () =>
+      process.env.APP_PASSWORD && process.env.ADMIN_USER && process.env.ADMIN_PASSWORD
+        ? { status: 'ok', detail: 'The orders inbox and this status page each have their own sign-in.' }
+        : {
+            status: 'down',
+            detail: `Missing: ${[!process.env.APP_PASSWORD && 'the orders inbox password (APP_PASSWORD)', !(process.env.ADMIN_USER && process.env.ADMIN_PASSWORD) && 'the admin sign-in (ADMIN_USER, ADMIN_PASSWORD)'].filter(Boolean).join(' and ')}.`,
+          },
     version_site: async () => {
       const sha = (process.env.VERCEL_GIT_COMMIT_SHA || '').slice(0, 7);
       const at = process.env.BUILT_AT;
@@ -48,6 +57,15 @@ export async function fullStatus(now = new Date()) {
   const [shared, mine, app] = await Promise.all([databaseRows(sql, now), appRows('site', checks, now), remoteRows('web', APP(), now)]);
   return {
     status: assemble('Wright AI Solutions: order site, lead calls and texting bot', [...shared, ...mine, ...app], now),
-    extras: { ...extras, settings: SETTINGS.map(([key, use, optional]) => ({ key, use, optional: Boolean(optional), set: Boolean(process.env[key]), problem: key === 'ADMIN_STATUS_TOKEN' ? tokenProblem() : '' })) },
+    extras: {
+      ...extras,
+      settings: SETTINGS.map(([key, use, optional]) => ({
+        key,
+        use,
+        optional: Boolean(optional),
+        set: Boolean(process.env[key]),
+        problem: key === 'ADMIN_STATUS_TOKEN' ? tokenProblem() : '',
+      })),
+    },
   };
 }

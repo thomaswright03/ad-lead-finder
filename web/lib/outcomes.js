@@ -1,32 +1,32 @@
 // What can happen on a call or message, the status it moves the lead to,
 // and when the lead comes back into the queue (days from today; null = never).
 export const OUTCOMES = {
-  no_answer:      { group: 'miss', label: 'Rang and no answer',      status: 'attempted',      follow: 1,    kind: 'call', tone: 'plain' },
-  voicemail:      { group: 'miss', label: "Didn't ring (straight to voicemail)", status: 'attempted', follow: 2, kind: 'call', tone: 'plain' },
+  no_answer: { group: 'miss', label: 'Rang and no answer', status: 'attempted', follow: 1, kind: 'call', tone: 'plain' },
+  voicemail: { group: 'miss', label: "Didn't ring (straight to voicemail)", status: 'attempted', follow: 2, kind: 'call', tone: 'plain' },
   // The number is out of service. Same ending as a wrong number: it leaves the queue for good.
-  disconnected:   { group: 'miss', label: 'Disconnected Number',     status: 'bad_number',     follow: null, kind: 'call', tone: 'bad' },
+  disconnected: { group: 'miss', label: 'Disconnected Number', status: 'bad_number', follow: null, kind: 'call', tone: 'bad' },
   // A phone menu or an AI receptionist picked up, not a person: tried again tomorrow, and it counts
   // toward the five tries like any other call that reached nobody (MISSES below).
-  robot:          { group: 'talk', label: 'AI/Robot answered',       status: 'attempted',      follow: 1,    kind: 'call', tone: 'plain' },
+  robot: { group: 'talk', label: 'AI/Robot answered', status: 'attempted', follow: 1, kind: 'call', tone: 'plain' },
   // On a call lead, Interested hands the lead to the texting bot: the first text goes out at once
   // (saidYes in lib/actions.js).
-  interested:     { group: 'talk', label: 'Interested',              status: 'interested',     follow: 1,    kind: 'both', tone: 'good' },
+  interested: { group: 'talk', label: 'Interested', status: 'interested', follow: 1, kind: 'both', tone: 'good' },
   // The caller took the order on the phone and the pay link was made (buyNow in lib/actions.js).
-  buy_now:        { group: 'talk', label: 'Wants to buy now',        status: 'interested',     follow: 1,    kind: 'call', tone: 'good' },
-  not_interested: { group: 'end', label: 'Not Interested',          status: 'not_interested', follow: null, kind: 'both', tone: 'bad' },
-  wrong_number:   { group: 'end', label: 'Wrong Number',            status: 'bad_number',     follow: null, kind: 'call', tone: 'bad' },
+  buy_now: { group: 'talk', label: 'Wants to buy now', status: 'interested', follow: 1, kind: 'call', tone: 'good' },
+  not_interested: { group: 'end', label: 'Not Interested', status: 'not_interested', follow: null, kind: 'both', tone: 'bad' },
+  wrong_number: { group: 'end', label: 'Wrong Number', status: 'bad_number', follow: null, kind: 'call', tone: 'bad' },
   // Puts the number on the company's own no-call list for good (the no_contact table).
-  do_not_call:    { group: 'end', label: 'DO NOT CONTACT AGAIN',    status: 'do_not_call',    follow: null, kind: 'both', tone: 'bad' },
-  message_sent:   { group: 'miss', label: 'Message sent',            status: 'messaged',       follow: 3,    kind: 'message', tone: 'plain' },
-  no_reply:       { group: 'miss', label: 'Still no reply',          status: 'messaged',       follow: 4,    kind: 'message', tone: 'plain' },
-  mockup_sent:    { group: 'talk', label: 'Sent examples',           status: 'mockup_sent',    follow: 2,    kind: 'message', tone: 'good' },
-  sold:           { group: 'talk', label: 'Sold',                    status: 'sold',           follow: null, kind: 'message', tone: 'good' },
+  do_not_call: { group: 'end', label: 'DO NOT CONTACT AGAIN', status: 'do_not_call', follow: null, kind: 'both', tone: 'bad' },
+  message_sent: { group: 'miss', label: 'Message sent', status: 'messaged', follow: 3, kind: 'message', tone: 'plain' },
+  no_reply: { group: 'miss', label: 'Still no reply', status: 'messaged', follow: 4, kind: 'message', tone: 'plain' },
+  mockup_sent: { group: 'talk', label: 'Sent examples', status: 'mockup_sent', follow: 2, kind: 'message', tone: 'good' },
+  sold: { group: 'talk', label: 'Sold', status: 'sold', follow: null, kind: 'message', tone: 'good' },
   // No longer a button (the call card has no "Call back later"); kept so older history still reads.
-  callback:       { label: 'Call back later',          status: 'callback',       follow: 1,    kind: 'auto', tone: 'plain' },
+  callback: { label: 'Call back later', status: 'callback', follow: 1, kind: 'auto', tone: 'plain' },
   // Logged by the app itself when a text goes out or comes in; never shown as a button.
-  text_sent:      { label: 'Text sent',               status: 'messaged',       follow: 3,    kind: 'auto', tone: 'plain' },
-  text_reply:     { label: 'They texted back',        status: null,             follow: null, kind: 'auto', tone: 'good' },
-  note:           { group: 'note', label: 'Save note only',          status: null,             follow: null, kind: 'both', tone: 'quiet' },
+  text_sent: { label: 'Text sent', status: 'messaged', follow: 3, kind: 'auto', tone: 'plain' },
+  text_reply: { label: 'They texted back', status: null, follow: null, kind: 'auto', tone: 'good' },
+  note: { group: 'note', label: 'Save note only', status: null, follow: null, kind: 'both', tone: 'quiet' },
 };
 
 // The call card (components/CallCard.js): two cards, and what each one opens, in the order shown.
@@ -75,8 +75,7 @@ export const MAX_TRIES_WHY = `A lead that was tried ${MAX_TRIES} times without r
 // Statuses that still need work, so they show up in the queues.
 export const OPEN = ['new', 'attempted', 'messaged', 'callback', 'interested', 'mockup_sent'];
 
-export const outcomesFor = (kind) =>
-  Object.entries(OUTCOMES).filter(([, o]) => o.kind === 'both' || o.kind === kind);
+export const outcomesFor = (kind) => Object.entries(OUTCOMES).filter(([, o]) => o.kind === 'both' || o.kind === kind);
 
 // How the buttons are grouped on a lead, in the order they are shown.
 export const GROUPS = [

@@ -20,8 +20,10 @@ export async function sendPhoto(_prev, form) {
     if (bad) return { error: bad };
     if (remakeRefused(order)) return { error: remakeRefused(order) };
     const started = await remakeWith(order, photos);
-    await alertOwner(`Photo received: ${order.business}`,
-      `${order.business} sent a photo for order ${orderNo(order)}. ${started ? 'The flyer is being made now and is emailed to them when it is done.' : 'The flyer run could not be started, so it is made on the next daily run.'}\n\n${process.env.SITE_URL || ''}/orders`);
+    await alertOwner(
+      `Photo received: ${order.business}`,
+      `${order.business} sent a photo for order ${orderNo(order)}. ${started ? 'The flyer is being made now and is emailed to them when it is done.' : 'The flyer run could not be started, so it is made on the next daily run.'}\n\n${process.env.SITE_URL || ''}/orders`,
+    );
     revalidatePath(`/photo/${order.id}`);
     return { ok: started };
   }

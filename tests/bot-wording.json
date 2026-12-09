@@ -19,6 +19,13 @@
     {"text": "Is there a discount you offer your customers that should go on the flyer?", "blocked": false},
     {"text": "Your flyer will be ready within 2 hours.", "blocked": true},
     {"text": "Good news, all our flyers are on sale this week.", "blocked": true},
-    {"text": "Quality is $19.19 with your promo code FLYER40.", "blocked": false}
+    {"text": "Quality is $19.19 with your promo code FLYER40.", "blocked": false},
+    {"text": "With the promo code you save 40% on the Quality flyer.", "blocked": true},
+    {"text": "It's reduced from $31.99 to $19.19 with your promo code.", "blocked": true},
+    {"text": "The Quality flyer is on special right now for $19.19.", "blocked": true},
+    {"text": "That's a markdown just for you.", "blocked": true},
+    {"text": "I can knock $5 off if you order today.", "blocked": true},
+    {"text": "It's cheaper with the code, $19.19.", "blocked": true},
+    {"text": "With your promo code FLYER40 the Quality flyer is $19.19.", "blocked": false}
   ]
 }

@@ -17,6 +17,8 @@ export const AREA_BYTES = 10_000_000 / 8;
  * `acc` is carried from chunk to chunk: { perArea: Map(area code -> count), bits: Map(area code ->
  * Uint8Array), lines, ac }. Bit n of an area code (byte n >> 3, value 1 << (n & 7), the order
  * Postgres get_bit uses) is set when the number area + n is on the list.
+ * @param {Iterable<string>} lines
+ * @param {Scan} acc
  */
 export function scanLines(lines, acc) {
   for (const raw of lines) {
@@ -29,7 +31,7 @@ export function scanLines(lines, acc) {
       const ac = line.match(/<ac\s+val\s*=\s*['"](\d{3})['"]/i);
       const ph = line.match(/<ph\s+val\s*=\s*['"](\d{7})['"]/i);
       // "<ph .../></ac><ac val='480'>": the number belongs to the area code before it.
-      if (ac && !(ph && ph.index < ac.index)) acc.ac = ac[1];
+      if (ac && !(ph && (ph.index ?? 0) < (ac.index ?? 0))) acc.ac = ac[1];
       if (ph && acc.ac) ten = acc.ac + ph[1];
       if (ac) acc.ac = ac[1];
     }
@@ -46,18 +48,23 @@ export function scanLines(lines, acc) {
   return acc;
 }
 
+/** @typedef {{ perArea: Map<string, number>, bits: Map<string, Uint8Array>, lines: number, ac: string | null }} Scan */
+/** @returns {Scan} */
 export const newScan = () => ({ perArea: new Map(), bits: new Map(), lines: 0, ac: null });
 
 /** True when this ten-digit number is in the bits read for its area code. */
-export const inScan = (acc, ten) => {
+export const inScan = (/** @type {Scan} */ acc, /** @type {string} */ ten) => {
   const bits = acc.bits.get(ten.slice(0, 3));
   const n = Number(ten.slice(3));
   return Boolean(bits && bits[n >> 3] & (1 << (n & 7)));
 };
 
 /** The area codes a scan really covered: enough numbers to be that area code's whole list. */
-export const coveredAreas = (acc) =>
-  [...acc.perArea].filter(([, n]) => n >= MIN_PER_AREA_CODE).map(([area]) => area).sort();
+export const coveredAreas = (/** @type {Scan} */ acc) =>
+  [...acc.perArea]
+    .filter(([, n]) => n >= MIN_PER_AREA_CODE)
+    .map(([area]) => area)
+    .sort();
 
 /**
  * Where one number stands. `row` is its saved check ({ listed, checked_at }) or nothing.
@@ -66,6 +73,7 @@ export const coveredAreas = (acc) =>
  *   'stale'     last check is older than 31 days
  *   'unchecked' never checked (its area code was in no list read so far)
  */
+/** @param {{ listed: boolean, checked_at: string | Date } | null | undefined} row */
 export function dncState(row, now = new Date()) {
   if (!row) return 'unchecked';
   if ((now.getTime() - new Date(row.checked_at).getTime()) / 86400000 > MAX_AGE_DAYS) return 'stale';

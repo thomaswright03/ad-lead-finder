@@ -8,9 +8,11 @@ maker, with exactly what claude.json pins, and checks what a customer would get:
   * texts: the right kind of answer, only approved prices and links, passes the bot's own send
     checks (length, no guarantees, no discounts, no links but ours), never claims to be a person;
   * flyers: a 1080x1920 picture was made, it shows the business's phone number and price, no
-    dollar amount the customer did not give, and the hook text is big enough to read on a phone.
+    dollar amount the customer did not give, the hook text is big enough to read on a phone, and
+    it passes the same fact check a paid flyer must pass before it is emailed (factcheck.py).
+The held-out cases (tests/golden/holdout.json, --holdout) run only on the Monday and hand runs.
 Ends with exit code 1 when anything fails, so the "Golden set" check goes red. It runs by itself on
-every pull request that changes claude.json, prompts/, skills/ or leadfinder/textbot.py. Needs the
+every pull request that changes claude.json, prompts/, skills/, the bot or the flyer code. Needs the
 CLAUDE_CODE_OAUTH_TOKEN secret; it never touches the database and never sends anything.
 """
 
@@ -29,6 +31,7 @@ from . import textbot as tb
 from .pins import describe
 
 SET = Path(__file__).resolve().parent.parent / "tests" / "golden" / "set.json"
+HOLDOUT = SET.with_name("holdout.json")
 log = logging.getLogger("golden")
 
 
@@ -64,6 +67,10 @@ def check_reply(case: dict, reply) -> list[str]:
                 bad.append(f"contains /{pattern}/")
     if reply.order and not re.fullmatch(r"[^@\s]+@[^@\s]+\.[^@\s]+", reply.order.get("email", "")):
         bad.append("an order without an email address")
+    for key, want_value in case.get("order_has", {}).items():  # e.g. the website and flyer phone it was given
+        got = str((reply.order or {}).get(key, ""))
+        if reply.order and got.lower() != str(want_value).lower():
+            bad.append(f"order {key} is {got!r}, expected {want_value!r}")
     return bad
 
 
@@ -94,15 +101,24 @@ def check_flyer(case: dict, flyer) -> list[str]:
     sizes = [float(x) for x in re.findall(r"font-size:\s*(\d+(?:\.\d+)?)px", html)]
     if sizes and max(sizes) < 60:
         bad.append(f"largest text is {max(sizes):.0f}px; the hook should be at least 60px on a 1080px flyer")
+    # The same code check every paid flyer gets before it is emailed (leadfinder/factcheck.py).
+    from .factcheck import check as fact_check
+
+    order = {"business": case.get("business", ""), **case["order"]}
+    bad += [f"fact check: {p}" for p in fact_check(order, html, getattr(flyer, "caption", ""), getattr(flyer, "fixes", ""), digits)]
     return bad
 
 
 def main() -> None:
     ap = argparse.ArgumentParser(prog="leadfinder.golden")
     ap.add_argument("--bot", action="store_true", help="bot conversations only")
+    ap.add_argument("--holdout", action="store_true", help="also the held-out cases (scheduled and hand runs)")
     args = ap.parse_args()
     logging.basicConfig(level=logging.INFO, format="%(message)s")
     data = json.loads(SET.read_text())
+    if args.holdout:  # cases nobody tunes the prompts against: see tests/golden/holdout.json
+        held = json.loads(HOLDOUT.read_text())
+        data["conversations"] += [{**c, "name": f"held out: {c['name']}"} for c in held["conversations"]]
     log.info("Golden set with %s", describe())
     failed = 0
     report: list[tuple[str, str, list[str]]] = []

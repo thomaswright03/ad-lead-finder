@@ -54,4 +54,4 @@ Tests: `npm test` (prices, the order form checks, the Stripe signature, paying o
 
 ## Before going public
 
-- Homepage examples are for Dunkwell Pool Care, a made-up business. They are copied from /mnt/project-files/site-examples/ into public/examples/. Re-copy them if they are re-rendered.
+- Homepage examples are for Dunkwell Pool Care, a made-up business, kept in public/examples/. Replace those files if the examples are re-rendered.

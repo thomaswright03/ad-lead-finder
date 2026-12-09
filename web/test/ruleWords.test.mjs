@@ -11,8 +11,8 @@ const OLD = /saved for later|never called|only our area codes are called|Do Not 
 test('the Do Not Call page states the current rule once, with real quotes', () => {
   const src = page('dnc/page.js');
   assert.doesNotMatch(src, OLD);
-  assert.doesNotMatch(src, /[^&]ldquo;|[^&]rdquo;/);   // a broken entity shows as raw text
-  const intro = src.match(/<p className="muted">([\s\S]*?)<\/p>/)[1];
+  assert.doesNotMatch(src, /[^&]ldquo;|[^&]rdquo;/); // a broken entity shows as raw text
+  const intro = src.match(/<p className="muted">([\s\S]*?)<\/p>/)[1].replace(/\s+/g, ' '); // layout-only line breaks
   assert.match(intro, /called and texted like any other lead, marked &ldquo;Outside area codes&rdquo;, with no registry check/);
   assert.match(intro, /screenshots skip the check/);
   assert.equal(intro.match(/Outside area codes/g).length, 1);

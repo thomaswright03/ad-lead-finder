@@ -1,4 +1,5 @@
 import { ADDRESS, BUSINESS_PHONE, CONTACT_EMAIL, LEGAL_NAME, TERMS_VERSION, TIERS, TURNAROUND, findPackage, money } from './site';
+import { showPhone } from './orderCheck';
 
 // The written agreement for one order: who sells, what is sold, the price and the terms, signed
 // by the customer typing their full name. It is shown before they pay, saved with the order
@@ -6,7 +7,10 @@ import { ADDRESS, BUSINESS_PHONE, CONTACT_EMAIL, LEGAL_NAME, TERMS_VERSION, TIER
 
 /** A typed signature: at least a first and last name, letters only. Returns it tidied, or ''. */
 export function cleanSignature(typed) {
-  const s = String(typed || '').replace(/\s+/g, ' ').trim().slice(0, 120);
+  const s = String(typed || '')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, 120);
   return /^[\p{L}][\p{L}.'-]*( [\p{L}][\p{L}.'-]*)+$/u.test(s) ? s : '';
 }
 
@@ -22,9 +26,24 @@ export function agreementRows(order) {
   return [
     ['Seller', [LEGAL_NAME, ADDRESS, BUSINESS_PHONE, CONTACT_EMAIL].filter(Boolean).join(' · ')],
     ['Customer', [order.business, order.name].filter(Boolean).join(' · ')],
-    ['What is sold', `${pkg?.name || order.package}. ${tier?.blurb || ''} ${(pkg?.qty ?? 1) > 1 ? `${pkg?.qty} different flyers, delivered together. ` : ''}Each flyer is a phone-shaped (9:16) picture${tier?.id === 'animated' ? ' with a short looping video' : ''} and a caption, delivered by email.`],
-    ['Price', `${money(order.price)}, charged once${order.promo && order.fullPrice ? ` (regular price ${money(order.fullPrice)}, promo code ${order.promo})` : ''}. No subscription.`],
-    ...('flyerPhone' in order ? [['On your flyer', order.flyerPhone ? `Phone number ${order.flyerPhone}${order.website ? `, website ${order.website}` : ''}.` : `No phone number${order.website ? `; website ${order.website}` : ''}.`]] : []),
+    [
+      'What is sold',
+      `${pkg?.name || order.package}. ${tier?.blurb || ''} ${(pkg?.qty ?? 1) > 1 ? `${pkg?.qty} different flyers, delivered together. ` : ''}Each flyer is a phone-shaped (9:16) picture${tier?.id === 'animated' ? ' with a short looping video' : ''} and a caption, delivered by email.`,
+    ],
+    [
+      'Price',
+      `${money(order.price)}, charged once${order.promo && order.fullPrice ? ` (regular price ${money(order.fullPrice)}, promo code ${order.promo})` : ''}. No subscription.`,
+    ],
+    ...('flyerPhone' in order
+      ? [
+          [
+            'On your flyer',
+            order.flyerPhone
+              ? `Phone number ${showPhone(order.flyerPhone)}${order.website ? `, website ${order.website}` : ''}.`
+              : `No phone number${order.website ? `; website ${order.website}` : ''}.`,
+          ],
+        ]
+      : []),
     ['Delivery', `We start when your payment arrives and email it ${TURNAROUND}.`],
     ['Refunds', 'Full refund on request any time before the flyer is delivered. Once it is delivered, the sale is final and there are no refunds.'],
     ['Other terms', `Our Terms of service (version ${TERMS_VERSION}) at wrightaisolutions.org/terms are part of this agreement.`],
