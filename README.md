@@ -106,7 +106,7 @@ The score ranks leads. The gate is Claude's quality rating: an ad must be rated 
 
 That's all the setup: the app reads its settings from Vercel, and the lead run (`.github/workflows/daily-leads.yml`, at 6:17 AM and 2:17 PM Phoenix, or "Run workflow" in the Actions tab) reads its settings from GitHub secrets. There is no `.env` file to keep. If you ever want to run it by hand on a computer, set the same two names as environment variables first.
 
-With `DATABASE_URL` set, every run saves its leads and its "never check twice" memory to Neon (the tables are created on the first run, from `db/schema.sql`) and they show up in the app. A lead that is already there is never overwritten, so call notes and statuses are safe. Without `DATABASE_URL` it works as before (local SQLite memory, CSV, optional Google Sheet). The CSV backup is always written.
+With `DATABASE_URL` set, every run saves its leads and its "never check twice" memory to Neon (the tables are created on the first run, from `db/schema.sql`) and they show up in the app. A lead that is already there is never overwritten, so call notes and statuses are safe. Without `DATABASE_URL` it works as before (local SQLite memory and the CSV). The CSV backup is always written.
 
 To run the app locally: `cd web && npm install`, export `DATABASE_URL` (a throwaway local Postgres, never the production one) and `APP_PASSWORD` in your shell, then `npm run dev`.
 
