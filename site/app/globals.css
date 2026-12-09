@@ -308,7 +308,9 @@ th, td { padding: var(--space-3) var(--space-3) var(--space-3) 0; border-bottom:
 @keyframes pop { 0% { transform: scale(1); } 40% { transform: scale(1.06); } 100% { transform: scale(1); } }
 .hero > div:first-child { animation: rise .45s var(--ease-out) both; }
 .hero .phone-frame, .hero .hero-ex { animation: rise .55s .08s var(--ease-out) both; }
-@supports (animation-timeline: view()) { .reveal { animation: rise .5s var(--ease-out) both; animation-timeline: view(); animation-range: entry 0% entry 35%; } }
+@supports (animation-timeline: view()) { @media screen { .reveal { animation: rise .5s var(--ease-out) both; animation-timeline: view(); animation-range: entry 0% entry 35%; } } }
+/* Printed pages have no scrolling, so nothing waits to be revealed. */
+@media print { .reveal, .reveal * { animation: none !important; opacity: 1 !important; transform: none !important; } }
 .btn { transition: transform .12s var(--ease), filter .15s var(--ease), box-shadow .15s var(--ease); }
 .btn:hover:not(:disabled) { transform: translateY(-1px); box-shadow: 0 6px 18px rgba(255,45,61,.25); }
 .btn.ghost:hover:not(:disabled) { box-shadow: none; border-color: var(--muted); }
