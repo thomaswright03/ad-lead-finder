@@ -35,7 +35,7 @@ jobs:
         image: postgres:16
         env: { POSTGRES_PASSWORD: postgres, POSTGRES_DB: test }
         ports: ["5432:5432"]
-        options: --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 10
+        options: --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 5s --health-retries 10
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-python@v7
@@ -70,7 +70,7 @@ jobs:
         image: postgres:16
         env: { POSTGRES_PASSWORD: postgres, POSTGRES_DB: test }
         ports: ["5432:5432"]
-        options: --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 10
+        options: --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 5s --health-retries 10
     defaults:
       run:
         working-directory: ${{ matrix.app }}
@@ -95,14 +95,20 @@ jobs:
     name: Browser tests (both apps)
     runs-on: ubuntu-latest
     timeout-minutes: 25
+    # Playwright's own image already holds Chromium, WebKit and every system package they need, so
+    # nothing is downloaded or installed per run (installing them took ~10 minutes from a slow apt
+    # mirror). Keep the tag equal to @playwright/test in e2e/package.json.
+    container:
+      image: mcr.microsoft.com/playwright:v1.65.2-noble
     services:
       postgres:
         image: postgres:16
         env: { POSTGRES_PASSWORD: postgres, POSTGRES_DB: e2e }
         ports: ["5432:5432"]
-        options: --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 10
+        options: --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 5s --health-retries 10
     env:
-      E2E_DATABASE_URL: postgresql://postgres:postgres@localhost:5432/e2e
+      # Inside a container job the database is reached by its service name, not localhost.
+      E2E_DATABASE_URL: postgresql://postgres:postgres@postgres:5432/e2e
       NEXT_TELEMETRY_DISABLED: "1"
     steps:
       - uses: actions/checkout@v7
@@ -120,18 +126,9 @@ jobs:
       - name: Build the order site
         working-directory: site
         run: npm ci && npm run build
-      # WebKit's system packages ask questions (a font licence) unless apt is told nobody is there,
-      # and without that the step waits until the job's time limit.
-      - name: Install Playwright
+      - name: Install the test runner (browsers come with the image)
         working-directory: e2e
-        timeout-minutes: 10
-        env:
-          DEBIAN_FRONTEND: noninteractive
-        run: |
-          npm ci
-          echo "ttf-mscorefonts-installer msttcorefonts/accepted-mscorefonts-eula select true" | sudo debconf-set-selections
-          sudo env "PATH=$PATH" DEBIAN_FRONTEND=noninteractive npx playwright install-deps chromium webkit
-          npx playwright install chromium webkit
+        run: npm ci
       - name: Browser tests
         working-directory: e2e
         run: npx playwright test
