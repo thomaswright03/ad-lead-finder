@@ -164,6 +164,14 @@ td a { font-weight: 600; text-decoration: none; }
 .scroll table { min-width: 760px; }
 .scroll tr:last-child td { border-bottom: 0; }
 .filter { margin: var(--space-3) 0; }
+/* The search box gets the room it needs (never squeezed by the select and button beside it):
+   at least 16rem, a full row of its own on a phone, with the status and Search below it. */
+.filter .grow { flex: 1 1 16rem; min-width: min(16rem, 100%); }
+@media (max-width: 560px) { .filter .grow { flex-basis: 100%; } .filter select { flex: 1 1 auto; } }
+/* A call outcome that did not save: the message and its Try again button, on the same card. */
+.cc-unsaved { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); flex-wrap: wrap; margin-top: var(--space-3); }
+.cc-unsaved p { margin: 0; }
+.cc-sub.unsaved { outline: 2px dashed var(--warn, #c2410c); outline-offset: 2px; }
 
 /* Results */
 .tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: var(--space-3); margin: var(--space-4) 0 var(--space-2); }

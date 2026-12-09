@@ -1,7 +1,7 @@
 'use client';
 
-import { useState } from 'react';
-import { useFormStatus } from 'react-dom';
+import { startTransition, useState } from 'react';
+import { useRouter } from 'next/navigation';
 import { logOutcome } from '@/lib/actions';
 import BuyNow from './BuyNow';
 
@@ -12,10 +12,11 @@ import BuyNow from './BuyNow';
 
 // The buttons one card opened. While a tap is being saved every button is disabled and the tapped
 // one reads "Saving…", so nobody taps twice. The server ignores a repeat anyway (lib/outcomeSave.js).
-/** @param {{ items: Choice[], onBuy: () => void }} props */
-function Choices({ items, onBuy }) {
-  const { pending, data } = useFormStatus();
-  const picked = pending ? String(data?.get('outcome') || '') : '';
+// A tap that could not be saved stays marked "Not saved" until it is tried again.
+/** @param {{ items: Choice[], onBuy: () => void, saving: string, lost: string }} props */
+function Choices({ items, onBuy, saving, lost }) {
+  const pending = Boolean(saving);
+  const picked = saving;
   return (
     <div className="cc-subs">
       {items.map((c) => (c.key === 'buy_now' ? (
@@ -23,8 +24,8 @@ function Choices({ items, onBuy }) {
           <b>{c.label}</b><small>{c.hint}</small>
         </button>
       ) : (
-        <button key={c.key} name="outcome" value={c.key} className={`btn choice cc-sub t-${c.key === 'do_not_call' ? 'stop' : c.tone}${picked === c.key ? ' saving' : ''}`} disabled={pending} aria-busy={picked === c.key || undefined}>
-          <b>{picked === c.key ? 'Saving…' : c.label}</b><small>{c.hint}</small>
+        <button key={c.key} name="outcome" value={c.key} className={`btn choice cc-sub t-${c.key === 'do_not_call' ? 'stop' : c.tone}${picked === c.key ? ' saving' : ''}${lost === c.key ? ' unsaved' : ''}`} disabled={pending} aria-busy={picked === c.key || undefined}>
+          <b>{picked === c.key ? 'Saving…' : c.label}</b><small>{lost === c.key ? 'Not saved yet' : c.hint}</small>
         </button>
       )))}
       <p className="sr" aria-live="polite">{pending ? 'Saving…' : ''}</p>
@@ -39,11 +40,49 @@ export default function CallOutcome({ leadId, flows, closing, buy }) {
   const [open, setOpen] = useState(/** @type {string | null} */ (null));
   const [buying, setBuying] = useState(false);
   const [note, setNote] = useState(false);
+  const [saving, setSaving] = useState('');
+  // A tap that did not save: what was sent (to send again) and why, in plain words.
+  const [failed, setFailed] = useState(/** @type {{ fd: FormData, why: string } | null} */ (null));
+  const router = useRouter();
   const flow = flows.find((f) => f.id === open);
+  // Saved here rather than by a plain form post, so a failure (no signal, or the server not
+  // answering) keeps the caller on this lead with the tap still marked, instead of an error page.
+  const save = (fd) => {
+    const key = String(fd.get('outcome') || '');
+    setFailed(null);
+    if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+      setFailed({ fd, why: "You're offline, so this was not saved. Check your signal, then tap Try again." });
+      return;
+    }
+    setSaving(key);
+    startTransition(async () => {
+      try {
+        await logOutcome(fd);
+        router.refresh();
+      } catch {
+        const offline = typeof navigator !== 'undefined' && navigator.onLine === false;
+        setFailed({ fd, why: offline ? "You're offline, so this was not saved. Check your signal, then tap Try again." : "The server didn't answer, so this was not saved. Tap Try again." });
+      } finally {
+        setSaving('');
+      }
+    });
+  };
+  const submit = (e) => {
+    e.preventDefault();
+    const submitter = /** @type {HTMLButtonElement | null} */ (e.nativeEvent?.submitter || null);
+    save(new FormData(e.currentTarget, submitter));
+  };
+  const lost = failed ? String(failed.fd.get('outcome') || '') : '';
+  const problem = failed && (
+    <div className="notice cc-unsaved" role="alert">
+      <p><b>Not saved.</b> {failed.why}</p>
+      <button type="button" className="btn small" onClick={() => save(failed.fd)} disabled={Boolean(saving)}>Try again</button>
+    </div>
+  );
   if (buying) return <BuyNow leadId={leadId} {...buy} onBack={() => setBuying(false)} />;
   if (!flows.length && !closing.length) return null;
   return (
-    <form action={logOutcome} className="outcome cc-outcome">
+    <form action={logOutcome} onSubmit={submit} className="outcome cc-outcome">
       <input type="hidden" name="lead_id" value={leadId} />
       {flows.length > 0 ? (
         <>
@@ -56,12 +95,14 @@ export default function CallOutcome({ leadId, flows, closing, buy }) {
               </button>
             ))}
           </div>
-          {flow && <Choices key={flow.id} items={flow.items} onBuy={() => setBuying(true)} />}
+          {flow && <Choices key={flow.id} items={flow.items} onBuy={() => setBuying(true)} saving={saving} lost={lost} />}
+          {problem}
         </>
       ) : (
         <>
           <h3 className="cc-ask">Close this lead</h3>
-          <Choices items={closing} onBuy={() => {}} />
+          <Choices items={closing} onBuy={() => {}} saving={saving} lost={lost} />
+          {problem}
         </>
       )}
       {note ? (

@@ -27,6 +27,14 @@ defaults:
   run:
     shell: bash
 
+# When a run can't reach the database to record itself, leadfinder/runs.py emails the owner through
+# Resend directly (no database needed) and fails the job, so GitHub's own failure email goes out too.
+# Set these three repository secrets to the same values as in the calling app's Vercel project.
+env:
+  RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
+  EMAIL_FROM: ${{ secrets.EMAIL_FROM }}
+  BOT_ALERT_TO: ${{ secrets.BOT_ALERT_TO }}
+
 jobs:
   backup:
     runs-on: ubuntu-latest
@@ -92,4 +100,4 @@ jobs:
         run: |
           if [ -z "$DATABASE_URL" ]; then exit 0; fi
           pip install -q "psycopg[binary]>=3.2"
-          python -m leadfinder.runs --job db-backup --result "${{ job.status }}" --summary backup-check.json || echo "::warning::The run could not be recorded."
+          python -m leadfinder.runs --job db-backup --result "${{ job.status }}" --summary backup-check.json || { echo "::error::The run could not be recorded (the owner was emailed directly where Resend is set)."; exit 1; }

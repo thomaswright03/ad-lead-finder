@@ -2,7 +2,7 @@
 // The browser shrinks photos before sending (see OrderForm), so these are generous. The whole
 // order has to fit in one request, and the host allows about 4 MB.
 const MAX_FILE = 3 * 1024 * 1024;
-const MAX_TOTAL = 3.9 * 1024 * 1024;
+export const MAX_TOTAL = 3.9 * 1024 * 1024;
 
 /**
  * The phone number printed on the flyer, from "Which number goes on your flyer?": the mobile number

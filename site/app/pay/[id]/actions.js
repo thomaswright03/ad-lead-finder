@@ -4,6 +4,7 @@ import { redirect } from 'next/navigation';
 import { cleanSignature, signedNow } from '@/lib/agreement';
 import { orderedPackage, TERMS_VERSION } from '@/lib/site';
 import { getOrder, saveOrder } from '@/lib/store';
+import { orderPaid } from '@/lib/paid';
 import { createCheckout, getCheckout, stripeOn } from '@/lib/stripe';
 import { logged } from '@/lib/log';
 
@@ -21,10 +22,19 @@ export async function payNow(fd) {
   const signed = order.signed || signedNow(signature);
   if (!order.signed) await saveOrder({ ...order, signed });
 
+  // Their last checkout is already finished: never open a new one (they would pay twice). Paid:
+  // mark it paid now (the webhook may not have arrived yet). Finished but not yet paid (a bank
+  // payment still clearing): say it is being processed.
+  const last = order.checkoutId ? await getCheckout(order.checkoutId).catch(logged('pay link: getCheckout()', null)) : null;
+  if (last?.status === 'complete') {
+    if (last.payment_status === 'paid') await orderPaid({ ...order, signed, paidSession: last.id || order.checkoutId }, 'stripe');
+    redirect(`/pay/${order.id}${last.payment_status === 'paid' ? '' : '?processing=1'}`);
+  }
+
   let url;
   try {
     // Pressed twice, or the link opened again: go back to the checkout that is still open.
-    const open = order.checkoutId ? await getCheckout(order.checkoutId).catch(logged('pay link: getCheckout()', null)) : null;
+    const open = last;
     if (open?.status === 'open' && open.url) {
       url = open.url;
     } else {

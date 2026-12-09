@@ -53,7 +53,7 @@ export async function clearFiles(id, kind) {
  */
 export async function resetFlyer(id) {
   if (!okId(id)) return;
-  if (dbOn()) await sql`update orders set flyer_status = null, flyer_notes = null where id = ${id}
+  if (dbOn()) await sql`update orders set flyer_status = null, flyer_notes = null, flyer_claimed_at = null where id = ${id}
     and (flyer_status is distinct from 'done' or (coalesce(flyer_check, '') <> '' and sent_at is null))`;
   else await rm(path.join(FLYERS, id), { recursive: true, force: true });
 }
@@ -72,17 +72,32 @@ export async function getFile(id, kind, name) {
   }
 }
 
-/** @param {Record<string, any>} order */
+// What marks an order paid. A write from a copy of the order read before it was paid must never
+// undo these (the Stripe webhook can mark it paid while the pay link is still working on its copy).
+const PAID_KEYS = ['status', 'paidAt', 'paidBy', 'paidSession'];
+
+/**
+ * Save an order. A paid order is never turned back into unpaid: when the stored order is already
+ * paid, its status and payment details are kept whatever the saved copy says.
+ * @param {Record<string, any>} order
+ */
 export async function saveOrder({ flyer, number, ...order }) {   // the number lives in its own column
   if (dbOn()) {
     await tables();
     await sql`insert into orders (id, created_at, status, data)
               values (${order.id}, ${order.createdAt}, ${order.status}, ${sql.json(order)})
-              on conflict (id) do update set status = excluded.status, data = excluded.data`;
+              on conflict (id) do update set
+                status = case when orders.status = 'paid' then 'paid' else excluded.status end,
+                data = case when orders.status = 'paid'
+                  then excluded.data || jsonb_strip_nulls(jsonb_build_object('status', 'paid', 'paidAt', orders.data->'paidAt', 'paidBy', orders.data->'paidBy', 'paidSession', orders.data->'paidSession'))
+                  else excluded.data end`;
     return;
   }
   await mkdir(ORDERS, { recursive: true });
-  await writeFile(path.join(ORDERS, `${order.id}.json`), JSON.stringify(order, null, 2));
+  const file = path.join(ORDERS, `${order.id}.json`);
+  const before = await readFile(file, 'utf8').then(JSON.parse, () => null);
+  const kept = before?.status === 'paid' ? Object.fromEntries(PAID_KEYS.filter((k) => before[k] != null).map((k) => [k, before[k]])) : {};
+  await writeFile(file, JSON.stringify({ ...order, ...kept }, null, 2));
 }
 
 const fromRow = (r) => ({
@@ -192,6 +207,22 @@ export async function claimPaid(order, paidBy, at = new Date().toISOString()) {
   if (!now || now.status === 'paid') return null;
   await saveOrder(paid);
   return paid;
+}
+
+/** Claims the one "your flyer will take a little longer" email an order may get. True once. */
+export async function claimDelayMail(id) {
+  if (!okId(id)) return false;
+  if (dbOn()) {
+    await tables();
+    const won = await sql`update orders set data = data || ${sql.json({ delayMailedAt: new Date().toISOString() })}
+                          where id = ${id} and data->>'delayMailedAt' is null returning id`;
+    return won.length > 0;
+  }
+  const o = await getOrder(id);
+  if (!o || o.delayMailedAt) return false;
+  const { flyer, sentAt, ...rest } = o;
+  await saveOrder({ ...rest, delayMailedAt: new Date().toISOString() });
+  return true;
 }
 
 /**

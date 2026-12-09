@@ -188,7 +188,8 @@ async function timed(fn) {
 }
 
 const row = (key, tier, name, r, now) => ({
-  key, tier, name, status: r.status, last_checked: now.toISOString(), last_success: r.last_success ?? (r.status === 'ok' ? now.toISOString() : null),
+  // last_success is only ever a real recorded success; null means it has never succeeded (shown as "never").
+  key, tier, name, status: r.status, last_checked: now.toISOString(), last_success: r.last_success ?? null,
   last_run: r.last_run ?? null, next_expected_run: r.next_expected_run ?? null, detail: r.status === 'ok' ? (r.detail || '') : (r.detail || 'Not working.'),
 });
 
@@ -416,9 +417,28 @@ export async function remoteRows(app, baseUrl, now = new Date()) {
 }
 
 /** The whole page: rows in group order, the overall status (the worst Important one) and the time. */
+// What each Important function needs in order to work. When one of these rows is Down, the function
+// cannot work either, so it is Down too, with the reason, before any customer has to wait.
+export const NEEDS = {
+  flyers_made: ['github', 'claude', 'job_orders'],
+  flyers_emailed: ['resend'],
+  texting: ['twilio'],
+};
+
+/** Marks each row whose prerequisite is Down as Down itself, naming the prerequisite and what to fix. */
+export function withNeeds(rows) {
+  const by = Object.fromEntries(rows.map((r) => [r.key, r]));
+  return rows.map((r) => {
+    if (r.status === 'down') return r;
+    const broken = (NEEDS[r.key] || []).map((k) => by[k]).filter((d) => d && d.status === 'down');
+    if (!broken.length) return r;
+    return { ...r, status: 'down', detail: `Can't work right now: ${broken.map((d) => `"${d.name}" is down (${d.detail.replace(/\.$/, '')})`).join('; ')}. Fix that first. ${r.detail}`.trim() };
+  });
+}
+
 export function assemble(product, rows, now = new Date()) {
   const order = Object.keys(TIERS);
-  const functions = [...rows].sort((a, b) => order.indexOf(a.tier) - order.indexOf(b.tier));
+  const functions = withNeeds(rows).sort((a, b) => order.indexOf(a.tier) - order.indexOf(b.tier));
   const important = functions.filter((f) => f.tier === 'important');
   const overall = important.reduce((w, f) => (RANK[f.status] > RANK[w] ? f.status : w), 'ok');
   return { product, checked_at: now.toISOString(), overall, functions };

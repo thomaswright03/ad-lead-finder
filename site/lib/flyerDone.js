@@ -1,7 +1,7 @@
 import { emailFlyer } from './deliver';
 import { alertOwner, draftMessage, emailOn, sendEmail } from './email';
 import { flyerHold } from './settings';
-import { claimFlyerAlert, getOrder } from './store';
+import { claimDelayMail, claimFlyerAlert, getOrder } from './store';
 import { logged } from './log.js';
 import { BUSINESS, CONTACT_EMAIL, orderNo } from './site';
 
@@ -44,7 +44,7 @@ function urgentMail(order, told) {
 // What /api/alerts/flyer does when the flyer maker finishes an order (see that route).
 /** Everything the endpoint does, with what it uses passed in so tests can run it without email. */
 export async function flyerDone(id, deps = {}) {
-  const { get = getOrder, claim = claimFlyerAlert, held = flyerHold, deliver = emailFlyer, alert = alertOwner, mailOn = emailOn, send = sendEmail } = deps;
+  const { get = getOrder, claim = claimFlyerAlert, claimDelay = claimDelayMail, held = flyerHold, deliver = emailFlyer, alert = alertOwner, mailOn = emailOn, send = sendEmail } = deps;
   const order = /^[\w-]{6,64}$/.test(id) ? await get(id) : null;
   const made = order?.flyer ? new Date(order.flyer.madeAt).toISOString() : '';
   if (!made || order.flyerAlert === made) return { sent: false };
@@ -62,7 +62,10 @@ export async function flyerDone(id, deps = {}) {
   // anything), and send the owner an URGENT email that links straight to the order in the calling app.
   if (status === 'needs_photo' && order.status === 'paid') {
     let told;
-    if (order.email && mailOn()) {
+    // At most one "it may take an hour or two" email per order, however many tries it takes.
+    if (order.email && mailOn() && !(await claimDelay(order.id))) {
+      told = `${order.email} was already told about the delay earlier, so they were not emailed again.`;
+    } else if (order.email && mailOn()) {
       try {
         await send(delayMail(order));
         told = `${order.email} was emailed just now that the flyer will take about an hour or two.`;

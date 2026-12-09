@@ -89,3 +89,53 @@ def test_a_failed_check_holds_the_order_flyer(tmp_path, monkeypatch):
     bad.html = GOOD
     assert orders.make(order, tmp_path) == "done"
     assert json.loads((tmp_path / "flyers" / order["id"] / "status.json").read_text())["check"] == ""
+
+
+def test_two_flyer_runs_never_build_the_same_order():
+    """make_from_db claims each order in one statement, so a second run at the same time skips it.
+    Needs a throwaway Postgres: TEST_DATABASE_URL=postgresql://... pytest (CI starts one)."""
+    import json
+    import os
+    import threading
+
+    import pytest
+
+    url = os.environ.get("TEST_DATABASE_URL")
+    if not url:
+        pytest.skip("TEST_DATABASE_URL not set")
+    from leadfinder.pgstore import connect
+
+    db = connect(url)
+    oid = f"20261209-claim{os.getpid()}"
+    try:
+        db.execute("insert into orders (id, status, data) values (%s, 'paid', %s)", (oid, json.dumps({**ORDER, "id": oid, "package": "quality"})))
+        built = []
+        gate = threading.Barrier(2)
+
+        def fake_build(order, d, photo, **kw):
+            built.append(order["id"])
+            return "failed", [None]
+
+        def run():
+            conn = connect(url)
+            try:
+                gate.wait()
+                orders.make_from_db(conn, only=None, site_photos=[])
+            finally:
+                conn.close()
+
+        old_build, old_own, old_tell = orders.build_all, orders.own_photos, orders.tell_site
+        orders.build_all, orders.own_photos, orders.tell_site = fake_build, (lambda *a, **k: []), (lambda *a, **k: False)
+        try:
+            threads = [threading.Thread(target=run) for _ in range(2)]
+            for t in threads:
+                t.start()
+            for t in threads:
+                t.join()
+        finally:
+            orders.build_all, orders.own_photos, orders.tell_site = old_build, old_own, old_tell
+        assert built.count(oid) == 1
+        assert db.execute("select flyer_claimed_at from orders where id = %s", (oid,)).fetchone()[0] is None  # released when saved
+    finally:
+        db.execute("delete from orders where id = %s", (oid,))
+        db.close()

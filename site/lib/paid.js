@@ -7,6 +7,16 @@ import { claimPaid } from './store';
 const site = () => process.env.SITE_URL || '';
 
 /**
+ * Is this paid checkout a second payment on an order that is already paid? Not when it is the
+ * checkout that paid it (Stripe sends an event more than once). Orders paid before the paying
+ * checkout was recorded count their latest checkout as the one that paid.
+ */
+export function secondPayment(order, sessionId) {
+  if (order.paidSession) return order.paidSession !== sessionId;
+  return !(order.paidBy === 'stripe' && order.checkoutId === sessionId);
+}
+
+/**
  * The one place an order becomes paid: save it, start its flyer, tell the owner. Safe to call twice
  * at once (the Stripe webhook and the customer's return): only the call that really marks it paid
  * starts the flyer and sends the emails.

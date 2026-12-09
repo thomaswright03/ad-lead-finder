@@ -4,6 +4,7 @@ import { CONTACT_EMAIL, orderedPackage, maskEmail, money, orderNo, TURNAROUND, w
 import { getOrder } from '@/lib/store';
 import { getCheckout, isOrdersCheckout, stripeOn } from '@/lib/stripe';
 import { orderPaid } from '@/lib/paid';
+import ClearDraft from './ClearDraft';
 
 export const metadata = { title: 'Order received · Wright AI Solutions' };
 export const dynamic = 'force-dynamic';
@@ -17,7 +18,7 @@ export default async function Thanks({ searchParams }) {
     try {
       const s = await getCheckout(sp.session);
       if (s.payment_status === 'paid') {
-        Object.assign(order, await orderPaid(order, 'stripe'));
+        Object.assign(order, await orderPaid({ ...order, paidSession: sp.session }, 'stripe'));
       }
     } catch {}
   }
@@ -28,6 +29,7 @@ export default async function Thanks({ searchParams }) {
   if (order.status !== 'paid' && !stripeOn()) {
     return (
       <main className="wrap page">
+        <ClearDraft />
         <div className="kicker">Order {orderNo(order)}</div>
         <h2>Got it. <em>Your order is saved.</em></h2>
         <p className="notice saved-only" style={{ maxWidth: '36em' }}>
@@ -41,6 +43,7 @@ export default async function Thanks({ searchParams }) {
   }
   return (
     <main className="wrap page">
+      <ClearDraft />
       <div className="kicker">Order {orderNo(order)}</div>
       <h2>Got it. <em>Your new ad is on the way.</em></h2>
       <p className="muted" style={{ maxWidth: '36em' }}>

@@ -35,6 +35,14 @@ defaults:
   run:
     shell: bash
 
+# When a run can't reach the database to record itself, leadfinder/runs.py emails the owner through
+# Resend directly (no database needed) and fails the job, so GitHub's own failure email goes out too.
+# Set these three repository secrets to the same values as in the calling app's Vercel project.
+env:
+  RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
+  EMAIL_FROM: ${{ secrets.EMAIL_FROM }}
+  BOT_ALERT_TO: ${{ secrets.BOT_ALERT_TO }}
+
 jobs:
   # Started by the website the moment an order is paid, so the customer is not waiting for the next lead run.
   orders:
@@ -74,7 +82,7 @@ jobs:
         run: python -m leadfinder.orders --db
       - name: Record the run (and email the owner if it failed)
         if: always()
-        run: python -m leadfinder.runs --job orders --result "${{ job.status }}" || echo "::warning::The run could not be recorded."
+        run: python -m leadfinder.runs --job orders --result "${{ job.status }}" || { echo "::error::The run could not be recorded (the owner was emailed directly where Resend is set)."; exit 1; }
 
   leads:
     if: ${{ !inputs.example && !inputs.orders }}
@@ -131,7 +139,7 @@ jobs:
         run: python -m leadfinder.orders --db 2>&1 | tee orders.log
       - name: Record the paid-order flyer run if it failed
         if: steps.orders.outcome == 'failure'
-        run: python -m leadfinder.runs --job orders --result failure || echo "::warning::The run could not be recorded."
+        run: python -m leadfinder.runs --job orders --result failure || { echo "::error::The run could not be recorded (the owner was emailed directly where Resend is set)."; exit 1; }
       # Lead flyers are no longer made here (remake.enabled is false in config.example.yaml): a lead
       # never sees a flyer before paying, and a paid order gets its own flyer, so they used the
       # Claude plan for pictures nobody received. The whole run is spent finding leads instead.
@@ -147,7 +155,7 @@ jobs:
         run: |
           if [ -z "$DATABASE_URL" ]; then exit 0; fi
           python -m leadfinder.runs --job daily-leads --result "${{ job.status }}" --summary output/run-summary.json \
-            || echo "::warning::The run could not be recorded."
+            || { echo "::error::The run could not be recorded (the owner was emailed directly where Resend is set)."; exit 1; }
       - uses: actions/upload-artifact@v7
         if: always()
         with:

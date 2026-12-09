@@ -36,6 +36,7 @@ export default async function Pay({ params, searchParams }) {
       <dl className="pay-rows">
         {rows.filter(([, v]) => v).map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}
       </dl>
+      {sp.processing && <p className="notice" role="status">Your payment is being processed by your bank. There is nothing more to pay: we email you as soon as it clears.</p>}
       {sp.problem && <p className="notice">The payment page didn&apos;t open. Try once more, or reply to our text and we&apos;ll sort it out.</p>}
       {stripeOn() ? (
         <form action={payNow}>

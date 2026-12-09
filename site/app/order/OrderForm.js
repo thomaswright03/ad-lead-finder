@@ -2,6 +2,9 @@
 import { startTransition, useActionState, useDeferredValue, useEffect, useRef, useState } from 'react';
 import { PACKAGES, TIERS, TURNAROUND, findPackage, money, priceOf } from '@/lib/site';
 import { checkPromo, placeOrder } from './actions';
+import { MAX_TOTAL } from '@/lib/orderCheck';
+import { shrink } from '@/lib/shrink';
+import { DRAFT_KEY } from './draft';
 import FlyerPreview from './FlyerPreview';
 import PicturePicker from './PicturePicker';
 
@@ -102,10 +105,57 @@ export default function OrderForm({ initialPackage, promo, payOn }) {
   // The signed amount and the charged amount are always the same: a code not checked yet is
   // checked first, and when that changes the price the order is not sent, so the customer sees the
   // new price in the agreement line before signing it. The server checks the amount again (agreed).
+  // The pictures must fit in one request (about 4 MB). Too big together: shrink them harder first;
+  // still too big, say so here and send nothing, so nothing typed is ever lost to a rejected upload.
+  const [tooBig, setTooBig] = useState('');
+  const fitPictures = async (fd) => {
+    const size = () => ['ad', 'photos'].flatMap((k) => fd.getAll(k)).reduce((n, f) => n + (typeof f === 'object' ? f.size : 0), 0);
+    if (size() <= MAX_TOTAL) return true;
+    for (const k of ['ad', 'photos']) {
+      const smaller = await Promise.all(fd.getAll(k).map((f) => (typeof f === 'object' && f.size ? shrink(f, 1200) : f)));
+      fd.delete(k);
+      smaller.forEach((f) => fd.append(k, f));
+    }
+    if (size() <= MAX_TOTAL) return true;
+    setTooBig(`Your pictures are too large to send together (${(size() / 1048576).toFixed(1)} MB; the limit is about 4 MB). Remove one or two photos above, then press the button again. Everything you typed is still here.`);
+    form.current?.querySelector('#photos')?.closest('.field')?.scrollIntoView({ block: 'center' });
+    return false;
+  };
+
+  // A draft of everything typed is kept in this tab, so a refresh (or a phone dropping the tab in the
+  // background) brings it back; leaving with unsent input asks first. The thank-you page clears it.
+  const dirty = useRef(false);
+  const saveDraft = () => {
+    if (!form.current) return;
+    const fields = Object.fromEntries([...new FormData(form.current).entries()].filter(([k, v]) => typeof v === 'string' && !['agreed', 'orderId'].includes(k)));
+    try { sessionStorage.setItem(DRAFT_KEY, JSON.stringify(fields)); } catch {}
+  };
+  useEffect(() => {
+    if (state) return;   // after a try the server's values are on the form already
+    let saved = null;
+    try { saved = JSON.parse(sessionStorage.getItem(DRAFT_KEY) || 'null'); } catch {}
+    if (!saved || !form.current) return;
+    for (const [k, val] of Object.entries(saved)) {
+      const el = /** @type {any} */ (form.current.elements.namedItem(k));
+      if (el && 'value' in el && !(el instanceof RadioNodeList) && el.type !== 'hidden' && el.type !== 'file' && !el.value) el.value = val;
+    }
+    if (saved.tier) setTier(saved.tier);
+    if (saved.qty) setQty(Number(saved.qty));
+    if (saved.phoneOn) setPhoneOn(saved.phoneOn);
+    if (saved.promo) setCode(saved.promo);
+    setTyped((t) => ({ ...t, ...Object.fromEntries(PREVIEWED.filter((k) => saved[k]).map((k) => [k, saved[k]])) }));
+  }, []);
+  useEffect(() => {
+    const warn = (e) => { if (dirty.current) { e.preventDefault(); e.returnValue = ''; } };
+    window.addEventListener('beforeunload', warn);
+    return () => window.removeEventListener('beforeunload', warn);
+  }, []);
+
   const submit = async (e) => {
     e.preventDefault();
     const el = e.currentTarget;
     setRepriced('');
+    setTooBig('');
     if (code.trim() && applied === null) {
       const r = await apply(code);
       const now = priceOf(pkg, r);
@@ -116,12 +166,15 @@ export default function OrderForm({ initialPackage, promo, payOn }) {
       }
     }
     const fd = new FormData(el);
+    if (!(await fitPictures(fd))) return;
+    dirty.current = false;   // sending: going on to the payment page must not ask "leave this page?"
     startTransition(() => action(fd));
   };
 
   return (
-    <form action={action} onSubmit={submit} onInput={onInput} className="form with-preview" ref={form} noValidate>
+    <form action={action} onSubmit={submit} onInput={(e) => { onInput(e); dirty.current = true; saveDraft(); }} onChange={() => { dirty.current = true; saveDraft(); }} className="form with-preview" ref={form} noValidate>
       {state?.error && <div className="err" ref={err} role="alert">{state.error}</div>}
+      {tooBig && <div className="err" role="alert">{tooBig}</div>}
 
       <fieldset>
         <legend>1. Pick your flyer</legend>

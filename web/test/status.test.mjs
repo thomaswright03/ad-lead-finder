@@ -168,3 +168,24 @@ test('a local or test copy never asks the live apps for their status: the addres
     delete process.env.ADMIN_STATUS_TOKEN;
   }
 });
+
+test('an Important row goes Down the moment something it needs is Down, and the overall status follows', async () => {
+  const { assemble, withNeeds } = await import('../lib/statusCore.js');
+  const r = (key, tier, status, detail = '') => ({ key, tier, name: key, status, detail, last_success: null });
+  const rows = [r('flyers_emailed', 'important', 'ok', 'Every finished flyer on a paid order has been emailed.'), r('resend', 'basic', 'down', 'RESEND_API_KEY is not set.'),
+    r('flyers_made', 'important', 'ok'), r('github', 'key', 'ok'), r('claude', 'key', 'ok'), r('job_orders', 'key', 'ok')];
+  const out = Object.fromEntries(withNeeds(rows).map((x) => [x.key, x]));
+  assert.equal(out.flyers_emailed.status, 'down');
+  assert.match(out.flyers_emailed.detail, /"resend" is down \(RESEND_API_KEY is not set\)/);
+  assert.equal(out.flyers_made.status, 'ok');
+  assert.equal(assemble('x', rows).overall, 'down');
+  // The dispatch that starts flyer runs is broken: flyers can't be made either.
+  const noDispatch = rows.map((x) => (x.key === 'resend' ? { ...x, status: 'ok' } : x.key === 'github' ? { ...x, status: 'down', detail: 'GITHUB_DISPATCH_TOKEN is missing.' } : x));
+  assert.equal(Object.fromEntries(withNeeds(noDispatch).map((x) => [x.key, x])).flyers_made.status, 'down');
+});
+
+test('"last success" is never made up: an OK row that never succeeded says never', async () => {
+  const { appRows } = await import('../lib/statusCore.js');
+  const rows = await appRows('web', { calls: async () => ({ status: 'ok', detail: 'fine' }) });
+  assert.equal(rows.find((x) => x.key === 'calls').last_success, null);
+});

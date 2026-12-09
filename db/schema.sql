@@ -85,6 +85,9 @@ alter table orders add column if not exists flyer_video bytea;   -- animated ord
 -- The finished flyer checked against the order in code (leadfinder/factcheck.py): '' = it matches,
 -- otherwise one problem per line, and the flyer is held for the owner instead of emailed. Null = not checked.
 alter table orders add column if not exists flyer_check text;
+-- Which flyer run is building the order right now, so two runs never build the same one. A claim
+-- older than CLAIM_MINUTES in leadfinder/orders.py belongs to a run that crashed and may be taken.
+alter table orders add column if not exists flyer_claimed_at timestamptz;
 -- A short order number for customers ("WAS-1001"). The long id stays the private key in pay and
 -- thank-you links. Existing orders are numbered when the column is added.
 create sequence if not exists order_number_seq start 1001;

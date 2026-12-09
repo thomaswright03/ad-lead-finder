@@ -34,6 +34,8 @@ from .scorer import _media_type
 log = logging.getLogger(__name__)
 
 ORDER_ID = re.compile(r"^[0-9a-f-]+$", re.I)
+# A run holds its claim on an order while it builds it; one this old is from a run that died.
+CLAIM_MINUTES = 90
 MAX_UPLOAD = 12_000_000
 
 
@@ -255,11 +257,16 @@ def tell_site(oid: str, site: str | None = None, post=None) -> bool:
 def make_from_db(db, limit: int = 5, include_unpaid: bool = False, only: str | None = None, **kw) -> dict:
     """Make flyers for paid orders in the database that don't have one, and save each back to its
     row. A failed one is left marked 'failed' so it isn't retried every run; --id retries it."""
+    # Claimed in one statement (skip locked): two runs at the same moment never take the same order.
     rows = db.execute(
-        """select id, data from orders
-           where (%s::text is not null and id = %s) or (%s::text is null and flyer_status is null and (status = 'paid' or %s))
-           order by created_at limit %s""",
-        (only, only, only, include_unpaid, limit),
+        """update orders set flyer_claimed_at = now()
+           where id in (
+             select id from orders
+             where ((%s::text is not null and id = %s) or (%s::text is null and flyer_status is null and (status = 'paid' or %s)))
+               and (flyer_claimed_at is null or flyer_claimed_at < now() - make_interval(mins => %s))
+             order by created_at limit %s for update skip locked)
+           returning id, data""",
+        (only, only, only, include_unpaid, CLAIM_MINUTES, limit),
     ).fetchall()
     log.info("%d order(s) to make", len(rows))
     counts: dict[str, int] = {}
@@ -280,7 +287,7 @@ def make_from_db(db, limit: int = 5, include_unpaid: bool = False, only: str | N
             db.execute("insert into order_flyers (order_id, n, html, png, video, caption) values (%s, %s, %s, %s, %s, %s)", (oid, n, extra.html, extra.png, extra.video, extra.caption))
         db.execute(
             """update orders set flyer_status = %s, flyer_html = %s, flyer_png = %s, flyer_video = %s,
-                 flyer_notes = %s, flyer_caption = %s, flyer_check = %s, flyer_made_at = now() where id = %s""",
+                 flyer_notes = %s, flyer_caption = %s, flyer_check = %s, flyer_made_at = now(), flyer_claimed_at = null where id = %s""",
             (
                 status,
                 first.html if done else None,

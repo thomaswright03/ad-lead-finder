@@ -164,7 +164,7 @@ test('no photo was good enough: the customer is told it takes an hour or two, th
   const sent = [];
   const alerts = [];
   const deps = {
-    get: async () => order, claim: async () => true, held: async () => false, deliver: async () => { throw new Error('no flyer to send'); },
+    get: async () => order, claim: async () => true, claimDelay: async () => true, held: async () => false, deliver: async () => { throw new Error('no flyer to send'); },
     alert: async (subject, text) => { alerts.push([subject, text]); return true; }, mailOn: () => true,
     send: async (mail) => { sent.push(mail); return { id: 'em_1' }; },
   };
@@ -272,4 +272,17 @@ test('the order agreement says which number and website go on the flyer', async 
   assert.deepEqual(row({ flyerPhone: '602-555-0199', website: 'acefence.com' }), ['On your flyer', 'Phone number 602-555-0199, website acefence.com.']);
   assert.deepEqual(row({ flyerPhone: '' }), ['On your flyer', 'No phone number.']);
   assert.equal(row({}), undefined);   // older orders, from before the question
+});
+
+test('a customer gets at most one "it may take an hour or two" email per order', async () => {
+  const order = { id: '20261209-abcdef', number: 1050, name: 'Pat', business: 'Once Pools', email: 'pat@example.com', status: 'paid', package: 'quality', flyer: { status: 'needs_photo', madeAt: '2026-12-09T15:00:00Z' } };
+  const sent = [];
+  const alerts = [];
+  let first = true;
+  const deps = { get: async () => order, claim: async () => true, claimDelay: async () => { const ok = first; first = false; return ok; }, held: async () => false,
+    deliver: async () => {}, alert: async (s, t) => { alerts.push(t); return true; }, mailOn: () => true, send: async (m) => { sent.push(m); return {}; } };
+  await flyerDone(order.id, deps);
+  await flyerDone(order.id, { ...deps, get: async () => ({ ...order, flyer: { ...order.flyer, madeAt: '2026-12-09T16:00:00Z' } }) });
+  assert.equal(sent.length, 1);
+  assert.match(alerts[1], /already told about the delay/);
 });
