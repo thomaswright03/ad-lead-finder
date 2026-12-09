@@ -19,13 +19,13 @@ function FieldError({ errors, name }) {
 }
 
 /**
- * @param {{ name: string, label: string, hint?: string, type?: string, full?: boolean, required?: boolean,
+ * @param {{ name: string, label: string, hint?: string, type?: string, full?: boolean, required?: boolean, note?: string,
  *   v?: any, errors?: any, [key: string]: any }} props
  */
-function Field({ name, label, hint, type = 'text', full, required, v, errors, ...rest }) {
+function Field({ name, label, hint, type = 'text', full, required, note = 'optional', v, errors, ...rest }) {
   return (
     <div className={'field' + (full ? ' full' : '') + (errors?.[name] ? ' has-err' : '')}>
-      <label htmlFor={name}>{label}{required ? '' : <span className="muted"> (optional)</span>}</label>
+      <label htmlFor={name}>{label}{required ? '' : <span className="muted"> ({note})</span>}</label>
       {type === 'textarea'
         ? <textarea id={name} name={name} defaultValue={v?.[name]} {...problem(errors, name)} {...rest} />
         : <input id={name} name={name} type={type} required={required} defaultValue={v?.[name]} {...problem(errors, name)} {...rest} />}
@@ -147,14 +147,14 @@ export default function OrderForm({ initialPackage, promo, payOn }) {
         <div className="fields">
           <div className={`field full${errors.ad ? ' has-err' : ''}`}>
             <PicturePicker id="ad" name="ad" limit={2} label="Screenshot of the ad or post you&apos;re boosting" cta="Add a screenshot of your ad"
-              hint="Add a screenshot of your ad, or paste your Facebook page link below. Up to 2 images; a phone screenshot is perfect." error={errors.ad} invalid={Boolean(errors.ad)} />
+              hint="A phone screenshot is perfect." error={errors.ad} invalid={Boolean(errors.ad)} />
           </div>
-          <Field name="page" type="url" label="Your Facebook page link" full v={v} errors={errors} placeholder="https://facebook.com/yourbusiness"
-            hint="Add a screenshot of your ad, or paste your Facebook page link. One of the two is needed." />
+          <Field name="page" type="url" label="Or your Facebook page link" note="if you have no screenshot" full v={v} errors={errors} placeholder="https://facebook.com/yourbusiness"
+            hint="We need one of the two: a screenshot of your ad or your Facebook page link." />
           <div className={`field full photo-ask${errors.photos ? ' has-err' : ''}`}>
             <PicturePicker id="photos" name="photos" limit={4} label="A photo of a real job or the problem you fix" extra={<span className="rec">Strongly recommended</span>}
               cta="Add a photo of a real job" error={errors.photos} onFiles={(f) => setPhotoFile(f[0] || null)} invalid={Boolean(errors.photos)}
-              hint="For example a green pool, a leaning fence or a dented garage door. Step back so the whole thing is in the shot. Up to 4. This becomes the background of your flyer. We never use AI people or fake before-and-afters." />
+              hint="For example a green pool, a leaning fence or a dented garage door. Step back so the whole thing is in the shot. This becomes the background of your flyer. We never use AI people or fake before‑and‑afters." />
           </div>
         </div>
       </fieldset>

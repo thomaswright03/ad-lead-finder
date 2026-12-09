@@ -4,6 +4,7 @@
 export const LATEST = {
   date: "December 9, 2026 (round 10 fixes: \"promo code\" wording, old Basic pay links, small polish)",
   frontend: [
+    "Order form, step 2 (Thomas, Dec 9): each step title now sits inside its card instead of cutting into the border; the screenshot and Facebook-link hints no longer repeat the same sentence (the link box reads \"Or your Facebook page link (if you have no screenshot)\"); \"Up to 2/4\" said once; \"before-and-afters\" no longer breaks across lines.",
     "Order site, thank-you and pay pages (and the paid email): for an order with no photo, the text now matches the photo flow. We look on their website first, then free libraries; if nothing fits, it may take an hour or two longer and there is nothing for them to do (it no longer says we will ask them for a photo). Seen on the first live order of Dec 9 (WAS-1005).",
     "Order site: an old Basic order's pay link opens again (Basic can no longer be picked for a new order); the order form shows \"That code is not valid\" once, not twice.",
     "Calling app, Settings: the heading no longer repeats \"Settings / Settings\"; the Database backup card says each night's copy is restore-checked automatically (a test by hand in Neon is optional).",
