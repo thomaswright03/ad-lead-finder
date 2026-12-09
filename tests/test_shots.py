@@ -147,3 +147,26 @@ def test_screenshots_arriving_during_a_run_are_read_by_the_same_run(db):
     stats = {}
     added = shots.work(db, read=read, lookup=lambda b, c: "", stats=stats)
     assert len(calls) == 2 and len(added) == 2 and stats["shots"] == 2 and stats["added"] == 2
+
+
+def test_make_flyers_stops_after_its_time_budget(monkeypatch):
+    from leadfinder import remake as remaker
+    from leadfinder import shots
+
+    made = []
+
+    class FakeStore:
+        def used_photos(self):
+            return set()
+
+        def leads_without_flyer(self, limit, page_ids):
+            return [{"page_id": p, "business": f"Biz {p}"} for p in page_ids]
+
+        def save_flyer(self, page_id, flyer):
+            made.append(page_id)
+
+    ticks = iter([0, 0, 100, 600])  # start, before 1st, before 2nd, before 3rd (past the budget)
+    monkeypatch.setattr(remaker, "available", lambda: True)
+    monkeypatch.setattr(remaker, "remake", lambda d, used_photos: None)
+    shots.make_flyers(FakeStore(), ["a", "b", "c"], budget=300, clock=lambda: next(ticks))
+    assert made == ["a", "b"]
