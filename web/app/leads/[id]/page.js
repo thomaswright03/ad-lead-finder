@@ -22,10 +22,14 @@ export default async function Lead({ params }) {
   if (!Number.isInteger(id)) notFound();
   const [lead] = await sql`select * from leads where id = ${id}`;
   if (!lead) notFound();
+  // A paid flyer for this lead stuck on "needs a photo": link straight to its page.
+  const [stuck] = await sql`select id from orders where data->>'leadId' = ${String(id)} and status = 'paid'
+                            and flyer_status in ('needs_photo', 'failed') order by created_at desc limit 1`.catch(() => []);
   return (
     <>
       <Nav current="leads" />
       <main>
+        {stuck && <p className="notice"><b>Their paid flyer needs a photo.</b> <a href={`/flyers/${stuck.id}`}>Add one and make the flyer</a></p>}
         <LeadCard lead={lead} />
         <section className="card"><DeleteLead leadId={lead.id} name={lead.business} /></section>
       </main>

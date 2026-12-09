@@ -2,18 +2,17 @@
 // reading code. Each round REPLACES this content: the date, the frontend changes first (what you
 // will see and where), then everything that changed.
 export const LATEST = {
-  date: "December 9, 2026 (round 9: no lead flyers before payment, signed price = charged price)",
+  date: "December 9, 2026 (flyer photos: the customer's website first, then an urgent email to you)",
   frontend: [
-    "Calling app, a lead's page: the \"Make the flyer again\" button is gone. A lead never gets a flyer before paying; paid orders keep their own \"Make the flyer again\" on the order site's Orders page.",
-    "Order site, order form: a typed promo code (for example FLYER40) now updates the price by itself a moment after typing, without pressing Apply, so the \"Typing your name signs the order agreement\" line always shows the price that will be charged. If a code is still being checked when you press the button, the order is held and you are shown the new price first.",
-    "Order site, thank-you page with payments not connected: one clear message (\"Your order is saved\", no card charged, flyer made once paid) instead of saying both \"paid\" and \"no card was charged\".",
+    "Calling app, Flyer made: each order opens its own page (/flyers/<order>). A flyer stuck on \"needs a photo\" shows what it is for, why each photo was turned down, a Google Images link with the free-to-use filter already on, the 4 steps to check a photo's licence, and an upload box with \"Make the flyer\".",
+    "Calling app, a lead's page: if that lead's paid flyer needs a photo, a yellow line at the top links straight to it.",
+    "Customer email when no photo fits: no longer asks them for a photo. It says we ran into an issue getting a good background photo, want the flyer to be perfect, and it may take about an hour or two; nothing for them to do.",
   ],
   all: [
-    "No lead flyers anywhere: the lead page button, its server action and the Daily leads workflow's \"remake\" job are removed; python -m leadfinder.remake now does nothing while remake.enabled is false (only --force, by hand, overrides it). Tests cover both.",
-    "Signed price = charged price: the order form sends the price shown in the agreement line, and the server refuses an order whose signed price differs from the price it would charge (unit test and browser test added).",
-    "Flyer photos: proven search phrases for hard trades run first (pool: \"green pool\", \"algae pool\", \"dirty swimming pool\", \"neglected pool\"...), and each phrase is also searched on Wikimedia Commons and, with an optional free PEXELS_API_KEY secret, on Pexels. Aimed at the golden set's pool order that found no usable photo; one Golden set run will prove it.",
-    "A lead's \"days running\" is now its longest-running active ad (what qualified it), not the age of the sample ad (unit test added).",
-    "Cleanup: the unused --flyers option and flyer code in the ad screenshots job were removed; comments and the README now say video advertisers are allowed and screenshot leads get no flyer.",
+    "Flyer maker, paid Quality and Animated orders without a customer photo: it first finds the business's own website (the order's website, else the Google Maps listing's), reads the home page and up to four of its gallery/project/service pages, downloads up to 12 large photos, and Claude grades them with the same four photo tests. Free stock photos are tried only if none passes (leadfinder/sitephotos.py, tests added).",
+    "When nothing passes: the customer gets the \"hour or two\" email and you get an email titled \"URGENT FLYER NOTICE: <business> needs a photo\" with a link to the order's page in the calling app. Adding a photo there replaces the order's photos and starts the flyer run; the finished flyer is emailed to the customer by itself.",
+    "Wikimedia Commons calls are spaced 1.5 seconds apart: the golden run of Dec 9 was refused 136 times (\"429 Too Many Requests\") for asking too fast.",
+    "Setting (optional, order site): LEADS_APP_URL, the calling app's address for the urgent email's link; it defaults to lead-calls-parkless.vercel.app.",
   ],
 };
 

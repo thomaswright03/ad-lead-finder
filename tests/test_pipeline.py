@@ -1002,3 +1002,24 @@ def test_a_lead_shows_its_longest_running_ad_not_the_sample_ads_age():
     assert lead_row(lead, for_sheet=False)[HEADERS.index("Days running")] == 189
     assert hand_row(lead)[HAND_HEADERS.index("Days running")] == 189
     assert plain_lead(sample, 5).days_up == 133  # unknown longest: the ad's own age
+
+
+def test_remake_tries_the_business_own_website_photos_first(tmp_path, monkeypatch):
+    """Photos from the business's own site are graded before any stock photo; a winner there means
+    no stock search at all."""
+    import stat
+
+    from leadfinder import photos, remake
+
+    fake = tmp_path / "claude"
+    fake.write_text(FAKE_CLAUDE)
+    fake.chmod(fake.stat().st_mode | stat.S_IEXEC)
+    monkeypatch.setattr(remake, "download_image", lambda url: (b"\x89PNG\r\n\x1a\n", "image/png"))
+    monkeypatch.setattr(remake, "render", lambda html, png, wait_ms=0: Path(png).write_bytes(b"png") or True)
+    monkeypatch.setattr(photos, "download_image", lambda url: (_ for _ in ()).throw(AssertionError("stock photo fetched")))
+    monkeypatch.setattr(photos, "search_everywhere", lambda q: (_ for _ in ()).throw(AssertionError("stock search")))
+    d = {"business": "Test Fence Co", "button": "Call now", "post_text": "CALL NOW", "ad_image_url": "https://x/y.png"}
+    site = [(_jpeg(), "https://testfence.com/img/job1.jpg"), (_jpeg(), "https://testfence.com/img/job2.jpg")]
+    flyer = remake.remake(d, command=str(fake), used_photos={"https://unsplash.com/photos/USEDUSEDUSE"}, site_photos=site)
+    assert flyer.photo_page == "https://testfence.com/img/job2.jpg" and not flyer.needs_photo
+    assert "website: picked 2 of 2" in flyer.review and "(own website)" in flyer.photo_by

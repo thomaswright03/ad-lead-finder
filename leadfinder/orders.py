@@ -104,6 +104,20 @@ def build(order: dict, d: dict, photo: bytes | None, version: int = 1, **kw):
     return flyer
 
 
+def own_photos(order: dict, photo: bytes | None, find=None) -> list[tuple[bytes, str]]:
+    """Photos from the business's own website, for a flyer that needs a background photo (not Basic,
+    no photo from the customer). [] when there is no site or nothing on it is big enough."""
+    if photo or tier(order) == "basic":
+        return []
+    from . import sitephotos
+
+    site = sitephotos.website_for(order)
+    if not site:
+        log.info("  no website found for %s", order.get("business"))
+        return []
+    return (find or sitephotos.site_photos)(site)
+
+
 def build_all(order: dict, d: dict, photo: bytes | None, **kw) -> tuple[str, list]:
     """Every flyer the order paid for. Returns (status, flyers). A 3-pack is 'done' only when all
     three are finished, because the customer is sent all three together; a later version that
@@ -155,6 +169,7 @@ def pending(data_dir: Path, include_unpaid: bool = False, only: str | None = Non
 def make(order: dict, data_dir: Path, **kw) -> str:
     """Make one order's flyer or flyers. Returns 'done', 'needs_photo' or 'failed'."""
     d, photo = details(order, data_dir)
+    kw.setdefault("site_photos", own_photos(order, photo))
     status, flyers = build_all(order, d, photo, **kw)
     out = data_dir / "flyers" / order["id"]
     out.mkdir(parents=True, exist_ok=True)
@@ -221,7 +236,7 @@ def make_from_db(db, limit: int = 5, include_unpaid: bool = False, only: str | N
         }
         log.info("Order %s: %s", oid, order.get("business"))
         d, photo = details(order, None, files.get("ad"), files.get("photo"))
-        status, flyers = build_all(order, d, photo, **kw)
+        status, flyers = build_all(order, d, photo, **{"site_photos": own_photos(order, photo), **kw})
         done = status == "done"
         first = flyers[0] if flyers else None
         db.execute("delete from order_flyers where order_id = %s", (oid,))

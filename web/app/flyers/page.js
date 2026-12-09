@@ -11,8 +11,8 @@ const STATE = {
   needs_photo: ['Needs a photo', 's-bad'], failed: ['Could not be made', 's-bad'], done: ['Made', 's-good'], making: ['Being made', ''],
 };
 
-// Step 6, Flyer made: every paid order and where its flyer is. Remaking a stuck flyer (new photo,
-// new details) is done on the website's orders page, which has the upload form.
+// Step 6, Flyer made: every paid order and where its flyer is. A stuck flyer opens its own page
+// (/flyers/<order id>), where the owner adds a photo he found and makes it again.
 export default async function Flyers() {
   await requireAuth();
   const rows = await safe(sql`
@@ -23,6 +23,7 @@ export default async function Flyers() {
   const stuck = rows.filter((r) => r.flyer_status === 'needs_photo' || r.flyer_status === 'failed').length;
   const making = rows.filter((r) => !r.flyer_status).length;
   const orders = `https://${SITE}/orders`;
+  const firstStuck = rows.find((r) => r.flyer_status === 'needs_photo' || r.flyer_status === 'failed');
 
   return (
     <>
@@ -38,7 +39,7 @@ export default async function Flyers() {
         {stuck > 0 && (
           <p className="notice">
             <b>{stuck} order{stuck === 1 ? ' needs' : 's need'} you.</b> The flyer could not be made, most often because no photo fit.{' '}
-            <a href={orders} target="_blank" rel="noreferrer">Add a photo and make it again on the website</a>
+            <a href={`/flyers/${firstStuck?.id}`}>Add a photo and make it again</a>
           </p>
         )}
         {!rows.length && <p className="empty"><b>No paid orders yet.</b><br />An order shows up here the moment it is paid.</p>}
@@ -51,7 +52,7 @@ export default async function Flyers() {
                   const [label, cls] = STATE[r.flyer_status || 'making'] || [r.flyer_status, ''];
                   return (
                     <tr key={r.id}>
-                      <td><b>{r.business || 'No name'}</b></td>
+                      <td><a href={`/flyers/${r.id}`}><b>{r.business || 'No name'}</b></a></td>
                       <td>{PACKAGES[r.package] || r.package || ''}{r.price ? ` · $${r.price}` : ''}</td>
                       <td className="muted">{fmtTime(r.paid_at || r.created_at)}</td>
                       <td><span className={`pill ${cls}`}>{label}</span></td>
