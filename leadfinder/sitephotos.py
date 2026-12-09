@@ -102,37 +102,85 @@ def _words(text: str) -> set[str]:
     return {w for w in re.findall(r"[a-z]{3,}", (text or "").lower()) if w not in _STOP}
 
 
-def own_pages(page_html: str, base: str, limit: int = MAX_PAGES - 1, about: str = "") -> list[str]:
-    """Up to ``limit`` of the site's own pages that likely show its work (gallery, projects, services).
-    Pages whose address or link text shares words with ``about`` (the order's service, e.g. "green
-    pool cleanup") come first: that page usually has the photo of exactly the problem."""
-    host = urlparse(base).netloc.lower().removeprefix("www.")
-    want = _words(about)
-    matched: list[str] = []
+def _same_site(url: str, host: str, base: str) -> bool:
+    p = urlparse(url)
+    return (
+        p.scheme in ("http", "https")
+        and p.netloc.lower().removeprefix("www.") == host
+        and url.rstrip("/") != base.rstrip("/")
+        and not re.search(r"\.(pdf|jpe?g|png|gif|zip|xml)$", p.path, re.I)
+    )
+
+
+def _rank(urls_labels: list[tuple[str, str]], want: set[str]) -> list[str]:
+    """Pages sharing words with the service, most shared words first ("green-pool-cleanup" beats
+    "pool-cleaning" for "green pool cleanup")."""
+    scored = []
+    for i, (url, label) in enumerate(urls_labels):
+        n = len(want & _words(urlparse(url).path + " " + label))
+        if n:
+            scored.append((-n, i, url))
     out: list[str] = []
-    for href, label in _LINK.findall(page_html):
-        url = urljoin(base, href.strip()).split("#")[0]
-        p = urlparse(url)
-        if p.scheme not in ("http", "https") or p.netloc.lower().removeprefix("www.") != host or url.rstrip("/") == base.rstrip("/"):
-            continue
-        if want and want & _words(p.path + " " + re.sub(r"<[^>]+>", " ", label)) and url not in matched:
-            matched.append(url)
-    out = matched[:limit]
-    for href, label in _LINK.findall(page_html):
-        url = urljoin(base, href.strip()).split("#")[0]
-        p = urlparse(url)
-        if p.scheme not in ("http", "https") or p.netloc.lower().removeprefix("www.") != host or url.rstrip("/") == base.rstrip("/"):
-            continue
-        if re.search(r"\.(pdf|jpe?g|png|gif|zip)$", p.path, re.I) or url in out:
-            continue
-        if _GOOD_PAGE.search(p.path) or _GOOD_PAGE.search(re.sub(r"<[^>]+>", " ", label)):
+    for _, _, url in sorted(scored):
+        if url not in out:
             out.append(url)
-        if len(out) >= limit:
-            break
     return out
 
 
-def site_photos(site: str, fetch=fetch_html, download=download_image, pause: float = PAUSE, about: str = "") -> list[tuple[bytes, str]]:
+def own_pages(page_html: str, base: str, limit: int = MAX_PAGES - 1, about: str = "", extra: list[str] = ()) -> list[str]:
+    """Up to ``limit`` of the site's own pages that likely show its work (gallery, projects, services).
+    Pages whose address or link text shares the most words with ``about`` (the order's service, e.g.
+    "green pool cleanup") come first: that page usually has the photo of exactly the problem.
+    ``extra`` are more of the site's pages (from its sitemap) that the home page may not link to."""
+    host = urlparse(base).netloc.lower().removeprefix("www.")
+    links = [(urljoin(base, h.strip()).split("#")[0], re.sub(r"<[^>]+>", " ", label)) for h, label in _LINK.findall(page_html)]
+    links = [(u, lab) for u, lab in links if _same_site(u, host, base)]
+    every = links + [(u, "") for u in extra if _same_site(u, host, base)]
+    out = _rank(every, _words(about))[:limit]
+    for url, label in links:
+        if len(out) >= limit:
+            break
+        if url not in out and (_GOOD_PAGE.search(urlparse(url).path) or _GOOD_PAGE.search(label)):
+            out.append(url)
+    return out
+
+
+_LOC = re.compile(r"<loc>\s*([^<\s]+)\s*</loc>", re.I)
+
+
+def sitemap_pages(site: str, fetch_text=None, max_maps: int = 4) -> list[str]:
+    """The site's pages from its sitemap (sitemap.xml, wp-sitemap.xml or sitemap_index.xml), following
+    an index into a few of its page and post sitemaps. [] when there is none."""
+    fetch_text = fetch_text or _fetch_text
+    root = site.rstrip("/")
+    for name in ("/sitemap.xml", "/wp-sitemap.xml", "/sitemap_index.xml"):
+        text = fetch_text(root + name)
+        if not text:
+            continue
+        locs = [htmllib.unescape(x) for x in _LOC.findall(text)]
+        maps = [u for u in locs if u.lower().endswith(".xml")]
+        pages = [u for u in locs if not u.lower().endswith(".xml")]
+        maps.sort(key=lambda u: 0 if re.search(r"page|service", u, re.I) else 1 if "post" in u.lower() else 2)
+        for m in maps[:max_maps]:
+            pages += [htmllib.unescape(x) for x in _LOC.findall(fetch_text(m) or "") if not x.lower().endswith(".xml")]
+        if pages:
+            return pages[:500]
+    return []
+
+
+def _fetch_text(url: str, timeout: float = 15, max_bytes: int = 2_000_000) -> str:
+    """Any text file (a sitemap is XML, which fetch_html refuses), or ''."""
+    import urllib.request
+
+    try:
+        req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0 (X11; Linux x86_64) Chrome/131.0 Safari/537.36"})
+        with urllib.request.urlopen(req, timeout=timeout) as r:
+            return r.read(max_bytes).decode("utf-8", "replace")
+    except (OSError, ValueError):
+        return ""
+
+
+def site_photos(site: str, fetch=fetch_html, download=download_image, pause: float = PAUSE, about: str = "", sitemap=None) -> list[tuple[bytes, str]]:
     """(image bytes, image address) for up to MAX_IMAGES larger photos on the website, photos from
     the page about ``about`` (the order's service) first. [] when the site can't be read or has none."""
     from io import BytesIO
@@ -144,7 +192,8 @@ def site_photos(site: str, fetch=fetch_html, download=download_image, pause: flo
         log.info("  website %s could not be read", site[:80])
         return []
     base = final or site
-    pages = own_pages(home, base, about=about)
+    extra = (sitemap or sitemap_pages)(base) if about else []
+    pages = own_pages(home, base, about=about, extra=extra)
     urls: list[str] = []
     for page in pages:  # the matching service page first, the home page's own pictures after them
         time.sleep(pause)

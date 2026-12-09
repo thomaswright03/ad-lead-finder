@@ -42,7 +42,7 @@ def test_site_photos_downloads_big_pictures_only():
                 return jpg(w, h), "image/jpeg"
         return None
 
-    got = sitephotos.site_photos("https://acmepools.com", fetch=fetch, download=download, pause=0)
+    got = sitephotos.site_photos("https://acmepools.com", fetch=fetch, download=download, pause=0, sitemap=lambda b: [])
     assert [u for _, u in got] == ["https://acmepools.com/img/job1.jpg", "https://acmepools.com/img/hero.jpg", "https://acmepools.com/img/pool-1600.jpg"]
 
 
@@ -89,3 +89,16 @@ def test_wikimedia_is_skipped_for_the_run_after_its_first_refusal(monkeypatch):
     assert photos.commons_search("green pool") == []
     assert photos.commons_lookup("File:A.jpg") is None and photos.commons_search("algae pool") == []
     assert len(calls) == 1 and photos._commons_off
+
+
+def test_sitemap_finds_the_service_page_the_home_page_does_not_link():
+    maps = {
+        "https://acmepools.com/sitemap.xml": "",
+        "https://acmepools.com/wp-sitemap.xml": "<sitemapindex><sitemap><loc>https://acmepools.com/wp-sitemap-posts-page-1.xml</loc></sitemap></sitemapindex>",
+        "https://acmepools.com/wp-sitemap-posts-page-1.xml": "<urlset><url><loc>https://acmepools.com/pool-cleaning/</loc></url><url><loc>https://acmepools.com/green-pool-cleanup-services/</loc></url></urlset>",
+    }
+    pages = sitephotos.sitemap_pages("https://acmepools.com/", fetch_text=lambda u: maps.get(u, ""))
+    assert pages == ["https://acmepools.com/pool-cleaning/", "https://acmepools.com/green-pool-cleanup-services/"]
+    ranked = sitephotos.own_pages(HOME, "https://acmepools.com/", about="green pool cleanup", extra=pages)
+    assert "https://acmepools.com/green-pool-cleanup-services/" in ranked[:2]
+    assert ranked.index("https://acmepools.com/pool-cleaning/") > 1
