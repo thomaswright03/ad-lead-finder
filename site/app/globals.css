@@ -129,7 +129,7 @@ legend ~ * { clear: both; }
 .field small { display: block; color: var(--muted); font-size: var(--fs-xs); margin-top: var(--space-1); }
 .phone-on .label { display: block; font-weight: 600; font-size: var(--fs-md); margin-bottom: var(--space-2); }
 .phone-on label.choice { display: flex; align-items: center; gap: var(--space-2); font-weight: 500; min-height: 44px; margin: 0; cursor: pointer; }
-.phone-on label.choice input { width: auto; margin: 0; }
+.phone-on label.choice input { width: 22px; height: 22px; flex: none; margin: 0; accent-color: var(--red); }
 input[type=text], input[type=search], input[type=email], input[type=tel], input[type=url], input[type=password], textarea, select { width: 100%; font: inherit; color: var(--ink); background: var(--bg); border: 1px solid var(--line); border-radius: 10px; padding: var(--space-3) var(--space-3); }
 input:focus, textarea:focus { outline: 2px solid var(--blue); outline-offset: 1px; }
 input[type=file] { max-width: 100%; font: inherit; color: var(--muted); }
@@ -155,7 +155,7 @@ th, td { padding: var(--space-3) var(--space-3) var(--space-3) 0; border-bottom:
 .qty { display: flex; gap: var(--space-3); flex-wrap: wrap; margin-top: var(--space-4); }
 .qty label { border: 2px solid var(--line); border-radius: 999px; padding: var(--space-2) var(--space-4); cursor: pointer; font-weight: 600; }
 .qty label:has(input:checked) { border-color: var(--red); background: rgba(255,45,61,.07); }
-.qty input { accent-color: var(--red); margin: 0 var(--space-2) 0 0; }
+.qty input { accent-color: var(--red); margin: 0 var(--space-2) 0 0; flex: none; }
 .hero-ex { margin: 0; }
 .hero-ex figcaption { text-align: center; margin-top: var(--space-4); font-size: var(--fs-sm); }
 .examples { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); max-width: 760px; margin-inline: auto; gap: var(--space-6); margin-top: var(--space-8); }
@@ -230,7 +230,9 @@ th, td { padding: var(--space-3) var(--space-3) var(--space-3) 0; border-bottom:
 .legal ul { padding-left: var(--space-6); }
 .legal li { margin-bottom: var(--space-2); }
 .legal a, .agree a, .foot-links a { color: inherit; text-decoration: underline; }
-.foot-links { display: flex; gap: var(--space-5); flex-wrap: wrap; }
+.foot-links { display: flex; gap: var(--space-2) var(--space-5); flex-wrap: wrap; }
+/* Footer links are full 44px tap targets on phones. */
+.foot-links a { display: inline-flex; align-items: center; min-height: 44px; }
 .agree { font-size: var(--fs-sm); margin-top: var(--space-3); }
 
 /* Promo code box on the order form */
@@ -259,7 +261,7 @@ th, td { padding: var(--space-3) var(--space-3) var(--space-3) 0; border-bottom:
 /* Big enough to tap on a phone (44 px) */
 .form .btn, .promo-row .btn, .pick label, .qty label { min-height: 44px; }
 .qty label { display: inline-flex; align-items: center; }
-.form input[type=radio], .form input[type=checkbox] { width: 20px; height: 20px; vertical-align: -4px; }
+.form input[type=radio], .form input[type=checkbox] { width: 22px; height: 22px; vertical-align: -5px; accent-color: var(--red); }
 .field.promo small.promo-ok { color: var(--good); }
 .field.promo small.promo-bad { color: var(--err-ink); }
 
