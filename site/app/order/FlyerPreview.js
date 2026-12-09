@@ -47,8 +47,8 @@ function FlyerPreview({ values, photo = null }) {
     <aside className="preview" aria-labelledby="preview-title" data-testid="flyer-preview">
       <h3 id="preview-title">Your words on our example design</h3>
       <p className="muted preview-note">
-        {mine ? 'Updates as you type.' : 'Start typing your business details and they appear here.'} This is a rough example, not your finished flyer: yours is made from your
-        details and photo after you order.
+        {mine ? 'Updates as you type.' : 'Start typing your business details and they appear here. The price and deal shown now are made-up examples, not our prices.'} This is a
+        rough example, not your finished flyer: yours is made from your details and photo after you order.
       </p>
       <div
         className={`pv-flyer${photo ? ' has-photo' : ''}`}

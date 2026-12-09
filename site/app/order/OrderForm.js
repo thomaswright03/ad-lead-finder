@@ -260,7 +260,13 @@ export default function OrderForm({ initialPackage, promo, payOn }) {
               <input type="radio" name="tier" value={t.id} checked={tier === t.id} onChange={() => setTier(t.id)} />
               <strong>{t.name}</strong>
               <div className="p">
-                <b>{money(qty === 3 ? t.pack : t.single)}</b>
+                {applied ? (
+                  <>
+                    <s className="was">{money(qty === 3 ? t.pack : t.single)}</s> <b>{money(priceOf(findPackage(qty === 3 ? `${t.id}-3` : t.id) || pkg, applied))}</b>
+                  </>
+                ) : (
+                  <b>{money(qty === 3 ? t.pack : t.single)}</b>
+                )}
               </div>
             </label>
           ))}
@@ -405,10 +411,8 @@ export default function OrderForm({ initialPackage, promo, payOn }) {
             }}
             {...problem(errors, 'promo')}
           />
-          <button type="button" className="btn ghost" onClick={() => apply()}>
-            Apply
-          </button>
         </div>
+        {!applied && applied !== false && <small className="muted">Checked by itself as you type.</small>}
         {applied && (
           <small className="promo-ok">
             Code {applied.code} applied: {applied.percent}% off.
