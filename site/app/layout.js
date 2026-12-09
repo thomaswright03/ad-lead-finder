@@ -2,10 +2,16 @@ import './globals.css';
 import Link from 'next/link';
 import { CONTACT_EMAIL, LEGAL_NAME } from '@/lib/site';
 import { BUSINESS } from '@/lib/site';
+import { siteUrl } from '@/lib/urls';
 
+const DESCRIPTION = 'We remake your boosted Facebook and Instagram post into a flyer that gets calls.';
+// Link previews (texts, Facebook, X): the title, the line above and app/opengraph-image.png.
 export const metadata = {
+  metadataBase: new URL(siteUrl({ self: true })),
   title: `${BUSINESS}: better Facebook ads for local businesses`,
-  description: 'We remake your boosted Facebook and Instagram post into a flyer that gets calls.',
+  description: DESCRIPTION,
+  openGraph: { type: 'website', siteName: BUSINESS, title: `${BUSINESS}: flyers that get calls`, description: DESCRIPTION },
+  twitter: { card: 'summary_large_image', title: `${BUSINESS}: flyers that get calls`, description: DESCRIPTION, images: ['/opengraph-image.png'] },
 };
 // The site is dark only: the phone's bars and the browser's own controls (scroll bars, date and
 // file pickers, autofill) are dark too.
