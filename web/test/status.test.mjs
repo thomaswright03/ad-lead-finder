@@ -177,12 +177,12 @@ test('the watchdog emails a short day once its afternoon run is in, and never a 
   );
 });
 
-test('the Ad screenshots row: hourly 7:37 AM to 8:37 PM, Down when the last run failed, Warning when a screenshot waits', async () => {
+test('the Ad screenshots row: every 3 hours 7:37 AM to 7:37 PM, Down when the last run failed, Warning when a screenshot waits', async () => {
   const { shotsState, shotHours, DB_ROWS } = await import('../lib/statusCore.js');
   assert.ok(DB_ROWS.some(([key, tier]) => key === 'job_shots' && tier === 'key'));
   const now = at('2026-12-09T18:00:00Z'); // 11 AM Phoenix
-  assert.equal(nextRun('ad-shots', now).toISOString(), '2026-12-09T18:37:00.000Z');
-  assert.equal(nextRun('ad-shots', at('2026-12-10T04:00:00Z')).toISOString(), '2026-12-10T14:37:00.000Z'); // after 8:37 PM: next morning
+  assert.equal(nextRun('ad-shots', now).toISOString(), '2026-12-09T20:37:00.000Z');
+  assert.equal(nextRun('ad-shots', at('2026-12-10T04:00:00Z')).toISOString(), '2026-12-10T14:37:00.000Z'); // after 7:37 PM: next morning
   const ok = [{ result: 'success', started_at: at('2026-12-09T17:37:00Z'), finished_at: at('2026-12-09T17:38:00Z'), detail: 'No screenshots were waiting.' }];
   assert.equal(shotsState(jobState('ad-shots', ok, now), {}, now).status, 'ok');
   const failed = shotsState(jobState('ad-shots', [{ ...ok[0], result: 'failure' }], now), { waiting: 1 }, now);
