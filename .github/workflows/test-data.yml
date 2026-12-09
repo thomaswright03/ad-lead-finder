@@ -1,0 +1,39 @@
+name: Test data cleanup
+
+# Lists what looks like test data in the live database (read only), and deletes only what the owner
+# approved: the orders and leads named in cleanup/approved.txt. See leadfinder/testdata.py. The
+# no-call lists are never touched. The nightly Database backup is the way back.
+on:
+  push:
+    branches: [claude/project-thread-n3tr91]
+    paths: ["cleanup/**", "leadfinder/testdata.py", ".github/workflows/test-data.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: test-data
+  cancel-in-progress: false
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  cleanup:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      DATABASE_URL: ${{ secrets.DATABASE_URL }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - run: pip install -q "psycopg[binary]>=3.2"
+      - name: Delete what the owner approved
+        if: hashFiles('cleanup/approved.txt') != ''
+        run: python -m leadfinder.testdata delete cleanup/approved.txt
+      - name: What looks like test data now (read only)
+        run: python -m leadfinder.testdata list
