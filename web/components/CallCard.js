@@ -76,7 +76,9 @@ export default async function CallCard({ lead }) {
           : lead.phone && <span className="cc-phone">{lead.phone}</span>}
         {lead.ad_library_url
           ? <a className="cc-ads" href={lead.ad_library_url} target="_blank" rel="noreferrer">See their ads <span aria-hidden="true">↗</span></a>
-          : <span className="cc-ads none">From your own list, no ad saved</span>}
+          : lead.source === 'screenshot' && lead.ad_image_url
+            ? <a className="cc-ads" href={lead.ad_image_url} target="_blank" rel="noreferrer">Your screenshot of their ad <span aria-hidden="true">↗</span></a>
+            : <span className="cc-ads none">From your own list, no ad saved</span>}
       </div>
 
       {busyWith && <p className="notice"><b>{busyWith} has this lead open right now.</b> Wait until they log what happened (or {HOLD_MINUTES} minutes) before calling, so the business is not phoned twice.</p>}
@@ -112,12 +114,12 @@ export default async function CallCard({ lead }) {
         {canCall && <div className="say"><b>What to say</b><p>“{callScript(lead)}”</p></div>}
         {(lead.ad_image_url || lead.lazy_reasons || lead.page_url || lead.post_text) && (
           <div className="adrow">
-            <AdImage src={lead.ad_image_url} href={lead.ad_library_url} />
+            <AdImage src={lead.ad_image_url} href={lead.ad_library_url || lead.ad_image_url} />
             <div>
               {lead.lazy_reasons && <p className="weak"><b>What is weak about their ad</b>{lead.lazy_reasons}</p>}
               {facts.length > 0 && <p className="muted">{facts.join(' · ')}</p>}
               <p className="links">
-                {lead.page_url && <a href={lead.page_url} target="_blank" rel="noreferrer">Facebook page</a>}
+                {lead.page_url && <a href={lead.page_url} target="_blank" rel="noreferrer">{lead.page_url.includes('instagram.com') ? 'Instagram' : 'Facebook page'}</a>}
                 {lead.messenger_url && <a href={lead.messenger_url} target="_blank" rel="noreferrer">Messenger</a>}
                 {texts > 0 && <Link href={`/texts?c=${ten}`}>Their texts ({texts})</Link>}
               </p>

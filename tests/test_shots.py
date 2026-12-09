@@ -1,0 +1,111 @@
+"""Leads from texted screenshots (leadfinder/shots.py)."""
+
+import os
+
+import pytest
+
+from leadfinder import shots
+from leadfinder.shots import Found, parse_answer
+
+
+def test_reads_claudes_answer():
+    text = (
+        'Here you go:\n[{"business": "Sunny Pools LLC", "handle": "@sunnypoolsaz", "phone": "(480) 555-0199",'
+        ' "city": "Mesa", "trade": "pool cleaning", "ad_text": "CALL NOW", "problems": ["no offer", "made up"], "pictures": ["shot-1.png"]}]'
+    )
+    [f] = parse_answer(text)
+    assert (f.business, f.handle, f.phone, f.city, f.trade) == ("Sunny Pools LLC", "@sunnypoolsaz", "(480) 555-0199", "Mesa", "pool cleaning")
+    assert f.problems == ["no offer"]  # only the weak points the calling app knows
+    assert f.pictures == ["shot-1.png"]
+
+
+def test_handle_stands_in_for_a_missing_name_and_nothing_is_not_a_list():
+    assert parse_answer('[{"business": "", "handle": "@joeshvac"}]')[0].business == "@joeshvac"
+    assert parse_answer('[{"business": "", "handle": ""}]') == []
+    assert parse_answer("[]") == []
+    assert parse_answer("I could not open the file") is None
+    assert parse_answer("[not json]") is None
+
+
+def test_instagram_link():
+    assert shots.instagram_url("@sunny.pools_az") == "https://www.instagram.com/sunny.pools_az/"
+    assert shots.instagram_url("Sunny Pools") is None
+
+
+@pytest.fixture
+def db():
+    url = os.environ.get("TEST_DATABASE_URL")
+    if not url:
+        pytest.skip("TEST_DATABASE_URL not set")
+    from leadfinder.pgstore import connect
+
+    conn = connect(url)
+    conn.execute("delete from ad_shots")
+    conn.execute("delete from leads where source = 'screenshot' or page_id like 'shot-test%'")
+    yield conn
+    conn.close()
+
+
+def _shot(db, n=1):
+    t = db.execute("insert into texts (phone, direction, body) values ('8015550100', 'in', '') returning id").fetchone()[0]
+    png = b"\x89PNG\r\n\x1a\n" + b"0" * 20
+    ids = [db.execute("insert into text_media (text_id, media_type, data) values (%s, 'image/png', %s) returning id", (t, png)).fetchone()[0] for _ in range(n)]
+    return db.execute("insert into ad_shots (text_id, media_ids) values (%s, %s) returning id", (t, ids)).fetchone()[0], ids
+
+
+def test_phone_on_the_ad_goes_straight_to_call_today(db):
+    shot_id, ids = _shot(db, 2)
+    read = lambda pics: [Found("Sunny Pools", phone="480.555.0199", city="Mesa", trade="pool cleaning", problems=["no offer"], pictures=["shot-2.png"])]
+    looked = []
+    added = shots.work(db, read=read, lookup=lambda b, c: looked.append(b) or "")
+    assert added == ["shot:4805550199"] and looked == []
+    lead = db.execute("select kind, phone, phone_source, local_number, lazy_score, lazy_reasons, ad_image_url, source, status from leads where page_id = 'shot:4805550199'").fetchone()
+    assert lead == ("call", "480-555-0199", "screenshot", True, 9, "no offer", f"/api/texts/media/{ids[1]}", "screenshot", "new")
+    status, result = db.execute("select status, result from ad_shots where id = %s", (shot_id,)).fetchone()
+    assert status == "done" and result == "Added Sunny Pools (480-555-0199, from the ad) to Call today."
+
+
+def test_no_phone_uses_google_maps_then_no_phone_list(db):
+    _shot(db)
+    found = [Found("Desert Fence Co", city=""), Found("Nobody Knows Us")]
+    asked = []
+
+    def lookup(business, city):
+        asked.append((business, city))
+        return "602-555-0123" if business == "Desert Fence Co" else ""
+
+    added = shots.work(db, read=lambda p: found, lookup=lookup)
+    assert asked == [("Desert Fence Co", "Arizona"), ("Nobody Knows Us", "Arizona")]
+    assert len(added) == 2
+    rows = dict(db.execute("select business, kind || ':' || coalesce(phone_source, '-') from leads where source = 'screenshot'").fetchall())
+    assert rows == {"Desert Fence Co": "call:google maps", "Nobody Knows Us": "message:-"}
+
+
+def test_a_number_already_here_is_not_added_twice_and_outside_area_says_so(db):
+    db.execute("insert into leads (page_id, business, phone) values ('shot-test-old', 'Old Lead', '(623) 555-0111')")
+    _shot(db)
+    found = [Found("Same Biz New Name", phone="623-555-0111"), Found("Utah Roofing", phone="801-555-0177")]
+    added = shots.work(db, read=lambda p: found, lookup=lambda b, c: "")
+    assert added == ["shot:8015550177"]
+    result = db.execute("select result from ad_shots").fetchone()[0]
+    assert "already a lead (Old Lead)" in result and "not one we call" in result
+
+
+def test_unreadable_or_empty_screenshot_fails_with_a_reason(db):
+    _shot(db)
+    shots.work(db, read=lambda p: None, lookup=lambda b, c: "")
+    assert db.execute("select status from ad_shots").fetchone()[0] == "failed"
+    _shot(db)
+    shots.work(db, read=lambda p: [], lookup=lambda b, c: "")
+    assert db.execute("select result from ad_shots where status = 'failed' order by id desc").fetchone()[0].startswith("No ad")
+
+
+def test_flyer_maker_gets_the_texted_picture(db):
+    from leadfinder.pgstore import PgStore
+
+    _shot(db)
+    shots.work(db, read=lambda p: [Found("Sunny Pools", phone="480-555-0199")], lookup=lambda b, c: "")
+    store = PgStore.__new__(PgStore)
+    store.db = db
+    [d] = store.leads_without_flyer(page_ids=["shot:4805550199"])
+    assert d["ad_image"][1] == "image/png" and d["ad_image"][0].startswith(b"\x89PNG")
