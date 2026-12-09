@@ -548,3 +548,42 @@ def test_nah_means_no_phone_on_the_flyer():
         assert tb.flyer_phone(said, "6025550100") == "", said
     assert tb.flyer_phone("yes", "602-555-0100") == "6025550100"
     assert tb.flyer_phone("use 480 555 0199", "6025550100") == "4805550199"
+
+
+def test_usage_is_recorded_per_feature_and_the_handoff_check_uses_the_small_model(monkeypatch):
+    """Round 12: Claude Code answers in JSON, so each part of the bot's calls and tokens are logged,
+    and the yes/no handoff check runs on CHECK_MODEL (claude.json), not the writer's model."""
+    import json as _json
+
+    monkeypatch.setattr(tb, "USAGE", {})
+    cmds = []
+
+    class R:
+        returncode = 0
+        stderr = ""
+        stdout = _json.dumps(
+            {
+                "type": "result",
+                "is_error": False,
+                "result": '{"handoff": false}',
+                "total_cost_usd": 0.0012,
+                "usage": {"input_tokens": 900, "cache_read_input_tokens": 100, "output_tokens": 20},
+            }
+        )
+
+    def run(cmd, **kw):
+        cmds.append(cmd)
+        return R()
+
+    tb.ask_handoff("Sounds good, I'll get that started.", run=run, model="claude-opus-5-5")
+    assert cmds[0][cmds[0].index("--model") + 1] == tb.CHECK_MODEL != "claude-opus-5-5"
+    assert "--output-format" in cmds[0]
+    assert tb.USAGE["handoff check"] == {"calls": 1, "tokens_in": 1000, "tokens_out": 20, "cost_usd": 0.0012}
+    assert "handoff check: 1 call(s), 1,000 tokens in, 20 out" in tb.usage_line()
+
+    class Bad(R):
+        stdout = _json.dumps({"type": "result", "is_error": True, "result": "usage limit reached"})
+
+    monkeypatch.setattr(tb, "FAILURES", [])
+    assert tb.claude("hi", "system", run=lambda cmd, **kw: Bad()) is None
+    assert tb.FAILURES == ["usage limit reached"]

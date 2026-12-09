@@ -52,7 +52,7 @@ from .botsql import (
     NEED_REPLY,
 )
 from .botsql import DRIP_DONE as DRIP_DONE  # re-exported: botlab and the contract test read it here
-from .pins import BOT_MODEL
+from .pins import BOT_MODEL, CHECK_MODEL
 from .pins import describe as pins
 
 log = logging.getLogger(__name__)
@@ -412,9 +412,31 @@ def claude_env() -> dict:
     return env
 
 
-def claude(prompt: str, system: str, *, command: str = "claude", model: str | None = None, timeout: int = 180, run=subprocess.run) -> str | None:
-    """One answer from Claude Code in print mode, with every tool switched off. None when it could not run."""
-    cmd = [command, "-p", prompt, "--system-prompt", system, "--tools", "", "--model", model or BOT_MODEL]  # pinned in claude.json
+# What each part of the bot used this run (calls, tokens, Claude Code's own cost figure), printed at
+# the end of the run so a change in usage shows up per feature (round 12).
+USAGE: dict[str, dict[str, float]] = {}
+
+
+def note_usage(feature: str, data: dict) -> None:
+    u = USAGE.setdefault(feature, {"calls": 0, "tokens_in": 0, "tokens_out": 0, "cost_usd": 0.0})
+    used = data.get("usage") or {}
+    u["calls"] += 1
+    u["tokens_in"] += sum(int(used.get(k) or 0) for k in ("input_tokens", "cache_read_input_tokens", "cache_creation_input_tokens"))
+    u["tokens_out"] += int(used.get("output_tokens") or 0)
+    u["cost_usd"] += float(data.get("total_cost_usd") or 0)
+
+
+def usage_line() -> str:
+    return (
+        "; ".join(f"{f}: {int(u['calls'])} call(s), {int(u['tokens_in']):,} tokens in, {int(u['tokens_out']):,} out, ${u['cost_usd']:.2f}" for f, u in sorted(USAGE.items()))
+        or "no Claude calls"
+    )
+
+
+def claude(prompt: str, system: str, *, command: str = "claude", model: str | None = None, timeout: int = 180, run=subprocess.run, feature: str = "reply") -> str | None:
+    """One answer from Claude Code in print mode, with every tool switched off. None when it could not run.
+    ``feature`` names the part of the bot asking, for the usage line at the end of the run."""
+    cmd = [command, "-p", prompt, "--system-prompt", system, "--tools", "", "--model", model or BOT_MODEL, "--output-format", "json"]  # pinned in claude.json
     with tempfile.TemporaryDirectory() as tmp:  # an empty folder: nothing of ours for it to read
         try:
             r = run(cmd, cwd=tmp, capture_output=True, text=True, timeout=timeout, stdin=subprocess.DEVNULL, env=claude_env())
@@ -431,7 +453,19 @@ def claude(prompt: str, system: str, *, command: str = "claude", model: str | No
         log.warning("claude failed: %s", why)
         FAILURES.append(why or f"exit code {r.returncode}")
         return None
-    return r.stdout
+    try:
+        data = json.loads(r.stdout)
+    except ValueError:
+        return r.stdout  # plain text (an older Claude Code, or a test stand-in)
+    if not isinstance(data, dict) or "result" not in data:
+        return r.stdout
+    if data.get("is_error"):
+        why = " ".join(str(data.get("result") or data.get("subtype") or "error").split())[:300]
+        log.warning("claude failed: %s", why)
+        FAILURES.append(why)
+        return None
+    note_usage(feature, data)
+    return str(data["result"])
 
 
 def known(trade: str | None = None, ad: str | None = None) -> str:
@@ -548,6 +582,8 @@ def read_handoff(raw: str | None) -> dict:
 
 
 def ask_handoff(draft: str, **kw) -> dict:
+    """A yes/no reading of a finished draft: the smaller CHECK_MODEL (claude.json), not the writer's model."""
+    kw = {**kw, "model": CHECK_MODEL, "feature": "handoff check"}
     return read_handoff(claude(HANDOFF_CHECK.format(draft=draft.replace('"', "'")), "You answer with one JSON object and nothing else.", **kw))
 
 
@@ -601,14 +637,14 @@ def ask_nudge(business: str, texts: list[tuple[str, str]], stage: int, *, code: 
     """Nudge 1 or 2 for a lead who went quiet. One redraft when the first answer can't be sent."""
     system = (NUDGE_1 if stage == 1 else NUDGE_2).format(sender=SENDER, business=business, site=SITE, facts=facts(code), skip=SKIP_BLOCK)
     prompt = f"Conversation so far:\n{transcript(texts)}\n\nWrite the output now."
-    out = claude(prompt, system, **kw)
+    out = claude(prompt, system, feature="nudge", **kw)
     if out is None:
         return Nudge(why=COULD_NOT_RUN)
     first = read_nudge(out)
     if first.text or first.skip:
         return first
     retry = f"\n\nYOUR PREVIOUS DRAFT COULD NOT BE SENT ({first.why}). Put only the text message itself between <text> and </text>, or answer with one SKIP line as described above."
-    out = claude(prompt + retry, system, **kw)
+    out = claude(prompt + retry, system, feature="nudge", **kw)
     return Nudge(why=COULD_NOT_RUN) if out is None else read_nudge(out)
 
 
@@ -942,14 +978,16 @@ def main() -> None:
     kw = {"model": args.model}
     if args.daily:
         if shutil.which("claude"):
-            review(db, ask=lambda prompt, system: claude(prompt, system, timeout=600, **kw))
+            review(db, ask=lambda prompt, system: claude(prompt, system, timeout=600, feature="daily review", **kw))
         if app:
             tell_app(db, app, "/api/bot/daily")
+        log.info("Claude use: %s", usage_line())
         return
     if not shutil.which("claude"):
         raise SystemExit("The `claude` command isn't installed.")
     done = work(db, phone=phone, ask=lambda b, t: ask_claude(b, t, **kw), nudge=lambda b, t, s: ask_nudge(b, t, s, **kw), check=lambda d: ask_handoff(d, **kw))
     log.info("%s", done)
+    log.info("Claude use: %s", usage_line())
     if app and db.execute("select 1 from bot_drafts where status = 'queued' limit 1").fetchone():
         tell_app(db, app)
     if FAILURES:

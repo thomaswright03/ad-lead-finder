@@ -139,8 +139,8 @@ def test_lead_search_times_agree_in_the_workflow_the_status_pages_and_the_runs()
     root = Path(__file__).resolve().parent.parent
     crons = re.findall(r'cron:\s*"(\d+) (\d+) \* \* \*"', (root / ".github/workflows/daily-leads.yml").read_text())
     from_yaml = sorted((int(h), int(m)) for m, h in crons)
-    js = re.search(r"'daily-leads':\s*\{[^}]*slots:\s*(\[\[.*?\]\])", (root / "shared/statusCore.js").read_text()).group(1)
-    from_js = sorted(tuple(pair) for pair in json.loads(js))
+    js = re.search(r"'daily-leads':\s*\{[^}]*?slots:\s*(\[\s*\[.*?\]\s*,?\s*\])", (root / "shared/statusCore.js").read_text(), re.S).group(1)
+    from_js = sorted(tuple(pair) for pair in json.loads(re.sub(r",\s*\]", "]", js)))  # Prettier adds trailing commas
     assert from_yaml == from_js == sorted(runs.LEAD_RUN_SLOTS_UTC) == [(13, 17), (21, 17)]
 
 

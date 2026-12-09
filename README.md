@@ -463,5 +463,8 @@ it at the real database.
 
 **GitHub Actions secrets**: `DATABASE_URL`, `CLAUDE_CODE_OAUTH_TOKEN` (from `claude setup-token`),
 and optionally `MAPS_SCRAPER` (path to a local Google Maps scraper; GitHub uses Docker). The workflows also read `TEXT_HELP_EMAIL`,
-`TEXT_COMPANY`, `TEXT_SENDER`, `TEXT_SITE`, `TEXT_PRICE`, `PROMO_CODE`, `FLYER_MODEL` and
-`TEXT_BOT_MODEL` when they are set; the two model names override `claude.json` for one run only.
+`TEXT_COMPANY`, `TEXT_SENDER`, `TEXT_SITE`, `TEXT_PRICE`, `PROMO_CODE`, `FLYER_MODEL`, `TEXT_BOT_MODEL` and
+`TEXT_CHECK_MODEL` when they are set; the model names override `claude.json` for one run only.
+The texting bot's yes/no handoff check uses the smaller `check_model` from `claude.json`, and every
+bot run ends its log with a "Claude use" line: calls, tokens and cost for each part (replies,
+nudges, handoff check, daily review).
