@@ -286,9 +286,15 @@ class Run:
         if len(fresh) < len(new_ads):
             log.info("    skipped %d: account already checked", len(new_ads) - len(fresh))
             self.funnel["account already checked"] += len(new_ads) - len(fresh)
-        kept, counts, reasons = prefilter(fresh, self.filter_cfg, self.all_ads)
+        dropped: list = []
+        kept, counts, reasons = prefilter(fresh, self.filter_cfg, self.all_ads, dropped)
         for reason, n in reasons.most_common():
             log.info("    skipped %d: %s", n, reason)
+        seen_drop: set[str] = set()
+        for ad, why in dropped:  # name each business dropped for its name or type, so the owner can check the rules
+            if ad.page_id not in seen_drop:
+                seen_drop.add(ad.page_id)
+                log.info("    drop  %s [%s]: %s | %s", ad.page_name, ", ".join(ad.page_categories or []) or "no category", why, ad.ad_library_url)
         self.funnel.update(reasons)
         self.funnel["companies to look up"] += len(kept)
 

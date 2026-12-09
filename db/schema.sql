@@ -381,3 +381,16 @@ begin
     insert into schema_fixes (name) values ('message-wording-2026-12-08');
   end if;
 end $$;
+
+-- 2026-12-09, owner's request: forget every company that was looked at and turned down (too many
+-- ads, a video ad, no phone...), so the next runs check them again under the looser filters of
+-- Dec 8 (fewer than 10 ads, 7 to 730 days, only bare personal names dropped). Companies that are
+-- leads stay marked, so no lead or called business comes back twice. Runs once, by name.
+do $$
+begin
+  if not exists (select 1 from schema_fixes where name = 'recheck-rejected-2026-12-09') then
+    delete from checked_pages c
+      where not c.listed and not exists (select 1 from leads l where l.page_id = c.page_id);
+    insert into schema_fixes (name) values ('recheck-rejected-2026-12-09');
+  end if;
+end $$;

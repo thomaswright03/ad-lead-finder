@@ -64,9 +64,10 @@ def active_ads_per_page(ads: list[Ad]) -> dict[str, int]:
     return dict(counts)
 
 
-def prefilter(ads: list[Ad], cfg: FilterConfig, all_ads: list[Ad] | None = None) -> tuple[list[Ad], dict[str, int], Counter]:
+def prefilter(ads: list[Ad], cfg: FilterConfig, all_ads: list[Ad] | None = None, dropped: list | None = None) -> tuple[list[Ad], dict[str, int], Counter]:
     """Return (kept ads, one per page), page ad counts, and why others were dropped.
-    ``all_ads`` is everything seen so far this run, used to count ads per page."""
+    ``all_ads`` is everything seen so far this run, used to count ads per page. When ``dropped``
+    is a list, each dropped business is appended as (ad, reason) so the run log can name it."""
     counts = active_ads_per_page(all_ads if all_ads is not None else ads)
     reasons: Counter[str] = Counter()
     best_per_page: dict[str, Ad] = {}
@@ -92,9 +93,13 @@ def prefilter(ads: list[Ad], cfg: FilterConfig, all_ads: list[Ad] | None = None)
             continue
         if cfg.skip_personal_pages and cfg.is_person(ad):
             reasons["page is a person's name"] += 1
+            if dropped is not None:
+                dropped.append((ad, "page is a person's name"))
             continue
         if why := cfg.business_type_problem(ad):
             reasons[why] += 1
+            if dropped is not None:
+                dropped.append((ad, why))
             continue
         # One ad per business: keep the longest-running one.
         cur = best_per_page.get(ad.page_id)

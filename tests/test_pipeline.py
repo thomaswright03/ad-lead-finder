@@ -971,3 +971,14 @@ def test_only_leads_in_our_area_codes_count_towards_the_daily_target(monkeypatch
     assert not run._stop(), "two leads outside our area codes do not reach a target of two"
     line = shortfall({"funnel": {"page has > 4 ads": 9, "duplicate page": 50}, "failed": {"runs a video ad": 2}})
     assert '"page has > 4 ads" (9)' in line and "filters.max_active_ads_per_page" in line and "2 runs a video ad" in line
+
+
+def test_prefilter_names_dropped_businesses():
+    from leadfinder.filters import prefilter as pf
+
+    kept, _, reasons = pf(ads(), FilterConfig(**STRICT))
+    dropped: list = []
+    kept2, _, reasons2 = pf(ads(), FilterConfig(**STRICT), None, dropped)
+    assert [a.page_id for a in kept2] == [a.page_id for a in kept] and reasons2 == reasons
+    named = sum(n for r, n in reasons.items() if r in ("page is a person's name", "blocked business type", "not a local service business"))
+    assert len(dropped) == named and all(isinstance(why, str) for _, why in dropped)
