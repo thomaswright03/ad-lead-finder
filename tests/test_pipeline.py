@@ -681,6 +681,8 @@ def test_remake_runs_claude_code_and_reads_the_flyer(tmp_path, monkeypatch):
         return True
 
     monkeypatch.setattr(remake, "render", fake_render)
+    searched = []  # the proven fence phrases are searched first (no network here: nothing comes back)
+    monkeypatch.setattr(photos, "search_everywhere", lambda q: searched.append(q) or [])
     d = {"business": "Test Fence Co", "button": "Call now", "post_text": "CALL NOW", "ad_image_url": "https://x/y.png"}
     used = {"https://unsplash.com/photos/USEDUSEDUSE"}
     debug = tmp_path / "debug"
@@ -693,6 +695,7 @@ def test_remake_runs_claude_code_and_reads_the_flyer(tmp_path, monkeypatch):
         "https://unsplash.com/photos/CCCCCCCCCCC/download?w=1440",
     ]
     assert flyer.photo_page.endswith("CCCCCCCCCCC") and flyer.photo_by == "C" and not flyer.needs_photo
+    assert searched == ["broken fence", "leaning fence", "damaged wooden fence"]
     # The photo is baked into the flyer, and the look-and-fix pass ran on top.
     assert "data:image/jpeg;base64," in flyer.html and "photo.jpg" not in flyer.html and "fixed" in flyer.html
     assert flyer.tags == "A1, C1" and flyer.png == b"png" and "REVIEW: FIXED" in flyer.review
