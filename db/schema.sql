@@ -115,6 +115,7 @@ create table if not exists texts (
   created_at timestamptz not null default now()
 );
 alter table texts add column if not exists pictures jsonb;   -- pictures we sent with it (web addresses)
+alter table texts add column if not exists error_code text;  -- Twilio's error for a text that did not arrive (status callback)
 create index if not exists texts_lead_idx on texts (lead_id, created_at);
 create unique index if not exists texts_sid_idx on texts (sid) where sid is not null;
 -- Numbers that replied STOP. Never texted again.

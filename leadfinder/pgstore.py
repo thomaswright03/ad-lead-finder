@@ -169,6 +169,14 @@ class PgStore:
                 (q, c.get("ads", 0), c.get("leads", 0) + c.get("message by hand", 0)),
             )
 
+    def lead_with_phone(self, digits: str, page_id: str) -> str | None:
+        """The business name of a saved lead on another page with this phone number (last 10 digits)."""
+        row = self.db.execute(
+            "select business from leads where page_id <> %s and right(regexp_replace(coalesce(phone, ''), '[^0-9]', '', 'g'), 10) = %s limit 1",
+            (page_id, digits[-10:]),
+        ).fetchone()
+        return row[0] if row else None
+
     def save_lead(self, lead, kind: str = "call") -> None:
         """Add a lead for the calling app. An existing lead is left alone, so call
         notes and status are never overwritten by a later run."""

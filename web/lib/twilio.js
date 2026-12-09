@@ -1,4 +1,5 @@
 import { createHmac, timingSafeEqual } from 'node:crypto';
+import { appUrl } from './appUrl';
 
 // Texting through your own Twilio number. Settings (real environment variables, never in code):
 //   TWILIO_ACCOUNT_SID, TWILIO_AUTH_TOKEN   from the Twilio console
@@ -25,6 +26,9 @@ export async function sendSms(to, body, post = fetch, pictures = []) {
   const form = new URLSearchParams({ To: `+1${digits}`, Body: body });
   form.set(from.startsWith('MG') ? 'MessagingServiceSid' : 'From', from);
   for (const url of (pictures || []).slice(0, 4)) form.append('MediaUrl', url);
+  // Twilio reports back whether it arrived (app/api/twilio/status), when this app has a public address.
+  const back = process.env.TEXT_STATUS_URL || `${appUrl()}/api/twilio/status`;
+  if (back.startsWith('https://')) form.set('StatusCallback', back);
   const sid = process.env.TWILIO_ACCOUNT_SID;
   let res;
   try {

@@ -225,7 +225,6 @@ def main() -> None:
         log.info("No CALLING_APP_URL, so no alert email can be asked for.")
 
 
-
 def email_owner_directly(subject: str, text: str, post=None) -> bool:
     """Email the owner through Resend's API, with no database (RESEND_API_KEY, EMAIL_FROM and
     BOT_ALERT_TO as repository secrets). False, with a log line, when it can't."""
@@ -236,7 +235,8 @@ def email_owner_directly(subject: str, text: str, post=None) -> bool:
     import urllib.request
 
     body = json.dumps({"from": sender, "to": [a.strip() for a in to.split(",") if a.strip()], "subject": subject[:200], "text": text}).encode()
-    req = urllib.request.Request("https://api.resend.com/emails", data=body, method="POST", headers={"Authorization": f"Bearer {key}", "Content-Type": "application/json", "User-Agent": "leadfinder"})
+    headers = {"Authorization": f"Bearer {key}", "Content-Type": "application/json", "User-Agent": "leadfinder"}
+    req = urllib.request.Request("https://api.resend.com/emails", data=body, method="POST", headers=headers)
     try:
         if post:
             post(req)

@@ -139,11 +139,10 @@ def says_no(body: str) -> bool:
     return bool(NOT_THEM.match(plain)) or bool(re.search(r"\b(wrong number|wrong person)\b", body or "", re.I))
 
 
-# The older written request, kept for a business that texted this number first and was never
-# called: it asks them to reply YES and ends with the fine print. The same text as consentRequest
-# in web/lib/consentWords.js when no person's name is on it.
+# The written request for a business that texted this number first and was never called: it asks
+# them to reply YES and ends with the fine print. It must not mention a call, since there was none.
 FINE_PRINT = "(You're agreeing to marketing texts from us, some automated. Not required to buy. Msg & data rates may apply. STOP to opt out.)"
-CONSENT_REQUEST = "Hey, it's {company}, following up on our call about ads for {business}. Can we text you a few examples and pricing? Reply YES and we'll send them.\n\n" + FINE_PRINT
+CONSENT_REQUEST = "Hey, it's {company}, thanks for your text. We make ads for local businesses like {business}. Can we text you a few examples and pricing? Reply YES and we'll send them.\n\n" + FINE_PRINT
 
 
 def consent_request(business: str) -> str:

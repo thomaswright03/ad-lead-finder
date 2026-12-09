@@ -37,6 +37,8 @@
 body { margin: 0; background: var(--bg); color: var(--ink); font: 16px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; -webkit-text-size-adjust: 100%; }
 a { color: var(--accent); }
 main { max-width: 860px; margin: 0 auto; padding: var(--space-5) var(--space-4) var(--space-16); }
+/* Pages built around a table get the room the table needs on a wide screen. */
+main.wide { max-width: 1280px; }
 h1 { font-size: var(--fs-3xl); line-height: 1.15; letter-spacing: -.02em; margin: 0 0 var(--space-1); }
 h2 { font-size: var(--fs-2xl); line-height: 1.2; letter-spacing: -.01em; margin: 0; }
 h2 a { color: inherit; text-decoration: none; }
@@ -160,7 +162,14 @@ table { width: 100%; border-collapse: collapse; }
 th { text-align: left; font-size: var(--fs-2xs); letter-spacing: .05em; text-transform: uppercase; color: var(--muted); font-weight: 700; }
 th, td { padding: var(--space-3) var(--space-3) var(--space-3) 0; border-bottom: 1px solid var(--line); vertical-align: top; }
 td a { font-weight: 600; text-decoration: none; }
-.scroll { overflow-x: auto; background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: var(--space-1) var(--space-4); }
+.scroll { overflow-x: auto; border: 1px solid var(--line); border-radius: 14px; padding: var(--space-1) var(--space-4);
+  /* A shadow on the side that has more to scroll to: it disappears once you reach that edge. */
+  background:
+    linear-gradient(to right, var(--card) 30%, transparent) left center / 40px 100% no-repeat local,
+    linear-gradient(to left, var(--card) 30%, transparent) right center / 40px 100% no-repeat local,
+    radial-gradient(farthest-side at 0 50%, rgba(0, 0, 0, .22), transparent) left center / 14px 100% no-repeat scroll,
+    radial-gradient(farthest-side at 100% 50%, rgba(0, 0, 0, .22), transparent) right center / 14px 100% no-repeat scroll,
+    var(--card); }
 .scroll table { min-width: 760px; }
 .scroll tr:last-child td { border-bottom: 0; }
 .filter { margin: var(--space-3) 0; }
@@ -292,6 +301,12 @@ main.inbox { max-width: 1400px; padding: var(--space-4) var(--space-4) var(--spa
 main.inbox > section.pane { padding: 0; margin-top: 0; border-radius: 16px; }
 .pane-head h2 { flex: 1; min-width: 0; }
 .pane-head .btn { flex: none; padding: var(--space-2) var(--space-4); }
+@media (max-width: 560px) {
+  /* The business name is always readable on a phone: it wraps, and the buttons move to a second row. */
+  .inbox-thread .pane-head { flex-wrap: wrap; row-gap: var(--space-2); }
+  .inbox-thread .pane-head h2 { flex: 1 1 calc(100% - 7rem); white-space: normal; overflow-wrap: anywhere; line-height: 1.25; }
+  .inbox-thread .pane-head form { margin-left: auto; }
+}
 .convo-sub small { min-width: 0; }
 .info { grid-template-columns: minmax(0, 1fr); }
 .info .history li { overflow: hidden; }
@@ -757,6 +772,9 @@ a.cc-ads:hover { border-color: var(--ink); background: var(--soft); }
 .undo-btn:hover:not(:disabled) { background: rgba(255, 255, 255, .16); }
 .undo-btn i { font-style: normal; font-weight: 600; font-size: var(--fs-sm); color: #8b95a7; font-variant-numeric: tabular-nums; min-width: 2.2ch; text-align: right; }
 .undo-line { height: 4px; background: rgba(255, 255, 255, .1); }
+.callcard { scroll-margin-top: 72px; }
+.delivery.bad { color: var(--bad, #c62828); font-weight: 700; }
+.undo.done.failed { background: linear-gradient(180deg, #7a1620, #5c0f17); box-shadow: 0 18px 48px rgba(8, 12, 20, .38), 0 0 0 1px rgba(255, 140, 150, .35) inset; }
 .undo-line i { display: block; height: 100%; background: #34d399; border-radius: 0 4px 4px 0; animation: undo-run linear forwards; }
 .undo.done .undo-row { padding: var(--space-4) var(--space-5); }
 @keyframes undo-run { to { width: 0; } }

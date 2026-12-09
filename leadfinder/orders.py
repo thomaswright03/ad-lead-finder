@@ -111,9 +111,9 @@ def build(order: dict, d: dict, photo: bytes | None, version: int = 1, **kw):
         return tiers.basic({**order, "phone": d.get("phone")}, version)
     flyer = remake({**d, "version": version}, customer_photo=photo, **kw)
     if which == "animated" and _status(flyer) == "done":
-        flyer.video = tiers.animate(flyer.html)
+        flyer.video = tiers.animate(flyer.html) or tiers.animate(flyer.html)  # one more try before giving up
         if not flyer.video:
-            flyer.notes += "\n\nThe animation could not be made, so only the still flyer is here. Remake this order to try again."
+            flyer.notes += "\n\nThe animation could not be made (tried twice), so the flyer was held: it was NOT emailed as a still. Remake this order to try again."
     return flyer
 
 
@@ -167,6 +167,11 @@ def fact_check(order: dict, status: str, flyers: list) -> str | None:
     if status != "done":
         return None
     problems = check_all(order, flyers, flyer_phone(order))
+    if tier(order) == "animated":  # an Animated order is never sent as a still, as if it were complete
+        missing = [n for n, f in enumerate(flyers, 1) if f is not None and not getattr(f, "video", None)]
+        if missing:
+            which = "" if len(flyers) == 1 else f" (version {', '.join(map(str, missing))})"
+            problems.append(f"The animation could not be made{which}, so the Animated order would only be a still.")
     if problems:
         log.warning("  fact check: %d problem(s), held for the owner: %s", len(problems), " | ".join(problems))
     else:

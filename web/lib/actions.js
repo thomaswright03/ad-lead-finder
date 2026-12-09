@@ -100,10 +100,13 @@ export async function undoOutcome() {
 }
 
 /** The ten seconds are over: the tap stands, and what was held for it (the first text) goes out. */
+/** @returns {Promise<{ business: string, sent: boolean, error: string } | null>} the first text's result, when one was held */
 export async function settleOutcome() {
   await requireAuth();
   const rec = await settleUndo(await who());
-  if (rec?.hello) revalidatePath('/', 'layout');
+  if (!rec?.hello) return null;
+  revalidatePath('/', 'layout');
+  return { business: rec.business || '', sent: Boolean(rec.sent?.ok), error: rec.sent?.error || '' };
 }
 
 /**

@@ -35,6 +35,12 @@ test('a text goes to Twilio with the right sender and reports refusals', async (
   assert.match(seen.url, /Accounts\/ACtest\/Messages\.json$/);
   assert.equal(seen.init.body.get('To'), '+16025550123');
   assert.equal(seen.init.body.get('MessagingServiceSid'), 'MGabc');
+  // Twilio is asked to report whether the text arrived, but only to a public https address.
+  assert.equal(seen.init.body.get('StatusCallback'), null);   // a local copy (http://localhost)
+  process.env.APP_URL = 'https://calls.example';
+  await sendSms('602-555-0123', 'hello', ok);
+  assert.equal(seen.init.body.get('StatusCallback'), 'https://calls.example/api/twilio/status');
+  delete process.env.APP_URL;
   const no = async () => ({ ok: false, status: 400, json: async () => ({ code: 21610, message: 'unsubscribed' }) });
   await assert.rejects(sendSms('6025550123', 'x', no), (e) => e.code === 21610);
   await assert.rejects(sendSms('123', 'x', ok));

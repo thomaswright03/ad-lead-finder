@@ -139,3 +139,42 @@ def test_two_flyer_runs_never_build_the_same_order():
     finally:
         db.execute("delete from orders where id = %s", (oid,))
         db.close()
+
+
+def test_blind_spots_found_in_round_12():
+    from leadfinder.factcheck import check
+
+    order = {
+        "business": "Ace Fence",
+        "service": "Wood fence repair",
+        "area": "Chandler",
+        "priceInfo": "$129 a month",
+        "deal": "",
+        "notes": "Family owned since 2009",
+        "promo": "",
+        "flyerPhone": "6025550123",
+        "website": "acefence.com",
+    }
+    tail = "<p>Chandler</p><p>602-555-0123</p><p>acefence.com</p>"
+    assert check(order, "<h1>Fence broken?</h1><p>$129 a month</p>" + tail) == []
+    assert any("$2009" in p for p in check(order, "<p>$2009 value</p>" + tail))  # a year is not a price
+    assert any("129%" in p for p in check(order, "<p>129% better</p>" + tail))
+    assert any("Tennessee" in p for p in check(order, "<p>Serving Middle Tennessee</p>" + tail))
+    assert any("Scottsdale" in p for p in check(order, "<p>Chandler and Scottsdale</p><p>602-555-0123</p><p>acefence.com</p>"))
+    assert any("tomorrow" in p for p in check(order, "<p>Ends tomorrow</p>" + tail))
+    assert any("5-star" in p for p in check(order, "<p>5-star rated</p>" + tail))
+    assert any("#1" in p for p in check(order, "<p>#1 choice</p>" + tail))
+    assert any("bogo" in p for p in check(order, "<p>BOGO</p>" + tail))
+    # Arizona next to an Arizona town, and the order's own words, are fine.
+    assert check(order, "<h1>Fence broken?</h1><p>Chandler, Arizona</p><p>602-555-0123</p><p>acefence.com</p>") == []
+    deal = {**order, "deal": "Buy one gate, get one half off this weekend"}
+    assert check(deal, "<p>Half off this weekend</p>" + tail) == []
+
+
+def test_an_animated_order_without_its_animation_is_held():
+    order = {"package": "animated", "business": "Ace Fence", "service": "Fence repair", "area": "Chandler", "flyerPhone": "6025550123"}
+    still = SimpleNamespace(html="<p>Fence broken? Chandler 602-555-0123</p>", caption="", fixes="", video=None)
+    problems = orders.fact_check(order, "done", [still])
+    assert any("animation could not be made" in p for p in problems.splitlines())
+    moving = SimpleNamespace(**{**vars(still), "video": b"mp4"})
+    assert "animation" not in orders.fact_check(order, "done", [moving])

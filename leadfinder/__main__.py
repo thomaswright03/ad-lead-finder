@@ -25,6 +25,7 @@ import argparse
 import asyncio
 import json
 import logging
+import re
 import time
 from collections import Counter, defaultdict
 from datetime import UTC, datetime
@@ -211,6 +212,19 @@ class Run:
         if not self.args.dry_run and hasattr(self.store, "save_lead"):
             self.store.save_lead(lead, kind)
 
+    def _same_phone(self, phone: str, page_id: str) -> str:
+        """The name of a lead (this run's, or one already saved) with the same phone number on
+        another Facebook page, or '' when there is none."""
+        digits = re.sub(r"\D", "", phone or "")[-10:]
+        if len(digits) < 10:
+            return ""
+        for lead in [*self.leads, *self.to_message]:
+            other = getattr(lead, "ad", None)
+            if other and other.page_id != page_id and re.sub(r"\D", "", getattr(lead, "phone", "") or "")[-10:] == digits:
+                return other.page_name
+        lookup = getattr(self.store, "lead_with_phone", None)
+        return (lookup(digits, page_id) or "") if lookup else ""
+
     def _remember(self, ad: Ad, listed: bool, score: int = 0) -> None:
         if not self.args.dry_run:
             self.store.record(ad.page_id, ad.page_name, score, listed=listed)
@@ -326,6 +340,12 @@ class Run:
                 self._remember(ad, listed=False)
                 self.failed["no phone number"] += 1
                 log.info("    fail  %s: no phone number found", ad.page_name)
+                continue
+            if same := self._same_phone(phone, ad.page_id):
+                # Two pages of one business (same number) are one lead: it is never called twice.
+                self._remember(ad, listed=False)
+                self.failed["same phone as another lead"] += 1
+                log.info("    fail  %s: same phone number as %s", ad.page_name, same)
                 continue
             lead = plain_lead(ad, n_ads, phone, source, longest_days=longest)
             lead.local_number = is_local(phone, self.filter_cfg.local_area_codes)

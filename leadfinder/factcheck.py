@@ -31,6 +31,121 @@ PROMISES = re.compile(
     r"free|licensed|insured|bonded|certified|award[- ]winning|number one|\d+\+?\s*years?|family[- ]owned|locally owned)\b",
     re.I,
 )
+# Deadlines that need no date to be invented: "Ends tomorrow", "Book this weekend".
+RELATIVE = re.compile(
+    r"\b(tomorrow|tonight|this (?:weekend|week|month)|next (?:week|month)|ends? soon|last chance|hurry|"
+    r"only \d+ (?:spots?|slots?|days?) left|before (?:it'?s gone|the end of)|act now|don'?t wait)\b",
+    re.I,
+)
+# Claims about the business a customer never made: ratings, rankings, "best".
+CLAIMS = re.compile(
+    r"(#\s?1\b|\bno\.?\s?1\b|\b(?:the|valley'?s|phoenix'?s|arizona'?s|area'?s|town'?s) best\b|\bbest in\b|"
+    r"\btop[- ]rated\b|\bhighest[- ]rated\b|\b\d(?:\.\d)?[- ]?stars?\b|\bfive[- ]stars?\b|\b\d[\d,]*\+? (?:happy |satisfied )?(?:reviews|customers|clients|homes|jobs)\b|"
+    r"\bcheapest\b|\blowest prices?\b|\bvoted\b|\btrusted by\b)",
+    re.I,
+)
+# Offers that are a deal even without a $ or %: "BOGO", "half off".
+OFFERS = re.compile(r"\b(bogo|buy one,? get one|half (?:off|price)|save half|2 for 1|two for one|\d+ for \d+)\b", re.I)
+STATE_NAMES = [
+    "alabama",
+    "alaska",
+    "arizona",
+    "arkansas",
+    "california",
+    "colorado",
+    "connecticut",
+    "delaware",
+    "florida",
+    "georgia",
+    "hawaii",
+    "idaho",
+    "illinois",
+    "indiana",
+    "iowa",
+    "kansas",
+    "kentucky",
+    "louisiana",
+    "maine",
+    "maryland",
+    "massachusetts",
+    "michigan",
+    "minnesota",
+    "mississippi",
+    "missouri",
+    "montana",
+    "nebraska",
+    "nevada",
+    "new hampshire",
+    "new jersey",
+    "new mexico",
+    "new york",
+    "north carolina",
+    "north dakota",
+    "ohio",
+    "oklahoma",
+    "oregon",
+    "pennsylvania",
+    "rhode island",
+    "south carolina",
+    "south dakota",
+    "tennessee",
+    "texas",
+    "utah",
+    "vermont",
+    "west virginia",
+    "wisconsin",
+    "wyoming",
+]
+# Towns and regions in and around the Phoenix valley and Arizona, so a flyer naming one the order
+# didn't give is caught ("Serving Scottsdale" on a Mesa order).
+AZ_PLACES = [
+    "phoenix",
+    "mesa",
+    "chandler",
+    "gilbert",
+    "glendale",
+    "scottsdale",
+    "tempe",
+    "peoria",
+    "surprise",
+    "goodyear",
+    "avondale",
+    "buckeye",
+    "queen creek",
+    "san tan valley",
+    "maricopa",
+    "casa grande",
+    "apache junction",
+    "fountain hills",
+    "cave creek",
+    "anthem",
+    "sun city",
+    "litchfield park",
+    "tolleson",
+    "laveen",
+    "ahwatukee",
+    "paradise valley",
+    "tucson",
+    "marana",
+    "oro valley",
+    "sahuarita",
+    "flagstaff",
+    "prescott",
+    "prescott valley",
+    "sedona",
+    "yuma",
+    "lake havasu",
+    "kingman",
+    "bullhead city",
+    "payson",
+    "show low",
+    "sierra vista",
+    "florence",
+    "coolidge",
+    "east valley",
+    "west valley",
+]
+REGIONS = re.compile(r"\b(?:middle|east|west|north|south|central|northern|southern|eastern|western)\s+(" + "|".join(STATE_NAMES) + r")\b", re.I)
 PHONE = re.compile(r"(?<!\d)(?:\+?1[\s.-]?)?\(?\d{3}\)?[\s.-]?\d{3}[\s.-]?\d{4}(?!\d)")
 DOMAIN = re.compile(r"\b(?:https?://)?(?:www\.)?((?:[a-z0-9-]+\.)+(?:com|net|org|biz|us|co|io|info|pro|services|site|online|business|llc|shop|store|app|xyz))\b", re.I)
 # "REVIEW: FIXED I added a deadline ... matched the footer to the real ad (Middle Tennessee instead of ...)"
@@ -93,11 +208,14 @@ def check(order: dict, page: str, caption: str = "", review: str = "", phone: st
     given = " ".join(str(order.get(k) or "") for k in ("priceInfo", "deal", "notes", "service", "business", "area", "promo")).lower()
     problems: list[str] = []
 
-    allowed_money = {_amount(m) for m in MONEY.findall(given)} | {_amount(m) for m in re.findall(r"\b(\d[\d,]*(?:\.\d{1,2})?)\b", given)}
+    # A bare number counts as a price only in the price and deal fields ("99 per driveway"), never
+    # in the notes, the name or the area ("since 2009" must not allow "$2009").
+    pricing = " ".join(str(order.get(k) or "") for k in ("priceInfo", "deal", "promo")).lower()
+    allowed_money = {_amount(m) for m in MONEY.findall(given)} | {_amount(m) for m in re.findall(r"\b(\d[\d,]*(?:\.\d{1,2})?)\b", pricing)}
     for m in sorted({m for m in MONEY.findall(shown)}):
         if _amount(m) not in allowed_money:
             problems.append(f"Shows the amount ${m}, which is not in the order's price or deal.")
-    allowed_pct = set(re.findall(r"\d{1,3}", " ".join(PERCENT.findall(given)))) | set(re.findall(r"\b\d{1,3}\b", given))
+    allowed_pct = set(PERCENT.findall(given)) | set(re.findall(r"(?<![$\d.,])\b\d{1,3}\b(?![.,]?\d)", pricing))
     for p in sorted(set(PERCENT.findall(shown))):
         if p not in allowed_pct:
             problems.append(f"Shows {p}%, which is not in the order's price or deal.")
@@ -110,10 +228,32 @@ def check(order: dict, page: str, caption: str = "", review: str = "", phone: st
     for m in sorted({m.group(0).lower() for m in PROMISES.finditer(shown)}):
         if m not in given:
             problems.append(f'Makes a promise the order never made: "{m}".')
+    for m in sorted({m.group(0).lower() for m in RELATIVE.finditer(shown)}):
+        if m not in given:
+            problems.append(f'Shows a deadline the order never gave: "{m}".')
+    for m in sorted({m.group(0).strip().lower() for m in CLAIMS.finditer(shown)}):
+        if m not in given:
+            problems.append(f'Makes a claim about the business the order never made: "{m}".')
+    for m in sorted({m.group(0).lower() for m in OFFERS.finditer(shown)}):
+        if m not in given:
+            problems.append(f'Shows an offer the order never gave: "{m}".')
 
     places = _places(str(order.get("area") or ""))
     if places and not any(p in flyer.lower() for p in places):
         problems.append(f'The area on the order ("{order.get("area")}") is not on the flyer.')
+    # A second, wrong place next to the right one ("Chandler" and "Middle Tennessee").
+    where = f"{given} {str(order.get('website') or '').lower()}"
+    in_az = any(p in AZ_PLACES for p in places) or re.search(r"\b(az|arizona)\b", where)
+    low = shown.lower()
+    for place in AZ_PLACES:
+        if re.search(rf"\b{place}\b", low) and place not in where and not any(place in p or p in place for p in places):
+            problems.append(f'Names a place the order never gave: "{place.title()}".')
+    for m in sorted({m.group(0).lower() for m in REGIONS.finditer(shown)}):
+        if m not in where:
+            problems.append(f'Names a place the order never gave: "{m.title()}".')
+    for state in STATE_NAMES:
+        if re.search(rf"\b{state}\b", low) and state not in where and not (state == "arizona" and in_az):
+            problems.append(f'Names a place the order never gave: "{state.title()}".')
 
     want = _digits(phone or "")
     found = {_digits(m) for m in PHONE.findall(shown)}

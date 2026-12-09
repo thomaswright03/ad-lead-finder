@@ -59,6 +59,13 @@ export default function CallOutcome({ leadId, flows, closing, buy }) {
       try {
         await logOutcome(fd);
         router.refresh();
+        // The next lead takes this card's place: bring its name and Call button back into view on
+        // a phone, where the caller had scrolled down to the outcome buttons.
+        const card = document.querySelector('.callcard');
+        if (card && card.getBoundingClientRect().top < 72) {
+          const calm = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+          card.scrollIntoView({ block: 'start', behavior: calm ? 'auto' : 'smooth' });
+        }
       } catch {
         const offline = typeof navigator !== 'undefined' && navigator.onLine === false;
         setFailed({ fd, why: offline ? "You're offline, so this was not saved. Check your signal, then tap Try again." : "The server didn't answer, so this was not saved. Tap Try again." });

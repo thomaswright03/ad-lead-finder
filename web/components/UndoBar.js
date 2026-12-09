@@ -14,13 +14,14 @@ export default function UndoBar({ tap, seconds }) {
   const [live, setLive] = useState(/** @type {null | { id: string, label: string, business: string, hello: boolean, ms: number, until: number }} */ (null));
   const [left, setLeft] = useState(0);
   const [note, setNote] = useState('');
+  const [bad, setBad] = useState(false);   // the note says the first text did NOT go out
   const [busy, start] = useTransition();
   const seen = useRef('');
 
   useEffect(() => {
     if (!tap || tap.id === seen.current) return;
     seen.current = tap.id;
-    if (tap.msLeft <= 0) { settleOutcome(); return; }   // found too late to undo: it stands
+    if (tap.msLeft <= 0) { settle(); return; }   // found too late to undo: it stands
     setNote('');
     setLive({ ...tap, ms: tap.msLeft, until: Date.now() + tap.msLeft });
   }, [tap]);
@@ -30,15 +31,24 @@ export default function UndoBar({ tap, seconds }) {
     const tick = () => setLeft(Math.max(0, Math.ceil((live.until - Date.now()) / 1000)));
     tick();
     const every = setInterval(tick, 250);
-    const done = setTimeout(() => { setLive(null); settleOutcome(); }, Math.max(0, live.until - Date.now()));
+    const done = setTimeout(() => { setLive(null); settle(); }, Math.max(0, live.until - Date.now()));
     return () => { clearInterval(every); clearTimeout(done); };
   }, [live]);
 
   useEffect(() => {
     if (!note) return undefined;
-    const t = setTimeout(() => setNote(''), 3500);
+    const t = setTimeout(() => { setNote(''); setBad(false); }, bad ? 12000 : 3500);
     return () => clearTimeout(t);
-  }, [note]);
+  }, [note, bad]);
+
+  // The tap stands: what was held for it goes out now, and the caller sees whether it did.
+  function settle() {
+    settleOutcome().then((res) => {
+      if (!res) return;
+      setBad(!res.sent);
+      setNote(res.sent ? `First text sent to ${res.business || 'the lead'}.` : `First text NOT sent to ${res.business || 'the lead'}: ${res.error}. It is noted on the lead.`);
+    }).catch(() => { setBad(true); setNote('Could not tell whether the first text went out. Check the lead\'s texts.'); });
+  }
 
   const undo = () => start(async () => {
     const res = await undoOutcome();
@@ -61,7 +71,7 @@ export default function UndoBar({ tap, seconds }) {
           <div className="undo-line" aria-hidden="true"><i key={live.id} style={{ animationDuration: `${live.ms}ms`, width: `${(live.ms / (seconds * 1000)) * 100}%` }} /></div>
         </div>
       ) : (
-        <div className="undo done" role="status"><div className="undo-row"><p><b>{note}</b></p></div></div>
+        <div className={`undo done${bad ? ' failed' : ''}`} role={bad ? 'alert' : 'status'}><div className="undo-row"><p><b>{note}</b></p></div></div>
       )}
     </div>
   );

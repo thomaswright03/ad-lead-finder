@@ -23,8 +23,8 @@ const button = (key) => ({ key, label: OUTCOMES[key].label, hint: CALL_HINTS[key
 // The Call step's card. On top: who to call (the business, the link to its ads, the phone number).
 // Under it two cards, Answered and Didn't Answer, and each opens the few things that can have
 // happened. All texting is the bot's: "Interested" hands the lead to it and its first text goes
-// out at once, and "Wants to buy now" opens the order form and makes the pay link. Everything
-// else about the lead is folded away under "More about this lead".
+// out at once, and "Wants to buy now" opens the order form and makes the pay link. What to say
+// is right above those cards; everything else is folded away under "More about this lead".
 export default async function CallCard({ lead }) {
   const history = await sql`
     select outcome, notes, by, created_at from activities where lead_id = ${lead.id} order by created_at desc`;
@@ -101,6 +101,8 @@ export default async function CallCard({ lead }) {
         </p>
       )}
 
+      {canCall && <div className="say cc-say"><b>What to say</b><p>“{callScript(lead)}”</p></div>}
+
       <CallOutcome
         key={`o${lead.id}`}
         leadId={lead.id}
@@ -111,7 +113,6 @@ export default async function CallCard({ lead }) {
 
       <details className="more cc-more">
         <summary>More about this lead</summary>
-        {canCall && <div className="say"><b>What to say</b><p>“{callScript(lead)}”</p></div>}
         {(lead.ad_image_url || lead.lazy_reasons || lead.page_url || lead.post_text) && (
           <div className="adrow">
             <AdImage src={lead.ad_image_url} href={lead.ad_library_url || lead.ad_image_url} />

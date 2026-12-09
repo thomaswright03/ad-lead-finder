@@ -22,7 +22,8 @@ def test_first_text_asks_if_it_is_them_and_the_second_sends_the_examples():
 
 def test_permission_request_is_a_follow_up_with_the_fine_print_last():
     text = tb.consent_request("Ace Fence")
-    assert text.startswith("Hey, it's Wright AI Solutions, following up on our call about ads for Ace Fence. Can we text you a few examples and pricing?")
+    assert text.startswith("Hey, it's Wright AI Solutions, thanks for your text. We make ads for local businesses like Ace Fence. Can we text you a few examples and pricing?")
+    assert "call" not in text.lower()  # they texted first and were never called
     assert "Reply YES" in text and text.endswith(tb.FINE_PRINT) and len(text) <= 320
     for part in ("marketing texts", "some automated", "Not required to buy", "STOP to opt out"):
         assert part in text

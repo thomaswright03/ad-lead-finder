@@ -75,9 +75,7 @@ jobs:
           python -m playwright install --with-deps chromium
           npm install -g --silent "@anthropic-ai/claude-code@$(python -m leadfinder.pins cli)"   # pinned in claude.json
           echo "Using $(python -m leadfinder.pins)"
-          git clone -q --depth 1 https://github.com/anthropics/skills "$RUNNER_TEMP/anthropic-skills" || true
-          design=$(find "$RUNNER_TEMP/anthropic-skills" -type d -name frontend-design 2>/dev/null | head -1)
-          if [ -n "$design" ]; then echo "FLYER_EXTRA_SKILLS=$design" >> "$GITHUB_ENV"; fi
+          bash scripts/fetch-skills.sh   # design skill at the commit pinned in claude.json
       - name: Make flyers for paid website orders
         run: python -m leadfinder.orders --db
       - name: Record the run (and email the owner if it failed)
@@ -125,10 +123,7 @@ jobs:
           python -m playwright install --with-deps chromium
           npm install -g --silent "@anthropic-ai/claude-code@$(python -m leadfinder.pins cli)"   # pinned in claude.json
           echo "Using $(python -m leadfinder.pins)"
-          # Anthropic's public design skill, used alongside this repo's flyer skill when it is there.
-          git clone -q --depth 1 https://github.com/anthropics/skills "$RUNNER_TEMP/anthropic-skills" || true
-          design=$(find "$RUNNER_TEMP/anthropic-skills" -type d -name frontend-design 2>/dev/null | head -1)
-          if [ -n "$design" ]; then echo "FLYER_EXTRA_SKILLS=$design" >> "$GITHUB_ENV"; fi
+          bash scripts/fetch-skills.sh   # design skill at the commit pinned in claude.json
       # A paid order whose flyer fails must not stop the lead search, so this step may fail without
       # failing the job; its own result is recorded as an "orders" run (the status page's flyer-run
       # row goes Down and the owner is emailed).
@@ -190,9 +185,7 @@ jobs:
           python -m playwright install --with-deps chromium
           npm install -g --silent "@anthropic-ai/claude-code@$(python -m leadfinder.pins cli)"   # pinned in claude.json
           echo "Using $(python -m leadfinder.pins)"
-          git clone -q --depth 1 https://github.com/anthropics/skills "$RUNNER_TEMP/anthropic-skills" || true
-          design=$(find "$RUNNER_TEMP/anthropic-skills" -type d -name frontend-design 2>/dev/null | head -1)
-          if [ -n "$design" ]; then echo "FLYER_EXTRA_SKILLS=$design" >> "$GITHUB_ENV"; else echo "::warning::frontend-design skill not found"; fi
+          bash scripts/fetch-skills.sh   # design skill at the commit pinned in claude.json
       - name: Remake and compare
         run: |
           if [ "$COUNT" = "order" ]; then

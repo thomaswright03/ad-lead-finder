@@ -611,6 +611,9 @@ def test_pgstore_remembers_pages_and_never_overwrites_a_lead():
     store.db.execute("update leads set status = 'sold' where page_id = 'pgtest'")
     store.save_lead(plain_lead(ad, 1, "602-555-0199", "text"), "call")  # a later run must not reset it
     assert store.db.execute("select status, phone from leads where page_id = 'pgtest'").fetchone() == ("sold", "602-555-0100")
+    # Another page of the same business (same number) is found as a duplicate; its own page is not.
+    assert store.lead_with_phone("6025550100", "pgtest-2") == "Test Fence Co"
+    assert store.lead_with_phone("6025550100", "pgtest") is None
     store.db.execute("delete from leads where page_id = 'pgtest'")
     store.db.execute("delete from checked_pages where page_id = 'pgtest'")
     store.db.close()

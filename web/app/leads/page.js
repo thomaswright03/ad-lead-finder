@@ -46,7 +46,7 @@ export default async function Leads({ searchParams }) {
   return (
     <>
       <Nav current={step || 'leads'} />
-      <main>
+      <main className="wide">
         <h1>All leads</h1>
         {step && (
           <p className="stepfilter">

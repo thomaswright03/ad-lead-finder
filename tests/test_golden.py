@@ -64,3 +64,23 @@ def test_stop_in_everyday_words_never_reaches_claude():
 
     reply = tb.decide("Mesa Garage Doors", [("out", "Hey"), ("in", "please stop texting me, not interested")], ask=ask)
     assert reply.handoff
+
+
+def test_order_fields_and_the_held_out_set():
+    case = {"expect": "order", "texts": [], "order_has": {"website": "acefence.com", "flyerPhone": "no"}}
+    ok = tb.Reply(order={"email": "a@b.co", "website": "acefence.com", "flyerPhone": "no"})
+    assert golden.check_reply(case, ok) == []
+    wrong = tb.Reply(order={"email": "a@b.co", "website": "", "flyerPhone": "yes"})
+    assert len(golden.check_reply(case, wrong)) == 2
+    held = json.loads(golden.HOLDOUT.read_text())["conversations"]
+    names = {c["name"] for c in json.loads(golden.SET.read_text())["conversations"]}
+    assert held and not names & {c["name"] for c in held}
+    assert "asks website and flyer phone, no price yet" in names
+
+
+def test_golden_flyers_get_the_paid_flyer_fact_check():
+    case = {"business": "Ace Fence", "phone": "(480) 555-0199", "order": {"service": "Fence repair", "area": "Chandler", "priceInfo": "", "deal": ""}}
+    flyer = tb.Reply()
+    flyer.needs_photo, flyer.png = False, None
+    flyer.html = '<div style="font-size:96px">Leaning fence?</div><p>Chandler · Book by Friday · 480-555-0199</p>'
+    assert any(b.startswith("fact check:") for b in golden.check_flyer(case, flyer))

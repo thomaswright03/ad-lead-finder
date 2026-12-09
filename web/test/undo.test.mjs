@@ -67,6 +67,16 @@ test('undo puts a lead back exactly as it was, and only inside its ten seconds',
     assert.equal(await settleUndo(who), null);
     assert.deepEqual(await undoLast(who), { undone: false });
     assert.equal((await sql`select status from leads where id = ${b}`)[0].status, 'bad_number');
+
+    // Interested and the time runs out: the first text is tried, and its result comes back so the
+    // undo bar can say whether it went out (here Twilio is not set up, so it did not).
+    const again = await logOne(sql, { id: c, key: 'interested', by: who, status: 'interested', follow: null });
+    await markYes(c, who);
+    await rememberUndo(who, { activityId: again.activityId, leadId: c, key: 'interested', business: 'Yes Pools', label: 'Interested', at: new Date().toISOString(), since: again.since, before: again.before, hello: true });
+    const settled = await settleUndo(who);
+    assert.equal(settled.sent.ok, false);
+    assert.ok(settled.sent.error.length > 0);
+    assert.equal((await sql`select 1 from texts where lead_id = ${c}`).length, 0);
   } finally {
     await sql`delete from bot_settings where key like 'undo:undo tester%'`;
     await sql`delete from no_contact where phone in ${sql(phones)}`;

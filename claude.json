@@ -1,6 +1,8 @@
 {
-  "_about": "Which Claude writes the flyers and the bot's texts. Pinned on purpose: a new model or a new Claude Code version changes every flyer and text a customer gets, so change these only together with a golden-set run (the 'Golden set' workflow runs by itself on a pull request that edits this file, and must pass before merging).",
+  "_about": "Which Claude writes the flyers and the bot's texts. Pinned on purpose: a new model or a new Claude Code version changes every flyer and text a customer gets, so change these only together with a golden-set run (the 'Golden set' workflow runs by itself on a pull request that edits this file, and must pass before merging). skills_commit pins Anthropic's public design skill (frontend-design) that flyers also load; empty means the newest one, and each run then prints the commit it used so it can be pinned here.",
   "cli_version": "2.1.337",
   "flyer_model": "claude-opus-5-5",
-  "bot_model": "claude-opus-5-5"
+  "bot_model": "claude-opus-5-5",
+  "skills_repo": "https://github.com/anthropics/skills",
+  "skills_commit": ""
 }
