@@ -13,6 +13,13 @@ export const metadata = { title: 'Pay for your flyer · Wright AI Solutions', ro
 // and one button to Stripe's checkout. Opening the link changes nothing; only the button does.
 // How to reach us: an order taken by text or on a call got our text (with this link), so it can reply
 // to it; a website order never got one, so it gets our email.
+/** " (tried at 3:41 PM)" from the time the failed try put in the link; blank for old ?problem=1 links. @param {string} at */
+const tried = (at) => {
+  const t = Number(at);
+  return t > 1e12
+    ? ` (tried at ${new Date(t).toLocaleTimeString('en-US', { timeZone: 'America/Phoenix', hour: 'numeric', minute: '2-digit', second: '2-digit' })} Arizona time)`
+    : '';
+};
 const texted = (/** @type {{ source?: string }} */ order) => order.source === 'text' || order.source === 'call';
 /** @param {{ source?: string }} order */
 const reach = (order) =>
@@ -74,7 +81,11 @@ export default async function Pay({ params, searchParams }) {
           Your payment is being processed by your bank. There is nothing more to pay: we email you as soon as it clears.
         </p>
       )}
-      {sp.problem && <p className="notice">The payment page didn&apos;t open. Try once more, or {reach(order)} and we&apos;ll sort it out.</p>}
+      {sp.problem && (
+        <p className="err" role="alert">
+          The payment page didn&apos;t open{tried(sp.problem)}. Nothing was charged. Try once more, or {reach(order)} and we&apos;ll sort it out.
+        </p>
+      )}
       {stripeOn() ? (
         <form action={payNow}>
           <input type="hidden" name="id" value={order.id} />

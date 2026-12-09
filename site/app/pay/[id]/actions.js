@@ -16,7 +16,7 @@ export async function payNow(fd) {
   if (!order) redirect('/order');
   if (order.status === 'paid' || !stripeOn()) redirect(`/pay/${order.id}`);
   const pkg = orderedPackage(order.package);
-  if (!pkg) redirect(`/pay/${order.id}?problem=1`);
+  if (!pkg) redirect(`/pay/${order.id}?problem=${Date.now()}`);
   // An order taken by text is signed here: their typed full name, before the card page opens.
   const signature = cleanSignature(fd.get('signature'));
   if (!order.signed && !signature) redirect(`/pay/${order.id}?sign=1`);
@@ -33,6 +33,7 @@ export async function payNow(fd) {
   }
 
   let url;
+  // ?problem= carries the time of this try, so a second failure reads differently from the first.
   try {
     // Pressed twice, or the link opened again: go back to the checkout that is still open.
     const open = last;
@@ -53,7 +54,7 @@ export async function payNow(fd) {
     }
   } catch (e) {
     console.error('Checkout did not open:', e.message);
-    redirect(`/pay/${order.id}?problem=1`);
+    redirect(`/pay/${order.id}?problem=${Date.now()}`);
   }
   redirect(url);
 }
