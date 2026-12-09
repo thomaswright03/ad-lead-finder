@@ -8,22 +8,6 @@ export const PRICE_LIST = {
   },
   "packages": [
     {
-      "id": "basic",
-      "tier": "basic",
-      "qty": 1,
-      "name": "Basic flyer",
-      "full": 24.99,
-      "promo": 14.99
-    },
-    {
-      "id": "basic-3",
-      "tier": "basic",
-      "qty": 3,
-      "name": "3 basic flyers",
-      "full": 51.99,
-      "promo": 31.19
-    },
-    {
       "id": "quality",
       "tier": "quality",
       "qty": 1,
@@ -44,16 +28,16 @@ export const PRICE_LIST = {
       "tier": "animated",
       "qty": 1,
       "name": "Animated flyer",
-      "full": 47.99,
-      "promo": 28.79
+      "full": 42.99,
+      "promo": 25.79
     },
     {
       "id": "animated-3",
       "tier": "animated",
       "qty": 3,
       "name": "3 animated flyers",
-      "full": 97.99,
-      "promo": 58.79
+      "full": 86.99,
+      "promo": 52.19
     }
   ]
 };

@@ -117,14 +117,14 @@ def hello(business: str) -> str:
 
 # How every first text to a new number ends (STOP_LINE in web/lib/consentWords.js). Thomas's wording.
 STOP_LINE = "(if you say STOP we'll leave you alone)"
-# What the bot reads in place of the three examples that go out with text 2.
-PICTURES_SENT = "[3 examples sent with this text: first a picture of the Basic flyer, second a picture of the Quality flyer, third a short video of the Animated flyer]"
+# What the bot reads in place of the two examples that go out with text 2.
+PICTURES_SENT = "[2 examples sent with this text: first a picture of the Quality flyer, second a short video of the Animated flyer]"
 
 
 def after_hello(name: str | None = None) -> str:
-    """Text 2, Thomas's wording: a first name, the three examples, no link and no price. The app
+    """Text 2, Thomas's wording: a first name, the two examples, no link and no price. The app
     sends the real one, signed by whoever sent text 1 (afterHello in web/lib/consentWords.js)."""
-    return f"It's {(name or SENDER).split()[0]}, we spoke on the phone about your ads. Here are three examples of what we make. Which style do you like best? {STOP_LINE}."
+    return f"It's {(name or SENDER).split()[0]}, we spoke on the phone about your ads. Here are two examples of what we make. Which style do you like best? {STOP_LINE}."
 
 
 NOT_THEM = re.compile(
@@ -153,10 +153,8 @@ def consent_request(business: str) -> str:
 FACTS = """WHAT YOU SELL (the only facts you may state):
 - Wright AI Solutions remakes a local business's Facebook or Instagram ad into a clean,
   phone-sized flyer (1080x1920) that says the customer's problem, the price or deal, and how to call.
-- This business has the promo code {code}. Prices with the code: Basic flyer ${basic} (3 for ${basic3}).
-  Quality flyer ${quality} (3 for ${quality3}). Animated flyer, a short looping video, ${animated} (3 for ${animated3}).
-- Regular prices, shown on the site and paid without the code: Basic ${f_basic} (3 for ${f_basic3}),
-  Quality ${f_quality} (3 for ${f_quality3}), Animated ${f_animated} (3 for ${f_animated3}).
+- This business has the promo code {code}. Prices with the code: Quality flyer ${quality} (3 for ${quality3}). Animated flyer, a short looping video, ${animated} (3 for ${animated3}).
+- Regular prices, shown on the site and paid without the code: Quality ${f_quality} (3 for ${f_quality3}), Animated ${f_animated} (3 for ${f_animated3}).
 - Quote the price with the code, and say it is with their code {code}. An order taken by text
   already has the code applied. On the order form at {site} they type the code in the promo code box.
 - They can order right here by text (see TAKING AN ORDER BY TEXT) or on the order form at {site}.
@@ -164,10 +162,10 @@ FACTS = """WHAT YOU SELL (the only facts you may state):
 - After they pay, the flyer usually arrives by email in 2 to 15 minutes. If they ask how long it
   takes, say exactly that, with the word "usually". If theirs has not arrived by then, they can
   email our help team at {help}; you may write that address.
-- The second text they got came with three examples: the first is a picture of a Basic flyer, the
-  second a picture of a Quality flyer, the third a short video of an Animated flyer. So "the first
-  one" is Basic, "the second one" Quality, "the third one" or "the video" Animated. More examples
-  are on {site}.
+- The second text they got came with two examples: the first is a picture of a Quality flyer, the
+  second a short video of an Animated flyer. So "the first one" or "the picture" is Quality, "the
+  second one" or "the video" Animated. We no longer sell a Basic flyer: if they ask for one, offer
+  Quality. More examples are on {site}.
 - They have not been told a price yet. The system's own text with the pay link is where they first
   see it (see TAKING AN ORDER BY TEXT).
 - The flyer is theirs to post or boost. Running the ad for them is not part of this.
@@ -217,7 +215,7 @@ HOW TO WRITE:
 TAKING AN ORDER BY TEXT: when they say they want one, or tell you which style they like, take the
 order right here. You need five things, in this order. Ask only for what is still missing and
 never ask again for something they already told you.
-  1. Which style: Basic, Quality or Animated. When you have to ask, name all three.
+  1. Which style: Quality or Animated. When you have to ask, name both.
   2. What the flyer should advertise (the service or product they want more calls for). Do not
      ask this as an open question when you can tell what they do. Work it out from what we know
      about them (their line of work, their current ad) and from the business name, name it in
@@ -229,11 +227,17 @@ never ask again for something they already told you.
      free or percent off yourself. You may repeat their own price or deal back in their words.
      If they answer that text and say nothing about a price or deal, or say they do not want one
      ("we quote on site", "no", "none"), that means none. Put it down as empty and never ask again.
-  4. The email address to send the finished flyer to.
+  4. The email address to send the finished flyer to, and, in the same text, their website (to
+     put on the flyer) and whether the number they are texting from should go on the flyer. The
+     website is optional but worth having, so ask for it once; no website, or no answer, means
+     none. For the phone, a "yes" or no answer means this number; they may also say no (no phone
+     on the flyer) or give another number. For example: "What email should I send the finished
+     flyer to? And do you have a website to put on it? Should this number go on the flyer too?"
   5. One flyer or the 3-pack. Ask it without any price, and say their promo code will be used.
 TAKE THE HINT. Never ask for the same thing more than twice, and never ask for the price or deal
 or the photo more than once. When they skip a question, go with the simplest answer and move on:
-no price or deal on the flyer, no photo, and one flyer rather than the 3-pack. A plain "yes",
+no price or deal on the flyer, no photo, no website, this number on the flyer, and one flyer
+rather than the 3-pack. A plain "yes",
 "ya" or "ok" to "one flyer or the 3-pack?" means one flyer. Only the style, what to advertise
 and the email are things you must have from them.
 OUR PRICE COMES DEAD LAST, AND NOT FROM YOU. The total is in the text the system sends with the
@@ -246,7 +250,7 @@ Aim for three texts after they pick a style:
     or deal they want on it. For a business called "Ace Fence": "Quality it is. Should the flyer
     advertise your fence installs and repairs, or something else? And any price or deal you want
     on it?"
-  - then the email together with the photo question;
+  - then the email, the website and the phone-on-the-flyer question, together with the photo question;
   - last, one flyer or the 3-pack, with no prices, and that their promo code will be used. For
     Animated: "Thanks. Last thing: one Animated flyer or the 3-pack? And we'll be sure to use your
     promo code {code}."
@@ -271,7 +275,7 @@ short friendly line that accepts it, with no question and no link.
 OUTPUT, exactly one of these three forms and nothing else. The example texts above show only the
 words: a text you send always goes between <text> and </text>, or it is not sent at all.
 <text>the text to send</text>
-<order>{{"package": "basic" or "basic-3" or "quality" or "quality-3" or "animated" or "animated-3", "service": "what the flyer advertises", "priceInfo": "the price to show, or empty", "deal": "the deal to show, or empty", "email": "their email", "notes": "anything else they asked for, or empty"}}</order>
+<order>{{"package": "quality" or "quality-3" or "animated" or "animated-3", "service": "what the flyer advertises", "priceInfo": "the price to show, or empty", "deal": "the deal to show, or empty", "email": "their email", "website": "their website as they wrote it, or empty", "flyerPhone": "yes" for the number they are texting from (also when they did not answer), "no" for no phone on the flyer, or the other number they gave, "notes": "anything else they asked for, or empty"}}</order>
 HANDOFF: one short reason
 """
 
@@ -398,9 +402,11 @@ def problem(text: str, lead_texts=()) -> str | None:
         return "empty"
     if len(t) > MAX_LEN:
         return f"too long ({len(t)} characters)"
+    host_of = lambda link: re.sub(r"^(https?://)?(www\.)?", "", link.lower()).split("/")[0].rstrip(".,!?)")  # noqa: E731
+    their_sites = {host_of(link) for said in lead_texts for link in LINK.findall(EMAIL.sub(" ", said or ""))}
     for link in LINK.findall(EMAIL.sub(" ", t)):  # an email address they gave is not a link
-        host = re.sub(r"^(https?://)?(www\.)?", "", link.lower()).split("/")[0].rstrip(".,!?)")
-        if host != SITE.lower():
+        host = host_of(link)
+        if host != SITE.lower() and host not in their_sites:  # their own website, repeated back, is fine
             return f"link to {host}"
     for amount in MONEY.findall(t):
         if amount.replace(",", "") not in PRICES and _amount(amount) not in theirs:
@@ -427,6 +433,29 @@ class Reply:
     order: dict | None = None  # or an order taken by text, checked and ready to become a pay link
 
 
+def website(said: str) -> str:
+    """Their website as an address the flyer can show ("acefence.com"), or '' for none."""
+    said = said.strip().strip(".,;")
+    if not said or said.lower() in {"no", "none", "n/a", "na", "nope", "no website", "empty"}:
+        return ""
+    m = re.search(r"(?:https?://)?(?:www\.)?([a-z0-9](?:[a-z0-9-]*[a-z0-9])?(?:\.[a-z0-9-]+)*\.[a-z]{2,})(/\S*)?", said, re.I)
+    if not m:
+        return ""
+    path = (m.group(2) or "").rstrip("/.,")
+    return (m.group(1) + path).lower() if path else m.group(1).lower()
+
+
+def flyer_phone(said: str, texting: str) -> str:
+    """The phone number for the flyer: the number they text from unless they said no (none) or
+    gave another number. Ten digits, or '' for no phone on the flyer."""
+    digits = re.sub(r"\D", "", said or "")
+    if len(digits) >= 10:
+        return digits[-10:]
+    if re.fullmatch(r"\s*(no|nope|none|no phone|no number|don'?t|do not|leave it off|no thanks?)\b.*", (said or "").lower()):
+        return ""
+    return re.sub(r"\D", "", texting or "")[-10:]
+
+
 def read_order(raw: str) -> tuple[dict | None, str]:
     """The order the bot wrote, cleaned up, or (None, what is wrong with it)."""
     try:
@@ -442,6 +471,8 @@ def read_order(raw: str) -> tuple[dict | None, str]:
         "priceInfo": text("priceInfo"),
         "deal": text("deal"),
         "email": text("email", 160),
+        "website": website(text("website", 200)),
+        "flyerPhone": text("flyerPhone", 40),
         "notes": text("notes", 1000),
     }
     if order["package"] not in PACKAGES:
@@ -585,7 +616,11 @@ def paid_text(email: str, package: str = "") -> str:
 def order_summary(order: dict, order_id: str, code: str | None = None) -> str:
     name, price = PACKAGES[order["package"]]
     parts = [f"{name}, ${price} with code {code or PROMO_CODE}", f"advertises: {order['service']}"]
-    parts += [f"{label}: {order[key]}" for label, key in (("price to show", "priceInfo"), ("deal", "deal"), ("notes", "notes")) if order.get(key)]
+    parts += [
+        f"{label}: {order[key]}"
+        for label, key in (("price to show", "priceInfo"), ("deal", "deal"), ("website", "website"), ("phone on flyer", "flyerPhone"), ("notes", "notes"))
+        if order.get(key)
+    ]
     return f"order {order_id} ({'; '.join(parts)}; flyer goes to {order['email']})"
 
 
@@ -952,6 +987,9 @@ def make_order(db, lead_id: int, order: dict, *, download=None, code: str | None
         "area": city or "",
         "priceInfo": order["priceInfo"],
         "deal": order["deal"],
+        "website": order.get("website", ""),
+        # The phone on the flyer (they were asked); "phone" stays the number they text from.
+        "flyerPhone": flyer_phone(order.get("flyerPhone", ""), phone or ""),
         "notes": order["notes"],
         "promo": code or PROMO_CODE,
         "status": "unpaid",

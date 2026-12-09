@@ -1023,3 +1023,18 @@ def test_remake_tries_the_business_own_website_photos_first(tmp_path, monkeypatc
     flyer = remake.remake(d, command=str(fake), used_photos={"https://unsplash.com/photos/USEDUSEDUSE"}, site_photos=site)
     assert flyer.photo_page == "https://testfence.com/img/job2.jpg" and not flyer.needs_photo
     assert "website: picked 2 of 2" in flyer.review and "(own website)" in flyer.photo_by
+
+
+def test_the_flyer_shows_the_website_and_only_the_phone_they_chose():
+    from leadfinder import orders, tiers
+
+    html = tiers.basic_html({"business": "Ace", "service": "Fences", "phone": "4805550100", "website": "acefence.com"})
+    assert "Call now" in html and "4805550100" in html and "acefence.com" in html
+    no_phone = tiers.basic_html({"business": "Ace", "service": "Fences", "phone": "", "website": "acefence.com"})
+    assert "Call now" not in no_phone and "acefence.com" in no_phone
+    assert "Call" not in tiers.basic_caption({"business": "Ace", "service": "Fences", "website": "acefence.com"})
+    # A text order asked them (flyerPhone, '' = no phone); a website order shows the form's phone.
+    d, _ = orders.details({"id": "x", "business": "Ace", "phone": "4805550100", "flyerPhone": "", "website": "acefence.com"}, None)
+    assert d["phone"] == "" and d["website"] == "acefence.com" and d["order"]["website"] == "acefence.com" and d["button"] != "Call now"
+    d, _ = orders.details({"id": "x", "business": "Ace", "phone": "4805550100"}, None)
+    assert d["phone"] == "4805550100" and d["button"] == "Call now"

@@ -73,6 +73,7 @@ Business (Facebook page name): {business}
 Trade: {trade}
 City/area: {city}
 Phone: {phone}
+Website: {website}
 Button on the ad: {button}
 How long the ad has run: {days} days
 Caption (post text):
@@ -116,7 +117,9 @@ NO_AD = """  The customer sent no ad, so the "screenshot" is a blank image: skip
 ORDER = """
 - THIS IS A PAID ORDER. The customer filled in the form below, and it wins over the ad wherever
   the two disagree. Use their price and their deal exactly as written: never invent, round or
-  improve a price, a discount or a deadline. Where a line says "(not given)", leave that part off
+  improve a price, a discount or a deadline. If they gave a website, put it in the footer under the
+  business name, small but readable (e.g. "acefence.com", without "https://" or "www."). If the
+  Phone line above says "none found", they asked for no phone on the flyer: show none. Where a line says "(not given)", leave that part off
   the flyer and list it first in your notes under "ASK THE CUSTOMER".
   Also save the ready-to-post caption (the caption and its hashtags, nothing else) with the Write
   tool as ./caption.txt: it is emailed to the customer exactly as written.
@@ -199,7 +202,15 @@ VARIATION = """
 
 
 def order_facts(o: dict) -> str:
-    rows = [("What they sell", "service"), ("Area they serve", "area"), ("Price to show", "priceInfo"), ("Deal to show", "deal"), ("Their notes", "notes"), ("Promo code", "promo")]
+    rows = [
+        ("What they sell", "service"),
+        ("Area they serve", "area"),
+        ("Price to show", "priceInfo"),
+        ("Deal to show", "deal"),
+        ("Website to show", "website"),
+        ("Their notes", "notes"),
+        ("Promo code", "promo"),
+    ]
     return "\n".join(f"{label}: {str(o.get(key) or '').strip()[:2000] or '(not given)'}" for label, key in rows)
 
 
@@ -212,6 +223,7 @@ def build_prompt(d: dict, image_name: str, used: set[str] = frozenset()) -> str:
         trade=d.get("trade") or "unknown",
         city=d.get("city") or "unknown",
         phone=d.get("phone") or "none found",
+        website=d.get("website") or "none",
         button=d.get("button") or "none",
         days=d.get("days_running") or "unknown",
         caption=(d.get("post_text") or "(none)")[:2000],

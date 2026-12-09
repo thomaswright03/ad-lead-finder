@@ -7,7 +7,7 @@ from leadfinder import botlab as bl
 from leadfinder import textbot as tb
 
 
-def lab(reply="<text>The animated flyer is $28.79.</text>", check=None, nudge=None, rules=None):
+def lab(reply="<text>The animated flyer is $25.79.</text>", check=None, nudge=None, rules=None):
     def ask(business, texts, system):
         r = tb.read_reply(reply)
         r.raw = reply
@@ -33,7 +33,7 @@ def test_it_starts_the_way_a_live_conversation_does():
     l.say("Yes who is this")
     assert outs(l) == [tb.hello("Ace Fence"), tb.after_hello()] and l.tags == ["ai-outreach-eligible", "ai-outreach-sent"]
     assert [i["kind"] for i in l.items] == ["out", "in", "out"] and l.status() == "answering"
-    assert l.items[2]["pictures"] == ["/examples/basic.jpg", "/examples/quality.jpg", "/examples/animated.mp4"]
+    assert l.items[2]["pictures"] == ["/examples/quality.jpg", "/examples/animated.mp4"]
     assert all((bl.PICTURES / n).exists() for n in bl.EXAMPLES) and (bl.PICTURES / "animated.mp4").stat().st_size < 600_000
     assert l.texts()[2][1].endswith(tb.PICTURES_SENT) and not l.items[0]["pictures"]
     l.start("Gila Landscaping")
@@ -53,7 +53,7 @@ def test_a_no_to_the_first_text_goes_to_a_person_and_stop_still_blocks():
 def test_a_price_question_gets_answered():
     l = lab()
     l.say("Ya how much for the animated ones")
-    assert outs(l)[-1] == "The animated flyer is $28.79." and l.status() == "answering"
+    assert outs(l)[-1] == "The animated flyer is $25.79." and l.status() == "answering"
 
 
 def test_a_stop_request_is_confirmed_once_and_then_nothing_is_sent():
@@ -121,7 +121,7 @@ ORDER = '<order>{"package": "animated", "service": "pool cleaning", "priceInfo":
 def test_an_order_gets_the_fixed_pay_link_text_and_then_a_paid_confirmation():
     l = lab(reply=ORDER)
     l.say("amy@falconpools.com")
-    assert "$28.79" in outs(l)[-1] and f"{tb.SITE}/pay/" in outs(l)[-1] and "ai-order-link-sent" in l.tags
+    assert "$25.79" in outs(l)[-1] and f"{tb.SITE}/pay/" in outs(l)[-1] and "ai-order-link-sent" in l.tags
     assert l.state()["order"]["paid"] is False
     l.pay()
     assert outs(l)[-1] == tb.paid_text("amy@falconpools.com") and "ai-order-placed" in l.tags

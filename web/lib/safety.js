@@ -524,7 +524,10 @@ export function liabilityFlags(rawText, { leadTexts = [] } = {}) {
   const fromLead = new Set(leadTexts.flatMap((t) => amounts(t, BARE_NUMBER)));
   const bad = [...new Set(amounts(text, DOLLAR).filter((n) => !APPROVED_PRICES.includes(n) && !fromLead.has(n)))];
   if (bad.length) flags.push({ code: 'price_not_approved', why: "quotes a dollar amount that isn't on the price list", quote: bad.map((n) => `$${n}`).join(', ') });
-  const links = disallowedLinks(text);
+  // Their own website, which the bot asks for to put on the flyer, may be repeated back to them.
+  const host = (l) => l.toLowerCase().replace(/^[a-z]+:\/\//, '').replace(/^www\./, '').split('/')[0];
+  const theirs = new Set(leadTexts.flatMap((t) => disallowedLinks(t).map(host)));
+  const links = disallowedLinks(text).filter((l) => !theirs.has(host(l)));
   if (links.length) flags.push({ code: 'link_not_ours', why: "contains a link that isn't your own site", quote: links[0] });
   return flags;
 }

@@ -59,7 +59,7 @@ test('the first text never cuts a business name mid-word', () => {
 
 test('the bot may write exactly the prices on the one price list', () => {
   assert.deepEqual([...APPROVED_PRICES].sort(), PRICE_LIST.packages.flatMap((p) => [p.full, p.promo]).sort());
-  assert.ok(APPROVED_PRICES.includes(14.99) && APPROVED_PRICES.includes(97.99));
+  assert.ok(APPROVED_PRICES.includes(19.19) && APPROVED_PRICES.includes(86.99) && !APPROVED_PRICES.includes(14.99));
 });
 
 test('the lead search runs twice a day: 6:17 AM and 2:17 PM Phoenix', () => {

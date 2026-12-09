@@ -33,9 +33,9 @@ h1{{font-size:{name_px}px;line-height:1.05;overflow-wrap:anywhere}}
 p{{font-size:46px;margin-top:36px;line-height:1.3}}
 .o{{margin-top:90px;background:#fff;color:{bg};border-radius:18px;padding:44px 28px;font-size:{offer_px}px;line-height:1.05;font-weight:bold;overflow-wrap:anywhere}}
 .o small{{display:block;font-size:40px;line-height:1.25;margin-top:16px}}
-.c{{margin-top:110px;font-size:64px;font-weight:bold}}.d{{font-size:48px;margin-top:14px}}
+.c{{margin-top:110px;font-size:64px;font-weight:bold}}.d{{font-size:48px;margin-top:14px}}.w{{font-size:40px;margin-top:14px;overflow-wrap:anywhere}}
 </style></head><body><div id="flyer"><h1>{business}</h1><p>{line}</p>
-<div class="o">{offer}{small}</div><div class="c">Call now</div><div class="d">{phone}</div></div></body></html>
+<div class="o">{offer}{small}</div>{contact}</div></body></html>
 """
 
 # Added to a finished flyer. It only moves what is already there, and works on the class names the
@@ -115,13 +115,16 @@ def basic_html(order: dict, version: int = 1) -> str:
     deal, price = e(order.get("deal")), e(order.get("priceInfo"))
     offer, small = (deal, price) if deal else (price, "") if price else (service, "")
     line = f"{service} in {area}" if area and offer != service else (service if offer != service else area)
+    phone, site = e(order.get("phone")), e(order.get("website"))
+    contact = f'<div class="c">Call now</div><div class="d">{phone}</div>' if phone else '<div class="c">Visit us</div>' if site else ""
+    contact += f'<div class="w">{site}</div>' if site else ""
     return BASIC.format(
         bg=BASIC_COLOURS.get(version, BASIC_COLOURS[1]),
         business=business,
         line=line,
         offer=offer,
         small=f"<small>{small}</small>" if small else "",
-        phone=e(order.get("phone")),
+        contact=contact,
         name_px=_fit(business, 92, 56, 20),
         offer_px=_fit(offer, 108, 64, 12),
     )
@@ -130,7 +133,7 @@ def basic_html(order: dict, version: int = 1) -> str:
 def basic_caption(order: dict) -> str:
     g = lambda k: str(order.get(k) or "").strip()  # noqa: E731
     first = f"{g('business')}: {g('service')}" + (f" in {g('area')}" if g("area") else "") + "."
-    lines = [first] + [x for x in (g("deal"), g("priceInfo")) if x] + [f"Call {g('phone')}."]
+    lines = [first] + [x for x in (g("deal"), g("priceInfo")) if x] + ([f"Call {g('phone')}."] if g("phone") else []) + ([g("website")] if g("website") else [])
     tags = " ".join("#" + re.sub(r"[^a-z0-9]", "", w.lower()) for w in (g("service"), g("area")) if re.sub(r"[^a-z0-9]", "", w.lower()))
     return "\n".join(lines) + (f"\n\n{tags}" if tags else "")
 

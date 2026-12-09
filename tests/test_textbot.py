@@ -9,7 +9,7 @@ def test_first_text_asks_if_it_is_them_and_the_second_sends_the_examples():
     assert tb.hello("Ace Fence") == "Hey is this Ace Fence or the owner of Ace Fence?"
     assert tb.hello("Ace Fence LLC") == "Hey is this Ace Fence or the owner of Ace Fence?"
     after = tb.after_hello()
-    assert after == "It's Thomas, we spoke on the phone about your ads. Here are three examples of what we make. Which style do you like best? (if you say STOP we'll leave you alone)."
+    assert after == "It's Thomas, we spoke on the phone about your ads. Here are two examples of what we make. Which style do you like best? (if you say STOP we'll leave you alone)."
     assert tb.SITE not in after and tb.PROMO_CODE not in after and "$" not in after and tb.problem(after) is None
     assert tb.after_hello("Mike Jones").startswith("It's Mike, we spoke")
     for no in ("No", "nope.", "Wrong number", "not me", "you have the wrong number"):
@@ -55,7 +55,7 @@ def test_drafts_that_break_a_rule_are_blocked():
 
 
 def test_reading_the_ai_answer():
-    assert tb.read_reply("<text>Sure,\n it is $14.99.</text>").text == "Sure, it is $14.99."
+    assert tb.read_reply("<text>Sure,\n it is $19.19.</text>").text == "Sure, it is $19.19."
     assert tb.read_reply("HANDOFF: wants a discount").handoff == "wants a discount"
     assert "blocked" in tb.read_reply("<text>Only $5 today</text>").handoff
     assert tb.read_reply("I think we should...").handoff
@@ -69,8 +69,8 @@ def test_code_decides_before_the_ai_is_asked():
     assert tb.decide("Ace", [("out", "hi"), ("in", "call me")], ask=never).handoff
     many = [("out", "x")] * tb.MAX_BOT_TEXTS + [("in", "ok")]
     assert "without a result" in tb.decide("Ace", many, ask=never).handoff
-    asked = tb.decide("Ace", [("out", "hi"), ("in", "how much?")], ask=lambda b, t: tb.Reply(text="It is $14.99."))
-    assert asked.text == "It is $14.99."
+    asked = tb.decide("Ace", [("out", "hi"), ("in", "how much?")], ask=lambda b, t: tb.Reply(text="It is $19.19."))
+    assert asked.text == "It is $19.19."
 
 
 def test_claude_runs_with_no_tools():
@@ -78,7 +78,7 @@ def test_claude_runs_with_no_tools():
 
     class R:
         returncode = 0
-        stdout = "<text>It starts at $14.99.</text>"
+        stdout = "<text>It starts at $19.19.</text>"
         stderr = ""
 
     def run(cmd, **kw):
@@ -86,7 +86,7 @@ def test_claude_runs_with_no_tools():
         return R()
 
     r = tb.ask_claude("Ace Fence", [("out", "hi"), ("in", "price?")], run=run)
-    assert r.text == "It starts at $14.99."
+    assert r.text == "It starts at $19.19."
     i = seen["cmd"].index("--tools")
     assert seen["cmd"][i + 1] == ""
 
@@ -193,10 +193,10 @@ GOOD_ORDER = '{"package": "Quality", "service": "fence repair", "priceInfo": "$9
 
 def test_the_bot_uses_the_one_price_list():
     # Thomas's prices, written out (prices.json). The bot quotes the promo prices and may write only these amounts.
-    assert {k: v[1] for k, v in tb.FULL.items()} == {"basic": "24.99", "basic-3": "51.99", "quality": "31.99", "quality-3": "64.99", "animated": "47.99", "animated-3": "97.99"}
-    assert {k: v[1] for k, v in tb.PACKAGES.items()} == {"basic": "14.99", "basic-3": "31.19", "quality": "19.19", "quality-3": "38.99", "animated": "28.79", "animated-3": "58.79"}
+    assert {k: v[1] for k, v in tb.FULL.items()} == {"quality": "31.99", "quality-3": "64.99", "animated": "42.99", "animated-3": "86.99"}
+    assert {k: v[1] for k, v in tb.PACKAGES.items()} == {"quality": "19.19", "quality-3": "38.99", "animated": "25.79", "animated-3": "52.19"}
     assert tb.PRICES == {p for _, p in tb.FULL.values()} | {p for _, p in tb.PACKAGES.values()}
-    assert tb.PROMO_CODE == "FLYER40" and tb.PRICE.startswith("$14.99 with code")
+    assert tb.PROMO_CODE == "FLYER40" and tb.PRICE.startswith("$19.19 with code")
 
 
 def test_reading_an_order():
@@ -205,7 +205,7 @@ def test_reading_an_order():
     # Anything missing goes to a person rather than out as a pay link.
     assert "email" in tb.read_reply('<order>{"package": "quality", "service": "x", "email": "nope"}</order>').handoff
     assert "flyer type" in tb.read_reply('<order>{"package": "gold", "service": "x", "email": "a@b.co"}</order>').handoff
-    assert "advertises" in tb.read_reply('<order>{"package": "basic", "service": "", "email": "a@b.co"}</order>').handoff
+    assert "advertises" in tb.read_reply('<order>{"package": "quality", "service": "", "email": "a@b.co"}</order>').handoff
     assert "readable" in tb.read_reply("<order>quality please</order>").handoff
 
 
@@ -216,7 +216,7 @@ def test_the_order_text_is_fixed_wording_with_our_price_and_our_link():
     assert len(text) <= tb.MAX_LEN and tb.problem(text) is None
     assert tb.problem(tb.paid_text("bob@acefence.com")) is None
     # The price always comes from the list, whatever the bot was told.
-    assert "$58.79" in tb.order_text("Ace", {**order, "package": "animated-3"}, "x")
+    assert "$52.19" in tb.order_text("Ace", {**order, "package": "animated-3"}, "x")
 
 
 def test_an_email_address_is_not_a_link():
@@ -326,9 +326,9 @@ def test_a_persons_own_promo_code_replaces_the_usual_one_everywhere_the_bot_uses
 
 
 def test_the_bot_is_told_which_pictures_went_out():
-    assert "Basic" in tb.PICTURES_SENT and "Quality" in tb.PICTURES_SENT and "video of the Animated" in tb.PICTURES_SENT
+    assert "Basic" not in tb.PICTURES_SENT and "Quality" in tb.PICTURES_SENT and "video of the Animated" in tb.PICTURES_SENT
     told = tb.instructions("Ace Fence")
-    assert "came with three examples" in told and '"the third one" or "the video" Animated' in told and "name all three" in told
+    assert "came with two examples" in told and 'or "the video" Animated' in told and "name both" in told and "no longer sell a Basic" in told
 
 
 def test_the_bot_is_told_that_our_price_comes_last():
@@ -447,3 +447,26 @@ def test_an_honest_no_guarantee_answer_can_be_sent():
     assert tb.problem("Nobody can promise results, but a real photo helps.") is None
     assert tb.problem("We guarantee more customers.")
     assert tb.problem("No discount, but your promo code works.")  # we never say discount, negated or not
+
+
+def test_the_bot_asks_for_a_website_and_whether_this_number_goes_on_the_flyer():
+    told = tb.instructions("Ace Fence")
+    assert "website" in told and "number they are texting from should go on the flyer" in told
+    r = tb.read_reply('<order>{"package": "quality", "service": "fence repair", "email": "a@b.co", "website": "yes, www.AceFence.com/", "flyerPhone": "no"}</order>')
+    assert r.order["website"] == "acefence.com" and r.order["flyerPhone"] == "no"
+    assert tb.website("we don't have one") == "" and tb.website("none") == ""
+    # The phone on the flyer: this number unless they said no or gave another one.
+    assert tb.flyer_phone("yes", "(480) 555-0100") == "4805550100"
+    assert tb.flyer_phone("", "(480) 555-0100") == "4805550100"
+    assert tb.flyer_phone("no", "(480) 555-0100") == ""
+    assert tb.flyer_phone("use 602-555-0142 instead", "(480) 555-0100") == "6025550142"
+    # Their own website may be repeated back; any other link still may not.
+    assert tb.problem("Got it, acefence.com goes on the flyer.", ["site is AceFence.com"]) is None
+    assert tb.problem("Got it, acefence.com goes on the flyer.") == "link to acefence.com"
+
+
+def test_a_text_order_keeps_the_website_and_the_phone_choice():
+    db = OrderDb()
+    order = tb.read_reply('<order>{"package": "quality", "service": "fence repair", "email": "a@b.co", "website": "acefence.com", "flyerPhone": "no"}</order>').order
+    saved = db.orders[tb.make_order(db, 7, order, download=lambda url: None)]
+    assert saved["website"] == "acefence.com" and saved["flyerPhone"] == ""

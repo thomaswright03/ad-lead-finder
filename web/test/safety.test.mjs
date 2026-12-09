@@ -45,12 +45,15 @@ test('only our own site may be linked', () => {
   assert.deepEqual(disallowedLinks('Examples at wrightaisolutions.org and https://www.wrightaisolutions.org/order'), []);
   assert.deepEqual(disallowedLinks('see bit.ly/abc'), ['bit.ly']);
   assert.equal(disallowedLinks('go to https://wrightaisolutions.com now').length, 1);
-  assert.deepEqual(disallowedLinks('Basic is $14.99, Quality $18.99'), []);
+  assert.deepEqual(disallowedLinks('Quality is $19.19, Animated $25.79'), []);
+  // Their own website, which the bot asks for (it goes on the flyer), may be repeated back.
+  assert.equal(liabilityFlags('Got it, acefence.com goes on the flyer.', { leadTexts: ['our site is www.AceFence.com'] }).length, 0);
+  assert.equal(liabilityFlags('Got it, acefence.com goes on the flyer.').length, 1);
 });
 
 test('wording in a bot text that a person should read', () => {
   const codes = (t, o) => liabilityFlags(t, o).map((f) => f.code);
-  assert.deepEqual(codes('Basic flyer is $14.99 at wrightaisolutions.org. No refunds, sorry.'), []);
+  assert.deepEqual(codes('Quality flyer is $19.19 at wrightaisolutions.org. No refunds, sorry.'), []);
   assert.deepEqual(codes('Guaranteed to work'), ['guarantee']);
   assert.deepEqual(codes('I can do it for $10'), ['price_not_approved']);
   assert.deepEqual(codes('Yes $10 works', { leadTexts: ['would you take 10?'] }), []);

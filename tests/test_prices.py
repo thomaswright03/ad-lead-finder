@@ -10,7 +10,7 @@ LIST = json.loads((ROOT / "prices.json").read_text())
 
 def test_owner_prices_are_written_out_in_full():
     got = {p["id"]: (p["full"], p["promo"]) for p in LIST["packages"]}
-    assert got == {"basic": (24.99, 14.99), "basic-3": (51.99, 31.19), "quality": (31.99, 19.19), "quality-3": (64.99, 38.99), "animated": (47.99, 28.79), "animated-3": (97.99, 58.79)}
+    assert got == {"quality": (31.99, 19.19), "quality-3": (64.99, 38.99), "animated": (42.99, 25.79), "animated-3": (86.99, 52.19)}
     assert LIST["promo"]["code"] == "FLYER40"
 
 
@@ -38,3 +38,12 @@ def test_no_price_is_typed_anywhere_else():
         text = f.read_text()
         for a in amounts:
             assert not re.search(rf"(?<![\d.]){re.escape(a)}(?!\d)", text), f"{a} is typed in {f.relative_to(ROOT)}"
+
+
+def test_the_promo_price_is_the_full_price_less_the_promo_percent():
+    # Thomas, Dec 9: when a full price changes, its promo price drops with it (40% off, cents cut).
+    import math
+
+    off = 1 - LIST["promo"]["percent"] / 100
+    for p in LIST["packages"]:
+        assert p["promo"] == math.floor(round(p["full"] * off * 100, 6)) / 100, p["id"]

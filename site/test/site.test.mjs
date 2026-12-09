@@ -17,8 +17,8 @@ test('every package costs what the one price list says, with and without the pro
     assert.equal(priceOf(pkg, { code: 'FLYER40' }), listed.promo, pkg.id);
   }
   assert.equal(PROMO_PERCENT, 40);
-  assert.equal(priceOf(findPackage('basic'), null), 24.99);
-  assert.equal(priceOf(findPackage('animated-3'), { code: 'FLYER40' }), 58.79);
+  assert.equal(priceOf(findPackage('quality'), null), 31.99);
+  assert.equal(priceOf(findPackage('animated-3'), { code: 'FLYER40' }), 52.19);
 });
 
 const good = {
@@ -77,7 +77,7 @@ test('an order paid twice at once starts one flyer and sends one alert', async (
     alert: async () => { calls.alert++; },
     mailOn: () => true,
   };
-  const order = { id: 'o1', status: 'unpaid', business: 'Dunkwell', package: 'basic', price: 24.99, email: 'p@example.com', signed: true, service: 'Pools', name: 'Pat', phone: '4805550100' };
+  const order = { id: 'o1', status: 'unpaid', business: 'Dunkwell', package: 'quality', price: 31.99, email: 'p@example.com', signed: true, service: 'Pools', name: 'Pat', phone: '4805550100' };
   await Promise.all([orderPaid(order, 'stripe', deps), orderPaid(order, 'return', deps)]);
   assert.deepEqual(calls, { flyer: 1, alert: 1, email: 1 });
   assert.equal((await orderPaid({ ...order, status: 'paid' }, 'stripe', deps)).status, 'paid');

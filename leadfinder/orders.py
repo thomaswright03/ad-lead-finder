@@ -57,20 +57,30 @@ def _status(flyer) -> str:
     return "done" if flyer.png else "failed"
 
 
+def flyer_phone(order: dict) -> str:
+    """The phone number that goes on the flyer. An order taken by text asked them ("flyerPhone";
+    '' means no phone on the flyer); a website order shows the phone typed on the form."""
+    if "flyerPhone" in order:
+        return str(order.get("flyerPhone") or "")
+    return str(order.get("phone") or "")
+
+
 def details(order: dict, data_dir: Path | None, ad: bytes | None = None, photo: bytes | None = None) -> tuple[dict, bytes | None]:
     """What ``remake`` needs for one order, plus the customer's own photo if they sent one."""
     if data_dir is not None:
         uploads = data_dir / "uploads" / order["id"]
         ad = _upload(uploads, order.get("adFiles"))
         photo = _upload(uploads / "photos", order.get("photoFiles"))
+    phone = flyer_phone(order)
     d = {
         "business": order.get("business"),
         "trade": order.get("service"),
         "city": order.get("area"),
-        "phone": order.get("phone"),
-        "button": "Call now",
+        "phone": phone,
+        "website": order.get("website") or "",
+        "button": "Call now" if phone else ("Visit our website" if order.get("website") else "Send message"),
         "post_text": "",
-        "order": {k: order.get(k) for k in ("service", "area", "priceInfo", "deal", "notes", "promo")},
+        "order": {k: order.get(k) for k in ("service", "area", "priceInfo", "deal", "website", "notes", "promo")},
     }
     if ad:
         d["ad_image"] = (ad, _media_type(ad))
