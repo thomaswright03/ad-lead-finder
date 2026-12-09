@@ -45,7 +45,16 @@ jobs:
       - uses: actions/setup-node@v7
         with:
           node-version: 22
+          cache: npm
+          cache-dependency-path: |
+            web/package-lock.json
+            site/package-lock.json
       - run: pip install -q -r requirements.txt ruff==0.16.9 mypy==2.4.1 pytest-cov==7.1.0
+      # tests/test_contract.py runs the apps' own JavaScript, which imports their packages.
+      - name: The apps' packages (for the Python/JavaScript contract tests)
+        run: |
+          npm ci --ignore-scripts --no-audit --no-fund --prefix web
+          npm ci --ignore-scripts --no-audit --no-fund --prefix site
       - name: Shared files are in sync (prices, schema, status page)
         run: |
           node scripts/sync-shared.mjs
