@@ -2,8 +2,10 @@
 // reading code. Each round REPLACES this content: the date, the frontend changes first (what you
 // will see and where), then everything that changed.
 export const LATEST = {
-  date: 'December 9, 2026 (round 12 fixes: all 79 review findings, plus the new look, light/dark switch and test-order delete)',
+  date: 'December 9, 2026 (cheaper Actions use, better lead searches, Spanish texting bot)',
   frontend: [
+    'Do Not Call page (PR 68): the list you import is stored and checks every new lead until you replace it. The 31-day rule still warns. Re-import your list once.',
+    'Texting bot: answers in Spanish when the lead writes Spanish. ALTO, PARAR, BAJA, CANCELAR and similar count as STOP, and the confirmation is in Spanish. The Bot test page shows the same.',
     'Calling app, new look (PR 66): a darker, high-end style with page transitions, loading outlines shaped like each page, and Results laid out as a dashboard. Motion now plays once instead of looping, and the old page fades out before the new one comes in.',
     "Calling app, Theme button (PR 64): Auto, Light or Dark, remembered on this device. The phone's top bar follows the theme.",
     'Calling app, Orders (PR 67): a test order can be deleted from the calling app.',
@@ -31,11 +33,14 @@ export const LATEST = {
     'Buttons: the red buttons are a deeper red, so the white text is readable (4.5:1 contrast).',
   ],
   all: [
+    'Actions minutes: with GitHub Pro (3,000 a month) the ad-screenshot safety-net run is every 3 hours instead of hourly (a texted screenshot still starts a run at once). Checks run once per change, not twice.',
+    'Lead searches: new searches for Arizona area codes (480, 602, 623, 520, 928) in several number formats, weak-ad phrases ("text us", "call now"), and Spanish phrases. Searches that found the most leads per run go first, and a search with no ads on two runs is skipped for a week. "Lawn care" and "free estimate" were dropped.',
+    'Spanish: the first texts, the pay-link text and the payment-received text are written in Spanish for a Spanish speaker. The bot checks its own Spanish for promises, discounts, delivery times and pressure, like the English ones. A paid flyer from a Spanish order is written in Spanish and its fact check reads Spanish claims.',
     'Payments: the pay link never opens a second checkout for an order that is already paid, or still being paid. A late or stale save can no longer turn a paid order back to unpaid, and paying twice raises an owner alert.',
     '/admin: "Finished flyers emailed" goes Down when email can\'t send, and "Flyers made" goes Down when flyer runs can\'t start. Important rows depend on what they need.',
     'Alerts: when the database is down, a failed job still emails the owner directly. The calling app gives up on a dead database in seconds, not minutes.',
     "Flyer runs: two runs can't build the same paid order (they claim it first). A flyer that keeps timing out stops after 3 tries and asks the owner. A failed start is retried within about 15 to 20 minutes, not the next morning.",
-    'Flyer maker: the extra design skills are pinned to one tested version. The Golden set runs on every change to the flyer pipeline and includes the fact check.',
+    'Flyer maker: the design skill is not pinned yet (claude.json skills_commit is empty, so each run uses the newest one and prints its commit). The Golden set runs on every change to the flyer pipeline and includes the fact check.',
     'Fact check: also catches a second wrong area, relative deadlines ("ends tomorrow"), superlatives ("#1", "5-star"), BOGO or half-off offers, and numbers the order never gave.',
     'Animated orders: if the animation fails, the flyer is held and the owner is told, instead of emailing a still as if it were finished.',
     "Lead finder: two pages with the same phone number become one lead. A business that texted first gets a first text that doesn't mention a call.",

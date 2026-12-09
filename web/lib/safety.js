@@ -349,6 +349,73 @@ function bareMessage(normalized) {
 /** The reasons the opt-out note has always used, so the office's searches
  * still find them. */
 
+/** Spanish stop words, whole message (accents and punctuation ignored). The phone company only knows the
+ * English ones, so for these the bot sends its own confirmation (47 CFR 64.1200(a)(10): any reasonable
+ * words count). */
+const SPANISH_OPT_OUT_KEYWORDS = [
+  'alto',
+  'para',
+  'parar',
+  'pare',
+  'paren',
+  'baja',
+  'dar de baja',
+  'cancelar',
+  'cancela',
+  'cancelen',
+  'detener',
+  'detengan',
+  'basta',
+  'ya basta',
+  'salir',
+  'quitar',
+  'borrar',
+  'no mas',
+  'no mas mensajes',
+  'no mas textos',
+  'no me escriban',
+  'no me escribas',
+  'no me manden mensajes',
+  'no me envien mensajes',
+  'no me envien textos',
+  'no me contacten',
+  'dejame en paz',
+  'dejenme en paz',
+  'quitenme',
+  'quitame',
+];
+
+/** Spanish stop requests inside a longer message: "por favor quítenme de la lista", "ya no me manden
+ * mensajes", "dejen de enviar textos", "no quiero más mensajes", "no me llamen ni me escriban". */
+const SPANISH_OPT_OUT_PHRASES = [
+  /\b(?:quit(?:a|e|en)(?:me|nos)|elimin(?:a|e|en)(?:me|nos)|borr(?:a|e|en)(?:me|nos)|saqu(?:e|en|a)(?:me|nos))\b/,
+  /\bde(?:j|jen|jes|ja)\s+de\s+(?:enviar|mandar|escribir|textear|molestar|contactar|llamar)/,
+  /\bno\s+(?:me|nos)\s+(?:manden|envien|escriban|textee[ns]?|contacten|llamen|molesten|mande[ns]?|envie[ns]?)\b/,
+  /\b(?:ya\s+)?no\s+(?:quiero|queremos)\s+(?:mas\s+)?(?:mensajes|textos|recibir|que\s+(?:me|nos)\s+(?:escriban|manden|envien|contacten))/,
+  /\bdar(?:me|nos)?\s+de\s+baja\b/,
+  /\b(?:quiero|queremos|favor\s+de|por\s+favor)\s+(?:parar|cancelar|detener)\s+(?:los\s+)?(?:mensajes|textos)\b/,
+  /\bde(?:j|jen|jame|jenme)\s*(?:me|nos)?\s+en\s+paz\b/,
+  /\bsaqu(?:e|en|a)(?:me|nos)?\s+de\s+(?:su|la|esta|esa)\s+lista\b/,
+];
+
+/** @param {string} t */
+const stripAccents = (t) => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+
+/**
+ * True when the message is a Spanish request to stop.
+ * @param {string} messageBody
+ */
+export function isSpanishStop(messageBody) {
+  const text = stripAccents(normalizeForStop(messageBody)).replace(/¿|¡/g, '');
+  const bare = bareMessage(text);
+  if (!bare) return false;
+  if (SPANISH_OPT_OUT_KEYWORDS.includes(bare)) return true;
+  // "por favor", "gracias" around a keyword: "alto por favor", "pare gracias"
+  const trimmed = bare.replace(/^(?:por favor|porfa|favor de)\s+/, '').replace(/\s+(?:por favor|porfa|gracias|ya)$/, '');
+  if (SPANISH_OPT_OUT_KEYWORDS.includes(trimmed)) return true;
+  return SPANISH_OPT_OUT_PHRASES.some((p) => p.test(text));
+}
+
 /** Why this text is a request to stop texting, or null if it isn't one. */
 export function stopRequestReason(messageBody) {
   const text = normalizeForStop(messageBody);
@@ -356,6 +423,7 @@ export function stopRequestReason(messageBody) {
   if (!bare) return null;
   if (CARRIER_OPT_OUT_KEYWORDS.includes(bare) || OTHER_OPT_OUT_KEYWORDS.includes(bare)) return 'opt-out keyword';
   if (OPT_OUT_PHRASES.some((p) => p.test(text))) return 'opt-out phrase';
+  if (isSpanishStop(messageBody)) return 'opt-out phrase';
   // Split before the spacing is normalized, so a new line still separates.
   for (const sentence of messageBody.split(/[.!?;\n\r\u2026]+/)) {
     const parts = sentence
@@ -636,6 +704,51 @@ const RULES = [
   },
 ];
 
+// The same checks for texts written in Spanish (the bot answers in the lead's language). Run on the text
+// with the accents taken off, so "garantía" and "garantia" are one word.
+const SPANISH_NEGATION_BEFORE = /\b(?:no|nunca|jamas|tampoco|sin|ni)\s+(?:\w+\s+){0,4}$/i;
+const SPANISH_RULES = [
+  {
+    code: 'guarantee',
+    why: 'makes a guarantee or an open-ended promise',
+    unlessNegated: true,
+    pattern:
+      /\bgarant(?:ia|izo|izamos|izado|izada|izan)\b|\bprometo\b|\bprometemos\b|\b100\s?%|\bde\s+por\s+vida\b|\bpara\s+siempre\b|\bmas\s+barat[oa]\b|\bprecio\s+mas\s+bajo\b/i,
+  },
+  {
+    code: 'results_promise',
+    why: 'promises results from the ad (more calls, customers or sales)',
+    unlessNegated: true,
+    pattern: /\b(?:tendra[sn]?|conseguira[sn]?|recibira[sn]?|vera[sn]?)\s+(?:mas|muchos\s+mas|nuevos|nuevas)\s+(?:llamadas|clientes|ventas|trabajos|negocio)\b/i,
+  },
+  {
+    code: 'discount_not_approved',
+    why: "offers a discount or free work that isn't on the price list",
+    unlessNegated: true,
+    pattern:
+      /\b(?:descuentos?|rebajas?|gratis|\d+\s?%\s+(?:de\s+)?(?:descuento|menos)|mitad\s+de\s+precio|sin\s+costo|sin\s+cargo|ahorra(?:ra|s)?|oferta\s+especial|precio\s+especial|de\s+regalo)\b/i,
+  },
+  { code: 'refund_promise', why: 'talks about a refund', unlessNegated: true, pattern: /\b(?:reembolsos?|devolucion\s+del\s+dinero|le\s+devolvemos\s+(?:su|el)\s+dinero)\b/i },
+  {
+    code: 'delivery_time_promise',
+    why: "promises when the flyer will be ready, which isn't an approved fact",
+    unlessNegated: true,
+    pattern: /\b(?:en|dentro\s+de)\s+(?:\d+|una?|dos|tres|unos\s+pocos)\s+(?:minutos?|horas?|dias?)\b|\bpara\s+(?:manana|esta\s+noche|hoy)\b|\bel\s+mismo\s+dia\b/i,
+  },
+  {
+    code: 'pressure',
+    why: 'uses pressure wording (deadline or scarcity)',
+    pattern: /\bultima\s+oportunidad\b|\bsolo\s+hoy\b|\btiempo\s+limitado\b|\bsolo\s+quedan\s+\d+\b|\bantes\s+de\s+que\s+sea\s+tarde\b/i,
+  },
+  {
+    code: 'asks_for_payment_details',
+    why: 'asks for card, bank or identity details by text',
+    unlessNegated: true,
+    pattern: /\bnumero\s+de\s+(?:la\s+)?tarjeta\b|\bdatos\s+de\s+(?:la\s+)?tarjeta\b|\bcvv\b|\bcodigo\s+de\s+seguridad\b|\bseguro\s+social\b|\bnumero\s+de\s+(?:cuenta|ruta)\b/i,
+  },
+  { code: 'insult_or_profanity', why: 'uses profanity or insults someone', pattern: /\b(?:mierda|pendej[oa]s?|idiota|estupid[oa]|ladron(?:es)?|mentiros[oa]s?|cabron(?:es)?)\b/i },
+];
+
 const DOLLAR = /\$\s?(\d{1,5}(?:,\d{3})*(?:\.\d{1,2})?)/g;
 const BARE_NUMBER = /\d{1,5}(?:,\d{3})*(?:\.\d{1,2})?/g;
 const amounts = (text, pattern) => [...String(text).matchAll(pattern)].map((m) => Number((m[1] ?? m[0]).replace(/,/g, ''))).filter((n) => !Number.isNaN(n));
@@ -666,6 +779,29 @@ export function liabilityFlags(rawText, { leadTexts = [] } = {}) {
     for (const match of text.matchAll(pattern)) {
       if (rule.unlessNegated && negatedBefore(text, match.index ?? 0)) continue;
       if (rule.code === 'discount_not_approved' && aboutTheirDeal(text, match, leadTexts)) continue;
+      flags.push({ code: rule.code, why: rule.why, quote: match[0].trim() });
+      break;
+    }
+  }
+  const plain = text.normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+  for (const rule of SPANISH_RULES) {
+    if (flags.some((f) => f.code === rule.code)) continue;
+    const pattern = new RegExp(rule.pattern.source, `${rule.pattern.flags}g`);
+    for (const match of plain.matchAll(pattern)) {
+      if (rule.unlessNegated && SPANISH_NEGATION_BEFORE.test(plain.slice(Math.max(0, (match.index ?? 0) - 60), match.index ?? 0))) continue;
+      if (
+        rule.code === 'discount_not_approved' &&
+        aboutTheirDeal(
+          plain,
+          match,
+          leadTexts.map((t) =>
+            String(t)
+              .normalize('NFD')
+              .replace(/[\u0300-\u036f]/g, ''),
+          ),
+        )
+      )
+        continue;
       flags.push({ code: rule.code, why: rule.why, quote: match[0].trim() });
       break;
     }

@@ -52,6 +52,7 @@ from .botsql import (
     NEED_REPLY,
 )
 from .botsql import DRIP_DONE as DRIP_DONE  # re-exported: botlab and the contract test read it here
+from .lang import is_spanish
 from .pins import BOT_MODEL, CHECK_MODEL
 from .pins import describe as pins
 
@@ -234,10 +235,38 @@ def hide_card_numbers(text: str) -> str:
     return CARD_RUN.sub(lambda m: CARD_REMOVED if _card_sum(re.sub(r"\D", "", m.group(0))) else m.group(0), text or "")
 
 
+# Spanish stop requests (same rules as isSpanishStop in web/lib/safety.js; accents are ignored).
+SPANISH_STOP_WORDS = {
+    "alto", "para", "parar", "pare", "paren", "baja", "dar de baja", "cancelar", "cancela", "cancelen", "detener", "detengan",
+    "basta", "ya basta", "salir", "quitar", "borrar", "no mas", "no mas mensajes", "no mas textos", "no me escriban",
+    "no me escribas", "no me manden mensajes", "no me envien mensajes", "no me envien textos", "no me contacten",
+    "dejame en paz", "dejenme en paz", "quitenme", "quitame",
+}  # fmt: skip
+SPANISH_STOP_PHRASES = re.compile(
+    r"\b(quit(a|e|en)(me|nos)|elimin(a|e|en)(me|nos)|borr(a|e|en)(me|nos)|saqu(e|en|a)(me|nos)|"
+    r"dej(a|en|es) de (enviar|mandar|escribir|textear|molestar|contactar|llamar)|"
+    r"no (me|nos) (manden|envien|escriban|textee[ns]?|contacten|llamen|molesten)|"
+    r"(ya )?no (quiero|queremos) (mas )?(mensajes|textos|recibir)|dar(me|nos)? de baja|"
+    r"(quiero|queremos|favor de|por favor) (parar|cancelar|detener) (los )?(mensajes|textos)|"
+    r"dej(en|ame|enme) ?(me|nos)? en paz)\b"
+)
+
+
+def _plain(text: str) -> str:
+    import unicodedata
+
+    return "".join(c for c in unicodedata.normalize("NFD", (text or "").lower()) if not unicodedata.combining(c))
+
+
 def is_stop(body: str) -> bool:
     """A stop request. The app's fuller rules run first; when in doubt here, stop."""
     t = re.sub(r"[^a-z ]", "", (body or "").lower()).strip()
-    return t in STOP_WORDS or bool(STOP_PHRASES.search(body or ""))
+    if t in STOP_WORDS or STOP_PHRASES.search(body or ""):
+        return True
+    es = re.sub(r"\s+", " ", re.sub(r"[^a-z ]", "", _plain(body))).strip()
+    es = re.sub(r"^(por favor|porfa|favor de) ", "", es)
+    es = re.sub(r" (por favor|porfa|gracias|ya)$", "", es)
+    return es in SPANISH_STOP_WORDS or bool(SPANISH_STOP_PHRASES.search(_plain(body)))
 
 
 def escalation(body: str) -> str | None:
@@ -261,6 +290,16 @@ PROMISE = re.compile(rf"\b(guarantee|guaranteed|promise|refund|free\b|discount|s
 # deal words (free, discount, percent off) stay blocked either way: we only ever say "promo code".
 NEGATED_OK = {"guarantee", "guaranteed", "promise", "refund"}
 NEGATION_BEFORE = re.compile(r"\b(?:no|not|never|nobody|no one|can'?t|cannot|won'?t|don'?t|doesn'?t|isn'?t|aren'?t|unable\s+to|without)\s+(?:\w+\s+){0,4}$", re.I)
+
+
+# The same promise check for Spanish drafts (web/lib/safety.js SPANISH_RULES), on the text without accents.
+SPANISH_PROMISE = re.compile(
+    r"\b(garant(ia|izo|izamos|izado|izada|izan)|prometo|prometemos|descuentos?|rebajas?|gratis|sin costo|sin cargo|"
+    r"reembolsos?|solo hoy|ultima oportunidad|tiempo limitado|(en|dentro de) (\d+|una?|dos|tres) (minutos?|horas?|dias?)|"
+    r"\d+ ?% (de )?(descuento|menos)|ahorra(ra|s)?|oferta especial|precio especial|el mismo dia)\b",
+    re.I,
+)
+SPANISH_NEGATION = re.compile(r"\b(?:no|nunca|jamas|tampoco|sin|ni)\s+(?:\w+\s+){0,4}$", re.I)
 
 
 def negated_before(text: str, index: int) -> bool:
@@ -308,6 +347,14 @@ def problem(text: str, lead_texts=()) -> str | None:
             continue
         if word in NEGATED_OK and negated_before(t, m.start()):
             continue
+        return f'promises something ("{m.group(0)}")'
+    plain = _plain(t)
+    for m in SPANISH_PROMISE.finditer(plain):
+        word = m.group(0).lower()
+        if re.match(r"garant|promet|reembolso", word) and SPANISH_NEGATION.search(plain[max(0, m.start() - 60) : m.start()]):
+            continue
+        if re.match(r"descuento|rebaja|gratis|\d+ ?%|sin c", word) and word in " ".join(_plain(x) for x in lead_texts):
+            continue  # a deal they stated, repeated back
         return f'promises something ("{m.group(0)}")'
     for m in PAY_DETAILS.finditer(t):
         # "I can't take a card number by text" is the right thing to say; asking for one is not.
@@ -522,10 +569,17 @@ def pay_link(order_id: str) -> str:
     return f"{SITE}/pay/{order_id}"
 
 
-def order_text(business: str, order: dict, order_id: str, code: str | None = None) -> str:
+def order_text(business: str, order: dict, order_id: str, code: str | None = None, spanish: bool = False) -> str:
     """The text that goes out once an order is taken: what, how much, and where to pay."""
     name, price = PACKAGES[order["package"]]
     flyers = "Your flyers" if order["package"].endswith("-3") else "Your flyer"
+    if spanish:
+        flyers_es = "Sus volantes llegarán" if order["package"].endswith("-3") else "Su volante llegará"
+        return (
+            f"Listo. {name} para {short_name(business, 60)}: ${price} con su código {code or PROMO_CODE} "
+            f"(precio normal ${FULL[order['package']][1]}). Pague aquí y empiezo: "
+            f"{pay_link(order_id)} {flyers_es} por correo a {order['email']}."
+        )
     return (
         f"Got it. {name} for {short_name(business, 60)}: ${price} with your promo code {code or PROMO_CODE} "
         f"(regular ${FULL[order['package']][1]}). Pay here and I'll get started: "
@@ -533,7 +587,15 @@ def order_text(business: str, order: dict, order_id: str, code: str | None = Non
     )
 
 
-def paid_text(email: str, package: str = "") -> str:
+def said_spanish(db, lead_id: int) -> bool:
+    """True when the lead's own texts are in Spanish."""
+    return is_spanish(" ".join(b for d, b in thread(db, lead_id) if d == "in"))
+
+
+def paid_text(email: str, package: str = "", spanish: bool = False) -> str:
+    if spanish:
+        got = "Sus volantes se están haciendo y llegarán" if (package or "").endswith("-3") else "Su volante se está haciendo y llegará"
+        return f"Pago recibido, gracias. {got} por correo a {email}. Normalmente llegan en 2 a 15 minutos. Si no lo ha recibido para entonces, escriba a {HELP_EMAIL} y lo atendemos."
     flyers = "Your flyers are" if (package or "").endswith("-3") else "Your flyer is"
     return f"Payment received, thank you. {flyers} being made and will be emailed to {email}. {USUAL_WAIT}"
 
@@ -820,7 +882,12 @@ def work(db, *, ask=ask_claude, nudge=ask_nudge, check=ask_handoff, phone: str =
         with atomic(db):  # the confirmation and the mark that it was written, or neither
             db.execute(
                 "insert into bot_drafts (lead_id, kind, body, status, after) values (%s, 'paid', %s, %s, %s)",
-                (lead_id, paid_text(email, package), status, json.dumps({"note": f"Order {oid} was paid on the pay link. The flyer is being made."})),
+                (
+                    lead_id,
+                    paid_text(email, package, is_spanish(" ".join(b for d, b in thread(db, lead_id) if d == "in"))),
+                    status,
+                    json.dumps({"note": f"Order {oid} was paid on the pay link. The flyer is being made."}),
+                ),
             )
             db.execute("update orders set data = data || %s::jsonb where id = %s", (json.dumps({"textConfirmed": "written"}), oid))
         done["paid"] += 1
@@ -854,7 +921,7 @@ def work(db, *, ask=ask_claude, nudge=ask_nudge, check=ask_handoff, phone: str =
                     db,
                     lead_id,
                     "reply",
-                    order_text(business, r.order, oid, code),
+                    order_text(business, r.order, oid, code, said_spanish(db, lead_id)),
                     status,
                     last_id,
                     {"tags": [{"tag": "ai-order-link-sent"}], "note": f"AI took an order by text: {order_summary(r.order, oid, code)}. Waiting for payment."},

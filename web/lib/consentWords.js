@@ -1,4 +1,5 @@
 import { CODE, LOWEST, SITE } from './templates.js';
+import { isSpanish } from './lang.js';
 import { appUrl, LIVE } from './urls';
 
 // The fixed wording of the first texts, with nothing else in this file so it can be tested on its
@@ -39,16 +40,19 @@ export const shortName = (business, limit = 40) => {
 };
 
 /** Text 1, to a business that said yes to texts on a call. Thomas's wording. */
-export const hello = (business) => {
+export const hello = (business, { spanish = false } = {}) => {
   const biz = shortName(business);
+  if (spanish) return `Hola, ¿es usted ${biz} o el dueño de ${biz}?`;
   return `Hey is this ${biz} or the owner of ${biz}?`;
 };
 
 /** True for a stored first text (as against the written permission request). */
-export const isHello = (wording) => /^Hey is this /.test(String(wording || ''));
+export const isHello = (wording) => /^(?:Hey is this |Hola, ¿es usted )/.test(String(wording || ''));
 
 /** How every first text to a new number ends. Thomas's wording, 2026-12-07. */
 export const STOP_LINE = "(if you say STOP we'll leave you alone)";
+/** The same line in Spanish. STOP still works, and so do ALTO, PARAR and BAJA (stopRequestReason). */
+const STOP_LINE_ES = '(si dice ALTO o STOP, no le escribimos más)';
 
 /** The example flyers that go out with text 2: a picture of Quality, then a short video of
  *  Animated (Basic is no longer sold; about 330 KB, small enough for a picture text). They are files of this
@@ -65,17 +69,22 @@ export const examplePictures = () => {
  *  a first name, no company, no link, no price. The price comes last, when the order is taken.
  *  from: whoever sent text 1. owner: whose lead it is, used when the bot sent text 1 itself.
  *  With neither, the first name in TEXT_SENDER (Thomas). */
-export const afterHello = (from, owner) => {
+export const afterHello = (from, owner, { spanish = false } = {}) => {
   const name = firstName(from) || firstName(owner) || firstName(process.env.TEXT_SENDER || 'Thomas') || COMPANY();
+  if (spanish) return `Soy ${name}, hablamos por teléfono sobre sus anuncios. Aquí tiene dos ejemplos de lo que hacemos. ¿Cuál estilo le gusta más? ${STOP_LINE_ES}.`;
   return `It's ${name}, we spoke on the phone about your ads. Here are two examples of what we make. Which style do you like best? ${STOP_LINE}.`;
 };
 
 /** An answer to text 1 that means "not me": a person reads it and nothing more is sent. */
+export { isSpanish };
+
 export const saysNo = (body) =>
-  /^(no|nope|nah|n|no sorry|sorry no|not me|no its not|no it isnt|wrong number|wrong person|you have the wrong number|not the owner|im not the owner)$/.test(
+  /^(no|no soy|no soy yo|numero equivocado|persona equivocada|numero incorrecto|se equivoco|nope|nah|n|no sorry|sorry no|not me|no its not|no it isnt|wrong number|wrong person|you have the wrong number|not the owner|im not the owner)$/.test(
     String(body || '')
       .trim()
       .toLowerCase()
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
       .replace(/[^a-z ]/g, '')
       .replace(/\s+/g, ' ')
       .trim(),
@@ -87,16 +96,20 @@ export const FINE_PRINT = "(You're agreeing to marketing texts from us, some aut
 
 /** What they get right after their YES. Fixed wording, no AI. It ends with a question, so the next
  *  thing they do is answer it, and carries the "how often" line the first text has no room for. */
-export const afterYes = () =>
-  `Perfect. Here's what we make: ${SITE} Your promo code ${CODE} gets flyers from $${LOWEST}. ` + `Take a look and tell me which style you like best. ${STOP_LINE}`;
+export const afterYes = ({ spanish = false } = {}) =>
+  spanish
+    ? `Perfecto. Esto es lo que hacemos: ${SITE} Con su código ${CODE} los volantes salen desde $${LOWEST}. Échele un vistazo y dígame cuál estilo le gusta más. ${STOP_LINE_ES}`
+    : `Perfect. Here's what we make: ${SITE} Your promo code ${CODE} gets flyers from $${LOWEST}. ` + `Take a look and tell me which style you like best. ${STOP_LINE}`;
 
 /** A whole-message yes: "YES", "Yes.", "yes please", "ya", "send them", "go ahead".
  *  Not "yes but call me first": anything with more in it is read by a person. */
 export const saysYes = (body) =>
-  /^(yes|y|ya|yea|yep|yeah|yup|yes sir|ok|okay|k|kk|sure|sure thing|ok sure|okay sure|for sure|absolutely|definitely|please do|go ahead|sounds good|yes please|yes thanks|yes thank you|yes you can|(yes |ya |yeah |sure |ok |okay |please )?send (them|it|em)( over)?( please)?)$/.test(
+  /^(si|claro|claro que si|dale|por favor|si por favor|si gracias|si mandelos|mandelos|mandemelos|envielos|adelante|esta bien|esta bien gracias|yes|y|ya|yea|yep|yeah|yup|yes sir|ok|okay|k|kk|sure|sure thing|ok sure|okay sure|for sure|absolutely|definitely|please do|go ahead|sounds good|yes please|yes thanks|yes thank you|yes you can|(yes |ya |yeah |sure |ok |okay |please )?send (them|it|em)( over)?( please)?)$/.test(
     String(body || '')
       .trim()
       .toLowerCase()
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
       .replace(/[^a-z ]/g, '')
       .replace(/\s+/g, ' ')
       .trim(),

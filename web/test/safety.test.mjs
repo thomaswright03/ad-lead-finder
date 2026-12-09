@@ -35,6 +35,42 @@ test('stop requests in everyday words (the Kaizen rules)', () => {
   }
 });
 
+test('Spanish stop requests are honored, and ordinary Spanish is not a stop', () => {
+  for (const t of [
+    'ALTO',
+    'Parar',
+    'baja',
+    'CANCELAR',
+    'Alto por favor',
+    'por favor quítenme de la lista',
+    'ya no me manden mensajes',
+    'Dejen de enviar textos',
+    'no quiero más mensajes',
+    'déjenme en paz',
+    'Quiero darme de baja',
+    'no más',
+  ]) {
+    assert.ok(stopRequestReason(t), t);
+  }
+  for (const t of ['Hola, me interesa', 'cuánto cuesta', 'sí, mándame los ejemplos', 'para qué sirve', 'me gusta el segundo', 'cuándo pueden venir']) {
+    assert.equal(stopRequestReason(t), null, t);
+  }
+  assert.ok(!isCarrierOptOutKeyword('ALTO'), 'the phone company does not know it, so the bot confirms');
+});
+
+test('the liability checks also read Spanish texts', () => {
+  const codes = (t, leadTexts = []) => liabilityFlags(t, { leadTexts }).map((f) => f.code);
+  assert.deepEqual(codes('Le damos una garantía de por vida'), ['guarantee']);
+  assert.deepEqual(codes('Le hacemos un descuento si paga hoy'), ['discount_not_approved']);
+  assert.deepEqual(codes('Es gratis, sin costo'), ['discount_not_approved']);
+  assert.deepEqual(codes('Le devolvemos su dinero con reembolso'), ['refund_promise']);
+  assert.deepEqual(codes('Estará listo en 10 minutos'), ['delivery_time_promise']);
+  assert.deepEqual(codes('Solo hoy, última oportunidad'), ['pressure']);
+  assert.deepEqual(codes('No podemos garantizar más clientes, no prometemos nada'), []);
+  assert.deepEqual(codes('El volante de calidad cuesta $19.19 con su código. Mire ejemplos en wrightaisolutions.org'), []);
+  assert.deepEqual(codes('Sí, pongo su descuento del 20% en el volante', ['quiero un descuento del 20% en el volante']), []);
+});
+
 test('the phone company answers STOP itself, so only everyday wording gets our confirmation', () => {
   assert.ok(isCarrierOptOutKeyword('Stop.'));
   assert.ok(!isCarrierOptOutKeyword('please remove me'));

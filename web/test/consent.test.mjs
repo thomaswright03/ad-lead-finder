@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { isSpanish } from '../lib/lang.js';
 import { afterHello, afterYes, examplePictures, FINE_PRINT, hello, isHello, saysNo, saysYes, STOP_LINE } from '../lib/consentWords.js';
 import { existsSync } from 'node:fs';
 import { sendSms } from '../lib/twilio.js';
@@ -102,4 +103,22 @@ test('test numbers are read as ten digits, without doubles or junk', async () =>
   const { readTestPhones } = await import('../lib/testWords.js');
   assert.deepEqual(readTestPhones('(801) 555-0100, 801-555-0100; +1 602 555 0101\nnope'), ['8015550100', '6025550101']);
   assert.deepEqual(readTestPhones(''), []);
+});
+
+test('a Spanish speaker gets the fixed texts in Spanish, with ALTO named as a way to stop', () => {
+  assert.equal(isSpanish('Hola, sí soy yo'), true);
+  assert.equal(isSpanish('¿Quién es?'), true);
+  assert.equal(isSpanish('yes sounds good'), false);
+  assert.equal(isSpanish('ok'), false);
+  const text = afterHello('Thomas', '', { spanish: true });
+  assert.match(text, /Soy Thomas/);
+  assert.match(text, /ALTO/);
+  assert.ok(isHello(hello('Ace Fence LLC', { spanish: true })));
+  assert.match(afterYes({ spanish: true }), /Perfecto/);
+  assert.match(afterYes({ spanish: true }), /ALTO/);
+  assert.equal(saysYes('Sí'), true);
+  assert.equal(saysYes('Sí, por favor'), true);
+  assert.equal(saysYes('claro'), true);
+  assert.equal(saysNo('Número equivocado'), true);
+  assert.equal(saysNo('Sí, soy yo'), false);
 });

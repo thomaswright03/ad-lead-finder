@@ -24,6 +24,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from . import photos
+from .lang import is_spanish
 from .scorer import download_image
 
 log = logging.getLogger(__name__)
@@ -219,7 +220,13 @@ def order_facts(o: dict) -> str:
         ("Their notes", "notes"),
         ("Promo code", "promo"),
     ]
-    return "\n".join(f"{label}: {str(o.get(key) or '').strip()[:2000] or '(not given)'}" for label, key in rows)
+    facts = "\n".join(f"{label}: {str(o.get(key) or '').strip()[:2000] or '(not given)'}" for label, key in rows)
+    if is_spanish(" ".join(str(o.get(k) or "") for k in ("service", "priceInfo", "deal", "notes"))):
+        facts += (
+            "\nLanguage: Spanish. The customer wrote in Spanish, so write every word on the flyer and the caption in Spanish "
+            "(headline, price, deal, button, caption). Keep the same facts and the same limits: add no promise, deadline or claim they did not give."
+        )
+    return facts
 
 
 def build_prompt(d: dict, image_name: str, used: Collection[str] = frozenset()) -> str:

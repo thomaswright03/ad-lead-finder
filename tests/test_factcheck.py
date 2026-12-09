@@ -216,3 +216,16 @@ def test_a_flyer_cut_off_three_times_is_marked_failed_not_retried_forever():
         orders.build_all, orders.tell_site = old
         db.execute("delete from orders where id = %s", (oid,))
         db.close()
+
+
+def test_a_spanish_flyer_is_held_when_it_invents_a_promise():
+    from leadfinder.remake import order_facts
+
+    order = {**ORDER, "service": "Remoción de basura", "priceInfo": "Desde $99", "notes": "Hacemos limpieza de patios"}
+    ok = flyer("<h1>¿Garaje lleno de basura?</h1><p>Desde $99</p><div>Get Er Done Junk Removal · Tempe</div><div>(480) 555-0142</div><small>geterrdone.org</small><a>Llame ahora</a>")
+    assert factcheck.check(order, ok, "Basura fuera. ¡Llame ahora!", "") == []
+    bad = ok.replace("<a>", "<p>Garantía de por vida, servicio gratis</p><a>")
+    text = " ".join(factcheck.check(order, bad, "", ""))
+    assert "garantia" in text and "gratis" in text
+    assert "Language: Spanish" in order_facts(order)
+    assert "Language:" not in order_facts(ORDER)
