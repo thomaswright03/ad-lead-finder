@@ -31,6 +31,9 @@ export function checkOrder({ pkg, typed, promo, order, signature, files, photos,
   if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(order.email)) errors.email = 'Add an email we can send your flyer to.';
   if (!signature) errors.signature = 'Type your full name (first and last) to sign the order.';
   if (!files.length && !order.page) errors.ad = 'Upload a screenshot of your current ad, or paste your Facebook page link below.';
+  // The page link stands in for the screenshot, so it must really be a Facebook or Instagram page.
+  else if (order.page && !socialPage(order.page))
+    errors.page = 'Paste the link to your Facebook or Instagram page (it starts with facebook.com or instagram.com), or upload a screenshot of your ad.';
   for (const [key, list] of [
     ['ad', files],
     ['photos', photos],
@@ -82,4 +85,14 @@ export async function notPictures(files) {
   const bad = /** @type {string[]} */ ([]);
   for (const f of files) if (!looksLikeImage(new Uint8Array(await f.slice(0, 16).arrayBuffer()))) bad.push(f.name);
   return bad;
+}
+
+/** A link to a Facebook or Instagram page ("facebook.com/acefence", with or without https://www.). @param {string} link */
+export function socialPage(link) {
+  try {
+    const u = new URL(/^https?:\/\//i.test(link.trim()) ? link.trim() : `https://${link.trim()}`);
+    return /(^|\.)(facebook\.com|fb\.com|instagram\.com)$/i.test(u.hostname) && u.pathname.replace(/\/+$/, '').length > 1;
+  } catch {
+    return false;
+  }
 }

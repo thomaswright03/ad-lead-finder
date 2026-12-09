@@ -293,7 +293,7 @@ export default function OrderForm({ initialPackage, promo, payOn }) {
           </div>
           <Field
             name="page"
-            type="url"
+            inputMode="url"
             label="Or your Facebook page link"
             note="if you have no screenshot"
             full

@@ -452,3 +452,10 @@ test('an email can carry an idempotency key, so a retried flyer email is sent on
     globalThis.fetch = real;
   }
 });
+
+test('the page link must be a Facebook or Instagram page', async () => {
+  const { socialPage } = await import('../lib/orderCheck.js');
+  for (const ok of ['https://www.facebook.com/acefence', 'facebook.com/acefence', 'm.facebook.com/profile.php?id=123', 'instagram.com/acefence/', 'https://fb.com/acefence'])
+    assert.ok(socialPage(ok), ok);
+  for (const bad of ['acefence', 'https://acefence.com', 'facebook.com', 'https://facebook.com.evil.example/x', 'call me 480-555-0100']) assert.ok(!socialPage(bad), bad);
+});
