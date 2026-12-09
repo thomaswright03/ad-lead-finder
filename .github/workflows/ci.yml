@@ -55,7 +55,7 @@ jobs:
       - name: Formatting (ruff format; run `ruff format .` to fix)
         run: ruff format --check .
       - name: Tests (the database tests run against the throwaway Postgres)
-        run: python -m pytest -q -rs -W error::ResourceWarning
+        run: python -m pytest -q -rs -W error::ResourceWarning -W error::pytest.PytestUnraisableExceptionWarning
 
   app:
     name: ${{ matrix.app }} (lint, test, build)

@@ -1,8 +1,8 @@
 // A paid flyer stuck on "needs a photo": the owner finds a free photo by hand on Google and adds it
 // here (Thomas, 2026-12-09). The urgent email (site/lib/flyerDone.js) links to /flyers/<order id>.
 
-export const MAX_FILE = 3 * 1024 * 1024; // the browser shrinks photos first; the host allows about 4 MB a request
-export const MAX_PHOTOS = 2;
+const MAX_FILE = 3 * 1024 * 1024; // the browser shrinks photos first; the host allows about 4 MB a request
+const MAX_PHOTOS = 2;
 export const STUCK = ['needs_photo', 'failed'];
 
 /** A Google Images search for this order with the "Creative Commons licenses" filter already on. */

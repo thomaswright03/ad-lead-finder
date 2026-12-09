@@ -79,8 +79,11 @@ def prefilter(ads: list[Ad], cfg: FilterConfig, all_ads: list[Ad] | None = None,
             reasons["inactive"] += 1
             continue
         if cfg.require_image and not ad.image_urls:
-            reasons["no image"] += 1
-            continue
+            # Video advertisers qualify (owner, 2026-12-08): a video with no preview frame is kept
+            # too, and is just looked up without a picture. Only a picture-less, video-less ad is dropped.
+            if not (ad.has_video and cfg.allow_video):
+                reasons["video only, video ads off" if ad.has_video else "no image"] += 1
+                continue
         days = ad.days_running
         if days is None or days < cfg.min_days_running:
             reasons[f"running < {cfg.min_days_running} days"] += 1

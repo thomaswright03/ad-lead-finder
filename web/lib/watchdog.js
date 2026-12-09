@@ -76,7 +76,7 @@ export async function watch(now = new Date(), send = mailOwner) {
  * met the target once its runs were added up (quiet). A row of a day still in progress (the
  * afternoon run is not in yet) is left for later.
  */
-export async function belowTarget(found, now = new Date()) {
+async function belowTarget(found, now = new Date()) {
   const runs = found.filter((r) => r.result !== 'success' || r.leads == null);
   const low = found.filter((r) => !runs.includes(r));
   if (!low.length) return { runs, quiet: [], short: [] };

@@ -103,7 +103,7 @@ filters:
   max_active_ads_per_page: 9    # it runs fewer than 10 ads (was fewer than 5; Thomas, 2026-12-08)
   allow_video: true             # video ads are fine (false: skip companies running any video ad)
   max_page_likes: 5000
-  require_image: true
+  require_image: true           # an ad needs a picture (a video's preview frame counts); with allow_video a video-only ad is kept anyway
   # Pages named only a person's name, like "Liz Garcia" or "Mike Johnson" (lists in leadfinder/names.py).
   # A name that looks like a business is kept: "Mike's Plumbing", "Johnson Pool Care", "Mike Johnson LLC".
   skip_personal_pages: true

@@ -16,7 +16,7 @@ export function tenDigits(phone) {
 /** Sends one text. `pictures` are public web addresses of images to send with it (a picture text).
  *  Returns { sid, status } or throws an Error with Twilio's own explanation. */
 /** Twilio gets this long to take a text before the caller is told it was not sent. */
-export const TWILIO_TIMEOUT_MS = 10_000;
+const TWILIO_TIMEOUT_MS = 10_000;
 
 export async function sendSms(to, body, post = fetch, pictures = []) {
   const digits = tenDigits(to);

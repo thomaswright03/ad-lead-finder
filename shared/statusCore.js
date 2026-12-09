@@ -386,10 +386,17 @@ export function tokenProblem(token = process.env.ADMIN_STATUS_TOKEN) {
 }
 
 /** The other app's own rows, read from its /admin/status.json. Unknown rows when it can't be read. */
+/**
+ * The other app's address: its setting when set, the live address only on Vercel production, and ''
+ * anywhere else, so a local or test copy never asks the live apps for their status.
+ */
+export const otherAppUrl = (setting, live, env = process.env) => (setting || (env.VERCEL_ENV === 'production' ? live : '')).replace(/\/$/, '');
+
 export async function remoteRows(app, baseUrl, now = new Date()) {
   const token = process.env.ADMIN_STATUS_TOKEN;
   const unknown = (why) => APP_ROWS[app].map(([key, tier, name]) => row(key, tier, name, { status: 'unknown', detail: why }, now));
   const label = app === 'web' ? 'the calling app' : 'the order site';
+  if (!baseUrl) return unknown(`${label}'s address is not set (${app === 'web' ? 'CALLING_APP_URL' : 'SITE_URL'}), so it was not asked. Outside production this is on purpose: a test copy never asks the live apps.`);
   if (!token) return unknown(`Can't ask ${label}: set the same ADMIN_STATUS_TOKEN in both Vercel projects.`);
   if (tokenProblem(token)) return unknown(`Can't ask ${label}: ${tokenProblem(token)}`);
   try {

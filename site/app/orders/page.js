@@ -1,6 +1,8 @@
 import { kickOn } from '@/lib/kick';
 import { requireAuth } from '@/lib/auth';
 import { draftMessage, emailOn } from '@/lib/email';
+import { factProblems } from '@/lib/flyerDone';
+import { weeklyQuality } from '@/lib/quality';
 import { orderedPackage, fmtWhen, money, orderNo, PAY_WORDS } from '@/lib/site';
 import { listOrders } from '@/lib/store';
 import MarkPaid from './MarkPaid';
@@ -21,6 +23,8 @@ const matches = (o, q) => {
     || [o.business, o.email, o.name, o.id].some((v) => String(v || '').toLowerCase().includes(q.toLowerCase()))
     || (digits.length >= 4 && String(o.phone || '').replace(/\D/g, '').includes(digits));
 };
+// A finished flyer the fact check stopped from being emailed, and that nobody has sent yet.
+const held = (o) => o.flyer?.status === 'done' && !o.sentAt && factProblems(o).length > 0;
 const FLYER = { needs_photo: 'No flyer yet: it needs a photo. Add one below, or try again without.', failed: 'The flyer could not be made. Try again below.' };
 
 // Order inbox: what came in, the flyer once it is made, and the button that emails it.
@@ -30,6 +34,7 @@ export default async function Orders({ searchParams }) {
   const all = await listOrders();
   const orders = all.filter((o) => matches(o, q));
   const emailReady = emailOn();
+  const week = weeklyQuality(all);
   return (
     <main className="wrap page">
       <div className="kicker">Orders</div>
@@ -39,10 +44,30 @@ export default async function Orders({ searchParams }) {
         <button className="btn small ghost">Search</button>
         {q && <a href="/orders">Show all</a>}
       </form>
+      {week.total > 0 && !q && (
+        <details className="quality">
+          <summary>
+            This week&apos;s flyers: {week.total} made{week.rate != null ? `, ${week.passed} of ${week.checked} passed the fact check (${week.rate}%)` : ''}
+          </summary>
+          <p className="muted">The newest paid flyers, each with what the customer ordered, so you can check that the flyer says exactly that.</p>
+          <ul className="quality-list">
+            {week.sample.map(({ order: o, verdict, problems }) => (
+              <li key={o.id}>
+                <a href={`/orders/flyer/${o.id}`} target="_blank"><img src={`/orders/flyer/${o.id}`} alt={`Flyer for ${o.business}`} /></a>
+                <div>
+                  <strong><a href={`#o-${o.id}`}>{o.business}</a></strong> <span className={`status ${verdict === 'passed' ? 'paid' : 'unpaid'}`}>{verdict}</span>
+                  <br /><small className="muted">{dots(o.area, o.priceInfo && `Price: ${o.priceInfo}`, o.deal && `Deal: ${o.deal}`, o.website, o.flyerPhone === '' ? 'no phone' : (o.flyerPhone || o.phone))}</small>
+                  {problems.length > 0 && <ul>{problems.map((p) => <li key={p}><small>{p}</small></li>)}</ul>}
+                </div>
+              </li>
+            ))}
+          </ul>
+        </details>
+      )}
       {!all.length && <p className="muted">No orders yet. Place a test one at <a href="/order">/order</a>.</p>}
       {all.length > 0 && !orders.length && <p className="muted">No order matches &ldquo;{q}&rdquo;.</p>}
       {orders.map((o) => (
-        <section key={o.id} className="order">
+        <section key={o.id} id={`o-${o.id}`} className="order">
           <header>
             <div>
               <strong>{o.business}</strong> <span className="muted">· {dots(o.area, when(o.createdAt))}</span><br />
@@ -66,7 +91,14 @@ export default async function Orders({ searchParams }) {
             <div>
               {!o.flyer && <p className="muted">{o.status === 'paid' ? (kickOn() ? 'Flyer is being made. It usually shows up here within ten minutes.' : 'Flyer not made yet. It is made on the next daily run.') : 'No flyer is made until the order is paid.'}</p>}
               {o.flyer && o.flyer.status !== 'done' && <p className="notice">{FLYER[o.flyer.status] || o.flyer.status}</p>}
-              {o.flyer && o.flyer.status !== 'done' && o.status === 'paid' && (
+              {held(o) && (
+                <div className="notice">
+                  <p><strong>Held: this flyer was not emailed because it doesn&apos;t match the order.</strong></p>
+                  <ul>{factProblems(o).map((p) => <li key={p}>{p}</li>)}</ul>
+                  <p>Send it as it is if it&apos;s right, or fix the details below and make it again.</p>
+                </div>
+              )}
+              {o.flyer && (o.flyer.status !== 'done' || held(o)) && o.status === 'paid' && (
                 <RetryForm order={{ id: o.id, business: o.business, area: o.area, priceInfo: o.priceInfo, deal: o.deal }} />
               )}
               {o.flyer?.status === 'done' && (
@@ -80,7 +112,7 @@ export default async function Orders({ searchParams }) {
                     : <a key={f.n} href={`/orders/flyer/${o.id}?n=${f.n}`} target="_blank"><img src={`/orders/flyer/${o.id}?n=${f.n}`} alt={`Finished flyer ${f.n}`} /></a>))}
                   </div>
                   <div>
-                    <p className="muted">Made {when(o.flyer.madeAt)}{o.sentAt ? ` · sent ${when(o.sentAt)}` : ' · not sent yet'}. {(o.flyer.more || []).length ? ` All ${o.flyer.more.length + 1} flyers of this 3-pack go in one email.` : ''} A finished flyer is emailed to the customer by itself; use this to send it again or with changes.{o.flyer.hasVideo && <> The email carries the video and the <a href={`/orders/flyer/${o.id}`} target="_blank">still picture</a>.</>}</p>
+                    <p className="muted">Made {when(o.flyer.madeAt)}{o.sentAt ? ` · sent ${when(o.sentAt)}` : ' · not sent yet'}. {(o.flyer.more || []).length ? ` All ${o.flyer.more.length + 1} flyers of this 3-pack go in one email.` : ''} {held(o) ? 'It is waiting for you.' : 'A finished flyer is emailed to the customer by itself; use this to send it again or with changes.'}{o.flyer.hasVideo && <> The email carries the video and the <a href={`/orders/flyer/${o.id}`} target="_blank">still picture</a>.</>}</p>
                     <SendForm id={o.id} draft={draftMessage(o)} sentAt={o.sentAt} emailReady={emailReady} />
                   </div>
                 </div>

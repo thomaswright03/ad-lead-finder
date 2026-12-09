@@ -82,6 +82,9 @@ create table if not exists orders (
   sent_at       timestamptz                             -- when the flyer was emailed to the customer
 );
 alter table orders add column if not exists flyer_video bytea;   -- animated orders: the looping MP4
+-- The finished flyer checked against the order in code (leadfinder/factcheck.py): '' = it matches,
+-- otherwise one problem per line, and the flyer is held for the owner instead of emailed. Null = not checked.
+alter table orders add column if not exists flyer_check text;
 -- A short order number for customers ("WAS-1001"). The long id stays the private key in pay and
 -- thank-you links. Existing orders are numbered when the column is added.
 create sequence if not exists order_number_seq start 1001;

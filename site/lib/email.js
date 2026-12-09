@@ -4,7 +4,7 @@ import { BUSINESS } from './site';
 export const emailOn = () => Boolean(process.env.RESEND_API_KEY && process.env.EMAIL_FROM);
 
 /** Resend gets this long; a flyer with a video attached is the biggest request. */
-export const EMAIL_TIMEOUT_MS = 20_000;
+const EMAIL_TIMEOUT_MS = 20_000;
 
 /** @param {{ to: string, subject: string, text: string, attachments?: { filename: string, content: any }[] }} mail */
 export async function sendEmail({ to, subject, text, attachments = [] }) {

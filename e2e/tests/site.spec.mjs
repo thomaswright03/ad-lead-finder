@@ -50,6 +50,42 @@ test('order form: every problem at once, the promo code, and one order for a dou
   } finally { await sql.end(); }
 });
 
+// A tiny real PNG (1x1), as an upload from the phone's photo library.
+const PNG = Buffer.from('89504e470d0a1a0a0000000d4948445200000001000000010802000000907753de0000000c49444154789c63f8ffff3f0005fe02fea7359d510000000049454e44ae426082', 'hex');
+
+test('order form: pictures stay chosen after a failed try, and the customer picks the number on the flyer', async ({ page }, info) => {
+  const business = `E2E Phone Choice (${info.project.name})`;
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto(`${SITE}/order?package=quality`);
+  await page.setInputFiles('#ad', { name: 'ad.png', mimeType: 'image/png', buffer: PNG });
+  await page.setInputFiles('#photos', { name: 'job.png', mimeType: 'image/png', buffer: PNG });
+  await expect(page.locator('.picker-thumbs li')).toHaveCount(2);
+  await page.fill('#service', 'Green pool cleanup');
+  await page.fill('#name', 'Pat Example');
+  await page.fill('#phone', '6025550100');
+  await page.fill('#email', 'pat@example.com');
+  await page.fill('#signature', 'Pat Example');
+  await page.getByLabel('A different business number').check();
+  await page.fill('#flyerPhoneOther', '602-555-0199');
+  await expect(page.getByTestId('pv-call')).toContainText('602-555-0199');
+  await expect(page.locator('.agreement-line')).toContainText('Phone on your flyer: 602-555-0199');
+  // Business name left empty: the order comes back with a problem, and both pictures are still chosen.
+  await page.getByRole('button', { name: /place order|continue to payment/i }).click();
+  await expect(page.locator('.err[role=alert]')).toContainText('Please fix');
+  await expect(page.locator('.picker-thumbs li')).toHaveCount(2);
+  expect(await page.evaluate(() => [...document.querySelectorAll('input[type=file]')].map((i) => i.files.length))).toEqual([1, 1]);
+  await page.fill('#business', business);
+  await page.getByRole('button', { name: /place order|continue to payment/i }).click();
+  await page.waitForURL(/\/thanks\?order=/);
+  const sql = db();
+  try {
+    const [row] = await sql`select data from orders where data->>'business' = ${business}`;
+    expect(row.data.flyerPhone).toBe('602-555-0199');
+    expect(row.data.adFiles.length).toBe(1);
+    expect(row.data.photoFiles.length).toBe(1);
+  } finally { await sql.end(); }
+});
+
 test('order form: a typed promo code changes the signed price without pressing Apply', async ({ page }, info) => {
   const business = `E2E Promo Typed (${info.project.name})`;
   await page.setViewportSize({ width: 390, height: 844 });

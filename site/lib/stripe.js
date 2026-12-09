@@ -3,7 +3,7 @@ import crypto from 'node:crypto';
 // STRIPE_API_URL is only for tests (a server that never answers); it is never set in production.
 const API = () => process.env.STRIPE_API_URL || 'https://api.stripe.com/v1';
 /** Stripe gets this long to answer before the customer is shown the "nothing was charged" message. */
-export const STRIPE_TIMEOUT_MS = 10_000;
+const STRIPE_TIMEOUT_MS = 10_000;
 
 async function call(method, path, params, timeoutMs = STRIPE_TIMEOUT_MS) {
   let res;
