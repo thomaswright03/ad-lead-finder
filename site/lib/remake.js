@@ -6,16 +6,17 @@ import { clearFiles, resetFlyer, saveFiles, saveOrder } from './store';
 // email they get when no photo was good enough). Both use these, so both follow the same rules.
 
 // Same limits as the order form: the browser shrinks photos first and the host allows about 4 MB a request.
-export const MAX_FILE = 3 * 1024 * 1024;
-export const MAX_TOTAL = 3.9 * 1024 * 1024;
-export const MAX_PHOTOS = 4;
+const MAX_FILE = 3 * 1024 * 1024;
+const MAX_TOTAL = 3.9 * 1024 * 1024;
+const MAX_PHOTOS = 4;
 
 /** Why this order cannot be made again now, in words for the person asking; '' when it can. */
 export function remakeRefused(order) {
   if (!order) return 'That order is gone.';
   if (order.status !== 'paid') return 'That order is not paid yet.';
   if (!order.flyer) return 'That flyer is already being made.';
-  if (order.flyer.status === 'done') return 'That order already has a finished flyer.';
+  // A finished flyer the fact check held (and nobody has sent) may be made again.
+  if (order.flyer.status === 'done' && !(order.flyer.check && !order.sentAt)) return 'That order already has a finished flyer.';
   return '';
 }
 

@@ -1,13 +1,13 @@
 import { sql } from './db';
 import { mailOn } from './mail';
 import { ensureSchema } from './schema';
-import { appRows, assemble, databaseRows, remoteRows } from './statusCore';
+import { appRows, assemble, databaseRows, otherAppUrl, remoteRows } from './statusCore';
 import { twilioOn } from './twilio';
 import { logged } from './log.js';
 
 // The calling app's half of /admin: the checks only this app can make. The shared rows come from
 // lib/statusCore.js (the same file as the order site's) and the site's own rows from the site.
-const SITE = () => (process.env.SITE_URL || 'https://wrightaisolutions.org').replace(/\/$/, '');
+const SITE = () => otherAppUrl(process.env.SITE_URL, 'https://wrightaisolutions.org');
 
 /** What Twilio says about the account: read-only, sends nothing. */
 async function twilioAccount() {

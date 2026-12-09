@@ -19,3 +19,29 @@ def _close_sqlite_stores(monkeypatch):
     yield
     for store in opened:
         store.close()
+
+
+@pytest.fixture(autouse=True)
+def _close_postgres_connections(monkeypatch):
+    """Every Postgres connection a test opens (directly, through PgStore or through the code under
+    test) is closed when the test ends, so none is left for the garbage collector to warn about.
+    CI runs with -W error::pytest.PytestUnraisableExceptionWarning, so a leak fails the build."""
+    try:
+        import psycopg
+    except ImportError:  # the Postgres driver is optional for the SQLite-only tests
+        yield
+        return
+    opened = []
+    real = psycopg.Connection.connect.__func__
+
+    def tracked(cls, *args, **kwargs):
+        conn = real(cls, *args, **kwargs)
+        opened.append(conn)
+        return conn
+
+    monkeypatch.setattr(psycopg.Connection, "connect", classmethod(tracked))
+    monkeypatch.setattr(psycopg, "connect", lambda *a, **k: tracked(psycopg.Connection, *a, **k))  # psycopg.connect is bound at import
+    yield
+    for conn in opened:
+        if not conn.closed:
+            conn.close()

@@ -1048,3 +1048,21 @@ def test_paid_flyers_never_get_facts_the_customer_did_not_give():
     assert "gone today" in remake.ORDER and "match the flyer's button" in remake.ORDER
     checklist = (Path(__file__).resolve().parent.parent / "skills" / "flyer-remake" / "checklist.md").read_text()
     assert "never add one that isn't there" in checklist
+
+
+def test_video_only_advertisers_are_kept_and_video_cards_give_a_picture():
+    from dataclasses import replace
+
+    from leadfinder.parse import _images
+
+    pool = next(a for a in ads() if a.page_name == "Valley Pool Guys")
+    video = replace(pool, ad_archive_id="vid", page_id="vid", page_name="Desert Video Pools", image_urls=[], has_video=True)
+    bare = replace(pool, ad_archive_id="bare", page_id="bare", page_name="Desert Bare Pools", image_urls=[], has_video=False)
+    kept, _, reasons = prefilter([video, bare], FilterConfig())
+    assert [a.page_name for a in kept] == ["Desert Video Pools"]
+    assert reasons["no image"] == 1
+    # With video ads switched off, it is dropped under its own reason, not "no image".
+    _, _, reasons = prefilter([video], FilterConfig(allow_video=False))
+    assert reasons["video only, video ads off"] == 1 and "no image" not in reasons
+    # A carousel of video cards: each card's preview frame is the ad's picture.
+    assert _images({"cards": [{"video_sd_url": "v.mp4", "video_preview_image_url": "frame.jpg"}]}) == ["frame.jpg"]

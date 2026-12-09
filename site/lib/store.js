@@ -47,12 +47,14 @@ export async function clearFiles(id, kind) {
 }
 
 /**
- * Forget a flyer that was not finished ("needs a photo" or "failed"), so the flyer maker takes
- * the order again on its next run. A finished flyer is never touched.
+ * Forget a flyer that was not finished ("needs a photo" or "failed"), or a finished one the fact
+ * check held and nobody sent, so the flyer maker takes the order again on its next run. A finished
+ * flyer that passed, or was sent, is never touched.
  */
 export async function resetFlyer(id) {
   if (!okId(id)) return;
-  if (dbOn()) await sql`update orders set flyer_status = null, flyer_notes = null where id = ${id} and flyer_status is distinct from 'done'`;
+  if (dbOn()) await sql`update orders set flyer_status = null, flyer_notes = null where id = ${id}
+    and (flyer_status is distinct from 'done' or (coalesce(flyer_check, '') <> '' and sent_at is null))`;
   else await rm(path.join(FLYERS, id), { recursive: true, force: true });
 }
 
@@ -86,6 +88,8 @@ export async function saveOrder({ flyer, number, ...order }) {   // the number l
 const fromRow = (r) => ({
   ...r.data, status: r.status, number: r.number != null ? Number(r.number) : undefined,
   flyer: r.flyer_status ? { status: r.flyer_status, caption: r.flyer_caption || '', notes: r.flyer_notes || '', madeAt: r.flyer_made_at, hasVideo: Boolean(r.has_video),
+    // What the fact check found ('' = matches the order, null = not checked). Problems hold the flyer.
+    check: r.flyer_check ?? null,
     // Versions 2 and 3 of a 3-pack: [{ n, caption, hasVideo }]. Empty for a single flyer.
     more: r.flyer_status === 'done' ? (r.more || []) : [] } : null,
   sentAt: r.sent_at,
@@ -102,7 +106,7 @@ async function fileFlyer(id) {
       if (s.status !== 'done' || !(await readFile(path.join(dir, `flyer-${n}.png`)).then(() => true, () => false))) break;
       more.push({ n, caption: await read(`caption-${n}.txt`), hasVideo: await readFile(path.join(dir, `flyer-${n}.mp4`)).then(() => true, () => false) });
     }
-    return { status: s.status, madeAt: s.madeAt, caption: await read('caption.txt'), notes: await read('notes.md'), hasVideo, more };
+    return { status: s.status, madeAt: s.madeAt, caption: await read('caption.txt'), notes: await read('notes.md'), hasVideo, more, check: s.check ?? null };
   } catch {
     return null;
   }
@@ -112,7 +116,7 @@ export async function getOrder(id) {
   if (!okId(id)) return null;
   if (dbOn()) {
     await tables();
-    const [r] = await sql`select id, number, status, data, flyer_status, flyer_caption, flyer_notes, flyer_made_at, sent_at, flyer_video is not null as has_video,
+    const [r] = await sql`select id, number, status, data, flyer_status, flyer_caption, flyer_notes, flyer_check, flyer_made_at, sent_at, flyer_video is not null as has_video,
                            (select coalesce(json_agg(json_build_object('n', f.n, 'caption', f.caption, 'hasVideo', f.video is not null) order by f.n), '[]'::json) from order_flyers f where f.order_id = orders.id) as more
                     from orders where id = ${id}`;
     return r ? fromRow(r) : null;
@@ -128,7 +132,7 @@ export async function getOrder(id) {
 export async function listOrders() {
   if (dbOn()) {
     await tables();
-    const rows = await sql`select id, number, status, data, flyer_status, flyer_caption, flyer_notes, flyer_made_at, sent_at, flyer_video is not null as has_video,
+    const rows = await sql`select id, number, status, data, flyer_status, flyer_caption, flyer_notes, flyer_check, flyer_made_at, sent_at, flyer_video is not null as has_video,
                            (select coalesce(json_agg(json_build_object('n', f.n, 'caption', f.caption, 'hasVideo', f.video is not null) order by f.n), '[]'::json) from order_flyers f where f.order_id = orders.id) as more
                            from orders order by created_at desc limit 200`;
     return rows.map(fromRow);

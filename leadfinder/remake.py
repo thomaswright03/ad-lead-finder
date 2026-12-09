@@ -183,6 +183,7 @@ class Flyer:
     caption: str = ""  # orders only: the caption alone, ready to send to the customer
     needs_photo: bool = False  # no candidate passed: a person has to pick the photo
     video: bytes | None = None  # animated orders only: the flyer as a short looping MP4
+    fixes: str = ""  # the look-and-fix passes' own words alone (factcheck reads it for a changed fact)
 
 
 def available(command: str = "claude") -> bool:
@@ -464,7 +465,17 @@ def remake(
                 log.info("  look-and-fix: %s", review)
             html = photos.embed(flyer.read_text(), (Path(tmp) / "photo.jpg").read_bytes())
             cap = Path(tmp) / "caption.txt"
-            return Flyer(html, notes, tags, png, "; ".join(x for x in (photo_log, review) if x), photo.page, photo.by, caption=cap.read_text().strip()[:4000] if cap.is_file() else "")
+            return Flyer(
+                html,
+                notes,
+                tags,
+                png,
+                "; ".join(x for x in (photo_log, review) if x),
+                photo.page,
+                photo.by,
+                caption=cap.read_text().strip()[:4000] if cap.is_file() else "",
+                fixes=review,
+            )
         finally:
             if debug_dir:  # keep the candidates and grades so a person can see what was rejected
                 Path(debug_dir).mkdir(parents=True, exist_ok=True)

@@ -4,11 +4,11 @@
 import { OUTCOMES } from './outcomes.js';
 
 /** The buttons under "Answered" and "Didn't Answer" on the call card, and the older ones that meant the same. */
-export const ANSWERED = ['buy_now', 'interested', 'not_interested', 'wrong_number', 'robot', 'do_not_call', 'callback', 'mockup_sent', 'sold'];
-export const MISSED = ['disconnected', 'no_answer', 'voicemail'];
+const ANSWERED = ['buy_now', 'interested', 'not_interested', 'wrong_number', 'robot', 'do_not_call', 'callback', 'mockup_sent', 'sold'];
+const MISSED = ['disconnected', 'no_answer', 'voicemail'];
 const CALLS = [...ANSWERED, ...MISSED];
 /** A lead counts as warm once someone tapped one of these: the close rate is how many of them paid. */
-export const WARM = ['interested', 'buy_now'];
+const WARM = ['interested', 'buy_now'];
 
 // The slices of the pie, in the order they go round it. Each card keeps its own colour slot
 // (app/globals.css, .cs-1 to .cs-8, in the validated order); "Rang and no answer" is the neutral

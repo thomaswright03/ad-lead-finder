@@ -2,6 +2,8 @@ import json
 import re
 from pathlib import Path
 
+import pytest
+
 from leadfinder import textbot as tb
 
 
@@ -476,3 +478,33 @@ def test_the_bot_never_calls_our_price_a_sale_but_may_repeat_their_own():
     assert tb.problem("All our flyers are on sale this week.")
     assert tb.problem("Got it, your holiday sale goes on the flyer.", ["we are running a holiday sale, 20% off"]) is None
     assert "promo code" in tb.PRICE and "promo code" in tb.order_text("Ace", {"package": "quality", "email": "a@b.co"}, "x")
+
+
+def test_kill_switch_off_writes_no_drafts(monkeypatch):
+    """With the bot Off, a run writes nothing and asks Claude nothing (Bot page kill switch).
+    Needs a throwaway Postgres: TEST_DATABASE_URL=postgresql://... pytest (CI starts one)."""
+    import os
+
+    url = os.environ.get("TEST_DATABASE_URL")
+    if not url:
+        pytest.skip("TEST_DATABASE_URL not set")
+    from leadfinder.pgstore import connect
+
+    db = connect(url)
+    try:
+        db.execute("insert into bot_settings (key, value) values ('mode', 'off') on conflict (key) do update set value = 'off'")
+        lead = db.execute("insert into leads (page_id, business, phone, text_ok) values (%s, 'Kill Switch Pools', '6025550112', true) returning id", (f"kill-{os.getpid()}",)).fetchone()[0]
+        db.execute("insert into texts (lead_id, phone, direction, body) values (%s, '6025550112', 'in', 'How much is it?')", (lead,))
+        before = db.execute("select count(*) from bot_drafts").fetchone()[0]
+
+        def never(*a, **k):
+            raise AssertionError("Claude must not be asked while the bot is Off")
+
+        done = tb.work(db, ask=never, nudge=never, check=never)
+        assert done["mode"] == "off"
+        assert sum(v for k, v in done.items() if k != "mode") == 0
+        assert db.execute("select count(*) from bot_drafts").fetchone()[0] == before
+        assert tb.waiting(db) == 0
+        db.execute("delete from leads where id = %s", (lead,))
+    finally:
+        db.close()

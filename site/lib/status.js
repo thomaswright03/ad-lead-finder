@@ -1,11 +1,11 @@
 import { dbOn, sql, tables } from './db';
 import { alerts, database, email, flyerRuns, orders, SETTINGS, stripeKey, stripeWebhook, timed } from './health';
-import { appRows, assemble, databaseRows, remoteRows, tokenProblem } from './statusCore';
+import { appRows, assemble, databaseRows, otherAppUrl, remoteRows, tokenProblem } from './statusCore';
 
 // The order site's half of /admin: the checks only this site can make (Stripe, Resend, the GitHub
 // flyer runs). The shared rows come from lib/statusCore.js (the same file as the calling app's) and
 // the calling app's own rows from the calling app.
-const APP = () => (process.env.CALLING_APP_URL || 'https://lead-calls-parkless.vercel.app').replace(/\/$/, '');
+const APP = () => otherAppUrl(process.env.CALLING_APP_URL, 'https://lead-calls-parkless.vercel.app');
 const WORD = { ok: 'ok', warn: 'warning', fail: 'down', off: 'down' };
 const asRow = (r, extra = {}) => ({ status: WORD[r.level] || 'unknown', detail: r.detail, ...extra });
 

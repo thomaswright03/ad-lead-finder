@@ -27,6 +27,7 @@ import urllib.request
 from datetime import UTC, datetime
 from pathlib import Path
 
+from .factcheck import check_all
 from .remake import remake
 from .scorer import _media_type
 
@@ -58,8 +59,8 @@ def _status(flyer) -> str:
 
 
 def flyer_phone(order: dict) -> str:
-    """The phone number that goes on the flyer. An order taken by text asked them ("flyerPhone";
-    '' means no phone on the flyer); a website order shows the phone typed on the form."""
+    """The phone number that goes on the flyer. Orders taken by text and on the website both ask
+    ("flyerPhone"; '' means no phone on the flyer); older website orders without it show their phone."""
     if "flyerPhone" in order:
         return str(order.get("flyerPhone") or "")
     return str(order.get("phone") or "")
@@ -157,6 +158,27 @@ def all_notes(flyers: list) -> str | None:
     return "\n\n".join(parts) or None
 
 
+def fact_check(order: dict, status: str, flyers: list) -> str | None:
+    """The finished flyers checked against the order (leadfinder/factcheck.py): '' when they all
+    match it, otherwise one problem per line. None when there is no finished flyer to check.
+    A problem holds the flyer for the owner instead of emailing it to the customer."""
+    if status != "done":
+        return None
+    problems = check_all(order, flyers, flyer_phone(order))
+    if problems:
+        log.warning("  fact check: %d problem(s), held for the owner: %s", len(problems), " | ".join(problems))
+    else:
+        log.info("  fact check: passed")
+    return "\n".join(problems)
+
+
+def with_check(notes: str | None, check: str | None) -> str | None:
+    if check is None:
+        return notes
+    line = "FACT CHECK: passed (every price, date, area, phone and website matches the order)" if not check else "FACT CHECK FAILED, so the flyer was held for you:\n" + check
+    return f"{line}\n\n{notes}" if notes else line
+
+
 def pending(data_dir: Path, include_unpaid: bool = False, only: str | None = None) -> list[dict]:
     out = []
     for f in sorted((data_dir / "orders").glob("*.json")):
@@ -184,7 +206,8 @@ def make(order: dict, data_dir: Path, **kw) -> str:
     status, flyers = build_all(order, d, photo, **kw)
     out = data_dir / "flyers" / order["id"]
     out.mkdir(parents=True, exist_ok=True)
-    notes = all_notes(flyers)
+    check = fact_check(order, status, flyers)
+    notes = with_check(all_notes(flyers), check)
     if notes:
         (out / "notes.md").write_text(notes + "\n")
     if status == "done":
@@ -203,6 +226,7 @@ def make(order: dict, data_dir: Path, **kw) -> str:
                 "usedCustomerPhoto": bool(photo),
                 "hadAd": "ad_image" in d,
                 "versions": len(flyers) if status == "done" else 0,
+                "check": check,
             },
             indent=1,
         )
@@ -250,13 +274,23 @@ def make_from_db(db, limit: int = 5, include_unpaid: bool = False, only: str | N
         status, flyers = build_all(order, d, photo, **{"site_photos": own_photos(order, photo), **kw})
         done = status == "done"
         first = flyers[0] if flyers else None
+        check = fact_check(order, status, flyers)
         db.execute("delete from order_flyers where order_id = %s", (oid,))
         for n, extra in enumerate(flyers[1:] if done else [], 2):  # versions 2 and 3 of a 3-pack
             db.execute("insert into order_flyers (order_id, n, html, png, video, caption) values (%s, %s, %s, %s, %s, %s)", (oid, n, extra.html, extra.png, extra.video, extra.caption))
         db.execute(
             """update orders set flyer_status = %s, flyer_html = %s, flyer_png = %s, flyer_video = %s,
-                 flyer_notes = %s, flyer_caption = %s, flyer_made_at = now() where id = %s""",
-            (status, first.html if done else None, first.png if done else None, first.video if done else None, all_notes(flyers), first.caption if done else None, oid),
+                 flyer_notes = %s, flyer_caption = %s, flyer_check = %s, flyer_made_at = now() where id = %s""",
+            (
+                status,
+                first.html if done else None,
+                first.png if done else None,
+                first.video if done else None,
+                with_check(all_notes(flyers), check),
+                first.caption if done else None,
+                check,
+                oid,
+            ),
         )
         counts[status] = counts.get(status, 0) + 1
         log.info("  %s", status)

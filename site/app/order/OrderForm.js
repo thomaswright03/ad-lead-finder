@@ -6,7 +6,9 @@ import FlyerPreview from './FlyerPreview';
 import PicturePicker from './PicturePicker';
 
 // The boxes the example flyer beside the form shows as the customer types.
-const PREVIEWED = ['business', 'service', 'priceInfo', 'deal', 'area', 'phone'];
+const PREVIEWED = ['business', 'service', 'priceInfo', 'deal', 'area', 'phone', 'flyerPhoneOther'];
+// "Which number goes on your flyer?"
+const PHONE_ON = [['mobile', 'The mobile number above'], ['other', 'A different business number'], ['none', 'No phone number on my flyer']];
 
 function Submit({ label, pending }) {
   return <button className="btn" disabled={pending} aria-busy={pending}>{pending ? 'Sending…' : label}</button>;
@@ -87,6 +89,8 @@ export default function OrderForm({ initialPackage, promo, payOn }) {
     const el = e.target;
     if (PREVIEWED.includes(el.name)) setTyped((t) => (t[el.name] === el.value ? t : { ...t, [el.name]: el.value }));
   };
+  const [phoneOn, setPhoneOn] = useState(v?.phoneOn || 'mobile');
+  const flyerPhone = phoneOn === 'none' ? '' : phoneOn === 'other' ? typed.flyerPhoneOther : typed.phone;
   const [photoFile, setPhotoFile] = useState(/** @type {File | null} */ (null));
   const [photo, setPhoto] = useState(/** @type {string | null} */ (null));
   useEffect(() => {
@@ -123,6 +127,8 @@ export default function OrderForm({ initialPackage, promo, payOn }) {
         <legend>1. Pick your flyer</legend>
         <FieldError errors={errors} name="package" />
         <input type="hidden" name="package" value={pkg.id} />
+        {/* After the payment page failed to open: the order already saved, so pressing again reuses it. */}
+        {(state?.orderId || v?.orderId) && <input type="hidden" name="orderId" value={state?.orderId || v?.orderId} />}
         <div className="pick">
           {TIERS.map((t) => (
             <label key={t.id}>
@@ -147,13 +153,13 @@ export default function OrderForm({ initialPackage, promo, payOn }) {
         <div className="fields">
           <div className={`field full${errors.ad ? ' has-err' : ''}`}>
             <PicturePicker id="ad" name="ad" limit={2} label="Screenshot of the ad or post you&apos;re boosting" cta="Add a screenshot of your ad"
-              hint="A phone screenshot is perfect." error={errors.ad} invalid={Boolean(errors.ad)} />
+              hint="A phone screenshot is perfect." error={errors.ad} invalid={Boolean(errors.ad)} attempt={state} />
           </div>
           <Field name="page" type="url" label="Or your Facebook page link" note="if you have no screenshot" full v={v} errors={errors} placeholder="https://facebook.com/yourbusiness"
             hint="We need one of the two: a screenshot of your ad or your Facebook page link." />
           <div className={`field full photo-ask${errors.photos ? ' has-err' : ''}`}>
             <PicturePicker id="photos" name="photos" limit={4} label="A photo of a real job or the problem you fix" extra={<span className="rec">Strongly recommended</span>}
-              cta="Add a photo of a real job" error={errors.photos} onFiles={(f) => setPhotoFile(f[0] || null)} invalid={Boolean(errors.photos)}
+              cta="Add a photo of a real job" error={errors.photos} onFiles={(f) => setPhotoFile(f[0] || null)} invalid={Boolean(errors.photos)} attempt={state}
               hint="For example a green pool, a leaning fence or a dented garage door. Step back so the whole thing is in the shot. This becomes the background of your flyer. We never use AI people or fake before‑and‑afters." />
           </div>
         </div>
@@ -172,7 +178,7 @@ export default function OrderForm({ initialPackage, promo, payOn }) {
         </div>
       </fieldset>
 
-      <FlyerPreview values={shown} photo={photo} />
+      <FlyerPreview values={{ ...shown, phone: phoneOn === 'other' ? shown.flyerPhoneOther : shown.phone, noPhone: phoneOn === 'none' }} photo={photo} />
 
       <fieldset>
         <legend>4. Where to send it</legend>
@@ -180,6 +186,18 @@ export default function OrderForm({ initialPackage, promo, payOn }) {
           <Field errors={errors} name="name" label="Your name" required v={v} autoComplete="name" />
           <Field errors={errors} name="phone" type="tel" label="Mobile number" required v={v} autoComplete="tel" />
           <Field errors={errors} name="email" type="email" label="Email" required full v={v} autoComplete="email" />
+          <div className="field full phone-on" role="radiogroup" aria-labelledby="phone-on-label">
+            <span className="label" id="phone-on-label">Which number goes on your flyer?</span>
+            {PHONE_ON.map(([id, words]) => (
+              <label key={id} className="choice">
+                <input type="radio" name="phoneOn" value={id} checked={phoneOn === id} onChange={() => setPhoneOn(id)} /> {words}
+              </label>
+            ))}
+            <small>Your flyer is a public ad, so pick the number you want customers to call.</small>
+          </div>
+          {phoneOn === 'other' && (
+            <Field errors={errors} name="flyerPhoneOther" type="tel" label="Number for your flyer" required full v={v} placeholder="602-555-0199" />
+          )}
         </div>
       </fieldset>
 
@@ -201,7 +219,7 @@ export default function OrderForm({ initialPackage, promo, payOn }) {
         <input id="signature" name="signature" type="text" required autoComplete="off" maxLength={120} defaultValue={v?.signature} placeholder="First and last name" {...problem(errors, 'signature')} />
         <FieldError errors={errors} name="signature" />
         <input type="hidden" name="agreed" value={total.toFixed(2)} />
-        <small className="agreement-line">Typing your name signs the order agreement: {pkg.name} for {money(total)}, charged once, emailed {TURNAROUND}. Full refund on request before delivery; once your flyer is delivered the sale is final. You get a copy by email.</small>
+        <small className="agreement-line">Typing your name signs the order agreement: {pkg.name} for {money(total)}, charged once, emailed {TURNAROUND}. Phone on your flyer: {flyerPhone ? flyerPhone : phoneOn === 'none' ? 'none' : 'the number you typed'}. Full refund on request before delivery; once your flyer is delivered the sale is final. You get a copy by email.</small>
       </div>
 
       <div className="summary">

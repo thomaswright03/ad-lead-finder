@@ -6,14 +6,14 @@ import { logged } from './log.js';
 import { BUSINESS, CONTACT_EMAIL, orderNo } from './site';
 
 // The calling app's address, for the link in the owner's urgent email (the order's own page there).
-export const leadsApp = () => (process.env.LEADS_APP_URL || 'https://lead-calls-parkless.vercel.app').replace(/\/$/, '');
+const leadsApp = () => (process.env.LEADS_APP_URL || 'https://lead-calls-parkless.vercel.app').replace(/\/$/, '');
 
 /**
  * The email that tells a customer their flyer will take a little longer, when neither their website
  * nor a free photo gave a good enough background. They are NOT asked for anything (Thomas, 2026-12-09):
  * the owner finds a photo by hand and the flyer is emailed as soon as it is made.
  */
-export function delayMail(order) {
+function delayMail(order) {
   const first = (order.name || '').split(' ')[0] || 'there';
   return {
     to: order.email,
@@ -26,8 +26,11 @@ export function delayMail(order) {
   };
 }
 
+/** The problems the fact check found on a finished flyer, one per line ('' or null = none). */
+export const factProblems = (order) => String(order?.flyer?.check || '').split('\n').map((x) => x.trim()).filter(Boolean);
+
 /** The owner's urgent email: subject starts URGENT FLYER NOTICE so his assistant calls him; the link opens the order in the calling app. */
-export function urgentMail(order, told) {
+function urgentMail(order, told) {
   const link = `${leadsApp()}/flyers/${order.id}`;
   return {
     subject: `URGENT FLYER NOTICE: ${order.business} needs a photo (order ${orderNo(order)})`,
@@ -77,6 +80,14 @@ export async function flyerDone(id, deps = {}) {
     if (order.sentAt) return { sent: false };
     if (order.status !== 'paid') text = `${about} is made, but the order is not marked paid, so it was not emailed.`;
     else if (!mailOn()) text = `${about} is made, but email is not set up, so it was not sent.`;
+    else if (factProblems(order).length) {
+      // The flyer says something the order didn't (a deadline, another area, another phone...):
+      // never email it by itself. The owner looks, fixes or remakes it, and presses Send.
+      subject = `Flyer for ${order.business} is held: it doesn't match the order`;
+      text = `${about} is made, but it was NOT emailed to the customer because it doesn't match what they ordered:\n\n`
+        + factProblems(order).map((p) => `- ${p}`).join('\n')
+        + `\n\nLook it over on the orders page. Send it as it is if it's right, or press "Make it again".`;
+    }
     else if (await held().catch(logged('flyerDone: held()', false))) {
       subject = `Flyer for ${order.business} is waiting for you`;
       text = `${about} is made. Flyer emails are on hold (Settings on the status page), so it was not emailed to the customer. Look it over and press Send on the orders page.`;

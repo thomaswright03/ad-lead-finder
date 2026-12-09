@@ -117,6 +117,48 @@ test('with flyer emails on hold, the flyer waits for the owner', async () => {
   assert.match(log.alerts[0], /waiting for you/);
 });
 
+test('a flyer that does not match its order is held for the owner, not emailed, with each mismatch named', async () => {
+  const order = { ...made, flyer: { ...made.flyer, check: 'Shows a date or deadline the order never gave: "Book by".\nThe area on the order ("Tempe") is not on the flyer.' } };
+  const alerts = [];
+  let delivered = 0;
+  await flyerDone(order.id, { get: async () => order, claim: async () => true, held: async () => false, deliver: async () => { delivered++; }, alert: async (s, t) => { alerts.push([s, t]); return true; }, mailOn: () => true });
+  assert.equal(delivered, 0);
+  assert.match(alerts[0][0], /is held: it doesn't match the order/);
+  assert.match(alerts[0][1], /- Shows a date or deadline/);
+  assert.match(alerts[0][1], /- The area on the order/);
+  // A flyer that passed (check '') is emailed as usual.
+  const ok = { ...made, flyer: { ...made.flyer, madeAt: '2026-12-08T16:00:00Z', check: '' } };
+  await flyerDone(ok.id, { get: async () => ok, claim: async () => true, held: async () => false, deliver: async () => { delivered++; }, alert: async () => true, mailOn: () => true });
+  assert.equal(delivered, 1);
+});
+
+test('a held flyer nobody sent can be made again; a passed or sent one cannot', async () => {
+  const { remakeRefused } = await import('../lib/remake.js');
+  const base = { status: 'paid', sentAt: null, flyer: { status: 'done' } };
+  assert.equal(remakeRefused({ ...base, flyer: { status: 'done', check: 'x' } }), '');
+  assert.match(remakeRefused({ ...base, flyer: { status: 'done', check: '' } }), /already has a finished flyer/);
+  assert.match(remakeRefused({ ...base, sentAt: '2026-12-08', flyer: { status: 'done', check: 'x' } }), /already has a finished flyer/);
+});
+
+test("the week's quality check lists the newest paid flyers with the fact check's verdict and pass rate", async () => {
+  const { weeklyQuality } = await import('../lib/quality.js');
+  const now = Date.parse('2026-12-09T12:00:00Z');
+  const o = (id, madeAt, check, status = 'paid') => ({ id, business: id, status, flyer: { status: 'done', madeAt, check } });
+  const w = weeklyQuality([
+    o('a', '2026-12-09T10:00:00Z', ''),
+    o('b', '2026-12-08T10:00:00Z', 'Shows the amount $10.'),
+    o('c', '2026-12-07T10:00:00Z', null),
+    o('d', '2026-11-20T10:00:00Z', ''), // older than a week
+    o('e', '2026-12-09T09:00:00Z', '', 'unpaid'),
+  ], now);
+  assert.equal(w.total, 3);
+  assert.equal(w.checked, 2);
+  assert.equal(w.passed, 1);
+  assert.equal(w.rate, 50);
+  assert.deepEqual(w.sample.map((m) => [m.order.id, m.verdict]), [['a', 'passed'], ['b', 'held'], ['c', 'not checked']]);
+  assert.deepEqual(w.sample[1].problems, ['Shows the amount $10.']);
+});
+
 test('no photo was good enough: the customer is told it takes an hour or two, the owner gets an URGENT email linking to the order', async () => {
   const order = { id: '20261208-abc123', number: 1042, name: 'Pat Doe', business: 'Dunkwell Pools', email: 'pat@example.com', status: 'paid', package: 'quality', flyer: { status: 'needs_photo', madeAt: '2026-12-08T15:00:00Z' } };
   const sent = [];
@@ -211,4 +253,23 @@ test('the no-photo wait matches the photo flow: website first, then a person, no
   const { NO_PHOTO_WAIT } = await import('../lib/site.js');
   assert.ok(NO_PHOTO_WAIT.includes('your own website') && NO_PHOTO_WAIT.includes('an hour or two'));
   assert.ok(!/send it|asking for one photo/.test(NO_PHOTO_WAIT));
+});
+
+test('the number on the flyer: the mobile number, another number, or none, checked like the mobile number', async () => {
+  const { flyerPhoneFrom } = await import('../lib/orderCheck.js');
+  assert.equal(flyerPhoneFrom('mobile', '480-555-0100', ''), '480-555-0100');
+  assert.equal(flyerPhoneFrom('', '480-555-0100', ''), '480-555-0100');
+  assert.equal(flyerPhoneFrom('other', '480-555-0100', '602-555-0199'), '602-555-0199');
+  assert.equal(flyerPhoneFrom('none', '480-555-0100', '602-555-0199'), '');
+  const errors = checkOrder({ ...good, phoneOn: 'other', order: { ...good.order, flyerPhone: '555' } });
+  assert.match(errors.flyerPhoneOther, /10 digits/);
+  assert.deepEqual(checkOrder({ ...good, phoneOn: 'none', order: { ...good.order, flyerPhone: '' } }), {});
+});
+
+test('the order agreement says which number and website go on the flyer', async () => {
+  const { agreementRows } = await import('../lib/agreement.js');
+  const row = (o) => agreementRows({ package: 'quality', price: 31.99, ...o }).find(([k]) => k === 'On your flyer');
+  assert.deepEqual(row({ flyerPhone: '602-555-0199', website: 'acefence.com' }), ['On your flyer', 'Phone number 602-555-0199, website acefence.com.']);
+  assert.deepEqual(row({ flyerPhone: '' }), ['On your flyer', 'No phone number.']);
+  assert.equal(row({}), undefined);   // older orders, from before the question
 });

@@ -148,3 +148,23 @@ test('the Ad screenshots row: hourly 7:37 AM to 8:37 PM, Down when the last run 
   assert.equal(shotHours(now), true);
   assert.equal(shotHours(at('2026-12-09T12:00:00Z')), false);   // 5 AM Phoenix
 });
+
+test('a local or test copy never asks the live apps for their status: the address is blank outside production', async () => {
+  const { otherAppUrl, remoteRows } = await import('../lib/statusCore.js');
+  assert.equal(otherAppUrl('', 'https://live.example', { VERCEL_ENV: 'preview' }), '');
+  assert.equal(otherAppUrl(undefined, 'https://live.example', {}), '');
+  assert.equal(otherAppUrl('', 'https://live.example/', { VERCEL_ENV: 'production' }), 'https://live.example');
+  assert.equal(otherAppUrl('http://localhost:3001/', 'https://live.example', {}), 'http://localhost:3001');
+  process.env.ADMIN_STATUS_TOKEN = 'a-long-enough-token-for-the-test-1234567890';
+  const real = globalThis.fetch;
+  let asked = 0;
+  globalThis.fetch = async () => { asked += 1; throw new Error('no network in tests'); };
+  try {
+    const rows = await remoteRows('site', '');
+    assert.equal(asked, 0);
+    assert.ok(rows.length > 0 && rows.every((r) => r.status === 'unknown' && /address is not set \(SITE_URL\)/.test(r.detail)));
+  } finally {
+    globalThis.fetch = real;
+    delete process.env.ADMIN_STATUS_TOKEN;
+  }
+});

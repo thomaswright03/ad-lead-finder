@@ -146,7 +146,8 @@ def _images(snap: dict) -> list[str]:
         if u:
             urls.append(u)
     for card in snap.get("cards") or []:
-        u = card.get("original_image_url") or card.get("resized_image_url")
+        # A video card has no picture of its own: its preview frame stands in for one.
+        u = card.get("original_image_url") or card.get("resized_image_url") or card.get("video_preview_image_url")
         if u:
             urls.append(u)
     for vid in snap.get("videos") or []:

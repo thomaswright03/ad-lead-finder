@@ -5,10 +5,17 @@ const MAX_FILE = 3 * 1024 * 1024;
 const MAX_TOTAL = 3.9 * 1024 * 1024;
 
 /**
+ * The phone number printed on the flyer, from "Which number goes on your flyer?": the mobile number
+ * they gave ('mobile', the default), another number ('other'), or none ('none' gives ''). Saved as
+ * flyerPhone, the same field the texting bot fills, which the flyer maker reads.
+ */
+export const flyerPhoneFrom = (phoneOn, mobile, other) => (phoneOn === 'none' ? '' : phoneOn === 'other' ? other : mobile);
+
+/**
  * Every problem with an order at once, keyed by the form field it belongs to (empty when the order
  * is good), so each message can sit beside its box.
  */
-export function checkOrder({ pkg, typed, promo, order, signature, files, photos, agreed }) {
+export function checkOrder({ pkg, typed, promo, order, signature, files, photos, agreed, phoneOn }) {
   const errors = {};
   if (!pkg) errors.package = 'Pick a flyer package.';
   if (typed && !promo) errors.promo = 'That promo code is not valid, or it has ended. Clear this box to order at the regular price.';
@@ -20,6 +27,7 @@ export function checkOrder({ pkg, typed, promo, order, signature, files, photos,
   if (!order.service) errors.service = 'Tell us what you sell.';
   if (!order.name) errors.name = 'Add your name.';
   if (order.phone.replace(/\D/g, '').length < 10) errors.phone = 'Add a phone number with area code (10 digits).';
+  if (phoneOn === 'other' && String(order.flyerPhone || '').replace(/\D/g, '').length < 10) errors.flyerPhoneOther = 'Add the number for your flyer, with area code (10 digits).';
   if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(order.email)) errors.email = 'Add an email we can send your flyer to.';
   if (!signature) errors.signature = 'Type your full name (first and last) to sign the order.';
   if (!files.length && !order.page) errors.ad = 'Upload a screenshot of your current ad, or paste your Facebook page link below.';

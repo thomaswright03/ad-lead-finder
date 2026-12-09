@@ -449,8 +449,9 @@ input.wide-input { width: 100%; font-family: ui-monospace, Menlo, monospace; fon
   .side.closed .side-me { justify-content: center; padding: var(--space-4) 0 0; font-size: var(--fs-3xs); }
 }
 @media (max-width: 860px) {
-  .side { width: 264px; transform: translateX(-102%); transition: transform .2s var(--ease); box-shadow: 0 0 60px rgba(0, 0, 0, .45); }
-  .side.open { transform: none; }
+  /* The shadow only while the menu is open: a closed menu must not darken the page's left edge. */
+  .side { width: 264px; transform: translateX(-102%); transition: transform .2s var(--ease); box-shadow: none; }
+  .side.open { transform: none; box-shadow: 0 0 60px rgba(0, 0, 0, .45); }
   .side-toggle { display: none; }
   .side-shade { display: block; position: fixed; inset: 0; z-index: 19; background: rgba(8, 10, 16, .55); }
   .side-menu { display: grid; position: fixed; top: 11px; left: 12px; z-index: 6; border-color: var(--line); background: var(--card); color: var(--ink); }
@@ -467,7 +468,8 @@ input[type="file"] { width: 100%; font-size: var(--fs-sm); }
 @media (max-width: 560px) {
   .stephead-in { flex-wrap: wrap; row-gap: 0; padding-top: var(--space-3); }
   .stephead-name { min-height: 32px; }
-  .tabs { flex: 1 0 100%; margin: 0 calc(-1 * var(--space-4)) 0 calc(-1 * var(--menu-gutter)); padding: 0 var(--space-4) 0 calc(var(--menu-gutter) - var(--space-2)); }
+  /* Its own full-width row: the basis cancels the negative margins, so it always wraps under the name. */
+  .tabs { flex: 1 0 calc(100% + var(--menu-gutter) + var(--space-4)); margin: 0 calc(-1 * var(--space-4)) 0 calc(-1 * var(--menu-gutter)); padding: 0 var(--space-4) 0 calc(var(--menu-gutter) - var(--space-2)); }
 }
 
 /* Labels over inputs (sign-in, settings) */
@@ -619,6 +621,8 @@ main { animation: rise .22s var(--ease-out) both; }
 /* Phones and touch screens: every control has at least a 44x44px area to tap. */
 @media (pointer: coarse), (max-width: 760px) {
   .side-toggle, .side-menu { width: 44px; height: 44px; }
+  /* The 44px menu button (12px from the edge) needs its own room: the page header starts after it. */
+  :root { --menu-gutter: 68px; }
   .side-me button { min-height: 44px; padding-inline: var(--space-3); }
   .link { min-height: 44px; display: inline-flex; align-items: center; }
   .edit summary, .more summary { padding-block: 12px; }

@@ -19,10 +19,10 @@ export const EXAMPLE = {
 
 const clean = (s, max) => String(s || '').replace(/\s+/g, ' ').trim().slice(0, max);
 /** Longer headlines get smaller type, so a long one still fits the flyer. */
-export const headlineSize = (text) => (text.length > 60 ? 'xs' : text.length > 38 ? 's' : text.length > 20 ? 'm' : 'l');
+const headlineSize = (text) => (text.length > 60 ? 'xs' : text.length > 38 ? 's' : text.length > 20 ? 'm' : 'l');
 
 /**
- * @param {{ values: { business?: string, service?: string, priceInfo?: string, deal?: string, area?: string, phone?: string },
+ * @param {{ values: { business?: string, service?: string, priceInfo?: string, deal?: string, area?: string, phone?: string, noPhone?: boolean },
  *   photo?: string | null }} props
  */
 function FlyerPreview({ values, photo = null }) {
@@ -35,7 +35,8 @@ function FlyerPreview({ values, photo = null }) {
     priceInfo: mine ? typed('priceInfo', 60) : EXAMPLE.priceInfo,
     deal: mine ? typed('deal', 60) : EXAMPLE.deal,
     area: typed('area', 40) || (mine ? '' : EXAMPLE.area),
-    phone: typed('phone', 20) || EXAMPLE.phone,
+    // '' when they asked for no phone on the flyer.
+    phone: values.noPhone ? '' : typed('phone', 20) || EXAMPLE.phone,
   };
 
   return (
@@ -66,7 +67,7 @@ function FlyerPreview({ values, photo = null }) {
           )}
           <div className="pv-foot">
             <span><b data-testid="pv-business">{v.business}</b>{v.area && <small>{v.area}</small>}</span>
-            <span className="pv-call">Call now<small>{v.phone}</small></span>
+            <span className="pv-call" data-testid="pv-call">{v.phone ? <>Call now<small>{v.phone}</small></> : 'Send message'}</span>
           </div>
         </div>
         <span className="pv-mark" aria-hidden="true">Example</span>

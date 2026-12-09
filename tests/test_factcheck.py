@@ -1,0 +1,91 @@
+"""The code check that stands between a paid flyer and the customer's inbox (leadfinder/factcheck.py)."""
+
+from types import SimpleNamespace
+
+from leadfinder import factcheck, orders
+
+ORDER = {
+    "business": "Get Er Done Junk Removal",
+    "service": "Junk removal",
+    "area": "Tempe, AZ",
+    "priceInfo": "Starting at $99",
+    "deal": "",
+    "phone": "(480) 555-0142",
+    "website": "https://www.geterrdone.org/",
+    "notes": "",
+}
+
+
+def flyer(body: str) -> str:
+    return f"<html><head><style>.x{{color:#fff}} /* $5 Dec 1 */</style></head><body>{body}</body></html>"
+
+
+GOOD = flyer("<h1>Garage full of junk?</h1><p>Hauled away from $99</p><div>Get Er Done Junk Removal · Tempe</div><div>(480) 555-0142</div><small>geterrdone.org</small><a>Call now</a>")
+
+
+def test_a_flyer_that_matches_the_order_passes():
+    assert factcheck.check(ORDER, GOOD, "Junk gone in Tempe. Call now! #junkremoval", "pass 1: REVIEW: OK") == []
+
+
+def test_was_1005_invented_deadline_is_caught():
+    # The first real paid order: the look-over pass added "Book by Wed, Dec 23" with an empty deal.
+    page = GOOD.replace("<a>Call now</a>", "<p>Book by Wed, Dec 23</p><a>Call now</a>")
+    problems = factcheck.check(ORDER, page, "", 'pass 1: REVIEW: FIXED I added a deadline ("Book by Wed, Dec 23")')
+    text = " ".join(problems)
+    assert "Dec 23" in text and "Wed" in text and "Book by" in text
+    assert any("look-over pass says it changed a fact" in p for p in problems)
+
+
+def test_was_1005_swapped_area_is_caught():
+    page = GOOD.replace("Tempe", "Middle Tennessee")
+    problems = factcheck.check(ORDER, page, "", "pass 1: REVIEW: FIXED matched the footer to the real ad (Middle Tennessee instead of Tempe)")
+    assert any('The area on the order ("Tempe, AZ") is not on the flyer.' == p for p in problems)
+    assert any("changed a fact" in p for p in problems)
+
+
+def test_amounts_percentages_and_promises_must_come_from_the_order():
+    page = GOOD.replace("from $99", "from $79, 20% off, same day, licensed &amp; insured, 15 years")
+    text = " ".join(factcheck.check(ORDER, page))
+    for bit in ("$79", "20%", '"same day"', '"licensed"', '"insured"', '"15 years"'):
+        assert bit in text, bit
+    # The same words are fine when the customer gave them.
+    told = {**ORDER, "priceInfo": "$79", "deal": "20% off this month, same day pickup, licensed and insured, 15 years"}
+    assert factcheck.check(told, page) == []
+
+
+def test_phone_and_website_must_be_the_orders_own():
+    page = GOOD.replace("(480) 555-0142", "(615) 555-0199").replace("geterrdone.org", "wallet.com")
+    text = " ".join(factcheck.check(ORDER, page))
+    assert "6155550199" in text and "number the order asked for is not on the flyer" in text
+    assert "wallet.com" in text and "geterrdone.org" in text
+    # Asked for no phone: any phone on the flyer is a problem, and none is fine.
+    no_phone = {**ORDER, "flyerPhone": ""}
+    assert any("asked for no phone" in p for p in factcheck.check(no_phone, GOOD))
+    assert factcheck.check(no_phone, GOOD.replace("<div>(480) 555-0142</div>", "")) == []
+
+
+def test_styles_and_tags_are_not_read_as_flyer_text():
+    assert "Dec 1" not in factcheck.visible_text(GOOD) and "$5" not in factcheck.visible_text(GOOD)
+    assert factcheck.host("HTTPS://www.AceFence.com/about?x=1") == "acefence.com"
+
+
+def test_ordinary_look_over_fixes_do_not_count_as_changed_facts():
+    for review in ("pass 1: REVIEW: OK", "pass 1: REVIEW: FIXED changed the gradient so the phone number is readable", "pass 1: REVIEW: FIXED moved the price box up"):
+        assert factcheck.check(ORDER, GOOD, "", review) == [], review
+
+
+def test_a_failed_check_holds_the_order_flyer(tmp_path, monkeypatch):
+    # make() saves the check in status.json (the website reads it and holds the flyer) and in the notes.
+    bad = SimpleNamespace(html=GOOD.replace("Tempe", "Nashville"), caption="", png=b"png", video=None, notes="n", review="", fixes="", needs_photo=False, photo_page="")
+    monkeypatch.setattr(orders, "build_all", lambda *a, **k: ("done", [bad]))
+    monkeypatch.setattr(orders, "own_photos", lambda *a, **k: [])
+    order = {**ORDER, "id": "20261209-abc123", "status": "paid", "package": "quality"}
+    assert orders.make(order, tmp_path) == "done"
+    import json
+
+    status = json.loads((tmp_path / "flyers" / order["id"] / "status.json").read_text())
+    assert "Tempe" in status["check"]
+    assert (tmp_path / "flyers" / order["id"] / "notes.md").read_text().startswith("FACT CHECK FAILED")
+    bad.html = GOOD
+    assert orders.make(order, tmp_path) == "done"
+    assert json.loads((tmp_path / "flyers" / order["id"] / "status.json").read_text())["check"] == ""

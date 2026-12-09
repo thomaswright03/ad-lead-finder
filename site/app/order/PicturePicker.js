@@ -8,14 +8,30 @@ import { shrink } from '@/lib/shrink';
 // shown, so the order sends exactly these pictures, and they stay chosen after a failed try.
 /**
  * @param {{ id: string, name: string, limit: number, label: string, cta: string, hint?: string,
- *   error?: any, invalid?: boolean, extra?: any, onFiles?: (files: File[]) => void }} props
+ *   error?: any, invalid?: boolean, extra?: any, onFiles?: (files: File[]) => void, attempt?: any }} props
  */
-export default function PicturePicker({ id, name, limit, label, cta, hint, error, invalid, extra = null, onFiles }) {
+export default function PicturePicker({ id, name, limit, label, cta, hint, error, invalid, extra = null, onFiles, attempt = null }) {
   const input = useRef(/** @type {HTMLInputElement | null} */ (null));
   const [files, setFiles] = useState(/** @type {File[]} */ ([]));
   const [urls, setUrls] = useState(/** @type {string[]} */ ([]));
   const [over, setOver] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [lost, setLost] = useState(false);
+
+  // After a failed try (``attempt`` is the answer that came back), the chosen pictures must still be
+  // in the form. If the browser emptied the file box, put them back; where it can't, say so plainly.
+  useEffect(() => {
+    if (!attempt || !files.length || !input.current) return;
+    if (input.current.files?.length === files.length) { setLost(false); return; }
+    if (typeof DataTransfer !== 'undefined') {
+      const dt = new DataTransfer();
+      files.forEach((f) => dt.items.add(f));
+      input.current.files = dt.files;
+      setLost(input.current.files?.length !== files.length);
+    } else {
+      setLost(true);
+    }
+  }, [attempt]);
 
   useEffect(() => {
     const made = files.map((f) => URL.createObjectURL(f));
@@ -31,6 +47,7 @@ export default function PicturePicker({ id, name, limit, label, cta, hint, error
       input.current.files = dt.files;
     }
     setFiles(next);
+    setLost(false);
     onFiles?.(next);
   };
   const add = async (picked) => {
@@ -73,6 +90,7 @@ export default function PicturePicker({ id, name, limit, label, cta, hint, error
         )}
       </div>
       {error && <p className="field-err" id={`${id}-err`}>{error}</p>}
+      {lost && <p className="field-err" role="status">Please add your pictures again: this browser cleared them when the order came back.</p>}
       <small id={`${id}-hint`}>{hint}</small>
     </>
   );
