@@ -42,11 +42,19 @@ export default function ThemeToggle() {
     <div className="side-theme">
       <button type="button" className="side-link" onClick={pick} title={`${LABEL[theme]}. Click for ${NEXT[theme]}.`} aria-label={`${LABEL[theme]}. Switch to ${NEXT[theme]}.`}>
         <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true">
-          {theme === 'dark'
-            ? <path d="M11.5 8.6A5 5 0 0 1 5.4 2.5a5 5 0 1 0 6.1 6.1Z" fill="currentColor" />
-            : theme === 'light'
-              ? <g fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round"><circle cx="7" cy="7" r="2.6" /><path d="M7 1v1.4M7 11.6V13M1 7h1.4M11.6 7H13M2.8 2.8l1 1M10.2 10.2l1 1M2.8 11.2l1-1M10.2 3.8l1-1" /></g>
-              : <g><circle cx="7" cy="7" r="5.5" fill="none" stroke="currentColor" strokeWidth="1.5" /><path d="M7 1.5a5.5 5.5 0 0 1 0 11Z" fill="currentColor" /></g>}
+          {theme === 'dark' ? (
+            <path d="M11.5 8.6A5 5 0 0 1 5.4 2.5a5 5 0 1 0 6.1 6.1Z" fill="currentColor" />
+          ) : theme === 'light' ? (
+            <g fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round">
+              <circle cx="7" cy="7" r="2.6" />
+              <path d="M7 1v1.4M7 11.6V13M1 7h1.4M11.6 7H13M2.8 2.8l1 1M10.2 10.2l1 1M2.8 11.2l1-1M10.2 3.8l1-1" />
+            </g>
+          ) : (
+            <g>
+              <circle cx="7" cy="7" r="5.5" fill="none" stroke="currentColor" strokeWidth="1.5" />
+              <path d="M7 1.5a5.5 5.5 0 0 1 0 11Z" fill="currentColor" />
+            </g>
+          )}
         </svg>
         <span className="side-name">{LABEL[theme]}</span>
       </button>

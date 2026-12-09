@@ -21,41 +21,89 @@ export default async function Report({ searchParams }) {
   const day = days.includes(sp.day) ? sp.day : days[0];
   const [row] = day ? await sql`select data from bot_reports where day = ${day}` : [];
   const d = row?.data;
-  const phones = d ? new Map((await sql`select id, phone from leads where id in ${sql([0, ...d.conversations.map((c) => c.lead_id), ...d.needsPerson.map((n) => n.lead_id)])}`).map((l) => [String(l.id), l.phone])) : new Map();
+  const phones = d
+    ? new Map(
+        (await sql`select id, phone from leads where id in ${sql([0, ...d.conversations.map((c) => c.lead_id), ...d.needsPerson.map((n) => n.lead_id)])}`).map((l) => [
+          String(l.id),
+          l.phone,
+        ]),
+      )
+    : new Map();
   const link = (id) => convo(phones.get(String(id)));
 
   return (
     <>
       <Nav current="botreport" />
       <main>
-        <p><Link href="/bot">‹ Back to the bot</Link></p>
+        <p>
+          <Link href="/bot">‹ Back to the bot</Link>
+        </p>
         <h1>Daily bot report</h1>
-        <p className="muted">Built each morning for the day before. {mailOn() ? 'It is also emailed to the owner.' : 'It is not emailed yet: email is not set up (see Settings).'}</p>
+        <p className="muted">
+          Built each morning for the day before. {mailOn() ? 'It is also emailed to the owner.' : 'It is not emailed yet: email is not set up (see Settings).'}
+        </p>
         <form action={runDailyNow} className="row quiet">
           <span className="muted">{days.length ? `Showing ${d.label}.` : 'No report yet. The first one arrives tomorrow morning.'}</span>
           <button className="link">Run yesterday’s checks now</button>
         </form>
         {days.length > 1 && (
-          <p className="daylinks">{days.map((x) => <Link key={x} href={`/bot/report?day=${x}`} className={x === day ? 'on' : ''}>{x.slice(5)}</Link>)}</p>
+          <p className="daylinks">
+            {days.map((x) => (
+              <Link key={x} href={`/bot/report?day=${x}`} className={x === day ? 'on' : ''}>
+                {x.slice(5)}
+              </Link>
+            ))}
+          </p>
         )}
 
         {d && (
           <>
-            {d.review?.summary && <section className="card"><h3>The day in brief</h3><p>{d.review.summary}</p></section>}
+            {d.review?.summary && (
+              <section className="card">
+                <h3>The day in brief</h3>
+                <p>{d.review.summary}</p>
+              </section>
+            )}
 
             <section className="card">
               <h3>Numbers</h3>
               <div className="tiles">
-                <div><b>{d.counts.botTexts}</b><span>bot texts</span></div>
-                <div><b>{d.counts.firstTexts}</b><span>first texts</span></div>
-                <div><b>{d.counts.nudges}</b><span>nudges</span></div>
-                <div><b>{d.counts.replies}</b><span>replies</span></div>
-                <div><b>{d.counts.yourTexts}</b><span>texts by you</span></div>
-                <div><b>{d.counts.stops}</b><span>stop requests</span></div>
-                <div><b>{d.counts.handedOver}</b><span>handed to you</span></div>
-                <div><b>{d.counts.orders}</b><span>orders</span></div>
+                <div>
+                  <b>{d.counts.botTexts}</b>
+                  <span>bot texts</span>
+                </div>
+                <div>
+                  <b>{d.counts.firstTexts}</b>
+                  <span>first texts</span>
+                </div>
+                <div>
+                  <b>{d.counts.nudges}</b>
+                  <span>nudges</span>
+                </div>
+                <div>
+                  <b>{d.counts.replies}</b>
+                  <span>replies</span>
+                </div>
+                <div>
+                  <b>{d.counts.yourTexts}</b>
+                  <span>texts by you</span>
+                </div>
+                <div>
+                  <b>{d.counts.stops}</b>
+                  <span>stop requests</span>
+                </div>
+                <div>
+                  <b>{d.counts.handedOver}</b>
+                  <span>handed to you</span>
+                </div>
+                <div>
+                  <b>{d.counts.orders}</b>
+                  <span>orders</span>
+                </div>
               </div>
-              <p className="muted">Last 30 days: {d.funnel.reached} texted, {d.funnel.responded} replied, {d.funnel.ordered} ordered.</p>
+              <p className="muted">
+                Last 30 days: {d.funnel.reached} texted, {d.funnel.responded} replied, {d.funnel.ordered} ordered.
+              </p>
             </section>
 
             <section className="card">
@@ -63,8 +111,17 @@ export default async function Report({ searchParams }) {
               {!d.needsPerson.length && <p className="muted">Nobody.</p>}
               <ul className="checks">
                 {d.needsPerson.map((n) => (
-                  <li key={n.lead_id}><Link href={link(n.lead_id)}><b>{n.business}</b></Link> {n.tags.map((t) => <span key={t} className="tag warn">{t}</span>)}
-                    {n.why && <div className="muted">{n.why}</div>}</li>
+                  <li key={n.lead_id}>
+                    <Link href={link(n.lead_id)}>
+                      <b>{n.business}</b>
+                    </Link>{' '}
+                    {n.tags.map((t) => (
+                      <span key={t} className="tag warn">
+                        {t}
+                      </span>
+                    ))}
+                    {n.why && <div className="muted">{n.why}</div>}
+                  </li>
                 ))}
               </ul>
             </section>
@@ -74,11 +131,14 @@ export default async function Report({ searchParams }) {
               <ul className="checks">
                 {d.checks.map((k) => (
                   <li key={k.id} className={k.skipped ? 'skip' : k.ok ? 'ok' : 'bad'}>
-                    <b>{k.skipped ? '–' : k.ok ? '✓' : '!'} {k.title}</b>
+                    <b>
+                      {k.skipped ? '–' : k.ok ? '✓' : '!'} {k.title}
+                    </b>
                     <div className="muted">{k.skipped ? 'Not run: there was no AI review for this day.' : k.ok ? k.pass : null}</div>
                     {k.findings.map((f, i) => (
                       <div key={i} className="finding">
-                        {f.lead_id ? <Link href={link(f.lead_id)}>{f.business}</Link> : f.business}{f.when ? ` at ${f.when}` : ''}: {f.what}
+                        {f.lead_id ? <Link href={link(f.lead_id)}>{f.business}</Link> : f.business}
+                        {f.when ? ` at ${f.when}` : ''}: {f.what}
                         {f.quote && <q>{f.quote}</q>}
                       </div>
                     ))}
@@ -90,11 +150,27 @@ export default async function Report({ searchParams }) {
             {d.review?.improve?.length > 0 && (
               <section className="card">
                 <h3>What to improve</h3>
-                <ul className="checks">{d.review.improve.map((x, i) => <li key={i}><b>{x.problem}</b><div className="muted">{x.leads || 1} conversation{x.leads === 1 ? '' : 's'}. Fix: {x.fix}</div></li>)}</ul>
+                <ul className="checks">
+                  {d.review.improve.map((x, i) => (
+                    <li key={i}>
+                      <b>{x.problem}</b>
+                      <div className="muted">
+                        {x.leads || 1} conversation{x.leads === 1 ? '' : 's'}. Fix: {x.fix}
+                      </div>
+                    </li>
+                  ))}
+                </ul>
               </section>
             )}
             {d.review?.went_well?.length > 0 && (
-              <section className="card"><h3>What went well</h3><ul className="checks">{d.review.went_well.map((x, i) => <li key={i}>{x}</li>)}</ul></section>
+              <section className="card">
+                <h3>What went well</h3>
+                <ul className="checks">
+                  {d.review.went_well.map((x, i) => (
+                    <li key={i}>{x}</li>
+                  ))}
+                </ul>
+              </section>
             )}
 
             <section className="card">
@@ -103,7 +179,13 @@ export default async function Report({ searchParams }) {
               <ul className="checks">
                 {d.conversations.map((v) => (
                   <li key={v.lead_id}>
-                    {v.grade && <span className={`grade g-${v.grade}`}>{v.grade}</span>} <Link href={link(v.lead_id)}><b>{v.business}</b></Link> <span className="muted">{v.texts} text{v.texts === 1 ? '' : 's'}</span>
+                    {v.grade && <span className={`grade g-${v.grade}`}>{v.grade}</span>}{' '}
+                    <Link href={link(v.lead_id)}>
+                      <b>{v.business}</b>
+                    </Link>{' '}
+                    <span className="muted">
+                      {v.texts} text{v.texts === 1 ? '' : 's'}
+                    </span>
                     <div className="muted">{v.why || v.last}</div>
                   </li>
                 ))}

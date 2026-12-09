@@ -5,13 +5,21 @@ import { placeOf, TABS } from '../lib/steps.js';
 
 test('the strip has seven stops in the order a sale moves, and two of them are yours', () => {
   const s = stops({});
-  assert.deepEqual(s.map((x) => x.name), ['Find leads', 'Call', 'First text', 'Order by text', 'Pay', 'Flyer made', 'Payout']);
-  assert.deepEqual(s.filter((x) => x.who === 'you').map((x) => x.key), ['call', 'payout']);
+  assert.deepEqual(
+    s.map((x) => x.name),
+    ['Find leads', 'Call', 'First text', 'Order by text', 'Pay', 'Flyer made', 'Payout'],
+  );
+  assert.deepEqual(
+    s.filter((x) => x.who === 'you').map((x) => x.key),
+    ['call', 'payout'],
+  );
   assert.ok(s.every((x) => WHO[x.who] && x.href && x.line && x.alert === null));
 });
 
 test('each stop says what is there now, and flags only what needs you', () => {
-  const s = Object.fromEntries(stops({ newToday: 9, toCall: 1, dncDue: 3, waiting: 2, talking: 1, needsYou: 1, payLink: 1, making: 0, stuck: 2, sent: 4, owedCents: 1296 }).map((x) => [x.key, x]));
+  const s = Object.fromEntries(
+    stops({ newToday: 9, toCall: 1, dncDue: 3, waiting: 2, talking: 1, needsYou: 1, payLink: 1, making: 0, stuck: 2, sent: 4, owedCents: 1296 }).map((x) => [x.key, x]),
+  );
   assert.equal(s.find.line, '9 new today');
   assert.equal(s.call.line, '1 to call');
   assert.equal(s.call.alert.text, '3 to check');
@@ -32,18 +40,40 @@ test('each stop says what is there now, and flags only what needs you', () => {
 
 test('every stop opens its own place, and the three texting stops each open their own list', () => {
   const s = stops({});
-  assert.deepEqual(s.map((x) => x.href), ['/leads?step=new', '/', '/texts?step=waiting', '/texts?step=talking', '/texts?step=pay', '/flyers', '/payouts']);
+  assert.deepEqual(
+    s.map((x) => x.href),
+    ['/leads?step=new', '/', '/texts?step=waiting', '/texts?step=talking', '/texts?step=pay', '/flyers', '/payouts'],
+  );
   assert.equal(new Set(s.map((x) => x.href)).size, 7);
-  for (const x of s) { const step = /step=(\w+)/.exec(x.href)?.[1]; if (step) assert.ok(STEP_NAMES[step], step); }
+  for (const x of s) {
+    const step = /step=(\w+)/.exec(x.href)?.[1];
+    if (step) assert.ok(STEP_NAMES[step], step);
+  }
 });
 
-test('the app is the seven steps plus Results (and the owner\'s Settings), and every older page sits under one of them', () => {
+test("the app is the seven steps plus Results (and the owner's Settings), and every older page sits under one of them", () => {
   assert.deepEqual(Object.keys(TABS), [...stops({}).map((x) => x.key), 'results', 'settings']);
-  for (const x of stops({})) assert.ok(TABS[x.key].some(([, , href]) => href === x.href), `${x.name} opens one of its own tabs`);
-  const keys = Object.values(TABS).flat().map(([key]) => key);
+  for (const x of stops({}))
+    assert.ok(
+      TABS[x.key].some(([, , href]) => href === x.href),
+      `${x.name} opens one of its own tabs`,
+    );
+  const keys = Object.values(TABS)
+    .flat()
+    .map(([key]) => key);
   assert.equal(new Set(keys).size, keys.length);
-  assert.deepEqual(['calls', 'messages', 'dnc', 'leads', 'import', 'texts', 'bot', 'payouts', 'report', 'records'].map(placeOf),
-    ['call', 'call', 'call', 'find', 'find', 'text', 'order', 'payout', 'results', 'results']);
+  assert.deepEqual(['calls', 'messages', 'dnc', 'leads', 'import', 'texts', 'bot', 'payouts', 'report', 'records'].map(placeOf), [
+    'call',
+    'call',
+    'call',
+    'find',
+    'find',
+    'text',
+    'order',
+    'payout',
+    'results',
+    'results',
+  ]);
   assert.equal(placeOf('nothing'), 'call');
   assert.equal(placeOf('settings'), 'settings');
 });

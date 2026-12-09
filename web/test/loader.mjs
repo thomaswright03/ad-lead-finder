@@ -2,7 +2,9 @@
 // "@/lib/x" for the site root and imports without ".js".
 import { register } from 'node:module';
 
-register('data:text/javascript,' + encodeURIComponent(`
+register(
+  'data:text/javascript,' +
+    encodeURIComponent(`
   import { existsSync } from 'node:fs';
   import { fileURLToPath, pathToFileURL } from 'node:url';
   const root = ${JSON.stringify(new URL('../', import.meta.url).href)};
@@ -16,4 +18,5 @@ register('data:text/javascript,' + encodeURIComponent(`
     }
     return next(s, ctx);
   }
-`));
+`),
+);

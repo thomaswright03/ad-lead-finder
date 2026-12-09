@@ -12,16 +12,16 @@ test('a stale copy of an unpaid order saved after the payment does not undo it',
   try {
     const order = { id: newId(), createdAt: new Date().toISOString(), status: 'unpaid', business: 'Stale Write Pools', package: 'quality', price: 31.99, email: 'p@example.com' };
     await saveOrder(order);
-    const stale = await getOrder(order.id);              // the pay link reads the order...
-    const paid = await claimPaid({ ...stale, paidSession: 'cs_paid' }, 'stripe');   // ...the webhook marks it paid...
+    const stale = await getOrder(order.id); // the pay link reads the order...
+    const paid = await claimPaid({ ...stale, paidSession: 'cs_paid' }, 'stripe'); // ...the webhook marks it paid...
     assert.ok(paid);
-    await saveOrder({ ...stale, checkoutId: 'cs_new' });   // ...and the pay link writes its old copy back
+    await saveOrder({ ...stale, checkoutId: 'cs_new' }); // ...and the pay link writes its old copy back
     const now = await getOrder(order.id);
     assert.equal(now.status, 'paid');
     assert.equal(now.paidBy, 'stripe');
     assert.equal(now.paidSession, 'cs_paid');
     assert.ok(now.paidAt);
-    assert.equal(now.checkoutId, 'cs_new');                // the fields the write meant to change are saved
+    assert.equal(now.checkoutId, 'cs_new'); // the fields the write meant to change are saved
     // An unpaid order is still saved as written.
     const other = { ...order, id: newId(), status: 'unpaid' };
     await saveOrder(other);
@@ -35,7 +35,7 @@ test('a stale copy of an unpaid order saved after the payment does not undo it',
 
 test('a paid checkout on an order that is already paid is a second payment, unless it is the one that paid', async () => {
   const { secondPayment } = await import('../lib/paid.js');
-  assert.equal(secondPayment({ paidSession: 'cs_1' }, 'cs_1'), false);   // Stripe sent the same event again
+  assert.equal(secondPayment({ paidSession: 'cs_1' }, 'cs_1'), false); // Stripe sent the same event again
   assert.equal(secondPayment({ paidSession: 'cs_1' }, 'cs_2'), true);
   assert.equal(secondPayment({ paidBy: 'marked by hand by Thomas' }, 'cs_2'), true);
   // Paid before the paying checkout was recorded: its latest checkout is the one that paid.

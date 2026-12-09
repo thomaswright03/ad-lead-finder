@@ -30,9 +30,15 @@ export default async function Lead({ params }) {
     <>
       <Nav current="leads" />
       <main>
-        {stuck && <p className="notice"><b>Their paid flyer needs a photo.</b> <a href={`/flyers/${stuck.id}`}>Add one and make the flyer</a></p>}
+        {stuck && (
+          <p className="notice">
+            <b>Their paid flyer needs a photo.</b> <a href={`/flyers/${stuck.id}`}>Add one and make the flyer</a>
+          </p>
+        )}
         <LeadCard lead={lead} />
-        <section className="card"><DeleteLead leadId={lead.id} name={lead.business} /></section>
+        <section className="card">
+          <DeleteLead leadId={lead.id} name={lead.business} />
+        </section>
       </main>
       <Undo />
     </>

@@ -35,14 +35,20 @@ export default function DncCheck() {
       }
       const areas = coveredAreas(acc);
       if (!areas.length) {
-        setState({ step: 'error', note: acc.lines
-          ? `That file has only ${acc.lines.toLocaleString('en-US')} numbers, too few to be an area code’s whole list. Download the full list, not the list of changes.`
-          : 'No registry numbers were found in that file. Choose the full list you downloaded for an area code (text or XML), not the list of changes.' });
+        setState({
+          step: 'error',
+          note: acc.lines
+            ? `That file has only ${acc.lines.toLocaleString('en-US')} numbers, too few to be an area code’s whole list. Download the full list, not the list of changes.`
+            : 'No registry numbers were found in that file. Choose the full list you downloaded for an area code (text or XML), not the list of changes.',
+        });
         return;
       }
       setState({ step: 'reading', note: 'Saving the result…' });
       const saved = await saveDncCheck({ areas, found: [...acc.found] });
-      if (saved.error) { setState({ step: 'error', note: saved.error }); return; }
+      if (saved.error) {
+        setState({ step: 'error', note: saved.error });
+        return;
+      }
       setState({ step: 'done', saved, lines: acc.lines });
     } catch (err) {
       setState({ step: 'error', note: `The file could not be read: ${err.message}` });
@@ -60,8 +66,8 @@ export default function DncCheck() {
       {state.step === 'error' && <p className="notice">{state.note}</p>}
       {state.step === 'done' && (
         <p className="notice ok">
-          Done. Read {(state.lines || 0).toLocaleString('en-US')} registry numbers for area code{state.saved.areas.length === 1 ? '' : 's'} {state.saved.areas.join(', ')}.
-          {' '}{state.saved.checked} of your leads were checked: {state.saved.listed} on the list, {state.saved.checked - state.saved.listed} not on it.
+          Done. Read {(state.lines || 0).toLocaleString('en-US')} registry numbers for area code{state.saved.areas.length === 1 ? '' : 's'} {state.saved.areas.join(', ')}.{' '}
+          {state.saved.checked} of your leads were checked: {state.saved.listed} on the list, {state.saved.checked - state.saved.listed} not on it.
         </p>
       )}
     </div>

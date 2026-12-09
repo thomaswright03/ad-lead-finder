@@ -23,8 +23,7 @@ export async function POST(req) {
   const params = Object.fromEntries(new URLSearchParams(await req.text()));
   const h = req.headers;
   const u = new URL(req.url);
-  const url = process.env.TEXT_WEBHOOK_URL
-    || `${h.get('x-forwarded-proto') || 'https'}://${h.get('x-forwarded-host') || h.get('host')}${u.pathname}${u.search}`;
+  const url = process.env.TEXT_WEBHOOK_URL || `${h.get('x-forwarded-proto') || 'https'}://${h.get('x-forwarded-host') || h.get('host')}${u.pathname}${u.search}`;
   if (!validSignature(url, params, h.get('x-twilio-signature'))) {
     return new Response('Not from Twilio', { status: 403 });
   }
@@ -36,12 +35,12 @@ export async function POST(req) {
   await botTables();
   const pictures = Math.min(Number(params.NumMedia) || 0, 4);
   // Screenshots of a weak ad from the owner's own phone: a new lead, not a reply (lib/adShots.js).
-  const shot = pictures > 0 && await isShotPhone(phone).catch(logged('text webhook: isShotPhone()', false));
+  const shot = pictures > 0 && (await isShotPhone(phone).catch(logged('text webhook: isShotPhone()', false)));
   const lead = shot ? null : await leadByPhone(phone);
   const added = await sql`insert into texts (lead_id, phone, direction, body, sid, status)
     values (${lead?.id ?? null}, ${phone}, 'in', ${body}, ${params.MessageSid || null}, 'received')
     on conflict do nothing returning id`;
-  if (!added.length) return EMPTY.clone();   // Twilio sent the same message twice
+  if (!added.length) return EMPTY.clone(); // Twilio sent the same message twice
 
   // Pictures they texted (a photo of their work for an order, say): up to four are kept.
   const mediaIds = [];
@@ -67,7 +66,10 @@ export async function POST(req) {
     console.error('reply handling failed:', e.message);
     if (lead) {
       await addTag(lead.id, 'ai-needs-human', { why: 'the app hit an error on their reply' }).catch(logged('text webhook: addTag()', {}));
-      await addNote(lead.id, `AI hit an error and could not handle this reply: ${e.message}. If it was a request to stop texts, check that the ai-opted-out tag is on. Lead said: "${body.slice(0, 500)}"`).catch(logged('text webhook: slice()', {}));
+      await addNote(
+        lead.id,
+        `AI hit an error and could not handle this reply: ${e.message}. If it was a request to stop texts, check that the ai-opted-out tag is on. Lead said: "${body.slice(0, 500)}"`,
+      ).catch(logged('text webhook: slice()', {}));
     }
   }
   return EMPTY.clone();

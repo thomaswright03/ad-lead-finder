@@ -7,7 +7,10 @@ import { logged } from './log.js';
 export { GROUPS };
 
 const ago = (years) => sql`now() - make_interval(years => ${years})`;
-const none = (e) => { if (e.code === '42P01') return [{ n: 0, oldest: null }]; throw e; };   // table not made yet
+const none = (e) => {
+  if (e.code === '42P01') return [{ n: 0, oldest: null }];
+  throw e;
+}; // table not made yet
 
 // One "where" per group, used both to count and to delete, so the two can never disagree.
 const OLD_LEADS = sql`l.status <> 'do_not_call'
@@ -44,13 +47,14 @@ export async function deleteOld(id) {
   if (id === 'orders') return n(await sql`delete from orders where created_at < ${ago(2)} returning id`);
   if (id === 'leads') return n(await sql`delete from leads l where ${OLD_LEADS} returning l.id`);
   if (id === 'texts') {
-    return n(await sql`delete from texts where created_at < ${ago(5)} returning id`)
-      + n(await sql`delete from text_consents c where ${OLD_CONSENTS} returning c.phone`);
+    return n(await sql`delete from texts where created_at < ${ago(5)} returning id`) + n(await sql`delete from text_consents c where ${OLD_CONSENTS} returning c.phone`);
   }
   if (id === 'stops') {
-    return n(await sql`delete from no_contact where added_at < ${ago(10)} returning phone`.catch(logged('records: database update', [])))
-      + n(await sql`delete from text_optouts where created_at < ${ago(10)} returning phone`)
-      + n(await sql`delete from leads where status = 'do_not_call' and updated_at < ${ago(10)} returning id`);
+    return (
+      n(await sql`delete from no_contact where added_at < ${ago(10)} returning phone`.catch(logged('records: database update', []))) +
+      n(await sql`delete from text_optouts where created_at < ${ago(10)} returning phone`) +
+      n(await sql`delete from leads where status = 'do_not_call' and updated_at < ${ago(10)} returning id`)
+    );
   }
   return 0;
 }

@@ -17,7 +17,11 @@ import ThemeToggle from './ThemeToggle';
 // The bar beside the step you are on, and the one under its tab. Each has one name on every page, so
 // on a page change it slides from the old place to the new one ("glide" in app/revamp.css).
 /** @param {{ name: string, className: string }} props */
-const Glide = ({ name, className }) => <ViewTransition name={name} share="glide" default="none"><span className={className} /></ViewTransition>;
+const Glide = ({ name, className }) => (
+  <ViewTransition name={name} share="glide" default="none">
+    <span className={className} />
+  </ViewTransition>
+);
 
 // The menu. On the left, the seven pipeline steps in order with what is at each one now, then
 // Results. Across the top, the step you are in and its tabs: every older page is a tab of a step
@@ -29,13 +33,22 @@ export default async function Nav({ current, wide }) {
   // While the app is in use, check at most every 30 minutes for failed or missed scheduled runs.
   after(watchNow);
   const list = stops(await pipelineCounts({ owner, name }), { owner });
-  const [{ n: noPhone } = { n: 0 }] = await safe(sql`
+  const [{ n: noPhone } = { n: 0 }] = await safe(
+    sql`
     select count(*)::int as n from leads
-    where kind = 'message' and status in ${sql(OPEN)} and (next_follow_up is null or next_follow_up <= ${today()})`, []);
+    where kind = 'message' and status in ${sql(OPEN)} and (next_follow_up is null or next_follow_up <= ${today()})`,
+    [],
+  );
   const [{ n: unread } = { n: 0 }] = await safe(sql`select count(*)::int as n from texts where direction = 'in' and not seen`, []);
-  const [{ n: bot } = { n: 0 }] = await safe(sql`
+  const [{ n: bot } = { n: 0 }] = await safe(
+    sql`
     select (select count(*) from bot_drafts where status = 'draft')::int
-         + (select count(*) from leads where bot_hold is not null)::int as n`, []).catch((e) => { console.error('Bot count not read:', e.message); return []; });
+         + (select count(*) from leads where bot_hold is not null)::int as n`,
+    [],
+  ).catch((e) => {
+    console.error('Bot count not read:', e.message);
+    return [];
+  });
   const call = list.find((s) => s.key === 'call');
   const badge = { calls: [Number(call?.value) || 0], messages: [noPhone], dnc: [call?.alert ? parseInt(call.alert.text, 10) : 0, true], texts: [unread, true], bot: [bot, true] };
 
@@ -53,7 +66,9 @@ export default async function Nav({ current, wide }) {
             <li key={s.key} className={`${s.who}${s.key === place ? ' on' : ''}`}>
               <Link href={s.href} className="side-link" title={`${s.name}: ${s.line} (${WHO[s.who]})`} aria-current={s.key === place ? 'page' : undefined}>
                 {s.key === place && <Glide name="side-glide" className="side-glide" />}
-                <span className="side-dot"><i /></span>
+                <span className="side-dot">
+                  <i />
+                </span>
                 <span className="side-name">{s.name}</span>
                 <span className="side-n">{s.value}</span>
                 {s.alert && <span className="side-alert" title={s.alert.text} />}
@@ -64,7 +79,11 @@ export default async function Nav({ current, wide }) {
         <div className={`side-rest${place === RESULTS.key ? ' on' : ''}`}>
           <Link href={RESULTS.href} className="side-link" title="Results: the numbers" aria-current={place === RESULTS.key ? 'page' : undefined}>
             {place === RESULTS.key && <Glide name="side-glide" className="side-glide" />}
-            <span className="side-dot bars"><i /><i /><i /></span>
+            <span className="side-dot bars">
+              <i />
+              <i />
+              <i />
+            </span>
             <span className="side-name">{RESULTS.name}</span>
           </Link>
         </div>
@@ -72,29 +91,40 @@ export default async function Nav({ current, wide }) {
           <div className={`side-rest${place === SETTINGS.key ? ' on' : ''}`}>
             <Link href={SETTINGS.href} className="side-link" title="Settings: the latest update, switches and setup" aria-current={place === SETTINGS.key ? 'page' : undefined}>
               {place === SETTINGS.key && <Glide name="side-glide" className="side-glide" />}
-              <span className="side-dot gear"><i /></span>
+              <span className="side-dot gear">
+                <i />
+              </span>
               <span className="side-name">{SETTINGS.name}</span>
             </Link>
           </div>
         )}
         <ThemeToggle />
-        <form action={logout} className="side-me"><span className="side-name">{name}</span><button>Sign out</button></form>
+        <form action={logout} className="side-me">
+          <span className="side-name">{name}</span>
+          <button>Sign out</button>
+        </form>
       </SideShell>
       <header className="stephead">
         <div className={`stephead-in${wide ? ' wide' : ''}`}>
-          <b className="stephead-name">{at >= 0 && <i>{at + 1}</i>}{title}</b>
+          <b className="stephead-name">
+            {at >= 0 && <i>{at + 1}</i>}
+            {title}
+          </b>
           {/* One tab with the same name as the heading would only repeat it ("Settings / Settings"). */}
-          {!(TABS[place].length === 1 && TABS[place][0][1] === title) && <div className="tabs">
-            {TABS[place].map(([key, label, href]) => {
-              const [count, hot] = badge[key] || [];
-              return (
-                <Link key={key} href={href} className={current === key ? 'on' : ''}>
-                  {label}{count ? <span className={`count${hot ? ' hot' : ''}`}>{count}</span> : null}
-                  {current === key && <Glide name="tab-ink" className="tab-ink" />}
-                </Link>
-              );
-            })}
-          </div>}
+          {!(TABS[place].length === 1 && TABS[place][0][1] === title) && (
+            <div className="tabs">
+              {TABS[place].map(([key, label, href]) => {
+                const [count, hot] = badge[key] || [];
+                return (
+                  <Link key={key} href={href} className={current === key ? 'on' : ''}>
+                    {label}
+                    {count ? <span className={`count${hot ? ' hot' : ''}`}>{count}</span> : null}
+                    {current === key && <Glide name="tab-ink" className="tab-ink" />}
+                  </Link>
+                );
+              })}
+            </div>
+          )}
         </div>
       </header>
     </>

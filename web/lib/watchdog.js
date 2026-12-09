@@ -26,11 +26,15 @@ export async function watch(now = new Date(), send = mailOwner) {
   const { runs, quiet, short } = await belowTarget(found, now);
   for (const r of runs) {
     const name = JOBS[r.job]?.name || OTHER_JOBS[r.job] || r.job;
-    lines.push(`${name}: the run at ${phoenix(r.finished_at)} ${r.result !== 'success' ? `ended in ${r.result}` : 'recorded no lead count, so the lead finder did not finish'}.${r.detail ? ` ${r.detail}` : ''}${r.url ? ` ${r.url}` : ''}`);
+    lines.push(
+      `${name}: the run at ${phoenix(r.finished_at)} ${r.result !== 'success' ? `ended in ${r.result}` : 'recorded no lead count, so the lead finder did not finish'}.${r.detail ? ` ${r.detail}` : ''}${r.url ? ` ${r.url}` : ''}`,
+    );
   }
   for (const d of short) {
     const when = dayName(d.day, now);
-    lines.push(`${JOBS['daily-leads'].name}: ${when === 'Today' || when === 'Yesterday' ? when.toLowerCase() : `on ${when}`} its ${d.runs === 1 ? 'one run' : `${d.runs} runs`} saved ${d.leads} leads to call, below the daily target of ${d.target}. ${d.last.detail || ''}`.trim());
+    lines.push(
+      `${JOBS['daily-leads'].name}: ${when === 'Today' || when === 'Yesterday' ? when.toLowerCase() : `on ${when}`} its ${d.runs === 1 ? 'one run' : `${d.runs} runs`} saved ${d.leads} leads to call, below the daily target of ${d.target}. ${d.last.detail || ''}`.trim(),
+    );
   }
   // Rows of a day that met its target after all: nothing to tell, so they are not looked at again.
   if (quiet.length) await sql`update job_runs set alerted_at = now() where id in ${sql(quiet)}`;
@@ -38,7 +42,7 @@ export async function watch(now = new Date(), send = mailOwner) {
   const missed = [];
   for (const job of Object.keys(JOBS)) {
     const recent = await sql`select started_at, finished_at, result, url, detail, leads, counts from job_runs where job = ${job} order by finished_at desc limit 3`;
-    if (!recent.length) continue;   // never recorded yet: nothing to compare with
+    if (!recent.length) continue; // never recorded yet: nothing to compare with
     const s = jobState(job, recent, now);
     if (!/^Missed/.test(s.detail)) continue;
     const key = `watchdog:${job}`;
@@ -53,7 +57,10 @@ export async function watch(now = new Date(), send = mailOwner) {
     const key = 'watchdog:ad-shots-waiting';
     const [last] = w.n ? await sql`select value from bot_settings where key = ${key}` : [];
     if (w.n && !(last && now.getTime() - new Date(last.value).getTime() < 23 * 3600000)) {
-      missed.push({ key, line: `${JOBS['ad-shots'].name}: ${w.n} screenshot text${w.n === 1 ? ' has' : 's have'} waited over ${SHOTS_LATE_H} hours to be read (the oldest since ${phoenix(w.oldest)}). Check the Ad screenshots runs on GitHub.` });
+      missed.push({
+        key,
+        line: `${JOBS['ad-shots'].name}: ${w.n} screenshot text${w.n === 1 ? ' has' : 's have'} waited over ${SHOTS_LATE_H} hours to be read (the oldest since ${phoenix(w.oldest)}). Check the Ad screenshots runs on GitHub.`,
+      });
     }
   }
   lines.push(...missed.map((m) => m.line));

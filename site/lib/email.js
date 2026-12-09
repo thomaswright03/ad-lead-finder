@@ -15,13 +15,16 @@ export async function sendEmail({ to, subject, text, attachments = [], key = '' 
   let res;
   try {
     res = await fetch('https://api.resend.com/emails', {
-    method: 'POST',
-    headers: { Authorization: `Bearer ${process.env.RESEND_API_KEY}`, 'Content-Type': 'application/json', ...(key && { 'Idempotency-Key': key.slice(0, 256) }) },
-    body: JSON.stringify({
-      from: process.env.EMAIL_FROM, to: [to], subject, text,
-      ...(process.env.EMAIL_REPLY_TO ? { reply_to: process.env.EMAIL_REPLY_TO } : {}),
-      attachments: attachments.map((a) => ({ filename: a.filename, content: Buffer.from(a.content).toString('base64') })),
-    }),
+      method: 'POST',
+      headers: { Authorization: `Bearer ${process.env.RESEND_API_KEY}`, 'Content-Type': 'application/json', ...(key && { 'Idempotency-Key': key.slice(0, 256) }) },
+      body: JSON.stringify({
+        from: process.env.EMAIL_FROM,
+        to: [to],
+        subject,
+        text,
+        ...(process.env.EMAIL_REPLY_TO ? { reply_to: process.env.EMAIL_REPLY_TO } : {}),
+        attachments: attachments.map((a) => ({ filename: a.filename, content: Buffer.from(a.content).toString('base64') })),
+      }),
       signal: AbortSignal.timeout(EMAIL_TIMEOUT_MS),
     });
   } catch (e) {

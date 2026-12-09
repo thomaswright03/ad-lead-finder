@@ -10,7 +10,9 @@ export default function DeleteOld({ group, count }) {
     <form action={action} className="row">
       <input type="hidden" name="group" value={group} />
       <input name="pin" type="password" inputMode="numeric" pattern="[0-9]{4}" maxLength={4} placeholder="4-digit PIN" autoComplete="off" required aria-label="4-digit PIN" />
-      <button className="btn danger" disabled={busy}>{busy ? 'Deleting…' : `Delete these ${count}`}</button>
+      <button className="btn danger" disabled={busy}>
+        {busy ? 'Deleting…' : `Delete these ${count}`}
+      </button>
       {state?.error && <p className="error">{state.error}</p>}
     </form>
   );

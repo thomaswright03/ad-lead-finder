@@ -31,7 +31,9 @@ test('Twilio status reports are saved, signed only, and never go backwards', { s
   const { POST } = await import('../app/api/twilio/status/route.js');
   const sid = `SMstatus${Date.now()}`;
   const report = (fields, sign = true) => {
-    const data = Object.keys(fields).sort().reduce((s, k) => s + k + fields[k], process.env.TEXT_STATUS_URL);
+    const data = Object.keys(fields)
+      .sort()
+      .reduce((s, k) => s + k + fields[k], process.env.TEXT_STATUS_URL);
     const signature = createHmac('sha1', 'tok').update(data).digest('base64');
     return POST(new Request('http://localhost/api/twilio/status', { method: 'POST', body: new URLSearchParams(fields), headers: sign ? { 'x-twilio-signature': signature } : {} }));
   };
@@ -40,7 +42,7 @@ test('Twilio status reports are saved, signed only, and never go backwards', { s
     await sql`insert into texts (phone, direction, body, sid, status) values ('6025550190', 'out', 'hi', ${sid}, 'queued')`;
     assert.equal((await report({ MessageSid: sid, MessageStatus: 'undelivered', ErrorCode: '30007' }, false)).status, 403);
     assert.equal((await report({ MessageSid: sid, MessageStatus: 'undelivered', ErrorCode: '30007' })).status, 204);
-    assert.equal((await report({ MessageSid: sid, MessageStatus: 'sent' })).status, 204);   // late, out of order
+    assert.equal((await report({ MessageSid: sid, MessageStatus: 'sent' })).status, 204); // late, out of order
     const [row] = await sql`select status, error_code from texts where sid = ${sid}`;
     assert.deepEqual({ ...row }, { status: 'undelivered', error_code: '30007' });
   } finally {

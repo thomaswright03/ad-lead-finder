@@ -19,33 +19,48 @@ function delayMail(order) {
   return {
     to: order.email,
     subject: `Your flyer is on its way (order ${orderNo(order)})`,
-    text: `Hi ${first},\n\nThank you for your order for ${order.business}. Your payment went through and your order is safe.\n\n`
-      + `We ran into an issue getting a good background photo for your flyer, and we want to make sure your flyer is perfect, `
-      + `so it may take a little longer than planned: about an hour or two. There is nothing you need to do. `
-      + `We'll email your flyer to you as soon as it's ready.\n\n`
-      + `Questions? Reply to this email or write to ${CONTACT_EMAIL}.\n\n${BUSINESS}`,
+    text:
+      `Hi ${first},\n\nThank you for your order for ${order.business}. Your payment went through and your order is safe.\n\n` +
+      `We ran into an issue getting a good background photo for your flyer, and we want to make sure your flyer is perfect, ` +
+      `so it may take a little longer than planned: about an hour or two. There is nothing you need to do. ` +
+      `We'll email your flyer to you as soon as it's ready.\n\n` +
+      `Questions? Reply to this email or write to ${CONTACT_EMAIL}.\n\n${BUSINESS}`,
   };
 }
 
 /** The problems the fact check found on a finished flyer, one per line ('' or null = none). */
-export const factProblems = (order) => String(order?.flyer?.check || '').split('\n').map((x) => x.trim()).filter(Boolean);
+export const factProblems = (order) =>
+  String(order?.flyer?.check || '')
+    .split('\n')
+    .map((x) => x.trim())
+    .filter(Boolean);
 
 /** The owner's urgent email: subject starts URGENT FLYER NOTICE so his assistant calls him; the link opens the order in the calling app. */
 function urgentMail(order, told) {
   const link = `${leadsApp()}/flyers/${order.id}`;
   return {
     subject: `URGENT FLYER NOTICE: ${order.business} needs a photo (order ${orderNo(order)})`,
-    text: `A paid flyer for ${order.business} is stuck: no good background photo was found on their website or in the free photo libraries.\n\n`
-      + `${told}\n\n`
-      + `Open the order, find a free photo and make the flyer:\n${link}\n\n`
-      + `The page shows the flyer, why each photo was turned down, and how to find a free-to-use photo on Google.`,
+    text:
+      `A paid flyer for ${order.business} is stuck: no good background photo was found on their website or in the free photo libraries.\n\n` +
+      `${told}\n\n` +
+      `Open the order, find a free photo and make the flyer:\n${link}\n\n` +
+      `The page shows the flyer, why each photo was turned down, and how to find a free-to-use photo on Google.`,
   };
 }
 
 // What /api/alerts/flyer does when the flyer maker finishes an order (see that route).
 /** Everything the endpoint does, with what it uses passed in so tests can run it without email. */
 export async function flyerDone(id, deps = {}) {
-  const { get = getOrder, claim = claimFlyerAlert, claimDelay = claimDelayMail, held = flyerHold, deliver = emailFlyer, alert = alertOwner, mailOn = emailOn, send = sendEmail } = deps;
+  const {
+    get = getOrder,
+    claim = claimFlyerAlert,
+    claimDelay = claimDelayMail,
+    held = flyerHold,
+    deliver = emailFlyer,
+    alert = alertOwner,
+    mailOn = emailOn,
+    send = sendEmail,
+  } = deps;
   const order = /^[\w-]{6,64}$/.test(id) ? await get(id) : null;
   const made = order?.flyer ? new Date(order.flyer.madeAt).toISOString() : '';
   if (!made || order.flyerAlert === made) return { sent: false };
@@ -88,11 +103,13 @@ export async function flyerDone(id, deps = {}) {
       // The flyer says something the order didn't (a deadline, another area, another phone...):
       // never email it by itself. The owner looks, fixes or remakes it, and presses Send.
       subject = `Flyer for ${order.business} is held: it doesn't match the order`;
-      text = `${about} is made, but it was NOT emailed to the customer because it doesn't match what they ordered:\n\n`
-        + factProblems(order).map((p) => `- ${p}`).join('\n')
-        + `\n\nLook it over on the orders page. Send it as it is if it's right, or press "Make it again".`;
-    }
-    else if (await held().catch(logged('flyerDone: held()', false))) {
+      text =
+        `${about} is made, but it was NOT emailed to the customer because it doesn't match what they ordered:\n\n` +
+        factProblems(order)
+          .map((p) => `- ${p}`)
+          .join('\n') +
+        `\n\nLook it over on the orders page. Send it as it is if it's right, or press "Make it again".`;
+    } else if (await held().catch(logged('flyerDone: held()', false))) {
       subject = `Flyer for ${order.business} is waiting for you`;
       text = `${about} is made. Flyer emails are on hold (Settings on the status page), so it was not emailed to the customer. Look it over and press Send on the orders page.`;
     } else {

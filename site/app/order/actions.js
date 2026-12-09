@@ -9,7 +9,10 @@ import { clearFiles, getOrder, newId, saveFiles, saveOrder } from '@/lib/store';
 import { createCheckout, stripeOn } from '@/lib/stripe';
 import { logged } from '@/lib/log';
 
-const text = (fd, k, max = 500) => String(fd.get(k) || '').trim().slice(0, max);
+const text = (fd, k, max = 500) =>
+  String(fd.get(k) || '')
+    .trim()
+    .slice(0, max);
 
 /** The promo box's Apply button: is this code good, and for how much off? */
 export async function checkPromo(code) {
@@ -62,8 +65,14 @@ export async function placeOrder(_prev, fd) {
   };
 
   const values = Object.fromEntries([...fd.entries()].filter(([, v]) => typeof v === 'string'));
-  const files = fd.getAll('ad').filter((f) => f && typeof f === 'object' && f.size > 0).slice(0, 2);
-  const photos = fd.getAll('photos').filter((f) => f && typeof f === 'object' && f.size > 0).slice(0, 4);
+  const files = fd
+    .getAll('ad')
+    .filter((f) => f && typeof f === 'object' && f.size > 0)
+    .slice(0, 2);
+  const photos = fd
+    .getAll('photos')
+    .filter((f) => f && typeof f === 'object' && f.size > 0)
+    .slice(0, 4);
   const errors = checkOrder({ pkg, typed, promo, order, signature, files, photos, agreed: text(fd, 'agreed', 20), phoneOn: text(fd, 'phoneOn', 10) });
   if (Object.keys(errors).length) {
     const n = Object.keys(errors).length;
@@ -80,7 +89,12 @@ export async function placeOrder(_prev, fd) {
     await saveOrder(order);
   } catch (e) {
     console.error('Order not saved:', e.message);
-    return { error: `We couldn't save your order just now, so nothing was charged. Everything you typed is still here: please try again in a minute. If it keeps happening, email us at ${CONTACT_EMAIL}.`, errors: {}, values, ...(saved && { orderId: order.id }) };
+    return {
+      error: `We couldn't save your order just now, so nothing was charged. Everything you typed is still here: please try again in a minute. If it keeps happening, email us at ${CONTACT_EMAIL}.`,
+      errors: {},
+      values,
+      ...(saved && { orderId: order.id }),
+    };
   }
 
   if (!stripeOn()) redirect(`/thanks?order=${order.id}`);
@@ -95,7 +109,12 @@ export async function placeOrder(_prev, fd) {
     url = session.url;
   } catch (e) {
     console.error('Checkout did not open for order', order.id, e.message);
-    return { error: `We saved your order but couldn't open the payment page, and nothing was charged. Please press the button again, or email us at ${CONTACT_EMAIL}.`, errors: {}, values, orderId: order.id };
+    return {
+      error: `We saved your order but couldn't open the payment page, and nothing was charged. Please press the button again, or email us at ${CONTACT_EMAIL}.`,
+      errors: {},
+      values,
+      orderId: order.id,
+    };
   }
   redirect(url);
 }

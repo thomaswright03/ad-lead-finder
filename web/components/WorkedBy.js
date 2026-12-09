@@ -19,10 +19,19 @@ export default async function WorkedBy({ leadId }) {
   return (
     <div className="workedby">
       <span className="muted">
-        {first.size === 0 ? 'Nobody has their name on this lead yet.' : (
-          <>On this lead: {[...first.values()].map((t, i) => (
-            <span key={t.person}>{i > 0 && '; '}<b>{t.person}</b> ({KINDS[t.kind].toLowerCase()} {fmtTime(t.at)})</span>
-          ))}.</>
+        {first.size === 0 ? (
+          'Nobody has their name on this lead yet.'
+        ) : (
+          <>
+            On this lead:{' '}
+            {[...first.values()].map((t, i) => (
+              <span key={t.person}>
+                {i > 0 && '; '}
+                <b>{t.person}</b> ({KINDS[t.kind].toLowerCase()} {fmtTime(t.at)})
+              </span>
+            ))}
+            .
+          </>
         )}
       </span>
       {people.length > 0 && (
@@ -30,7 +39,13 @@ export default async function WorkedBy({ leadId }) {
           <summary>Give this lead to someone</summary>
           <form action={reassignLead} className="row">
             <input type="hidden" name="lead_id" value={leadId} />
-            <select name="owner">{people.map((p) => <option key={p.key} value={p.name}>{p.name}</option>)}</select>
+            <select name="owner">
+              {people.map((p) => (
+                <option key={p.key} value={p.name}>
+                  {p.name}
+                </option>
+              ))}
+            </select>
             <button className="btn">Give</button>
           </form>
         </details>

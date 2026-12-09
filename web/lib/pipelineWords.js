@@ -16,18 +16,33 @@ export function stops(c = {}, { owner = true } = {}) {
   const z = (k) => Number(c[k]) || 0;
   return [
     { key: 'find', name: 'Find leads', who: 'auto', href: '/leads?step=new', ...at(z('newToday'), 'new today'), alert: null },
-    { key: 'call', name: 'Call', who: 'you', href: '/', ...at(z('toCall'), 'to call'),
-      alert: z('dncDue') ? { text: `${z('dncDue')} to check`, more: 'Not checked against the Do Not Call Registry in the last 31 days', href: '/dnc' } : null },
+    {
+      key: 'call',
+      name: 'Call',
+      who: 'you',
+      href: '/',
+      ...at(z('toCall'), 'to call'),
+      alert: z('dncDue') ? { text: `${z('dncDue')} to check`, more: 'Not checked against the Do Not Call Registry in the last 31 days', href: '/dnc' } : null,
+    },
     { key: 'text', name: 'First text', who: 'auto', href: '/texts?step=waiting', ...at(z('waiting'), 'waiting for an answer'), alert: null },
-    { key: 'order', name: 'Order by text', who: 'auto', href: '/texts?step=talking', ...at(z('talking'), 'talking with the bot'),
-      alert: z('needsYou') ? { text: n(z('needsYou'), 'needs you', 'need you'), href: '/bot' } : null },
-    { key: 'pay', name: 'Pay', who: 'them', href: '/texts?step=pay',
-      ...at(z('payLink'), z('payLink') === 1 ? 'has the pay link' : 'have the pay link'), alert: null },
-    { key: 'flyer', name: 'Flyer made', who: 'auto', href: '/flyers',
+    {
+      key: 'order',
+      name: 'Order by text',
+      who: 'auto',
+      href: '/texts?step=talking',
+      ...at(z('talking'), 'talking with the bot'),
+      alert: z('needsYou') ? { text: n(z('needsYou'), 'needs you', 'need you'), href: '/bot' } : null,
+    },
+    { key: 'pay', name: 'Pay', who: 'them', href: '/texts?step=pay', ...at(z('payLink'), z('payLink') === 1 ? 'has the pay link' : 'have the pay link'), alert: null },
+    {
+      key: 'flyer',
+      name: 'Flyer made',
+      who: 'auto',
+      href: '/flyers',
       ...(z('making') ? at(z('making'), 'being made') : at(z('sent'), 'sent in 30 days')),
-      alert: z('stuck') ? { text: n(z('stuck'), 'order needs you', 'orders need you'), href: '/flyers' } : null },
-    { key: 'payout', name: 'Payout', who: 'you', href: '/payouts',
-      ...at(dollars(z('owedCents')), owner ? 'to pay out' : 'coming to you'), alert: null },
+      alert: z('stuck') ? { text: n(z('stuck'), 'order needs you', 'orders need you'), href: '/flyers' } : null,
+    },
+    { key: 'payout', name: 'Payout', who: 'you', href: '/payouts', ...at(dollars(z('owedCents')), owner ? 'to pay out' : 'coming to you'), alert: null },
   ];
 }
 

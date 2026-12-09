@@ -34,7 +34,7 @@ export default async function CallCard({ lead }) {
   // business that gave written permission, or texted first, may still be contacted.
   const ten = tenDigits(lead.phone);
   // A number outside our area codes: called and texted like any other, with a note (lib/areas.js).
-  const outside = Boolean(ten && !stopped && await isOutsideArea(ten).catch(logged('CallCard: isOutsideArea()', false)));
+  const outside = Boolean(ten && !stopped && (await isOutsideArea(ten).catch(logged('CallCard: isOutsideArea()', false))));
   let dnc = 'clear';
   if (ten && !stopped) {
     dnc = await dncFor(ten).catch(logged('CallCard: dncFor()', 'clear'));
@@ -47,7 +47,7 @@ export default async function CallCard({ lead }) {
   const held = dnc !== 'clear';
   const canCall = Boolean(tel && !stopped && !held);
   const [{ n: texts } = { n: 0 }] = ten ? await sql`select count(*)::int as n from texts where lead_id = ${lead.id}`.catch(logged('CallCard: texts', [])) : [];
-  const code = canCall ? (await codeOf(await who()).catch(logged('CallCard: codeOf()', null)) || CODE) : CODE;
+  const code = canCall ? (await codeOf(await who()).catch(logged('CallCard: codeOf()', null))) || CODE : CODE;
   // Another caller has this lead open in Call today right now (lib/holds.js).
   const busyWith = heldBy(lead, await who());
   const facts = [
@@ -60,7 +60,9 @@ export default async function CallCard({ lead }) {
     <article className="card lead callcard">
       <header className="cc-head">
         <div>
-          <h2><Link href={`/leads/${lead.id}`}>{lead.business}</Link></h2>
+          <h2>
+            <Link href={`/leads/${lead.id}`}>{lead.business}</Link>
+          </h2>
           <p className="muted">{[lead.trade, lead.city].filter(Boolean).join(' · ')}</p>
         </div>
         <span className="pills">
@@ -71,21 +73,34 @@ export default async function CallCard({ lead }) {
       </header>
 
       <div className="cc-reach">
-        {canCall && tel
-          ? <a className="callbtn" href={tel}><span>Call</span>{lead.phone}</a>
-          : lead.phone && <span className="cc-phone">{lead.phone}</span>}
-        {lead.ad_library_url
-          ? <a className="cc-ads" href={lead.ad_library_url} target="_blank" rel="noreferrer">See their ads <span aria-hidden="true">↗</span></a>
-          : lead.source === 'screenshot' && lead.ad_image_url
-            ? <a className="cc-ads" href={lead.ad_image_url} target="_blank" rel="noreferrer">Your screenshot of their ad <span aria-hidden="true">↗</span></a>
-            : <span className="cc-ads none">From your own list, no ad saved</span>}
+        {canCall && tel ? (
+          <a className="callbtn" href={tel}>
+            <span>Call</span>
+            {lead.phone}
+          </a>
+        ) : (
+          lead.phone && <span className="cc-phone">{lead.phone}</span>
+        )}
+        {lead.ad_library_url ? (
+          <a className="cc-ads" href={lead.ad_library_url} target="_blank" rel="noreferrer">
+            See their ads <span aria-hidden="true">↗</span>
+          </a>
+        ) : lead.source === 'screenshot' && lead.ad_image_url ? (
+          <a className="cc-ads" href={lead.ad_image_url} target="_blank" rel="noreferrer">
+            Your screenshot of their ad <span aria-hidden="true">↗</span>
+          </a>
+        ) : (
+          <span className="cc-ads none">From your own list, no ad saved</span>
+        )}
       </div>
 
-      {busyWith && <p className="notice"><b>{busyWith} has this lead open right now.</b> Wait until they log what happened (or {HOLD_MINUTES} minutes) before calling, so the business is not phoned twice.</p>}
-      {stopped && <p className="notice">This business asked not to be contacted. Do not call or text.</p>}
-      {outside && (
-        <p className="muted">{outsideWhy()}</p>
+      {busyWith && (
+        <p className="notice">
+          <b>{busyWith} has this lead open right now.</b> Wait until they log what happened (or {HOLD_MINUTES} minutes) before calling, so the business is not phoned twice.
+        </p>
       )}
+      {stopped && <p className="notice">This business asked not to be contacted. Do not call or text.</p>}
+      {outside && <p className="muted">{outsideWhy()}</p>}
       {held && (
         <p className="notice">
           <b>{dnc === 'listed' ? 'Do not call or text.' : 'Do not call or text yet.'}</b> {DNC_WHY[dnc]}{' '}
@@ -94,21 +109,37 @@ export default async function CallCard({ lead }) {
       )}
       {(lead.attempts > 0 || lead.next_follow_up) && (
         <p className="sofar">
-          {lead.attempts > 0 && <>Contacted {lead.attempts} time{lead.attempts === 1 ? '' : 's'}, last on {fmtTime(lead.last_contacted_at)}. </>}
+          {lead.attempts > 0 && (
+            <>
+              Contacted {lead.attempts} time{lead.attempts === 1 ? '' : 's'}, last on {fmtTime(lead.last_contacted_at)}.{' '}
+            </>
+          )}
           {lead.next_follow_up && <>Follow up on {fmtDate(lead.next_follow_up)}. </>}
           {lead.status === 'attempted' && <>After {MAX_TRIES} tries without reaching a person it leaves the queue.</>}
           {lead.status === 'unreached' && <>{MAX_TRIES_WHY} It is out of the queue; tap what happened below if you reach them after all.</>}
         </p>
       )}
 
-      {canCall && <div className="say cc-say"><b>What to say</b><p>“{callScript(lead)}”</p></div>}
+      {canCall && (
+        <div className="say cc-say">
+          <b>What to say</b>
+          <p>“{callScript(lead)}”</p>
+        </div>
+      )}
 
       <CallOutcome
         key={`o${lead.id}`}
         leadId={lead.id}
         flows={canCall ? CALL_FLOW.map((f) => ({ id: f.id, title: f.title, hint: f.hint, items: f.items.map(button) })) : []}
         closing={stopped ? [] : CLOSING.map(button)}
-        buy={{ packages: [...CALL_PACKAGES].sort((a, b) => a.qty - b.qty).map((p) => ({ id: p.id, name: p.name, price: p.price, qty: p.qty })), code, service: lead.trade || '', email: lead.email || '', business: lead.business, phone: lead.phone || '' }}
+        buy={{
+          packages: [...CALL_PACKAGES].sort((a, b) => a.qty - b.qty).map((p) => ({ id: p.id, name: p.name, price: p.price, qty: p.qty })),
+          code,
+          service: lead.trade || '',
+          email: lead.email || '',
+          business: lead.business,
+          phone: lead.phone || '',
+        }}
       />
 
       <details className="more cc-more">
@@ -117,18 +148,41 @@ export default async function CallCard({ lead }) {
           <div className="adrow">
             <AdImage src={lead.ad_image_url} href={lead.ad_library_url || lead.ad_image_url} />
             <div>
-              {lead.lazy_reasons && <p className="weak"><b>What is weak about their ad</b>{lead.lazy_reasons}</p>}
+              {lead.lazy_reasons && (
+                <p className="weak">
+                  <b>What is weak about their ad</b>
+                  {lead.lazy_reasons}
+                </p>
+              )}
               {facts.length > 0 && <p className="muted">{facts.join(' · ')}</p>}
               <p className="links">
-                {lead.page_url && <a href={lead.page_url} target="_blank" rel="noreferrer">{lead.page_url.includes('instagram.com') ? 'Instagram' : 'Facebook page'}</a>}
-                {lead.messenger_url && <a href={lead.messenger_url} target="_blank" rel="noreferrer">Messenger</a>}
+                {lead.page_url && (
+                  <a href={lead.page_url} target="_blank" rel="noreferrer">
+                    {lead.page_url.includes('instagram.com') ? 'Instagram' : 'Facebook page'}
+                  </a>
+                )}
+                {lead.messenger_url && (
+                  <a href={lead.messenger_url} target="_blank" rel="noreferrer">
+                    Messenger
+                  </a>
+                )}
                 {texts > 0 && <Link href={`/texts?c=${ten}`}>Their texts ({texts})</Link>}
               </p>
-              {lead.post_text && <details><summary>Read the ad&apos;s text</summary><p className="post">{lead.post_text}</p></details>}
+              {lead.post_text && (
+                <details>
+                  <summary>Read the ad&apos;s text</summary>
+                  <p className="post">{lead.post_text}</p>
+                </details>
+              )}
             </div>
           </div>
         )}
-        {lead.phone && <p className="muted">Number found in {lead.phone_source || 'the ad'}{lead.local_number ? ', Arizona number' : ''}. Wrong details? Use &ldquo;Edit details&rdquo; below.</p>}
+        {lead.phone && (
+          <p className="muted">
+            Number found in {lead.phone_source || 'the ad'}
+            {lead.local_number ? ', Arizona number' : ''}. Wrong details? Use &ldquo;Edit details&rdquo; below.
+          </p>
+        )}
         <TagsBox leadId={lead.id} />
         <EditDetails key={`e${lead.id}`} lead={lead} />
         <WorkedBy leadId={lead.id} />

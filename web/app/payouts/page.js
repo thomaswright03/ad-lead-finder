@@ -12,7 +12,11 @@ export const metadata = { title: 'Payouts' };
 
 const monthName = (m) => new Date(`${m}-15T12:00:00Z`).toLocaleString('en-US', { month: 'long', year: 'numeric', timeZone: 'UTC' });
 const dayOf = (d) => new Date(d).toLocaleDateString('en-US', { timeZone: 'America/Phoenix', month: 'short', day: 'numeric' });
-const shift = (m, by) => { const d = new Date(`${m}-15T12:00:00Z`); d.setUTCMonth(d.getUTCMonth() + by); return d.toISOString().slice(0, 7); };
+const shift = (m, by) => {
+  const d = new Date(`${m}-15T12:00:00Z`);
+  d.setUTCMonth(d.getUTCMonth() + by);
+  return d.toISOString().slice(0, 7);
+};
 
 // What each person earned: their paid orders for the month, their share, and what has been paid out.
 // The owner sees everyone and manages the people. A person with their own sign-in sees only theirs.
@@ -32,14 +36,16 @@ export default async function Payouts({ searchParams }) {
       ${owner ? sql`` : sql`and p.person = ${nameKey(me.name)}`}
     order by p.paid_at`;
   // Paid orders of the month that nobody earned a share on. The owner can credit one by hand.
-  const house = owner ? await sql`
+  const house = owner
+    ? await sql`
     select o.id, o.data->>'business' as business, o.data->>'package' as package, o.data->>'paidAt' as paid_at,
            round((o.data->>'price')::numeric * 100)::int as cents
     from orders o left join payouts p on p.order_id = o.id
     where o.status = 'paid' and p.order_id is null and o.data->>'paidAt' is not null
       and (o.data->>'business') not ilike 'TEST ORDER%'
       and to_char((o.data->>'paidAt')::timestamptz at time zone 'America/Phoenix', 'YYYY-MM') = ${month}
-    order by o.data->>'paidAt'`.catch(logged('payouts page: database read', [])) : [];
+    order by o.data->>'paidAt'`.catch(logged('payouts page: database read', []))
+    : [];
   const houseCents = house.reduce((a, r) => a + (r.cents || 0), 0);
   const earners = everyone.filter((p) => p.active);
   // Orders removed (refunded) after they were already paid out: taken off the next payout.
@@ -56,7 +62,7 @@ export default async function Payouts({ searchParams }) {
         <h1>Payouts</h1>
         <p className="muted">
           {owner
-            ? 'Each person\'s share of the flyers they sold. A sale is theirs when they imported the lead, logged a call on it or texted it before the moment it was paid, however long before. Only the first order from a business counts. What they do after the payment does not count, and notes or edits alone do not either. A sale also counts when the customer used their own promo code.'
+            ? "Each person's share of the flyers they sold. A sale is theirs when they imported the lead, logged a call on it or texted it before the moment it was paid, however long before. Only the first order from a business counts. What they do after the payment does not count, and notes or edits alone do not either. A sale also counts when the customer used their own promo code."
             : 'Your share of the flyers you sold. A sale is yours when you imported the lead, logged a call on it or texted it before the moment it was paid, however long before. Only the first order from a business counts. What you do after the payment does not count, and notes or edits alone do not either. A sale also counts when the customer used your promo code.'}
         </p>
         <div className="month-pick">
@@ -66,7 +72,9 @@ export default async function Payouts({ searchParams }) {
         </div>
 
         {people.length === 0 && (
-          <div className="card"><p>{owner ? 'Nobody is set up to earn a share yet. Add a person below.' : 'Your name is not set up to earn a share. Ask the owner.'}</p></div>
+          <div className="card">
+            <p>{owner ? 'Nobody is set up to earn a share yet. Add a person below.' : 'Your name is not set up to earn a share. Ask the owner.'}</p>
+          </div>
         )}
 
         {people.map((p) => {
@@ -83,44 +91,92 @@ export default async function Payouts({ searchParams }) {
           return (
             <section className="card payout" key={p.key}>
               <div className="payout-head">
-                <h2>{p.name}{!p.active && <span className="chip quiet">sign-in off</span>}</h2>
-                <span className="muted">{p.rate}% of each sale{p.code ? ` · code ${p.code}` : ''}</span>
+                <h2>
+                  {p.name}
+                  {!p.active && <span className="chip quiet">sign-in off</span>}
+                </h2>
+                <span className="muted">
+                  {p.rate}% of each sale{p.code ? ` · code ${p.code}` : ''}
+                </span>
               </div>
               <div className="tiles">
-                <div><b>{live.length}</b><span>{live.length === 1 ? 'flyer order' : 'flyer orders'}</span></div>
-                <div><b>{dollars(sold)}</b><span>customers paid</span></div>
-                <div><b>{dollars(earned)}</b><span>{owner ? `${p.name}'s share` : 'your share'}</span></div>
-                <div className={owed ? 'hot' : ''}><b>{dollars(owed)}</b><span>still to pay out</span></div>
+                <div>
+                  <b>{live.length}</b>
+                  <span>{live.length === 1 ? 'flyer order' : 'flyer orders'}</span>
+                </div>
+                <div>
+                  <b>{dollars(sold)}</b>
+                  <span>customers paid</span>
+                </div>
+                <div>
+                  <b>{dollars(earned)}</b>
+                  <span>{owner ? `${p.name}'s share` : 'your share'}</span>
+                </div>
+                <div className={owed ? 'hot' : ''}>
+                  <b>{dollars(owed)}</b>
+                  <span>still to pay out</span>
+                </div>
               </div>
               {mine.length > 0 && (
-                <div className="payout-scroll"><table className="payout-rows">
-                  <thead><tr><th>Date</th><th>Business</th><th>Order</th><th>Why it counts</th><th className="num">Paid</th><th className="num">Share</th><th>Status</th>{owner && <th />}</tr></thead>
-                  <tbody>
-                    {mine.map((r) => (
-                      <tr key={r.order_id} className={r.removed_at ? 'gone' : ''}>
-                        <td className="day">{dayOf(r.paid_at)}</td>
-                        <td>{r.business || 'Order ' + r.order_id.slice(0, 13)}</td>
-                        <td>{PACKAGES[r.package] || r.package || ''}{r.source === 'text' ? ' · by text' : ''}</td>
-                        <td>{r.why || (r.basis === 'code' ? 'Used their promo code' : 'Their name was on the lead')}</td>
-                        <td className="num">{dollars(r.amount_cents)}</td>
-                        <td className="num">{dollars(r.cents)}</td>
-                        <td>{r.removed_at ? `Removed: ${r.removed_why}${r.paid_out_at ? (r.taken_back_at ? ' (taken back)' : ' (already paid out, to take back)') : ''}` : r.paid_out_at ? `Paid out ${dayOf(r.paid_out_at)}` : 'Owed'}</td>
-                        {owner && (
-                          <td>
-                            {!(r.removed_at && r.paid_out_at) && (
-                              <form action={removeCredit} className="inline">
-                                <input type="hidden" name="order_id" value={r.order_id} />
-                                {r.removed_at
-                                  ? <button className="link" name="do" value="back">Put back</button>
-                                  : <><input name="why" placeholder="refunded" maxLength={200} className="tiny" /><button className="link" name="do" value="remove">Remove</button></>}
-                              </form>
-                            )}
-                          </td>
-                        )}
+                <div className="payout-scroll">
+                  <table className="payout-rows">
+                    <thead>
+                      <tr>
+                        <th>Date</th>
+                        <th>Business</th>
+                        <th>Order</th>
+                        <th>Why it counts</th>
+                        <th className="num">Paid</th>
+                        <th className="num">Share</th>
+                        <th>Status</th>
+                        {owner && <th />}
                       </tr>
-                    ))}
-                  </tbody>
-                </table></div>
+                    </thead>
+                    <tbody>
+                      {mine.map((r) => (
+                        <tr key={r.order_id} className={r.removed_at ? 'gone' : ''}>
+                          <td className="day">{dayOf(r.paid_at)}</td>
+                          <td>{r.business || 'Order ' + r.order_id.slice(0, 13)}</td>
+                          <td>
+                            {PACKAGES[r.package] || r.package || ''}
+                            {r.source === 'text' ? ' · by text' : ''}
+                          </td>
+                          <td>{r.why || (r.basis === 'code' ? 'Used their promo code' : 'Their name was on the lead')}</td>
+                          <td className="num">{dollars(r.amount_cents)}</td>
+                          <td className="num">{dollars(r.cents)}</td>
+                          <td>
+                            {r.removed_at
+                              ? `Removed: ${r.removed_why}${r.paid_out_at ? (r.taken_back_at ? ' (taken back)' : ' (already paid out, to take back)') : ''}`
+                              : r.paid_out_at
+                                ? `Paid out ${dayOf(r.paid_out_at)}`
+                                : 'Owed'}
+                          </td>
+                          {owner && (
+                            <td>
+                              {!(r.removed_at && r.paid_out_at) && (
+                                <form action={removeCredit} className="inline">
+                                  <input type="hidden" name="order_id" value={r.order_id} />
+                                  {r.removed_at ? (
+                                    <button className="link" name="do" value="back">
+                                      Put back
+                                    </button>
+                                  ) : (
+                                    <>
+                                      <input name="why" placeholder="refunded" maxLength={200} className="tiny" />
+                                      <button className="link" name="do" value="remove">
+                                        Remove
+                                      </button>
+                                    </>
+                                  )}
+                                </form>
+                              )}
+                            </td>
+                          )}
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
               )}
               {mine.length === 0 && <p className="muted">No sales in {monthName(month)}.</p>}
               {takeBack.cents > 0 && (
@@ -134,7 +190,9 @@ export default async function Payouts({ searchParams }) {
                   <input type="hidden" name="person" value={p.key} />
                   <input type="hidden" name="month" value={month} />
                   {covers && <input type="hidden" name="take_back" value="yes" />}
-                  <button className="btn primary">I paid {p.name} {dollars(owed)} for {monthName(month)}</button>
+                  <button className="btn primary">
+                    I paid {p.name} {dollars(owed)} for {monthName(month)}
+                  </button>
                   <span className="muted">This only records it. No money is sent from here.</span>
                 </form>
               )}
@@ -148,37 +206,50 @@ export default async function Payouts({ searchParams }) {
             <section className="card">
               <h2>Not credited to anyone</h2>
               <p className="muted">
-                {house.length ? `${house.length} paid ${house.length === 1 ? 'order' : 'orders'} in ${monthName(month)} (${dollars(houseCents)}) ${house.length === 1 ? 'has' : 'have'} no person's call, text or import before the payment, or ${house.length === 1 ? 'is a repeat order' : 'are repeat orders'}, so ${house.length === 1 ? 'it is' : 'they are'} all yours.` : `No other paid orders in ${monthName(month)}.`}
-                {' '}Refunds are not seen automatically: use Remove on an order you refunded.
+                {house.length
+                  ? `${house.length} paid ${house.length === 1 ? 'order' : 'orders'} in ${monthName(month)} (${dollars(houseCents)}) ${house.length === 1 ? 'has' : 'have'} no person's call, text or import before the payment, or ${house.length === 1 ? 'is a repeat order' : 'are repeat orders'}, so ${house.length === 1 ? 'it is' : 'they are'} all yours.`
+                  : `No other paid orders in ${monthName(month)}.`}{' '}
+                Refunds are not seen automatically: use Remove on an order you refunded.
               </p>
               {house.length > 0 && earners.length > 0 && (
                 <details className="edit">
                   <summary>Credit one of these to a person by hand</summary>
-                  <div className="payout-scroll"><table className="payout-rows">
-                    <tbody>
-                      {house.map((r) => (
-                        <tr key={r.id}>
-                          <td className="day">{dayOf(r.paid_at)}</td>
-                          <td>{r.business || 'Order ' + r.id.slice(0, 13)}</td>
-                          <td>{PACKAGES[r.package] || r.package || ''}</td>
-                          <td className="num">{dollars(r.cents || 0)}</td>
-                          <td>
-                            <form action={giveOrderAction} className="inline">
-                              <input type="hidden" name="order_id" value={r.id} />
-                              <select name="person">{earners.map((e) => <option key={e.key} value={e.key}>{e.name}</option>)}</select>
-                              <button className="link">Credit</button>
-                            </form>
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table></div>
+                  <div className="payout-scroll">
+                    <table className="payout-rows">
+                      <tbody>
+                        {house.map((r) => (
+                          <tr key={r.id}>
+                            <td className="day">{dayOf(r.paid_at)}</td>
+                            <td>{r.business || 'Order ' + r.id.slice(0, 13)}</td>
+                            <td>{PACKAGES[r.package] || r.package || ''}</td>
+                            <td className="num">{dollars(r.cents || 0)}</td>
+                            <td>
+                              <form action={giveOrderAction} className="inline">
+                                <input type="hidden" name="order_id" value={r.id} />
+                                <select name="person">
+                                  {earners.map((e) => (
+                                    <option key={e.key} value={e.key}>
+                                      {e.name}
+                                    </option>
+                                  ))}
+                                </select>
+                                <button className="link">Credit</button>
+                              </form>
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
                 </details>
               )}
             </section>
             <section className="card">
               <h2>Add a person</h2>
-              <p className="muted">They get a link to choose their own password. From then on everything they do on a lead is kept under their name with the time. Do not give them the app&apos;s own password: with it, anyone can sign in under any name.</p>
+              <p className="muted">
+                They get a link to choose their own password. From then on everything they do on a lead is kept under their name with the time. Do not give them the app&apos;s own
+                password: with it, anyone can sign in under any name.
+              </p>
               <AddPerson />
             </section>
           </>

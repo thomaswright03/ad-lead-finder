@@ -16,7 +16,9 @@ async function twilioAccount() {
   let res;
   try {
     res = await fetch(`https://api.twilio.com/2010-04-01/Accounts/${sid}.json`, {
-      headers: { authorization: `Basic ${Buffer.from(`${sid}:${process.env.TWILIO_AUTH_TOKEN}`).toString('base64')}` }, cache: 'no-store', signal: AbortSignal.timeout(8_000),
+      headers: { authorization: `Basic ${Buffer.from(`${sid}:${process.env.TWILIO_AUTH_TOKEN}`).toString('base64')}` },
+      cache: 'no-store',
+      signal: AbortSignal.timeout(8_000),
     });
   } catch (e) {
     return { status: 'down', detail: `Twilio did not answer (${e.name === 'TimeoutError' ? 'no answer in 8 seconds' : e.message}).` };
@@ -33,11 +35,16 @@ const CHECKS = {
     if (!process.env.APP_PASSWORD) return { status: 'down', detail: 'No one can sign in: the APP_PASSWORD setting is missing on the calling app.' };
     await ensureSchema();
     const [r] = await sql`select max(created_at) as at, count(*) filter (where created_at > now() - interval '7 days')::int as week from activities`;
-    return { status: 'ok', last_success: r.at ? new Date(r.at).toISOString() : null, detail: `Calls can be saved. ${r.week === 1 ? "1 call or note was" : `${r.week} calls or notes were`} logged in the last 7 days.` };
+    return {
+      status: 'ok',
+      last_success: r.at ? new Date(r.at).toISOString() : null,
+      detail: `Calls can be saved. ${r.week === 1 ? '1 call or note was' : `${r.week} calls or notes were`} logged in the last 7 days.`,
+    };
   },
-  alerts_app: async () => (mailOn()
-    ? { status: 'ok', detail: 'Order, crisis, missed-run and daily-report emails can go out.' }
-    : { status: 'down', detail: 'RESEND_API_KEY, EMAIL_FROM or BOT_ALERT_TO is missing on the calling app, so you get no alert emails.' }),
+  alerts_app: async () =>
+    mailOn()
+      ? { status: 'ok', detail: 'Order, crisis, missed-run and daily-report emails can go out.' }
+      : { status: 'down', detail: 'RESEND_API_KEY, EMAIL_FROM or BOT_ALERT_TO is missing on the calling app, so you get no alert emails.' },
   // Read-only: asks Twilio about the account, sends nothing.
   twilio: () => twilioAccount(),
   // Important: the texts after a call (the first text, the examples, bot replies, the pay link) can
@@ -49,18 +56,27 @@ const CHECKS = {
     const rows = Object.fromEntries((await sql`select key, value from bot_settings where key in ('text_send_ok', 'text_send_failed')`).map((r) => [r.key, r.value]));
     const ok = rows.text_send_ok || null;
     let failed = null;
-    try { failed = rows.text_send_failed ? JSON.parse(rows.text_send_failed) : null; } catch { failed = null; }
+    try {
+      failed = rows.text_send_failed ? JSON.parse(rows.text_send_failed) : null;
+    } catch {
+      failed = null;
+    }
     const base = { last_success: ok };
     if (account.status !== 'ok') return { ...base, status: 'down', detail: `No text can go out to a lead: ${account.detail}` };
     const recent = failed && Date.now() - new Date(failed.at).getTime() < 24 * 3600 * 1000;
     if (recent && (!ok || new Date(failed.at) > new Date(ok))) {
-      return { ...base, status: 'down', detail: `The last text${failed.by ? ` ${failed.by}` : ''} tried to send failed (${failed.why}) and none has gone out since. Try one from a lead; if it fails again, check Twilio.` };
+      return {
+        ...base,
+        status: 'down',
+        detail: `The last text${failed.by ? ` ${failed.by}` : ''} tried to send failed (${failed.why}) and none has gone out since. Try one from a lead; if it fails again, check Twilio.`,
+      };
     }
     return { ...base, status: 'ok', detail: ok ? 'Twilio is active and the last text went out.' : 'Twilio is active. No text has been sent yet.' };
   },
-  signin_app: async () => (process.env.APP_PASSWORD
-    ? { status: 'ok', detail: 'The app password is set; people sign in with their own passwords.' }
-    : { status: 'down', detail: 'APP_PASSWORD is missing, so nobody can sign in.' }),
+  signin_app: async () =>
+    process.env.APP_PASSWORD
+      ? { status: 'ok', detail: 'The app password is set; people sign in with their own passwords.' }
+      : { status: 'down', detail: 'APP_PASSWORD is missing, so nobody can sign in.' },
   version_app: async () => {
     const sha = (process.env.VERCEL_GIT_COMMIT_SHA || '').slice(0, 7);
     const at = process.env.BUILT_AT;

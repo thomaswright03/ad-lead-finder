@@ -7,7 +7,9 @@ export default function PhotoNotFound() {
   return (
     <main className="wrap page">
       <h2>We couldn&apos;t find that order.</h2>
-      <p className="muted">The link may be mistyped. Use the link in our email, or write to us and we&apos;ll send it again, or <Link href="/order">order here</Link>.</p>
+      <p className="muted">
+        The link may be mistyped. Use the link in our email, or write to us and we&apos;ll send it again, or <Link href="/order">order here</Link>.
+      </p>
     </main>
   );
 }

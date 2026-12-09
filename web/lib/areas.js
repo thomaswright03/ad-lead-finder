@@ -10,7 +10,9 @@ export const OUTSIDE_LABEL = 'Outside area codes';
 
 /** The area codes we call, from CALL_AREA_CODES when it is set, else area-codes.json. */
 export function callAreaCodes(env = process.env) {
-  const typed = String(env.CALL_AREA_CODES || '').split(/[\s,;]+/).filter((a) => /^\d{3}$/.test(a));
+  const typed = String(env.CALL_AREA_CODES || '')
+    .split(/[\s,;]+/)
+    .filter((a) => /^\d{3}$/.test(a));
   return typed.length ? [...new Set(typed)].sort() : [...CALL_AREA_CODES];
 }
 

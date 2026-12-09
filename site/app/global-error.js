@@ -12,8 +12,12 @@ export default function GlobalError({ reset }) {
           <h1>The site didn&apos;t load.</h1>
           <p>Please try again in a moment.</p>
           <div className="cta">
-            <button type="button" className="btn" onClick={() => reset()}>Try again</button>
-            <a href="/" className="btn ghost">Home page</a>
+            <button type="button" className="btn" onClick={() => reset()}>
+              Try again
+            </button>
+            <a href="/" className="btn ghost">
+              Home page
+            </a>
           </div>
         </main>
       </body>

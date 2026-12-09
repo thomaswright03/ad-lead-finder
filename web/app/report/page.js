@@ -20,11 +20,17 @@ function Bars({ rows, labels }) {
         {rows.map((r) => (
           <tr key={r.k}>
             <td>{labels?.[r.k] || r.k}</td>
-            <td className="bar"><span style={{ width: `${(r.n / max) * 100}%` }} /></td>
+            <td className="bar">
+              <span style={{ width: `${(r.n / max) * 100}%` }} />
+            </td>
             <td className="num">{r.n}</td>
           </tr>
         ))}
-        {rows.length === 0 && <tr><td className="muted">Nothing yet</td></tr>}
+        {rows.length === 0 && (
+          <tr>
+            <td className="muted">Nothing yet</td>
+          </tr>
+        )}
       </tbody>
     </table>
   );
@@ -35,31 +41,46 @@ export default async function Report({ searchParams }) {
   await requireAuth();
   const t = today();
   const day = sql`(created_at at time zone ${TZ})::date`;
-  const [tot = {}] = await safe(sql`
+  const [tot = {}] = await safe(
+    sql`
     select count(*) filter (where ${day} = ${t})::int as today,
            count(*) filter (where ${day} > ${t}::date - 7)::int as week,
            count(*)::int as all_time
-    from activities where outcome <> 'note'`, []);
-  const [lead = {}] = await safe(sql`
+    from activities where outcome <> 'note'`,
+    [],
+  );
+  const [lead = {}] = await safe(
+    sql`
     select count(*)::int as total,
            count(*) filter (where attempts > 0)::int as contacted,
            count(*) filter (where status in ('interested', 'mockup_sent', 'sold'))::int as interested,
            count(*) filter (where status = 'sold')::int as sold
-    from leads`, []);
-  const outcomes = await safe(sql`
+    from leads`,
+    [],
+  );
+  const outcomes = await safe(
+    sql`
     select outcome as k, count(*)::int as n from activities
-    where outcome <> 'note' and ${day} > ${t}::date - 30 group by 1 order by 2 desc`, []);
+    where outcome <> 'note' and ${day} > ${t}::date - 30 group by 1 order by 2 desc`,
+    [],
+  );
   const statuses = await safe(sql`select status as k, count(*)::int as n from leads group by 1 order by 2 desc`, []);
-  const days = await safe(sql`
+  const days = await safe(
+    sql`
     select to_char(d, 'Dy Mon DD') as k, count(*)::int as n
     from (select ${day} as d from activities where outcome <> 'note') x
-    where d > ${t}::date - 14 group by d order by d desc`, []);
+    where d > ${t}::date - 14 group by d order by d desc`,
+    [],
+  );
   const pct = (a, b) => (b ? `${Math.round((a / b) * 100)}%` : '–');
   // One stretch of time at a time (30 days unless picked): the money, three headline numbers, then the six steps as bars.
   const [span, name] = WINDOWS.find(([d]) => String(d) === sp?.days) || WINDOWS[2];
   const within = String(name).toLowerCase();
   const range = typeof sp?.range === 'string' ? sp.range : undefined;
-  const f = await funnelFor(span).catch((e) => { console.error('Results not counted:', e.message); return null; });
+  const f = await funnelFor(span).catch((e) => {
+    console.error('Results not counted:', e.message);
+    return null;
+  });
   const top = f ? Math.max(1, ...STEPS.map(([what]) => f[what])) : 1;
   const labels = Object.fromEntries(Object.entries(OUTCOMES).map(([k, o]) => [k, o.label]));
 
@@ -74,53 +95,115 @@ export default async function Report({ searchParams }) {
           </div>
           <nav className="rs-range" aria-label="Days shown">
             {WINDOWS.map(([d, label]) => (
-              <Link key={d} href={`/report?${new URLSearchParams({ ...(range ? { range } : {}), ...(d === 30 ? {} : { days: String(d) }) })}`} scroll={false}
-                className={d === span ? 'on' : undefined} aria-current={d === span ? 'true' : undefined}>{label}</Link>
+              <Link
+                key={d}
+                href={`/report?${new URLSearchParams({ ...(range ? { range } : {}), ...(d === 30 ? {} : { days: String(d) }) })}`}
+                scroll={false}
+                className={d === span ? 'on' : undefined}
+                aria-current={d === span ? 'true' : undefined}
+              >
+                {label}
+              </Link>
             ))}
           </nav>
         </div>
-        {!f ? <p className="notice">These numbers could not be read just now. Reload the page.</p> : <>
-          <div className="rs-hero">
-            <Link href={`/report/list?what=paid&days=${span}`} className="rs-money">
-              <span>Money taken in</span>
-              <b>{money(f.revenue)}</b>
-              <small>{within} · {f.paid} paid {f.paid === 1 ? 'order' : 'orders'}</small>
-            </Link>
-            <div className="rs-kpi"><span>Leads found</span><CountUp value={f.found} /><small>{within}</small></div>
-            <div className="rs-kpi"><span>Said yes to texts</span><CountUp value={f.yes} /><small>{rate(f.yes, f.contacted)} of those contacted</small></div>
-            <div className="rs-kpi"><span>Paid orders</span><CountUp value={f.paid} /><small>{rate(f.paid, f.found)} of leads found</small></div>
-          </div>
-          <section className="rs-funnel">
-            <h3>From lead to paid order</h3>
-            <ol>
-              {STEPS.map(([what, label], i) => (
-                <li key={what}>
-                  <span className="rs-n">{i + 1}</span>
-                  <div className="rs-main">
-                    <b>{label}</b>
-                    <span className="rs-bar"><i style={{ width: `${Math.max(1.5, (f[what] / top) * 100)}%` }} /></span>
-                  </div>
-                  <span className="rs-rate">{i > 0 && <>{rate(f[what], f[STEPS[i - 1][0]])}<small>of the step before</small></>}</span>
-                  <Link href={`/report/list?what=${what}&days=${span}`} className="funnel-n" aria-label={`${label}: ${f[what]}. See who.`}>{f[what]}</Link>
-                </li>
-              ))}
-            </ol>
-          </section>
-        </>}
+        {!f ? (
+          <p className="notice">These numbers could not be read just now. Reload the page.</p>
+        ) : (
+          <>
+            <div className="rs-hero">
+              <Link href={`/report/list?what=paid&days=${span}`} className="rs-money">
+                <span>Money taken in</span>
+                <b>{money(f.revenue)}</b>
+                <small>
+                  {within} · {f.paid} paid {f.paid === 1 ? 'order' : 'orders'}
+                </small>
+              </Link>
+              <div className="rs-kpi">
+                <span>Leads found</span>
+                <CountUp value={f.found} />
+                <small>{within}</small>
+              </div>
+              <div className="rs-kpi">
+                <span>Said yes to texts</span>
+                <CountUp value={f.yes} />
+                <small>{rate(f.yes, f.contacted)} of those contacted</small>
+              </div>
+              <div className="rs-kpi">
+                <span>Paid orders</span>
+                <CountUp value={f.paid} />
+                <small>{rate(f.paid, f.found)} of leads found</small>
+              </div>
+            </div>
+            <section className="rs-funnel">
+              <h3>From lead to paid order</h3>
+              <ol>
+                {STEPS.map(([what, label], i) => (
+                  <li key={what}>
+                    <span className="rs-n">{i + 1}</span>
+                    <div className="rs-main">
+                      <b>{label}</b>
+                      <span className="rs-bar">
+                        <i style={{ width: `${Math.max(1.5, (f[what] / top) * 100)}%` }} />
+                      </span>
+                    </div>
+                    <span className="rs-rate">
+                      {i > 0 && (
+                        <>
+                          {rate(f[what], f[STEPS[i - 1][0]])}
+                          <small>of the step before</small>
+                        </>
+                      )}
+                    </span>
+                    <Link href={`/report/list?what=${what}&days=${span}`} className="funnel-n" aria-label={`${label}: ${f[what]}. See who.`}>
+                      {f[what]}
+                    </Link>
+                  </li>
+                ))}
+              </ol>
+            </section>
+          </>
+        )}
         <h3 className="sub">Calling</h3>
         <CallStats range={range} />
         <div className="tiles">
-          <div><CountUp value={tot.today || 0} /><span>calls and messages today</span></div>
-          <div><CountUp value={tot.week || 0} /><span>in the last 7 days</span></div>
-          <div><b>{lead.contacted || 0} of {lead.total || 0}</b><span>leads contacted</span></div>
-          <div><CountUp value={lead.interested || 0} /><span>interested{lead.contacted ? ` (${pct(lead.interested, lead.contacted)} of contacted)` : ''}</span></div>
-          <div><CountUp value={lead.sold || 0} /><span>marked Sold on a call{lead.contacted ? ` (${pct(lead.sold, lead.contacted)} of contacted)` : ''}</span></div>
+          <div>
+            <CountUp value={tot.today || 0} />
+            <span>calls and messages today</span>
+          </div>
+          <div>
+            <CountUp value={tot.week || 0} />
+            <span>in the last 7 days</span>
+          </div>
+          <div>
+            <b>
+              {lead.contacted || 0} of {lead.total || 0}
+            </b>
+            <span>leads contacted</span>
+          </div>
+          <div>
+            <CountUp value={lead.interested || 0} />
+            <span>interested{lead.contacted ? ` (${pct(lead.interested, lead.contacted)} of contacted)` : ''}</span>
+          </div>
+          <div>
+            <CountUp value={lead.sold || 0} />
+            <span>marked Sold on a call{lead.contacted ? ` (${pct(lead.sold, lead.contacted)} of contacted)` : ''}</span>
+          </div>
         </div>
         <div className="cols">
-          <section><h3>What happened, last 30 days</h3><Bars rows={outcomes} labels={labels} /></section>
-          <section><h3>Where every lead stands</h3><Bars rows={statuses} labels={STATUSES} /></section>
+          <section>
+            <h3>What happened, last 30 days</h3>
+            <Bars rows={outcomes} labels={labels} />
+          </section>
+          <section>
+            <h3>Where every lead stands</h3>
+            <Bars rows={statuses} labels={STATUSES} />
+          </section>
         </div>
-        <section><h3>Calls and messages per day, last 14 days</h3><Bars rows={days} /></section>
+        <section>
+          <h3>Calls and messages per day, last 14 days</h3>
+          <Bars rows={days} />
+        </section>
       </main>
     </>
   );

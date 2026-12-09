@@ -26,8 +26,7 @@ const view = readFileSync(join(root, 'shared', 'StatusView.js'), 'utf8');
 const lint = readFileSync(join(root, 'shared', 'eslint.config.mjs'), 'utf8');
 const areas = JSON.parse(readFileSync(join(root, 'area-codes.json'), 'utf8'));
 const plain = ['urls.js', 'dispatch.js'].map((f) => [f, readFileSync(join(root, 'shared', f), 'utf8')]);
-writeFileSync(join(root, 'web', 'lib', 'areaCodes.js'),
-  `${HEAD('area-codes.json')}export const CALL_AREA_CODES = ${JSON.stringify(areas.call_area_codes)};\n`);
+writeFileSync(join(root, 'web', 'lib', 'areaCodes.js'), `${HEAD('area-codes.json')}export const CALL_AREA_CODES = ${JSON.stringify(areas.call_area_codes)};\n`);
 const VIEW = { web: 'web/components/StatusView.js', site: 'site/app/admin/StatusView.js' };
 for (const app of ['web', 'site']) {
   writeFileSync(join(root, app, 'lib', 'statusCore.js'), `${HEAD('shared/statusCore.js')}${core}`);
@@ -36,7 +35,9 @@ for (const app of ['web', 'site']) {
   writeFileSync(join(root, VIEW[app]), `${HEAD('shared/StatusView.js')}${view}`);
   writeFileSync(join(root, app, 'eslint.config.mjs'), `${HEAD('shared/eslint.config.mjs')}${lint}`);
   writeFileSync(join(root, app, 'lib', 'prices.js'), `${HEAD('prices.json')}export const PRICE_LIST = ${JSON.stringify(prices, null, 2)};\n`);
-  writeFileSync(join(root, app, 'lib', 'schemaSql.js'),
-    `${HEAD('db/schema.sql')}export const SCHEMA_VERSION = '${version}';\nexport const SCHEMA_SQL = ${JSON.stringify(schema)};\n`);
+  writeFileSync(
+    join(root, app, 'lib', 'schemaSql.js'),
+    `${HEAD('db/schema.sql')}export const SCHEMA_VERSION = '${version}';\nexport const SCHEMA_SQL = ${JSON.stringify(schema)};\n`,
+  );
 }
 console.log(`copied prices.json, area-codes.json, shared/statusCore.js, urls.js, dispatch.js and db/schema.sql (version ${version}) into web/lib and site/lib`);

@@ -20,20 +20,17 @@ export const GITHUB_TIMEOUT_MS = 10_000;
 export async function startWorkflow(workflow, inputs, what, { post = fetch, timeoutMs = GITHUB_TIMEOUT_MS, agent = 'ad-lead-finder' } = {}) {
   if (!kickOn()) return false;
   try {
-    const res = await post(
-      `https://api.github.com/repos/${process.env.GITHUB_REPO}/actions/workflows/${workflow}/dispatches`,
-      {
-        method: 'POST',
-        headers: {
-          Authorization: `Bearer ${process.env.GITHUB_DISPATCH_TOKEN}`,
-          Accept: 'application/vnd.github+json',
-          'X-GitHub-Api-Version': '2022-11-28',
-          'User-Agent': agent,
-        },
-        body: JSON.stringify({ ref: process.env.GITHUB_DISPATCH_REF || 'main', ...(inputs && { inputs }) }),
-        signal: AbortSignal.timeout(timeoutMs),
+    const res = await post(`https://api.github.com/repos/${process.env.GITHUB_REPO}/actions/workflows/${workflow}/dispatches`, {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${process.env.GITHUB_DISPATCH_TOKEN}`,
+        Accept: 'application/vnd.github+json',
+        'X-GitHub-Api-Version': '2022-11-28',
+        'User-Agent': agent,
       },
-    );
+      body: JSON.stringify({ ref: process.env.GITHUB_DISPATCH_REF || 'main', ...(inputs && { inputs }) }),
+      signal: AbortSignal.timeout(timeoutMs),
+    });
     if (!res.ok) console.error(`GitHub: could not start the ${what}:`, res.status, (await res.text()).slice(0, 200));
     return res.ok;
   } catch (e) {

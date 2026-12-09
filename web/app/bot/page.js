@@ -54,24 +54,52 @@ export default async function Bot() {
       <Nav current="bot" />
       <main>
         <h1>Texting bot</h1>
-        <p className="muted">The bot works only on leads tagged <b>OK to text</b> (they said yes on a call). It first sends one text, "Hey is this [business] or the owner of [business]?", and writes nothing else until they answer it. Their answer gets the examples and the promo code. Then it answers their replies, nudges once after a day and once more a week later, then stops.</p>
+        <p className="muted">
+          The bot works only on leads tagged <b>OK to text</b> (they said yes on a call). It first sends one text, "Hey is this [business] or the owner of [business]?", and writes
+          nothing else until they answer it. Their answer gets the examples and the promo code. Then it answers their replies, nudges once after a day and once more a week later,
+          then stops.
+        </p>
 
         <section className="card">
           <h3>The bot is: {MODES[mode]}</h3>
           <p className="muted">{EXPLAIN[mode]}</p>
           <form action={setBotMode} className="buttons modes">
             {Object.entries(MODES).map(([key, label]) => (
-              <button key={key} name="mode" value={key} className={`btn choice${mode === key ? ' primary' : ''}`}>{label}</button>
+              <button key={key} name="mode" value={key} className={`btn choice${mode === key ? ' primary' : ''}`}>
+                {label}
+              </button>
             ))}
           </form>
-          {!twilioOn() && <p className="notice">Texting is not set up yet, so nothing can be sent.{owner ? <> See <Link href="/settings">Settings</Link> for what to set up.</> : ' The owner has been told on the status page.'}</p>}
+          {!twilioOn() && (
+            <p className="notice">
+              Texting is not set up yet, so nothing can be sent.
+              {owner ? (
+                <>
+                  {' '}
+                  See <Link href="/settings">Settings</Link> for what to set up.
+                </>
+              ) : (
+                ' The owner has been told on the status page.'
+              )}
+            </p>
+          )}
           {mode !== 'off' && !kickOn() && (
-            <p className="notice">The bot checks for work once an hour.{owner && <> To have it answer within a couple of minutes, see <Link href="/settings">Settings</Link>.</>}</p>
+            <p className="notice">
+              The bot checks for work once an hour.
+              {owner && (
+                <>
+                  {' '}
+                  To have it answer within a couple of minutes, see <Link href="/settings">Settings</Link>.
+                </>
+              )}
+            </p>
           )}
           {mode === 'on' && !textingHours() && <p className="notice">It is outside 8 AM to 8 PM, so first texts and nudges wait until morning. Replies still go out.</p>}
           {mode !== 'off' && (
             <form action={runBotNow} className="row quiet">
-              <span className="muted">{waiting} lead{waiting === 1 ? '' : 's'} waiting for a first text · {sentToday} sent in the last day</span>
+              <span className="muted">
+                {waiting} lead{waiting === 1 ? '' : 's'} waiting for a first text · {sentToday} sent in the last day
+              </span>
               {kickOn() && <button className="link">Check for work now</button>}
             </form>
           )}
@@ -81,11 +109,22 @@ export default async function Bot() {
         <section className="card">
           <h3>Last 30 days</h3>
           <div className="tiles">
-            <div><b>{funnel.reached}</b><span>leads texted</span></div>
-            <div><b>{funnel.responded}</b><span>replied</span></div>
-            <div><b>{funnel.ordered}</b><span>ordered</span></div>
+            <div>
+              <b>{funnel.reached}</b>
+              <span>leads texted</span>
+            </div>
+            <div>
+              <b>{funnel.responded}</b>
+              <span>replied</span>
+            </div>
+            <div>
+              <b>{funnel.ordered}</b>
+              <span>ordered</span>
+            </div>
           </div>
-          <p className="muted"><Link href="/bot/report">Open the daily report and safety checks</Link></p>
+          <p className="muted">
+            <Link href="/bot/report">Open the daily report and safety checks</Link>
+          </p>
         </section>
 
         <h3 className="sub">Needs you ({held.length})</h3>
@@ -96,8 +135,13 @@ export default async function Bot() {
               <li key={l.id}>
                 <div className="list-row">
                   <span className="list-main">
-                    <Link href={tenDigits(l.phone) ? `/texts?c=${tenDigits(l.phone)}` : `/leads/${l.id}`}><b>{l.business}</b></Link>
-                    <small>{l.tags.map(tagLabel).join(', ')}{l.bot_hold ? `: ${l.bot_hold}` : ''}</small>
+                    <Link href={tenDigits(l.phone) ? `/texts?c=${tenDigits(l.phone)}` : `/leads/${l.id}`}>
+                      <b>{l.business}</b>
+                    </Link>
+                    <small>
+                      {l.tags.map(tagLabel).join(', ')}
+                      {l.bot_hold ? `: ${l.bot_hold}` : ''}
+                    </small>
                   </span>
                   {l.tags.includes('ai-needs-human') && (
                     <form action={releaseHold} className="list-side">
@@ -111,20 +155,35 @@ export default async function Bot() {
           </ul>
         )}
 
-        <h3 className="sub">{mode === 'on' ? 'Waiting to send' : 'Drafts waiting for you'} ({drafts.length})</h3>
+        <h3 className="sub">
+          {mode === 'on' ? 'Waiting to send' : 'Drafts waiting for you'} ({drafts.length})
+        </h3>
         {!drafts.length && <p className="empty">No drafts. They appear here a minute or two after a lead replies or is imported.</p>}
         {drafts.map((d) => (
           <form key={d.id} action={approveDraft} className="card draft">
             <input type="hidden" name="draft_id" value={d.id} />
             <div className="lead-head">
-              <b><Link href={`/leads/${d.lead_id}`}>{d.business}</Link></b>
-              <span className="muted">{kindLabel(d.kind)} · written {fmtTime(d.created_at)}</span>
+              <b>
+                <Link href={`/leads/${d.lead_id}`}>{d.business}</Link>
+              </b>
+              <span className="muted">
+                {kindLabel(d.kind)} · written {fmtTime(d.created_at)}
+              </span>
             </div>
-            {d.answers && <div className="bubble in"><p>{d.answers}</p><span>Them</span></div>}
+            {d.answers && (
+              <div className="bubble in">
+                <p>{d.answers}</p>
+                <span>Them</span>
+              </div>
+            )}
             <textarea name="body" rows={3} defaultValue={d.body} />
             <div className="row">
-              <button className="btn primary" name="do" value="send">Send</button>
-              <button className="btn" name="do" value="dismiss">Dismiss</button>
+              <button className="btn primary" name="do" value="send">
+                Send
+              </button>
+              <button className="btn" name="do" value="dismiss">
+                Dismiss
+              </button>
             </div>
           </form>
         ))}
@@ -133,9 +192,21 @@ export default async function Bot() {
         <p className="muted">The bot adds these tags as it works. You can add or remove any of them on a lead (inbox, Details), and removing one undoes what it stands for.</p>
         <ul className="list taglist">
           {Object.entries(TAGS).map(([tag, t]) => (
-            <li key={tag}><div className="list-row">
-              <span className="list-main"><span><Link href={`/texts?tag=${tag}`} className={`tag ${t.tone}`}>{t.label}</Link> <small className="muted">{tagCounts.get(tag) || 0} lead{tagCounts.get(tag) === 1 ? '' : 's'}</small></span><small>{t.what}</small></span>
-            </div></li>
+            <li key={tag}>
+              <div className="list-row">
+                <span className="list-main">
+                  <span>
+                    <Link href={`/texts?tag=${tag}`} className={`tag ${t.tone}`}>
+                      {t.label}
+                    </Link>{' '}
+                    <small className="muted">
+                      {tagCounts.get(tag) || 0} lead{tagCounts.get(tag) === 1 ? '' : 's'}
+                    </small>
+                  </span>
+                  <small>{t.what}</small>
+                </span>
+              </div>
+            </li>
           ))}
         </ul>
       </main>

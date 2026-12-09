@@ -56,7 +56,7 @@ export const dncDueSql = () => sql`(length(${DIGITS}) = 10 and not ${outsideArea
  * registry subscription does not cover it) and a business from the owner's own screenshot.
  */
 export async function dncFor(phone) {
-  if (outsideArea(phone) || await isTestPhone(phone)) return 'clear';
+  if (outsideArea(phone) || (await isTestPhone(phone))) return 'clear';
   await dncTable();
   const [shot] = await sql`select 1 from leads where source = 'screenshot'
     and right(regexp_replace(coalesce(phone, ''), '\\D', '', 'g'), 10) = ${phone} limit 1`;

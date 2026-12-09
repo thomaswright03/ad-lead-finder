@@ -26,6 +26,16 @@ export default [
       'react-hooks/rules-of-hooks': 'error',
       'no-unused-vars': ['error', { args: 'none', caughtErrors: 'none', varsIgnorePattern: '^_', ignoreRestSiblings: true }],
       'no-empty': ['error', { allowEmptyCatch: true }],
+      // Round 12: a few more that catch real mistakes, not style (layout is Prettier's job).
+      eqeqeq: ['error', 'smart'],
+      'no-var': 'error',
+      'prefer-const': ['error', { destructuring: 'all' }],
+      'no-implicit-coercion': ['error', { boolean: false }],
+      'no-throw-literal': 'error',
+      'no-return-assign': 'error',
+      'react/jsx-key': 'error',
+      'react/no-danger-with-children': 'error',
+      'react/jsx-no-target-blank': 'error',
     },
   },
 ];

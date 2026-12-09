@@ -7,8 +7,13 @@ import postgres from 'postgres';
 export const FAIL_FAST = { connect_timeout: 5, backoff: () => 0.25 };
 const g = globalThis;
 export const sql =
-  g.__sql ?? (g.__sql = postgres(process.env.DATABASE_URL || 'postgresql://localhost/missing', {
-    prepare: false, max: 3, idle_timeout: 20, onnotice: () => {}, ...FAIL_FAST,
+  g.__sql ??
+  (g.__sql = postgres(process.env.DATABASE_URL || 'postgresql://localhost/missing', {
+    prepare: false,
+    max: 3,
+    idle_timeout: 20,
+    onnotice: () => {},
+    ...FAIL_FAST,
   }));
 
 export const TZ = process.env.APP_TIMEZONE || 'America/Phoenix';
@@ -35,7 +40,11 @@ export function fmtDate(d) {
 export function fmtTime(d) {
   if (!d) return '';
   return new Date(d).toLocaleString('en-US', {
-    timeZone: TZ, month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit',
+    timeZone: TZ,
+    month: 'short',
+    day: 'numeric',
+    hour: 'numeric',
+    minute: '2-digit',
   });
 }
 

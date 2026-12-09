@@ -17,7 +17,13 @@ export async function checkPin(typed) {
   if (!pinSet()) return { error: 'No PIN is set yet. Add a 4-digit PIN setting to this app in Vercel, then redeploy.' };
   await ensureSchema();
   const [row] = await sql`select value from bot_settings where key = 'pin_wrong'`;
-  const state = (() => { try { return JSON.parse(row?.value || '{}'); } catch { return {}; } })();
+  const state = (() => {
+    try {
+      return JSON.parse(row?.value || '{}');
+    } catch {
+      return {};
+    }
+  })();
   const now = Date.now();
   if (state.until && now < state.until) {
     return { error: `Too many wrong PINs. Try again in ${Math.ceil((state.until - now) / 60000)} minutes.` };

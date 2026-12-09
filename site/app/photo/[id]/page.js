@@ -20,22 +20,28 @@ export default async function Photo({ params }) {
       <div className="kicker">Order {orderNo(order)}</div>
       {waiting ? (
         <>
-          <h2>One photo, and <em>your flyer is on its way.</em></h2>
+          <h2>
+            One photo, and <em>your flyer is on its way.</em>
+          </h2>
           <p className="muted" style={{ maxWidth: '36em' }}>
-            Your order for <strong>{order.business}</strong> is paid and safe. None of the free photos we tried was a good enough fit,
-            so we need one of yours. As soon as it arrives your flyer is made and emailed to {maskEmail(order.email)}.
+            Your order for <strong>{order.business}</strong> is paid and safe. None of the free photos we tried was a good enough fit, so we need one of yours. As soon as it
+            arrives your flyer is made and emailed to {maskEmail(order.email)}.
           </p>
           <PhotoForm id={order.id} email={maskEmail(order.email)} />
         </>
       ) : status === 'done' ? (
         <>
           <h2>Your flyer is made.</h2>
-          <p className="muted">It was emailed to {maskEmail(order.email)}. No photo is needed now. Can&apos;t find it? Check your spam folder or write to {CONTACT_EMAIL}.</p>
+          <p className="muted">
+            It was emailed to {maskEmail(order.email)}. No photo is needed now. Can&apos;t find it? Check your spam folder or write to {CONTACT_EMAIL}.
+          </p>
         </>
       ) : order.status !== 'paid' ? (
         <>
           <h2>This order isn&apos;t paid yet.</h2>
-          <p className="muted">A photo can be sent once it is. <Link href={`/pay/${order.id}`}>Go to the payment page</Link>.</p>
+          <p className="muted">
+            A photo can be sent once it is. <Link href={`/pay/${order.id}`}>Go to the payment page</Link>.
+          </p>
         </>
       ) : (
         <>

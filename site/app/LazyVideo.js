@@ -11,16 +11,22 @@ export default function LazyVideo({ src, poster, label }) {
   useEffect(() => {
     const el = ref.current;
     if (!el || near) return;
-    if (typeof IntersectionObserver === 'undefined') { setNear(true); return; }
-    const watch = new IntersectionObserver((seen) => {
-      if (seen.some((s) => s.isIntersecting)) { setNear(true); watch.disconnect(); }
-    }, { rootMargin: '300px' });
+    if (typeof IntersectionObserver === 'undefined') {
+      setNear(true);
+      return;
+    }
+    const watch = new IntersectionObserver(
+      (seen) => {
+        if (seen.some((s) => s.isIntersecting)) {
+          setNear(true);
+          watch.disconnect();
+        }
+      },
+      { rootMargin: '300px' },
+    );
     watch.observe(el);
     return () => watch.disconnect();
   }, [near]);
 
-  return (
-    <video ref={ref} src={near ? src : undefined} poster={poster} preload="none"
-      autoPlay={near} loop muted playsInline width="720" height="1280" aria-label={label} />
-  );
+  return <video ref={ref} src={near ? src : undefined} poster={poster} preload="none" autoPlay={near} loop muted playsInline width="720" height="1280" aria-label={label} />;
 }

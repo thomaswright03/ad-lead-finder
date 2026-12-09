@@ -15,7 +15,10 @@ export default function CountUp({ value, className }) {
   useEffect(() => {
     const start = last.current;
     last.current = value;
-    if (start === value || still()) { setShown(value); return; }
+    if (start === value || still()) {
+      setShown(value);
+      return;
+    }
     const t0 = performance.now();
     const ms = 260;
     let frame = 0;
@@ -28,5 +31,9 @@ export default function CountUp({ value, className }) {
     frame = requestAnimationFrame(step);
     return () => cancelAnimationFrame(frame);
   }, [value]);
-  return <b className={className} aria-live="polite">{shown}</b>;
+  return (
+    <b className={className} aria-live="polite">
+      {shown}
+    </b>
+  );
 }

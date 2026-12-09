@@ -30,13 +30,16 @@ test('stop words are recognised and ordinary replies are not', () => {
 test('a text goes to Twilio with the right sender and reports refusals', async () => {
   Object.assign(process.env, { TWILIO_ACCOUNT_SID: 'ACtest', TWILIO_AUTH_TOKEN: 'tok', TWILIO_FROM: 'MGabc' });
   let seen;
-  const ok = async (url, init) => { seen = { url, init }; return { ok: true, json: async () => ({ sid: 'SM1', status: 'queued' }) }; };
+  const ok = async (url, init) => {
+    seen = { url, init };
+    return { ok: true, json: async () => ({ sid: 'SM1', status: 'queued' }) };
+  };
   assert.deepEqual(await sendSms('602-555-0123', 'hello', ok), { sid: 'SM1', status: 'queued' });
   assert.match(seen.url, /Accounts\/ACtest\/Messages\.json$/);
   assert.equal(seen.init.body.get('To'), '+16025550123');
   assert.equal(seen.init.body.get('MessagingServiceSid'), 'MGabc');
   // Twilio is asked to report whether the text arrived, but only to a public https address.
-  assert.equal(seen.init.body.get('StatusCallback'), null);   // a local copy (http://localhost)
+  assert.equal(seen.init.body.get('StatusCallback'), null); // a local copy (http://localhost)
   process.env.APP_URL = 'https://calls.example';
   await sendSms('602-555-0123', 'hello', ok);
   assert.equal(seen.init.body.get('StatusCallback'), 'https://calls.example/api/twilio/status');
@@ -45,7 +48,11 @@ test('a text goes to Twilio with the right sender and reports refusals', async (
   await assert.rejects(sendSms('6025550123', 'x', no), (e) => e.code === 21610);
   await assert.rejects(sendSms('123', 'x', ok));
   // A timeout may come after Twilio took the text: the message must not say it was not sent.
-  const slow = async () => { const e = new Error('t'); e.name = 'TimeoutError'; throw e; };
+  const slow = async () => {
+    const e = new Error('t');
+    e.name = 'TimeoutError';
+    throw e;
+  };
   await assert.rejects(sendSms('6025550123', 'x', slow), (e) => /not known whether the text went out/.test(e.message) && !/Nothing was sent/.test(e.message));
 });
 

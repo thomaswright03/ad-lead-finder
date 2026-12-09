@@ -9,13 +9,21 @@ export const viewport = { width: 'device-width', initialScale: 1 };
 
 // Light or dark picked with the Theme button in the side menu (components/ThemeToggle.js), set
 // before the page paints so it never flashes the other colours. No pick: the device's own setting.
-const THEME = "try{var m=document.cookie.match(/(?:^|; )theme=(light|dark)/);if(m)document.documentElement.dataset.theme=m[1]}catch(e){}";
+const THEME = 'try{var m=document.cookie.match(/(?:^|; )theme=(light|dark)/);if(m)document.documentElement.dataset.theme=m[1]}catch(e){}';
 
 export default function RootLayout({ children }) {
   return (
     <html lang="en" suppressHydrationWarning>
-      <head><script dangerouslySetInnerHTML={{ __html: THEME }} /></head>
-      <body>{children}<Live /><Suspense><RouteFx /></Suspense></body>
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: THEME }} />
+      </head>
+      <body>
+        {children}
+        <Live />
+        <Suspense>
+          <RouteFx />
+        </Suspense>
+      </body>
     </html>
   );
 }

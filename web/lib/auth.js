@@ -10,9 +10,12 @@ import { logged } from './log.js';
 // The cookie says who is signed in and as what, and is signed with the app's password, which
 // only the owner knows. So a person cannot change the name on their own cookie to someone else's.
 const COOKIE = 'crm_auth';
-const NAME = 'crm_name';   // who is using the app, so each text can show who sent it
+const NAME = 'crm_name'; // who is using the app, so each text can show who sent it
 const token = (pw) => createHash('sha256').update(`lead-crm:${pw}`).digest('hex');
-const signed = (role, name) => `${role}.${createHash('sha256').update(`lead-crm:${process.env.APP_PASSWORD}:${role}:${nameKey(name)}`).digest('hex')}`;
+const signed = (role, name) =>
+  `${role}.${createHash('sha256')
+    .update(`lead-crm:${process.env.APP_PASSWORD}:${role}:${nameKey(name)}`)
+    .digest('hex')}`;
 
 export function passwordSet() {
   return Boolean(process.env.APP_PASSWORD);
@@ -26,13 +29,21 @@ export function checkPassword(pw) {
 }
 
 /** Tidies a typed name: letters, digits and simple punctuation, at most 40 characters. */
-export const cleanName = (name) => String(name || '').replace(/[^\p{L}\p{N} .'-]/gu, '').replace(/\s+/g, ' ').trim().slice(0, 40);
+export const cleanName = (name) =>
+  String(name || '')
+    .replace(/[^\p{L}\p{N} .'-]/gu, '')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, 40);
 
 /** role is 'owner' (signed in with the app's password) or 'person' (their own password). */
 export async function signIn(name, role = 'owner') {
   const opts = {
-    httpOnly: true, sameSite: /** @type {'lax'} */ ('lax'), secure: process.env.NODE_ENV === 'production',
-    maxAge: 60 * 60 * 24 * 30, path: '/',
+    httpOnly: true,
+    sameSite: /** @type {'lax'} */ ('lax'),
+    secure: process.env.NODE_ENV === 'production',
+    maxAge: 60 * 60 * 24 * 30,
+    path: '/',
   };
   const jar = await cookies();
   jar.set(COOKIE, signed(role, cleanName(name)), opts);

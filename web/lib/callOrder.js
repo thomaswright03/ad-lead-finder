@@ -26,7 +26,11 @@ export const payLink = (orderId) => `https://${SITE}/pay/${orderId}`;
 /** The number a customer can read out ("WAS-1001"), as the website shows it. */
 export const orderNo = (number, id = '') => (number ? `WAS-${number}` : id);
 
-const line = (v, max) => String(v ?? '').replace(/\s+/g, ' ').trim().slice(0, max);
+const line = (v, max) =>
+  String(v ?? '')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, max);
 const isEmail = (v) => /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(v) && v.length <= 200;
 
 /**
@@ -85,7 +89,12 @@ export function callOrderData({ id, lead, order, code, by, now = new Date() }) {
 export function callOrderSummary(data, number) {
   const pkg = callPackage(data.package);
   const parts = [`${pkg.name}, $${Number(data.price).toFixed(2)} with promo code ${data.promo}`, `advertises: ${data.service}`];
-  for (const [label, key] of [['price to show', 'priceInfo'], ['deal', 'deal'], ['notes', 'notes']]) if (data[key]) parts.push(`${label}: ${data[key]}`);
+  for (const [label, key] of [
+    ['price to show', 'priceInfo'],
+    ['deal', 'deal'],
+    ['notes', 'notes'],
+  ])
+    if (data[key]) parts.push(`${label}: ${data[key]}`);
   return `order ${orderNo(number, data.id)} (${parts.join('; ')}; flyer goes to ${data.email})`;
 }
 
@@ -96,8 +105,14 @@ export function callOrderSummary(data, number) {
  */
 export function payLinkText(data, { from = '' } = {}) {
   const pkg = callPackage(data.package);
-  const first = String(from || '').trim().split(/\s+/)[0].replace(/[^\p{L}'-]/gu, '').slice(0, 20);
+  const first = String(from || '')
+    .trim()
+    .split(/\s+/)[0]
+    .replace(/[^\p{L}'-]/gu, '')
+    .slice(0, 20);
   const flyers = pkg.qty > 1 ? 'Your flyers' : 'Your flyer';
-  return `${first ? `It's ${first}, we` : 'We'} just spoke on the phone. ${pkg.name} for ${shortName(data.business, 60)}: $${pkg.price} with your promo code ${data.promo} `
-    + `(regular $${pkg.full}). Pay here and I'll get started: ${payLink(data.id)} ${flyers} will be emailed to ${data.email}. ${STOP_LINE}`;
+  return (
+    `${first ? `It's ${first}, we` : 'We'} just spoke on the phone. ${pkg.name} for ${shortName(data.business, 60)}: $${pkg.price} with your promo code ${data.promo} ` +
+    `(regular $${pkg.full}). Pay here and I'll get started: ${payLink(data.id)} ${flyers} will be emailed to ${data.email}. ${STOP_LINE}`
+  );
 }

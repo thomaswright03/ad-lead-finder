@@ -59,7 +59,9 @@ const counted = cache(async (owner, name) => {
     one(sql`select count(*)::int as n from orders where flyer_status = 'done' and flyer_made_at > now() - interval '30 days'`),
     owner
       ? one(sql`select coalesce(sum(cents), 0)::int as n from payouts where paid_out_at is null and removed_at is null`)
-      : person ? one(sql`select coalesce(sum(cents), 0)::int as n from payouts where paid_out_at is null and removed_at is null and person = ${person.key}`) : 0,
+      : person
+        ? one(sql`select coalesce(sum(cents), 0)::int as n from payouts where paid_out_at is null and removed_at is null and person = ${person.key}`)
+        : 0,
   ]);
   return { newToday, toCall, dncDue, waiting, talking, needsYou, payLink, making, stuck, sent, owedCents };
 });

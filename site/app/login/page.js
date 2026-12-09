@@ -9,7 +9,9 @@ export default function Login() {
     <main className="wrap page">
       <div className="kicker">Orders</div>
       <h2>Sign in</h2>
-      {passwordSet() ? <LoginForm /> : (
+      {passwordSet() ? (
+        <LoginForm />
+      ) : (
         <p className="muted">Sign-in is not set up yet, so the orders page stays closed. The owner needs to add a password for this site in Vercel, then redeploy.</p>
       )}
     </main>

@@ -36,7 +36,10 @@ export async function lockedFor(door) {
 /** Count one wrong try. */
 export async function wrongTry(door) {
   const ip = await address();
-  if (!dbOn()) { mem.set(`${door}:${ip}`, [...recent(`${door}:${ip}`), Date.now()]); return; }
+  if (!dbOn()) {
+    mem.set(`${door}:${ip}`, [...recent(`${door}:${ip}`), Date.now()]);
+    return;
+  }
   await table();
   await sql`insert into login_tries (door, address) values (${door}, ${ip})`;
   await sql`delete from login_tries where at < now() - interval '1 day'`;

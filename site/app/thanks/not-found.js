@@ -7,7 +7,9 @@ export default function ThanksNotFound() {
   return (
     <main className="wrap page">
       <h2>We couldn&apos;t find that order.</h2>
-      <p className="muted">The link may be old or mistyped. <Link href="/order">Start a new order</Link>, or email us if you already paid.</p>
+      <p className="muted">
+        The link may be old or mistyped. <Link href="/order">Start a new order</Link>, or email us if you already paid.
+      </p>
     </main>
   );
 }

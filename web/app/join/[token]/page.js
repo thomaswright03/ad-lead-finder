@@ -14,7 +14,9 @@ export default async function Join({ params }) {
       <h1>Lead calls</h1>
       {person ? (
         <>
-          <p className="muted">Hi {person.name}. Choose a password. You will sign in with the name <b>{person.name}</b> and this password.</p>
+          <p className="muted">
+            Hi {person.name}. Choose a password. You will sign in with the name <b>{person.name}</b> and this password.
+          </p>
           <ChoosePassword token={token} min={MIN_PASSWORD} />
         </>
       ) : (

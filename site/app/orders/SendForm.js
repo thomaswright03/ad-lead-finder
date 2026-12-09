@@ -10,7 +10,9 @@ export default function SendForm({ id, draft, sentAt, emailReady }) {
       <textarea name="message" defaultValue={draft} rows={8} aria-label="Message to the customer" />
       {state?.error && <div className="err">{state.error}</div>}
       {state?.ok && <div className="notice">{state.ok}</div>}
-      <button className="btn" disabled={pending || !emailReady}>{pending ? 'Sending…' : sentAt ? 'Send again' : 'Send to customer'}</button>
+      <button className="btn" disabled={pending || !emailReady}>
+        {pending ? 'Sending…' : sentAt ? 'Send again' : 'Send to customer'}
+      </button>
       {!emailReady && <small className="muted"> Email isn&apos;t set up yet.</small>}
     </form>
   );

@@ -12,7 +12,9 @@ export default function GlobalError({ reset }) {
           <h1>The app didn&apos;t load.</h1>
           <p>Try again in a moment. If it keeps happening, the owner can see what is down on the status page.</p>
           <div className="row">
-            <button type="button" className="btn" onClick={() => reset()}>Try again</button>
+            <button type="button" className="btn" onClick={() => reset()}>
+              Try again
+            </button>
             <a href="/">Back to Call today</a>
           </div>
         </main>

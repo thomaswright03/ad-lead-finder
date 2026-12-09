@@ -13,7 +13,7 @@ export default async function setup() {
                      now() - make_interval(hours => g)
               from generate_series(1, 30) g`;
     await sql`insert into dnc_checks (phone, listed) select '602555' || lpad(g::text, 4, '0'), g in (2, 3) from generate_series(1, 30) g`;
-    await sql`update leads set status = 'callback' where page_id in ('e2e-2', 'e2e-3')`;   // would be first in the queue if not held back
+    await sql`update leads set status = 'callback' where page_id in ('e2e-2', 'e2e-3')`; // would be first in the queue if not held back
     // Two numbers outside our area codes (505 New Mexico, 212 New York): called like any other, with
     // an "Outside area codes" note. Not followed up yet, so they come after the leads above.
     await sql`insert into leads (page_id, business, kind, phone, trade, city, found_at, status, next_follow_up)

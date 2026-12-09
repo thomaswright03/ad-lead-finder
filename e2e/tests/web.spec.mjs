@@ -36,7 +36,9 @@ test('call queue: Do Not Call numbers stay out, an outcome is logged once, the n
     const [{ attempts }] = await sql`select attempts from leads where business = ${first}`;
     expect(n).toBe(1);
     expect(attempts).toBe(1);
-  } finally { await sql.end(); }
+  } finally {
+    await sql.end();
+  }
 });
 
 test('call card: "Wants to buy now" saves the order and shows the pay link until Done', async ({ page }) => {
@@ -56,9 +58,9 @@ test('call card: "Wants to buy now" saves the order and shows the pay link until
   const done = page.locator('.cc-done');
   await expect(done).toContainText(/Order WAS-\d+ saved/);
   await expect(done.locator('.cc-link input')).toHaveValue(/^https:\/\/wrightaisolutions\.org\/pay\/\d{8}-[0-9a-f]{32}$/);
-  await expect(done).toContainText('The text did not go out');    // no texting service in these tests
-  await expect(done).toContainText(/The email to .* did not go out/);   // so it was emailed instead, and no email service either
-  await expect(page.locator('article.lead h2')).toHaveText(first);   // still on this lead
+  await expect(done).toContainText('The text did not go out'); // no texting service in these tests
+  await expect(done).toContainText(/The email to .* did not go out/); // so it was emailed instead, and no email service either
+  await expect(page.locator('article.lead h2')).toHaveText(first); // still on this lead
   const sql = db();
   try {
     const [order] = await sql`select status, data from orders where data->>'business' = ${first}`;
@@ -66,9 +68,12 @@ test('call card: "Wants to buy now" saves the order and shows the pay link until
     expect([order.data.source, order.data.package, order.data.email, order.data.promo]).toEqual(['call', 'quality', 'owner@e2e-business.example', 'FLYER40']);
     await done.getByRole('button', { name: 'Done' }).click();
     await expect(page.locator('article.lead h2')).not.toHaveText(first, { timeout: 15_000 });
-    const [lead] = await sql`select status, (select count(*)::int from lead_tags t where t.lead_id = l.id and t.tag = 'ai-order-link-sent') as tagged from leads l where business = ${first}`;
+    const [lead] =
+      await sql`select status, (select count(*)::int from lead_tags t where t.lead_id = l.id and t.tag = 'ai-order-link-sent') as tagged from leads l where business = ${first}`;
     expect([lead.status, lead.tagged]).toEqual(['interested', 1]);
-  } finally { await sql.end(); }
+  } finally {
+    await sql.end();
+  }
 });
 
 test('call card: Undo puts the lead back as it was', async ({ page }) => {
@@ -83,7 +88,9 @@ test('call card: Undo puts the lead back as it was', async ({ page }) => {
   try {
     const [lead] = await sql`select status, attempts, (select count(*)::int from activities a where a.lead_id = l.id) as n from leads l where business = ${first}`;
     expect([lead.status, lead.attempts, lead.n]).toEqual(['new', 0, 0]);
-  } finally { await sql.end(); }
+  } finally {
+    await sql.end();
+  }
   await page.reload();
   await expect(page.locator('article.lead h2')).toHaveText(first);
 });
@@ -149,7 +156,11 @@ test('numbers outside our area codes are callable, need no Do Not Call check, an
 
   const sql = db();
   let id;
-  try { [{ id }] = await sql`select id from leads where page_id = 'e2e-out-1'`; } finally { await sql.end(); }
+  try {
+    [{ id }] = await sql`select id from leads where page_id = 'e2e-out-1'`;
+  } finally {
+    await sql.end();
+  }
   await page.goto(`${WEB}/leads/${id}`);
   const card = page.locator('article.lead');
   await expect(card).toContainText('Outside area codes');
@@ -164,9 +175,13 @@ test('all leads on a phone: a card per lead, every phone number on one line', as
   const phones = page.locator('.lead-cards .lead-card-phone');
   await expect(phones.first()).toBeVisible();
   await expect(page.locator('.lead-table')).toBeHidden();
-  const heights = await phones.evaluateAll((els) => els.map((e) => {
-    const r = document.createRange(); r.selectNodeContents(e); return r.getClientRects().length;
-  }));
+  const heights = await phones.evaluateAll((els) =>
+    els.map((e) => {
+      const r = document.createRange();
+      r.selectNodeContents(e);
+      return r.getClientRects().length;
+    }),
+  );
   expect(Math.max(...heights)).toBe(1);
 });
 

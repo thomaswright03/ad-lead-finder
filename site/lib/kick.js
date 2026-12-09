@@ -9,4 +9,14 @@ export { kickOn };
 export const startFlyerRun = () => startWorkflow('daily-leads.yml', { orders: 'yes' }, 'flyer run', { agent: 'flyer-site' });
 
 /** An order taken by text was paid: have the texting bot confirm it to that phone now. The hourly run does it if this fails. */
-export const startBotRun = (phone) => startWorkflow('text-bot.yml', { phone: String(phone || '').replace(/\D/g, '').slice(-10) }, 'bot run', { agent: 'flyer-site' });
+export const startBotRun = (phone) =>
+  startWorkflow(
+    'text-bot.yml',
+    {
+      phone: String(phone || '')
+        .replace(/\D/g, '')
+        .slice(-10),
+    },
+    'bot run',
+    { agent: 'flyer-site' },
+  );

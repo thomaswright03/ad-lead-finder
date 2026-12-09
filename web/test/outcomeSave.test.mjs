@@ -14,7 +14,7 @@ test('a double tap, two tabs or a retry log one outcome and one attempt', { skip
     await sql.unsafe(readFileSync(new URL('../../db/schema.sql', import.meta.url), 'utf8'));
     const [{ id }] = await sql`insert into leads (page_id, business, phone) values (${`outcome-test-${Date.now()}`}, 'Outcome Test Co', '602-555-0101') returning id`;
     const tap = () => saveOutcome(sql, { id, key: 'no_answer', status: 'attempted', follow: '2026-12-09', by: 'Tester' });
-    const saved = await Promise.all([tap(), tap(), tap()]);   // three at once, as a double tap plus a retry would
+    const saved = await Promise.all([tap(), tap(), tap()]); // three at once, as a double tap plus a retry would
     assert.deepEqual(saved.filter(Boolean).length, 1);
     const [{ n }] = await sql`select count(*)::int as n from activities where lead_id = ${id}`;
     const [{ attempts, status }] = await sql`select attempts, status from leads where id = ${id}`;
@@ -39,7 +39,7 @@ test('a lead tried five times and never reached leaves the queue', { skip: !url 
     const [{ id }] = await sql`insert into leads (page_id, business, phone) values (${`tries-test-${Date.now()}`}, 'Never Home Co', '602-555-0102') returning id`;
     const tries = ['no_answer', 'voicemail', 'no_answer', 'no_answer'];
     for (const key of tries) {
-      await sql`update activities set created_at = created_at - interval '1 minute' where lead_id = ${id}`;   // not a repeat tap
+      await sql`update activities set created_at = created_at - interval '1 minute' where lead_id = ${id}`; // not a repeat tap
       await saveOutcome(sql, { id, key, status: 'attempted', follow: '2026-12-09' });
     }
     assert.equal((await sql`select status from leads where id = ${id}`)[0].status, 'attempted');

@@ -10,11 +10,23 @@ import { defineConfig, devices } from '@playwright/test';
 const DB = process.env.E2E_DATABASE_URL || 'postgresql://postgres:postgres@127.0.0.1:5432/e2e';
 export const PASSWORDS = { app: 'e2e-app-password', adminUser: 'e2e-admin', admin: 'e2e-admin-password', token: 'e2e-status-token-0123456789' };
 const env = (db) => ({
-  DATABASE_URL: db, APP_PASSWORD: PASSWORDS.app, ADMIN_USER: PASSWORDS.adminUser, ADMIN_PASSWORD: PASSWORDS.admin,
-  ADMIN_STATUS_TOKEN: PASSWORDS.token, NODE_ENV: 'production', NEXT_TELEMETRY_DISABLED: '1', PATH: process.env.PATH, HOME: process.env.HOME || '',
+  DATABASE_URL: db,
+  APP_PASSWORD: PASSWORDS.app,
+  ADMIN_USER: PASSWORDS.adminUser,
+  ADMIN_PASSWORD: PASSWORDS.admin,
+  ADMIN_STATUS_TOKEN: PASSWORDS.token,
+  NODE_ENV: 'production',
+  NEXT_TELEMETRY_DISABLED: '1',
+  PATH: process.env.PATH,
+  HOME: process.env.HOME || '',
 });
 const server = (app, port, db) => ({
-  command: `npx next start -p ${port}`, cwd: `../${app}`, port, env: env(db), reuseExistingServer: false, timeout: 120_000,
+  command: `npx next start -p ${port}`,
+  cwd: `../${app}`,
+  port,
+  env: env(db),
+  reuseExistingServer: false,
+  timeout: 120_000,
 });
 
 export default defineConfig({

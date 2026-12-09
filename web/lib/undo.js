@@ -59,7 +59,13 @@ export async function rememberUndo(name, rec) {
             on conflict (key) do update set value = excluded.value`;
 }
 
-const read = (value) => { try { return JSON.parse(value); } catch { return null; } };
+const read = (value) => {
+  try {
+    return JSON.parse(value);
+  } catch {
+    return null;
+  }
+};
 const age = (rec) => (Date.now() - new Date(rec.at).getTime()) / 1000;
 
 /** The person's latest tap while it can still be undone, with the milliseconds left; else null. */

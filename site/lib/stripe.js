@@ -31,23 +31,27 @@ export const stripeOn = () => Boolean(process.env.STRIPE_SECRET_KEY);
 
 /** @param {{ order: any, pkg: any, origin: string, cancelUrl?: string, timeoutMs?: number }} args */
 export function createCheckout({ order, pkg, origin, cancelUrl, timeoutMs }) {
-  return call('POST', '/checkout/sessions', {
-    mode: 'payment',
-    'line_items[0][quantity]': '1',
-    'line_items[0][price_data][currency]': 'usd',
-    'line_items[0][price_data][unit_amount]': String(Math.round((order.price ?? pkg.price) * 100)),
-    'line_items[0][price_data][product_data][name]': pkg.name,
-    customer_email: order.email,
-    client_reference_id: order.id,
-    'metadata[order_id]': order.id,
-    success_url: `${origin}/thanks?order=${order.id}&session={CHECKOUT_SESSION_ID}`,
-    cancel_url: cancelUrl || `${origin}/order?package=${pkg.id}&canceled=1`,
-  }, timeoutMs);
+  return call(
+    'POST',
+    '/checkout/sessions',
+    {
+      mode: 'payment',
+      'line_items[0][quantity]': '1',
+      'line_items[0][price_data][currency]': 'usd',
+      'line_items[0][price_data][unit_amount]': String(Math.round((order.price ?? pkg.price) * 100)),
+      'line_items[0][price_data][product_data][name]': pkg.name,
+      customer_email: order.email,
+      client_reference_id: order.id,
+      'metadata[order_id]': order.id,
+      success_url: `${origin}/thanks?order=${order.id}&session={CHECKOUT_SESSION_ID}`,
+      cancel_url: cancelUrl || `${origin}/order?package=${pkg.id}&canceled=1`,
+    },
+    timeoutMs,
+  );
 }
 
 /** True when this Stripe checkout was opened for this order (a pay link can be opened more than once). */
-export const isOrdersCheckout = (order, sessionId) => Boolean(sessionId)
-  && (order.checkoutId === sessionId || (order.checkoutIds || []).includes(sessionId));
+export const isOrdersCheckout = (order, sessionId) => Boolean(sessionId) && (order.checkoutId === sessionId || (order.checkoutIds || []).includes(sessionId));
 
 export const getCheckout = (id) => call('GET', `/checkout/sessions/${encodeURIComponent(id)}`);
 

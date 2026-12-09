@@ -29,7 +29,10 @@ export async function markPaid(form) {
   const order = await getOrder(String(form.get('id') || ''));
   if (!order || order.status === 'paid') return;
   // Who pressed it, as they typed it in the confirmation box. The time is kept as paidAt.
-  const by = String(form.get('by') || '').replace(/\s+/g, ' ').trim().slice(0, 60);
+  const by = String(form.get('by') || '')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, 60);
   if (!by) return;
   await orderPaid(order, `marked by hand by ${by}`);
   revalidatePath('/orders');
@@ -39,7 +42,9 @@ export async function markPaid(form) {
 export async function sendFlyer(_prev, form) {
   await requireAuth();
   const order = await getOrder(String(form.get('id') || ''));
-  const message = String(form.get('message') || '').trim().slice(0, 5000);
+  const message = String(form.get('message') || '')
+    .trim()
+    .slice(0, 5000);
   if (!order || order.flyer?.status !== 'done') return { error: 'That order has no finished flyer.' };
   if (!emailOn()) return { error: 'Email is not set up yet (RESEND_API_KEY and EMAIL_FROM).' };
   if (!message) return { error: 'Write a message first.' };
@@ -65,12 +70,27 @@ export async function retryFlyer(_prev, form) {
   const photos = photosFrom(form);
   const bad = photoProblem(photos);
   if (bad) return { error: bad };
-  const text = (k, max) => String(form.get(k) ?? '').trim().slice(0, max);
+  const text = (k, max) =>
+    String(form.get(k) ?? '')
+      .trim()
+      .slice(0, max);
   const changes = {};
   // Only what was typed changes; an untouched box keeps what the order says.
-  for (const [k, max] of [['business', 120], ['area', 120], ['priceInfo', 200], ['deal', 200]]) if (form.has(k)) changes[k] = text(k, max);
+  for (const [k, max] of [
+    ['business', 120],
+    ['area', 120],
+    ['priceInfo', 200],
+    ['deal', 200],
+  ])
+    if (form.has(k)) changes[k] = text(k, max);
   if ('business' in changes && !changes.business) return { error: 'The business name cannot be empty.' };
   const started = await remakeWith(order, photos, changes);
   revalidatePath('/orders');
-  return { ok: started ? 'Started. The flyer usually shows up here within ten minutes and is emailed to the customer.' : kickOn() ? 'Saved, but the flyer run could not be started. It is made on the next daily run.' : 'Saved. The flyer is made on the next daily run.' };
+  return {
+    ok: started
+      ? 'Started. The flyer usually shows up here within ten minutes and is emailed to the customer.'
+      : kickOn()
+        ? 'Saved, but the flyer run could not be started. It is made on the next daily run.'
+        : 'Saved. The flyer is made on the next daily run.',
+  };
 }

@@ -21,8 +21,12 @@ export default function Flyer({ html, name }) {
         <iframe title="Remade flyer" sandbox="allow-scripts" srcDoc={html} />
       </div>
       <div className="row">
-        <button type="button" className="btn" onClick={open}>Open full size</button>
-        <button type="button" className="btn" onClick={download}>Download</button>
+        <button type="button" className="btn" onClick={open}>
+          Open full size
+        </button>
+        <button type="button" className="btn" onClick={download}>
+          Download
+        </button>
       </div>
     </div>
   );

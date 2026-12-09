@@ -11,20 +11,25 @@ const PRICE = process.env.TEXT_PRICE || `$${LOWEST} with promo code ${CODE}`;
 export const SITE = process.env.TEXT_SITE || 'wrightaisolutions.org';
 
 export const TEMPLATES = [
-  { id: 'straight', name: '1. Straight pitch',
-    text: "Saw {business}'s ad while scrolling and noticed you're paying to run it on Meta. {problem} I made these for similar companies and they're {price}: {site}" },
-  { id: 'ask', name: '2. Ask first',
-    text: 'Hey, is this {business}?' },
-  { id: 'ask2', name: '2b. After they say yes',
-    text: 'Can I send you an example of the ads I make? Might get more traction than your current ad.' },
-  { id: 'ask3', name: '2c. After they say sure',
-    text: "It's {price}. Here's an example: {site}" },
-  { id: 'website', name: '3. Point to the website',
-    text: "Creating ads for your business sucks. You're a business owner, not a photographer. Get a better ad from {site} for {price}." },
-  { id: 'chat', name: '4. Start the order in the chat',
-    text: 'Can I send an ad to you?' },
-  { id: 'chat2', name: '4b. After they say sure',
-    text: 'Great, just one question so it\'s something that works. Should the flyer explain the problem your service solves, or is the problem obvious and you just want to show what you do?' },
+  {
+    id: 'straight',
+    name: '1. Straight pitch',
+    text: "Saw {business}'s ad while scrolling and noticed you're paying to run it on Meta. {problem} I made these for similar companies and they're {price}: {site}",
+  },
+  { id: 'ask', name: '2. Ask first', text: 'Hey, is this {business}?' },
+  { id: 'ask2', name: '2b. After they say yes', text: 'Can I send you an example of the ads I make? Might get more traction than your current ad.' },
+  { id: 'ask3', name: '2c. After they say sure', text: "It's {price}. Here's an example: {site}" },
+  {
+    id: 'website',
+    name: '3. Point to the website',
+    text: "Creating ads for your business sucks. You're a business owner, not a photographer. Get a better ad from {site} for {price}.",
+  },
+  { id: 'chat', name: '4. Start the order in the chat', text: 'Can I send an ad to you?' },
+  {
+    id: 'chat2',
+    name: '4b. After they say sure',
+    text: "Great, just one question so it's something that works. Should the flyer explain the problem your service solves, or is the problem obvious and you just want to show what you do?",
+  },
 ];
 
 // The weak points the lead finder saves in leads.lazy_reasons (leadfinder/enrich.py, lazy_score),
@@ -32,7 +37,7 @@ export const TEMPLATES = [
 // a reason without a sentence here is simply left out.
 export const PROBLEM_SENTENCES = {
   'no offer': "There isn't an offer in it, and an offer is usually what gets people to call.",
-  'phone only in the image': 'Your number is only in the picture, so people can\'t tap it to call.',
+  'phone only in the image': "Your number is only in the picture, so people can't tap it to call.",
   'no button': "There's no call button on it, so people have to hunt for your number.",
   'short post text': "The post text is pretty short, so people scrolling don't get much reason to stop.",
   'mostly ALL CAPS': 'Text in all capital letters tends to get scrolled past.',
@@ -40,20 +45,25 @@ export const PROBLEM_SENTENCES = {
 
 /** One short sentence on what is wrong with the lead's ad, or nothing. */
 function problemLine(lead) {
-  const found = String(lead.lazy_reasons || '').split(/\s*[,;\n]\s*/).map((r) => r.trim().toLowerCase());
+  const found = String(lead.lazy_reasons || '')
+    .split(/\s*[,;\n]\s*/)
+    .map((r) => r.trim().toLowerCase());
   const key = Object.keys(PROBLEM_SENTENCES).find((k) => found.includes(k.toLowerCase()));
   return key ? PROBLEM_SENTENCES[key] : '';
 }
 
 /** code: the promo code to hand out, when the person texting has one of their own. */
 export function fill(text, lead, code) {
-  const own = String(code || '').trim().toUpperCase();
+  const own = String(code || '')
+    .trim()
+    .toUpperCase();
   return text
     .replaceAll('{business}', lead.business || 'your business')
     .replaceAll('{problem}', problemLine(lead))
     .replaceAll('{price}', own ? PRICE.replaceAll(CODE, own) : PRICE)
     .replaceAll('{site}', SITE)
-    .replace(/ {2,}/g, ' ').trim();
+    .replace(/ {2,}/g, ' ')
+    .trim();
 }
 
 export const filled = (lead, code) => TEMPLATES.map((t) => ({ id: t.id, name: t.name, text: fill(t.text, lead, code) }));

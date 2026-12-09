@@ -22,13 +22,21 @@ export default async function Admin() {
           <h1>Is everything working?</h1>
         </div>
         <div className="admin-actions">
-          <Link href="/admin" className="btn">Check again</Link>
-          <a href="/admin/status.json" className="btn">As JSON</a>
-          <form action={adminLogout}><button className="btn">Sign out</button></form>
+          <Link href="/admin" className="btn">
+            Check again
+          </Link>
+          <a href="/admin/status.json" className="btn">
+            As JSON
+          </a>
+          <form action={adminLogout}>
+            <button className="btn">Sign out</button>
+          </form>
         </div>
       </div>
       <StatusView status={status} />
-      <p className="muted">The owner&apos;s settings (the latest update, the flyer-email hold, restore tests) are on the <Link href="/settings">Settings</Link> page of the app.</p>
+      <p className="muted">
+        The owner&apos;s settings (the latest update, the flyer-email hold, restore tests) are on the <Link href="/settings">Settings</Link> page of the app.
+      </p>
     </main>
   );
 }

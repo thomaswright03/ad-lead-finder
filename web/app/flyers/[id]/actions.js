@@ -40,7 +40,9 @@ export async function addPhoto(_prev, form) {
   return {
     ok: started
       ? 'Started. The flyer is usually made within 10 to 15 minutes and is emailed to the customer by itself.'
-      : kickOn() ? 'Saved, but the flyer run could not be started. It is made on the next daily run.' : 'Saved. The flyer is made on the next daily run.',
+      : kickOn()
+        ? 'Saved, but the flyer run could not be started. It is made on the next daily run.'
+        : 'Saved. The flyer is made on the next daily run.',
   };
 }
 

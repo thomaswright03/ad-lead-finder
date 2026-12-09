@@ -34,7 +34,10 @@ export async function login(_prev, form) {
     locked = await lockedFor('app');
   } catch (e) {
     console.error('login: database unreachable', e);
-    return { error: "Signing in isn't working because the app can't reach its database right now. Nothing is lost. Try again in a few minutes; if it keeps happening, tell the owner.", values };
+    return {
+      error: "Signing in isn't working because the app can't reach its database right now. Nothing is lost. Try again in a few minutes; if it keeps happening, tell the owner.",
+      values,
+    };
   }
   if (locked) return { error: lockedWords(locked), values };
   if (!name) return { error: 'Type your name so your texts show who sent them.', values };
@@ -42,9 +45,7 @@ export async function login(_prev, form) {
   // Someone with a password of their own signs in with that one. The app's password never signs
   // anyone in under their name, so what they did stays theirs.
   const person = await personByName(name).catch(logged('actions: personByName()', null));
-  const right = person
-    ? Boolean(person.active && person.pass_hash && passwordMatches(password, person.pass_hash))
-    : checkPassword(password);
+  const right = person ? Boolean(person.active && person.pass_hash && passwordMatches(password, person.pass_hash)) : checkPassword(password);
   if (!right) {
     await wrongTry('app');
     await new Promise((r) => setTimeout(r, 800)); // slow down guessing
@@ -66,11 +67,13 @@ export async function logOutcome(form) {
   const key = String(form.get('outcome') || '');
   const o = OUTCOMES[key];
   if (!id || !o) return;
-  const notes = String(form.get('notes') || '').trim().slice(0, 2000) || null;
+  const notes =
+    String(form.get('notes') || '')
+      .trim()
+      .slice(0, 2000) || null;
   if (key === 'note' && !notes) return;
   const picked = String(form.get('follow_up') || '');
-  const follow = o.follow === null ? null
-    : /^\d{4}-\d{2}-\d{2}$/.test(picked) ? picked : today(o.follow);
+  const follow = o.follow === null ? null : /^\d{4}-\d{2}-\d{2}$/.test(picked) ? picked : today(o.follow);
   await botTables();
   const by = await who();
 
@@ -78,7 +81,10 @@ export async function logOutcome(form) {
   await settleUndo(by);
   // A double tap, a second tab or a network retry records the outcome once (lib/outcomeSave.js).
   const { saved, activityId, before, since } = await logOne(sql, { id, key, notes, by, status: o.status, follow });
-  if (!saved) { revalidatePath('/', 'layout'); return; }
+  if (!saved) {
+    revalidatePath('/', 'layout');
+    return;
+  }
   // Kept under their name with the time: a sale paid after this counts for them (lib/people.js).
   if (o.kind !== 'auto') await worked(id, by, o.status ? 'call' : 'note');
   // Interested on a call: they are open to texts, so the lead goes to the bot. Its first text is
@@ -87,8 +93,16 @@ export async function logOutcome(form) {
   const toBot = key === 'interested' && lead?.kind === 'call';
   const taggedYes = toBot ? await markYes(id, by) : false;
   await rememberUndo(by, {
-    activityId, leadId: id, key, label: o.label.replace('Save note only', 'Note'), business: lead?.business || '',
-    at: new Date().toISOString(), since, before, hello: toBot, taggedYes,
+    activityId,
+    leadId: id,
+    key,
+    label: o.label.replace('Save note only', 'Note'),
+    business: lead?.business || '',
+    at: new Date().toISOString(),
+    since,
+    before,
+    hello: toBot,
+    taggedYes,
   });
   revalidatePath('/', 'layout');
 }
@@ -120,7 +134,7 @@ export async function buyNow(_prev, form) {
   await requireAuth();
   const id = Number(form.get('lead_id'));
   const values = Object.fromEntries(['package', 'email', 'service', 'priceInfo', 'deal', 'notes'].map((k) => [k, String(form.get(k) || '')]));
-  const wantsEmail = form.get('email_link') === 'yes';   // "Send via email too"
+  const wantsEmail = form.get('email_link') === 'yes'; // "Send via email too"
   values.email_link = wantsEmail ? 'yes' : 'no';
   if (!id) return { error: 'This lead could not be found. Reload the page.', values };
   const read = readCallOrder(form);
@@ -144,7 +158,20 @@ export async function buyNow(_prev, form) {
   }
   const link = payLink(data.id);
   const pkg = callPackage(data.package);
-  const result = { ok: true, link, order: orderNo(number, data.id), name: pkg.name, price: pkg.price, code: data.promo, email: data.email, phone: lead.phone, again: Boolean(recent), texted: false, textError: '', emailed: /** @type {boolean | null} */ (null) };
+  const result = {
+    ok: true,
+    link,
+    order: orderNo(number, data.id),
+    name: pkg.name,
+    price: pkg.price,
+    code: data.promo,
+    email: data.email,
+    phone: lead.phone,
+    again: Boolean(recent),
+    texted: false,
+    textError: '',
+    emailed: /** @type {boolean | null} */ (null),
+  };
   if (recent) return result;
   // The pay link always goes by text to the number just called: they asked for it on the call.
   // deliver() still refuses a number that asked to stop, or one in our area codes that has not
@@ -156,12 +183,16 @@ export async function buyNow(_prev, form) {
   if (wantsEmail || !result.texted) result.emailed = await mailCustomer(payLinkMail(data, { number, link, name: pkg.name, price: pkg.price, full: pkg.full }));
   const emailed = Boolean(result.emailed);
   const summary = callOrderSummary(data, number);
-  const sentHow = [result.texted ? 'Pay link texted to them.' : `Pay link not texted (${result.textError})`,
-    emailed ? 'Pay link emailed to them.' : result.emailed === false ? 'The email with the pay link did not go out.' : ''].filter(Boolean).join(' ');
+  const sentHow = [
+    result.texted ? 'Pay link texted to them.' : `Pay link not texted (${result.textError})`,
+    emailed ? 'Pay link emailed to them.' : result.emailed === false ? 'The email with the pay link did not go out.' : '',
+  ]
+    .filter(Boolean)
+    .join(' ');
   await addNote(id, `Took an order on the call: ${summary}. ${sentHow} Waiting for payment.`, { by });
   // Kept under their name now, before any payment: a sale paid after this counts for them.
   await worked(id, by, 'call');
-  await addTag(id, 'ai-order-link-sent', { by });   // shows under Pay until the payment arrives
+  await addTag(id, 'ai-order-link-sent', { by }); // shows under Pay until the payment arrives
   await mailOwner(callOrderMail(lead, summary, { by, link, emailed, texted: Boolean(result.texted) }));
   // The lead itself is not moved on here, and nothing is revalidated, on purpose: the card stays on
   // this lead so the caller can read out or copy the link. "Done" on the card logs the outcome
@@ -173,7 +204,9 @@ export async function buyNow(_prev, form) {
 export async function savePhone(form) {
   await requireAuth();
   const id = Number(form.get('lead_id'));
-  const m = String(form.get('phone') || '').replace(/\D/g, '').match(/^1?(\d{3})(\d{3})(\d{4})$/);
+  const m = String(form.get('phone') || '')
+    .replace(/\D/g, '')
+    .match(/^1?(\d{3})(\d{3})(\d{4})$/);
   if (!id || !m) return;
   const phone = `${m[1]}-${m[2]}-${m[3]}`;
   // A message-only lead with a phone number moves to the call queue.
@@ -187,7 +220,9 @@ export async function savePhone(form) {
 export async function sendText(_prev, form) {
   await requireAuth();
   const id = Number(form.get('lead_id'));
-  const body = String(form.get('body') || '').trim().slice(0, 1200);
+  const body = String(form.get('body') || '')
+    .trim()
+    .slice(0, 1200);
   if (!id || !body) return { error: 'Write a message first.' };
   await botTables();
   const res = await deliver(id, body, { by: await who() });
@@ -199,7 +234,7 @@ export async function sendText(_prev, form) {
   // Stepping into a conversation the bot is having takes it over: the bot never talks over a person.
   const [botHere] = await sql`select 1 from texts t join leads l on l.id = t.lead_id
     where t.lead_id = ${id} and t.direction = 'out' and t.sent_by like 'Bot%' and l.text_ok and l.bot_hold is null limit 1`;
-  if (botHere && await botMode() !== 'off') {
+  if (botHere && (await botMode()) !== 'off') {
     await addTag(id, 'ai-needs-human', { why: 'you replied in this conversation yourself' });
     await addNote(id, 'AI stopped: a person replied in this conversation. Remove the ai-needs-human tag (or press "Give back to bot") when the bot should answer again.');
   }
@@ -233,18 +268,18 @@ export async function importLeads(_prev, form) {
     if (old) {
       already += 1;
       // "Said yes" can be added to a lead that is already here; it is never taken away by an import.
-      if (eligible && await addTag(old.id, 'ai-outreach-eligible', { by })) await addNote(old.id, SAID_YES_ON_IMPORT, { by });
+      if (eligible && (await addTag(old.id, 'ai-outreach-eligible', { by }))) await addNote(old.id, SAID_YES_ON_IMPORT, { by });
       continue;
     }
     const [made] = await sql`insert into leads (page_id, business, kind, phone, phone_source, city, trade, source)
               values (${`import:${r.digits}`}, ${r.business}, 'call', ${r.phone}, 'imported', ${r.city}, ${r.trade}, 'import')
               on conflict (page_id) do nothing returning id`;
-    if (made && eligible && await addTag(made.id, 'ai-outreach-eligible', { by })) await addNote(made.id, SAID_YES_ON_IMPORT, { by });
+    if (made && eligible && (await addTag(made.id, 'ai-outreach-eligible', { by }))) await addNote(made.id, SAID_YES_ON_IMPORT, { by });
     // Whoever imports a lead has their name on it from this moment, whatever happens next.
     if (made) await worked(made.id, by, 'import');
     added += 1;
   }
-  if (ok && await botMode() !== 'off') await startBotRun();
+  if (ok && (await botMode()) !== 'off') await startBotRun();
   revalidatePath('/', 'layout');
   return { added, already, ok, skipped, outside };
 }
@@ -284,7 +319,7 @@ export async function releaseHold(form) {
   await removeTag(id, 'ai-needs-human');
   await addNote(id, 'Given back to the bot.', { by: await who() });
   await worked(id, await who(), 'takeover');
-  if (await botMode() !== 'off') await startBotRun();
+  if ((await botMode()) !== 'off') await startBotRun();
   revalidatePath('/', 'layout');
 }
 
@@ -323,7 +358,7 @@ export async function setShotPhones(_prev, form) {
   await saveShotPhones(phones);
   console.log(`Screenshot numbers changed by ${await who()}: ${phones.length} on the list`);
   revalidatePath('/import');
-  return { ok: phones.length ? 'Saved. Text a screenshot to the app\'s number to try it.' : 'Saved. Screenshots by text are off.' };
+  return { ok: phones.length ? "Saved. Text a screenshot to the app's number to try it." : 'Saved. Screenshots by text are off.' };
 }
 
 export async function runBotNow() {
@@ -387,10 +422,10 @@ export async function addLeadTag(form) {
   const tag = cleanTag(tagFromLabel(form.get('tag')));
   if (!id || !tag) return;
   const by = await who();
-  if (await addTag(id, tag, { by, why: 'you added the tag' }) && tag === 'ai-opted-out') {
+  if ((await addTag(id, tag, { by, why: 'you added the tag' })) && tag === 'ai-opted-out') {
     await addNote(id, `${by} blocked texts to this number (added the ai-opted-out tag).`, { by });
   }
-  if (tag === 'ai-outreach-eligible' && await botMode() !== 'off') await startBotRun();
+  if (tag === 'ai-outreach-eligible' && (await botMode()) !== 'off') await startBotRun();
   revalidatePath('/', 'layout');
 }
 
@@ -401,8 +436,8 @@ export async function removeLeadTag(form) {
   const tag = cleanTag(form.get('tag'));
   if (!id || !tag) return;
   const by = await who();
-  if (await removeTag(id, tag) && tag.startsWith('ai-')) await addNote(id, `${by} removed the ${tag} tag.`, { by });
-  if (tag === 'ai-needs-human' && await botMode() !== 'off') await startBotRun();
+  if ((await removeTag(id, tag)) && tag.startsWith('ai-')) await addNote(id, `${by} removed the ${tag} tag.`, { by });
+  if (tag === 'ai-needs-human' && (await botMode()) !== 'off') await startBotRun();
   revalidatePath('/', 'layout');
 }
 
@@ -430,12 +465,17 @@ export async function answerNow(form) {
 export async function saveDetails(_prev, form) {
   await requireAuth();
   const id = Number(form.get('lead_id'));
-  const business = String(form.get('business') || '').trim().slice(0, 120);
+  const business = String(form.get('business') || '')
+    .trim()
+    .slice(0, 120);
   if (!id || !business) return { error: 'The business needs a name.' };
   const raw = String(form.get('phone') || '').trim();
   const digits = tenDigits(raw);
   if (raw && !digits) return { error: 'That phone number is not 10 digits.' };
-  const clean = (key, max) => String(form.get(key) || '').trim().slice(0, max) || null;
+  const clean = (key, max) =>
+    String(form.get(key) || '')
+      .trim()
+      .slice(0, max) || null;
   const email = clean('email', 120);
   if (email && !/^\S+@\S+\.\S+$/.test(email)) return { error: 'That email address does not look right.' };
   await botTables();
@@ -488,7 +528,7 @@ export async function deleteLead(_prev, form) {
   await sql`delete from texts where lead_id = ${id}`;
   if (digits) await sql`delete from texts where phone = ${digits}`;
   // One of your own test numbers starts over completely: the first text can go out again.
-  if (digits && await isTestPhone(digits)) await sql`delete from text_consents where phone = ${digits}`;
+  if (digits && (await isTestPhone(digits))) await sql`delete from text_consents where phone = ${digits}`;
   console.log(`Lead deleted by ${await who()}: ${lead.business}`);
   revalidatePath('/', 'layout');
   redirect('/leads');
@@ -594,7 +634,10 @@ export async function removeCredit(form) {
   if (!id) return;
   if (form.get('do') === 'back') await sql`update payouts set removed_at = null, removed_why = null where order_id = ${id} and taken_back_at is null`;
   else {
-    const why = String(form.get('why') || '').trim().slice(0, 200) || 'refunded';
+    const why =
+      String(form.get('why') || '')
+        .trim()
+        .slice(0, 200) || 'refunded';
     // An order that was already paid out can be removed too: its share comes off the next payout.
     await sql`update payouts set removed_at = now(), removed_why = ${why} where order_id = ${id} and removed_at is null`;
   }
@@ -609,4 +652,3 @@ export async function giveOrderAction(form) {
   if (id && person) await giveOrder(id, person, await who());
   revalidatePath('/payouts');
 }
-

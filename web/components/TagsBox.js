@@ -6,7 +6,7 @@ import { logged } from '@/lib/log';
 // The bot's own tags show in plain words ("OK to text") and explain themselves when you hover over them.
 /** @param {{ leadId: number, tags?: string[] }} props */
 export default async function TagsBox({ leadId, tags }) {
-  const mine = tags || await tagsOf(leadId).catch(logged('TagsBox: tagsOf()', []));
+  const mine = tags || (await tagsOf(leadId).catch(logged('TagsBox: tagsOf()', [])));
   return (
     <div className="tagsbox">
       <div className="tags">
@@ -15,7 +15,10 @@ export default async function TagsBox({ leadId, tags }) {
           <form key={tag} action={removeLeadTag} className={`tag ${TAGS[tag]?.tone || ''}`} title={TAGS[tag]?.what || 'Your own tag'}>
             <input type="hidden" name="lead_id" value={leadId} />
             <input type="hidden" name="tag" value={tag} />
-            {tagLabel(tag)}<button aria-label={`Remove the ${tagLabel(tag)} tag`} title="Remove this tag">×</button>
+            {tagLabel(tag)}
+            <button aria-label={`Remove the ${tagLabel(tag)} tag`} title="Remove this tag">
+              ×
+            </button>
           </form>
         ))}
       </div>
@@ -23,7 +26,11 @@ export default async function TagsBox({ leadId, tags }) {
         <input type="hidden" name="lead_id" value={leadId} />
         <input name="tag" list={`tags-${leadId}`} placeholder="Add a tag" maxLength={40} autoComplete="off" required />
         <datalist id={`tags-${leadId}`}>
-          {Object.keys(TAGS).filter((t) => !mine.includes(t)).map((t) => <option key={t} value={tagLabel(t)} />)}
+          {Object.keys(TAGS)
+            .filter((t) => !mine.includes(t))
+            .map((t) => (
+              <option key={t} value={tagLabel(t)} />
+            ))}
         </datalist>
         <button className="btn">Add</button>
       </form>

@@ -18,8 +18,11 @@ export function checkPassword(pw) {
 
 export async function signIn() {
   (await cookies()).set(COOKIE, token(process.env.APP_PASSWORD), {
-    httpOnly: true, sameSite: 'lax', secure: process.env.NODE_ENV === 'production',
-    maxAge: 60 * 60 * 24 * 30, path: '/',
+    httpOnly: true,
+    sameSite: 'lax',
+    secure: process.env.NODE_ENV === 'production',
+    maxAge: 60 * 60 * 24 * 30,
+    path: '/',
   });
 }
 

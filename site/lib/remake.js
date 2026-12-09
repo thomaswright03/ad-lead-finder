@@ -21,7 +21,11 @@ export function remakeRefused(order) {
 }
 
 /** The picture files sent with a form (at most MAX_PHOTOS). */
-export const photosFrom = (form) => form.getAll('photos').filter((f) => f && typeof f === 'object' && f.size > 0).slice(0, MAX_PHOTOS);
+export const photosFrom = (form) =>
+  form
+    .getAll('photos')
+    .filter((f) => f && typeof f === 'object' && f.size > 0)
+    .slice(0, MAX_PHOTOS);
 
 /** What is wrong with these pictures, or '' when they are fine. */
 export function photoProblem(photos) {

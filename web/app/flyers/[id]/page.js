@@ -23,7 +23,8 @@ export default async function FlyerOrder({ params }) {
   const leadId = Number(d.leadId);
   const [lead] = Number.isInteger(leadId) && leadId > 0 ? await sql`select id, business, phone from leads where id = ${leadId}`.catch(logged('flyer page: lead', [])) : [];
   const stuck = o.status === 'paid' && STUCK.includes(o.flyer_status);
-  const state = o.flyer_status === 'done' ? 'Made' : stuck ? (o.flyer_status === 'needs_photo' ? 'Needs a photo' : 'Could not be made') : o.status === 'paid' ? 'Being made' : 'Not paid';
+  const state =
+    o.flyer_status === 'done' ? 'Made' : stuck ? (o.flyer_status === 'needs_photo' ? 'Needs a photo' : 'Could not be made') : o.status === 'paid' ? 'Being made' : 'Not paid';
 
   return (
     <>
@@ -33,8 +34,14 @@ export default async function FlyerOrder({ params }) {
           <div>
             <h1>{d.business || 'Order'}</h1>
             <p className="muted">
-              {PACKAGES[d.package] || d.package || ''}{d.price ? ` · $${d.price}` : ''} · paid {fmtTime(d.paidAt || o.created_at)} · flyer: <b>{state}</b>
-              {lead && <> · <a href={`/leads/${lead.id}`}>Open the lead</a></>}
+              {PACKAGES[d.package] || d.package || ''}
+              {d.price ? ` · $${d.price}` : ''} · paid {fmtTime(d.paidAt || o.created_at)} · flyer: <b>{state}</b>
+              {lead && (
+                <>
+                  {' '}
+                  · <a href={`/leads/${lead.id}`}>Open the lead</a>
+                </>
+              )}
             </p>
           </div>
         </div>
@@ -42,11 +49,24 @@ export default async function FlyerOrder({ params }) {
         <section className="card">
           <h2>What the flyer is for</h2>
           <p>
-            <b>Service:</b> {d.service || '—'}<br />
-            <b>Area:</b> {d.area || '—'}<br />
-            <b>Price to show:</b> {d.priceInfo || '—'} · <b>Deal:</b> {d.deal || '—'}<br />
-            <b>Website:</b> {d.website || '—'} · <b>Phone on flyer:</b> {'flyerPhone' in d ? (d.flyerPhone || 'none') : (d.phone || '—')}<br />
-            <b>Customer:</b> {d.name || ''} {d.email ? `(${d.email})` : ''}{d.website ? <> · <a href={`https://${String(d.website).replace(/^[a-z]+:\/*/i, '')}`} target="_blank" rel="noreferrer">website</a></> : null}
+            <b>Service:</b> {d.service || '—'}
+            <br />
+            <b>Area:</b> {d.area || '—'}
+            <br />
+            <b>Price to show:</b> {d.priceInfo || '—'} · <b>Deal:</b> {d.deal || '—'}
+            <br />
+            <b>Website:</b> {d.website || '—'} · <b>Phone on flyer:</b> {'flyerPhone' in d ? d.flyerPhone || 'none' : d.phone || '—'}
+            <br />
+            <b>Customer:</b> {d.name || ''} {d.email ? `(${d.email})` : ''}
+            {d.website ? (
+              <>
+                {' '}
+                ·{' '}
+                <a href={`https://${String(d.website).replace(/^[a-z]+:\/*/i, '')}`} target="_blank" rel="noreferrer">
+                  website
+                </a>
+              </>
+            ) : null}
           </p>
         </section>
 
@@ -54,12 +74,22 @@ export default async function FlyerOrder({ params }) {
           <section className="card">
             <h2>Find a free photo on Google</h2>
             <p className="notice">The customer was told the flyer takes about an hour or two. Nothing was found on their website or in the free photo libraries.</p>
-            <p><a className="btn" href={googleLink(d)} target="_blank" rel="noreferrer">Open Google Images (free-to-use photos only)</a></p>
-            <ol>{GOOGLE_STEPS.map((s) => <li key={s}>{s}</li>)}</ol>
+            <p>
+              <a className="btn" href={googleLink(d)} target="_blank" rel="noreferrer">
+                Open Google Images (free-to-use photos only)
+              </a>
+            </p>
+            <ol>
+              {GOOGLE_STEPS.map((s) => (
+                <li key={s}>{s}</li>
+              ))}
+            </ol>
             <PhotoForm id={o.id} />
           </section>
         )}
-        {!stuck && o.flyer_status === 'done' && <p className="notice">The flyer is made{o.sent_at ? ` and was emailed ${fmtTime(o.sent_at)}` : ''}. See it on the website&apos;s orders page.</p>}
+        {!stuck && o.flyer_status === 'done' && (
+          <p className="notice">The flyer is made{o.sent_at ? ` and was emailed ${fmtTime(o.sent_at)}` : ''}. See it on the website&apos;s orders page.</p>
+        )}
 
         {o.flyer_notes && (
           <details className="card">
@@ -67,7 +97,11 @@ export default async function FlyerOrder({ params }) {
             <pre style={{ whiteSpace: 'pre-wrap' }}>{o.flyer_notes}</pre>
           </details>
         )}
-        {me.role === 'owner' && <section className="card"><DeleteOrder id={o.id} name={d.business || 'this customer'} /></section>}
+        {me.role === 'owner' && (
+          <section className="card">
+            <DeleteOrder id={o.id} name={d.business || 'this customer'} />
+          </section>
+        )}
       </main>
     </>
   );

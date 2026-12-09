@@ -1,0 +1,4 @@
+# Written by scripts/sync-shared.mjs from JSON and SQL: not hand-formatted.
+lib/areaCodes.js
+lib/prices.js
+lib/schemaSql.js

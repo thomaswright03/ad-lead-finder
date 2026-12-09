@@ -17,18 +17,28 @@ export default function RootLayout({ children }) {
           <div className="wrap row">
             {/* Links to the home page are not prefetched: a prefetch brings the home page's hero flyer
                 preload with it, and the browser warns on every other page that it went unused. */}
-            <Link href="/" className="logo" prefetch={false}>Wright <span>AI</span> Solutions</Link>
+            <Link href="/" className="logo" prefetch={false}>
+              Wright <span>AI</span> Solutions
+            </Link>
             <nav>
-              <Link href="/#how" prefetch={false}>How it works</Link>
-              <Link href="/#pricing" prefetch={false}>Pricing</Link>
-              <Link href="/order" className="btn small">Order</Link>
+              <Link href="/#how" prefetch={false}>
+                How it works
+              </Link>
+              <Link href="/#pricing" prefetch={false}>
+                Pricing
+              </Link>
+              <Link href="/order" className="btn small">
+                Order
+              </Link>
             </nav>
           </div>
         </header>
         {children}
         <footer className="foot">
           <div className="wrap row">
-            <span>© {new Date().getFullYear()} {LEGAL_NAME}. All rights reserved.</span>
+            <span>
+              © {new Date().getFullYear()} {LEGAL_NAME}. All rights reserved.
+            </span>
             <span className="foot-links">
               <Link href="/terms">Terms</Link>
               <Link href="/privacy">Privacy</Link>

@@ -42,7 +42,10 @@ export const newScan = () => ({ perArea: new Map(), found: new Set(), lines: 0, 
 
 /** The area codes a scan really covered: enough numbers to be that area code's whole list. */
 export const coveredAreas = (acc) =>
-  [...acc.perArea].filter(([, n]) => n >= MIN_PER_AREA_CODE).map(([area]) => area).sort();
+  [...acc.perArea]
+    .filter(([, n]) => n >= MIN_PER_AREA_CODE)
+    .map(([area]) => area)
+    .sort();
 
 /**
  * Where one number stands. `row` is its saved check ({ listed, checked_at }) or nothing.

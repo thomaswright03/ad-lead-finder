@@ -31,7 +31,10 @@ export function checkOrder({ pkg, typed, promo, order, signature, files, photos,
   if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(order.email)) errors.email = 'Add an email we can send your flyer to.';
   if (!signature) errors.signature = 'Type your full name (first and last) to sign the order.';
   if (!files.length && !order.page) errors.ad = 'Upload a screenshot of your current ad, or paste your Facebook page link below.';
-  for (const [key, list] of [['ad', files], ['photos', photos]]) {
+  for (const [key, list] of [
+    ['ad', files],
+    ['photos', photos],
+  ]) {
     for (const f of list) {
       if (!String(f.type).startsWith('image/')) errors[key] = `"${f.name}" isn't a picture.`;
       else if (f.size > MAX_FILE) errors[key] = `"${f.name}" is too large. Try a smaller picture.`;

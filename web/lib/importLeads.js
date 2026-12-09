@@ -13,9 +13,16 @@ export function splitLine(line) {
   for (let i = 0; i < line.length; i++) {
     const c = line[i];
     if (quoted) {
-      if (c === '"' && line[i + 1] === '"') { cur += '"'; i++; } else if (c === '"') quoted = false; else cur += c;
+      if (c === '"' && line[i + 1] === '"') {
+        cur += '"';
+        i++;
+      } else if (c === '"') quoted = false;
+      else cur += c;
     } else if (c === '"' && !cur.trim()) quoted = true;
-    else if (c === sep) { out.push(cur); cur = ''; } else cur += c;
+    else if (c === sep) {
+      out.push(cur);
+      cur = '';
+    } else cur += c;
   }
   out.push(cur);
   return out.map((f) => f.trim());
@@ -29,13 +36,19 @@ const COLUMNS = {
 };
 
 function digits(phone) {
-  const m = String(phone || '').replace(/\D/g, '').match(/^1?(\d{10})$/);
+  const m = String(phone || '')
+    .replace(/\D/g, '')
+    .match(/^1?(\d{10})$/);
   return m ? m[1] : null;
 }
 
 /** text -> { rows: [{ business, phone: '602-555-0123', digits, city, trade }], skipped: [{ line, why }] } */
 export function parseList(text) {
-  const lines = String(text || '').replace(/^\uFEFF/, '').split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+  const lines = String(text || '')
+    .replace(/^\uFEFF/, '')
+    .split(/\r?\n/)
+    .map((l) => l.trim())
+    .filter(Boolean);
   const rows = [];
   const skipped = [];
   const seen = new Set();
@@ -51,7 +64,10 @@ export function parseList(text) {
   }
   for (const line of lines) {
     const f = splitLine(line);
-    let business; let phone; let city; let trade;
+    let business;
+    let phone;
+    let city;
+    let trade;
     if (map) {
       [business, phone, city, trade] = ['business', 'phone', 'city', 'trade'].map((k) => (map[k] >= 0 ? f[map[k]] : '') || '');
     } else {
@@ -60,13 +76,25 @@ export function parseList(text) {
       [business = '', city = '', trade = ''] = f.filter((x, i) => i !== at && x);
     }
     const d = digits(phone);
-    if (!d) { skipped.push({ line, why: 'no 10-digit phone number' }); continue; }
-    if (!business) { skipped.push({ line, why: 'no business name' }); continue; }
-    if (seen.has(d)) { skipped.push({ line, why: 'same number twice in this list' }); continue; }
+    if (!d) {
+      skipped.push({ line, why: 'no 10-digit phone number' });
+      continue;
+    }
+    if (!business) {
+      skipped.push({ line, why: 'no business name' });
+      continue;
+    }
+    if (seen.has(d)) {
+      skipped.push({ line, why: 'same number twice in this list' });
+      continue;
+    }
     seen.add(d);
     rows.push({
-      business: business.slice(0, 200), digits: d, phone: `${d.slice(0, 3)}-${d.slice(3, 6)}-${d.slice(6)}`,
-      city: city.slice(0, 100) || null, trade: trade.slice(0, 100) || null,
+      business: business.slice(0, 200),
+      digits: d,
+      phone: `${d.slice(0, 3)}-${d.slice(3, 6)}-${d.slice(6)}`,
+      city: city.slice(0, 100) || null,
+      trade: trade.slice(0, 100) || null,
     });
   }
   return { rows, skipped };

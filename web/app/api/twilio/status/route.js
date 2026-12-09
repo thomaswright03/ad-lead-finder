@@ -13,8 +13,7 @@ export async function POST(req) {
   const params = Object.fromEntries(new URLSearchParams(await req.text()));
   const h = req.headers;
   const u = new URL(req.url);
-  const url = process.env.TEXT_STATUS_URL
-    || `${h.get('x-forwarded-proto') || 'https'}://${h.get('x-forwarded-host') || h.get('host')}${u.pathname}${u.search}`;
+  const url = process.env.TEXT_STATUS_URL || `${h.get('x-forwarded-proto') || 'https'}://${h.get('x-forwarded-host') || h.get('host')}${u.pathname}${u.search}`;
   if (!validSignature(url, params, h.get('x-twilio-signature'))) return new Response('Not from Twilio', { status: 403 });
   const sid = String(params.MessageSid || '');
   const status = String(params.MessageStatus || '').toLowerCase();

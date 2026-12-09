@@ -11,7 +11,10 @@ export function usualWait(keys) {
     if (o?.follow) by.set(o.follow, [...(by.get(o.follow) || []), o.label]);
   }
   const or = (l) => (l.length > 1 ? `${l.slice(0, -1).join(', ')} or ${l[l.length - 1]}` : l[0]);
-  return [...by].sort((a, b) => a[0] - b[0]).map(([d, labels]) => `in ${d} day${d === 1 ? '' : 's'} after ${or(labels)}`).join('; ');
+  return [...by]
+    .sort((a, b) => a[0] - b[0])
+    .map(([d, labels]) => `in ${d} day${d === 1 ? '' : 's'} after ${or(labels)}`)
+    .join('; ');
 }
 
 // The outcome buttons on a lead. While a tap is being saved every button on the card is disabled
@@ -37,10 +40,16 @@ export default function OutcomeButtons({ groups }) {
         </div>
       ))}
       <div className="row quiet">
-        <button name="outcome" value="note" className="link" disabled={pending}>{label('note', 'Save the note only')}</button>
-        <label className="muted">Follow up on <input type="date" name="follow_up" disabled={pending} /> <span>(blank = {wait ? `the usual wait: ${wait}` : 'no follow-up'})</span></label>
+        <button name="outcome" value="note" className="link" disabled={pending}>
+          {label('note', 'Save the note only')}
+        </button>
+        <label className="muted">
+          Follow up on <input type="date" name="follow_up" disabled={pending} /> <span>(blank = {wait ? `the usual wait: ${wait}` : 'no follow-up'})</span>
+        </label>
       </div>
-      <p className="sr" aria-live="polite">{pending ? 'Saving…' : ''}</p>
+      <p className="sr" aria-live="polite">
+        {pending ? 'Saving…' : ''}
+      </p>
     </>
   );
 }

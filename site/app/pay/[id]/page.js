@@ -16,36 +16,67 @@ export default async function Pay({ params, searchParams }) {
   const sp = await searchParams;
   const order = await getOrder(id);
   const pkg = order && orderedPackage(order.package);
-  if (!order || !pkg) notFound();   // the friendly page in ./not-found.js, with status 404
+  if (!order || !pkg) notFound(); // the friendly page in ./not-found.js, with status 404
   if (order.status === 'paid') {
     return (
       <main className="wrap page">
         <div className="kicker">Order {orderNo(order)}</div>
-        <h2>Paid, thank you. <em>Your new ad is on the way.</em></h2>
-        <p className="muted">The flyer for <strong>{order.business}</strong> will be emailed to {maskEmail(order.email)}.</p>
+        <h2>
+          Paid, thank you. <em>Your new ad is on the way.</em>
+        </h2>
+        <p className="muted">
+          The flyer for <strong>{order.business}</strong> will be emailed to {maskEmail(order.email)}.
+        </p>
         <p className="muted">{waitFor(order)}</p>
       </main>
     );
   }
-  const rows = [['Flyer', pkg.name], ['It advertises', order.service], ['Price to show', order.priceInfo], ['Deal to show', order.deal], ['Notes', order.notes], ['Emailed to', maskEmail(order.email)],
-    ['Promo code', order.promo && order.fullPrice ? `${order.promo}: ${money(order.fullPrice)} regular price, you pay ${money(order.price)}` : '']];
+  const rows = [
+    ['Flyer', pkg.name],
+    ['It advertises', order.service],
+    ['Price to show', order.priceInfo],
+    ['Deal to show', order.deal],
+    ['Notes', order.notes],
+    ['Emailed to', maskEmail(order.email)],
+    ['Promo code', order.promo && order.fullPrice ? `${order.promo}: ${money(order.fullPrice)} regular price, you pay ${money(order.price)}` : ''],
+  ];
   return (
     <main className="wrap page pay">
       <div className="kicker">Order {orderNo(order)}</div>
-      <h2>{pkg.name} for {order.business}</h2>
+      <h2>
+        {pkg.name} for {order.business}
+      </h2>
       <dl className="pay-rows">
-        {rows.filter(([, v]) => v).map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}
+        {rows
+          .filter(([, v]) => v)
+          .map(([k, v]) => (
+            <div key={k}>
+              <dt>{k}</dt>
+              <dd>{v}</dd>
+            </div>
+          ))}
       </dl>
-      {sp.processing && <p className="notice" role="status">Your payment is being processed by your bank. There is nothing more to pay: we email you as soon as it clears.</p>}
+      {sp.processing && (
+        <p className="notice" role="status">
+          Your payment is being processed by your bank. There is nothing more to pay: we email you as soon as it clears.
+        </p>
+      )}
       {sp.problem && <p className="notice">The payment page didn&apos;t open. Try once more, or reply to our text and we&apos;ll sort it out.</p>}
       {stripeOn() ? (
         <form action={payNow}>
           <input type="hidden" name="id" value={order.id} />
           <h3>Order agreement</h3>
           <dl className="pay-rows">
-            {agreementRows(order).map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}
+            {agreementRows(order).map(([k, v]) => (
+              <div key={k}>
+                <dt>{k}</dt>
+                <dd>{v}</dd>
+              </div>
+            ))}
           </dl>
-          {order.signed ? <p className="muted">Signed by {order.signed.name}.</p> : (
+          {order.signed ? (
+            <p className="muted">Signed by {order.signed.name}.</p>
+          ) : (
             <div className="field sign">
               <label htmlFor="signature">Sign your order: type your full name</label>
               <input id="signature" name="signature" type="text" required autoComplete="off" maxLength={120} placeholder="First and last name" />
@@ -53,11 +84,20 @@ export default async function Pay({ params, searchParams }) {
               <small>Typing your name signs the agreement above. You get a copy by email.</small>
             </div>
           )}
-          <button className="btn">{order.signed ? 'Pay' : 'Sign and pay'} {money(order.price)}</button>
+          <button className="btn">
+            {order.signed ? 'Pay' : 'Sign and pay'} {money(order.price)}
+          </button>
         </form>
-      ) : <p className="notice">Payments aren&apos;t connected yet, so nothing can be charged.</p>}
-      <p className="muted small">You pay on Stripe&apos;s secure page. We never see your card number. Something wrong with the order? Reply to our text and we&apos;ll fix it before you pay.</p>
-      <p className="muted agree">By signing and paying you agree to our <Link href="/terms">Terms of service</Link> and <Link href="/privacy">Privacy policy</Link>. All sales are final once your flyer is delivered.</p>
+      ) : (
+        <p className="notice">Payments aren&apos;t connected yet, so nothing can be charged.</p>
+      )}
+      <p className="muted small">
+        You pay on Stripe&apos;s secure page. We never see your card number. Something wrong with the order? Reply to our text and we&apos;ll fix it before you pay.
+      </p>
+      <p className="muted agree">
+        By signing and paying you agree to our <Link href="/terms">Terms of service</Link> and <Link href="/privacy">Privacy policy</Link>. All sales are final once your flyer is
+        delivered.
+      </p>
     </main>
   );
 }

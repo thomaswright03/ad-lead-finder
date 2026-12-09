@@ -21,7 +21,13 @@ try {
 const count = (out.match(/error TS/g) || []).length;
 if (count > baseline) {
   console.error(`${app}: ${count} untyped parameters (noImplicitAny), more than the ${baseline} allowed in type-debt.json. Type the new code.`);
-  console.error(out.split('\n').filter((l) => l.includes('error TS')).slice(0, 20).join('\n'));
+  console.error(
+    out
+      .split('\n')
+      .filter((l) => l.includes('error TS'))
+      .slice(0, 20)
+      .join('\n'),
+  );
   process.exit(1);
 }
 console.log(`${app}: ${count} untyped parameters (baseline ${baseline}).${count < baseline ? ` Lower the baseline in type-debt.json to ${count}.` : ''}`);

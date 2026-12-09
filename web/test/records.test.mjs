@@ -12,7 +12,10 @@ test('the monthly reminder says what is due and exactly what to do', () => {
 });
 
 test('with nothing due the reminder says there is nothing to do, and still lists the periods', () => {
-  const text = reminderText(GROUPS.map((g) => ({ ...g, count: 0, oldest: null })), 'https://app.example');
+  const text = reminderText(
+    GROUPS.map((g) => ({ ...g, count: 0, oldest: null })),
+    'https://app.example',
+  );
   assert.match(text, /There is nothing to do\./);
   assert.doesNotMatch(text, /WHAT TO DO/);
   for (const g of GROUPS) assert.ok(text.includes(`- ${g.title}: ${g.rule}`));

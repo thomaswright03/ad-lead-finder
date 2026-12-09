@@ -29,22 +29,40 @@ export default function StatusView({ status }) {
           <h3 id={`tier-${tier}`}>{TIERS[tier]}</h3>
           <p className="muted">{GROUP[tier]}</p>
           <ul className="status-rows">
-            {status.functions.filter((f) => f.tier === tier).map((f) => (
-              <li key={f.key || f.name} className={`status-row st-${f.status}`}>
-                <div className="status-top">
-                  <span className="st-dot" aria-hidden="true" />
-                  <strong className="status-name">{f.name}</strong>
-                  <span className="st-word">{STATUS[f.status]}</span>
-                </div>
-                {f.detail && <p className="status-detail">{f.detail}</p>}
-                <dl className="status-times">
-                  <div><dt>Last checked</dt><dd>{phoenix(f.last_checked)}</dd></div>
-                  <div><dt>Last success</dt><dd>{phoenix(f.last_success)}</dd></div>
-                  {(f.last_run || f.next_expected_run) && <div><dt>Last run</dt><dd>{phoenix(f.last_run)}</dd></div>}
-                  {f.next_expected_run && <div><dt>Next run</dt><dd>{phoenix(f.next_expected_run)}</dd></div>}
-                </dl>
-              </li>
-            ))}
+            {status.functions
+              .filter((f) => f.tier === tier)
+              .map((f) => (
+                <li key={f.key || f.name} className={`status-row st-${f.status}`}>
+                  <div className="status-top">
+                    <span className="st-dot" aria-hidden="true" />
+                    <strong className="status-name">{f.name}</strong>
+                    <span className="st-word">{STATUS[f.status]}</span>
+                  </div>
+                  {f.detail && <p className="status-detail">{f.detail}</p>}
+                  <dl className="status-times">
+                    <div>
+                      <dt>Last checked</dt>
+                      <dd>{phoenix(f.last_checked)}</dd>
+                    </div>
+                    <div>
+                      <dt>Last success</dt>
+                      <dd>{phoenix(f.last_success)}</dd>
+                    </div>
+                    {(f.last_run || f.next_expected_run) && (
+                      <div>
+                        <dt>Last run</dt>
+                        <dd>{phoenix(f.last_run)}</dd>
+                      </div>
+                    )}
+                    {f.next_expected_run && (
+                      <div>
+                        <dt>Next run</dt>
+                        <dd>{phoenix(f.next_expected_run)}</dd>
+                      </div>
+                    )}
+                  </dl>
+                </li>
+              ))}
           </ul>
         </section>
       ))}

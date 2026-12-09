@@ -25,14 +25,25 @@ export const metadata = { title: 'Texts' };
 
 const TABS = { unread: 'Unread', all: 'All', starred: 'Starred', needs: 'Needs you' };
 
-const initials = (name) => String(name || '?').replace(/[^A-Za-z0-9 ]/g, ' ').split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0].toUpperCase()).join('') || '#';
+const initials = (name) =>
+  String(name || '?')
+    .replace(/[^A-Za-z0-9 ]/g, ' ')
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((w) => w[0].toUpperCase())
+    .join('') || '#';
 const hue = (s) => [...String(s)].reduce((n, c) => (n * 31 + c.charCodeAt(0)) % 360, 7);
-const Avatar = ({ name, id }) => <span className="avatar" style={/** @type {import('react').CSSProperties} */ ({ '--h': hue(id) })}>{initials(name)}</span>;
+const Avatar = ({ name, id }) => (
+  <span className="avatar" style={/** @type {import('react').CSSProperties} */ ({ '--h': hue(id) })}>
+    {initials(name)}
+  </span>
+);
 const pretty = (d) => `(${d.slice(0, 3)}) ${d.slice(3, 6)}-${d.slice(6)}`;
 const day = (d) => new Intl.DateTimeFormat('en-CA', { timeZone: TZ }).format(new Date(d));
 const clock = (d) => new Date(d).toLocaleTimeString('en-US', { timeZone: TZ, hour: 'numeric', minute: '2-digit' });
-const dayLabel = (d) => (d === today() ? 'Today' : d === today(-1) ? 'Yesterday'
-  : new Date(`${d}T12:00:00Z`).toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' }));
+const dayLabel = (d) =>
+  d === today() ? 'Today' : d === today(-1) ? 'Yesterday' : new Date(`${d}T12:00:00Z`).toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' });
 const when = (d) => (day(d) === today() ? clock(d) : dayLabel(day(d)));
 
 // The texting inbox: every conversation on the left, the open one in the middle, the business on the right.
@@ -41,8 +52,12 @@ export default async function TextsPage({ searchParams }) {
   await botTables();
   const sp = await searchParams;
   const tab = TABS[sp.tab] ? sp.tab : 'all';
-  const q = String(sp.q || '').trim().slice(0, 60);
-  const tagFilter = String(sp.tag || '').trim().slice(0, 40);
+  const q = String(sp.q || '')
+    .trim()
+    .slice(0, 60);
+  const tagFilter = String(sp.tag || '')
+    .trim()
+    .slice(0, 40);
   const open = tenDigits(sp.c);
   // A stop on the pipeline strip opens this page narrowed to the leads at that step.
   const step = STEP_NAMES[sp.step] && sp.step !== 'new' ? sp.step : '';
@@ -70,21 +85,33 @@ export default async function TextsPage({ searchParams }) {
     .filter((r) => !atStep || atStep.has(Number(r.lead_id)))
     .filter((r) => !needle || `${r.business || ''} ${r.phone} ${r.body}`.toLowerCase().includes(needle));
   const href = (over) => {
-    const p = new URLSearchParams({ ...(tab !== 'all' && { tab }), ...(q && { q }), ...(tagFilter && { tag: tagFilter }), ...(step && { step }), ...(open && { c: open }), ...over });
+    const p = new URLSearchParams({
+      ...(tab !== 'all' && { tab }),
+      ...(q && { q }),
+      ...(tagFilter && { tag: tagFilter }),
+      ...(step && { step }),
+      ...(open && { c: open }),
+      ...over,
+    });
     for (const [k, v] of [...p]) if (!v) p.delete(k);
     return `/texts${p.size ? `?${p}` : ''}`;
   };
 
   const current = open ? all.find((r) => r.phone === open) : null;
   const [lead] = current?.lead_id ? await sql`select * from leads where id = ${current.lead_id}` : [];
-  const msgs = open ? await sql`select t.id, t.direction, t.body, t.status, t.error_code, t.sent_by, t.created_at, t.pictures,
+  const msgs = open
+    ? await sql`select t.id, t.direction, t.body, t.status, t.error_code, t.sent_by, t.created_at, t.pictures,
                                        coalesce((select array_agg(m.id order by m.id) from text_media m where m.text_id = t.id), '{}') as media
-                                from texts t where t.phone = ${open} order by t.created_at, t.id` : [];
+                                from texts t where t.phone = ${open} order by t.created_at, t.id`
+    : [];
   const [optout] = open ? await sql`select 1 from text_optouts where phone = ${open}` : [];
   const blocked = Boolean(optout) || lead?.status === 'do_not_call';
   const mode = await botMode();
-  const [draft] = lead && mode !== 'off' ? await sql`select id, body, kind from bot_drafts
-    where lead_id = ${lead.id} and status = 'draft' order by id desc limit 1` : [];
+  const [draft] =
+    lead && mode !== 'off'
+      ? await sql`select id, body, kind from bot_drafts
+    where lead_id = ${lead.id} and status = 'draft' order by id desc limit 1`
+      : [];
   const history = lead ? await sql`select outcome, notes, created_at from activities where lead_id = ${lead.id} and outcome <> 'note' order by created_at desc limit 5` : [];
   const notes = lead ? await sql`select notes, by, created_at from activities where lead_id = ${lead.id} and outcome = 'note' order by created_at desc limit 12` : [];
   const tags = lead ? await tagsOf(lead.id) : [];
@@ -96,17 +123,22 @@ export default async function TextsPage({ searchParams }) {
       <Nav current={step || 'texts'} wide />
       <main className={`inbox${open ? ' has-open' : ''}`}>
         <aside className="pane inbox-list">
-          <div className="pane-head"><h1>Inbox</h1></div>
+          <div className="pane-head">
+            <h1>Inbox</h1>
+          </div>
           <div className="inbox-tabs">
             {Object.entries(TABS).map(([key, label]) => (
               <Link key={key} href={href({ tab: key === 'all' ? '' : key })} className={tab === key ? 'on' : ''}>
-                {label}{counts[key] ? <span className="count hot">{counts[key]}</span> : null}
+                {label}
+                {counts[key] ? <span className="count hot">{counts[key]}</span> : null}
               </Link>
             ))}
           </div>
           {step && (
             <p className="stepfilter">
-              <span>Pipeline step: <b>{STEP_NAMES[step]}</b> ({rows.length})</span>
+              <span>
+                Pipeline step: <b>{STEP_NAMES[step]}</b> ({rows.length})
+              </span>
               <Link href={href({ step: '' })}>Show all</Link>
             </p>
           )}
@@ -118,10 +150,24 @@ export default async function TextsPage({ searchParams }) {
           </form>
           {usedTags.length > 0 && (
             <details className="tagfilter" open={Boolean(tagFilter)}>
-              <summary>{tagFilter ? <>Tag: <b>{tagFilter}</b></> : 'Filter by tag'}</summary>
+              <summary>
+                {tagFilter ? (
+                  <>
+                    Tag: <b>{tagFilter}</b>
+                  </>
+                ) : (
+                  'Filter by tag'
+                )}
+              </summary>
               <div>
-                <Link href={href({ tag: '' })} className={tagFilter ? '' : 'on'}>any</Link>
-                {usedTags.map((t) => <Link key={t} href={href({ tag: t })} className={tagFilter === t ? 'on' : ''}>{t}</Link>)}
+                <Link href={href({ tag: '' })} className={tagFilter ? '' : 'on'}>
+                  any
+                </Link>
+                {usedTags.map((t) => (
+                  <Link key={t} href={href({ tag: t })} className={tagFilter === t ? 'on' : ''}>
+                    {t}
+                  </Link>
+                ))}
               </div>
             </details>
           )}
@@ -131,14 +177,30 @@ export default async function TextsPage({ searchParams }) {
               <li key={r.phone}>
                 <Link href={href({ c: r.phone })} className={`convo${r.phone === open ? ' on' : ''}${r.unread ? ' unread' : ''}`}>
                   {/* The picture flies between the list and the open conversation (same view-transition name). */}
-                  {r.phone === open ? <Avatar name={r.business} id={r.phone} /> : <ViewTransition name={`convo-${r.phone}`} share="morph" default="none"><Avatar name={r.business} id={r.phone} /></ViewTransition>}
+                  {r.phone === open ? (
+                    <Avatar name={r.business} id={r.phone} />
+                  ) : (
+                    <ViewTransition name={`convo-${r.phone}`} share="morph" default="none">
+                      <Avatar name={r.business} id={r.phone} />
+                    </ViewTransition>
+                  )}
                   <span className="convo-main">
-                    <span className="convo-top"><b>{r.business || pretty(r.phone)}</b><small>{when(r.created_at)}</small></span>
+                    <span className="convo-top">
+                      <b>{r.business || pretty(r.phone)}</b>
+                      <small>{when(r.created_at)}</small>
+                    </span>
                     <span className="convo-sub">
-                      <small>{r.direction === 'out' ? 'You: ' : ''}{r.body.slice(0, 90) || 'Picture'}</small>
+                      <small>
+                        {r.direction === 'out' ? 'You: ' : ''}
+                        {r.body.slice(0, 90) || 'Picture'}
+                      </small>
                       {r.unread > 0 && <span className="badge">{r.unread}</span>}
                       {r.needs && <span className="tag warn">Needs you</span>}
-                      {r.starred && <span className="star on" aria-label="Starred">★</span>}
+                      {r.starred && (
+                        <span className="star on" aria-label="Starred">
+                          ★
+                        </span>
+                      )}
                     </span>
                   </span>
                 </Link>
@@ -152,17 +214,31 @@ export default async function TextsPage({ searchParams }) {
           {open && (
             <>
               <div className="pane-head">
-                <Link href={href({ c: '' })} className="back" aria-label="Back to the list">‹</Link>
-                <ViewTransition name={`convo-${open}`} share="morph" default="none"><Avatar name={lead?.business} id={open} /></ViewTransition>
+                <Link href={href({ c: '' })} className="back" aria-label="Back to the list">
+                  ‹
+                </Link>
+                <ViewTransition name={`convo-${open}`} share="morph" default="none">
+                  <Avatar name={lead?.business} id={open} />
+                </ViewTransition>
                 <h2>{name}</h2>
                 {lead && (
                   <form action={toggleStar}>
                     <input type="hidden" name="lead_id" value={lead.id} />
-                    <button className={`iconbtn star${lead.starred ? ' on' : ''}`} title={lead.starred ? 'Remove star' : 'Star this conversation'}>{lead.starred ? '★' : '☆'}</button>
+                    <button className={`iconbtn star${lead.starred ? ' on' : ''}`} title={lead.starred ? 'Remove star' : 'Star this conversation'}>
+                      {lead.starred ? '★' : '☆'}
+                    </button>
                   </form>
                 )}
-                {!blocked && <a className="btn" href={`tel:+1${open}`}>Call</a>}
-                {lead && <Link className="btn details-link" href={`/leads/${lead.id}`}>Details</Link>}
+                {!blocked && (
+                  <a className="btn" href={`tel:+1${open}`}>
+                    Call
+                  </a>
+                )}
+                {lead && (
+                  <Link className="btn details-link" href={`/leads/${lead.id}`}>
+                    Details
+                  </Link>
+                )}
               </div>
               <div className="thread">
                 {msgs.map((m) => {
@@ -171,16 +247,40 @@ export default async function TextsPage({ searchParams }) {
                   lastDay = d;
                   return (
                     <div key={m.id} className="msg-wrap">
-                      {sep && <div className="daysep"><span>{dayLabel(d)}</span></div>}
+                      {sep && (
+                        <div className="daysep">
+                          <span>{dayLabel(d)}</span>
+                        </div>
+                      )}
                       <div className={`msg ${m.direction}`}>
                         {m.direction === 'in' && <Avatar name={lead?.business} id={open} />}
                         <div>
-                          {m.media.map((id) => <a key={id} href={`/api/texts/media/${id}`} target="_blank" rel="noreferrer"><img className="bubble-pic" src={`/api/texts/media/${id}`} alt="Picture they texted" /></a>)}
-                          {(m.pictures || []).map((url) => (/\.mp4$/.test(url)
-                ? <video key={url} className="bubble-pic ours" src={url} controls muted loop playsInline preload="metadata" />
-                : <a key={url} href={url} target="_blank" rel="noreferrer"><img className="bubble-pic ours" src={url} alt="Example flyer sent with this text" /></a>))}
+                          {m.media.map((id) => (
+                            <a key={id} href={`/api/texts/media/${id}`} target="_blank" rel="noreferrer">
+                              <img className="bubble-pic" src={`/api/texts/media/${id}`} alt="Picture they texted" />
+                            </a>
+                          ))}
+                          {(m.pictures || []).map((url) =>
+                            /\.mp4$/.test(url) ? (
+                              <video key={url} className="bubble-pic ours" src={url} controls muted loop playsInline preload="metadata" />
+                            ) : (
+                              <a key={url} href={url} target="_blank" rel="noreferrer">
+                                <img className="bubble-pic ours" src={url} alt="Example flyer sent with this text" />
+                              </a>
+                            ),
+                          )}
                           {m.body && <p className="bubble-text">{m.body}</p>}
-                          <small>{m.direction === 'out' && <b className={/^Bot/.test(m.sent_by || '') ? 'by bot' : 'by'}>{m.sent_by || 'You'}</b>}{m.direction === 'out' ? ' · ' : ''}{clock(m.created_at)}{deliveryLabel(m) && <> · <span className={deliveryLabel(m)?.bad ? 'delivery bad' : 'delivery'}>{deliveryLabel(m)?.text}</span></>}</small>
+                          <small>
+                            {m.direction === 'out' && <b className={/^Bot/.test(m.sent_by || '') ? 'by bot' : 'by'}>{m.sent_by || 'You'}</b>}
+                            {m.direction === 'out' ? ' · ' : ''}
+                            {clock(m.created_at)}
+                            {deliveryLabel(m) && (
+                              <>
+                                {' '}
+                                · <span className={deliveryLabel(m)?.bad ? 'delivery bad' : 'delivery'}>{deliveryLabel(m)?.text}</span>
+                              </>
+                            )}
+                          </small>
                         </div>
                       </div>
                     </div>
@@ -194,7 +294,9 @@ export default async function TextsPage({ searchParams }) {
                 {!blocked && lead?.bot_hold && (
                   <form action={releaseHold} className="notice row">
                     <input type="hidden" name="lead_id" value={lead.id} />
-                    <span className="grow"><b>The bot left this one for you:</b> {lead.bot_hold}.</span>
+                    <span className="grow">
+                      <b>The bot left this one for you:</b> {lead.bot_hold}.
+                    </span>
                     <button className="btn">Give back to bot</button>
                   </form>
                 )}
@@ -204,14 +306,22 @@ export default async function TextsPage({ searchParams }) {
                     <span className="group-title">The bot wrote this {KINDS[draft.kind] || 'text'}. Edit it if you like.</span>
                     <textarea name="body" rows={2} defaultValue={draft.body} />
                     <div className="row">
-                      <button className="btn primary" name="do" value="send">Send the bot's text</button>
-                      <button className="btn" name="do" value="dismiss">Dismiss</button>
+                      <button className="btn primary" name="do" value="send">
+                        Send the bot's text
+                      </button>
+                      <button className="btn" name="do" value="dismiss">
+                        Dismiss
+                      </button>
                     </div>
                   </form>
                 )}
-                {!blocked && lead && (twilioOn()
-                  ? <TextBox key={lead.id} leadId={lead.id} templates={filled(lead, await codeOf(await who()))} rows={2} />
-                  : <p className="muted">Texting is not switched on yet.</p>)}
+                {!blocked &&
+                  lead &&
+                  (twilioOn() ? (
+                    <TextBox key={lead.id} leadId={lead.id} templates={filled(lead, await codeOf(await who()))} rows={2} />
+                  ) : (
+                    <p className="muted">Texting is not switched on yet.</p>
+                  ))}
               </div>
             </>
           )}
@@ -220,11 +330,16 @@ export default async function TextsPage({ searchParams }) {
         <aside className="pane inbox-info">
           {open && (
             <>
-              <div className="pane-head"><h3>Details</h3></div>
+              <div className="pane-head">
+                <h3>Details</h3>
+              </div>
               <div className="info">
                 <div className="info-top">
                   <Avatar name={lead?.business} id={open} />
-                  <div><b>{name}</b>{lead && <small>{[lead.trade, lead.city].filter(Boolean).join(' · ') || 'Local business'}</small>}</div>
+                  <div>
+                    <b>{name}</b>
+                    {lead && <small>{[lead.trade, lead.city].filter(Boolean).join(' · ') || 'Local business'}</small>}
+                  </div>
                 </div>
                 <div className="tags">
                   {lead && <span className={`pill s-${lead.status}`}>{STATUSES[lead.status] || lead.status}</span>}
@@ -232,11 +347,42 @@ export default async function TextsPage({ searchParams }) {
                   {!lead && <span className="tag">Not a lead</span>}
                 </div>
                 <dl>
-                  <dt>Phone</dt><dd><a href={`tel:+1${open}`}>{pretty(open)}</a></dd>
-                  {lead?.email && <><dt>Email</dt><dd>{lead.email}</dd></>}
-                  {lead?.next_follow_up && <><dt>Follow up</dt><dd>{fmtDate(lead.next_follow_up)}</dd></>}
-                  {lead && <><dt>Bot</dt><dd>{mode === 'off' ? 'Off' : blocked ? 'Stopped: they opted out' : lead.bot_hold ? 'Waiting for you' : !lead.text_ok ? 'Not its lead (no eligible tag)' : mode === 'on' ? 'Answering by itself' : 'Writing drafts for you'}</dd></>}
-                  <dt>Texts</dt><dd>{blocked ? 'Blocked (do not disturb)' : 'Allowed'}</dd>
+                  <dt>Phone</dt>
+                  <dd>
+                    <a href={`tel:+1${open}`}>{pretty(open)}</a>
+                  </dd>
+                  {lead?.email && (
+                    <>
+                      <dt>Email</dt>
+                      <dd>{lead.email}</dd>
+                    </>
+                  )}
+                  {lead?.next_follow_up && (
+                    <>
+                      <dt>Follow up</dt>
+                      <dd>{fmtDate(lead.next_follow_up)}</dd>
+                    </>
+                  )}
+                  {lead && (
+                    <>
+                      <dt>Bot</dt>
+                      <dd>
+                        {mode === 'off'
+                          ? 'Off'
+                          : blocked
+                            ? 'Stopped: they opted out'
+                            : lead.bot_hold
+                              ? 'Waiting for you'
+                              : !lead.text_ok
+                                ? 'Not its lead (no eligible tag)'
+                                : mode === 'on'
+                                  ? 'Answering by itself'
+                                  : 'Writing drafts for you'}
+                      </dd>
+                    </>
+                  )}
+                  <dt>Texts</dt>
+                  <dd>{blocked ? 'Blocked (do not disturb)' : 'Allowed'}</dd>
                 </dl>
                 {lead && <EditDetails key={`e${lead.id}`} lead={lead} />}
 
@@ -247,12 +393,14 @@ export default async function TextsPage({ searchParams }) {
                     <div className="info-actions">
                       {!tags.includes('ai-outreach-eligible') && !blocked && (
                         <form action={addLeadTag}>
-                          <input type="hidden" name="lead_id" value={lead.id} /><input type="hidden" name="tag" value="ai-outreach-eligible" />
+                          <input type="hidden" name="lead_id" value={lead.id} />
+                          <input type="hidden" name="tag" value="ai-outreach-eligible" />
                           <button className="link">They said yes to texts: let the bot handle them</button>
                         </form>
                       )}
                       <form action={blocked ? removeLeadTag : addLeadTag}>
-                        <input type="hidden" name="lead_id" value={lead.id} /><input type="hidden" name="tag" value="ai-opted-out" />
+                        <input type="hidden" name="lead_id" value={lead.id} />
+                        <input type="hidden" name="tag" value="ai-opted-out" />
                         <button className="link">{blocked ? 'Allow texts again (they asked to hear from you)' : 'Block texts to this number (do not disturb)'}</button>
                       </form>
                       {mode !== 'off' && kickOn() && tags.includes('ai-outreach-eligible') && !lead.bot_hold && !blocked && (
@@ -272,7 +420,12 @@ export default async function TextsPage({ searchParams }) {
                     <ul className="notes">
                       {!notes.length && <li className="muted">No notes yet. The bot leaves one whenever it stops, tags or flags something.</li>}
                       {notes.map((n, i) => (
-                        <li key={i}><p>{n.notes}</p><small className="muted">{n.by || 'You'} · {when(n.created_at)}</small></li>
+                        <li key={i}>
+                          <p>{n.notes}</p>
+                          <small className="muted">
+                            {n.by || 'You'} · {when(n.created_at)}
+                          </small>
+                        </li>
                       ))}
                     </ul>
                   </>
@@ -282,13 +435,19 @@ export default async function TextsPage({ searchParams }) {
                     <h4>Recent activity</h4>
                     <ul className="history">
                       {history.map((h, i) => (
-                        <li key={i}><b>{OUTCOMES[h.outcome]?.label || h.outcome}</b> <span className="muted">{when(h.created_at)}</span>
-                          {h.notes && <div className="muted clip">{h.notes}</div>}</li>
+                        <li key={i}>
+                          <b>{OUTCOMES[h.outcome]?.label || h.outcome}</b> <span className="muted">{when(h.created_at)}</span>
+                          {h.notes && <div className="muted clip">{h.notes}</div>}
+                        </li>
                       ))}
                     </ul>
                   </>
                 )}
-                {lead && <Link className="btn full" href={`/leads/${lead.id}`}>Open the full lead</Link>}
+                {lead && (
+                  <Link className="btn full" href={`/leads/${lead.id}`}>
+                    Open the full lead
+                  </Link>
+                )}
                 {msgs.length > 0 && <ClearConversation key={open} phone={open} name={name} />}
                 {lead && <DeleteLead key={`d${lead.id}`} leadId={lead.id} name={name} />}
               </div>

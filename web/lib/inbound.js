@@ -33,11 +33,14 @@ async function handleStopRequest(lead, tags, body, textId, reason, { mode, sourc
     confirmed = Boolean(res.ok);
   }
   if (flagged) {
-    await addNote(lead.id, `AI asked a person to read a stop request: ${quote(body)}. Texts to them are now stopped.`
-      + (alsoNeeds.length ? ` The same text was also flagged for: ${alsoNeeds.join('; ')}, so please read it and follow up another way if it needs an answer.` : '')
-      + (ordered ? ' They have an order from the website and may want to cancel it: please call them.' : ''));
+    await addNote(
+      lead.id,
+      `AI asked a person to read a stop request: ${quote(body)}. Texts to them are now stopped.` +
+        (alsoNeeds.length ? ` The same text was also flagged for: ${alsoNeeds.join('; ')}, so please read it and follow up another way if it needs an answer.` : '') +
+        (ordered ? ' They have an order from the website and may want to cancel it: please call them.' : ''),
+    );
   } else if (!personHasThread && mode !== 'off') {
-    await markRead(textId);   // no reply is coming, so it shouldn't sit unread
+    await markRead(textId); // no reply is coming, so it shouldn't sit unread
   }
   return { confirmed, flaggedForPerson: flagged };
 }
@@ -53,9 +56,12 @@ async function handleOptedOutText(lead, tags, body, textId, stopReason, mode) {
     return;
   }
   await addTag(lead.id, 'ai-needs-human', { why: 'texted after opting out' });
-  await addNote(lead.id, (isResubscribeKeyword(body)
-    ? `Lead texted ${quote(body)} after opting out. The AI won't reply or undo the opt-out itself: if they want texts again, remove the ai-opted-out and ai-needs-human tags.`
-    : `Lead texted after opting out: ${quote(body)}. The AI won't reply to someone who asked to stop texts; a person should read it and decide whether to answer.`) + alsoLine);
+  await addNote(
+    lead.id,
+    (isResubscribeKeyword(body)
+      ? `Lead texted ${quote(body)} after opting out. The AI won't reply or undo the opt-out itself: if they want texts again, remove the ai-opted-out and ai-needs-human tags.`
+      : `Lead texted after opting out: ${quote(body)}. The AI won't reply to someone who asked to stop texts; a person should read it and decide whether to answer.`) + alsoLine,
+  );
 }
 
 /**
@@ -95,7 +101,8 @@ export async function handleInbound({ lead, phone, body, textId, send }) {
   // Checked before the ai-needs-human lockout, so a stop request is recorded even while a person has the thread.
   if (stopReason) {
     await handleStopRequest(lead, tags, body, textId, stopReason, {
-      mode: eligible ? mode : 'off', send,
+      mode: eligible ? mode : 'off',
+      send,
       source: tags.includes('ai-needs-human') ? 'reply after a person took over' : mode === 'off' ? 'reply while the bot was off' : 'reply',
     });
     return 'opted_out';
@@ -113,8 +120,14 @@ export async function handleInbound({ lead, phone, body, textId, send }) {
       if (!already) sent = Boolean((await deliver(lead.id, CRISIS_REPLY, { by: 'Bot', safety: true, ...(send && { send }) })).ok);
     }
     await addTag(lead.id, 'ai-needs-human', { why: CRISIS_REASON });
-    await addNote(lead.id, `AI escalated to human: ${CRISIS_REASON}. Lead said: ${quote(body)}. ${sent ? 'The fixed text with 988 and 911 was sent.' : earlier ? 'They already got the fixed text with 988 and 911 in the last day, so it was not sent again.' : 'The fixed text with 988 and 911 was NOT sent.'} Please read this one now.`);
-    await mailOwner({ subject: `READ NOW: ${lead.business} sent a text that reads like a crisis`, text: `${body}\n\n${sent ? 'They were sent the fixed text with 988 and 911.' : earlier ? 'They already got the fixed text with 988 and 911 in the last day.' : 'No text was sent to them.'}` });
+    await addNote(
+      lead.id,
+      `AI escalated to human: ${CRISIS_REASON}. Lead said: ${quote(body)}. ${sent ? 'The fixed text with 988 and 911 was sent.' : earlier ? 'They already got the fixed text with 988 and 911 in the last day, so it was not sent again.' : 'The fixed text with 988 and 911 was NOT sent.'} Please read this one now.`,
+    );
+    await mailOwner({
+      subject: `READ NOW: ${lead.business} sent a text that reads like a crisis`,
+      text: `${body}\n\n${sent ? 'They were sent the fixed text with 988 and 911.' : earlier ? 'They already got the fixed text with 988 and 911 in the last day.' : 'No text was sent to them.'}`,
+    });
     return 'escalated_crisis';
   }
   // Their answer to the first text. They agreed to texts on the call, text 1 asked "is this ...?",
@@ -133,11 +146,14 @@ export async function handleInbound({ lead, phone, body, textId, send }) {
       await addNote(lead.id, `They answered the first text with ${quote(body)} (${why}). Nothing more was sent. Please read it.`);
       return notThem ? 'first_text_not_them' : 'escalated';
     }
-    if ((first || saysYes(body)) && await recordYes(phone, { body, textId })) {
+    if ((first || saysYes(body)) && (await recordYes(phone, { body, textId }))) {
       await addTag(lead.id, 'ai-outreach-eligible');
-      await addNote(lead.id, first
-        ? `Texting is open for this number: they answered ${quote(body)} to the first text "${consent.wording}"`
-        : `Written permission to text is on file: they replied ${quote(body)} to "${consent.wording}"`);
+      await addNote(
+        lead.id,
+        first
+          ? `Texting is open for this number: they answered ${quote(body)} to the first text "${consent.wording}"`
+          : `Written permission to text is on file: they replied ${quote(body)} to "${consent.wording}"`,
+      );
       if (tags.includes('ai-needs-human') || mode === 'off') return 'consent_recorded';
       // Text 2 carries the example flyers as pictures and is signed with a first name: whoever
       // sent text 1, or whose lead it is when the bot sent it.
