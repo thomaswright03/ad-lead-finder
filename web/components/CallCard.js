@@ -90,7 +90,7 @@ export default async function CallCard({ lead }) {
             Your screenshot of their ad <span aria-hidden="true">↗</span>
           </a>
         ) : (
-          <span className="cc-ads none">From your own list, no ad saved</span>
+          <span className="cc-ads none">No ad saved: this lead came from your own list</span>
         )}
       </div>
 
@@ -179,7 +179,8 @@ export default async function CallCard({ lead }) {
         )}
         {lead.phone && (
           <p className="muted">
-            Number found in {lead.phone_source || 'the ad'}
+            {/* Where the number came from, in the same words as the line under the Call button. */}
+            Number {lead.phone_source ? `found in ${lead.phone_source}` : lead.ad_library_url || lead.source === 'screenshot' ? 'found in the ad' : 'from your own list'}
             {lead.local_number ? ', Arizona number' : ''}. Wrong details? Use &ldquo;Edit details&rdquo; below.
           </p>
         )}

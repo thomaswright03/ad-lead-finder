@@ -670,7 +670,8 @@ input[type="file"] { width: 100%; font-size: var(--fs-sm); }
 .cc-phone { display: inline-flex; align-items: center; padding: var(--space-3) var(--space-5); border-radius: 14px; background: var(--soft); color: var(--muted); font-size: var(--fs-xl); font-weight: 700; font-variant-numeric: tabular-nums; }
 .cc-ads { display: inline-flex; align-items: center; gap: var(--space-2); padding: var(--space-3) var(--space-5); border-radius: 14px; border: 1.5px solid var(--line); background: var(--card); color: var(--ink); font-weight: 700; text-decoration: none; transition: border-color var(--t-fast) var(--ease), background-color var(--t-fast) var(--ease); }
 a.cc-ads:hover { border-color: var(--ink); background: var(--soft); }
-.cc-ads.none { color: var(--muted); font-weight: 500; border-style: dashed; }
+/* Not a link: plain words, nothing that looks like a button to press. */
+.cc-ads.none { color: var(--muted); font-weight: 500; font-size: var(--fs-sm); border: 0; background: none; padding: 0; }
 .callcard > .notice { margin: var(--space-3) 0 0; }
 
 .cc-outcome { margin-top: var(--space-6); gap: var(--space-3); }
