@@ -115,7 +115,8 @@ def own_photos(order: dict, photo: bytes | None, find=None) -> list[tuple[bytes,
     if not site:
         log.info("  no website found for %s", order.get("business"))
         return []
-    return (find or sitephotos.site_photos)(site)
+    about = " ".join(str(order.get(k) or "") for k in ("service", "trade"))
+    return (find or sitephotos.site_photos)(site, about=about)
 
 
 def build_all(order: dict, d: dict, photo: bytes | None, **kw) -> tuple[str, list]:
