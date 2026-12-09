@@ -17,9 +17,17 @@
   --ease: cubic-bezier(.2, 0, 0, 1); --ease-out: cubic-bezier(.22, 1, .36, 1); --ease-in-out: cubic-bezier(.65, 0, .35, 1);
   --t-fast: 150ms; --t-med: 220ms; --t-slow: 300ms;
 }
+/* Light or dark: the Theme button in the side menu (components/ThemeToggle.js) picks one and sets
+   data-theme on <html>; with no pick the app follows the phone or computer's own setting. */
+:root[data-theme="dark"] {
+  --bg: #12161d; --card: #1a202a; --ink: #e9edf3; --muted: #9aa5b5; --line: #2b3340; --soft: #222a36;
+  --accent: #8ea6ff; --accent-ink: #0f1a3d; --call: #4fd1a1; --call-ink: #06281c;
+  --good: #4fd1a1; --bad: #f08a7e; --warn: #f3c48f; --warn-bg: #3a2a17; --warn-ink: #f3c48f;
+  --shadow: none;
+}
 @media (prefers-color-scheme: dark) {
-  :root {
-    --bg: #12161d; --card: #1a202a; --ink: #e9edf3; --muted: #9aa5b5; --line: #2b3340; --soft: #222a36;
+  :root:not([data-theme="light"]) {
+      --bg: #12161d; --card: #1a202a; --ink: #e9edf3; --muted: #9aa5b5; --line: #2b3340; --soft: #222a36;
     --accent: #8ea6ff; --accent-ink: #0f1a3d; --call: #4fd1a1; --call-ink: #06281c;
     --good: #4fd1a1; --bad: #f08a7e; --warn: #f3c48f; --warn-bg: #3a2a17; --warn-ink: #f3c48f;
     --shadow: none;
@@ -434,6 +442,9 @@ input.wide-input { width: 100%; font-family: ui-monospace, Menlo, monospace; fon
 .side-me { margin-top: auto; display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); padding: var(--space-4) var(--space-3) 0; font-size: var(--fs-xs); color: var(--pl-dim); }
 .side-me button { background: none; border: 0; padding: 0; font: inherit; color: var(--pl-soft); cursor: pointer; text-decoration: underline; text-underline-offset: 3px; white-space: nowrap; }
 .side-menu, .side-shade { display: none; }
+.side-theme { margin-top: var(--space-4); }
+.side-theme .side-link { width: 100%; background: none; font: inherit; font-size: var(--fs-sm); cursor: pointer; text-align: left; }
+.side-theme svg { flex: none; margin: 0 -3px 0 -2px; }
 
 @media (min-width: 861px) {
   body:has(.side) { padding-left: var(--side-w); }
@@ -744,9 +755,11 @@ a.cc-ads:hover { border-color: var(--ink); background: var(--soft); }
    Each final card keeps one colour, in a fixed order checked for colour-blind readers on the white
    and the dark card; the table beside the pie carries every name and number in plain text. */
 .callstats { --cs-1: #257de0; --cs-2: #f47230; --cs-3: #00b894; --cs-4: #f2a600; --cs-5: #ee7fac; --cs-6: #008a17; --cs-7: #6a4ce2; --cs-8: #ec4647; --cs-quiet: #8a94a3; --cs-other: #c9cfd8; display: grid; gap: var(--space-4); margin: var(--space-4) 0 var(--space-6); }
+:root[data-theme="dark"] .callstats { --cs-1: #338ced; --cs-2: #e76624; --cs-3: #00a888; --cs-4: #d28e05; --cs-5: #e24d8b; --cs-6: #0aac23; --cs-7: #9887ef; --cs-8: #eb6263; --cs-quiet: #7b8696; --cs-other: #414b5a; }
 @media (prefers-color-scheme: dark) {
-  .callstats { --cs-1: #338ced; --cs-2: #e76624; --cs-3: #00a888; --cs-4: #d28e05; --cs-5: #e24d8b; --cs-6: #0aac23; --cs-7: #9887ef; --cs-8: #eb6263; --cs-quiet: #7b8696; --cs-other: #414b5a; }
+  :root:not([data-theme="light"]) .callstats { --cs-1: #338ced; --cs-2: #e76624; --cs-3: #00a888; --cs-4: #d28e05; --cs-5: #e24d8b; --cs-6: #0aac23; --cs-7: #9887ef; --cs-8: #eb6263; --cs-quiet: #7b8696; --cs-other: #414b5a; }
 }
+
 .callstats .card { margin: 0; }
 .callstats h3 { margin: 0; font-size: var(--fs-base); }
 .callstats .muted { margin: var(--space-1) 0 0; font-size: var(--fs-sm); }
