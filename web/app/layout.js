@@ -1,5 +1,8 @@
+import { Suspense } from 'react';
 import Live from '@/components/Live';
+import RouteFx from '@/components/RouteFx';
 import './globals.css';
+import './revamp.css';
 
 export const metadata = { title: { default: 'Lead calls', template: '%s · Lead calls' }, robots: { index: false, follow: false } };
 export const viewport = { width: 'device-width', initialScale: 1 };
@@ -12,7 +15,7 @@ export default function RootLayout({ children }) {
   return (
     <html lang="en" suppressHydrationWarning>
       <head><script dangerouslySetInnerHTML={{ __html: THEME }} /></head>
-      <body>{children}<Live /></body>
+      <body>{children}<Live /><Suspense><RouteFx /></Suspense></body>
     </html>
   );
 }
