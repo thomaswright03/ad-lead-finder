@@ -55,39 +55,60 @@ export default async function Report({ searchParams }) {
     from (select ${day} as d from activities where outcome <> 'note') x
     where d > ${t}::date - 14 group by d order by d desc`, []);
   const pct = (a, b) => (b ? `${Math.round((a / b) * 100)}%` : '–');
-  const funnels = await Promise.all(WINDOWS.map(([d]) => funnelFor(d).catch((e) => { console.error('Results not counted:', e.message); return null; })));
+  // One stretch of time at a time (30 days unless picked): the money, three headline numbers, then the six steps as bars.
+  const [span, name] = WINDOWS.find(([d]) => String(d) === sp?.days) || WINDOWS[2];
+  const within = String(name).toLowerCase();
+  const range = typeof sp?.range === 'string' ? sp.range : undefined;
+  const f = await funnelFor(span).catch((e) => { console.error('Results not counted:', e.message); return null; });
+  const top = f ? Math.max(1, ...STEPS.map(([what]) => f[what])) : 1;
   const labels = Object.fromEntries(Object.entries(OUTCOMES).map(([k, o]) => [k, o.label]));
 
   return (
     <>
       <Nav current="report" />
       <main>
-        <h1>Results</h1>
-        <p className="muted">From a lead found to a paid order. The percentage under each number is how many made it from the step before. Tap a number to see who it is.</p>
-        <div className="funnel-wrap">
-          <table className="funnel">
-            <thead><tr><th scope="col">Step</th>{WINDOWS.map(([d, label]) => <th key={d} scope="col">{label}</th>)}</tr></thead>
-            <tbody>
-              {STEPS.map(([what, label], i) => (
-                <tr key={what}>
-                  <th scope="row">{label}</th>
-                  {funnels.map((f, j) => (
-                    <td key={WINDOWS[j][0]}>
-                      {f ? <><Link href={`/report/list?what=${what}&days=${WINDOWS[j][0]}`} className="funnel-n">{f[what]}</Link>
-                        {i > 0 && <small>{rate(f[what], f[STEPS[i - 1][0]])}</small>}</> : <span className="muted">–</span>}
-                    </td>
-                  ))}
-                </tr>
-              ))}
-              <tr className="funnel-money">
-                <th scope="row">Money taken in</th>
-                {funnels.map((f, j) => <td key={WINDOWS[j][0]}>{f ? <Link href={`/report/list?what=paid&days=${WINDOWS[j][0]}`} className="funnel-n">{money(f.revenue)}</Link> : '–'}</td>)}
-              </tr>
-            </tbody>
-          </table>
+        <div className="rs-top">
+          <div>
+            <h1>Results</h1>
+            <p className="muted">From a lead found to a paid order. Tap a number to see who it is.</p>
+          </div>
+          <nav className="rs-range" aria-label="Days shown">
+            {WINDOWS.map(([d, label]) => (
+              <Link key={d} href={`/report?${new URLSearchParams({ ...(range ? { range } : {}), ...(d === 30 ? {} : { days: String(d) }) })}`} scroll={false}
+                className={d === span ? 'on' : undefined} aria-current={d === span ? 'true' : undefined}>{label}</Link>
+            ))}
+          </nav>
         </div>
+        {!f ? <p className="notice">These numbers could not be read just now. Reload the page.</p> : <>
+          <div className="rs-hero">
+            <Link href={`/report/list?what=paid&days=${span}`} className="rs-money">
+              <span>Money taken in</span>
+              <b>{money(f.revenue)}</b>
+              <small>{within} · {f.paid} paid {f.paid === 1 ? 'order' : 'orders'}</small>
+            </Link>
+            <div className="rs-kpi"><span>Leads found</span><CountUp value={f.found} /><small>{within}</small></div>
+            <div className="rs-kpi"><span>Said yes to texts</span><CountUp value={f.yes} /><small>{rate(f.yes, f.contacted)} of those contacted</small></div>
+            <div className="rs-kpi"><span>Paid orders</span><CountUp value={f.paid} /><small>{rate(f.paid, f.found)} of leads found</small></div>
+          </div>
+          <section className="rs-funnel">
+            <h3>From lead to paid order</h3>
+            <ol>
+              {STEPS.map(([what, label], i) => (
+                <li key={what}>
+                  <span className="rs-n">{i + 1}</span>
+                  <div className="rs-main">
+                    <b>{label}</b>
+                    <span className="rs-bar"><i style={{ width: `${Math.max(1.5, (f[what] / top) * 100)}%` }} /></span>
+                  </div>
+                  <span className="rs-rate">{i > 0 && <>{rate(f[what], f[STEPS[i - 1][0]])}<small>of the step before</small></>}</span>
+                  <Link href={`/report/list?what=${what}&days=${span}`} className="funnel-n" aria-label={`${label}: ${f[what]}. See who.`}>{f[what]}</Link>
+                </li>
+              ))}
+            </ol>
+          </section>
+        </>}
         <h3 className="sub">Calling</h3>
-        <CallStats range={typeof sp?.range === 'string' ? sp.range : undefined} />
+        <CallStats range={range} />
         <div className="tiles">
           <div><CountUp value={tot.today || 0} /><span>calls and messages today</span></div>
           <div><CountUp value={tot.week || 0} /><span>in the last 7 days</span></div>

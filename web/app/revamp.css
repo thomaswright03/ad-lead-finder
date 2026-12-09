@@ -214,3 +214,45 @@ html.theme-vt::view-transition-new(root) { animation: theme-open .6s var(--ease-
   .side, .side-link, .side-dot i, .cc-big, .cc-big i, .cc-sub, .callbtn, .tiles div, .list a, input, select, textarea, .convo { transition: none; }
   html.theme-vt::view-transition-new(root) { animation: none; }
 }
+
+/* ---- Results (app/report/page.js): the money, three headline numbers, then the steps as bars ---- */
+.rs-top { display: flex; justify-content: space-between; align-items: flex-end; gap: var(--space-4); flex-wrap: wrap; }
+.rs-top p { margin: 0; }
+.rs-range, .cs-range { display: inline-flex; gap: var(--space-half); padding: var(--space-1); border-radius: 14px; background: color-mix(in srgb, var(--ink) 6%, transparent); border: 0; }
+.rs-range a, .cs-range a { padding: var(--space-2) var(--space-4); border-radius: 10px; font-size: var(--fs-sm); font-weight: 600; color: var(--muted); text-decoration: none; white-space: nowrap; transition: color var(--t-fast) var(--ease), background-color var(--t-fast) var(--ease); }
+.rs-range a:hover { color: var(--ink); }
+.rs-range a.on, .cs-range a.on { background: var(--card); color: var(--ink); box-shadow: var(--shadow-sm); }
+.rs-hero { display: grid; grid-template-columns: 1.5fr repeat(3, 1fr); gap: var(--space-3); margin-top: var(--space-5); }
+.rs-money, .rs-kpi { border-radius: 20px; padding: var(--space-5); display: grid; gap: var(--space-1); align-content: space-between; min-height: 132px; }
+.rs-money span, .rs-kpi span { font-size: var(--fs-xs); font-weight: 700; letter-spacing: .08em; text-transform: uppercase; }
+.rs-money b, .rs-kpi b { font-size: var(--fs-4xl); line-height: 1.05; letter-spacing: -.035em; font-variant-numeric: tabular-nums; }
+.rs-money small, .rs-kpi small { font-size: var(--fs-sm); }
+.rs-money { position: relative; overflow: hidden; color: #fff; text-decoration: none; background: linear-gradient(135deg, #4f46e5, #7c3aed 60%, #0e9f72 130%); box-shadow: 0 22px 44px -18px rgba(79, 70, 229, .65), inset 0 1px 0 rgba(255, 255, 255, .25); transition: transform var(--t-med) var(--ease-out); }
+.rs-money::after { content: ""; position: absolute; width: 220px; height: 220px; right: -70px; top: -90px; border-radius: 50%; background: radial-gradient(closest-side, rgba(255, 255, 255, .28), transparent); }
+.rs-money:hover { transform: translateY(-2px); }
+.rs-money span, .rs-money small { opacity: .86; }
+.rs-kpi { background: var(--card); border: 1px solid var(--line); box-shadow: var(--shadow-sm); }
+.rs-kpi span, .rs-kpi small { color: var(--muted); }
+main > section.rs-funnel { padding: var(--space-6); border-radius: 22px; }
+.rs-funnel ol { list-style: none; margin: var(--space-2) 0 0; padding: 0; }
+.rs-funnel li { display: grid; grid-template-columns: 28px minmax(0, 1fr) 7.5em 3.5em; align-items: center; gap: var(--space-4); padding: var(--space-3) 0; animation: rise-in .5s var(--ease-out) backwards; animation-delay: calc(var(--k, 0) * 70ms + 150ms); }
+.rs-funnel li + li { border-top: 1px solid var(--line); }
+.rs-funnel li:nth-child(2) { --k: 1; } .rs-funnel li:nth-child(3) { --k: 2; } .rs-funnel li:nth-child(4) { --k: 3; } .rs-funnel li:nth-child(5) { --k: 4; } .rs-funnel li:nth-child(6) { --k: 5; }
+.rs-n { width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; font-size: var(--fs-xs); font-weight: 700; color: var(--accent); background: color-mix(in srgb, var(--accent) 12%, transparent); }
+.rs-main { display: grid; gap: var(--space-2); min-width: 0; }
+.rs-main b { font-weight: 600; font-size: var(--fs-md); }
+.rs-bar { display: block; height: 10px; border-radius: 999px; background: color-mix(in srgb, var(--ink) 6%, transparent); overflow: hidden; }
+.rs-bar i { display: block; height: 100%; border-radius: 999px; background: linear-gradient(90deg, var(--accent), var(--accent-2)); transform-origin: left center; animation: fill 1s var(--ease-out) backwards; animation-delay: calc(var(--k, 0) * 70ms + 300ms); }
+.rs-funnel li:last-child .rs-bar i { background: linear-gradient(90deg, var(--call), var(--call-2)); }
+.rs-rate { text-align: right; font-weight: 700; font-variant-numeric: tabular-nums; display: grid; }
+.rs-rate small { font-weight: 400; font-size: var(--fs-2xs); color: var(--muted); }
+.rs-funnel .funnel-n { text-align: right; font-size: var(--fs-2xl); letter-spacing: -.03em; font-variant-numeric: tabular-nums; min-height: 44px; display: grid; align-items: center; justify-content: end; }
+@media (max-width: 900px) { .rs-hero { grid-template-columns: 1fr 1fr 1fr; } .rs-money { grid-column: 1 / -1; } }
+@media (max-width: 640px) {
+  .rs-range { display: grid; grid-template-columns: repeat(3, 1fr); width: 100%; } .rs-range a { text-align: center; padding: var(--space-3) var(--space-1); }
+  .rs-kpi { padding: var(--space-3); min-height: 108px; } .rs-kpi b { font-size: var(--fs-2xl); } .rs-kpi span { font-size: var(--fs-3xs); letter-spacing: .04em; } .rs-kpi small { font-size: var(--fs-2xs); }
+  main > section.rs-funnel { padding: var(--space-4); }
+  .rs-funnel li { grid-template-columns: 24px minmax(0, 1fr) 3em; gap: var(--space-3); }
+  .rs-n { width: 24px; height: 24px; } .rs-rate { display: none; }
+}
+@media (prefers-reduced-motion: reduce) { .rs-funnel li, .rs-bar i { animation: none; } .rs-money:hover { transform: none; } }
