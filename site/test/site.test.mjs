@@ -206,3 +206,9 @@ test('Basic is no longer sold, but an order placed before still opens its pay li
   assert.equal(orderedPackage('basic-3')?.qty, 3);
   assert.equal(orderedPackage('quality')?.id, 'quality');
 });
+
+test('the no-photo wait matches the photo flow: website first, then a person, no photo asked of the customer', async () => {
+  const { NO_PHOTO_WAIT } = await import('../lib/site.js');
+  assert.ok(NO_PHOTO_WAIT.includes('your own website') && NO_PHOTO_WAIT.includes('an hour or two'));
+  assert.ok(!/send it|asking for one photo/.test(NO_PHOTO_WAIT));
+});

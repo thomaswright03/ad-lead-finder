@@ -4,6 +4,7 @@
 export const LATEST = {
   date: "December 9, 2026 (round 10 fixes: \"promo code\" wording, old Basic pay links, small polish)",
   frontend: [
+    "Order site, thank-you and pay pages (and the paid email): for an order with no photo, the text now matches the photo flow. We look on their website first, then free libraries; if nothing fits, it may take an hour or two longer and there is nothing for them to do (it no longer says we will ask them for a photo). Seen on the first live order of Dec 9 (WAS-1005).",
     "Order site: an old Basic order's pay link opens again (Basic can no longer be picked for a new order); the order form shows \"That code is not valid\" once, not twice.",
     "Calling app, Settings: the heading no longer repeats \"Settings / Settings\"; the Database backup card says each night's copy is restore-checked automatically (a test by hand in Neon is optional).",
     "/admin (both apps): when one app can't read the other's status, the row says what to do in plain words (for example, make ADMIN_STATUS_TOKEN the same in both Vercel projects) instead of a bare error number.",
