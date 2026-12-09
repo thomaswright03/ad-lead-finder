@@ -139,7 +139,7 @@ test('numbers outside our area codes are callable, need no Do Not Call check, an
   const intro = page.locator('main > p.muted').first();
   await expect(intro).toContainText('\u201cOutside area codes\u201d');
   await expect(intro).toContainText('screenshots skip the check');
-  await expect(intro).not.toContainText(/ldquo|rdquo|saved for later|only the area codes/);
+  await expect(intro).not.toContainText(/ldquo|rdquo|saved for later|We call and text only/);
   // The Import page's screenshot box states the same rule.
   await page.goto(`${WEB}/import`);
   const shots = page.locator('section.shots');
