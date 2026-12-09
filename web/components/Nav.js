@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { ViewTransition } from 'react';
 import { cookies } from 'next/headers';
 import { logout } from '@/lib/actions';
 import { isOwner, who } from '@/lib/auth';
@@ -12,6 +13,11 @@ import { watchNow } from '@/lib/watchdog';
 import { after } from 'next/server';
 import SideShell from './SideShell';
 import ThemeToggle from './ThemeToggle';
+
+// The bar beside the step you are on, and the one under its tab. Each has one name on every page, so
+// on a page change it slides from the old place to the new one ("glide" in app/revamp.css).
+/** @param {{ name: string, className: string }} props */
+const Glide = ({ name, className }) => <ViewTransition name={name} share="glide" default="none"><span className={className} /></ViewTransition>;
 
 // The menu. On the left, the seven pipeline steps in order with what is at each one now, then
 // Results. Across the top, the step you are in and its tabs: every older page is a tab of a step
@@ -46,6 +52,7 @@ export default async function Nav({ current, wide }) {
           {list.map((s) => (
             <li key={s.key} className={`${s.who}${s.key === place ? ' on' : ''}`}>
               <Link href={s.href} className="side-link" title={`${s.name}: ${s.line} (${WHO[s.who]})`} aria-current={s.key === place ? 'page' : undefined}>
+                {s.key === place && <Glide name="side-glide" className="side-glide" />}
                 <span className="side-dot"><i /></span>
                 <span className="side-name">{s.name}</span>
                 <span className="side-n">{s.value}</span>
@@ -56,6 +63,7 @@ export default async function Nav({ current, wide }) {
         </ol>
         <div className={`side-rest${place === RESULTS.key ? ' on' : ''}`}>
           <Link href={RESULTS.href} className="side-link" title="Results: the numbers" aria-current={place === RESULTS.key ? 'page' : undefined}>
+            {place === RESULTS.key && <Glide name="side-glide" className="side-glide" />}
             <span className="side-dot bars"><i /><i /><i /></span>
             <span className="side-name">{RESULTS.name}</span>
           </Link>
@@ -63,6 +71,7 @@ export default async function Nav({ current, wide }) {
         {owner && (
           <div className={`side-rest${place === SETTINGS.key ? ' on' : ''}`}>
             <Link href={SETTINGS.href} className="side-link" title="Settings: the latest update, switches and setup" aria-current={place === SETTINGS.key ? 'page' : undefined}>
+              {place === SETTINGS.key && <Glide name="side-glide" className="side-glide" />}
               <span className="side-dot gear"><i /></span>
               <span className="side-name">{SETTINGS.name}</span>
             </Link>
@@ -81,6 +90,7 @@ export default async function Nav({ current, wide }) {
               return (
                 <Link key={key} href={href} className={current === key ? 'on' : ''}>
                   {label}{count ? <span className={`count${hot ? ' hot' : ''}`}>{count}</span> : null}
+                  {current === key && <Glide name="tab-ink" className="tab-ink" />}
                 </Link>
               );
             })}

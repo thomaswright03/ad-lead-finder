@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import { flushSync } from 'react-dom';
 
 // Light or dark, picked in the side menu. "Auto" follows the phone or computer's own setting.
 // The pick is kept in a cookie; app/layout.js sets it before the page paints, so there is no flash.
@@ -13,8 +14,7 @@ export default function ThemeToggle() {
     const t = document.documentElement.dataset.theme;
     if (t === 'light' || t === 'dark') setTheme(t);
   }, []);
-  const pick = () => {
-    const t = NEXT[theme];
+  const apply = (t) => {
     if (t === 'auto') {
       delete document.documentElement.dataset.theme;
       document.cookie = 'theme=; path=/; max-age=0; samesite=lax';
@@ -23,6 +23,20 @@ export default function ThemeToggle() {
       document.cookie = `theme=${t}; path=/; max-age=31536000; samesite=lax`;
     }
     setTheme(t);
+  };
+  // The new colours open in a circle from the button (app/revamp.css, "theme-open"), where the
+  // browser can do that and the device has not asked for less motion; otherwise they just change.
+  const pick = (e) => {
+    const t = NEXT[theme];
+    const root = document.documentElement;
+    if (!document.startViewTransition || matchMedia('(prefers-reduced-motion: reduce)').matches) return apply(t);
+    const box = e.currentTarget.getBoundingClientRect();
+    root.style.setProperty('--tx', `${Math.round(box.left + 20)}px`);
+    root.style.setProperty('--ty', `${Math.round(box.top + box.height / 2)}px`);
+    root.classList.add('theme-vt');
+    const done = () => root.classList.remove('theme-vt');
+    document.startViewTransition(() => flushSync(() => apply(t))).finished.then(done, done);
+    return undefined;
   };
   return (
     <div className="side-theme">
