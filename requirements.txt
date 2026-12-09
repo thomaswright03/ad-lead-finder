@@ -1,6 +1,4 @@
 playwright>=1.48
-gspread>=6.1
-google-auth>=2.30
 pyyaml>=6.0
 pytest>=8.0
 pillow>=10.0   # flyer pictures (remake, orders) and their tests

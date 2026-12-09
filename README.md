@@ -112,23 +112,14 @@ To run the app locally: `cd web && npm install`, export `DATABASE_URL` (a throwa
 
 ## Step 2: flyers (Claude Code, no API key)
 
-**Lead flyers are switched off** (`remake.enabled: false` in `config.example.yaml`, and the daily run passes `--no-remake`): a lead never sees a flyer before paying, and a paid order gets its own flyer made from the order form, so a flyer for every new lead used the Claude plan on pictures nobody received. Flyers are made for paid orders (below). The rest of this section describes how a flyer is made, which is the same for both, and how to turn lead flyers back on if you ever want them.
-
-When lead flyers are on, after a run finds its leads it hands each one's ad (the image plus the caption, button, phone and city) to Claude Code with the prompt in `prompts/flyer-remake.md`. Claude tags what's wrong with the ad, finds a real photo of the customer's problem, and writes a 9:16 flyer plus a caption with hashtags. The flyer and notes are saved to `output/flyers/`, and with `DATABASE_URL` set they also show up on the lead's page in the calling app, with a "flyer ready" mark in the queue.
+Flyers are made only for **paid orders**: a lead never sees a flyer before paying, so the lead finder makes none (the code that remade every new lead's ad was removed in round 12). A paid order's details (the order form, or the texting bot's order) go to Claude Code with the flyer skill, which writes a 9:16 flyer plus a caption with hashtags.
 
 This uses your Claude subscription through the `claude` command line, not an Anthropic API key:
 
 - **On the Mac:** if Claude Code is installed and you are signed in, there is nothing to set up.
-- **Anywhere else (a GitHub daily run, another computer):** run `claude setup-token` once in Terminal, and save the token it prints as a GitHub secret named `CLAUDE_CODE_OAUTH_TOKEN` (or as an environment variable of that name on that computer). Treat it like a password: never paste it into chat or commit it.
+- **Anywhere else (a GitHub run, another computer):** run `claude setup-token` once in Terminal, and save the token it prints as a GitHub secret named `CLAUDE_CODE_OAUTH_TOKEN` (or as an environment variable of that name on that computer). Treat it like a password: never paste it into chat or commit it.
 
-Each flyer takes one to three minutes and counts against your Claude plan's usage, so `remake.max_per_run` in `config.yaml` caps it (10 by default). `--no-remake` skips this step, and it is skipped on `--dry-run` or when `claude` isn't installed. To make flyers for leads already in the database, or retry failures:
-
-```
-python -m leadfinder.remake --limit 5           # does nothing while remake.enabled is false
-python -m leadfinder.remake --limit 5 --force   # by hand only, for testing: makes them anyway
-```
-
-The calling app has no "make the flyer again" button on leads, and no workflow remakes lead flyers: a lead gets a flyer only by paying for an order. A paid order whose flyer failed is retried from the order site's Orders page.
+Each flyer takes one to three minutes and counts against your Claude plan's usage. The calling app has no "make the flyer again" button on leads, and no workflow makes lead flyers. A paid order whose flyer failed is retried from the order site's Orders page.
 
 **How a flyer is made.** Claude follows the flyer skill in `skills/flyer-remake/` (hooks by trade, a layout example, a checklist and the photo rules). Then the flyer is rendered to a picture, Claude looks at that picture and fixes what looks wrong (up to two passes).
 
@@ -136,9 +127,9 @@ The calling app has no "make the flyer again" button on leads, and no workflow r
 
 **Orders from the website.** `python -m leadfinder.orders --dir site/data` makes the flyer for every paid order the website has saved and puts it in `site/data/flyers/<order id>/` (the flyer, a picture of it, the notes, and a small status file). The price and deal come from the order form and are used exactly as typed; anything the customer left blank is left off the flyer and listed in the notes under "ASK THE CUSTOMER". Their own photo is the background when they sent one. `--include-unpaid` also makes flyers for orders not marked paid, and `--id` remakes a single order.
 
-To try changes on a side branch without touching the database, run the "Daily leads" workflow by hand on that branch with `example` set to a number (it remakes that many existing leads and saves old and new pictures to `example-out/` on the branch).
+To try flyer changes without touching the database, run the Golden set workflow on a branch (it makes flyers for made-up orders and checks them).
 
-Claude runs in an empty temporary folder with only read, write and web-search tools. The price, offer and deadline on a flyer may be made up; the notes list what to confirm with the owner. Edit `prompts/flyer-remake.md` to change how flyers are made.
+Claude runs in an empty temporary folder with only read, write and web-search tools. The price, offer and deadline on a paid flyer come only from the order; `leadfinder/factcheck.py` holds a flyer that says anything else, and the notes list what to confirm with the customer. Edit `prompts/flyer-remake.md` to change how flyers are made.
 
 ## Running it on your own computer
 
@@ -157,16 +148,11 @@ cp config.example.yaml config.yaml
 
 **Claude access.** Flyers and the bot use the Claude Code command line: signed in on the Mac, or `CLAUDE_CODE_OAUTH_TOKEN` set in your environment. The optional AI judging of ads (`ai.enabled: true`, off in production) is the only part that would use an Anthropic API key; leave it off unless you are experimenting.
 
-**Google Sheet (optional, local runs only).** Production keeps leads in Neon, not a Sheet.
-1. In Google Cloud Console, create a project, enable the **Google Sheets API**, and create a **service account**. Under Keys, add a JSON key and save it in this folder as `google-service-account.json`.
-2. Create a blank Google Sheet and share it (Editor) with the service account's email (it looks like `name@project.iam.gserviceaccount.com`).
-3. Paste the Sheet's ID (the long string in its URL between `/d/` and `/edit`) into `google_sheet.sheet_id` in `config.yaml`.
-
 ### Running it
 
 ```bash
 python -m leadfinder --dry-run --no-headless   # first time: watch it work, saves nothing
-python -m leadfinder --limit 10 --no-sheet     # check at most 10 companies, CSV only
+python -m leadfinder --limit 10                # check at most 10 companies
 python -m leadfinder                           # full run
 ```
 

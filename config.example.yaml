@@ -163,23 +163,7 @@ daily_target: 20
 # Stop a run once it has found this many leads (above the target, so a good run is not cut short).
 target_leads: 40
 
-# Lead flyers: remaking each new lead's ad into a flyer with Claude Code (prompts/flyer-remake.md).
-# Off: a lead never sees a flyer before paying, and a paid order gets its own flyer made from the
-# order form (leadfinder/orders.py), so lead flyers used the Claude plan's usage on pictures nobody
-# received. The daily run passes --no-remake as well, and `python -m leadfinder.remake` does nothing
-# while this is off (only --force, by hand, overrides it). No lead gets a flyer before paying.
-remake:
-  enabled: false
-  max_per_run: 10          # each flyer takes a few minutes and uses your Claude plan's usage
-  timeout_seconds: 600
-  # The model and the Claude Code version are pinned in claude.json at the top of the repository.
-
 # Storage: if a DATABASE_URL is set in the environment, leads and the "never repeat"
-# memory go to that Postgres (Neon) database, which the calling app in web/ reads.
-# The Google Sheet below is optional and stays empty by default.
-google_sheet:
-  sheet_id: ""             # the long ID in the sheet's URL
-  credentials_file: google-service-account.json
-  tab: Leads
-
+# memory go to that Postgres (Neon) database, which the calling app in web/ reads. Without
+# one (a local try-out), they go to the SQLite file below and to CSV files in output/.
 db_path: data/leads.db

@@ -1,4 +1,4 @@
-"""Write scored leads to a Google Sheet (and always to a local CSV as a backup)."""
+"""Write scored leads to local CSV files (production keeps them in the database)."""
 
 from __future__ import annotations
 
@@ -39,7 +39,7 @@ HEADERS = [
 ]
 
 
-def lead_row(lead: ScoredLead, for_sheet: bool) -> list:
+def lead_row(lead: ScoredLead) -> list:
     ad = lead.ad
     img = ad.image_urls[0] if ad.image_urls else ""
     breakdown = ", ".join(k for k, v in lead.breakdown.items() if v)
@@ -60,7 +60,7 @@ def lead_row(lead: ScoredLead, for_sheet: bool) -> list:
         lead.days_up,
         lead.page_active_ads,
         ad.page_like_count if ad.page_like_count is not None else "",
-        f'=IMAGE("{img}")' if (for_sheet and img) else img,
+        img,
         ad.ad_library_url,
         ad.page_url,
         (ad.body_text or "")[:500],
@@ -134,25 +134,5 @@ def write_csv(leads: list[ScoredLead], out_dir: str | Path = "output") -> Path:
         if new:
             w.writerow(HEADERS)
         for lead in leads:
-            w.writerow(lead_row(lead, for_sheet=False))
+            w.writerow(lead_row(lead))
     return path
-
-
-def write_sheet(leads: list[ScoredLead], sheet_id: str, credentials_file: str, tab: str = "Leads", hand_list: bool = False) -> str:
-    import gspread  # imported here so CSV-only runs don't need Google libraries
-
-    headers = HAND_HEADERS if hand_list else HEADERS
-    gc = gspread.service_account(filename=credentials_file)
-    sh = gc.open_by_key(sheet_id)
-    try:
-        ws = sh.worksheet(tab)
-    except gspread.WorksheetNotFound:
-        ws = sh.add_worksheet(title=tab, rows=1000, cols=len(headers))
-    if ws.row_values(1) != headers:
-        ws.update(range_name="A1", values=[headers])
-        ws.freeze(rows=1)
-        ws.format(f"A1:{chr(64 + len(headers))}1", {"textFormat": {"bold": True}})
-    if leads:
-        rows = [hand_row(l) if hand_list else lead_row(l, for_sheet=True) for l in leads]
-        ws.append_rows(rows, value_input_option="USER_ENTERED")  # type: ignore[arg-type]
-    return sh.url

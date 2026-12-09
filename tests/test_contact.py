@@ -129,7 +129,7 @@ def _run(monkeypatch, tmp_path, page_ads, website=None, page_contact=("", "", "n
     async def contact(page, url, **kw):
         return page_contact
 
-    args = SimpleNamespace(limit=None, dry_run=True, no_sheet=True)
+    args = SimpleNamespace(limit=None, dry_run=True)
     return m.Run({"filters": {"min_days_running": 1}}, args, Store(tmp_path / "leads.db"), fetch_page_ads=fetch_ads, fetch_page_contact=contact)
 
 

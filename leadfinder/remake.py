@@ -14,7 +14,6 @@ Paid orders get their flyer from leadfinder/orders.py, which does not depend on 
 
 from __future__ import annotations
 
-import argparse
 import logging
 import os
 import shutil
@@ -484,82 +483,3 @@ def remake(
                 for f in Path(tmp).glob("*"):
                     if f.is_file() and (f.name.startswith(("crop-", "pick", "photos")) or f.name == "offered.json"):
                         shutil.copy(f, Path(debug_dir) / f.name)
-
-
-def lead_details(lead) -> dict:
-    """The fields ``remake`` needs, from a ScoredLead."""
-    ad = lead.ad
-    return {
-        "business": ad.page_name,
-        "trade": lead.trade,
-        "city": lead.city,
-        "phone": lead.phone,
-        "button": ad.cta_text or ad.cta_type,
-        "days_running": ad.days_running,
-        "post_text": ad.body_text,
-        "ad_image_url": ad.image_urls[0] if ad.image_urls else "",
-    }
-
-
-def save_files(page_id: str, business: str, flyer: Flyer, out_dir: str | Path = "output/flyers") -> Path:
-    Path(out_dir).mkdir(parents=True, exist_ok=True)
-    safe = "".join(c if c.isalnum() else "-" for c in business).strip("-")[:40] or "lead"
-    path = Path(out_dir) / f"{safe}-{page_id}.html"
-    path.write_text(flyer.html)
-    path.with_suffix(".md").write_text(flyer.notes)
-    if flyer.png:
-        path.with_suffix(".png").write_bytes(flyer.png)
-    return path
-
-
-def lead_flyers_enabled(config_path: str | Path | None = None) -> bool:
-    """remake.enabled from config.yaml (or config.example.yaml when there is none). Off by default."""
-    import yaml
-
-    for p in [Path(config_path)] if config_path else [ROOT / "config.yaml", ROOT / "config.example.yaml"]:
-        if p.exists():
-            cfg = yaml.safe_load(p.read_text()) or {}
-            return bool((cfg.get("remake") or {}).get("enabled", False))
-    return False
-
-
-def main(argv: list[str] | None = None) -> int:
-    from .pgstore import PgStore, database_url, load_dotenv
-
-    ap = argparse.ArgumentParser(prog="leadfinder.remake")
-    ap.add_argument("--limit", type=int, default=10, help="Remake at most this many leads")
-    ap.add_argument("--retry-failed", action="store_true", help="Also retry leads whose remake failed before")
-    ap.add_argument("--model", default=None)
-    ap.add_argument("--config", default=None, help="Config file (default config.yaml, else config.example.yaml)")
-    ap.add_argument("--force", action="store_true", help="Remake even though remake.enabled is false (by hand only; never used by a workflow)")
-    args = ap.parse_args(argv)
-    logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s", datefmt="%H:%M:%S")
-    if not args.force and not lead_flyers_enabled(args.config):
-        log.info("Lead flyers are off (remake.enabled is false): no lead gets a flyer before paying. Nothing made.")
-        return 0
-    load_dotenv()
-    if not database_url():
-        raise SystemExit("Set DATABASE_URL (in .env) first: this command remakes leads stored in the database.")
-    if not available():
-        raise SystemExit("The `claude` command isn't installed. Install Claude Code, then run `claude setup-token`.")
-    store = PgStore()
-    todo = store.leads_without_flyer(args.limit, args.retry_failed)
-    log.info("%d lead(s) to remake", len(todo))
-    made = 0
-    used = store.used_photos()
-    for d in todo:
-        log.info("Remaking %s", d["business"])
-        flyer = remake(d, model=args.model, used_photos=used)
-        store.save_flyer(d["page_id"], flyer)
-        if flyer and flyer.needs_photo:
-            log.info("  no photo passed: marked for a hand-picked photo")
-        elif flyer:
-            used.add(flyer.photo_page)
-            made += 1
-            log.info("  saved: %s (problems: %s)", save_files(d["page_id"], d["business"], flyer), flyer.tags or "n/a")
-    log.info("Done: %d of %d flyers made", made, len(todo))
-    return 0
-
-
-if __name__ == "__main__":
-    main()

@@ -82,9 +82,9 @@ def test_scoring_math_with_mocked_claude(monkeypatch):
     # data: 2 (days) + 1 (ads)  ai: 2 + 1 + 0 + 1 + 1 + 0
     assert lead.score == 8
     assert lead.phone == "602-555-0142"  # falls back to the post text
-    row = lead_row(lead, for_sheet=True)
+    row = lead_row(lead)
     assert len(row) == len(HEADERS)
-    assert row[HEADERS.index("Ad image")].startswith('=IMAGE("')
+    assert row[HEADERS.index("Ad image")].startswith("http")
     assert lead.quality == "terrible"
 
 
@@ -123,7 +123,7 @@ def test_only_terrible_ads_become_leads_and_accounts_never_repeat(tmp_path, monk
     from leadfinder.store import Store
 
     monkeypatch.chdir(tmp_path)
-    args = SimpleNamespace(limit=None, dry_run=False, no_sheet=True)
+    args = SimpleNamespace(limit=None, dry_run=False)
     scorer = _fake_scorer({"Desert Pipe Pros": "terrible", "Valley Pool Guys": "decent"})
     store = Store(tmp_path / "leads.db")
     fetch = _fake_fetch(_by_page())
@@ -178,7 +178,7 @@ def test_no_ai_run_lists_page_check_passes_and_remembers_failures(tmp_path, monk
     from leadfinder.store import Store
 
     monkeypatch.chdir(tmp_path)
-    args = SimpleNamespace(limit=None, dry_run=False, no_sheet=True)
+    args = SimpleNamespace(limit=None, dry_run=False)
     pages = _by_page()
     pages["p7"] = pages["p7"] + _page((40, True, 1))  # Valley Pool Guys also runs a video ad
     fetch = _fake_fetch(pages)
@@ -187,7 +187,7 @@ def test_no_ai_run_lists_page_check_passes_and_remembers_failures(tmp_path, monk
     assert [l.ad.page_name for l in run.leads] == ["Desert Pipe Pros"]
     assert run.leads[0].phone == "602-555-0142"  # from the post text, no AI
     assert run.failed == {"runs a video ad": 1}
-    row = lead_row(run.leads[0], for_sheet=False)
+    row = lead_row(run.leads[0])
     assert len(row) == len(HEADERS)
     assert row[HEADERS.index("Score")] == "" and row[HEADERS.index("Ad quality")] == ""
     assert row[HEADERS.index("Phone source")] == "text"
@@ -202,7 +202,7 @@ def test_dry_run_remembers_nothing(tmp_path, monkeypatch):
     from leadfinder.store import Store
 
     monkeypatch.chdir(tmp_path)
-    args = SimpleNamespace(limit=None, dry_run=True, no_sheet=True)
+    args = SimpleNamespace(limit=None, dry_run=True)
     run = Run({"filters": STRICT}, args, Store(tmp_path / "leads.db"), fetch_page_ads=_fake_fetch(_by_page()))
     asyncio.run(run.handle(boosted_ads()))
     assert len(run.leads) == 2
@@ -436,7 +436,7 @@ def test_no_phone_routing_page_lookup_then_message_by_hand(tmp_path, monkeypatch
     monkeypatch.setattr(m, "find_phone", lambda ad, use_ocr=True: ("", ""))  # nothing in the ad
     monkeypatch.setattr(m, "phone_from_text", lambda text: "")  # nor in the company's other ads
     contact = _contact({"https://www.facebook.com/DesertPipePros": ("602-555-0100", "hi@dpp.com", "ok")})
-    args = SimpleNamespace(limit=None, dry_run=False, no_sheet=True)
+    args = SimpleNamespace(limit=None, dry_run=False)
     cfg = {"cities": ["Phoenix"], "filters": STRICT}
     run = m.Run(cfg, args, Store(tmp_path / "leads.db"), fetch_page_ads=_fake_fetch(_by_page()), fetch_page_contact=contact)
     asyncio.run(run.handle(boosted_ads()))
@@ -467,7 +467,7 @@ def test_no_phone_dropped_when_message_by_hand_is_off(tmp_path, monkeypatch):
     monkeypatch.setattr(m, "find_phone", lambda ad, use_ocr=True: ("", ""))
     monkeypatch.setattr(m, "phone_from_text", lambda text: "")
     monkeypatch.setattr(m, "maps_phone", lambda name, city: "")
-    args = SimpleNamespace(limit=None, dry_run=False, no_sheet=True)
+    args = SimpleNamespace(limit=None, dry_run=False)
     cfg = {"filters": {**STRICT, "message_by_hand": False}}
     run = m.Run(cfg, args, Store(tmp_path / "leads.db"), fetch_page_ads=_fake_fetch(_by_page()), fetch_page_contact=_contact({}))
     asyncio.run(run.handle(boosted_ads()))
@@ -563,7 +563,7 @@ def test_local_area_codes_rank_first_but_nothing_is_dropped():
     near2 = plain_lead(base, 1, "602-555-0100", "text")
     near2.lazy_score, near2.local_number = 2, True
     assert [l.phone for l in ranked([far, near, near2])] == ["602-555-0100", "480-508-0758", "916-209-0016"]
-    row = lead_row(far, for_sheet=False)
+    row = lead_row(far)
     assert row[HEADERS.index("Local number")] == "no" and len(row) == len(HEADERS)
 
 
@@ -924,7 +924,7 @@ def test_run_counts_why_ads_were_set_aside_and_reports_the_target(tmp_path, monk
     from leadfinder.store import Store
 
     monkeypatch.chdir(tmp_path)
-    args = SimpleNamespace(limit=None, dry_run=False, no_sheet=True)
+    args = SimpleNamespace(limit=None, dry_run=False)
     run = Run({"filters": STRICT, "daily_target": 20}, args, Store(tmp_path / "leads.db"), fetch_page_ads=_fake_fetch(_by_page()))
     asyncio.run(run.handle(boosted_ads()))
     asyncio.run(run.handle(boosted_ads()))  # the same ads again: counted as already checked
@@ -1006,7 +1006,7 @@ def test_a_lead_shows_its_longest_running_ad_not_the_sample_ads_age():
     sample = _page((133, False, 1))[0]
     lead = plain_lead(sample, 5, "480-555-0100", "text", longest_days=189)
     assert lead.days_up == 189 and sample.days_running == 133
-    assert lead_row(lead, for_sheet=False)[HEADERS.index("Days running")] == 189
+    assert lead_row(lead)[HEADERS.index("Days running")] == 189
     assert hand_row(lead)[HAND_HEADERS.index("Days running")] == 189
     assert plain_lead(sample, 5).days_up == 133  # unknown longest: the ad's own age
 

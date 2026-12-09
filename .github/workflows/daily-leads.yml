@@ -19,9 +19,6 @@ on:
       limit:
         description: "Check at most this many companies (blank = full run)"
         required: false
-      example:
-        description: "Test only: remake this many existing leads and save old vs new images to this branch (no database changes)"
-        required: false
       orders:
         description: "Only make flyers for paid website orders (the website starts this when an order is paid)"
         required: false
@@ -83,7 +80,7 @@ jobs:
         run: python -m leadfinder.runs --job orders --result "${{ job.status }}" || { echo "::error::The run could not be recorded (the owner was emailed directly where Resend is set)."; exit 1; }
 
   leads:
-    if: ${{ !inputs.example && !inputs.orders }}
+    if: ${{ !inputs.orders }}
     runs-on: ubuntu-latest
     # Searching stops after scrape.search_minutes; paid-order flyers come first (rarely more than a few).
     timeout-minutes: 150
@@ -145,15 +142,13 @@ jobs:
       - name: Record the paid-order flyer run if it failed
         if: steps.orders.outcome == 'failure'
         run: python -m leadfinder.runs --job orders --result failure || { echo "::error::The run could not be recorded (the owner was emailed directly where Resend is set)."; exit 1; }
-      # Lead flyers are no longer made here (remake.enabled is false in config.example.yaml): a lead
-      # never sees a flyer before paying, and a paid order gets its own flyer, so they used the
-      # Claude plan for pictures nobody received. The whole run is spent finding leads instead.
+      # No flyers are made for leads: a lead never sees a flyer before paying, and a paid order
+      # gets its own flyer (the orders step above). The whole run is spent finding leads.
       - name: Find leads
         run: |
           cp config.example.yaml config.yaml
-          args="--no-sheet"
-          if [ -n "$LIMIT" ]; then args="$args --limit $LIMIT"; fi
-          args="$args --no-remake"
+          args=""
+          if [ -n "$LIMIT" ]; then args="--limit $LIMIT"; fi
           python -m leadfinder $args 2>&1 | tee run.log
       - name: Record the run (and email the owner if it failed or saved too few leads)
         if: always()
@@ -167,49 +162,3 @@ jobs:
           name: run-log
           path: run.log
           retention-days: 14
-
-  # One-off comparison for reviewing flyer changes before they go live. Reads leads, writes
-  # nothing to the database, and saves the images to example-out/ on the branch it ran from.
-  example:
-    if: ${{ inputs.example && !inputs.orders }}
-    runs-on: ubuntu-latest
-    timeout-minutes: 45
-    permissions:
-      contents: write
-    env:
-      DATABASE_URL: ${{ secrets.DATABASE_URL }}
-      CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
-      PEXELS_API_KEY: ${{ secrets.PEXELS_API_KEY }}   # optional, free: flyer photo search on Pexels
-      COUNT: ${{ inputs.example }}
-    steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-python@v7
-        with:
-          python-version: "3.12"
-      - uses: actions/setup-node@v7
-        with:
-          node-version: 22
-      - name: Install
-        run: |
-          pip install -q -r requirements.txt pillow
-          python -m playwright install --with-deps chromium
-          npm install -g --silent "@anthropic-ai/claude-code@$(python -m leadfinder.pins cli)"   # pinned in claude.json
-          echo "Using $(python -m leadfinder.pins)"
-          bash scripts/fetch-skills.sh   # design skill at the commit pinned in claude.json
-      - name: Remake and compare
-        run: |
-          if [ "$COUNT" = "order" ]; then
-            # Pretend website orders saved under example-in/ in the website's own layout.
-            python -m leadfinder.orders --dir example-in --include-unpaid 2>&1 | tee example-out.log
-            mkdir -p example-out && cp -r example-in/flyers example-out/order-flyers
-            exit 0
-          fi
-          case "$COUNT" in ''|*[!0-9]*) COUNT=2;; esac
-          python -m leadfinder.example --limit "$COUNT" --out example-out 2>&1 | tee example-out.log
-      - name: Save the images to this branch
-        run: |
-          mkdir -p example-out && mv example-out.log example-out/run.log
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add -f example-out
-          git commit -q -m "Example flyers: old vs new" && git push -q origin "HEAD:${GITHUB_REF_NAME}"

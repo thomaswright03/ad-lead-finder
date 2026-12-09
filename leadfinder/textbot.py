@@ -54,7 +54,6 @@ log = logging.getLogger(__name__)
 # hands it out). Copies of the same file are read by the site and the calling app.
 PRICE_LIST = json.loads((Path(__file__).resolve().parent.parent / "prices.json").read_text())
 PROMO_CODE = (os.environ.get("PROMO_CODE") or PRICE_LIST["promo"]["code"]).strip().upper()
-PROMO_PERCENT = PRICE_LIST["promo"]["percent"]
 LOWEST = min(p["promo"] for p in PRICE_LIST["packages"])
 PRICE = os.environ.get("TEXT_PRICE", f"${LOWEST:.2f} with promo code {PROMO_CODE}")
 SITE = os.environ.get("TEXT_SITE", "wrightaisolutions.org")

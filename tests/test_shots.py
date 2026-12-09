@@ -102,17 +102,6 @@ def test_unreadable_or_empty_screenshot_fails_with_a_reason(db):
     assert db.execute("select result from ad_shots where status = 'failed' order by id desc").fetchone()[0].startswith("No ad")
 
 
-def test_flyer_maker_gets_the_texted_picture(db):
-    from leadfinder.pgstore import PgStore
-
-    _shot(db)
-    shots.work(db, read=lambda p: [Found("Sunny Pools", phone="480-555-0199")], lookup=lambda b, c: "")
-    store = PgStore.__new__(PgStore)
-    store.db = db
-    [d] = store.leads_without_flyer(page_ids=["shot:4805550199"])
-    assert d["ad_image"][1] == "image/png" and d["ad_image"][0].startswith(b"\x89PNG")
-
-
 def test_failure_paths_are_counted_and_a_claude_failure_fails_the_run(db, tmp_path, monkeypatch):
     _shot(db)  # Claude could not run
     db.execute("insert into ad_shots (media_ids) values (%s)", ([987654321],))  # pictures not saved
@@ -150,27 +139,16 @@ def test_screenshots_arriving_during_a_run_are_read_by_the_same_run(db):
     assert len(calls) == 2 and len(added) == 2 and stats["shots"] == 2 and stats["added"] == 2
 
 
-def test_remake_makes_no_lead_flyer_while_lead_flyers_are_off(tmp_path, monkeypatch):
-    """No lead gets a flyer before paying: with remake.enabled false (the default config) the
-    command stops before it looks at the database or Claude."""
-    from leadfinder import remake as remaker
-
-    assert remaker.lead_flyers_enabled(remaker.ROOT / "config.example.yaml") is False
-    monkeypatch.setenv("DATABASE_URL", "postgresql://nobody@127.0.0.1:1/none")
-    monkeypatch.setattr(remaker, "available", lambda *a, **k: (_ for _ in ()).throw(AssertionError("Claude was asked")))
-    assert remaker.main(["--limit", "3", "--config", str(remaker.ROOT / "config.example.yaml")]) == 0
-    off = tmp_path / "off.yaml"
-    off.write_text("remake:\n  max_per_run: 3\n")  # no "enabled" line: off
-    assert remaker.lead_flyers_enabled(off) is False
-    on = tmp_path / "on.yaml"
-    on.write_text("remake:\n  enabled: true\n")
-    assert remaker.lead_flyers_enabled(on) is True
-
-
 def test_no_workflow_or_lead_page_remakes_lead_flyers():
     root = Path(__file__).resolve().parent.parent
     for wf in (root / ".github/workflows").glob("*.yml"):
         assert "leadfinder.remake" not in wf.read_text(), f"{wf.name} makes lead flyers"
+    import leadfinder.remake as remaker
+    from leadfinder.__main__ import Run
+    from leadfinder.pgstore import PgStore
+
+    # The code that remade every lead's ad is gone, not just switched off (round 12).
+    assert not hasattr(Run, "remake_ads") and not hasattr(PgStore, "save_flyer") and not hasattr(remaker, "main")
     assert not (root / "web/components/RemakeFlyer.js").exists()
     assert "remakeFlyer" not in (root / "web/lib/actions.js").read_text()
     assert "RemakeFlyer" not in (root / "web/components/LeadMore.js").read_text()
