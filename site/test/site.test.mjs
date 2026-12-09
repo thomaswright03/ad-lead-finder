@@ -469,3 +469,28 @@ test('phone numbers are shown one way everywhere', () => {
   assert.equal(showPhone('555-0100'), '555-0100'); // not a full number: shown as typed
   assert.equal(showPhone(''), '');
 });
+
+test('/admin says network failures in plain words, and the Stripe check uses STRIPE_API_URL', async () => {
+  const { plainError } = await import('../lib/statusCore.js');
+  assert.match(plainError(Object.assign(new TypeError('fetch failed'), { cause: { code: 'ENOTFOUND' } })), /address could not be found/);
+  assert.equal(plainError(new TypeError('fetch failed')), 'the connection failed');
+  assert.match(plainError(Object.assign(new Error('x'), { name: 'TimeoutError' })), /did not answer in time/);
+  const { stripeKey, timed } = await import('../lib/health.js');
+  const keep = { key: process.env.STRIPE_SECRET_KEY, api: process.env.STRIPE_API_URL };
+  process.env.STRIPE_SECRET_KEY = 'sk_test_x';
+  process.env.STRIPE_API_URL = 'http://127.0.0.1:9/v1'; // nothing listens on port 9
+  try {
+    const r = await timed(stripeKey);
+    assert.equal(r.level, 'fail');
+    assert.match(r.detail, /127\.0\.0\.1/); // asked the test address, not api.stripe.com
+    assert.doesNotMatch(r.detail, /ECONNREFUSED|fetch failed/);
+  } finally {
+    for (const [k, v] of [
+      ['STRIPE_SECRET_KEY', keep.key],
+      ['STRIPE_API_URL', keep.api],
+    ]) {
+      if (v === undefined) delete process.env[k];
+      else process.env[k] = v;
+    }
+  }
+});

@@ -1,7 +1,7 @@
 import crypto from 'node:crypto';
 // Stripe Checkout over its REST API (no SDK). Only used when STRIPE_SECRET_KEY is set.
 // STRIPE_API_URL is only for tests (a server that never answers); it is never set in production.
-const API = () => process.env.STRIPE_API_URL || 'https://api.stripe.com/v1';
+export const API = () => process.env.STRIPE_API_URL || 'https://api.stripe.com/v1';
 /** Stripe gets this long to answer before the customer is shown the "nothing was charged" message. */
 const STRIPE_TIMEOUT_MS = 10_000;
 

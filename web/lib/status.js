@@ -1,7 +1,7 @@
 import { sql } from './db';
 import { mailOn } from './mail';
 import { ensureSchema } from './schema';
-import { appRows, assemble, databaseRows, otherAppUrl, remoteRows } from './statusCore';
+import { appRows, assemble, databaseRows, otherAppUrl, plainError, remoteRows } from './statusCore';
 import { twilioOn } from './twilio';
 import { logged } from './log.js';
 
@@ -21,7 +21,7 @@ async function twilioAccount() {
       signal: AbortSignal.timeout(8_000),
     });
   } catch (e) {
-    return { status: 'down', detail: `Twilio did not answer (${e.name === 'TimeoutError' ? 'no answer in 8 seconds' : e.message}).` };
+    return { status: 'down', detail: `Twilio did not answer: ${plainError(e)}.` };
   }
   const json = await res.json().catch(() => ({}));
   if (!res.ok) return { status: 'down', detail: `Twilio refused the account details (${json.message || res.status}). Check the Twilio settings.` };

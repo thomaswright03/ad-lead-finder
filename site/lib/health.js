@@ -2,6 +2,8 @@
 // and never shows a secret: only whether a setting exists and what the service says back.
 import { dbOn, sql, tables } from './db';
 import { listOrders } from './store';
+import { plainError } from './statusCore';
+import { API as stripeApi } from './stripe';
 
 const LIMIT_MS = 6000;
 const ok = (detail, extra) => ({ level: 'ok', detail, ...extra });
@@ -15,7 +17,7 @@ export async function timed(fn) {
     const r = await Promise.race([fn(), new Promise((_, rej) => setTimeout(() => rej(new Error(`no answer in ${LIMIT_MS / 1000}s`)), LIMIT_MS))]);
     return { ...r, ms: Date.now() - t };
   } catch (e) {
-    return { ...fail(e.message || String(e)), ms: Date.now() - t };
+    return { ...fail(`Could not check: ${plainError(e)}.`), ms: Date.now() - t };
   }
 }
 
@@ -24,7 +26,7 @@ async function getJson(url, headers) {
   try {
     res = await fetch(url, { headers, cache: 'no-store', signal: AbortSignal.timeout(8_000) });
   } catch (e) {
-    throw new Error(`Couldn\u2019t reach ${new URL(url).host}: ${e.cause?.code || e.message}`);
+    throw new Error(`Couldn\u2019t reach ${new URL(url).host}: ${plainError(e)}`);
   }
   const json = await res.json().catch(() => ({}));
   return { res, json };
@@ -45,7 +47,7 @@ export async function stripeKey() {
   const key = process.env.STRIPE_SECRET_KEY;
   if (!key) return off('STRIPE_SECRET_KEY is not set, so customers can’t pay by card.');
   const mode = key.includes('_live_') ? 'live' : 'test';
-  const { res, json } = await getJson('https://api.stripe.com/v1/balance', stripeHeaders());
+  const { res, json } = await getJson(`${stripeApi()}/balance`, stripeHeaders());
   if (!res.ok) return fail(`Stripe rejected the key: ${json.error?.message || res.status}`);
   const pending = (json.pending || []).find((b) => b.currency === 'usd')?.amount ?? 0;
   const avail = (json.available || []).find((b) => b.currency === 'usd')?.amount ?? 0;
@@ -57,7 +59,7 @@ export async function stripeKey() {
 export async function stripeWebhook() {
   if (!process.env.STRIPE_SECRET_KEY) return off('Needs Stripe first.');
   const secret = Boolean(process.env.STRIPE_WEBHOOK_SECRET);
-  const { res, json } = await getJson('https://api.stripe.com/v1/webhook_endpoints?limit=100', stripeHeaders());
+  const { res, json } = await getJson(`${stripeApi()}/webhook_endpoints?limit=100`, stripeHeaders());
   if (!res.ok) {
     return secret
       ? warn(`STRIPE_WEBHOOK_SECRET is set, but the key can’t list webhooks to confirm it: ${json.error?.message || res.status}`)

@@ -222,11 +222,28 @@ export function leadsState(s, days, n, now = new Date()) {
   return { ...s, last_success: last_success || s.last_success, detail: `${dayLine}${soFar} ${n} leads to call saved in the last 26 hours.`.trim() };
 }
 
+/**
+ * A failed network call in words the owner can act on, instead of ENOTFOUND or "fetch failed".
+ * @param {any} e
+ */
+export function plainError(e) {
+  const code = e?.cause?.code || e?.code || '';
+  const name = e?.name || '';
+  if (name === 'TimeoutError' || name === 'AbortError' || code === 'UND_ERR_CONNECT_TIMEOUT' || code === 'ETIMEDOUT' || /no answer in/.test(e?.message || ''))
+    return 'it did not answer in time';
+  if (code === 'ENOTFOUND' || code === 'EAI_AGAIN') return 'its address could not be found (a wrong address, or no internet connection here)';
+  if (code === 'ECONNREFUSED') return 'nothing answered at that address (the service may be down)';
+  if (code === 'ECONNRESET' || code === 'UND_ERR_SOCKET') return 'the connection dropped part way';
+  if (/certificate|CERT_|SSL/i.test(`${code} ${e?.message || ''}`)) return 'its security certificate was refused';
+  if ((e?.message || '') === 'fetch failed') return 'the connection failed';
+  return String(e?.message || e);
+}
+
 async function timed(fn) {
   try {
     return await Promise.race([fn(), new Promise((_, rej) => setTimeout(() => rej(new Error(`no answer in ${LIMIT_MS / 1000} s`)), LIMIT_MS))]);
   } catch (e) {
-    return { status: 'down', detail: `Could not check: ${e.message || e}` };
+    return { status: 'down', detail: `Could not check: ${plainError(e)}.` };
   }
 }
 
@@ -550,7 +567,7 @@ export async function remoteRows(app, baseUrl, now = new Date()) {
       got[key] ? { ...got[key], tier, name } : row(key, tier, name, { status: 'unknown', detail: `${label} did not report this.` }, now),
     );
   } catch (e) {
-    return unknown(`Could not reach ${label} (${e.message}).`);
+    return unknown(`Could not reach ${label}: ${plainError(e)}.`);
   }
 }
 
