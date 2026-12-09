@@ -161,7 +161,9 @@ def test_page_check_rules():
     assert check_page(_page((30, False, 4), (20, False, 3), (15, False, 2)), cfg) is None  # 9 ads: the most allowed
     assert check_page(_page((30, False, 4), (20, False, 4), (15, False, 2)), cfg) == ("too many ads", "10 active ads")
     assert check_page(_page((30, False, 10)), cfg)[0] == "too many ads"  # 10 versions of one ad
-    assert check_page(_page((30, False, 1), (20, True, 1)), cfg)[0] == "runs a video ad"
+    assert check_page(_page((30, False, 1), (20, True, 1)), cfg) is None  # video ads are fine (owner, 2026-12-08)
+    no_video = FilterConfig(allow_video=False)
+    assert check_page(_page((30, False, 1), (20, True, 1)), no_video)[0] == "runs a video ad"
     assert check_page(_page((7, False, 1), (3, False, 1)), cfg) is None  # a week is enough
     assert check_page(_page((6, False, 1), (3, False, 1)), cfg)[0] == "ads too new"
     assert check_page(_page((730, False, 1)), cfg) is None  # two years is the most
@@ -180,7 +182,7 @@ def test_no_ai_run_lists_page_check_passes_and_remembers_failures(tmp_path, monk
     pages = _by_page()
     pages["p7"] = pages["p7"] + _page((40, True, 1))  # Valley Pool Guys also runs a video ad
     fetch = _fake_fetch(pages)
-    run = Run({"filters": STRICT}, args, Store(tmp_path / "leads.db"), scorer=None, fetch_page_ads=fetch)
+    run = Run({"filters": {**STRICT, "allow_video": False}}, args, Store(tmp_path / "leads.db"), scorer=None, fetch_page_ads=fetch)
     asyncio.run(run.handle(boosted_ads()))
     assert [l.ad.page_name for l in run.leads] == ["Desert Pipe Pros"]
     assert run.leads[0].phone == "602-555-0142"  # from the post text, no AI
