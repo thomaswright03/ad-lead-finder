@@ -50,6 +50,30 @@ test('order form: every problem at once, the promo code, and one order for a dou
   } finally { await sql.end(); }
 });
 
+test('order form: a typed promo code changes the signed price without pressing Apply', async ({ page }, info) => {
+  const business = `E2E Promo Typed (${info.project.name})`;
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto(`${SITE}/order?package=quality`);
+  await expect(page.locator('.agreement-line')).toContainText('$31.99');
+  await page.fill('#promo', 'FLYER40');   // typed, Apply never pressed
+  await expect(page.locator('.agreement-line')).toContainText('$19.19');
+  await expect(page.locator('.summary .total')).toHaveText('$19.19');
+  await page.fill('#business', business);
+  await page.fill('#service', 'Green pool cleanup');
+  await page.fill('#name', 'Pat Example');
+  await page.fill('#phone', '6025550101');
+  await page.fill('#email', 'pat@example.com');
+  await page.fill('#signature', 'Pat Example');
+  await page.fill('#page', 'https://facebook.com/e2epromo');
+  await page.getByRole('button', { name: /place order|continue to payment/i }).click();
+  await page.waitForURL(/\/thanks\?order=/);
+  const sql = db();
+  try {
+    const [o] = await sql`select data->>'price' as price, data->>'promo' as promo from orders where data->>'business' = ${business}`;
+    expect([Number(o.price), o.promo]).toEqual([19.19, 'FLYER40']);
+  } finally { await sql.end(); }
+});
+
 test('unknown order pages answer 404 with a friendly page', async ({ page }) => {
   for (const path of ['/pay/nope', '/thanks']) {
     const res = await page.goto(`${SITE}${path}`);

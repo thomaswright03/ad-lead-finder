@@ -45,6 +45,7 @@ jobs:
     timeout-minutes: 60
     env:
       CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+      PEXELS_API_KEY: ${{ secrets.PEXELS_API_KEY }}   # optional, free: flyer photo search on Pexels
     steps:
       - uses: actions/checkout@v7
         with:

@@ -46,13 +46,25 @@ export default function OrderForm({ initialPackage, promo, payOn }) {
   // Promo code: checked on the server (the code itself is not in this page), and checked again when the order is placed.
   const [code, setCode] = useState(v?.promo ?? promo ?? '');
   const [applied, setApplied] = useState(/** @type {any} */ (null));   // { code, percent } | false (not valid) | null (not checked)
+  const asked = useRef('');   // the code the latest check was for, so an older answer never wins
   const apply = async (c = code) => {
-    if (!c.trim()) { setApplied(null); return; }
+    asked.current = c;
+    if (!c.trim()) { setApplied(null); return null; }
     const r = await checkPromo(c);
-    setApplied(r.ok ? r : false);
+    const result = r.ok ? r : false;
+    if (asked.current === c) setApplied(result);
+    return result;
   };
   useEffect(() => { if (code.trim()) apply(code); }, []);   // a code that came in the link, or after a failed submit
+  // A typed code is checked by itself a moment after typing stops (no Apply press needed), so the
+  // price in the agreement line below always follows the code in the box.
+  useEffect(() => {
+    if (!code.trim() || applied !== null) return undefined;
+    const t = setTimeout(() => apply(code), 500);
+    return () => clearTimeout(t);
+  }, [code, applied]);
   const total = priceOf(pkg, applied);
+  const [repriced, setRepriced] = useState('');
   // After a failed try, bring the first marked box into view (or the message, when no box is marked)
   // and put the cursor in it, or the button seems to do nothing.
   const form = useRef(/** @type {HTMLFormElement | null} */ (null));
@@ -83,9 +95,23 @@ export default function OrderForm({ initialPackage, promo, payOn }) {
     setPhoto(url);
     return () => URL.revokeObjectURL(url);
   }, [photoFile]);
-  const submit = (e) => {
+  // The signed amount and the charged amount are always the same: a code not checked yet is
+  // checked first, and when that changes the price the order is not sent, so the customer sees the
+  // new price in the agreement line before signing it. The server checks the amount again (agreed).
+  const submit = async (e) => {
     e.preventDefault();
-    const fd = new FormData(e.currentTarget);
+    const el = e.currentTarget;
+    setRepriced('');
+    if (code.trim() && applied === null) {
+      const r = await apply(code);
+      const now = priceOf(pkg, r);
+      if (now !== total) {
+        setRepriced(`Your promo code is applied, so the price is now ${money(now)}. Check the agreement line above, then press the button again.`);
+        el.querySelector('#signature')?.scrollIntoView({ block: 'center' });
+        return;
+      }
+    }
+    const fd = new FormData(el);
     startTransition(() => action(fd));
   };
 
@@ -173,7 +199,8 @@ export default function OrderForm({ initialPackage, promo, payOn }) {
         <label htmlFor="signature">Sign your order: type your full name</label>
         <input id="signature" name="signature" type="text" required autoComplete="off" maxLength={120} defaultValue={v?.signature} placeholder="First and last name" {...problem(errors, 'signature')} />
         <FieldError errors={errors} name="signature" />
-        <small>Typing your name signs the order agreement: {pkg.name} for {money(total)}, charged once, emailed {TURNAROUND}. Full refund on request before delivery; once your flyer is delivered the sale is final. You get a copy by email.</small>
+        <input type="hidden" name="agreed" value={total.toFixed(2)} />
+        <small className="agreement-line">Typing your name signs the order agreement: {pkg.name} for {money(total)}, charged once, emailed {TURNAROUND}. Full refund on request before delivery; once your flyer is delivered the sale is final. You get a copy by email.</small>
       </div>
 
       <div className="summary">
@@ -183,6 +210,7 @@ export default function OrderForm({ initialPackage, promo, payOn }) {
         </div>
         <Submit pending={pending} label={payOn ? `Continue to payment` : 'Place order'} />
       </div>
+      {repriced && <p className="notice repriced" role="status">{repriced}</p>}
       <p className="muted agree">By signing and continuing you agree to our <a href="/terms" target="_blank">Terms of service</a> and <a href="/privacy" target="_blank">Privacy policy</a>. All sales are final once your flyer is delivered.</p>
       {!payOn && <p className="notice">Payments aren&apos;t connected yet, so this saves the order without charging a card.</p>}
     </form>

@@ -38,6 +38,16 @@ test('every problem with an order is reported at once, next to its own box', () 
   assert.match(errors.promo, /regular price/);
 });
 
+test('the price in the signed agreement line must be the price charged', () => {
+  const promo = { code: 'FLYER40' };
+  const at = (price, agreed, p = promo) => checkOrder({ ...good, typed: p ? 'FLYER40' : '', promo: p, agreed, order: { ...good.order, price } });
+  assert.deepEqual(at(19.19, '19.19'), {});
+  assert.deepEqual(at(31.99, '31.99', null), {});
+  // FLYER40 typed but the line still showed the full price: refused, nothing saved or charged.
+  assert.match(at(19.19, '31.99').signature, /\$19\.19 with promo code FLYER40, not the \$31\.99 shown/);
+  assert.deepEqual(at(19.19, undefined), {});   // older pages that do not send it are still checked by price alone
+});
+
 test('files that are not pictures, or too large, are named in the message', () => {
   const errors = checkOrder({ ...good, files: [{ name: 'notes.pdf', type: 'application/pdf', size: 10 }], photos: [{ name: 'big.jpg', type: 'image/jpeg', size: 9e6 }] });
   assert.match(errors.ad, /notes\.pdf/);

@@ -111,6 +111,14 @@ class ScoredLead:
     message: str = ""  # ready-to-paste note, for the "Message by hand" list
     lazy_score: int = 0  # 0-5, how little effort went into the ad (ranks leads)
     lazy_reasons: list[str] = field(default_factory=list)
+    # The company's longest-running active ad (what qualified it), which can be older than this ad.
+    longest_days: int | None = None
+
+    @property
+    def days_up(self) -> int | None:
+        """How long the company has been running its ad: the longest active ad's age when known
+        (filters.check_page qualified it on that), else this ad's own age."""
+        return self.longest_days if self.longest_days is not None else self.ad.days_running
 
 
 def phone_from_text(text: str) -> str:

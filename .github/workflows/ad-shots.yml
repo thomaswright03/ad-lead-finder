@@ -1,8 +1,8 @@
 name: Ad screenshots
 
 # Leads from screenshots the owner texts in (leadfinder/shots.py): reads each new screenshot, takes
-# the phone from the ad or else from Google Maps, adds the business to Call today with no grading,
-# then makes its flyer. The calling app starts this the moment the pictures arrive; the hourly
+# the phone from the ad or else from Google Maps, adds the business to Call today with no grading.
+# It makes no flyer: no lead gets one before paying, screenshot leads included. The calling app starts this the moment the pictures arrive; the hourly
 # schedule is the safety net. With nothing waiting, a run ends in a few seconds.
 # Every run is recorded in job_runs by its last step (leadfinder/runs.py), like the other jobs: the
 # /admin "Ad screenshots" row reads it and a failed run emails the owner. The calling app starts a

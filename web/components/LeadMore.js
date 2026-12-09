@@ -1,7 +1,6 @@
 import { fmtTime } from '@/lib/db';
 import { OUTCOMES } from '@/lib/outcomes';
 import Flyer from './Flyer';
-import RemakeFlyer from './RemakeFlyer';
 
 // The folded-away parts at the bottom of every lead: the flyer made for them and the history.
 /** @param {{ lead: any, history: any[] }} props */
@@ -32,7 +31,6 @@ export default function LeadMore({ lead, history }) {
           {lead.flyer_notes && <p className="post">{lead.flyer_notes}</p>}
         </details>
       )}
-      {lead.flyer_status === 'failed' && <RemakeFlyer leadId={lead.id} />}
 
       {history.length > 0 && (
         <details className="more">

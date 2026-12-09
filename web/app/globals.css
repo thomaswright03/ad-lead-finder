@@ -593,8 +593,6 @@ main { animation: rise .22s var(--ease-out) both; }
 .pill.busy { color: var(--warn-ink); background: var(--warn-bg); }
 .area-table { margin: var(--space-3) 0; font-variant-numeric: tabular-nums; }
 .area-table th[scope="row"] { font-weight: 700; }
-.flyer-failed .grow { flex: 1 1 16em; }
-.flyer-failed form { flex: none; }
 .nowrap { white-space: nowrap; }
 /* All leads: a table on wide screens, a list of cards on a phone (phone number on one line, tap to call). */
 .lead-cards { display: none; }

@@ -56,7 +56,7 @@ The rest of this file explains each part, then how to run the lead finder on you
 ## How it works
 
 1. **Search** (`leadfinder/scraper.py`). Opens Ad Library searches like "free estimate Phoenix" in a real Chromium browser, logged out. It reads the ad data the page itself loads (server-rendered JSON and background GraphQL responses), scrolling slowly. It doesn't parse HTML, so most of Meta's page redesigns won't break it.
-2. **Filter for free** (`leadfinder/filters.py`). Keeps active image ads running 7-730 days from pages under 5,000 likes. One ad per business. It also drops:
+2. **Filter for free** (`leadfinder/filters.py`). Keeps active ads with a picture (the business may also run video ads) running 7-730 days from pages under 5,000 likes; the lead's "days running" is its longest-running active ad. One ad per business. It also drops:
    - **pages named only a person's name** ("Liz Garcia", "Mike Johnson", "John Q. Smith"): two or three plain name words starting with a common first name, or with a personal Facebook category like Profile or Public Figure when the first name is not on the list (`leadfinder/names.py`). A name that looks like a business is always kept, whatever its category: a trade or business word ("Johnson Pool Care", "Mike Johnson Plumbing"), a possessive ("Mike's"), LLC/Co/Inc/Services, a title (Dr., DDS), "&", digits, one word or four or more words. Add your own business words with `extra_business_words`;
    - **a blocked business type**: only pages whose Facebook category is government, staffing, media, blogs, brands, fashion, clothing, shopping, e-commerce, digital or video creators, public figures or sports are dropped (owner's list, 2026-12-08). Every other business type is kept. The list is `BLOCKED_CATEGORIES` in `leadfinder/enrich.py`; add more with `extra_blocked_categories`. The older local-service allow list still exists but only applies with `require_allowed_category: true`.
 3. **Check the company** (`check_page` in `leadfinder/filters.py`). For each new business, it opens that company's own Ad Library page (all its active ads, any format) after a 3-6 second pause, and keeps it only if:
@@ -124,11 +124,11 @@ This uses your Claude subscription through the `claude` command line, not an Ant
 Each flyer takes one to three minutes and counts against your Claude plan's usage, so `remake.max_per_run` in `config.yaml` caps it (10 by default). `--no-remake` skips this step, and it is skipped on `--dry-run` or when `claude` isn't installed. To make flyers for leads already in the database, or retry failures:
 
 ```
-python -m leadfinder.remake --limit 5
-python -m leadfinder.remake --retry-failed
+python -m leadfinder.remake --limit 5           # does nothing while remake.enabled is false
+python -m leadfinder.remake --limit 5 --force   # by hand only, for testing: makes them anyway
 ```
 
-In the calling app, a lead whose flyer failed has a **Make the flyer again** button. It clears the failure and starts the "Daily leads" workflow with `remake` set, which makes up to 3 missing flyers. It needs `GITHUB_REPO` and `GITHUB_DISPATCH_TOKEN` in the app's Vercel project, the same as "Run the bot now".
+The calling app has no "make the flyer again" button on leads, and no workflow remakes lead flyers: a lead gets a flyer only by paying for an order. A paid order whose flyer failed is retried from the order site's Orders page.
 
 **How a flyer is made.** Claude follows the flyer skill in `skills/flyer-remake/` (hooks by trade, a layout example, a checklist and the photo rules). Then the flyer is rendered to a picture, Claude looks at that picture and fixes what looks wrong (up to two passes).
 

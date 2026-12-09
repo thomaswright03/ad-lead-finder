@@ -5,8 +5,11 @@ print mode. It signs in with your Claude subscription: either the login already 
 this computer, or a token from `claude setup-token` in CLAUDE_CODE_OAUTH_TOKEN
 (.env here, or a GitHub secret). The token is never written to disk by this code.
 
-    python -m leadfinder.remake            # remake leads in the database that have no flyer yet
-    python -m leadfinder.remake --limit 3
+    python -m leadfinder.remake            # does nothing while remake.enabled is false (the default)
+    python -m leadfinder.remake --limit 3 --force   # by hand only: remake leads even though it is off
+
+Lead flyers are off (config.example.yaml, remake.enabled: false): no lead gets a flyer before paying.
+Paid orders get their flyer from leadfinder/orders.py, which does not depend on this switch.
 """
 
 from __future__ import annotations
@@ -287,15 +290,17 @@ def look_and_fix(tmp: str, *, command: str, env: dict, model: str | None, timeou
     return (png.read_bytes() if png.exists() else None), "; ".join(found)
 
 
-def choose_photo(tmp: str, *, command: str, env: dict, model: str | None, timeout: int, rounds: int = 2, used: set[str] = frozenset()):
+def choose_photo(tmp: str, *, command: str, env: dict, model: str | None, timeout: int, rounds: int = 2, used: set[str] = frozenset(), proven: list[str] = ()):
     """Download the candidates, have Claude look at each one cropped to phone shape and grade it,
-    and copy the winner to photo.jpg. Up to ``rounds`` sets of candidates. Returns (Candidate or
-    None, a short log)."""
+    and copy the winner to photo.jpg. Up to ``rounds`` sets of candidates. ``proven`` are search
+    phrases known to find the trade's problem (photos.trade_searches); a few run first each round.
+    Returns (Candidate or None, a short log)."""
     import json
 
     folder, offered, notes, seen, start = Path(tmp), [], [], {photos.photo_key(u) for u in used}, 1
+    per = photos.TRADE_SEARCHES_PER_ROUND
     for n in range(1, rounds + 1):
-        cands, bad = photos.fetch_candidates(folder, seen, start)
+        cands, bad = photos.fetch_candidates(folder, seen, start, extra_searches=list(proven[(n - 1) * per : n * per]))
         offered += cands
         seen |= {photos.photo_key(c.page) for c in cands}
         start += len(cands)
@@ -388,7 +393,16 @@ def remake(
             if customer_photo:
                 photo, photo_log = photos.Candidate(0, "customer", str(d.get("business", ""))[:80]), "customer's own photo"
             else:
-                photo, photo_log = choose_photo(tmp, command=command, env=env, model=model, timeout=timeout, rounds=photo_rounds, used=set(used_photos))
+                photo, photo_log = choose_photo(
+                    tmp,
+                    command=command,
+                    env=env,
+                    model=model,
+                    timeout=timeout,
+                    rounds=photo_rounds,
+                    used=set(used_photos),
+                    proven=photos.trade_searches(str(d.get("trade") or ""), str(d.get("business") or ""), str(d.get("post_text") or "")[:300]),
+                )
             log.info("  photo: %s", photo_log)
             if photo is None:
                 return Flyer(flyer.read_text(), notes, tags, review=photo_log, needs_photo=True)
@@ -432,15 +446,31 @@ def save_files(page_id: str, business: str, flyer: Flyer, out_dir: str | Path = 
     return path
 
 
-def main() -> None:
+def lead_flyers_enabled(config_path: str | Path | None = None) -> bool:
+    """remake.enabled from config.yaml (or config.example.yaml when there is none). Off by default."""
+    import yaml
+
+    for p in [Path(config_path)] if config_path else [ROOT / "config.yaml", ROOT / "config.example.yaml"]:
+        if p.exists():
+            cfg = yaml.safe_load(p.read_text()) or {}
+            return bool((cfg.get("remake") or {}).get("enabled", False))
+    return False
+
+
+def main(argv: list[str] | None = None) -> int:
     from .pgstore import PgStore, database_url, load_dotenv
 
     ap = argparse.ArgumentParser(prog="leadfinder.remake")
     ap.add_argument("--limit", type=int, default=10, help="Remake at most this many leads")
     ap.add_argument("--retry-failed", action="store_true", help="Also retry leads whose remake failed before")
     ap.add_argument("--model", default=None)
-    args = ap.parse_args()
+    ap.add_argument("--config", default=None, help="Config file (default config.yaml, else config.example.yaml)")
+    ap.add_argument("--force", action="store_true", help="Remake even though remake.enabled is false (by hand only; never used by a workflow)")
+    args = ap.parse_args(argv)
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s", datefmt="%H:%M:%S")
+    if not args.force and not lead_flyers_enabled(args.config):
+        log.info("Lead flyers are off (remake.enabled is false): no lead gets a flyer before paying. Nothing made.")
+        return 0
     load_dotenv()
     if not database_url():
         raise SystemExit("Set DATABASE_URL (in .env) first: this command remakes leads stored in the database.")
@@ -462,6 +492,7 @@ def main() -> None:
             made += 1
             log.info("  saved: %s (problems: %s)", save_files(d["page_id"], d["business"], flyer), flyer.tags or "n/a")
     log.info("Done: %d of %d flyers made", made, len(todo))
+    return 0
 
 
 if __name__ == "__main__":

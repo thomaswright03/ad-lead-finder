@@ -137,10 +137,10 @@ def describe(job: str, result: str, summary: dict | None, *, earlier: int = 0, f
 
 def shots_line(s: dict) -> str:
     """One plain sentence on an Ad screenshots run (leadfinder/shots.py --summary)."""
-    n, added, flyers = int(s.get("shots") or 0), int(s.get("added") or 0), int(s.get("flyers") or 0)
+    n, added = int(s.get("shots") or 0), int(s.get("added") or 0)
     if not n:
         return "No screenshots were waiting."
-    line = f"Read {n} screenshot text{'s' if n != 1 else ''}, added {added} lead{'s' if added != 1 else ''} and made {flyers} flyer{'s' if flyers != 1 else ''}."
+    line = f"Read {n} screenshot text{'s' if n != 1 else ''}, added {added} lead{'s' if added != 1 else ''}."
     bad = [f"{s[k]} {why}" for k, why in (("unreadable", "Claude could not read"), ("no_ad", "showed no ad"), ("no_pictures", "had no saved pictures")) if s.get(k)]
     if bad:
         line += f" Not added: {', '.join(bad)}."

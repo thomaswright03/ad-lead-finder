@@ -681,6 +681,8 @@ def test_remake_runs_claude_code_and_reads_the_flyer(tmp_path, monkeypatch):
         return True
 
     monkeypatch.setattr(remake, "render", fake_render)
+    searched = []  # the proven fence phrases are searched first (no network here: nothing comes back)
+    monkeypatch.setattr(photos, "search_everywhere", lambda q: searched.append(q) or [])
     d = {"business": "Test Fence Co", "button": "Call now", "post_text": "CALL NOW", "ad_image_url": "https://x/y.png"}
     used = {"https://unsplash.com/photos/USEDUSEDUSE"}
     debug = tmp_path / "debug"
@@ -693,6 +695,7 @@ def test_remake_runs_claude_code_and_reads_the_flyer(tmp_path, monkeypatch):
         "https://unsplash.com/photos/CCCCCCCCCCC/download?w=1440",
     ]
     assert flyer.photo_page.endswith("CCCCCCCCCCC") and flyer.photo_by == "C" and not flyer.needs_photo
+    assert searched == ["broken fence", "leaning fence", "damaged wooden fence"]
     # The photo is baked into the flyer, and the look-and-fix pass ran on top.
     assert "data:image/jpeg;base64," in flyer.html and "photo.jpg" not in flyer.html and "fixed" in flyer.html
     assert flyer.tags == "A1, C1" and flyer.png == b"png" and "REVIEW: FIXED" in flyer.review
@@ -986,3 +989,16 @@ def test_prefilter_names_dropped_businesses():
     assert [a.page_id for a in kept2] == [a.page_id for a in kept] and reasons2 == reasons
     named = sum(n for r, n in reasons.items() if r in ("page is a person's name", "blocked business type", "not a local service business"))
     assert len(dropped) == named and all(isinstance(why, str) for _, why in dropped)
+
+
+def test_a_lead_shows_its_longest_running_ad_not_the_sample_ads_age():
+    """Run 48222956899: "longest up 189 days" in the log, but the saved lead said 133 (the sample ad)."""
+    from leadfinder.__main__ import plain_lead
+    from leadfinder.output import HAND_HEADERS, HEADERS, hand_row, lead_row
+
+    sample = _page((133, False, 1))[0]
+    lead = plain_lead(sample, 5, "480-555-0100", "text", longest_days=189)
+    assert lead.days_up == 189 and sample.days_running == 133
+    assert lead_row(lead, for_sheet=False)[HEADERS.index("Days running")] == 189
+    assert hand_row(lead)[HAND_HEADERS.index("Days running")] == 189
+    assert plain_lead(sample, 5).days_up == 133  # unknown longest: the ad's own age

@@ -50,7 +50,7 @@ export async function placeOrder(_prev, fd) {
   const values = Object.fromEntries([...fd.entries()].filter(([, v]) => typeof v === 'string'));
   const files = fd.getAll('ad').filter((f) => f && typeof f === 'object' && f.size > 0).slice(0, 2);
   const photos = fd.getAll('photos').filter((f) => f && typeof f === 'object' && f.size > 0).slice(0, 4);
-  const errors = checkOrder({ pkg, typed, promo, order, signature, files, photos });
+  const errors = checkOrder({ pkg, typed, promo, order, signature, files, photos, agreed: text(fd, 'agreed', 20) });
   if (Object.keys(errors).length) {
     const n = Object.keys(errors).length;
     return { error: n === 1 ? 'Please fix the box marked below.' : `Please fix the ${n} boxes marked below.`, errors, values };

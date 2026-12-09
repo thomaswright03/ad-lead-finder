@@ -1,8 +1,9 @@
 """Find small advertisers running weak ads: search -> free filters -> check each
 company's full ad list -> (optional) Claude judges the ad -> Sheet/CSV.
 
-A company is a lead when it has fewer than 10 active ads, none of them video, and
-its longest-running ad has been up 7-730 days (all configurable). The run stops as
+A company is a lead when it has fewer than 10 active ads (video advertisers are allowed, owner
+2026-12-08) and its longest-running ad has been up 7-730 days (all configurable). The lead's
+"days running" is that longest ad's age. The run stops as
 soon as it has enough leads, or when its search time is used up. Every company whose
 ad list is checked is remembered: a lead is never listed twice, and a company that
 failed is checked again only after filters.recheck_after_days.
@@ -58,15 +59,15 @@ def qualifies(lead, accept_quality: list[str], min_score: int) -> bool:
     return not lead.error and lead.is_local_service_business and lead.quality in accept_quality and lead.score >= min_score
 
 
-def plain_lead(ad: Ad, page_active_ads: int, phone: str = "", phone_source: str = "") -> ScoredLead:
+def plain_lead(ad: Ad, page_active_ads: int, phone: str = "", phone_source: str = "", longest_days: int | None = None) -> ScoredLead:
     """A lead with no AI fields, ranked by its lazy score."""
     lazy = lazy_score(ad, phone_source)
-    return ScoredLead(ad, page_active_ads, 0, {}, phone, "", "", "", "", True, phone_source=phone_source, lazy_score=lazy.score, lazy_reasons=lazy.reasons)
+    return ScoredLead(ad, page_active_ads, 0, {}, phone, "", "", "", "", True, phone_source=phone_source, lazy_score=lazy.score, lazy_reasons=lazy.reasons, longest_days=longest_days)
 
 
 def ranked(leads: list[ScoredLead]) -> list[ScoredLead]:
     """Local (Arizona) numbers first; then laziest ads, AI score (if any), longest running."""
-    return sorted(leads, key=lambda l: (l.local_number, l.lazy_score, l.score, l.ad.days_running or 0), reverse=True)
+    return sorted(leads, key=lambda l: (l.local_number, l.lazy_score, l.score, l.days_up or 0), reverse=True)
 
 
 class Run:
@@ -160,7 +161,7 @@ class Run:
         # Our area codes first, then the rest (called too, with an "Outside area codes" note).
         outside = [lead for lead in self.leads if not lead.local_number]
         leads = (ranked(self.callable_leads()) + ranked(self.to_message) + ranked(outside))[: rc.get("max_per_run", 10)]
-        if self.args.dry_run or self.args.no_remake or not rc.get("enabled", True) or not leads:
+        if self.args.dry_run or self.args.no_remake or not rc.get("enabled", False) or not leads:
             return
         command = rc.get("command", "claude")
         if not remaker.available(command):
@@ -214,9 +215,9 @@ class Run:
         if not self.args.dry_run:
             self.store.record(ad.page_id, ad.page_name, score, listed=listed)
 
-    def _add_to_message(self, ad: Ad, n_ads: int, email: str) -> None:
+    def _add_to_message(self, ad: Ad, n_ads: int, email: str, longest: int | None = None) -> None:
         """No phone anywhere: list it with a ready-to-paste note to send by hand on Messenger."""
-        row = plain_lead(ad, n_ads)
+        row = plain_lead(ad, n_ads, longest_days=longest)
         row.email = email
         row.trade = trade_of(ad.page_categories)
         row.city = city_of(ad.search_query, self.cities)
@@ -320,13 +321,13 @@ class Run:
             phone, source, email = await self.find_contact(page, ad, page_ads)
             if self.filter_cfg.require_phone and not phone:
                 if self.filter_cfg.message_by_hand:
-                    self._add_to_message(ad, n_ads, email)
+                    self._add_to_message(ad, n_ads, email, longest)
                     continue
                 self._remember(ad, listed=False)
                 self.failed["no phone number"] += 1
                 log.info("    fail  %s: no phone number found", ad.page_name)
                 continue
-            lead = plain_lead(ad, n_ads, phone, source)
+            lead = plain_lead(ad, n_ads, phone, source, longest_days=longest)
             lead.local_number = is_local(phone, self.filter_cfg.local_area_codes)
             lead.email = email
             lead.trade = trade_of(ad.page_categories)
@@ -364,6 +365,7 @@ class Run:
                 elif s.phone:
                     s.phone_source = "image"
                 s.lazy_score, s.lazy_reasons = p.lazy_score, p.lazy_reasons
+                s.longest_days = p.longest_days
                 s.local_number = is_local(s.phone, self.filter_cfg.local_area_codes)
                 ok = qualifies(s, self.accept_quality, self.min_score)
                 if ok:
@@ -515,7 +517,7 @@ def main() -> None:
             lead.phone or "no phone",
             lead.phone_source or "-",
             lead.page_active_ads,
-            lead.ad.days_running,
+            lead.days_up,
             ", ".join(lead.lazy_reasons) or "-",
             lead.ad.ad_library_url,
         )

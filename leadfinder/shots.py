@@ -8,18 +8,19 @@ grading: he already judged the ad. For each screenshot this:
   2. takes the phone from the ad, or from Google Maps when the ad shows none (enrich.maps_phone),
   3. adds the business to the calling app at the top of Call today ("message" list when no phone
      turned up), unless its number or name is already a lead,
-  4. with --flyers (not used by the workflow: no lead gets a flyer before paying, owner 2026-12-08), makes its flyer.
+
+It never makes a flyer: no lead gets one before paying, screenshot leads included (owner,
+2026-12-08). A flyer is made only for a paid order (leadfinder/orders.py).
 
 The owner's rule since 2026-12-08 (PR 49): a number outside our area codes is still added to Call
 today, marked "Outside area codes", and screenshot leads skip the Do Not Call check (he picked them).
 
-Every run writes a summary (--summary FILE: screenshots read, leads added, flyers made, failures) that
+Every run writes a summary (--summary FILE: screenshots read, leads added, failures) that
 the workflow's last step records in job_runs (leadfinder/runs.py), which emails the owner when the
 run failed. A run fails (exit 1) when Claude could not read a screenshot, so a broken token or
 scraper is never silent.
 
     python -m leadfinder.shots            # read every new screenshot
-    python -m leadfinder.shots --flyers   # and make the new leads' flyers
 """
 
 from __future__ import annotations
@@ -30,7 +31,6 @@ import logging
 import re
 import subprocess
 import tempfile
-import time
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -267,35 +267,6 @@ def finish(db, shot_id: int, status: str, result: str, lead_ids: list[int]) -> N
     )
 
 
-FLYER_BUDGET_SECONDS = 8 * 60  # a flyer takes about 2.5 minutes; past this the run stops making them
-
-
-def make_flyers(store, page_ids: list[str], budget: float = FLYER_BUDGET_SECONDS, clock=time.monotonic) -> int:
-    """The new leads' flyers, now rather than at the next lead run. Returns how many were made.
-    Stops starting new flyers after ``budget`` seconds, so a batch of screenshots can never keep the
-    job busy for most of an hour (on 2026-12-08 one run spent 48 minutes on flyers and held up every
-    newer screenshot). Leads left without a flyer get one from "Make the flyer again" on their card."""
-    from . import remake as remaker
-
-    if not page_ids or not remaker.available():
-        return 0
-    made = 0
-    used = store.used_photos()
-    start = clock()
-    todo = store.leads_without_flyer(limit=len(page_ids), page_ids=page_ids)
-    for i, d in enumerate(todo):
-        if clock() - start > budget:
-            log.warning("Flyer time limit reached: %d lead(s) left without a flyer (%s)", len(todo) - i, ", ".join(x["business"] for x in todo[i:]))
-            break
-        log.info("Making the flyer for %s", d["business"])
-        flyer = remaker.remake(d, used_photos=used)
-        store.save_flyer(d["page_id"], flyer)
-        if flyer and not flyer.needs_photo:
-            used.add(flyer.photo_page)
-            made += 1
-    return made
-
-
 def write_summary(path: str | None, stats: dict) -> None:
     if path:
         Path(path).parent.mkdir(parents=True, exist_ok=True)
@@ -306,7 +277,6 @@ def main() -> None:
     from .pgstore import PgStore, database_url
 
     ap = argparse.ArgumentParser(prog="leadfinder.shots")
-    ap.add_argument("--flyers", action="store_true", help="Also make the new leads' flyers")
     ap.add_argument("--check", action="store_true", help="Only print how many screenshot texts are waiting")
     ap.add_argument("--summary", help="Write the run's counts here as JSON (recorded by leadfinder.runs)")
     args = ap.parse_args()
@@ -320,11 +290,7 @@ def main() -> None:
     stats: dict = {}
     added = work(store.db, stats=stats)
     log.info("Done: %d lead(s) added", len(added))
-    stats["flyers"] = 0
     write_summary(args.summary, stats)
-    if args.flyers:
-        stats["flyers"] = make_flyers(store, added)
-        write_summary(args.summary, stats)
     if stats["unreadable"]:
         raise SystemExit(f"Claude could not read {stats['unreadable']} screenshot text(s). Check the CLAUDE_CODE_OAUTH_TOKEN secret.")
 

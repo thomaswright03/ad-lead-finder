@@ -6,7 +6,10 @@ Wikimedia Commons photos whose licence allows use in an ad without a share-alike
 (public domain, CC0 or CC BY; the licence is checked with Commons itself, never taken on trust).
 Claude can also hand over plain search phrases, which are run on Openverse (a public index of
 openly licensed photos from Flickr, Wikimedia, StockSnap, Rawpixel and others) with the same
-licence limits, so only real, free-to-use photos come back.
+licence limits, so only real, free-to-use photos come back. Each phrase is also run on Wikimedia
+Commons' own search (licence checked per photo, as above) and, when a free PEXELS_API_KEY is set,
+on Pexels. For trades whose problem photos are hard to find (a green, swampy backyard pool), proven
+phrases from TRADE_SEARCHES are run first, whatever Claude asks for.
 A photo that an earlier flyer used is never offered again.
 """
 
@@ -16,6 +19,7 @@ import base64
 import io
 import json
 import logging
+import os
 import re
 import time
 import urllib.parse
@@ -102,6 +106,78 @@ def openverse_search(phrase: str) -> list[dict]:
     return out
 
 
+# Search phrases that find a usable photo of the problem, by trade word (matched against the trade,
+# the business name and the order's service). The golden set's pool order failed on 2026-12-08 with
+# "no photo passed its checks": Claude's own phrases found clean, blue resort pools. These are run
+# first; Claude's phrases follow.
+TRADE_SEARCHES: dict[str, list[str]] = {
+    "pool": ["green pool", "algae pool", "green swimming pool", "dirty swimming pool", "neglected pool", "swampy pool"],
+    "fence": ["broken fence", "leaning fence", "damaged wooden fence"],
+    "garage": ["broken garage door", "dented garage door"],
+    "roof": ["damaged roof shingles", "roof leak damage"],
+    "lawn": ["overgrown lawn", "dead brown lawn"],
+    "landscap": ["overgrown yard", "overgrown backyard"],
+    "gutter": ["clogged gutter", "gutter full of leaves"],
+    "pest": ["termite damage wood", "cockroach kitchen"],
+    "plumb": ["leaking pipe", "water leak under sink"],
+    "window": ["dirty window", "cracked window"],
+    "carpet": ["stained carpet", "dirty carpet"],
+    "pressure wash": ["dirty driveway", "dirty concrete patio"],
+}
+TRADE_SEARCHES_PER_ROUND = 3
+
+
+def trade_searches(*texts: str) -> list[str]:
+    """The proven search phrases for whatever trade these words name, best first, no repeats."""
+    words = " ".join(t or "" for t in texts).lower()
+    out: list[str] = []
+    for key, phrases in TRADE_SEARCHES.items():
+        if key in words:
+            out += [p for p in phrases if p not in out]
+    return out
+
+
+def commons_search(phrase: str) -> list[dict]:
+    """Photo pages on Wikimedia Commons for a phrase ({"page", "url": "", "by": ""}); the licence of
+    each is checked later (commons_lookup), so share-alike or non-commercial ones are still dropped."""
+    q = urllib.parse.urlencode({"action": "query", "list": "search", "srnamespace": 6, "srsearch": f"{phrase} filetype:bitmap", "srlimit": PER_SEARCH, "format": "json"})
+    try:
+        req = urllib.request.Request("https://commons.wikimedia.org/w/api.php?" + q, headers={"User-Agent": _UA})
+        with urllib.request.urlopen(req, timeout=20) as r:
+            hits = (json.load(r).get("query") or {}).get("search") or []
+    except Exception as e:  # noqa: BLE001
+        log.warning("Commons search failed for %r: %s", phrase, e)
+        return []
+    out = []
+    for h in hits:
+        title = str(h.get("title") or "")
+        if title.startswith("File:") and title.lower().endswith((".jpg", ".jpeg", ".png", ".webp")):
+            out.append({"page": "https://commons.wikimedia.org/wiki/" + urllib.parse.quote(title.replace(" ", "_"), safe=":/()"), "url": "", "by": ""})
+    return out
+
+
+def pexels_search(phrase: str, key: str | None = None) -> list[dict]:
+    """Free Pexels photos for a phrase, when PEXELS_API_KEY is set (a free key from pexels.com/api).
+    Pexels photos are free to use in ads. An empty list without a key or on any failure."""
+    key = key if key is not None else os.environ.get("PEXELS_API_KEY", "").strip()
+    if not key:
+        return []
+    q = urllib.parse.urlencode({"query": phrase, "per_page": PER_SEARCH, "orientation": "portrait"})
+    try:
+        req = urllib.request.Request("https://api.pexels.com/v1/search?" + q, headers={"Authorization": key, "User-Agent": _UA})
+        with urllib.request.urlopen(req, timeout=20) as r:
+            hits = json.load(r).get("photos") or []
+    except Exception as e:  # noqa: BLE001
+        log.warning("Pexels search failed for %r: %s", phrase, e)
+        return []
+    return [{"page": str(h.get("url") or ""), "url": "", "by": f"{h.get('photographer') or 'unknown'} (Pexels)"} for h in hits if _PEXELS.match(str(h.get("url") or ""))]
+
+
+def search_everywhere(phrase: str) -> list[dict]:
+    """Pexels (with a key) first, then Openverse, then Wikimedia Commons."""
+    return pexels_search(phrase) + openverse_search(phrase) + commons_search(phrase)
+
+
 @dataclass
 class Candidate:
     n: int
@@ -148,24 +224,32 @@ def cover_crop(img, size=FLYER, focus=(0.5, 0.3)):
     return img.crop((left, top, left + w, top + h))
 
 
-def fetch_candidates(folder: str | Path, used: set[str] = frozenset(), start: int = 1, fetch=None, lookup=None, search=None) -> tuple[list[Candidate], list[str]]:
+def fetch_candidates(
+    folder: str | Path, used: set[str] = frozenset(), start: int = 1, fetch=None, lookup=None, search=None, extra_searches: list[str] = ()
+) -> tuple[list[Candidate], list[str]]:
     """Read photos.json (written by Claude), download each allowed photo and save a full copy and a
-    phone-shaped crop. Returns the usable candidates and a line per rejected one."""
+    phone-shaped crop. ``extra_searches`` (proven phrases for the trade) run before Claude's rows.
+    Returns the usable candidates and a line per rejected one."""
     from PIL import Image
 
     fetch = fetch or download_image
     lookup = lookup or commons_lookup
-    search = search or openverse_search
+    search = search or search_everywhere
     folder = Path(folder)
+    extra = [{"search": p} for p in extra_searches]
     try:
         rows = json.loads((folder / "photos.json").read_text())
         assert isinstance(rows, list)
-    except Exception:  # noqa: BLE001  a missing or broken list just means no candidates
-        return [], ["photos.json missing or unreadable"]
+    except Exception:  # noqa: BLE001  a missing or broken list just means no candidates (unless the trade has proven searches)
+        if not extra:
+            return [], ["photos.json missing or unreadable"]
+        rows = []
+    asked = {p.lower() for p in extra_searches}
+    rows = extra + [r for r in rows if not (isinstance(r, dict) and str(r.get("search", "")).strip().lower() in asked)]
     good, bad, seen, asked_hosts = [], [], set(used), set()
     # Search phrases become real photos here; their licence was already filtered by the search.
     found_by_search, expanded = {}, []
-    for row in rows[: MAX_CANDIDATES * 2]:
+    for row in rows[: MAX_CANDIDATES * 2 + len(extra)]:
         if isinstance(row, dict) and row.get("search"):
             hits = search(str(row["search"])[:120])
             log.info("  photo search %r: %d free photo(s)", row["search"], len(hits))
@@ -176,7 +260,7 @@ def fetch_candidates(folder: str | Path, used: set[str] = frozenset(), start: in
                 expanded.append(h)
         else:
             expanded.append(row)
-    for row in expanded[: MAX_CANDIDATES * 4]:
+    for row in expanded[: MAX_CANDIDATES * 4 + PER_SEARCH * len(extra)]:
         page = str((row or {}).get("page", "")).strip() if isinstance(row, dict) else ""
         url, key = download_url(page) or found_by_search.get(page), photo_key(page)
         commons = None if url else _COMMONS.match(page)

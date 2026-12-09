@@ -93,10 +93,6 @@ export async function startWorkflow(workflow, inputs, what, { post = fetch, time
 export const startBotRun = ({ phone = '', post = fetch } = {}) =>
   startWorkflow('text-bot.yml', phone ? { phone } : null, 'bot run', { post });
 
-/** Starts the flyer maker for leads whose flyer failed or is missing (daily-leads.yml, input remake). */
-export const startFlyerRemake = ({ post = fetch } = {}) =>
-  startWorkflow('daily-leads.yml', { remake: 'yes' }, 'flyer remake run', { post });
-
 export { textingHours };
 
 /**
