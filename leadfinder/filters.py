@@ -25,6 +25,7 @@ class FilterConfig:
     # Business type, from Facebook's page categories (lists in leadfinder/enrich.py).
     check_business_type: bool = True
     extra_allowed_categories: list[str] = field(default_factory=list)
+    require_allowed_category: bool = False  # True: a page must also match the allow list (off since 2026-12-08)
     extra_blocked_categories: list[str] = field(default_factory=list)
     allow_uncategorized: bool = True  # keep pages with no (or only generic) categories
     # Phone number: post text first, then free on-device OCR of the ad image.
@@ -52,7 +53,9 @@ class FilterConfig:
     def business_type_problem(self, ad: Ad) -> str | None:
         if not self.check_business_type:
             return None
-        return check_category(ad.page_categories, ALLOWED_CATEGORIES + self.extra_allowed_categories, BLOCKED_CATEGORIES + self.extra_blocked_categories, self.allow_uncategorized)
+        allowed = ALLOWED_CATEGORIES + self.extra_allowed_categories
+        blocked = BLOCKED_CATEGORIES + self.extra_blocked_categories
+        return check_category(ad.page_categories, allowed, blocked, self.allow_uncategorized, self.require_allowed_category)
 
 
 def active_ads_per_page(ads: list[Ad]) -> dict[str, int]:
@@ -142,7 +145,7 @@ WIDEN = (
     ("running <", "lower filters.min_days_running"),
     ("ads too new", "lower filters.min_days_running"),
     ("person's name", "add the words those businesses use to filters.extra_business_words, or set filters.skip_personal_pages: false"),
-    ("business type", "add the Facebook categories you want to filters.extra_allowed_categories"),
+    ("business type", "remove the category from leadfinder/enrich.py BLOCKED_CATEGORIES"),
     ("local service", "add the Facebook categories you want to filters.extra_allowed_categories"),
     ("runs a video", "set filters.allow_video: true"),
     ("no image", "set filters.require_image: false"),

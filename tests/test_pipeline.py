@@ -341,9 +341,11 @@ def test_business_type_categories():
     assert check_category([], A, B) is None  # uncategorized: kept
     assert check_category(["business"], A, B) is None  # generic only: kept
     assert check_category(["business"], A, B, allow_uncategorized=False) == "no business category"
-    assert check_category(["Apartment & condo building"], A, B) == "blocked business type"
+    assert check_category(["Clothing (Brand)"], A, B) == "blocked business type"
     assert check_category(["Media/news company"], A, B) == "blocked business type"
-    assert check_category(["Health & wellness website"], A, B) == "blocked business type"
+    assert check_category(["Digital creator"], A, B, require_allowed=False) == "blocked business type"
+    for kept in (["Restaurant"], ["Insurance agent"], ["Apartment & condo building"], ["Church"], ["Real estate agent"]):
+        assert check_category(kept, A, B, require_allowed=False) is None  # owner's list: only the blocked types drop
     assert check_category(["Space Station"], A, B) == "not a local service business"  # "spa" is a whole word
     assert (
         check_category(
@@ -361,7 +363,7 @@ def test_prefilter_drops_blocked_business_types_and_too_old_ads():
     from datetime import datetime, timedelta
 
     pool = next(a for a in ads() if a.page_name == "Valley Pool Guys")
-    apt = replace(pool, ad_archive_id="apt", page_id="apt", page_name="Ivy Apartments", page_categories=["Apartment & condo building"])
+    apt = replace(pool, ad_archive_id="apt", page_id="apt", page_name="Ivy Clothing", page_categories=["Clothing store"])
     old = replace(pool, ad_archive_id="old", page_id="old", page_name="Old Pools", start_date=datetime.now(UTC) - timedelta(days=800))
     year = replace(pool, ad_archive_id="year", page_id="year", page_name="Year Pools", start_date=datetime.now(UTC) - timedelta(days=400))
     kept, _, reasons = prefilter([pool, apt, old, year], FilterConfig())

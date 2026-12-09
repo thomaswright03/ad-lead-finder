@@ -89,42 +89,22 @@ ALLOWED_CATEGORIES = [
     "catering",
     "caterer*",
 ]
+# Owner's list (2026-12-08): the only business types dropped. Every other page is kept, whatever
+# its category (the allow list above only matters with filters.require_allowed_category: true).
 BLOCKED_CATEGORIES = [
-    "apartment*",
-    "real estate",
-    "realtor*",
-    "property management",
-    "church*",
-    "religious",
-    "nonprofit",
-    "non-profit",
-    "charity",
-    "politic*",
     "government",
-    "city",
-    "school*",
-    "university",
-    "college",
-    "education*",
-    "employment",
-    "recruit*",
     "staffing",
     "media",
-    "news",
-    "website",
     "blog*",
     "brand",
     "fashion",
     "clothing",
-    "sporting goods",
     "shopping",
-    "retail",
     "e-commerce",
     "digital creator",
-    "public figure",
     "video creator",
+    "public figure",
     "sports",
-    "food & drink",
 ]
 # Categories that say nothing about the business; a page with only these counts as uncategorized.
 # "Profile" is what Facebook shows for a personal profile in professional mode, which many one-person
@@ -142,11 +122,14 @@ def _matches(category: str, terms: list[str]) -> bool:
     return False
 
 
-def check_category(categories: list[str], allowed: list[str], blocked: list[str], allow_uncategorized: bool = True) -> str | None:
-    """Return a drop reason, or None if the page looks like a sellable local service."""
+def check_category(categories: list[str], allowed: list[str], blocked: list[str], allow_uncategorized: bool = True, require_allowed: bool = True) -> str | None:
+    """Return a drop reason, or None if the page looks like a sellable local business. With
+    ``require_allowed`` False only the block list drops a page."""
     cats = [c.strip().lower() for c in categories or []]
     if any(_matches(c, blocked) for c in cats):
         return "blocked business type"
+    if not require_allowed:
+        return None
     if any(_matches(c, allowed) for c in cats):
         return None
     if all(c in GENERIC_CATEGORIES for c in cats):

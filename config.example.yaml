@@ -112,7 +112,8 @@ filters:
   # Business type from Facebook's page categories (lists in leadfinder/enrich.py).
   # Words match whole words; end one with * to match any ending ("plumb*").
   check_business_type: true
-  extra_allowed_categories: []  # e.g. ["wellness*"]
+  extra_allowed_categories: []  # e.g. ["wellness*"]; used only with require_allowed_category: true
+  require_allowed_category: false  # false: every business type is kept except the blocked list
   extra_blocked_categories: []  # e.g. ["insurance"]
   allow_uncategorized: true     # keep pages with no category (or only "Business")
   # A lead needs a phone number: from the post text, else read off the ad image
