@@ -111,7 +111,7 @@ class Run:
 
     def callable_leads(self) -> list:
         """This run's leads in the area codes we call (area-codes.json). Only these count towards
-        the daily target; the others are saved for later but never called or texted."""
+        the daily target; the others are called too, with an "Outside area codes" note."""
         return [lead for lead in self.leads if lead.local_number]
 
     def earlier_today(self) -> int:
@@ -139,7 +139,7 @@ class Run:
             log.info(
                 "Saved %d leads to call%s and %d to message to the database",
                 len(new_leads) - outside,
-                f" (plus {outside} outside our area codes, saved for later)" if outside else "",
+                f" (plus {outside} outside our area codes)" if outside else "",
                 len(hand),
             )
         if hand:
@@ -157,8 +157,9 @@ class Run:
     def remake_ads(self) -> None:
         """Step 2: remake each new lead's ad into a flyer with Claude Code (see remake.py)."""
         rc = self.cfg.get("remake", {})
-        # Leads outside our area codes are saved for later but not called, so they get no flyer now.
-        leads = (ranked(self.callable_leads()) + ranked(self.to_message))[: rc.get("max_per_run", 10)]
+        # Our area codes first, then the rest (called too, with an "Outside area codes" note).
+        outside = [lead for lead in self.leads if not lead.local_number]
+        leads = (ranked(self.callable_leads()) + ranked(self.to_message) + ranked(outside))[: rc.get("max_per_run", 10)]
         if self.args.dry_run or self.args.no_remake or not rc.get("enabled", True) or not leads:
             return
         command = rc.get("command", "claude")

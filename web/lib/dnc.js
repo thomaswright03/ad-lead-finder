@@ -26,31 +26,41 @@ export const listedSql = () => sql`exists (
   where d.phone = ${DIGITS} and d.listed and d.checked_at >= now() - make_interval(days => ${MAX_AGE_DAYS})
     and not exists (select 1 from text_consents c where c.phone = d.phone and c.yes_at is not null)
     and not exists (select 1 from texts t where t.phone = d.phone and t.direction = 'in')
-    and not exists (select 1 from bot_settings s where s.key = 'test_phones' and d.phone = any(string_to_array(s.value, ','))))`;
+    and not exists (select 1 from bot_settings s where s.key = 'test_phones' and d.phone = any(string_to_array(s.value, ','))))
+    and coalesce(l.source, '') <> 'screenshot'`;
+
+/** SQL: the lead `l` came from a screenshot the owner texted in (lib/adShots.js): he picked it, so no Do Not Call check. */
+const SCREENSHOT = () => sql`coalesce(l.source, '') = 'screenshot'`;
 
 const TEST_PHONE = () => sql`exists (select 1 from bot_settings s where s.key = 'test_phones' and ${DIGITS} = any(string_to_array(s.value, ',')))`;
 
 /**
- * SQL: true when the lead `l` has a full number in an area code we do not call (lib/areas.js).
- * Such a lead is kept but never called or texted. The owner's own test phones never count as outside.
+ * SQL: true when the lead `l` has a full number outside our area codes (lib/areas.js). Such a lead
+ * is called and texted like any other and shows the "Outside area codes" note. Our Do Not Call
+ * subscription does not cover its area code, so it has no check. Test phones never count as outside.
  */
 export const outsideAreaSql = () => sql`(length(${DIGITS}) = 10 and not (left(${DIGITS}, 3) = any(${callAreaCodes()}::text[])) and not ${TEST_PHONE()})`;
 
 /**
- * SQL: true when the lead `l` has a number that has not been checked in the last 31 days. A number
- * outside our area codes is never "due": it is not called at all, so it needs no check.
+ * SQL: true when the lead `l` has a number that has not been checked in the last 31 days. Never
+ * "due": a number outside our area codes (the list we bought does not cover it) and a lead from
+ * the owner's own screenshot (Thomas, 2026-12-08: screenshots skip the Do Not Call check).
  */
-export const dncDueSql = () => sql`(length(${DIGITS}) = 10 and not ${outsideAreaSql()} and not exists (
+export const dncDueSql = () => sql`(length(${DIGITS}) = 10 and not ${outsideAreaSql()} and not ${SCREENSHOT()} and not exists (
   select 1 from dnc_checks d where d.phone = ${DIGITS} and d.checked_at >= now() - make_interval(days => ${MAX_AGE_DAYS}))
   and not exists (select 1 from bot_settings s where s.key = 'test_phones' and ${DIGITS} = any(string_to_array(s.value, ','))))`;
 
 /**
- * 'listed' | 'clear' | 'stale' | 'unchecked' for these ten digits. One of the owner's own test
- * phones (lib/testNumbers.js) is always 'clear': it needs no check.
+ * 'listed' | 'clear' | 'stale' | 'unchecked' for these ten digits. Always 'clear', needing no
+ * check: the owner's own test phones (lib/testNumbers.js), a number outside our area codes (our
+ * registry subscription does not cover it) and a business from the owner's own screenshot.
  */
 export async function dncFor(phone) {
-  if (await isTestPhone(phone)) return 'clear';
+  if (outsideArea(phone) || await isTestPhone(phone)) return 'clear';
   await dncTable();
+  const [shot] = await sql`select 1 from leads where source = 'screenshot'
+    and right(regexp_replace(coalesce(phone, ''), '\\D', '', 'g'), 10) = ${phone} limit 1`;
+  if (shot) return 'clear';
   const [row] = await sql`select listed, checked_at from dnc_checks where phone = ${phone}`;
   return dncState(row);
 }
@@ -116,7 +126,7 @@ export async function outsideByArea() {
     group by 1 order by 2 desc, 1`;
 }
 
-/** True when this one number is outside our area codes (and is not one of the owner's test phones). */
+/** True when this one number is outside our area codes (and is not one of the owner's test phones): it gets the "Outside area codes" note. */
 export async function isOutsideArea(phone) {
   if (!outsideArea(phone)) return false;
   return !(await isTestPhone(phone));

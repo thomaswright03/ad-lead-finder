@@ -1,10 +1,10 @@
 """The area codes we call and text (area-codes.json at the top of the repository; Thomas,
 2026-12-08: the five Arizona area codes).
 
-A lead whose number is in another area code is still saved, so it is there if we add its area
-code later, but it is never called or texted: the calling app leaves it out of the call queue and
-refuses every text to it (web/lib/areas.js), and the texting bot never writes to it. The lead
-finder counts only leads in our area codes towards its daily target. The CALL_AREA_CODES
+Since 2026-12-08 (Thomas) a lead whose number is in another area code is called, texted and given a
+flyer like any other, with the note "Outside area codes" (web/lib/areas.js). Our Do Not Call
+subscription covers only these codes, so such a number has no registry check. The lead finder
+still counts only leads in our area codes towards its daily target, and ranks them first. The CALL_AREA_CODES
 environment variable ("480,520,602,623,928,801") overrides the file.
 """
 

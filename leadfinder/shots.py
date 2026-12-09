@@ -185,7 +185,7 @@ def add_lead(db, f: Found, *, shot_id: int, n: int, media_id: int, lookup=maps_p
         return row[0], f"Added {f.business} to No phone: no number on the ad or on Google Maps."
     where = "from the ad" if source == "screenshot" else "from Google Maps"
     if not is_local(phone):
-        return row[0], f"Added {f.business} ({phone}, {where}), but that area code is not one we call, so it stays off Call today."
+        return row[0], f"Added {f.business} ({phone}, {where}) to Call today, marked Outside area codes."
     return row[0], f"Added {f.business} ({phone}, {where}) to Call today."
 
 

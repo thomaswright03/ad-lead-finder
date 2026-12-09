@@ -625,7 +625,7 @@ main { animation: rise .22s var(--ease-out) both; }
 .admin-back { display: flex; gap: var(--space-5); flex-wrap: wrap; font-size: var(--fs-md); }
 .admin-back a { padding: var(--space-2) 0; }
 
-/* A lead whose number is outside the area codes we call: kept for later, never called or texted. */
+/* A lead whose number is outside our area codes: called like any other, with this note. */
 .pills { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: var(--space-1); }
 .pill.outside { color: var(--warn-ink); background: var(--warn-bg); white-space: normal; text-align: right; }
 .pill.busy { color: var(--warn-ink); background: var(--warn-bg); }

@@ -34,7 +34,7 @@ export default async function Leads({ searchParams }) {
   const page = Math.min(pages, Math.max(1, Number.parseInt(sp.page, 10) || 1));
   const leads = await safe(sql`
     select l.*, l.kind = 'call' and ${outsideAreaSql()} as outside,
-           (l.kind = 'call' and l.status <> 'do_not_call' and not ${outsideAreaSql()} and not ${dncDueSql()} and not ${listedSql()}) as callable
+           (l.kind = 'call' and l.status <> 'do_not_call' and not ${dncDueSql()} and not ${listedSql()}) as callable
     from leads l ${where}
     order by l.found_at desc, l.id desc limit ${PER_PAGE} offset ${(page - 1) * PER_PAGE}`, []);
   const first = total ? (page - 1) * PER_PAGE + 1 : 0;
