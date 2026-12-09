@@ -33,8 +33,7 @@ test('order form: every problem at once, the promo code, and one order for a dou
   await expect(page.locator('.err[role=alert]')).toContainText('Please fix');
   await expect(page.locator('.field-err').first()).toBeVisible();
 
-  await page.fill('#promo', 'FLYER40');
-  await page.getByRole('button', { name: 'Apply' }).click();
+  await page.fill('#promo', 'FLYER40'); // checked by itself as you type: there is no Apply button
   await expect(page.locator('.promo-ok')).toContainText('40% off');
   await expect(page.locator('.summary .total')).toHaveText('$19.19');
 
@@ -57,8 +56,9 @@ test('order form: every problem at once, the promo code, and one order for a dou
   }
 });
 
-// A tiny real PNG (1x1), as an upload from the phone's photo library.
-const PNG = Buffer.from('89504e470d0a1a0a0000000d4948445200000001000000010802000000907753de0000000c49444154789c63f8ffff3f0005fe02fea7359d510000000049454e44ae426082', 'hex');
+// A tiny real PNG (1x1, valid checksums: the form refuses files a browser can't open), as an upload
+// from the phone's photo library.
+const PNG = Buffer.from('89504e470d0a1a0a0000000d4948445200000001000000010802000000907753de0000000c49444154789c63f8ffff3f0005fe02fe0def46b80000000049454e44ae426082', 'hex');
 
 test('order form: pictures stay chosen after a failed try, and the customer picks the number on the flyer', async ({ page }, info) => {
   const business = `E2E Phone Choice (${info.project.name})`;
@@ -74,8 +74,8 @@ test('order form: pictures stay chosen after a failed try, and the customer pick
   await page.fill('#signature', 'Pat Example');
   await page.getByLabel('A different business number').check();
   await page.fill('#flyerPhoneOther', '602-555-0199');
-  await expect(page.getByTestId('pv-call')).toContainText('602-555-0199');
-  await expect(page.locator('.agreement-line')).toContainText('Phone on your flyer: 602-555-0199');
+  await expect(page.getByTestId('pv-call')).toContainText('(602) 555-0199');
+  await expect(page.locator('.agreement-line')).toContainText('Phone on your flyer: (602) 555-0199');
   // Business name left empty: the order comes back with a problem, and both pictures are still chosen.
   await page.getByRole('button', { name: /place order|continue to payment/i }).click();
   await expect(page.locator('.err[role=alert]')).toContainText('Please fix');

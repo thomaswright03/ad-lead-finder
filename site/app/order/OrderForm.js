@@ -2,7 +2,7 @@
 import { startTransition, useActionState, useDeferredValue, useEffect, useRef, useState } from 'react';
 import { PACKAGES, TIERS, TURNAROUND, findPackage, money, priceOf } from '@/lib/site';
 import { checkPromo, placeOrder } from './actions';
-import { LIMITS, MAX_TOTAL } from '@/lib/orderCheck';
+import { LIMITS, MAX_TOTAL, showPhone } from '@/lib/orderCheck';
 import { shrink } from '@/lib/shrink';
 import { DRAFT_KEY } from './draft';
 import FlyerPreview from './FlyerPreview';
@@ -451,8 +451,8 @@ export default function OrderForm({ initialPackage, promo, payOn }) {
         <input type="hidden" name="agreed" value={total.toFixed(2)} />
         <small className="agreement-line">
           Typing your name signs the order agreement: {pkg.name} for {money(total)}, charged once, emailed {TURNAROUND}. Phone on your flyer:{' '}
-          {flyerPhone ? flyerPhone : phoneOn === 'none' ? 'none' : 'the number you typed'}. Full refund on request before delivery; once your flyer is delivered the sale is final.
-          You get a copy by email.
+          {flyerPhone ? showPhone(flyerPhone) : phoneOn === 'none' ? 'none' : 'the number you typed'}. Full refund on request before delivery; once your flyer is delivered the sale
+          is final. You get a copy by email.
         </small>
       </div>
 
