@@ -1,23 +1,31 @@
 'use client';
 
 import Link from 'next/link';
-import { useActionState } from 'react';
+import { useActionState, useState } from 'react';
 import { importLeads } from '@/lib/actions';
 
 const EXAMPLE = 'Ace Fence, 480-555-0102, Tempe, Fencing\nBo Plumbing, (623) 555-0103';
 
 export default function ImportForm() {
   const [state, action, busy] = useActionState(importLeads, null);
+  const [file, setFile] = useState('');
   return (
     <form action={action} className="card importform">
       <label className="field">
         <span className="group-title">Paste your list</span>
         <textarea name="list" rows={8} placeholder={EXAMPLE} />
       </label>
-      <label className="field">
+      {/* The same styled button as the Do Not Call page's file picker, with the chosen name beside it. */}
+      <div className="field">
         <span className="group-title">Or choose a CSV file</span>
-        <input type="file" name="file" accept=".csv,.txt,text/csv,text/plain" />
-      </label>
+        <span className="row file-pick">
+          <label className="btn">
+            {file ? 'Choose another file' : 'Choose a CSV file'}
+            <input type="file" name="file" accept=".csv,.txt,text/csv,text/plain" className="sr-only" onChange={(e) => setFile(e.currentTarget.files?.[0]?.name || '')} />
+          </label>
+          <span className="muted">{file || 'No file chosen'}</span>
+        </span>
+      </div>
       <label className="check">
         <input type="checkbox" name="text_ok" value="yes" />
         <span>
