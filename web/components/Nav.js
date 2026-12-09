@@ -11,6 +11,7 @@ import { placeOf, RESULTS, SETTINGS, TABS } from '@/lib/steps';
 import { watchNow } from '@/lib/watchdog';
 import { after } from 'next/server';
 import SideShell from './SideShell';
+import ThemeToggle from './ThemeToggle';
 
 // The menu. On the left, the seven pipeline steps in order with what is at each one now, then
 // Results. Across the top, the step you are in and its tabs: every older page is a tab of a step
@@ -67,6 +68,7 @@ export default async function Nav({ current, wide }) {
             </Link>
           </div>
         )}
+        <ThemeToggle />
         <form action={logout} className="side-me"><span className="side-name">{name}</span><button>Sign out</button></form>
       </SideShell>
       <header className="stephead">
