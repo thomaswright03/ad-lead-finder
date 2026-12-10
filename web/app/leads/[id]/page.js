@@ -4,7 +4,7 @@ import LeadCard from '@/components/LeadCard';
 import Nav from '@/components/Nav';
 import Undo from '@/components/Undo';
 import { requireAuth } from '@/lib/auth';
-import { sql } from '@/lib/db';
+import { leadCols, sql } from '@/lib/db';
 import { logged } from '@/lib/log';
 
 export const dynamic = 'force-dynamic';
@@ -29,7 +29,7 @@ export default async function Lead({ params }) {
   await requireAuth();
   const ref = await refOf(params);
   if (!ref) notFound();
-  const [lead] = await sql`select * from leads where ref = ${ref}`;
+  const [lead] = await sql`select ${sql.unsafe(await leadCols())} from leads l where l.ref = ${ref}`;
   if (!lead) notFound();
   const id = lead.id;
   // A paid flyer for this lead stuck on "needs a photo": link straight to its page.

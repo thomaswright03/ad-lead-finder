@@ -5,7 +5,7 @@ import CountUp from './CountUp';
 import HowSteps from './HowSteps';
 import { callsToday, goalOf } from '@/lib/goal';
 import { requireAuth, seenAs, who } from '@/lib/auth';
-import { TZ, fmtDate, safe, sql, today } from '@/lib/db';
+import { TZ, fmtDate, leadCols, safe, sql, today } from '@/lib/db';
 import { dncDueSql, dncTable, listedSql } from '@/lib/dnc';
 import { OPEN, STATUSES } from '@/lib/outcomes';
 import LeadCard from './LeadCard';
@@ -37,9 +37,10 @@ export default async function Queue({ kind }) {
   if (isCallKind(kind)) await releaseStale().catch(logged('Queue: releaseStale()', 0));
   const held = isCallKind(kind) ? sql`and not ${listedSql()} and not ${ownedByOtherSql(as)}` : sql``;
   const soon = isCallKind(kind) ? await goingBackSoon(as).catch(logged('Queue: goingBackSoon()', [])) : [];
+  const cols = sql.unsafe(await leadCols());
   const leads = await safe(
     sql`
-    select l.*, ${isCallKind(kind) ? dncDueSql() : sql`false`} as dnc_due from leads l
+    select ${cols}, ${isCallKind(kind) ? dncDueSql() : sql`false`} as dnc_due from leads l
     where l.kind = ${kind} and l.status in ${sql(OPEN)} and (l.next_follow_up is null or l.next_follow_up <= ${t}) ${held}
     order by (l.status <> 'new') desc, l.next_follow_up asc nulls last, l.local_number desc, l.lazy_score desc, l.found_at asc
     limit 200`,

@@ -12,7 +12,7 @@ import { botHandles } from '@/lib/myLeads';
 import { addLeadNote, addLeadTag, answerNow, approveDraft, releaseHold, removeLeadTag, toggleStar } from '@/lib/actions';
 import { isPartner, requireAuth, who } from '@/lib/auth';
 import { botMode, botTables, kickOn, KINDS } from '@/lib/bot';
-import { fmtDate, sql, TZ, today } from '@/lib/db';
+import { fmtDate, leadCols, sql, TZ, today } from '@/lib/db';
 import { OUTCOMES, STATUSES } from '@/lib/outcomes';
 import { leadsAt } from '@/lib/pipeline';
 import { STEP_NAMES } from '@/lib/pipelineWords';
@@ -105,7 +105,7 @@ export default async function TextsPage({ searchParams }) {
   };
 
   const current = open ? all.find((r) => r.phone === open) : null;
-  const [lead] = current?.lead_id ? await sql`select * from leads where id = ${current.lead_id}` : [];
+  const [lead] = current?.lead_id ? await sql`select ${sql.unsafe(await leadCols())} from leads l where l.id = ${current.lead_id}` : [];
   const msgs = open
     ? await sql`select t.id, t.direction, t.body, t.status, t.error_code, t.sent_by, t.created_at, t.pictures,
                                        coalesce((select array_agg(m.token order by m.id) from text_media m where m.text_id = t.id), '{}') as media

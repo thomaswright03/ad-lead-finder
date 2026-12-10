@@ -5,7 +5,7 @@ import Nav from '@/components/Nav';
 import { requireAuth, who } from '@/lib/auth';
 import { botMode, botTables } from '@/lib/bot';
 import { approveEmailDraft } from '@/lib/actions';
-import { sql, TZ, today } from '@/lib/db';
+import { leadCols, sql, TZ, today } from '@/lib/db';
 import { cleanEmail, filledEmails } from '@/lib/emailWords';
 import { emailTemplates } from '@/lib/emailScripts';
 import { cannotEmail } from '@/lib/emails';
@@ -71,7 +71,7 @@ export default async function EmailsPage({ searchParams }) {
     for (const [k, v] of [...p]) if (!v) p.delete(k);
     return `/emails${p.size ? `?${p}` : ''}`;
   };
-  const [lead] = open ? await sql`select * from leads where id = ${open}` : [];
+  const [lead] = open ? await sql`select ${sql.unsafe(await leadCols())} from leads l where l.id = ${open}` : [];
   const mails = lead
     ? await sql`select id, address, direction, subject, body, sent_by, status, delivery, error, created_at from emails
         where lead_id = ${lead.id} and status in ('sent', 'failed', 'received') order by created_at, id`
