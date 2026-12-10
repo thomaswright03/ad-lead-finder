@@ -1,6 +1,6 @@
 playwright>=1.48
 pyyaml>=6.0
-pytest>=8.0
+pytest>=9.2.0
 pillow>=10.0   # flyer pictures (remake, orders) and their tests
 psycopg[binary]>=3.2   # only used when DATABASE_URL is set (Neon)
 ocrmac>=1.0; sys_platform == "darwin"   # free on-device OCR for phone numbers in ad images
