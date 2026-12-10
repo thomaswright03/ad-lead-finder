@@ -2,20 +2,10 @@
 // reading code. Each round REPLACES this content: the date, the frontend changes first (what you
 // will see and where), then everything that changed.
 export const LATEST = {
-  date: 'December 9, 2026 (Spanish texting bot, better lead searches, round 14 and 16 fixes)',
-  frontend: [
-    'Import page: no sideways scroll on phones any more (the hidden file box was wider than the screen).',
-    'Results: the funnel follows the leads you contacted in the period through reply, order and paid, so a later step can no longer show more than an earlier one.',
-    'Order site: the homepage shows the examples inside the pricing section and the "Before and after" block is gone. The logo and agreement links are full-size tap targets on phones.',
-    'Texting bot: answers in Spanish when the lead writes Spanish. ALTO, PARAR, BAJA, CANCELAR and similar count as STOP, and the confirmation is in Spanish. The Bot test page shows the same.',
-  ],
+  date: 'December 9, 2026 (security check: round 1, fix 1)',
+  frontend: ['No frontend changes in this round.'],
   all: [
-    'Orders job: one order that crashes no longer marks the other paid orders failed; each is tried on its own and counted when it starts.',
-    'Low fixes: .coverage is no longer committed, the unused Basic example pictures and five unused exports are gone, README states that CI does not block merges and that the bot runs hourly, and the scorer is type-checked.',
-    'Actions minutes: with GitHub Pro (3,000 a month) the ad-screenshot safety-net run is every 3 hours instead of hourly (a texted screenshot still starts a run at once). Checks run once per change, not twice.',
-    'Lead searches: new searches for Arizona area codes (480, 602, 623, 520, 928) in several number formats, weak-ad phrases ("text us", "call now"), and Spanish phrases. Searches that found the most leads per run go first, and a search with no ads on two runs is skipped for a week. "Lawn care" and "free estimate" were dropped.',
-    'Spanish: the first texts, the pay-link text and the payment-received text are written in Spanish for a Spanish speaker. The bot checks its own Spanish for promises, discounts, delivery times and pressure, like the English ones. A paid flyer from a Spanish order is written in Spanish and its fact check reads Spanish claims.',
-    "Docs: a new Emergency section in the README says how to switch the bot, flyer emails and the lead finder off, and what to do when Claude is down. Tests that run the apps' code now skip with a clear message on a fresh clone until npm ci has run.",
+    'Security: the flyer maker and the ad-screenshot reader (Claude) now run with only their own Claude login. They no longer receive the database address, the email key or any other secret, so text a stranger types on the order form cannot lead them to reveal one. Flyers and texts are made the same way as before.',
   ],
 };
 

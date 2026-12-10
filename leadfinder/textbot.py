@@ -53,7 +53,7 @@ from .botsql import (
 )
 from .botsql import DRIP_DONE as DRIP_DONE  # re-exported: botlab and the contract test read it here
 from .lang import is_spanish
-from .pins import BOT_MODEL, CHECK_MODEL
+from .pins import BOT_MODEL, CHECK_MODEL, claude_env  # noqa: F401  (claude_env re-exported: shots and botlab import it here)
 from .pins import describe as pins
 
 log = logging.getLogger(__name__)
@@ -448,15 +448,6 @@ def transcript(texts: list[tuple[str, str]]) -> str:
 
 COULD_NOT_RUN = "the bot could not run"
 FAILURES: list[str] = []  # why Claude could not run, this process; the run ends red when there are any
-
-
-def claude_env() -> dict:
-    """The environment for Claude Code. A token copied from a narrow terminal window often carries
-    a line break or spaces, and Claude Code refuses it then, so they are taken out."""
-    env = dict(os.environ)
-    if env.get("CLAUDE_CODE_OAUTH_TOKEN"):
-        env["CLAUDE_CODE_OAUTH_TOKEN"] = "".join(env["CLAUDE_CODE_OAUTH_TOKEN"].split())
-    return env
 
 
 # What each part of the bot used this run (calls, tokens, Claude Code's own cost figure), printed at

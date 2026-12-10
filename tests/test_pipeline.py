@@ -1073,3 +1073,14 @@ def test_video_only_advertisers_are_kept_and_video_cards_give_a_picture():
     assert reasons["video only, video ads off"] == 1 and "no image" not in reasons
     # A carousel of video cards: each card's preview frame is the ad's picture.
     assert _images({"cards": [{"video_sd_url": "v.mp4", "video_preview_image_url": "frame.jpg"}]}) == ["frame.jpg"]
+
+
+def test_claude_gets_only_its_login_never_our_other_secrets(monkeypatch):
+    from leadfinder import pins
+
+    for k in ("DATABASE_URL", "RESEND_API_KEY", "TWILIO_AUTH_TOKEN", "PEXELS_API_KEY"):
+        monkeypatch.setenv(k, "secret")
+    monkeypatch.setenv("CLAUDE_CODE_OAUTH_TOKEN", "abc\n def\n")
+    env = pins.claude_env()
+    assert env["CLAUDE_CODE_OAUTH_TOKEN"] == "abcdef"
+    assert not {"DATABASE_URL", "RESEND_API_KEY", "TWILIO_AUTH_TOKEN", "PEXELS_API_KEY"} & set(env)
