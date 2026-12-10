@@ -76,7 +76,7 @@ export default async function Report({ searchParams }) {
   // One stretch of time at a time (30 days unless picked): the money, three headline numbers, then the six steps as bars.
   const [span, name] = WINDOWS.find(([d]) => String(d) === sp?.days) || WINDOWS[2];
   const within = String(name).toLowerCase();
-  const f = await funnelFor(span).catch((e) => {
+  const f = await funnelFor(Number(span)).catch((e) => {
     console.error('Results not counted:', e.message);
     return null;
   });

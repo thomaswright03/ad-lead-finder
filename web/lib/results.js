@@ -18,7 +18,9 @@ export const STEPS = [
   ['paid', 'Paid'],
 ];
 
+/** @param {number} days */
 const since = (days) => sql`(${today()}::date - ${days - 1}::int)`;
+/** @param {string} col */
 const local = (col) => sql`(${sql(col)} at time zone ${TZ})::date`;
 const paidAt = sql`coalesce((data->>'paidAt')::timestamptz, created_at)`;
 
@@ -29,11 +31,15 @@ const orderLead = sql`(select l.id from leads l where l.id::text = o.data->>'lea
   order by l.id limit 1)`;
 
 /** Leads contacted (call or text) in the period: the start of the chain. */
+/** @param {any} from */
 const contacted = (from) => sql`
   select distinct lead_id as id from activities where outcome <> 'note' and ${local('created_at')} >= ${from}
   union select distinct lead_id from texts where direction = 'out' and lead_id is not null and ${local('created_at')} >= ${from}`;
+/** @param {any} from */
 const saidYes = (from) => sql`select lead_id as id from lead_tags where tag = 'ai-outreach-eligible' and lead_id in (${contacted(from)})`;
+/** @param {any} from */
 const replied = (from) => sql`select lead_id as id from funnel_events where event = 'responded' and lead_id in (${saidYes(from)})`;
+/** @param {any} from */
 const orderedIds = (from) => sql`select o.id from orders o where ${orderLead} in (${replied(from)})`;
 
 /**
@@ -43,7 +49,7 @@ const orderedIds = (from) => sql`select o.id from orders o where ${orderLead} in
  * start of the chain). Orders that are not from a lead in that chain (website orders, or a lead that
  * ordered without texting back) are counted apart, as "other".
  */
-function query(what, days) {
+function query(/** @type {string} */ what, /** @type {number} */ days) {
   const from = since(days);
   switch (what) {
     case 'found':
@@ -70,8 +76,10 @@ function query(what, days) {
 }
 
 /** { found, contacted, yes, replied, ordered, paid, other, otherPaid, revenue } for the last `days` days. */
+/** @param {number} days */
 export async function funnelFor(days) {
   await ensureSchema();
+  /** @type {Record<string, any>} */
   const out = {};
   for (const what of [...STEPS.map(([k]) => k), 'other', 'otherPaid']) {
     const [{ n }] = await sql`select count(*)::int as n from (${query(what, days)}) x`;
@@ -84,6 +92,10 @@ export async function funnelFor(days) {
 }
 
 /** The records behind one number: leads, or orders for "ordered" and "paid". */
+/**
+ * @param {string} what
+ * @param {number} days
+ */
 export async function listFor(what, days) {
   await ensureSchema();
   const q = query(what, days);
@@ -102,4 +114,8 @@ export async function listFor(what, days) {
 }
 
 /** "45%" of the step before, or "–" when there was nothing before. */
+/**
+ * @param {number} a
+ * @param {number} b
+ */
 export const rate = (a, b) => (b ? `${Math.round((a / b) * 100)}%` : '–');
