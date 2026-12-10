@@ -50,7 +50,8 @@ export default async function CallCard({ lead }) {
   const [{ n: texts } = { n: 0 }] = ten ? await sql`select count(*)::int as n from texts where lead_id = ${lead.id}`.catch(logged('CallCard: texts', [])) : [];
   const code = canCall ? (await codeOf(await who()).catch(logged('CallCard: codeOf()', null))) || CODE : CODE;
   // Another caller has this lead open in Call today right now (lib/holds.js).
-  const busyWith = heldBy(lead, await who());
+  const me = await who();
+  const busyWith = heldBy(lead, me);
   const facts = [
     lead.days_running != null && `ad running ${lead.days_running} days`,
     lead.active_ads != null && `${lead.active_ads} ad${lead.active_ads === 1 ? '' : 's'}`,
@@ -125,7 +126,14 @@ export default async function CallCard({ lead }) {
       {canCall && (
         <div className="say cc-say">
           <b>What to say</b>
-          <p>“{callScript(lead)}”</p>
+          <ol className="script">
+            {callScript(lead, me).map((l, i) => (
+              <li key={i} className={l.who === 'you' ? 'you' : 'them'}>
+                {l.who === 'you' ? <>“{l.line}”</> : <i>They say: {l.line}</i>}
+              </li>
+            ))}
+          </ol>
+          <p className="muted">A yes to texting is the Interested button below: the bot sends the first text right away.</p>
         </div>
       )}
 

@@ -104,6 +104,8 @@ code { background: var(--soft); padding: var(--space-half) var(--space-1); borde
 .callbtn:hover { filter: brightness(1.06); }
 .say { margin: var(--space-3) 0 var(--space-1); padding: var(--space-3) var(--space-4); border-left: 4px solid var(--call); background: var(--soft); border-radius: 0 10px 10px 0; max-width: 60ch; }
 .say p { margin: 0; white-space: pre-wrap; }
+.say .script { list-style: none; margin: 0 0 var(--space-2); padding: 0; display: grid; gap: var(--space-1); }
+.say .script .them { color: var(--muted); padding-left: var(--space-3); }
 .notice { background: var(--warn-bg); color: var(--warn-ink); padding: var(--space-3) var(--space-3); border-radius: 10px; }
 
 details { margin: var(--space-3) 0 0; }
