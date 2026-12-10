@@ -1,0 +1,51 @@
+name: Restore last night's backup into the new free Neon database (one time, 2026-12-10)
+
+# One-time restore of the 2026-12-10 3:30 AM Phoenix backup (run 48526563619, encrypted with
+# BACKUP_PASSPHRASE) into the new free Neon database (secret NEW_DATABASE_URL). The old database
+# was switched off by Neon's free 5 GB transfer limit. Runs only on a push of this file to the
+# thread's branch and is never merged. Prints table row counts only: no rows, no addresses.
+on:
+  push:
+    branches: [claude/project-thread-2k58bk]
+    paths: [.github/workflows/move-db.yml]
+
+permissions:
+  contents: read
+  actions: read
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  restore:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      NEW_URL: ${{ secrets.NEW_DATABASE_URL }}
+      BACKUP_PASSPHRASE: ${{ secrets.BACKUP_PASSPHRASE }}
+      GH_TOKEN: ${{ github.token }}
+      BACKUP_RUN: "48526563619"
+    steps:
+      - name: Install the PostgreSQL 18 client
+        run: |
+          sudo apt-get install -y -q postgresql-common >/dev/null
+          sudo /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y >/dev/null
+          sudo apt-get install -y -q postgresql-client-18 >/dev/null
+      - name: Restore
+        run: |
+          if [ -z "$NEW_URL" ] || [ -z "$BACKUP_PASSPHRASE" ]; then echo "::error::NEW_DATABASE_URL or BACKUP_PASSPHRASE secret is missing."; exit 1; fi
+          new="${NEW_URL/-pooler./.}"   # direct address, never the pooler (see db-backup.yml)
+          bin=/usr/lib/postgresql/18/bin
+          tables=$($bin/psql "$new" -tAc "select count(*) from information_schema.tables where table_schema = 'public'")
+          if [ "$tables" != "0" ]; then echo "::error::The new database already has $tables tables; not restoring over them."; exit 1; fi
+          mkdir -p /tmp/b && cd /tmp/b
+          gh run download "$BACKUP_RUN" --repo "$GITHUB_REPOSITORY" --name "database-backup-$BACKUP_RUN" --dir .
+          enc=$(ls *.gpg | head -1)
+          printf %s "$BACKUP_PASSPHRASE" | gpg --batch --yes --quiet --pinentry-mode loopback --passphrase-fd 0 --output db.dump --decrypt "$enc"
+          $bin/pg_restore --no-owner --no-privileges --exit-on-error --single-transaction --dbname="$new" db.dump
+          rm -f db.dump "$enc"
+          $bin/psql "$new" -tAc "select relname || ': ' || n_live_tup from pg_stat_user_tables order by relname" || true
+          for t in leads texts orders activities people sessions; do
+            echo "$t rows: $($bin/psql "$new" -tAc "select count(*) from $t")"
+          done
