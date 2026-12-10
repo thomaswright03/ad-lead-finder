@@ -1,6 +1,6 @@
 'use client';
 import { useActionState, useEffect, useState } from 'react';
-import { addPersonAction, changePerson, choosePassword, newSetupLink } from '@/lib/actions';
+import { addPersonAction, changePerson, choosePassword, moveLeadsAction, newSetupLink } from '@/lib/actions';
 
 // The one-time link is shown once, here, with the full address so it can be copied and sent.
 function SetupLink({ state }) {
@@ -47,8 +47,10 @@ export function AddPerson() {
   );
 }
 
-export function PersonTools({ person }) {
+/** @param {{ person: any, others?: string[] }} props */
+export function PersonTools({ person, others = [] }) {
   const [linkState, linkAction, linkBusy] = useActionState(newSetupLink, null);
+  const [moveState, moveAction, moveBusy] = useActionState(moveLeadsAction, null);
   const [state, action, busy] = useActionState(changePerson, null);
   return (
     <details className="edit">
@@ -103,6 +105,39 @@ export function PersonTools({ person }) {
         </p>
         {state?.error && <p className="error">{state.error}</p>}
         {state?.saved && <p className="muted">Saved.</p>}
+      </form>
+      <form action={moveAction} className="people-form">
+        <input type="hidden" name="person" value={person.key} />
+        <label>
+          Move all of {person.name}&apos;s open leads to
+          <select name="to" defaultValue="">
+            <option value="">The shared pool (anyone may call them)</option>
+            {others.map((o) => (
+              <option key={o} value={o}>
+                {o}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label>
+          Your PIN
+          <input name="pin" type="password" inputMode="numeric" maxLength={4} required autoComplete="off" />
+        </label>
+        <div className="row">
+          <button className="btn" disabled={moveBusy}>
+            Move {person.name}&apos;s leads
+          </button>
+        </div>
+        <p className="muted">
+          For when someone leaves or is away. Sold and closed leads stay where they are. A sale paid after the move counts for whoever has the lead then; each lead&apos;s history
+          says who moved it and when.
+        </p>
+        {moveState?.error && <p className="error">{moveState.error}</p>}
+        {moveState?.moved != null && (
+          <p className="muted" role="status">
+            Moved {moveState.moved} lead{moveState.moved === 1 ? '' : 's'}.
+          </p>
+        )}
       </form>
       <form action={linkAction} className="people-form">
         <input type="hidden" name="person" value={person.key} />

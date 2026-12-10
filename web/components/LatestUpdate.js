@@ -2,16 +2,17 @@
 // reading code. Each round REPLACES this content: the date, the frontend changes first (what you
 // will see and where), then everything that changed.
 export const LATEST = {
-  date: 'December 10, 2026 (usage counters)',
+  date: 'December 10, 2026 (no double calls)',
   frontend: [
-    'Settings has a new Usage section. Claude tokens: how many tokens the setup token used, today, this week, this month or all time, split by what used them (bot replies, making flyers, screenshots, Ask AI...).',
-    'Requests to Meta: how many requests the lead finder sent to Facebook in the last 24 hours, and a box for the most it may send in any 24 hours (blank = no limit). The 24 hours roll: old requests stop counting by themselves.',
-    'GitHub minutes: minutes used this month, counted per job the way GitHub counts them, with the biggest workflows. The repository is public, so they cost nothing.',
+    'Call today: the lead at the top of someone\'s Call today shows as "Taken by" that person for everyone else, the owner included, with no Call button.',
+    'A lead belongs to the first person who calls, texts or imports it: its callbacks and follow-ups come up only in their Call today, and other people see "Sam\'s lead" with no Call button.',
+    'Call today warns you about call-back leads that go back to the shared pool tomorrow: a call-back lead goes back by itself 3 days after its follow-up day if its owner has not acted.',
+    'Payouts > Sign-in, share and access: "Move all of Sam\'s open leads to" another person or the shared pool (needs your PIN). On a lead page, "Give this lead to someone" can now also send it to the shared pool.',
   ],
   all: [
-    'Every Claude call (text bot, flyers, flyer checks and photo picking, screenshot reading, Ask AI) now records its tokens; each run saves them at its end (new table claude_usage). The count starts with the first run after this update.',
-    'The lead finder counts its page loads and data requests to facebook.com (new table meta_requests), saves them after each search, and stops searching once the last 24 hours reach the maximum set in Settings (bot_settings meta_max_24h). It keeps the leads it already found, and the run summary says it stopped at the limit.',
-    'GitHub minutes are read from GitHub with the existing GITHUB_DISPATCH_TOKEN; each finished run is asked once and kept (new table github_run_minutes).',
+    'New lib/ownership.js: releaseStale (run when Call today opens), goingBackSoon, moveAll and release. Each release or move writes a lead_touches row (kind released or given) and a note on the lead.',
+    'Commission goes to whoever owns the lead at the moment of sale: a lead that went back to the pool ends the earlier claim, so one sale is never paid twice (lib/payoutRules.js creditFor, with a test).',
+    'An imported lead that sits 3 days past its follow-up day also goes back to the pool (before, importing made it yours for good). Sold and closed leads never move by themselves.',
   ],
 };
 

@@ -311,7 +311,12 @@ export default async function Payouts({ searchParams }) {
                   <span className="muted">This only records it. No money is sent from here.</span>
                 </form>
               )}
-              {owner && <PersonTools person={{ key: p.key, name: p.name, rate: p.rate, active: p.active, access: p.access, hasPassword: p.has_password, linkOpen: p.link_open }} />}
+              {owner && (
+                <PersonTools
+                  person={{ key: p.key, name: p.name, rate: p.rate, active: p.active, access: p.access, hasPassword: p.has_password, linkOpen: p.link_open }}
+                  others={everyone.filter((/** @type {any} */ o) => o.key !== p.key && o.active).map((/** @type {any} */ o) => o.name)}
+                />
+              )}
             </section>
           );
         })}
