@@ -16,6 +16,8 @@ from urllib.parse import urlencode
 from playwright.async_api import Error as PlaywrightError
 from playwright.async_api import Page, Response, async_playwright
 
+from . import meta
+from .meta import MetaLimitReached, is_meta_request
 from .parse import Ad, extract_ads, loads_fb
 
 log = logging.getLogger(__name__)
@@ -115,6 +117,7 @@ async def scrape_query(
     page.on("response", on_response)
     try:
         url = search_url(query, country, start_window_days=start_window_days)
+        meta.BUDGET.check()
         log.info("Searching %r", query)
         await page.goto(url, wait_until="domcontentloaded", timeout=60000)
         await _wait(page, random.uniform(3.0, 5.0))
@@ -127,6 +130,9 @@ async def scrape_query(
         ads = extract_ads(payloads, query)
         idle = 0
         while len(ads) < max_ads and idle < max_idle_scrolls:
+            if meta.BUDGET.left() == 0:  # the Meta limit: keep this search's ads, then the run stops
+                meta.BUDGET.hit = True
+                break
             before = len(ads)
             await page.mouse.wheel(0, random.randint(2500, 4000))
             await _wait(page, random.uniform(*scroll_delay))
@@ -163,6 +169,7 @@ async def fetch_page_ads(page: Page, page_id: str, *, country: str = "US", pause
 
     page.on("response", on_response)
     try:
+        meta.BUDGET.check()
         await page.goto(page_ads_url(page_id, country), wait_until="domcontentloaded", timeout=60000)
         await _wait(page, random.uniform(2.5, 4.0))
         if "login" in page.url or "checkpoint" in page.url:
@@ -182,6 +189,7 @@ async def fetch_page_contact(page: Page, page_url: str, *, pause: tuple[float, f
     phone = email = ""
     for url in (page_url, page_url.rstrip("/") + "/about"):
         await _wait(page, random.uniform(*pause))
+        meta.BUDGET.check()
         try:
             await page.goto(url, wait_until="domcontentloaded", timeout=60000)
             await _wait(page, random.uniform(2.5, 4.0))
@@ -221,6 +229,8 @@ async def scrape_all(
             locale="en-US",
             viewport={"width": 1366, "height": 900},
         )
+        # Every page load and data request to facebook.com counts against the owner's Meta limit (meta.py).
+        context.on("request", lambda req: meta.BUDGET.count() if is_meta_request(req.url, req.resource_type) else None)
         page = await context.new_page()
         for i, q in enumerate(queries):
             try:
@@ -231,14 +241,23 @@ async def scrape_all(
                         new.append(ad)
                 if on_ads and await on_ads(new, page):
                     break
+                if meta.BUDGET.hit:
+                    raise MetaLimitReached(f"the maximum of {meta.BUDGET.max} requests to Facebook in 24 hours (Settings)")
+            except MetaLimitReached as e:
+                log.warning("Stopping early: %s. The run keeps what it found; requests free up as they pass 24 hours old.", e)
+                print(f"::warning::Stopped early: {e}.")
+                break
             except LoginWallError as e:
                 log.error("Facebook blocked the session (%s). Stopping early; try again in a few hours, and raise scrape.pause_between_searches / page_lookup_pause in config.yaml.", e)
                 break
             except Exception as e:  # keep going on a single bad search
                 log.exception("Search %r failed: %s", q, e)
+            finally:
+                meta.BUDGET.save()
             if i < len(queries) - 1:
                 pause = random.uniform(*pause_between_queries)
                 waited[0] += pause
                 await asyncio.sleep(pause)
         await browser.close()
+    meta.BUDGET.save()
     return list(all_ads.values())

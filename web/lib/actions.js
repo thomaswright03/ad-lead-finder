@@ -35,6 +35,7 @@ import {
   worked,
 } from './people';
 import { RESET_SENT_WORDS } from './profileRules';
+import { moveAll, release } from './ownership';
 import { botHandles } from './myLeads';
 import { after } from 'next/server';
 import { checkPin } from './pin';
@@ -184,7 +185,7 @@ export async function buyNow(_prev, form) {
   const read = readCallOrder(form);
   if (!read.order) return { error: read.error, field: read.field, values };
   await botTables();
-  const [lead] = await sql`select id, business, phone, city, page_url, kind, status from leads where id = ${id}`;
+  const [lead] = await sql`select id, ref, business, phone, city, page_url, kind, status from leads where id = ${id}`;
   if (!lead) return { error: 'This lead could not be found. Reload the page.', values };
   if (lead.status === 'do_not_call') return { error: 'This business asked not to be contacted, so no order was made.', values };
   const by = await who();
@@ -735,6 +736,22 @@ export async function changePerson(_prev, form) {
   return { saved: Date.now() };
 }
 
+/** Payouts > Sign-in, share and access: every open lead of one person goes to the shared pool or to
+ *  another person (lib/ownership.js), with the owner's PIN. */
+export async function moveLeadsAction(_prev, form) {
+  await requireOwner();
+  const pin = await checkPin(form.get('pin'));
+  if (!pin.ok) return { error: pin.error };
+  const person = await personByName(form.get('person'));
+  if (!person) return { error: 'That person is no longer here.' };
+  const toName = String(form.get('to') || '').trim();
+  const to = toName ? (await personByName(toName))?.name : null;
+  if (toName && !to) return { error: 'That person is no longer here.' };
+  const moved = await moveAll(person.name, to, await who());
+  revalidatePath('/', 'layout');
+  return { moved };
+}
+
 /** The person chooses their own password from their setup link. No sign-in needed: the link is the key. */
 export async function choosePassword(_prev, form) {
   const password = String(form.get('password') || '');
@@ -843,6 +860,11 @@ export async function reassignLead(form) {
   await requireOwner();
   const id = Number(form.get('lead_id'));
   if (!id) return;
+  if (!String(form.get('owner') || '').trim()) {
+    await release(id, await who()); // back to the shared pool (lib/ownership.js)
+    revalidatePath('/', 'layout');
+    return;
+  }
   const to = (await personByName(form.get('owner')))?.name;
   if (!to) return;
   await reassign(id, to);

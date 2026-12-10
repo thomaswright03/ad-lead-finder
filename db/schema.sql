@@ -585,3 +585,47 @@ begin
     insert into schema_fixes (name) values ('lead-pictures-2026-12-10');
   end if;
 end $$;
+
+-- Claude Code use on the setup token (leadfinder/usage.py): one row per scheduled run and part of the
+-- system that asked Claude (bot replies, flyers, screenshot reading, Ask AI...). Settings shows the
+-- totals by day, week, month and all time. Tokens in counts cache reads and writes too.
+create table if not exists claude_usage (
+  id         bigserial primary key,
+  at         timestamptz not null default now(),
+  job        text not null,                             -- the scheduled job: text-bot, orders, ask, ...
+  feature    text not null,                             -- reply, nudge, flyer, screenshots, ...
+  calls      int not null default 0,
+  tokens_in  bigint not null default 0,
+  tokens_out bigint not null default 0,
+  cost_usd   numeric(12, 4) not null default 0          -- Claude Code's own cost figure (the setup token is not billed per token)
+);
+create index if not exists claude_usage_at_idx on claude_usage (at);
+
+-- Requests the lead finder sent to Facebook (page loads and data requests to facebook.com), saved
+-- after each search (leadfinder/meta.py). The owner's maximum per rolling 24 hours is bot_settings
+-- key 'meta_max_24h' (blank = no limit): a run stops searching once the last 24 hours reach it.
+create table if not exists meta_requests (
+  id  bigserial primary key,
+  at  timestamptz not null default now(),
+  n   int not null,
+  job text
+);
+create index if not exists meta_requests_at_idx on meta_requests (at);
+
+-- GitHub Actions minutes per finished workflow run, for the Settings page (web/lib/usage.js). Each run's
+-- jobs are asked from GitHub once, the way GitHub bills them (each job rounded up to a whole minute),
+-- and kept here so the page does not ask again. A run's own start and update times are not used:
+-- GitHub moves "updated" when a run is touched later, hours after it ended.
+create table if not exists github_run_minutes (
+  run_id     bigint primary key,
+  workflow   text not null,
+  created_at timestamptz not null,                      -- when the run started (GitHub's created_at)
+  minutes    int not null,
+  counted_at timestamptz not null default now()
+);
+create index if not exists github_run_minutes_created_idx on github_run_minutes (created_at);
+
+-- 2026-12-10 (Thomas): a lead's page address uses a long random id (/leads/<ref>), not its row number,
+-- so the addresses cannot be counted through. Existing leads get theirs when the column is added.
+alter table leads add column if not exists ref text not null default replace(gen_random_uuid()::text, '-', '');
+create unique index if not exists leads_ref_idx on leads (ref);

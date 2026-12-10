@@ -21,7 +21,7 @@ export default async function FlyerOrder({ params }) {
   if (!o) notFound();
   const d = o.data || {};
   const leadId = Number(d.leadId);
-  const [lead] = Number.isInteger(leadId) && leadId > 0 ? await sql`select id, business, phone from leads where id = ${leadId}`.catch(logged('flyer page: lead', [])) : [];
+  const [lead] = Number.isInteger(leadId) && leadId > 0 ? await sql`select id, ref, business, phone from leads where id = ${leadId}`.catch(logged('flyer page: lead', [])) : [];
   const stuck = o.status === 'paid' && STUCK.includes(o.flyer_status);
   const state =
     o.flyer_status === 'done' ? 'Made' : stuck ? (o.flyer_status === 'needs_photo' ? 'Needs a photo' : 'Could not be made') : o.status === 'paid' ? 'Being made' : 'Not paid';
@@ -39,7 +39,7 @@ export default async function FlyerOrder({ params }) {
               {lead && (
                 <>
                   {' '}
-                  · <a href={`/leads/${lead.id}`}>Open the lead</a>
+                  · <a href={`/leads/${lead.ref}`}>Open the lead</a>
                 </>
               )}
             </p>

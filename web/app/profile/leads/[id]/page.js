@@ -17,10 +17,11 @@ const at = (/** @type {any} */ d) => new Date(d).toLocaleString('en-US', { timeZ
 /** @param {{ params: Promise<{ id: string }> }} props */
 export default async function MyLead({ params }) {
   const me = await requireAuth();
-  const id = Number((await params).id);
-  if (!Number.isInteger(id)) notFound();
-  const lead = await leadFor(id, me);
+  const ref = String((await params).id || '');
+  if (!/^[0-9a-f]{32}$/.test(ref)) notFound(); // a long random id, never a row number (Thomas, 2026-12-10)
+  const lead = await leadFor(ref, me);
   if (!lead) notFound();
+  const id = lead.id;
   const stage = stageOf(lead);
   const index = STAGES.findIndex((s) => s.key === stage.key);
   const digits = String(lead.phone || '')

@@ -32,10 +32,10 @@ export async function partnerLog(days = 30) {
   await ensureSchema();
   return sql`
     select * from (
-      select l.person, l.what, l.at, null::bigint as lead_id, null as business from partner_log l
+      select l.person, l.what, l.at, null::bigint as lead_id, null as lead_ref, null as business from partner_log l
       where l.at > now() - make_interval(days => ${days})
       union all
-      select p.name as person, t.kind as what, t.at, t.lead_id, ld.business from lead_touches t
+      select p.name as person, t.kind as what, t.at, t.lead_id, ld.ref as lead_ref, ld.business from lead_touches t
       join people p on p.key = t.person and p.access = 'partner'
       left join leads ld on ld.id = t.lead_id
       where t.at > now() - make_interval(days => ${days})

@@ -45,7 +45,7 @@ export default async function ResultList({ searchParams }) {
                       {o.source === 'text' ? ' · ordered by text' : ' · on the website'}
                     </small>
                   </span>
-                  <span className="list-side">{o.lead_id ? <Link href={`/leads/${o.lead_id}`}>Open the lead</Link> : <span className="muted">No matching lead</span>}</span>
+                  <span className="list-side">{o.lead_ref ? <Link href={`/leads/${o.lead_ref}`}>Open the lead</Link> : <span className="muted">No matching lead</span>}</span>
                 </div>
               </li>
             ))}
@@ -57,7 +57,7 @@ export default async function ResultList({ searchParams }) {
               <li key={l.id}>
                 <div className="list-row">
                   <span className="list-main">
-                    <Link href={`/leads/${l.id}`}>
+                    <Link href={`/leads/${l.ref}`}>
                       <b>{l.business}</b>
                     </Link>
                     <small>{[l.city, `found ${fmtTime(l.found_at)}`].filter(Boolean).join(' · ')}</small>

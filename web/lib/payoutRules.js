@@ -18,6 +18,7 @@ export const KINDS = {
   takeover: 'Handed the chat back to the bot',
   edit: 'Edited the lead',
   given: 'Was given the lead',
+  released: 'Lost the lead to the shared pool',
 };
 
 /** The actions that earn a sale. Notes, edits and handing a chat back to the bot are kept with the
@@ -33,7 +34,9 @@ export const EARNS = ['import', 'call', 'text', 'given'];
  * A person earns when they imported the lead, logged a call on it or sent it a text (EARNS)
  * before the moment of payment. There is no time limit, and what they do after
  * the payment never counts. If more than one earning person was on the lead, the one the owner
- * gave it to wins, otherwise whoever was on it first. Failing all that, the promo code: a
+ * gave it to wins, otherwise whoever was on it first. A lead that went back to the shared pool
+ * (no follow-up for RELEASE_DAYS, or moved there by the owner) starts again: the next earning person
+ * on it wins, and the earlier one earns nothing on it. Failing all that, the promo code: a
  * person's own code earns for that person. Only a business's first order earns: a repeat
  * order is the owner's alone, by either route.
  */
@@ -43,11 +46,18 @@ export function creditFor({ order, touches, people, repeat = false }) {
   const earning = (people || []).filter((p) => p.active && p.rate > 0);
   const before = (touches || [])
     .map((t) => ({ ...t, person: earning.find((p) => p.key === nameKey(t.person)), ms: time(t.at) }))
-    .filter((t) => t.person && EARNS.includes(t.kind) && t.ms < paid)
+    .filter((t) => t.ms < paid)
     .sort((a, b) => a.ms - b.ms);
-  const given = before.filter((t) => t.kind === 'given').pop();
-  const first = given || before[0];
-  if (first) return { person: first.person, basis: 'lead', kind: first.kind, at: first.at };
+  // Who owns the lead at the moment of payment (Thomas, 2026-12-10): the first earning person on it,
+  // or the one the owner gave it to. A lead that went back to the shared pool ('released') belongs
+  // to nobody until the next earning person works it, so the earlier caller's claim ends there.
+  let owner = null;
+  for (const t of before) {
+    if (t.kind === 'released') owner = null;
+    else if (t.person && t.kind === 'given') owner = t;
+    else if (t.person && !owner && EARNS.includes(t.kind)) owner = t;
+  }
+  if (owner) return { person: owner.person, basis: 'lead', kind: owner.kind, at: owner.at };
   const code = String(order?.promo || '')
     .trim()
     .toUpperCase();

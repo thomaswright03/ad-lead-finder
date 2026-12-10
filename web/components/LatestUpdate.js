@@ -2,14 +2,17 @@
 // reading code. Each round REPLACES this content: the date, the frontend changes first (what you
 // will see and where), then everything that changed.
 export const LATEST = {
-  date: 'December 10, 2026 (security check, round 3 follow-up)',
+  date: 'December 10, 2026 (no double calls)',
   frontend: [
-    'Nothing changes on screen. Run logs on GitHub now show phone numbers as 480-408-xxxx, and the Text bot no longer receives a phone number from the apps (it gets a one-time reference).',
+    'Call today: the lead at the top of someone\'s Call today shows as "Taken by" that person for everyone else, the owner included, with no Call button.',
+    'A lead belongs to the first person who calls, texts or imports it: its callbacks and follow-ups come up only in their Call today, and other people see "Sam\'s lead" with no Call button.',
+    'Call today warns you about call-back leads that go back to the shared pool tomorrow: a call-back lead goes back by itself 3 days after its follow-up day if its owner has not acted.',
+    'Payouts > Sign-in, share and access: "Move all of Sam\'s open leads to" another person or the shared pool (needs your PIN). On a lead page, "Give this lead to someone" can now also send it to the shared pool.',
   ],
   all: [
-    'Security: the public repo\'s run logs no longer print lead phone numbers, and the "text one number" button no longer puts a number in the workflow input (a one-time reference is stored in the database and deleted when the bot picks it up).',
-    'Security: separate database logins are now supported. app_web (the two websites) and app_jobs (GitHub jobs) can read and write rows but cannot create or drop tables; app_jobs cannot read sign-in sessions or password hashes; app_backup can only read. A new "Apply database schema" workflow creates tables with an owner login kept in one secret (MIGRATE_DATABASE_URL). Until you create those logins, everything keeps working on the single login as before.',
-    'Security: the nightly backup reads with the read-only login when BACKUP_DATABASE_URL is set.',
+    'New lib/ownership.js: releaseStale (run when Call today opens), goingBackSoon, moveAll and release. Each release or move writes a lead_touches row (kind released or given) and a note on the lead.',
+    'Commission goes to whoever owns the lead at the moment of sale: a lead that went back to the pool ends the earlier claim, so one sale is never paid twice (lib/payoutRules.js creditFor, with a test).',
+    'An imported lead that sits 3 days past its follow-up day also goes back to the pool (before, importing made it yours for good). Sold and closed leads never move by themselves.',
   ],
 };
 

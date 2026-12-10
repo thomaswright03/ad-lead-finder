@@ -335,3 +335,36 @@ main > section.rs-funnel { padding: var(--space-6); border-radius: 22px; }
 @keyframes ask-fade { from { opacity: 0; } }
 @keyframes ask-dot { 0%, 80%, 100% { transform: scale(.5); opacity: .4; } 40% { transform: scale(1); opacity: 1; } }
 @media (prefers-reduced-motion: reduce) { .ask-drawer, .ask-backdrop, .ask-msg, .ask-suggest button, .ask-typing i { animation: none; } }
+
+/* Settings > Usage: Claude tokens, requests to Meta, GitHub minutes (components/UsageCards.js) */
+.usage-title { margin: var(--space-6) 0 var(--space-1); }
+.usage-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-3); }
+.usage-head h2 { margin: 0; }
+.usage-tiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-3); margin: var(--space-4) 0; }
+.usage .rs-kpi { min-height: 0; padding: var(--space-4); background-color: color-mix(in srgb, var(--ink) 3%, var(--card)); border: 1px solid var(--line); }
+.usage .rs-kpi span { color: var(--muted); font-size: var(--fs-sm); font-weight: 600; }
+.usage .rs-kpi b { font-size: 1.9rem; line-height: 1.1; font-variant-numeric: tabular-nums; letter-spacing: -.02em; }
+.usage .rs-kpi small { color: var(--muted); }
+.usage-table { width: 100%; border-collapse: collapse; margin-bottom: var(--space-3); }
+.usage-table th { text-align: left; font-size: var(--fs-xs); color: var(--muted); font-weight: 600; padding: var(--space-2) var(--space-2) var(--space-2) 0; border-bottom: 1px solid var(--line); }
+.usage-table td { padding: var(--space-2) var(--space-2) var(--space-2) 0; border-bottom: 1px solid color-mix(in srgb, var(--line) 60%, transparent); }
+.usage-table .num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.usage-table .share { display: flex; align-items: center; justify-content: flex-end; gap: var(--space-2); }
+.usage-table .meter { display: inline-block; width: 80px; height: 8px; border-radius: 999px; background: color-mix(in srgb, var(--ink) 8%, transparent); overflow: hidden; }
+.usage-table .meter i { display: block; height: 100%; background: var(--accent); border-radius: 999px; }
+.usage-pair { display: grid; grid-template-columns: 1fr; gap: var(--space-4); }
+.usage form.row { align-items: flex-end; gap: var(--space-3); }
+.usage-meter { height: 10px; border-radius: 999px; background: color-mix(in srgb, var(--ink) 8%, transparent); overflow: hidden; margin: 0 0 var(--space-4); }
+.usage-meter i { display: block; height: 100%; border-radius: 999px; background: var(--good, var(--accent)); transition: width var(--t-med) var(--ease-out); }
+.usage-meter.near i { background: var(--warn); }
+.usage-meter.full i { background: var(--bad); }
+.usage-bars { width: 100%; margin-bottom: var(--space-3); }
+.usage-bars td:first-child { width: 1%; }
+.usage-bars .bar span { height: 10px; }
+@media (max-width: 640px) { .usage-table .meter { display: none; } .usage-tiles { grid-template-columns: 1fr 1fr; } .usage-tiles .rs-kpi:last-child { grid-column: 1 / -1; } }
+
+/* A lead another caller has open (lib/holds.js): the Call button turns grey and cannot be pressed. */
+.callbtn.taken { background: color-mix(in srgb, var(--ink) 10%, var(--card)); color: var(--muted); box-shadow: none; cursor: not-allowed; }
+.callbtn.taken::after { display: none; }
+.callbtn.taken:hover, .callbtn.taken:active { transform: none; }
+.pill.busy { background: color-mix(in srgb, var(--warn) 18%, transparent); color: var(--warn); }
