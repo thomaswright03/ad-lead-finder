@@ -23,7 +23,7 @@ test('a lead still being called keeps its screenshot; a finished one loses it 10
     const calling = await lead(1, 'attempted', 30); // no answer for a month: still in Call today
     const closedLong = await lead(2, 'not_interested', 0.01); // about 14 minutes ago
     const closedRecent = await lead(3, 'sold', 0.002); // about 3 minutes ago: Undo could still matter
-    const wrongNumber = await lead(4, 'bad_number', 30); // not one of the three: kept
+    const wrongNumber = await lead(4, 'bad_number', 30); // wrong or disconnected number: finished too
     const [{ id: textId }] = await sql`insert into texts (phone, direction, body, created_at) values ('6025550199', 'in', '', now() - interval '11 days') returning id`;
     const [{ id: oldPic }] = await sql`insert into text_media (text_id, media_type, data) values (${textId}, 'image/png', ${Buffer.from('a')}) returning id`;
     const [{ id: newPic }] = await sql`insert into text_media (text_id, media_type, data) values (${textId}, 'image/png', ${Buffer.from('b')}) returning id`;
@@ -39,7 +39,7 @@ test('a lead still being called keeps its screenshot; a finished one loses it 10
     assert.equal(await has(closedLong), 0);
     assert.equal(await link(closedLong), null);
     assert.equal(await has(closedRecent), 1);
-    assert.equal(await has(wrongNumber), 1);
+    assert.equal(await has(wrongNumber), 0);
     const left = (await sql`select id from text_media where text_id = ${textId}`).map((r) => r.id);
     assert.deepEqual(left.map(Number), [Number(newPic)]);
   } finally {

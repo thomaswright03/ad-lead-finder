@@ -436,7 +436,8 @@ create index if not exists ad_shots_new_idx on ad_shots (status) where status = 
 -- The lead's own copy of the screenshot it came from (the Call card's "Your screenshot of their ad").
 -- Kept apart from text_media, so clearing your own conversation on the Texts page (which deletes
 -- those texts and their pictures) never takes a lead's screenshot with it. Goes when the lead goes,
--- or 10 minutes after the lead is marked Do not contact, Sold or Not interested (web/lib/adShots.js).
+-- or 10 minutes after the lead is marked Do not contact, Sold, Not interested, Wrong number or
+-- Disconnected (web/lib/adShots.js).
 create table if not exists lead_pictures (
   token      text primary key default replace(gen_random_uuid()::text, '-', ''),
   lead_id    bigint not null references leads(id) on delete cascade,

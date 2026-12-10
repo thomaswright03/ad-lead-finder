@@ -65,12 +65,12 @@ export const twimlReply = (words) =>
   `<?xml version="1.0" encoding="UTF-8"?><Response><Message>${String(words).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')}</Message></Response>`;
 
 /** A lead with one of these is finished: its screenshot is no longer needed (Thomas, 2026-12-10). */
-export const DONE_WITH_SCREENSHOT = ['do_not_call', 'sold', 'not_interested'];
+export const DONE_WITH_SCREENSHOT = ['do_not_call', 'sold', 'not_interested', 'bad_number'];
 
 /**
  * Frees the database of screenshots nobody needs (Thomas, 2026-12-10). A lead's own copy stays
  * while anyone might still call it, and goes 10 minutes after the lead was marked Do not contact,
- * Sold or Not interested (well past the 10-second Undo). The copy inside the text it came in (shown
+ * Sold, Not interested, Wrong number or Disconnected (both save bad_number), well past the 10-second Undo. The copy inside the text it came in (shown
  * on the Import page) goes after 10 days. A deleted lead's copy goes with it at once.
  * Runs after every outcome someone taps (lib/actions.js) and once a day (app/api/watchdog), so no
  * timer or GitHub run is needed: a lead closed with no tap after it is caught by the next one.
