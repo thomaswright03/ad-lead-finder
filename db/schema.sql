@@ -517,6 +517,15 @@ create table if not exists emails (
 );
 create index if not exists emails_lead_idx on emails (lead_id, created_at);
 create index if not exists emails_address_idx on emails (address, created_at);
+-- Replies by email and the bot's answers (web/app/api/email/inbound, leadfinder/emailbot.py).
+-- direction 'in' rows are their replies (status 'received'); a bot answer is an 'out' row with
+-- status 'draft' (waits for a person) or 'queued' (the app sends it), then 'sent' or 'failed'.
+alter table emails add column if not exists message_id text;                -- the email's Message-ID header
+alter table emails add column if not exists in_reply_to text;               -- the Message-ID it answers
+alter table emails add column if not exists seen boolean not null default true;   -- false: a reply nobody opened yet
+alter table emails add column if not exists inbound_id text;                -- Resend's id for a received email
+create unique index if not exists emails_inbound_idx on emails (inbound_id) where inbound_id is not null;
+create index if not exists emails_message_idx on emails (message_id) where message_id is not null;
 -- Addresses that used the unsubscribe link. Never emailed again, even when the lead is deleted.
 create table if not exists email_optouts (
   address    text primary key,

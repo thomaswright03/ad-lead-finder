@@ -1291,7 +1291,12 @@ input[type="file"].sr-only { width: 1px; }
 /* Emails box (app/emails/page.js, components/EmailBox.js): each sent email as a card, not a chat bubble. */
 .emails .msg.out { text-align: left; max-width: 100%; width: 100%; }
 .emails .msg.out > div { width: 100%; }
+.emails .msg.in { max-width: 100%; width: 100%; }
+.emails .msg.in > div { width: 100%; }
+.emails .msg.in .mail-card { background: color-mix(in srgb, var(--accent) 7%, var(--card)); border-color: color-mix(in srgb, var(--accent) 30%, var(--line)); }
 .emails .mail-card { max-width: 100%; padding: var(--space-3) var(--space-4); border: 1px solid var(--line); border-radius: 14px; background: var(--card); box-shadow: var(--shadow-sm, none); }
 .emails .mail-subject { margin: 0 0 var(--space-2); }
-.emails .msg.out .bubble-text.mail-body { margin: 0 0 var(--space-2); padding: 0; background: none; color: inherit; border: 0; box-shadow: none; border-radius: 0; }
+.emails .msg .bubble-text.mail-body { margin: 0 0 var(--space-2); padding: 0; background: none; color: inherit; border: 0; box-shadow: none; border-radius: 0; }
 .emailbox input[name="subject"] { width: 100%; }
+/* Emails are long: start the thread scrolled to the newest one (list is rendered newest first, shown oldest at top). */
+.emails .thread.newest-bottom { flex-direction: column-reverse; }

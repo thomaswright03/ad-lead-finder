@@ -52,10 +52,13 @@ export default async function Nav({ current, wide }) {
     console.error('Bot count not read:', e.message);
     return [];
   });
-  // Businesses that asked on a call to be emailed and have not been emailed yet (the Emails tab).
+  // The Emails tab: businesses that asked on a call to be emailed and have not been emailed yet,
+  // replies nobody opened, and bot answers waiting for a person.
   const [{ n: toEmail } = { n: 0 }] = await safe(
-    sql`select count(*)::int as n from lead_tags g where g.tag = 'email-requested'
-        and not exists (select 1 from emails e where e.lead_id = g.lead_id and e.status = 'sent')`,
+    sql`select (select count(*) from lead_tags g where g.tag = 'email-requested'
+          and not exists (select 1 from emails e where e.lead_id = g.lead_id and e.status = 'sent'))::int
+        + (select count(*) from emails where direction = 'in' and not seen and lead_id is not null)::int
+        + (select count(*) from emails where direction = 'out' and status = 'draft')::int as n`,
     [],
   );
   const call = list.find((s) => s.key === 'call');

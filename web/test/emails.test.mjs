@@ -106,6 +106,65 @@ test('an email is sent through Resend, kept, and an unsubscribe stops the next o
       if (before[k] === undefined) delete process.env[k];
       else process.env[k] = before[k];
     }
+  }
+});
+
+test('a reply is read without the quoted email under it, and a stop request is seen', async () => {
+  const { newPart, asksToStop, htmlText, addressOf } = await import('../lib/emailInbound.js');
+  assert.equal(newPart('How much is the animated one?\n\nOn Tue, Dec 9, 2026 at 3:01 PM Thomas <hi@x.com> wrote:\n> The flyers we talked about'), 'How much is the animated one?');
+  assert.equal(newPart('Sounds good\n> quoted line\nThanks'), 'Sounds good\nThanks');
+  assert.equal(htmlText('<p>Hi there</p><p>How much &amp; when?</p>'), 'Hi there\nHow much & when?');
+  assert.equal(addressOf('Owner Name <Owner@AceFence.com>'), 'owner@acefence.com');
+  for (const s of ['Unsubscribe', 'please remove me from your list', 'STOP', "Don't email me again"]) assert.ok(asksToStop(s), s);
+  for (const s of ['How much?', 'Stop by any time, we are open till 5']) assert.ok(!asksToStop(s), s);
+});
+
+test("only Resend's own signature lets a received email in", async () => {
+  const { createHmac } = await import('node:crypto');
+  const { verifyWebhook } = await import('../lib/emailInbound.js');
+  const key = Buffer.from('test-secret-for-webhooks').toString('base64');
+  const secret = `whsec_${key}`;
+  const body = '{"type":"email.received"}';
+  const now = Date.now();
+  const timestamp = String(Math.floor(now / 1000));
+  const sig = createHmac('sha256', Buffer.from(key, 'base64')).update(`msg_1.${timestamp}.${body}`).digest('base64');
+  assert.ok(verifyWebhook({ secret, id: 'msg_1', timestamp, signature: `v1,${sig}`, body, now }));
+  assert.ok(verifyWebhook({ secret, id: 'msg_1', timestamp, signature: `v1,bad v1,${sig}`, body, now }));
+  assert.ok(!verifyWebhook({ secret, id: 'msg_1', timestamp, signature: `v1,${sig}`, body: `${body} `, now }));
+  assert.ok(!verifyWebhook({ secret, id: 'msg_1', timestamp, signature: `v1,${sig}`, body, now: now + 10 * 60_000 }));
+  assert.ok(!verifyWebhook({ secret: '', id: 'msg_1', timestamp, signature: `v1,${sig}`, body, now }));
+});
+
+test('a received reply is kept with its lead, and "unsubscribe" stops all email to it', { skip: !url && 'TEST_DATABASE_URL not set' }, async () => {
+  process.env.DATABASE_URL = url;
+  const { sql } = await import('../lib/db.js');
+  const { ensureSchema } = await import('../lib/schema.js');
+  const { receiveEmail } = await import('../lib/emailInbound.js');
+  await ensureSchema();
+  await sql`insert into bot_settings (key, value) values ('mode', 'off') on conflict (key) do update set value = 'off'`;
+  const address = `reply-${Date.now()}@acefence.test`;
+  const [{ id }] = await sql`insert into leads (page_id, business, kind, email) values (${`reply-test-${Date.now()}`}, 'Ace Fence', 'call', ${address}) returning id`;
+  try {
+    await sql`insert into emails (lead_id, address, subject, body, status, message_id) values (${id}, ${address}, 'Hi', 'x', 'sent', '<ours-1@wrightaisolutions.org>')`;
+    // From another address, but answering our email: still this lead.
+    const r1 = await receiveEmail({
+      id: `in-${Date.now()}`,
+      from: 'Office <office@other.test>',
+      subject: 'Re: Hi',
+      text: 'How much?',
+      headers: { 'In-Reply-To': '<ours-1@wrightaisolutions.org>' },
+    });
+    assert.equal(r1, 'bot_off');
+    const [got] = await sql`select lead_id, direction, body, seen from emails where address = 'office@other.test'`;
+    assert.deepEqual([Number(got.lead_id), got.direction, got.body, got.seen], [Number(id), 'in', 'How much?', false]);
+    assert.equal(await receiveEmail({ id: `in2-${Date.now()}`, from: address, subject: 'Re: Hi', text: 'Please unsubscribe me' }), 'unsubscribed');
+    const [{ n }] = await sql`select count(*)::int as n from email_optouts where address = ${address}`;
+    assert.equal(n, 1);
+    assert.equal(await receiveEmail({ id: `in3-${Date.now()}`, from: 'stranger@nowhere.test', text: 'hello' }), 'no_lead');
+  } finally {
+    await sql`delete from emails where address in ('office@other.test', 'stranger@nowhere.test')`;
+    await sql`delete from email_optouts where address = ${address}`;
+    await sql`delete from leads where id = ${id}`;
     await sql.end();
   }
 });

@@ -400,6 +400,23 @@ export async function approveDraft(form) {
   revalidatePath('/', 'layout');
 }
 
+/** The bot's email answer on the Emails page: send it (edited or not) or dismiss it. @param {FormData} form */
+export async function approveEmailDraft(form) {
+  await requireAuth();
+  const id = Number(form.get('draft_id'));
+  const leadId = Number(form.get('lead_id'));
+  if (!id || !leadId) return;
+  await botTables();
+  if (form.get('do') === 'dismiss') {
+    await sql`update emails set status = 'dismissed' where id = ${id} and direction = 'out' and status in ('draft', 'queued')`;
+  } else {
+    const by = await who();
+    const res = await emailLead({ leadId, subject: String(form.get('subject') || ''), body: String(form.get('body') || ''), by: `Bot, sent by ${by}`, draftId: id });
+    if (res.ok) await worked(leadId, by, 'email');
+  }
+  revalidatePath('/', 'layout');
+}
+
 /** Gives a lead back to the bot after you dealt with whatever it stopped for. */
 export async function releaseHold(form) {
   await requireAuth();

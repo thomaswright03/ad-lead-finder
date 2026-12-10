@@ -1,5 +1,6 @@
 import { sql } from '@/lib/db';
-import { botTables, sendQueued } from '@/lib/bot';
+import { botMode, botTables, sendQueued } from '@/lib/bot';
+import { sendQueuedEmails } from '@/lib/emails';
 
 export const dynamic = 'force-dynamic';
 export const maxDuration = 120;
@@ -14,5 +15,8 @@ export async function POST(req) {
   const used = await sql`delete from bot_tokens
     where token = ${token} and created_at > now() - interval '10 minutes' returning token`;
   if (!used.length) return new Response('No', { status: 401 });
-  return Response.json(await sendQueued());
+  const texts = await sendQueued();
+  // The bot's email answers go out too, only while it is On (lib/emails.js checks the Pause switch).
+  const emails = (await botMode()) === 'on' ? await sendQueuedEmails() : { sent: 0 };
+  return Response.json({ ...texts, emails });
 }
