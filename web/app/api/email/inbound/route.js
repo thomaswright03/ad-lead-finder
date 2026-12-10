@@ -1,10 +1,12 @@
 import { fetchReceived, receiveEmail, verifyWebhook } from '@/lib/emailInbound';
+import { emailEvent } from '@/lib/emailEvents';
 import { ensureSchema } from '@/lib/schema';
 
 export const dynamic = 'force-dynamic';
 export const maxDuration = 60;
 
-// Resend's "email received" webhook: a lead answered one of our emails (lib/emailInbound.js).
+// Resend's webhook: a lead answered one of our emails (email.received, lib/emailInbound.js), or
+// Resend reports what happened to one we sent (delivered, bounced, marked as spam: lib/emailEvents.js).
 // Signed with RESEND_WEBHOOK_SECRET (Resend shows it when the webhook is made); anything unsigned
 // is refused. The webhook carries no body, so the email itself is read from Resend's API.
 /** @param {Request} req */
@@ -23,6 +25,10 @@ export async function POST(req) {
     event = JSON.parse(body);
   } catch {
     return new Response('Not JSON', { status: 400 });
+  }
+  if (['email.delivered', 'email.bounced', 'email.complained'].includes(event?.type)) {
+    await ensureSchema();
+    return Response.json({ result: await emailEvent(event) });
   }
   if (event?.type !== 'email.received' || !event.data?.email_id) return Response.json({ ignored: event?.type || 'unknown' });
   await ensureSchema();

@@ -779,6 +779,7 @@ a.cc-ads:hover { border-color: var(--ink); background: var(--soft); }
 .undo-line { height: 4px; background: rgba(255, 255, 255, .1); }
 .callcard { scroll-margin-top: 72px; }
 .delivery.bad { color: var(--bad, #c62828); font-weight: 700; }
+.delivery.ok { color: var(--good, #2e7d32); font-weight: 600; }
 .undo.done.failed { background: linear-gradient(180deg, #7a1620, #5c0f17); box-shadow: 0 18px 48px rgba(8, 12, 20, .38), 0 0 0 1px rgba(255, 140, 150, .35) inset; }
 .undo-line i { display: block; height: 100%; background: #34d399; border-radius: 0 4px 4px 0; animation: undo-run linear forwards; }
 .undo.done .undo-row { padding: var(--space-4) var(--space-5); }

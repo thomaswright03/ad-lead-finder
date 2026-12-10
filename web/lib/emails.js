@@ -13,9 +13,10 @@ import { appUrl } from './urls';
 const postal = () => String(process.env.EMAIL_POSTAL_ADDRESS || '').trim();
 const mailReady = () => Boolean(process.env.RESEND_API_KEY && process.env.EMAIL_FROM);
 
+/** Why this address is never emailed ('unsubscribed', 'bounced', 'complained'), or '' when it may be. */
 export const optedOut = async (/** @type {unknown} */ address) => {
-  const [row] = await sql`select 1 from email_optouts where address = ${cleanEmail(address)}`;
-  return Boolean(row);
+  const [row] = await sql`select reason from email_optouts where address = ${cleanEmail(address)}`;
+  return row ? String(row.reason || 'unsubscribed') : '';
 };
 
 /** Why this lead cannot be emailed right now, or ''. @param {any} lead @param {unknown} [address] */
@@ -24,7 +25,7 @@ export async function cannotEmail(lead, address = lead?.email) {
   return emailBlock({
     lead,
     address: to,
-    optedOut: to ? await optedOut(to) : false,
+    optedOut: to ? await optedOut(to) : '',
     isPaused: await paused().catch(() => true),
     mailReady: mailReady(),
     postal: postal(),

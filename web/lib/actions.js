@@ -10,6 +10,7 @@ import { parseList } from './importLeads';
 import { callOrderData, callOrderSummary, callPackage, newOrderId, orderNo, payLink, payLinkText, readCallOrder } from './callOrder';
 import { callOrderMail, mailCustomer, mailOwner, payLinkMail } from './mail';
 import { cleanEmail, isEmail } from './emailWords.js';
+import { domainTakesMail, noMailWords } from './emailCheck.js';
 import { emailLead } from './emails';
 import { OUTCOMES } from './outcomes';
 import { isOutsideArea } from './dnc';
@@ -259,6 +260,8 @@ export async function requestEmail(_prev, form) {
   const values = { email };
   if (!id) return { error: 'This lead could not be found. Reload the page.', values };
   if (!isEmail(email)) return { error: 'Type the email address they gave you, like owner@business.com.', field: 'email', values };
+  const mx = await domainTakesMail(email);
+  if (!mx.ok) return { error: noMailWords(mx.domain), field: 'email', values };
   await botTables();
   const [lead] = await sql`select * from leads where id = ${id}`;
   if (!lead) return { error: 'This lead could not be found. Reload the page.', values };
@@ -616,8 +619,13 @@ export async function saveDetails(_prev, form) {
   const email = clean('email', 120);
   if (email && !/^\S+@\S+\.\S+$/.test(email)) return { error: 'That email address does not look right.' };
   await botTables();
-  const [old] = await sql`select phone from leads where id = ${id}`;
+  const [old] = await sql`select phone, email from leads where id = ${id}`;
   if (!old) return { error: 'That lead no longer exists.' };
+  // A new address is checked for a mail server, so a typo shows now instead of as a bounce later.
+  if (email && email.toLowerCase() !== String(old.email || '').toLowerCase()) {
+    const mx = await domainTakesMail(email);
+    if (!mx.ok) return { error: noMailWords(mx.domain) };
+  }
   const phone = digits ? `${digits.slice(0, 3)}-${digits.slice(3, 6)}-${digits.slice(6)}` : null;
   if (digits && digits !== tenDigits(old.phone)) {
     const [taken] = await sql`select business from leads where id <> ${id}
