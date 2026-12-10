@@ -389,6 +389,27 @@ The rules are in `web/lib/payoutRules.js` (tested in `web/test/payoutRules.test.
   finished flyers being emailed to customers automatically. Held flyers wait on `/orders` for you to
   press Send. It takes effect for the next flyer with no redeploy.
 
+## Emergency: what to switch off, and what to do when Claude is down
+
+Nothing here needs a code change or a redeploy.
+
+| Something is going wrong with... | Do this | What stops | What keeps working | How you know it worked |
+|---|---|---|---|---|
+| Texts to leads | Calling app, Bot page, set the bot to **Off** | All texting by the bot | Recording a lead's STOP or ALTO, calls, orders | /admin "Text bot" row shows Off; Texts page shows no new sent texts |
+| A flyer you do not trust going out | Calling app Settings (or site /admin), **hold flyer emails** | Flyers being emailed on their own | Flyers are still made; they wait on /orders for you to press Send | Orders page shows them as Held |
+| The lead finder | GitHub, Actions tab, "Daily leads", the three dots, **Disable workflow** | New leads (twice a day) | The calling app, texts, orders | The workflow shows Disabled; enable it the same way |
+| Paid orders turning into flyers | Disable the same "Daily leads" workflow or hold flyer emails | Automatic flyers | Payment still works; the order is saved | /admin "Flyers made" row |
+
+Turn each one back on the same way you turned it off.
+
+**If Claude (the plan token or the provider) is down.** The flyer maker, the text bot's replies and the daily bot report all use Claude, so they fail while it is down, and the failing run is recorded and emailed to you.
+
+- Leads, calls, the calling app, payments and the order site do not use Claude and keep working.
+- Paid orders are saved and wait. A flyer that fails 3 times stops and asks you; once Claude is back, run the "Daily leads" workflow by hand from the Actions tab (it picks up every paid order still waiting), or open the order's page on the Flyers menu (`/flyers/<order id>`) and make it again.
+- Texts from leads still arrive and a STOP is still recorded, but the bot cannot answer. Set the bot to Off so leads are not left hanging, and answer from the Texts page yourself.
+- If the token itself expired or was revoked, run `claude setup-token` in Terminal and replace the `CLAUDE_CODE_OAUTH_TOKEN` secret in GitHub (Settings, Secrets and variables, Actions).
+- A customer who has paid and is waiting longer than a couple of hours should get a short email from you; the order's page has their email.
+
 ## Backups and restore
 
 The database is Neon's free plan, which keeps a restore window (point-in-time restore) of the
