@@ -5,7 +5,15 @@ import test from 'node:test';
 import postgres from 'postgres';
 import { GRANTS, migrate } from '../../scripts/migrate.mjs';
 
-const url = process.env.TEST_DATABASE_URL;
+// Runs in its own database so building the schema here never races the other test files.
+const adminUrl = process.env.TEST_DATABASE_URL;
+const url =
+  adminUrl &&
+  (() => {
+    const u = new URL(adminUrl);
+    u.pathname = '/roles_test_db';
+    return u.toString();
+  })();
 const asLogin = (name) => {
   const u = new URL(/** @type {string} */ (url));
   u.username = name;
@@ -18,6 +26,9 @@ const refused = async (p) => {
 };
 
 test('app_web, app_jobs and app_backup get only their own rights', { skip: !url && 'TEST_DATABASE_URL not set' }, async () => {
+  const admin = postgres(/** @type {string} */ (adminUrl), { max: 1, prepare: false, onnotice: () => {} });
+  await admin.unsafe('drop database if exists roles_test_db with (force)');
+  await admin.unsafe('create database roles_test_db');
   const owner = postgres(/** @type {string} */ (url), { max: 1, prepare: false, onnotice: () => {} });
   try {
     for (const role of Object.keys(GRANTS)) {
@@ -60,5 +71,7 @@ test('app_web, app_jobs and app_backup get only their own rights', { skip: !url 
       await owner.unsafe(`drop role if exists ${role}`).catch(() => {});
     }
     await owner.end({ timeout: 2 });
+    await admin.unsafe('drop database if exists roles_test_db with (force)').catch(() => {});
+    await admin.end({ timeout: 2 });
   }
 });
