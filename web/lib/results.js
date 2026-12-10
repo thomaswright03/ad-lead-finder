@@ -22,39 +22,63 @@ const since = (days) => sql`(${today()}::date - ${days - 1}::int)`;
 const local = (col) => sql`(${sql(col)} at time zone ${TZ})::date`;
 const paidAt = sql`coalesce((data->>'paidAt')::timestamptz, created_at)`;
 
-/** The lead or order ids behind one number. */
+// The lead an order belongs to: the lead it was placed from, or the lead with the same phone number.
+const orderLead = sql`(select l.id from leads l where l.id::text = o.data->>'leadId'
+  or (length(regexp_replace(coalesce(o.data->>'phone', ''), '\\D', '', 'g')) >= 10
+      and right(regexp_replace(coalesce(l.phone, ''), '\\D', '', 'g'), 10) = right(regexp_replace(o.data->>'phone', '\\D', '', 'g'), 10))
+  order by l.id limit 1)`;
+
+/** Leads contacted (call or text) in the period: the start of the chain. */
+const contacted = (from) => sql`
+  select distinct lead_id as id from activities where outcome <> 'note' and ${local('created_at')} >= ${from}
+  union select distinct lead_id from texts where direction = 'out' and lead_id is not null and ${local('created_at')} >= ${from}`;
+const saidYes = (from) => sql`select lead_id as id from lead_tags where tag = 'ai-outreach-eligible' and lead_id in (${contacted(from)})`;
+const replied = (from) => sql`select lead_id as id from funnel_events where event = 'responded' and lead_id in (${saidYes(from)})`;
+const orderedIds = (from) => sql`select o.id from orders o where ${orderLead} in (${replied(from)})`;
+
+/**
+ * The lead or order ids behind one number. The funnel follows ONE group of leads, the ones contacted in
+ * the period, so each step is a part of the step before it and a count can never be bigger than the
+ * one above. "Leads found" is the number of new leads in the period (a separate measure, not the
+ * start of the chain). Orders that are not from a lead in that chain (website orders, or a lead that
+ * ordered without texting back) are counted apart, as "other".
+ */
 function query(what, days) {
   const from = since(days);
   switch (what) {
     case 'found':
       return sql`select id from leads where ${local('found_at')} >= ${from}`;
     case 'contacted':
-      return sql`
-      select distinct lead_id as id from activities where outcome <> 'note' and ${local('created_at')} >= ${from}
-      union select distinct lead_id from texts where direction = 'out' and lead_id is not null and ${local('created_at')} >= ${from}`;
+      return contacted(from);
     case 'yes':
-      return sql`select lead_id as id from lead_tags where tag = 'ai-outreach-eligible' and ${local('created_at')} >= ${from}`;
+      return saidYes(from);
     case 'replied':
-      return sql`select lead_id as id from funnel_events where event = 'responded' and (at at time zone ${TZ})::date >= ${from}`;
+      return replied(from);
     case 'ordered':
-      return sql`select id from orders where ${local('created_at')} >= ${from}`;
+      return orderedIds(from);
     case 'paid':
+      return sql`select o.id from orders o where o.status = 'paid' and o.id in (${orderedIds(from)})`;
+    case 'other':
+      return sql`select o.id from orders o where ${local('o.created_at')} >= ${from} and o.id not in (${orderedIds(from)})`;
+    case 'otherPaid':
+      return sql`select o.id from orders o where o.status = 'paid' and (${paidAt} at time zone ${TZ})::date >= ${from} and o.id not in (${orderedIds(from)})`;
+    case 'paidAny':
       return sql`select id from orders where status = 'paid' and (${paidAt} at time zone ${TZ})::date >= ${from}`;
     default:
       return null;
   }
 }
 
-/** { found, contacted, yes, replied, ordered, paid, revenue } for the last `days` days. */
+/** { found, contacted, yes, replied, ordered, paid, other, otherPaid, revenue } for the last `days` days. */
 export async function funnelFor(days) {
   await ensureSchema();
   const out = {};
-  for (const [what] of STEPS) {
+  for (const what of [...STEPS.map(([k]) => k), 'other', 'otherPaid']) {
     const [{ n }] = await sql`select count(*)::int as n from (${query(what, days)}) x`;
     out[what] = n;
   }
   const [{ revenue }] = await sql`select coalesce(sum((data->>'price')::numeric), 0)::float as revenue from orders
-                                  where id in (${query('paid', days)})`;
+                                  where id in (${query('paidAny', days)})`;
   out.revenue = revenue;
   return out;
 }
@@ -64,15 +88,12 @@ export async function listFor(what, days) {
   await ensureSchema();
   const q = query(what, days);
   if (!q) return { kind: 'none', rows: [] };
-  if (what === 'ordered' || what === 'paid') {
+  if (['ordered', 'paid', 'other', 'otherPaid'].includes(what)) {
     const rows = await sql`
       select o.id, o.status, o.created_at, coalesce((o.data->>'paidAt')::timestamptz, o.created_at) as paid_at,
              o.data->>'business' as business, o.data->>'package' as package,
              (o.data->>'price')::float as price, o.data->>'source' as source,
-             (select l.id from leads l where l.id::text = o.data->>'leadId'
-                or (length(regexp_replace(coalesce(o.data->>'phone', ''), '\\D', '', 'g')) >= 10
-                    and right(regexp_replace(coalesce(l.phone, ''), '\\D', '', 'g'), 10) = right(regexp_replace(o.data->>'phone', '\\D', '', 'g'), 10))
-              order by l.id limit 1) as lead_id
+             ${orderLead} as lead_id
       from orders o where o.id in (${q}) order by o.created_at desc limit 300`;
     return { kind: 'orders', rows };
   }

@@ -131,11 +131,14 @@ export default async function Report({ searchParams }) {
               <div className="rs-kpi">
                 <span>Paid orders</span>
                 <CountUp value={f.paid} />
-                <small>{rate(f.paid, f.found)} of leads found</small>
+                <small>{rate(f.paid, f.contacted)} of those contacted</small>
               </div>
             </div>
             <section className="rs-funnel">
               <h3>From lead to paid order</h3>
+              <p className="muted">
+                Leads found is how many new leads came in. The steps after it follow the leads you contacted in this period, so each step is part of the one above.
+              </p>
               <ol>
                 {STEPS.map(([what, label], i) => (
                   <li key={what}>
@@ -147,7 +150,7 @@ export default async function Report({ searchParams }) {
                       </span>
                     </div>
                     <span className="rs-rate">
-                      {i > 0 && (
+                      {i > 1 && (
                         <>
                           {rate(f[what], f[STEPS[i - 1][0]])}
                           <small>of the step before</small>
@@ -160,6 +163,12 @@ export default async function Report({ searchParams }) {
                   </li>
                 ))}
               </ol>
+              <p className="muted">
+                <Link href={`/report/list?what=other&days=${span}`}>
+                  {f.other} other order{f.other === 1 ? '' : 's'} ({f.otherPaid} paid)
+                </Link>{' '}
+                from the website or from leads that never texted back. They are not in the steps above, but their money is in the total.
+              </p>
             </section>
           </>
         )}
