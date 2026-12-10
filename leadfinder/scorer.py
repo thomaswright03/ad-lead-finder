@@ -17,6 +17,7 @@ import re
 import urllib.request
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
+from typing import Any
 
 from .parse import Ad
 
@@ -167,7 +168,7 @@ class Scorer:
         self.use_refusal_fallback = use_refusal_fallback
 
     def _ask(self, content: list) -> dict:
-        kwargs = dict(
+        kwargs: dict[str, Any] = dict(
             model=self.model,
             max_tokens=4000,
             system=SYSTEM,
