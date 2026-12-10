@@ -1084,3 +1084,30 @@ def test_claude_gets_only_its_login_never_our_other_secrets(monkeypatch):
     env = pins.claude_env()
     assert env["CLAUDE_CODE_OAUTH_TOKEN"] == "abcdef"
     assert not {"DATABASE_URL", "RESEND_API_KEY", "TWILIO_AUTH_TOKEN", "PEXELS_API_KEY"} & set(env)
+
+
+def test_pause_everything_stops_every_job_and_resuming_starts_them_again():
+    """The master switch (bot_settings pause_all): jobs do nothing while it is on. Needs TEST_DATABASE_URL."""
+    import os
+
+    import pytest
+
+    url = os.environ.get("TEST_DATABASE_URL")
+    if not url:
+        pytest.skip("TEST_DATABASE_URL not set")
+    from leadfinder import orders, pause
+    from leadfinder.pgstore import PgStore
+
+    db = PgStore(url).db
+    db.execute("delete from bot_settings where key = 'pause_all'")
+    try:
+        assert pause.is_paused(db) is False
+        assert pause.stop_if_paused(db, "a test job") is False
+        db.execute("insert into bot_settings (key, value) values ('pause_all', 'on') on conflict (key) do update set value = 'on'")
+        assert pause.is_paused(db) is True
+        assert pause.stop_if_paused(db, "a test job") is True
+        assert orders.make_from_db(db) == {}  # the flyer maker takes nothing while paused
+        db.execute("update bot_settings set value = 'off' where key = 'pause_all'")
+        assert pause.is_paused(db) is False
+    finally:
+        db.execute("delete from bot_settings where key = 'pause_all'")

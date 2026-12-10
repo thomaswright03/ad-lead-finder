@@ -2,8 +2,9 @@
 // reading code. Each round REPLACES this content: the date, the frontend changes first (what you
 // will see and where), then everything that changed.
 export const LATEST = {
-  date: 'December 9, 2026 (security check, round 1: fixes 1 to 5)',
+  date: 'December 9, 2026 (security check, round 1: fixes 1 to 6)',
   frontend: [
+    'Calling app Settings, and the order site\'s /admin page: a new "Pause everything" card with one button (Pause everything / Resume everything). While paused, no text goes out, the order form takes no new order, no payment page opens, finished flyers wait for you, and the scheduled runs do nothing. Payments already made are still recorded.',
     'Calling app, Settings: a new "Signed-in browsers" card with a "Sign out everywhere" button. It signs every browser out of the app, this one included, and sends you to the sign-in page.',
     'Everyone is signed out once when this goes live and signs in again with the same password. "Sign out" now really ends the session.',
     'Order site, order form: someone who sends more than 10 orders in an hour from one connection now sees "Too many orders from this connection in the last hour" at the top of the form. Everything they typed stays in the boxes.',
@@ -13,6 +14,7 @@ export const LATEST = {
     'Security: the public order form accepts at most 10 orders an hour from one internet address. Website orders that were never paid are deleted with their pictures after 7 days; orders made on a call or by text are kept.',
     'Security: sign-in cookies used to be a scrambled copy of the password and lasted 30 days no matter what. Now each sign-in gets its own random session, stored (hashed) in the database with an expiry. The cookie reveals nothing about the password, signing out ends the session, and the name shown on texts and calls comes from the session, not from a cookie that could be edited. When a person sets a new password, their sessions end. The same applies to the order inbox on the order site.',
     "Security: both apps now send browser safety headers on every page: not allowed inside another site's frame (stops click-tricking), no file-type guessing, a short referrer, and always-secure (https). Nothing looks different.",
+    'Safety: the emergency switch above is one setting in the database that the apps and every scheduled job (text bot, flyer maker, lead finder, screenshot reader) check first, so it works at once with no redeploy. Runs that stop for it are recorded as Paused, not as failures. If the switch cannot be read, texts and orders stop.',
   ],
 };
 

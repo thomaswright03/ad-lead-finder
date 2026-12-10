@@ -8,6 +8,7 @@ import { checkOrder, flyerPhoneFrom, LIMITS, notPictures } from '@/lib/orderChec
 import { clearFiles, getOrder, newId, purgeStaleUnpaid, saveFiles, saveOrder } from '@/lib/store';
 import { createCheckout, stripeOn } from '@/lib/stripe';
 import { logged } from '@/lib/log';
+import { PAUSED_WORDS, paused } from '@/lib/settings';
 import { orderLimitWords, orderTooMany } from '@/lib/loginLimit';
 
 const text = (fd, k, max = 500) =>
@@ -91,6 +92,9 @@ export async function placeOrder(_prev, fd) {
   // 10 of these an hour from one address are refused. Forms with mistakes are not counted.
   if (await orderTooMany().catch(logged('order: the hourly limit check', false))) return { error: orderLimitWords, errors: {}, values };
   await purgeStaleUnpaid().catch(logged('order: removing old unpaid orders', 0));
+
+  // The master switch: no new order and no payment page while everything is paused (a switch that cannot be read counts as paused).
+  if (await paused().catch(() => true)) return { error: PAUSED_WORDS, errors: {}, values };
 
   let saved = false;
   try {

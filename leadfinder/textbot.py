@@ -53,6 +53,7 @@ from .botsql import (
 )
 from .botsql import DRIP_DONE as DRIP_DONE  # re-exported: botlab and the contract test read it here
 from .lang import is_spanish
+from .pause import stop_if_paused
 from .pins import BOT_MODEL, CHECK_MODEL, claude_env  # noqa: F401  (claude_env re-exported: shots and botlab import it here)
 from .pins import describe as pins
 
@@ -1032,6 +1033,8 @@ def main() -> None:
     app = os.environ.get("CALLING_APP_URL", "").strip()
     if args.check:
         print(waiting(db, phone))
+        return
+    if stop_if_paused(db, "the text bot"):
         return
     kw = {"model": args.model}
     if args.daily:

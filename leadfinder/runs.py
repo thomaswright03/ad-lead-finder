@@ -100,6 +100,8 @@ def describe(job: str, result: str, summary: dict | None, *, earlier: int = 0, f
         if job == "ad-shots" and summary:
             line += " " + shots_line(summary)
         return line, None, None
+    if summary and summary.get("paused"):
+        return "Paused: everything was switched off (Settings > Pause everything), so this run did nothing.", None, None
     if job == "ad-shots":
         return (shots_line(summary) if summary else "No screenshots were waiting."), None, None
     if job == "db-backup":

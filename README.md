@@ -395,6 +395,7 @@ Nothing here needs a code change or a redeploy.
 
 | Something is going wrong with... | Do this | What stops | What keeps working | How you know it worked |
 |---|---|---|---|---|
+| **Anything, and you do not know what** | Calling app **Settings > Pause everything** (or the order site's /admin, same button) | Every text, new order, payment page, text bot run, flyer maker run, lead run and screenshot run. Finished flyers wait for you | Payments already made are still recorded, calls, the apps, STOP requests | The card says Paused; the scheduled runs show "Paused" on the status page; press Resume everything to undo |
 | Texts to leads | Calling app, Bot page, set the bot to **Off** | All texting by the bot | Recording a lead's STOP or ALTO, calls, orders | /admin "Text bot" row shows Off; Texts page shows no new sent texts |
 | A flyer you do not trust going out | Calling app Settings (or site /admin), **hold flyer emails** | Flyers being emailed on their own | Flyers are still made; they wait on /orders for you to press Send | Orders page shows them as Held |
 | The lead finder | GitHub, Actions tab, "Daily leads", the three dots, **Disable workflow** | New leads (twice a day) | The calling app, texts, orders | The workflow shows Disabled; enable it the same way |

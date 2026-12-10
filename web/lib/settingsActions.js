@@ -2,7 +2,7 @@
 import { revalidatePath } from 'next/cache';
 import { endSessions, requireOwner } from './auth';
 import { redirect } from 'next/navigation';
-import { setFlyerHold, setRestoreTested } from './settings';
+import { setFlyerHold, setPaused, setRestoreTested } from './settings';
 
 /** Settings: hold finished flyers for the owner instead of emailing them to customers. */
 export async function flyerHoldAction(form) {
@@ -25,4 +25,14 @@ export async function signOutEverywhereAction() {
   await requireOwner();
   await endSessions();
   redirect('/login');
+}
+
+/**
+ * Settings: the master switch. Pauses every text, order, payment page and scheduled job at once.
+ * @param {FormData} form
+ */
+export async function pauseAllAction(form) {
+  await requireOwner();
+  await setPaused(form.get('pause') === 'on');
+  revalidatePath('/', 'layout');
 }

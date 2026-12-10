@@ -287,6 +287,11 @@ def main() -> None:
     if args.check:
         print(store.db.execute("select count(*) from ad_shots where status = 'new'").fetchone()[0])
         return
+    from .pause import stop_if_paused
+
+    if stop_if_paused(store.db, "the screenshot reader"):
+        write_summary(args.summary, {"paused": True})
+        return
     stats: dict = {}
     added = work(store.db, stats=stats)
     log.info("Done: %d lead(s) added", len(added))

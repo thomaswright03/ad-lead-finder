@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 import { expect, test } from '@playwright/test';
 import { PASSWORDS } from '../playwright.config.mjs';
-import { db, WEB, WEB_NO_DB } from './helpers.mjs';
+import { db, SITE, WEB, WEB_NO_DB } from './helpers.mjs';
 
 async function signIn(page) {
   await page.goto(`${WEB}/login`);
@@ -253,5 +253,24 @@ test('calling app: every page carries the browser safety headers', async ({ requ
     expect(h['x-content-type-options'], path).toBe('nosniff');
     expect(h['referrer-policy'], path).toBe('strict-origin-when-cross-origin');
     expect(h['strict-transport-security'], path).toContain('max-age=');
+  }
+});
+
+test('Settings: "Pause everything" pauses and resumes, and the order site shows it on /admin', async ({ page }) => {
+  await signIn(page);
+  await page.goto(`${WEB}/settings`);
+  await expect(page.locator('#pause')).toContainText('Running');
+  await page.getByRole('button', { name: 'Pause everything' }).click();
+  await expect(page.locator('#pause')).toContainText('Paused.');
+  try {
+    await page.goto(`${SITE}/admin/login`);
+    await page.fill('input[name=user]', PASSWORDS.adminUser);
+    await page.fill('input[name=password]', PASSWORDS.admin);
+    await page.locator('form button').click();
+    await expect(page.locator('#pause')).toContainText('Paused.');
+  } finally {
+    await page.goto(`${WEB}/settings`);
+    await page.getByRole('button', { name: 'Resume everything' }).click();
+    await expect(page.locator('#pause')).toContainText('Running');
   }
 });

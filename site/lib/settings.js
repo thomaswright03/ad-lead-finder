@@ -17,3 +17,23 @@ export async function setFlyerHold(on) {
   await sql`insert into bot_settings (key, value) values ('flyer_email_hold', ${on ? 'on' : 'off'})
             on conflict (key) do update set value = excluded.value`;
 }
+
+// pause_all  'on': the master switch (also on the calling app's Settings page). The order form takes
+//            no new order, no payment page opens, and a finished flyer waits for the owner. Payments
+//            already made are still recorded by the Stripe webhook. Without a database nothing is paused.
+export const PAUSED_WORDS = 'Orders are paused for a short while. Please try again later, or email us and we will help.';
+
+export async function paused() {
+  if (!dbOn()) return false;
+  await tables();
+  const [row] = await sql`select value from bot_settings where key = 'pause_all'`;
+  return row?.value === 'on';
+}
+
+/** @param {boolean} on */
+export async function setPaused(on) {
+  if (!dbOn()) return;
+  await tables();
+  await sql`insert into bot_settings (key, value) values ('pause_all', ${on ? 'on' : 'off'})
+            on conflict (key) do update set value = excluded.value`;
+}

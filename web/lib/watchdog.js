@@ -20,7 +20,7 @@ export async function watch(now = new Date(), send = mailOwner) {
   await ensureSchema();
   const lines = [];
   const found = await sql`select id, job, started_at, finished_at, result, leads, target, detail, url, counts from job_runs
-                          where alerted_at is null and finished_at > now() - interval '2 days'
+                          where alerted_at is null and finished_at > now() - interval '2 days' and counts->>'paused' is null
                             and (result <> 'success' or (job = 'daily-leads' and (leads is null or (target is not null and leads < target))))
                           order by finished_at`;
   const { runs, quiet, short } = await belowTarget(found, now);

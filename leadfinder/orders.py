@@ -28,6 +28,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 
 from .factcheck import check_all
+from .pause import stop_if_paused
 from .remake import remake
 from .scorer import _media_type
 
@@ -320,6 +321,8 @@ def _make_one(db, oid: str, order: dict, kw: dict) -> str:
 def make_from_db(db, limit: int = 5, include_unpaid: bool = False, only: str | None = None, **kw) -> dict:
     """Make flyers for paid orders in the database that don't have one, and save each back to its
     row. A failed one is left marked 'failed' so it isn't retried every run; --id retries it."""
+    if stop_if_paused(db, "the flyer maker"):  # the master switch: paid orders wait until it is turned off
+        return {}
     # A flyer whose run was killed (the 75-minute limit) keeps being picked up; after MAX_ATTEMPTS
     # it is marked failed instead, and the site emails the owner, rather than trying twice a day forever.
     for (oid,) in db.execute(
