@@ -45,6 +45,7 @@ import { addNote, addTag, cleanTag, removeTag, tagFromLabel } from './tags';
 import { tenDigits } from './twilio';
 import { isTestPhone, MAX_TEST_PHONES, readTestPhones, saveTestPhones } from './testNumbers';
 import { MAX_SHOT_PHONES, deleteOldScreenshots, readShotPhones, saveShotPhones } from './adShots';
+import { recoverLostScreenshots } from './recoverShots';
 import { logged } from './log.js';
 import { PAUSED_WORDS, paused } from './settings';
 
@@ -497,6 +498,23 @@ export async function setShotPhones(_prev, form) {
   console.log(`Screenshot numbers changed by ${await who()}: ${phones.length} on the list`);
   revalidatePath('/import');
   return { ok: phones.length ? "Saved. Text a screenshot to the app's number to try it." : 'Saved. Screenshots by text are off.' };
+}
+
+/** Owner only: fetches lost screenshots of screenshot leads again from Twilio (lib/recoverShots.js). */
+export async function recoverScreenshots() {
+  await requireOwner();
+  try {
+    const r = await recoverLostScreenshots();
+    console.log(`Lost screenshots recovered by ${await who()}: ${r.recovered} of ${r.leads}`);
+    revalidatePath('/', 'layout');
+    if (!r.leads) return { ok: 'Every screenshot lead already has its screenshot.' };
+    return {
+      ok: `Got back ${r.recovered} of ${r.leads} screenshot${r.leads === 1 ? '' : 's'}.${r.notFound ? ` ${r.notFound} could not be found on Twilio.` : ''}`,
+    };
+  } catch (e) {
+    console.error('recoverScreenshots:', e.message);
+    return { error: `Could not get them back: ${e.message}` };
+  }
 }
 
 export async function runBotNow() {

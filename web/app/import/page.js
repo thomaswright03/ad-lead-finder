@@ -4,6 +4,7 @@ import CopyButton from '@/components/CopyButton';
 import HowSteps from '@/components/HowSteps';
 import ImportForm from '@/components/ImportForm';
 import Nav from '@/components/Nav';
+import RecoverShots from '@/components/RecoverShots';
 import ShotPhones from '@/components/ShotPhones';
 import { recentShots, shotPhones } from '@/lib/adShots';
 import { isOwner, requireAuth } from '@/lib/auth';
@@ -57,6 +58,7 @@ export default async function Import() {
             </p>
           </details>
           {owner && <ShotPhones phones={phones} />}
+          {owner && <RecoverShots />}
           {shots.length > 0 && (
             <>
               <h3 className="sub">Your latest screenshots</h3>

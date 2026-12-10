@@ -108,6 +108,8 @@ export default async function CallCard({ lead }) {
           <a className="cc-ads" href={lead.ad_image_url} target="_blank" rel="noreferrer">
             Your screenshot of their ad <span aria-hidden="true">↗</span>
           </a>
+        ) : lead.source === 'screenshot' ? (
+          <span className="cc-ads none">Your screenshot of this ad is no longer saved</span>
         ) : (
           <span className="cc-ads none">No ad saved: this lead came from your own list</span>
         )}
