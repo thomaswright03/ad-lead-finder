@@ -267,3 +267,9 @@ def test_one_order_crashing_does_not_stop_or_fail_the_others():
         orders.build_all, orders.tell_site, orders.own_photos = old
         db.execute("delete from orders where id in (%s, %s)", (bad, good))
         db.close()
+
+
+def test_a_design_move_that_says_instead_of_is_not_a_changed_fact():
+    page = GOOD
+    review = "pass 1: REVIEW: FIXED: I moved the photo and made the dark gradient start lower (clear until 32% down instead of 24%). I left the facts"
+    assert not any("look-over" in p for p in factcheck.check(ORDER, page, "", review))
