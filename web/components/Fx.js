@@ -12,6 +12,48 @@ const PLAIN_NUMBER = /^(\$?)(\d[\d,]*)(\.\d+)?(%?)$/;
 
 const calm = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
+// The taps that count as a win: they get a burst of colour and today's count.
+const WINS = { interested: 'Interested', buy_now: 'Order taken', sold: 'Sold', mockup_sent: 'Examples sent' };
+const COLORS = ['var(--accent)', 'var(--accent-2)', 'var(--call)', 'var(--call-2)', '#f5b83d', '#ff7a90'];
+
+/** Wins tapped on this device today (kept in the browser; it is encouragement, not a record). */
+function winToday() {
+  const day = new Date().toDateString();
+  let n = 1;
+  try {
+    const was = JSON.parse(localStorage.getItem('wins') || 'null');
+    if (was && was.day === day) n = Number(was.n) + 1 || 1;
+    localStorage.setItem('wins', JSON.stringify({ day, n }));
+  } catch {
+    // Private browsing: the count simply starts over.
+  }
+  return n;
+}
+
+/** A burst of small coloured pieces from where the button was, and a line that says what was won. */
+function celebrate(/** @type {string} */ label, /** @type {number | null} */ x, /** @type {number | null} */ y) {
+  const n = winToday();
+  const box = document.createElement('div');
+  box.className = 'fx-win';
+  box.setAttribute('aria-hidden', 'true');
+  if (!calm()) {
+    const cx = x ?? window.innerWidth / 2;
+    const cy = y ?? window.innerHeight / 2;
+    for (let k = 0; k < 44; k++) {
+      const bit = document.createElement('i');
+      const a = (k / 44) * Math.PI * 2 + Math.random() * 0.4;
+      const far = 90 + Math.random() * 190;
+      bit.style.cssText = `left:${cx}px;top:${cy}px;background:${COLORS[k % COLORS.length]};--dx:${Math.cos(a) * far}px;--dy:${Math.sin(a) * far - 60}px;--r:${Math.random() * 720 - 360}deg;animation-delay:${Math.random() * 90}ms;${k % 3 ? '' : 'border-radius:50%;'}`;
+      box.appendChild(bit);
+    }
+  }
+  const toast = document.createElement('p');
+  toast.textContent = `${label}. ${n === 1 ? 'First one today' : `${n} today`}`;
+  box.appendChild(toast);
+  document.body.appendChild(box);
+  setTimeout(() => box.remove(), 2600);
+}
+
 /** Roll one number up to the value it already shows. The real value is put back at the end, always. */
 function roll(/** @type {HTMLElement} */ el, /** @type {number} */ delay) {
   const text = (el.textContent || '').trim();
@@ -111,9 +153,23 @@ export default function Fx() {
       dot.addEventListener('animationend', () => dot.remove(), { once: true });
       setTimeout(() => dot.remove(), 1200);
     };
+    // A call was logged (components/CallOutcome.js, BuyNow.js): the ring pulses; a win gets its burst.
+    const logged = (/** @type {Event} */ e) => {
+      const d = e instanceof CustomEvent ? e.detail || {} : {};
+      const ring = document.querySelector('.progress.ring');
+      if (ring && !still.matches && d.key !== 'note') {
+        ring.classList.remove('pulse');
+        void (/** @type {HTMLElement} */ (ring).offsetWidth);
+        ring.classList.add('pulse');
+      }
+      const label = WINS[/** @type {keyof typeof WINS} */ (d.key)];
+      if (label) celebrate(label, d.x ?? null, d.y ?? null);
+    };
+    window.addEventListener('fx:logged', logged);
     document.addEventListener('pointermove', move, { passive: true });
     document.addEventListener('pointerdown', press, { passive: true });
     return () => {
+      window.removeEventListener('fx:logged', logged);
       document.removeEventListener('pointermove', move);
       document.removeEventListener('pointerdown', press);
       cancelAnimationFrame(frame);

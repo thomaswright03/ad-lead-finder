@@ -80,7 +80,7 @@ export default async function Queue({ kind }) {
             <HowSteps kind={isCall ? 'call' : 'message'} />
           </div>
           <div
-            className={`progress ring${done ? '' : ' zero'}`}
+            className={`progress ring${done ? '' : ' zero'}${done && !leads.length ? ' gold' : ''}`}
             aria-label={`Progress today: ${done} done, ${leads.length} left`}
             style={/** @type {import('react').CSSProperties} */ ({ '--p': total ? done / total : 0 })}
           >
@@ -89,6 +89,10 @@ export default async function Queue({ kind }) {
                 <linearGradient id="ring-g" x1="0" y1="0" x2="1" y2="1">
                   <stop offset="0" stopColor="var(--call)" />
                   <stop offset="1" stopColor="var(--call-2)" />
+                </linearGradient>
+                <linearGradient id="ring-gold" x1="0" y1="0" x2="1" y2="1">
+                  <stop offset="0" stopColor="#f5b83d" />
+                  <stop offset="1" stopColor="#ffe08a" />
                 </linearGradient>
               </defs>
               <circle className="ring-bg" cx="60" cy="60" r="52" pathLength="100" />
