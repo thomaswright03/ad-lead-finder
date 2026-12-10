@@ -10,7 +10,7 @@ import TagsBox from '@/components/TagsBox';
 import TextBox from '@/components/TextBox';
 import { botHandles } from '@/lib/myLeads';
 import { addLeadNote, addLeadTag, answerNow, approveDraft, releaseHold, removeLeadTag, toggleStar } from '@/lib/actions';
-import { requireAuth, who } from '@/lib/auth';
+import { isPartner, requireAuth, who } from '@/lib/auth';
 import { botMode, botTables, kickOn, KINDS } from '@/lib/bot';
 import { fmtDate, sql, TZ, today } from '@/lib/db';
 import { OUTCOMES, STATUSES } from '@/lib/outcomes';
@@ -49,7 +49,8 @@ const when = (d) => (day(d) === today() ? clock(d) : dayLabel(day(d)));
 
 // The texting inbox: every conversation on the left, the open one in the middle, the business on the right.
 export default async function TextsPage({ searchParams }) {
-  await requireAuth();
+  const me = await requireAuth();
+  const partner = !me.viewing && (await isPartner());
   await botTables();
   const sp = await searchParams;
   const tab = TABS[sp.tab] ? sp.tab : 'all';
@@ -341,7 +342,14 @@ export default async function TextsPage({ searchParams }) {
                 {!blocked &&
                   lead &&
                   (twilioOn() ? (
-                    <TextBox key={lead.id} leadId={lead.id} templates={filled(lead, await codeOf(await who()))} rows={2} botHandling={botHandles({ mode, lead, tags, blocked })} />
+                    <TextBox
+                      key={lead.id}
+                      leadId={lead.id}
+                      templates={filled(lead, await codeOf(await who()))}
+                      rows={2}
+                      botHandling={botHandles({ mode, lead, tags, blocked })}
+                      ownPassword={partner}
+                    />
                   ) : (
                     <p className="muted">Texting is not switched on yet.</p>
                   ))}

@@ -131,6 +131,20 @@ export async function isOwner() {
   return (await session())?.role === 'owner';
 }
 
+/**
+ * True for a partner: a person the owner set to Partner on the Payouts page, with their sign-in on.
+ * A partner sees more than a salesperson (everyone's payouts, read only) and has a few powers of
+ * their own (lib/partner.js), but nothing that credits a sale, changes a share or a payout, or adds people.
+ * While the owner views as a partner this is true too, so the owner sees what the partner sees.
+ */
+export async function isPartner() {
+  const s = await session();
+  if (s?.role !== 'person') return false;
+  const { personByName } = await import('./people');
+  const p = await personByName(s.name).catch(logged('auth: isPartner()', null));
+  return Boolean(p?.active && p.access === 'partner');
+}
+
 export async function signOut() {
   const jar = await cookies();
   const id = jar.get(COOKIE)?.value;

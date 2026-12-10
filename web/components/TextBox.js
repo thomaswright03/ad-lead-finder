@@ -4,9 +4,11 @@ import { sendText } from '@/lib/actions';
 
 // One text to one lead. Pick a script to fill the box, edit it, then send.
 // botHandling: the bot is texting this lead right now. The box stays closed behind "Step in?", and
-// every text sent into the conversation needs the PIN (checked again on the server).
-/** @param {{ leadId: number, templates: { id: string, name: string, text: string }[], rows?: number, botHandling?: boolean }} props */
-export default function TextBox({ leadId, templates, rows = 3, botHandling = false }) {
+// every text sent into the conversation needs the PIN (checked again on the server). A partner types
+// their own password instead (ownPassword).
+/** @param {{ leadId: number, templates: { id: string, name: string, text: string }[], rows?: number, botHandling?: boolean, ownPassword?: boolean }} props */
+export default function TextBox({ leadId, templates, rows = 3, botHandling = false, ownPassword = false }) {
+  const key = ownPassword ? 'your password' : 'the PIN';
   const [state, action, pending] = useActionState(sendText, /** @type {any} */ (null));
   const [body, setBody] = useState('');
   const [open, setOpen] = useState(false);
@@ -23,7 +25,7 @@ export default function TextBox({ leadId, templates, rows = 3, botHandling = fal
       <div className="bot-live">
         <span className="bot-live-dot" aria-hidden="true" />
         <span className="grow">
-          <b>The bot is handling this conversation.</b> It answers by itself. To send a text yourself, step in with the PIN.
+          <b>The bot is handling this conversation.</b> It answers by itself. To send a text yourself, step in with {key}.
         </span>
         <button type="button" className="btn" onClick={() => setOpen(true)}>
           Step in?
@@ -35,7 +37,8 @@ export default function TextBox({ leadId, templates, rows = 3, botHandling = fal
       <input type="hidden" name="lead_id" value={leadId} />
       {botHandling && (
         <p className="notice step-in-note">
-          <b>Stepping in.</b> Your text stops the bot in this conversation, and it is flagged for a person. The PIN is needed for every text while the bot is handling it.
+          <b>Stepping in.</b> Your text stops the bot in this conversation, and it is flagged for a person. {ownPassword ? 'Your password' : 'The PIN'} is needed for every text
+          while the bot is handling it.
         </p>
       )}
       <select
@@ -58,13 +61,13 @@ export default function TextBox({ leadId, templates, rows = 3, botHandling = fal
           <input
             name="pin"
             type="password"
-            inputMode="numeric"
-            maxLength={4}
+            inputMode={ownPassword ? undefined : 'numeric'}
+            maxLength={ownPassword ? 200 : 4}
             required
-            autoComplete="off"
-            placeholder="PIN"
-            className="pin-input"
-            aria-label="PIN"
+            autoComplete={ownPassword ? 'current-password' : 'off'}
+            placeholder={ownPassword ? 'Your password' : 'PIN'}
+            className={ownPassword ? '' : 'pin-input'}
+            aria-label={ownPassword ? 'Your password' : 'PIN'}
             key={`pin-${state?.sent || ''}-${state?.error || ''}`}
           />
         )}

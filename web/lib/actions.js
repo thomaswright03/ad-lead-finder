@@ -3,7 +3,7 @@
 import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
 import { botMode, botTables, deliver, sendDraft, setMode, startBotRun } from './bot';
-import { checkPassword, cleanName, endSessions, lockPayouts, payoutsUnlocked, requireAuth, requireOwner, signIn, signOut, unlockPayouts, who } from './auth';
+import { checkPassword, cleanName, endSessions, isPartner, lockPayouts, payoutsUnlocked, requireAuth, requireOwner, signIn, signOut, unlockPayouts, who } from './auth';
 import { runDaily } from './daily';
 import { sql, today } from './db';
 import { parseList } from './importLeads';
@@ -16,6 +16,7 @@ import { isOutsideArea } from './dnc';
 import { logOne } from './outcomeSave.js';
 import { markYes, rememberUndo, settleUndo, undoLast } from './undo';
 import { goodTry, lockedFor, lockedWords } from './loginLimit';
+import { checkOwnPassword, logPartner } from './partner';
 import {
   addPerson,
   askReset,
@@ -297,7 +298,7 @@ export async function savePhone(form) {
 
 /** Sends one text to one lead, from the box on that lead. There is no way to text many leads at once. */
 export async function sendText(_prev, form) {
-  await requireAuth();
+  const me = await requireAuth();
   const id = Number(form.get('lead_id'));
   const body = String(form.get('body') || '')
     .trim()
@@ -307,17 +308,20 @@ export async function sendText(_prev, form) {
   // A conversation the bot is handling (nothing flagged it for a person) needs the PIN for every text
   // a person sends into it: "Step in?" on the Texts page.
   const mode = await botMode();
-  const [lead] = await sql`select id, text_ok, bot_hold, status,
+  const [lead] = await sql`select id, business, text_ok, bot_hold, status,
       coalesce((select array_agg(g.tag) from lead_tags g where g.lead_id = leads.id), '{}') as tags from leads where id = ${id}`;
   const stepIn = botHandles({ mode, lead, tags: lead?.tags });
+  // A partner steps in with their own password; everyone else (the owner, a salesperson) needs the owner's PIN.
+  const partner = stepIn && !me.viewing && (await isPartner());
   if (stepIn) {
-    const pin = await checkPin(form.get('pin'));
-    if (pin.error) return { error: pin.error, pin: true };
+    const pin = partner ? await checkOwnPassword(me.name, form.get('pin')) : await checkPin(form.get('pin'));
+    if ('error' in pin) return { error: pin.error, pin: true };
   }
   const res = await deliver(id, body, { by: await who() });
   revalidatePath('/', 'layout');
   if (!res.ok) return { error: res.error };
   await worked(id, await who(), 'text');
+  if (partner) await logPartner(me.name, `Stepped into the bot's conversation with ${lead?.business || `lead ${id}`} and texted it`);
   // Your own text replaces anything the bot had ready for this lead.
   await sql`update bot_drafts set status = 'dismissed' where lead_id = ${id} and status in ('draft', 'queued')`;
   // Stepping into a conversation the bot is having takes it over: the bot never talks over a person.
@@ -669,7 +673,11 @@ export async function changePerson(_prev, form) {
   if (!person) return { error: 'That person is no longer here.' };
   if (form.get('do') === 'off') await sql`update people set active = false where key = ${person.key}`;
   else if (form.get('do') === 'on') await sql`update people set active = true where key = ${person.key}`;
-  else {
+  else if (form.get('do') === 'partner' || form.get('do') === 'sales') {
+    const access = form.get('do') === 'partner' ? 'partner' : 'sales';
+    await sql`update people set access = ${access} where key = ${person.key}`;
+    await logPartner(person.name, access === 'partner' ? `Made a partner by ${await who()}` : `Made a salesperson again by ${await who()}`);
+  } else {
     const rate = Number(form.get('rate'));
     if (!Number.isInteger(rate) || rate < 0 || rate > 90) return { error: 'The share is a whole number from 0 to 90.' };
     await sql`update people set rate = ${rate} where key = ${person.key}`;
@@ -769,6 +777,7 @@ export async function unlockPayoutsAction(_prev, form) {
       return { error: 'That password is not right.' };
     }
     await goodTry('payouts');
+    if (await isPartner()) await logPartner(me.name, 'Opened Payouts (everyone, read only)');
   }
   await unlockPayouts();
   redirect(back);
