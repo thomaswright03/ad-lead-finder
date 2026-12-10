@@ -35,7 +35,7 @@ test("call script: Thomas's words, with the business and the caller filled in", 
   assert.deepEqual(you, [
     'Hey is this Dunkwell Pool Care?',
     'Great this is Thomas, Can I ask you a question?',
-    'I make social media flyers, and was wondering if I could send you some of my drafts?',
+    'I make social media flyers, and was wondering if I could send you some of my drafts for your social media?',
     'Is this number good to text?',
     'Great let me know what you think.',
   ]);

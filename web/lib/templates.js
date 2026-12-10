@@ -77,7 +77,7 @@ export const callScript = (lead, caller) => [
   { who: 'them', line: 'Yes' },
   { who: 'you', line: `Great this is ${caller || 'me'}, Can I ask you a question?` },
   { who: 'them', line: 'Sure' },
-  { who: 'you', line: 'I make social media flyers, and was wondering if I could send you some of my drafts?' },
+  { who: 'you', line: 'I make social media flyers, and was wondering if I could send you some of my drafts for your social media?' },
   { who: 'them', line: 'yeah sure' },
   { who: 'you', line: 'Is this number good to text?' },
   { who: 'them', line: 'yes' },
