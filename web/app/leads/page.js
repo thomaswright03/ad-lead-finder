@@ -4,7 +4,8 @@ import Nav from '@/components/Nav';
 import { requireAuth, who } from '@/lib/auth';
 import { heldBy } from '@/lib/holds';
 import { fmtDate, fmtTime, leadCols, safe, sql } from '@/lib/db';
-import { STATUSES } from '@/lib/outcomes';
+import { OPEN, STATUSES } from '@/lib/outcomes';
+import { nameKey } from '@/lib/payoutRules';
 import { leadsAt } from '@/lib/pipeline';
 import { STEP_NAMES } from '@/lib/pipelineWords';
 import { OUTSIDE_LABEL } from '@/lib/areas';
@@ -115,13 +116,13 @@ export default async function Leads({ searchParams }) {
                   <small>{[l.trade, l.city].filter(Boolean).join(', ') || ' '}</small>
                 </Link>
                 <span className="list-side">
-                  {heldBy(l, me) && <span className="pill busy">Taken by {heldBy(l, me)}</span>}
+                  {takenFrom(l, me) && <span className="pill busy">Taken by {takenFrom(l, me)}</span>}
                   {l.outside ? <span className="pill outside">{OUTSIDE_LABEL}</span> : <span className={`pill s-${l.status}`}>{STATUSES[l.status] || l.status}</span>}
                   {l.next_follow_up && <small>follow up {fmtDate(l.next_follow_up)}</small>}
                 </span>
               </div>
               <div className="lead-card-foot">
-                <Phone lead={l} />
+                <Phone lead={l} taken={takenFrom(l, me)} />
               </div>
             </li>
           ))}
@@ -150,7 +151,7 @@ export default async function Leads({ searchParams }) {
                   <td className="nowrap">{l.phone || <span className="muted">no phone</span>}</td>
                   <td className="muted">{[l.trade, l.city].filter(Boolean).join(', ') || DASH}</td>
                   <td>
-                    {heldBy(l, me) && <span className="pill busy">Taken by {heldBy(l, me)}</span>}{' '}
+                    {takenFrom(l, me) && <span className="pill busy">Taken by {takenFrom(l, me)}</span>}{' '}
                     {l.outside ? (
                       <span className="pill outside" title={OUTSIDE_LABEL}>
                         {OUTSIDE_LABEL}
@@ -197,13 +198,25 @@ export default async function Leads({ searchParams }) {
 }
 
 /**
+ * Who has this lead instead of `me`: someone with it open in Call today right now, or its owner
+ * (their callbacks). Its number is then not a tap to call, so it is never phoned twice (Thomas, 2026-12-10).
+ * @param {any} lead @param {string} me
+ */
+function takenFrom(lead, me) {
+  const held = heldBy(lead, me);
+  if (held) return held;
+  return lead.owner && OPEN.includes(lead.status) && nameKey(lead.owner) !== nameKey(me) ? lead.owner : null;
+}
+
+/**
  * The phone number on one line: a tap to call when the lead may be called now (the same rules as
  * the lead card: not outside our area codes, checked against the Do Not Call list in the last 31
  * days and not on it, not marked Do not contact), plain text when it may not.
  */
-function Phone({ lead }) {
+/** @param {{ lead: any, taken: string | null }} props */
+function Phone({ lead, taken }) {
   if (!lead.phone) return <span className="lead-card-phone muted">No phone number</span>;
-  return lead.callable ? (
+  return lead.callable && !taken ? (
     <a className="lead-card-phone" href={`tel:+1${lead.phone.replace(/\D/g, '').slice(-10)}`}>
       {lead.phone}
     </a>
