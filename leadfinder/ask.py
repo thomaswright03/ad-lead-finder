@@ -91,7 +91,7 @@ def answer(db, ref: str, ask=ask_claude) -> bool:
     if text:
         db.execute("update ask_questions set status = 'done', answer = %s, pack = null, answered_at = now() where ref = %s", (text, ref))
         return True
-    log.warning("Claude did not answer: %s", why)
+    log.warning("Claude did not answer; the reason is saved with the question, not printed here.")
     db.execute(
         "update ask_questions set status = 'failed', answer = %s, pack = null, answered_at = now() where ref = %s",
         (f"Claude could not answer ({why[:200]}). Try again in a minute.", ref),
