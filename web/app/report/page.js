@@ -1,9 +1,10 @@
+import AskAI from '@/components/AskAI';
 import CallStats from '@/components/CallStats';
 import CountUp from '@/components/CountUp';
 import Link from 'next/link';
 import Nav from '@/components/Nav';
 import { funnelFor, rate, shares, STEPS, STOPS, stopsFor, WINDOWS } from '@/lib/results';
-import { requireAuth } from '@/lib/auth';
+import { isOwner, requireAuth } from '@/lib/auth';
 import { TZ, safe, sql, today } from '@/lib/db';
 import { OUTCOMES, STATUSES } from '@/lib/outcomes';
 
@@ -39,6 +40,7 @@ function Bars({ rows, labels }) {
 export default async function Report({ searchParams }) {
   const sp = await searchParams;
   await requireAuth();
+  const owner = await isOwner();
   const t = today();
   const day = sql`(created_at at time zone ${TZ})::date`;
   const [tot = {}] = await safe(
@@ -97,19 +99,22 @@ export default async function Report({ searchParams }) {
             <h1>Results</h1>
             <p className="muted">From a lead found to a paid order. Tap a number to see who it is.</p>
           </div>
-          <nav className="rs-range" aria-label="Days shown">
-            {WINDOWS.map(([d, label]) => (
-              <Link
-                key={d}
-                href={d === 30 ? '/report' : `/report?days=${d}`}
-                scroll={false}
-                className={d === span ? 'on' : undefined}
-                aria-current={d === span ? 'true' : undefined}
-              >
-                {label}
-              </Link>
-            ))}
-          </nav>
+          <div className="rs-tools">
+            {owner && <AskAI />}
+            <nav className="rs-range" aria-label="Days shown">
+              {WINDOWS.map(([d, label]) => (
+                <Link
+                  key={d}
+                  href={d === 30 ? '/report' : `/report?days=${d}`}
+                  scroll={false}
+                  className={d === span ? 'on' : undefined}
+                  aria-current={d === span ? 'true' : undefined}
+                >
+                  {label}
+                </Link>
+              ))}
+            </nav>
+          </div>
         </div>
         {!f ? (
           <p className="notice">These numbers could not be read just now. Reload the page.</p>

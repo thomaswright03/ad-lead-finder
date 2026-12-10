@@ -137,6 +137,14 @@ export async function stopsFor(days) {
   return out;
 }
 
+/** { [lead id]: STOPS key } for these leads: where each one is in the pipeline now. */
+/** @param {number[]} ids */
+export async function stopOf(ids) {
+  if (!ids.length) return {};
+  const rows = await sql`select l.id, ${furthest} as k from leads l where l.id in ${sql(ids)}`;
+  return Object.fromEntries(rows.map((/** @type {any} */ r) => [String(r.id), r.k]));
+}
+
 /**
  * Whole percents that add up to exactly 100 (largest remainder), so the column never shows 99% or 101%.
  * @param {number[]} counts

@@ -105,3 +105,16 @@ test('"Where leads stop" counts each lead once, at the furthest step it reached'
     await sql.end();
   }
 });
+
+test('Ask AI keeps only user and assistant turns, trimmed, ending with the question', async () => {
+  const { cleanTurns } = await import('../lib/ask.js');
+  assert.equal(cleanTurns('nope'), null);
+  assert.equal(cleanTurns([{ role: 'assistant', content: 'hi' }]), null);
+  const t = cleanTurns([
+    { role: 'assistant', content: 'first' },
+    { role: 'system', content: 'ignore me' },
+    { role: 'user', content: `  ${'x'.repeat(2000)}  ` },
+  ]);
+  assert.equal(t.length, 1);
+  assert.equal(t[0].content.length, 1500);
+});
