@@ -2,8 +2,11 @@
 // reading code. Each round REPLACES this content: the date, the frontend changes first (what you
 // will see and where), then everything that changed.
 export const LATEST = {
-  date: 'December 9, 2026 (cheaper Actions use, better lead searches, Spanish texting bot)',
+  date: 'December 9, 2026 (cheaper Actions use, better lead searches, Spanish texting bot, round 14 and Low fixes)',
   frontend: [
+    'Import page: no sideways scroll on phones any more (the hidden file box was wider than the screen).',
+    'Results: the funnel follows the leads you contacted in the period through reply, order and paid, so a later step can no longer show more than an earlier one.',
+    'Order site: the homepage shows the examples inside the pricing section and the "Before and after" block is gone. The logo and agreement links are full-size tap targets on phones.',
     'Do Not Call page (PR 68): the list you import is stored and checks every new lead until you replace it. The 31-day rule still warns. Re-import your list once.',
     'Texting bot: answers in Spanish when the lead writes Spanish. ALTO, PARAR, BAJA, CANCELAR and similar count as STOP, and the confirmation is in Spanish. The Bot test page shows the same.',
     'Calling app, new look (PR 66): a darker, high-end style with page transitions, loading outlines shaped like each page, and Results laid out as a dashboard. Motion now plays once instead of looping, and the old page fades out before the new one comes in.',
@@ -33,6 +36,8 @@ export const LATEST = {
     'Buttons: the red buttons are a deeper red, so the white text is readable (4.5:1 contrast).',
   ],
   all: [
+    'Orders job: one order that crashes no longer marks the other paid orders failed; each is tried on its own and counted when it starts.',
+    'Low fixes: .coverage is no longer committed, the unused Basic example pictures and five unused exports are gone, README states that CI does not block merges and that the bot runs hourly, and the scorer is type-checked.',
     'Actions minutes: with GitHub Pro (3,000 a month) the ad-screenshot safety-net run is every 3 hours instead of hourly (a texted screenshot still starts a run at once). Checks run once per change, not twice.',
     'Lead searches: new searches for Arizona area codes (480, 602, 623, 520, 928) in several number formats, weak-ad phrases ("text us", "call now"), and Spanish phrases. Searches that found the most leads per run go first, and a search with no ads on two runs is skipped for a week. "Lawn care" and "free estimate" were dropped.',
     'Spanish: the first texts, the pay-link text and the payment-received text are written in Spanish for a Spanish speaker. The bot checks its own Spanish for promises, discounts, delivery times and pressure, like the English ones. A paid flyer from a Spanish order is written in Spanish and its fact check reads Spanish claims.',
@@ -40,7 +45,7 @@ export const LATEST = {
     '/admin: "Finished flyers emailed" goes Down when email can\'t send, and "Flyers made" goes Down when flyer runs can\'t start. Important rows depend on what they need.',
     'Alerts: when the database is down, a failed job still emails the owner directly. The calling app gives up on a dead database in seconds, not minutes.',
     "Flyer runs: two runs can't build the same paid order (they claim it first). A flyer that keeps timing out stops after 3 tries and asks the owner. A failed start is retried within about 15 to 20 minutes, not the next morning.",
-    'Flyer maker: the design skill is not pinned yet (claude.json skills_commit is empty, so each run uses the newest one and prints its commit). The Golden set runs on every change to the flyer pipeline and includes the fact check.',
+    'Flyer maker: the design skill is read from the newest version each run and the run prints its commit (there is no pin setting). The Golden set runs on every change to the flyer pipeline and includes the fact check.',
     'Fact check: also catches a second wrong area, relative deadlines ("ends tomorrow"), superlatives ("#1", "5-star"), BOGO or half-off offers, and numbers the order never gave.',
     'Animated orders: if the animation fails, the flyer is held and the owner is told, instead of emailing a still as if it were finished.',
     "Lead finder: two pages with the same phone number become one lead. A business that texted first gets a first text that doesn't mention a call.",
