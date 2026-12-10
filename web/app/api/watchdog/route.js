@@ -7,7 +7,7 @@ export const dynamic = 'force-dynamic';
 export const maxDuration = 60;
 
 // POST: every scheduled run calls this at its end (leadfinder/runs.py), with the same one-time
-// token as /api/bot/send. GET: Vercel's daily cron (vercel.json), with CRON_SECRET when it is set.
+// token as /api/bot/send. GET: Vercel's daily cron (vercel.json), with CRON_SECRET (required in production).
 // Either way it only emails the owner about failed, short or missed runs (lib/watchdog.js).
 /** @param {Request} req */
 export async function POST(req) {
@@ -21,8 +21,10 @@ export async function POST(req) {
 
 /** @param {Request} req */
 export async function GET(req) {
+  // The secret is required in production: Vercel's cron sends it as a Bearer token. Without it nothing can call this by GET
+  // (a User-Agent header is not proof of anything). Outside production (tests, local) it stays open.
   const secret = process.env.CRON_SECRET;
-  const ok = secret ? req.headers.get('authorization') === `Bearer ${secret}` : /vercel-cron/i.test(req.headers.get('user-agent') || '');
+  const ok = secret ? req.headers.get('authorization') === `Bearer ${secret}` : process.env.VERCEL_ENV !== 'production';
   if (!ok) return new Response('No', { status: 401 });
   try {
     return Response.json(await watch());
