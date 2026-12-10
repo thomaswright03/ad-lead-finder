@@ -796,8 +796,8 @@ def known_for(db, lead_id: int) -> dict:
 EXT = {"image/jpeg": "jpg", "image/png": "png", "image/webp": "webp", "image/gif": "gif"}
 
 
-def make_order(db, lead_id: int, order: dict, *, download=None, code: str | None = None) -> str:
-    """Saves an order taken by text as an unpaid order, the same shape the website's order form
+def make_order(db, lead_id: int, order: dict, *, download=None, code: str | None = None, source: str = "text") -> str:
+    """Saves an order taken by text (or by email: source "email") as an unpaid order, the same shape the website's order form
     saves, with the pictures they texted and (when we have it) their current ad. Returns its id."""
     business, phone, city, ad_url = db.execute("select business, phone, city, ad_image_url from leads where id = %s", (lead_id,)).fetchone()
     oid = new_order_id()
@@ -823,7 +823,7 @@ def make_order(db, lead_id: int, order: dict, *, download=None, code: str | None
         "notes": order["notes"],
         "promo": code or PROMO_CODE,
         "status": "unpaid",
-        "source": "text",
+        "source": source,
         "leadId": str(lead_id),
         "adFiles": [],
         "photoFiles": [],

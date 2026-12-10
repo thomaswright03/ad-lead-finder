@@ -247,7 +247,7 @@ export default async function Payouts({ searchParams }) {
                           </td>
                           <td data-label="Order">
                             {PACKAGES[r.package] || r.package || ''}
-                            {r.source === 'text' ? ' · by text' : ''}
+                            {r.source === 'text' ? ' · by text' : r.source === 'email' ? ' · by email' : ''}
                           </td>
                           <td data-label="Why it counts">{r.why || (r.basis === 'code' ? 'Used their promo code' : 'Their name was on the lead')}</td>
                           <td className="num" data-label="Paid">

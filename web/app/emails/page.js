@@ -149,46 +149,46 @@ export default async function EmailsPage({ searchParams }) {
               </div>
               <div className="thread newest-bottom">
                 {!mails.length && <p className="none">No emails sent yet. Write the first one below.</p>}
-                {[...mails].reverse().map((/** @type {any} */ m) => (
-                  <div key={m.id} className="msg-wrap">
-                    <div className={`msg ${m.direction === 'in' ? 'in' : 'out'}`}>
-                      <div className="mail-card">
-                        <p className="mail-subject">
-                          <b>{m.subject}</b>
-                        </p>
-                        <p className="bubble-text mail-body">{m.body}</p>
+                {[...mails].reverse().map((/** @type {any} */ m, /** @type {number} */ back) => {
+                  const bot = /^Bot/.test(m.sent_by || '');
+                  const who = m.direction === 'in' ? 'Them' : bot ? 'Bot' : m.sent_by || 'You';
+                  const text = String(m.body || '').replace(/\n+--\nWright AI Solutions,[\s\S]*$/, '');
+                  return (
+                    // The newest is open; older ones fold to one line each, so the whole thread fits.
+                    <details key={m.id} className={`mail ${m.direction === 'in' ? 'in' : 'out'}${bot ? ' bot' : ''}`} open={back < 1}>
+                      <summary>
+                        <b className="who">{who}</b>
+                        <span className="peek">{text.replace(/\s+/g, ' ').slice(0, 140)}</span>
                         <small>
-                          {m.direction === 'in' ? (
-                            <b>From {m.address}</b>
-                          ) : (
-                            <>
-                              <b className={/^Bot/.test(m.sent_by || '') ? 'by bot' : 'by'}>{m.sent_by || 'You'}</b> · to {m.address}
-                            </>
-                          )}{' '}
-                          · {when(m.created_at)} {day(m.created_at) === today() ? '' : clock(m.created_at)}
-                          {m.status === 'failed' && (
-                            <>
-                              {' '}
-                              · <span className="delivery bad">Not sent: {m.error}</span>
-                            </>
-                          )}
-                          {m.status === 'sent' && m.delivery === 'delivered' && (
-                            <>
-                              {' '}
-                              · <span className="delivery ok">Delivered</span>
-                            </>
-                          )}
-                          {m.status === 'sent' && (m.delivery === 'bounced' || m.delivery === 'complained') && (
-                            <>
-                              {' '}
-                              · <span className="delivery bad">{m.delivery === 'bounced' ? `Bounced: ${m.error || 'the address does not exist'}` : 'They marked it as spam'}</span>
-                            </>
-                          )}
+                          {when(m.created_at)} {day(m.created_at) === today() ? '' : clock(m.created_at)}
                         </small>
-                      </div>
-                    </div>
-                  </div>
-                ))}
+                      </summary>
+                      <p className="mail-subject">{m.subject}</p>
+                      <p className="mail-text">{text}</p>
+                      <small className="mail-foot">
+                        {m.direction === 'in' ? <>From {m.address}</> : <>To {m.address}</>}
+                        {m.status === 'failed' && (
+                          <>
+                            {' '}
+                            · <span className="delivery bad">Not sent: {m.error}</span>
+                          </>
+                        )}
+                        {m.status === 'sent' && m.delivery === 'delivered' && (
+                          <>
+                            {' '}
+                            · <span className="delivery ok">Delivered</span>
+                          </>
+                        )}
+                        {m.status === 'sent' && (m.delivery === 'bounced' || m.delivery === 'complained') && (
+                          <>
+                            {' '}
+                            · <span className="delivery bad">{m.delivery === 'bounced' ? `Bounced: ${m.error || 'the address does not exist'}` : 'They marked it as spam'}</span>
+                          </>
+                        )}
+                      </small>
+                    </details>
+                  );
+                })}
               </div>
               <div className="composer">
                 {!blocked && draft && (
@@ -208,7 +208,15 @@ export default async function EmailsPage({ searchParams }) {
                     </div>
                   </form>
                 )}
-                {blocked ? <p className="notice">{blocked}</p> : <EmailBox key={lead.id} leadId={lead.id} address={address} templates={templates} />}
+                {blocked ? (
+                  <p className="notice">{blocked}</p>
+                ) : (
+                  // Folded until needed, so the thread above gets the room. Open when nothing was sent yet.
+                  <details className="compose" open={!mails.some((/** @type {any} */ m) => m.direction === 'out')}>
+                    <summary className="btn">Write an email</summary>
+                    <EmailBox key={lead.id} leadId={lead.id} address={address} templates={templates} />
+                  </details>
+                )}
               </div>
             </>
           )}

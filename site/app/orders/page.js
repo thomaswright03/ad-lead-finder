@@ -136,6 +136,7 @@ export default async function Orders({ searchParams }) {
               <p>
                 {o.name ? `${o.name} · ` : ''}
                 {o.source === 'text' && <span className="muted">Ordered by text · </span>}
+                {o.source === 'email' && <span className="muted">Ordered by email · </span>}
                 <a href={`tel:${o.phone}`}>{showPhone(o.phone)}</a> · <a href={`mailto:${o.email}`}>{o.email}</a>
                 {o.page && (
                   <>

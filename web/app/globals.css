@@ -1306,3 +1306,19 @@ input[type="file"].sr-only { width: 1px; }
 .email-scripts label { display: grid; gap: var(--space-1); }
 .email-scripts textarea { font: inherit; line-height: 1.5; }
 .email-scripts .script .btn { justify-self: start; }
+/* Emails: the whole thread at a glance. Each email folds to one line (who, subject, when); the newest is open. */
+.emails .thread .mail { border: 1px solid var(--line); border-radius: 14px; background: var(--card); padding: 0; flex: none; align-self: stretch; max-width: 100%; }
+.emails .thread .mail.in { background: color-mix(in srgb, var(--accent, #5b5bd6) 9%, var(--card)); border-color: color-mix(in srgb, var(--accent, #5b5bd6) 30%, var(--line)); margin-right: 12%; }
+.emails .thread .mail.out { margin-left: 12%; }
+.emails .thread .mail > summary { list-style: none; cursor: pointer; display: grid; grid-template-columns: auto 1fr auto; gap: 10px; align-items: baseline; padding: 10px 14px; }
+.emails .thread .mail > summary::-webkit-details-marker { display: none; }
+.emails .thread .mail .who { font-size: .8rem; letter-spacing: .02em; }
+.emails .thread .mail.bot .who { color: var(--accent, #5b5bd6); }
+.emails .thread .mail .peek { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted); }
+.emails .thread .mail[open] .peek { visibility: hidden; }
+.emails .thread .mail .mail-subject { margin: 0; padding: 0 14px 6px; font-weight: 600; }
+.emails .thread .mail .mail-text { margin: 0; padding: 0 14px 6px; white-space: pre-wrap; line-height: 1.5; overflow-wrap: anywhere; }
+.emails .thread .mail .mail-foot { display: block; padding: 0 14px 10px; color: var(--muted); }
+.emails .composer .compose > summary { list-style: none; display: inline-flex; }
+.emails .composer .compose > summary::-webkit-details-marker { display: none; }
+.emails .composer .compose[open] > summary { display: none; }
