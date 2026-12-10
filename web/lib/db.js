@@ -57,3 +57,36 @@ export async function safe(query, fallback) {
     throw e;
   }
 }
+
+// Every leads column except flyer_html (Thomas, 2026-12-10). A flyer's HTML carries its photo inside it
+// (hundreds of KB), and pages re-read their leads every few seconds, so reading it with each lead used
+// up Neon's 5 GB a month of data transfer and the database was switched off. Pages read the
+// columns below plus has_flyer, and the flyer itself loads from /api/flyer/<ref> only when opened.
+// The list is read from the database (cached 10 minutes), so a column added later is included.
+let colsAt = 0;
+/** @type {Promise<string[]> | null} */
+let colsP = null;
+async function leadColumnNames() {
+  if (!colsP || Date.now() - colsAt > 10 * 60 * 1000) {
+    colsAt = Date.now();
+    const p = sql`select column_name from information_schema.columns
+                  where table_schema = current_schema() and table_name = 'leads' and column_name <> 'flyer_html'
+                  order by ordinal_position`.then((r) => r.map((x) => String(x.column_name)));
+    p.catch(() => {
+      if (colsP === p) colsP = null;
+    });
+    colsP = p;
+  }
+  return /** @type {Promise<string[]>} */ (colsP);
+}
+
+/** `select ${sql.unsafe(await leadCols())} from leads l`: every lead column but the flyer's HTML, and has_flyer.
+ *  A string, not a query: an awaited query would run on its own. Only column names from the database go in it. */
+export async function leadCols(alias = 'l') {
+  const names = await leadColumnNames();
+  const q = (/** @type {string} */ x) => `"${x.replace(/"/g, '""')}"`;
+  const a = q(alias);
+  // No leads table yet (a new database): the query itself then fails as a missing table.
+  if (!names.length) return `${a}.*, false as has_flyer`;
+  return `${names.map((c) => `${a}.${q(c)}`).join(', ')}, (${a}.flyer_html is not null) as has_flyer`;
+}

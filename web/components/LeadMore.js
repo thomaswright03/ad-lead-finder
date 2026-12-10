@@ -7,11 +7,11 @@ import Flyer from './Flyer';
 export default function LeadMore({ lead, history }) {
   return (
     <>
-      {lead.flyer_status === 'done' && lead.flyer_html && (
+      {lead.flyer_status === 'done' && (lead.has_flyer ?? lead.flyer_html) && lead.ref && (
         <details className="more">
           <summary>The flyer we made for them (do not send before they pay)</summary>
           <div className="cols flyercols">
-            <Flyer html={lead.flyer_html} name={lead.business} />
+            <Flyer src={`/api/flyer/${lead.ref}?v=${new Date(lead.flyer_made_at || 0).getTime()}`} name={lead.business} />
             <div>
               {lead.flyer_tags && (
                 <p>

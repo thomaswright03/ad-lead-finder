@@ -16,7 +16,8 @@ export default {
   experimental: { serverActions: { bodySizeLimit: '4mb' } },
   // /admins opens the status page, as it does on the order site.
   async headers() {
-    return [{ source: '/:path*', headers: HEADERS }];
+    // /api/flyer/ sets its own: a flyer is shown in a frame on this app's own pages (app/api/flyer).
+    return [{ source: '/:path((?!api/flyer/).*)', headers: HEADERS }];
   },
   async redirects() {
     return [

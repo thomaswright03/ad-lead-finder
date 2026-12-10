@@ -3,7 +3,7 @@ import SpanishMark from '@/components/SpanishMark';
 import Nav from '@/components/Nav';
 import { requireAuth, who } from '@/lib/auth';
 import { heldBy } from '@/lib/holds';
-import { fmtDate, fmtTime, safe, sql } from '@/lib/db';
+import { fmtDate, fmtTime, leadCols, safe, sql } from '@/lib/db';
 import { OPEN, STATUSES } from '@/lib/outcomes';
 import { nameKey } from '@/lib/payoutRules';
 import { leadsAt } from '@/lib/pipeline';
@@ -41,9 +41,10 @@ export default async function Leads({ searchParams }) {
   const [{ n: total } = { n: 0 }] = await safe(sql`select count(*)::int as n from leads l ${where}`, []);
   const pages = Math.max(1, Math.ceil(total / PER_PAGE));
   const page = Math.min(pages, Math.max(1, Number.parseInt(sp.page, 10) || 1));
+  const cols = sql.unsafe(await leadCols());
   const leads = await safe(
     sql`
-    select l.*, l.kind = 'call' and ${outsideAreaSql()} as outside,
+    select ${cols}, l.kind = 'call' and ${outsideAreaSql()} as outside,
            (l.kind = 'call' and l.status <> 'do_not_call' and not ${dncDueSql()} and not ${listedSql()}) as callable
     from leads l ${where}
     order by l.found_at desc, l.id desc limit ${PER_PAGE} offset ${(page - 1) * PER_PAGE}`,
