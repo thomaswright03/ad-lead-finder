@@ -7,6 +7,6 @@
   },
   "devDependencies": {
     "@playwright/test": "1.65.2",
-    "postgres": "^3.4.7"
+    "postgres": "^4.2.0"
   }
 }
