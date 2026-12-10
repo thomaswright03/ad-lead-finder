@@ -286,6 +286,37 @@ def waiting(db, older: int = 0) -> int:
     return int(row[0])
 
 
+def _make_one(db, oid: str, order: dict, kw: dict) -> str:
+    """Make and save one claimed order's flyer. Returns its status."""
+    files = {
+        kind: bytes(data) for kind, data in db.execute("select distinct on (kind) kind, data from order_files where order_id = %s order by kind, name", (oid,)) if _media_type(bytes(data))
+    }
+    log.info("Order %s: %s", oid, order.get("business"))
+    d, photo = details(order, None, files.get("ad"), files.get("photo"))
+    status, flyers = build_all(order, d, photo, **{"site_photos": own_photos(order, photo), **kw})
+    done = status == "done"
+    first = flyers[0] if flyers else None
+    check = fact_check(order, status, flyers)
+    db.execute("delete from order_flyers where order_id = %s", (oid,))
+    for n, extra in enumerate(flyers[1:] if done else [], 2):  # versions 2 and 3 of a 3-pack
+        db.execute("insert into order_flyers (order_id, n, html, png, video, caption) values (%s, %s, %s, %s, %s, %s)", (oid, n, extra.html, extra.png, extra.video, extra.caption))
+    db.execute(
+        """update orders set flyer_status = %s, flyer_html = %s, flyer_png = %s, flyer_video = %s,
+             flyer_notes = %s, flyer_caption = %s, flyer_check = %s, flyer_made_at = now(), flyer_claimed_at = null where id = %s""",
+        (
+            status,
+            first.html if done and first else None,
+            first.png if done and first else None,
+            first.video if done and first else None,
+            with_check(all_notes(flyers), check),
+            first.caption if done and first else None,
+            check,
+            oid,
+        ),
+    )
+    return status
+
+
 def make_from_db(db, limit: int = 5, include_unpaid: bool = False, only: str | None = None, **kw) -> dict:
     """Make flyers for paid orders in the database that don't have one, and save each back to its
     row. A failed one is left marked 'failed' so it isn't retried every run; --id retries it."""
@@ -303,7 +334,7 @@ def make_from_db(db, limit: int = 5, include_unpaid: bool = False, only: str | N
         tell_site(oid)
     # Claimed in one statement (skip locked): two runs at the same moment never take the same order.
     rows = db.execute(
-        """update orders set flyer_claimed_at = now(), flyer_attempts = flyer_attempts + 1
+        """update orders set flyer_claimed_at = now()
            where id in (
              select id from orders
              where ((%s::text is not null and id = %s) or (%s::text is null and flyer_status is null and (status = 'paid' or %s)))
@@ -315,34 +346,17 @@ def make_from_db(db, limit: int = 5, include_unpaid: bool = False, only: str | N
     log.info("%d order(s) to make", len(rows))
     counts: dict[str, int] = {}
     for oid, order in rows:
-        files = {
-            kind: bytes(data)
-            for kind, data in db.execute("select distinct on (kind) kind, data from order_files where order_id = %s order by kind, name", (oid,))
-            if _media_type(bytes(data))
-        }
-        log.info("Order %s: %s", oid, order.get("business"))
-        d, photo = details(order, None, files.get("ad"), files.get("photo"))
-        status, flyers = build_all(order, d, photo, **{"site_photos": own_photos(order, photo), **kw})
-        done = status == "done"
-        first = flyers[0] if flyers else None
-        check = fact_check(order, status, flyers)
-        db.execute("delete from order_flyers where order_id = %s", (oid,))
-        for n, extra in enumerate(flyers[1:] if done else [], 2):  # versions 2 and 3 of a 3-pack
-            db.execute("insert into order_flyers (order_id, n, html, png, video, caption) values (%s, %s, %s, %s, %s, %s)", (oid, n, extra.html, extra.png, extra.video, extra.caption))
-        db.execute(
-            """update orders set flyer_status = %s, flyer_html = %s, flyer_png = %s, flyer_video = %s,
-                 flyer_notes = %s, flyer_caption = %s, flyer_check = %s, flyer_made_at = now(), flyer_claimed_at = null where id = %s""",
-            (
-                status,
-                first.html if done and first else None,
-                first.png if done and first else None,
-                first.video if done and first else None,
-                with_check(all_notes(flyers), check),
-                first.caption if done and first else None,
-                check,
-                oid,
-            ),
-        )
+        # An attempt is counted when this order is really started, not when it is claimed, so an order
+        # that was claimed but never reached (an earlier order crashed or ran out the clock) does not
+        # use up one of its MAX_ATTEMPTS.
+        db.execute("update orders set flyer_attempts = flyer_attempts + 1 where id = %s", (oid,))
+        try:
+            status = _make_one(db, oid, order, kw)
+        except Exception:  # noqa: BLE001 - one order's crash must not stop or fail the others
+            log.exception("Order %s: the flyer run crashed; going on with the next order", oid)
+            db.execute("update orders set flyer_claimed_at = null where id = %s", (oid,))
+            counts["crashed"] = counts.get("crashed", 0) + 1
+            continue
         counts[status] = counts.get(status, 0) + 1
         log.info("  %s", status)
         tell_site(oid)

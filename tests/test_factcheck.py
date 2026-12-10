@@ -229,3 +229,41 @@ def test_a_spanish_flyer_is_held_when_it_invents_a_promise():
     assert "garantia" in text and "gratis" in text
     assert "Language: Spanish" in order_facts(order)
     assert "Language:" not in order_facts(ORDER)
+
+
+def test_one_order_crashing_does_not_stop_or_fail_the_others():
+    import json
+    import os
+
+    import pytest
+
+    url = os.environ.get("TEST_DATABASE_URL")
+    if not url:
+        pytest.skip("TEST_DATABASE_URL not set")
+    from leadfinder.pgstore import connect
+
+    db = connect(url)
+    bad, good = f"20261209-aaa{os.getpid()}", f"20261209-bbb{os.getpid()}"
+    old = orders.build_all, orders.tell_site, orders.own_photos
+    try:
+        for n, oid in enumerate((bad, good)):
+            db.execute(
+                "insert into orders (id, status, data, created_at) values (%s, 'paid', %s, now() - make_interval(secs => %s))",
+                (oid, json.dumps({**ORDER, "id": oid, "package": "quality"}), 1000 - n),
+            )
+
+        def build(order, *a, **k):
+            if order["id"] == bad:
+                raise RuntimeError("this order's flyer run crashed")
+            return "failed", [None]
+
+        orders.build_all, orders.tell_site, orders.own_photos = build, (lambda *a, **k: True), (lambda *a, **k: [])
+        counts = orders.make_from_db(db, only=None, site_photos=[], limit=50)
+        assert counts.get("crashed") == 1
+        row = lambda oid: db.execute("select flyer_status, flyer_attempts, flyer_claimed_at from orders where id = %s", (oid,)).fetchone()  # noqa: E731
+        assert row(bad) == (None, 1, None)  # tried once, claim released, still waiting
+        assert row(good)[0] == "failed" and row(good)[1] == 1
+    finally:
+        orders.build_all, orders.tell_site, orders.own_photos = old
+        db.execute("delete from orders where id in (%s, %s)", (bad, good))
+        db.close()
