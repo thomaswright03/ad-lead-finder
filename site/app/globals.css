@@ -32,7 +32,7 @@ em { font-style: normal; color: var(--red); }
 
 .top { position: sticky; top: 0; z-index: 10; background: rgba(13,15,20,.88); backdrop-filter: blur(10px); border-bottom: 1px solid var(--line); }
 .top .row { height: 64px; }
-.logo { font-weight: 900; font-size: var(--fs-lg); color: var(--ink); text-decoration: none; letter-spacing: -.02em; }
+.logo { display: inline-flex; align-items: center; min-height: 44px; font-weight: 900; font-size: var(--fs-lg); color: var(--ink); text-decoration: none; letter-spacing: -.02em; }
 .logo span { color: var(--red); }
 nav { display: flex; gap: var(--space-6); align-items: center; }
 nav a { color: var(--muted); text-decoration: none; font-weight: 600; font-size: var(--fs-md); }
@@ -238,6 +238,8 @@ th, td { padding: var(--space-3) var(--space-3) var(--space-3) 0; border-bottom:
 /* Footer links are full 44px tap targets on phones. */
 .foot-links a { display: inline-flex; align-items: center; min-height: 44px; }
 .agree { font-size: var(--fs-sm); margin-top: var(--space-3); }
+/* Links inside a sentence still get a 44px-tall tap area (padding on an inline link is part of what is tapped). */
+.agree a { padding: 13px 0; }
 
 /* Promo code box on the order form */
 .field.promo { max-width: 420px; margin: var(--space-1) 0 var(--space-5); }

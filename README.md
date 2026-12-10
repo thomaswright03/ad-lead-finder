@@ -30,8 +30,9 @@ Resend emails the finished flyer to the customer; the owner gets alerts
 
 - **Merging to `main` deploys both Vercel projects to production** (the calling app and the order
   site). CI (`.github/workflows/ci.yml`: Python tests and lint, both apps' lint, type check, tests and
-  build, and browser tests of both apps) runs on every pull request. Branch protection on `main`
-  should require its checks before a merge (a repository setting).
+  build, and browser tests of both apps) runs on every pull request. **CI does not block
+  merges on this plan** (a private repository on a personal plan can't enforce branch rules), so whoever
+  merges must check that all four checks are green first.
 - **Claude runs through the Claude Code command line with the plan token** (`CLAUDE_CODE_OAUTH_TOKEN`),
   pinned in `claude.json`. Production uses **no Anthropic API key**. The optional AI judging of ads
   (`ai.enabled` in `config.yaml`) is **off** in production.
@@ -66,7 +67,7 @@ The rest of this file explains each part, then how to run the lead finder on you
    
    Then it needs a **phone number**, tried cheapest first: the post text; a "Call now" button whose link is the number; the ad image, read with free on-device OCR (Apple Vision via `ocrmac` on a Mac; `pytesseract` on GitHub's runners); the company's other active ads (already loaded in the step above); the website its ads link to (its schema.org phone, its tap-to-call link or a number written on the page, then its contact page: a plain web request, which Facebook can't block); its public Facebook page (logged out, never signed in), reading the phone and email from its Intro / About box (from GitHub's runners Facebook sometimes shows a login wall instead); and then Google Maps, through the free open-source [gosom/google-maps-scraper](https://github.com/gosom/google-maps-scraper) (no API key, no account), accepting only a close name match. On GitHub's runners it runs from its pinned Docker image; elsewhere set `MAPS_SCRAPER` to the scraper's path. The "Phone source" column says `text`, `call button`, `image`, `other ad`, `website`, `facebook page` or `google maps`, and each run's log ends with where the numbers came from and how the website, Facebook-page and Google Maps lookups went. Settings: `require_phone`, `ocr_images`, `lookup_website`, `lookup_contact`, `lookup_maps`.
 
-   **Message by hand.** A company that passes everything but has no phone anywhere isn't dropped: it goes to `output/message-by-hand-YYYY-MM-DD.csv` (and a "Message by hand" tab in the Sheet) with a Messenger link (m.me) and a ready-to-paste first message from `message_templates` in `config.yaml` (rotated, no links). You send these yourself; the tool never logs in or messages anyone.
+   **Message by hand.** A company that passes everything but has no phone anywhere isn't dropped: it goes to `output/message-by-hand-YYYY-MM-DD.csv` with a Messenger link (m.me) and a ready-to-paste first message from `message_templates` in `config.yaml` (rotated, no links). You send these yourself; the tool never logs in or messages anyone.
 4. **Optional, not used in production: Claude judges** (`leadfinder/scorer.py`, off by default; its package is in `requirements-ai.txt`, which production never installs). With `ai.enabled: true` and Claude credentials, Claude also rates each surviving ad image and only `terrible` ones become leads (see the rubric below). With it off, no Anthropic key is needed and the phone number comes from the post text.
 5. **Rank and output** (`leadfinder/output.py`). Leads with a number in one of the area codes we call (`area-codes.json`, see "Area codes we call") are listed first; other numbers are kept, just lower, with a "Local number" column. Within each group, each lead gets a 0-5 **lazy score** (not a filter, just the sort order): post text under 150 characters, mostly ALL CAPS, no offer (free/%/$/off/special...), phone number only in the image, no button. At the end of the run, leads are saved to the database (the calling app) and, locally, to `output/leads-YYYY-MM-DD.csv`, laziest first, with the reasons. AI columns stay blank when AI is off. There's no button requirement: everything in the Ad Library is already a paid ad. The run stops once it has `target_leads`.
 
@@ -235,9 +236,9 @@ production database). The browser tests (`e2e/`) start both built apps on a thro
 their 9:16 shape, the order form, the call queue, paging, and that `/admin` shows Down without a
 database. `npm run typecheck` checks `lib/`, `app/` and `components/` in both apps with strict null
 checks (JSDoc types, `tsconfig.check.json`). All of this runs on every pull request (`.github/workflows/ci.yml`, no secrets; CI starts
-its own Postgres). Ask GitHub to require the "Python tests", "web (lint, test, build)", "site (lint,
-test, build)" and "Browser tests (both apps)" checks before merging (Settings > Branches), so a red
-build cannot ship.
+its own Postgres). CI does **not** stop a merge on this plan (branch rules aren't enforced on a private
+repository here), so before merging, check that "Python tests", "web (lint, test, build)", "site (lint,
+test, build)" and "Browser tests (both apps)" are all green. A red build can ship if nobody looks.
 
 **Shared files.** A few files are written once and copied into both apps, because Vercel builds
 each app from its own folder: `prices.json` (the one price list), `db/schema.sql` (every table),
