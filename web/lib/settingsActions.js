@@ -1,10 +1,13 @@
 'use server';
 import { revalidatePath } from 'next/cache';
-import { endSessions, requireOwner } from './auth';
+import { endSessions, isPartner, requireAuth, requireOwner } from './auth';
+import { logPartner } from './partner';
 import { redirect } from 'next/navigation';
 import { setFlyerHold, setPaused, setRestoreTested } from './settings';
 import { setMetaMax } from './usage';
 import { parseMax } from './usageRules';
+import { saveEmailTemplates } from './emailScripts';
+import { EMAIL_TEMPLATES } from './emailWords.js';
 
 /** Settings: hold finished flyers for the owner instead of emailing them to customers. */
 /** @param {FormData} form */
@@ -52,4 +55,35 @@ export async function metaMaxAction(form) {
   await setMetaMax(max);
   revalidatePath('/settings');
   redirect('/settings?meta=saved#meta');
+}
+
+/**
+ * Settings > Email scripts: the owner changes the wording of the emails everyone sends. "Back to the
+ * original" on a script forgets the owner's wording for that one.
+ * @param {FormData} form
+ */
+export async function emailScriptsAction(form) {
+  await requireOwner();
+  const reset = String(form.get('reset') || '');
+  /** @type {Record<string, { subject: string, text: string }>} */
+  const byId = {};
+  for (const t of EMAIL_TEMPLATES) {
+    if (reset === t.id) continue;
+    const subject = String(form.get(`subject_${t.id}`) || '').trim();
+    const text = String(form.get(`text_${t.id}`) || '')
+      .replace(/\r\n/g, '\n')
+      .trim();
+    if (subject && text && (subject !== t.subject || text !== t.text)) byId[t.id] = { subject, text };
+  }
+  await saveEmailTemplates(byId);
+  revalidatePath('/', 'layout');
+}
+
+/** A partner's emergency stop: Pause everything, on only. Turning it back on stays with the owner (Settings). */
+export async function partnerPauseAction() {
+  const me = await requireAuth();
+  if (me.role !== 'owner' && !(me.viewing ? false : await isPartner())) redirect('/bot');
+  await setPaused(true);
+  if (me.role !== 'owner') await logPartner(me.name, 'Pressed Pause everything');
+  revalidatePath('/', 'layout');
 }

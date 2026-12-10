@@ -3,9 +3,11 @@ import EditDetails from '@/components/EditDetails';
 import EmailBox from '@/components/EmailBox';
 import Nav from '@/components/Nav';
 import { requireAuth, who } from '@/lib/auth';
-import { botTables } from '@/lib/bot';
+import { botMode, botTables } from '@/lib/bot';
+import { approveEmailDraft } from '@/lib/actions';
 import { sql, TZ, today } from '@/lib/db';
 import { cleanEmail, filledEmails } from '@/lib/emailWords';
+import { emailTemplates } from '@/lib/emailScripts';
 import { cannotEmail } from '@/lib/emails';
 import { STATUSES } from '@/lib/outcomes';
 import { codeOf } from '@/lib/people';
@@ -46,14 +48,19 @@ export default async function EmailsPage({ searchParams }) {
     .slice(0, 60)
     .toLowerCase();
   const open = Number(sp.l) || 0;
+  // Opening a conversation marks their replies as read.
+  if (open) await sql`update emails set seen = true where lead_id = ${open} and direction = 'in' and not seen`;
   const all = await sql`
     select l.id, l.business, l.email, l.status,
            e.subject, e.status as mail_status, e.created_at as last_at,
-           (select count(*)::int from emails x where x.lead_id = l.id) as sent,
+           e.direction,
+           (select count(*)::int from emails x where x.lead_id = l.id and x.direction = 'out' and x.status = 'sent') as sent,
+           (select count(*)::int from emails x where x.lead_id = l.id and x.direction = 'in' and not x.seen) as unread,
            exists (select 1 from email_optouts o where o.address = lower(coalesce(l.email, ''))) as opted_out,
            coalesce((select g.created_at from lead_tags g where g.lead_id = l.id and g.tag = 'email-requested'), l.updated_at) as asked_at
     from leads l
-    left join lateral (select subject, status, created_at from emails x where x.lead_id = l.id order by created_at desc, id desc limit 1) e on true
+    left join lateral (select subject, status, direction, created_at from emails x where x.lead_id = l.id and x.status in ('sent', 'failed', 'received')
+                       order by created_at desc, id desc limit 1) e on true
     where exists (select 1 from lead_tags g where g.lead_id = l.id and g.tag = 'email-requested')
        or exists (select 1 from emails x where x.lead_id = l.id)`;
   for (const r of all) r.at = r.last_at || r.asked_at;
@@ -65,10 +72,16 @@ export default async function EmailsPage({ searchParams }) {
     return `/emails${p.size ? `?${p}` : ''}`;
   };
   const [lead] = open ? await sql`select * from leads where id = ${open}` : [];
-  const mails = lead ? await sql`select id, address, subject, body, sent_by, status, error, created_at from emails where lead_id = ${lead.id} order by created_at, id` : [];
+  const mails = lead
+    ? await sql`select id, address, direction, subject, body, sent_by, status, error, created_at from emails
+        where lead_id = ${lead.id} and status in ('sent', 'failed', 'received') order by created_at, id`
+    : [];
+  // The bot's answer waiting for a person (Bot page set to Drafts, or it could not be sent by itself).
+  const [draft] = lead ? await sql`select id, subject, body, error from emails where lead_id = ${lead.id} and direction = 'out' and status = 'draft' order by id desc limit 1` : [];
+  const mode = await botMode();
   const blocked = lead ? await cannotEmail(lead) : '';
   const me = await who();
-  const templates = lead ? filledEmails(lead, await codeOf(me), me) : [];
+  const templates = lead ? filledEmails(lead, await codeOf(me), me, await emailTemplates()) : [];
   const address = cleanEmail(lead?.email);
 
   return (
@@ -90,7 +103,7 @@ export default async function EmailsPage({ searchParams }) {
             )}
             {rows.map((/** @type {any} */ r) => (
               <li key={r.id}>
-                <Link href={href({ l: String(r.id) })} className={`convo${r.id === lead?.id ? ' on' : ''}`}>
+                <Link href={href({ l: String(r.id) })} className={`convo${r.id === lead?.id ? ' on' : ''}${r.unread ? ' unread' : ''}`}>
                   <Avatar name={r.business} id={r.email || r.id} />
                   <span className="convo-main">
                     <span className="convo-top">
@@ -100,11 +113,12 @@ export default async function EmailsPage({ searchParams }) {
                     <span className="convo-sub">
                       <small>
                         {r.subject
-                          ? `${r.mail_status === 'failed' ? 'Not sent: ' : 'You: '}${r.subject}`
+                          ? `${r.direction === 'in' ? 'Them: ' : r.mail_status === 'failed' ? 'Not sent: ' : 'You: '}${r.subject}`
                           : r.email
                             ? `Waiting for your first email to ${r.email}`
                             : 'No email address yet'}
                       </small>
+                      {r.unread > 0 && <span className="badge">{r.unread}</span>}
                       {!r.sent && <span className="tag warn">To email</span>}
                       {r.opted_out && <span className="tag">Unsubscribed</span>}
                     </span>
@@ -129,18 +143,25 @@ export default async function EmailsPage({ searchParams }) {
                   Details
                 </Link>
               </div>
-              <div className="thread">
+              <div className="thread newest-bottom">
                 {!mails.length && <p className="none">No emails sent yet. Write the first one below.</p>}
-                {mails.map((/** @type {any} */ m) => (
+                {[...mails].reverse().map((/** @type {any} */ m) => (
                   <div key={m.id} className="msg-wrap">
-                    <div className="msg out">
+                    <div className={`msg ${m.direction === 'in' ? 'in' : 'out'}`}>
                       <div className="mail-card">
                         <p className="mail-subject">
                           <b>{m.subject}</b>
                         </p>
                         <p className="bubble-text mail-body">{m.body}</p>
                         <small>
-                          <b className="by">{m.sent_by || 'You'}</b> · to {m.address} · {when(m.created_at)} {day(m.created_at) === today() ? '' : clock(m.created_at)}
+                          {m.direction === 'in' ? (
+                            <b>From {m.address}</b>
+                          ) : (
+                            <>
+                              <b className={/^Bot/.test(m.sent_by || '') ? 'by bot' : 'by'}>{m.sent_by || 'You'}</b> · to {m.address}
+                            </>
+                          )}{' '}
+                          · {when(m.created_at)} {day(m.created_at) === today() ? '' : clock(m.created_at)}
                           {m.status === 'failed' && (
                             <>
                               {' '}
@@ -153,7 +174,26 @@ export default async function EmailsPage({ searchParams }) {
                   </div>
                 ))}
               </div>
-              <div className="composer">{blocked ? <p className="notice">{blocked}</p> : <EmailBox key={lead.id} leadId={lead.id} address={address} templates={templates} />}</div>
+              <div className="composer">
+                {!blocked && draft && (
+                  <form action={approveEmailDraft} className="botdraft">
+                    <input type="hidden" name="draft_id" value={draft.id} />
+                    <input type="hidden" name="lead_id" value={lead.id} />
+                    <span className="group-title">The bot wrote this answer. Edit it if you like.{draft.error ? ` Last try: ${draft.error}` : ''}</span>
+                    <input name="subject" defaultValue={draft.subject} maxLength={200} aria-label="Subject" />
+                    <textarea name="body" rows={5} defaultValue={draft.body} aria-label="The bot's email" />
+                    <div className="row">
+                      <button className="btn primary" name="do" value="send">
+                        Send the bot&apos;s email
+                      </button>
+                      <button className="btn" name="do" value="dismiss">
+                        Dismiss
+                      </button>
+                    </div>
+                  </form>
+                )}
+                {blocked ? <p className="notice">{blocked}</p> : <EmailBox key={lead.id} leadId={lead.id} address={address} templates={templates} />}
+              </div>
             </>
           )}
         </section>
@@ -186,8 +226,10 @@ export default async function EmailsPage({ searchParams }) {
                       </dd>
                     </>
                   )}
+                  <dt>Bot</dt>
+                  <dd>{mode === 'off' ? 'Off' : lead.bot_hold ? 'Waiting for you' : mode === 'on' ? 'Answering replies by itself' : 'Writing drafts for you'}</dd>
                   <dt>Replies</dt>
-                  <dd>Go to your own mailbox{process.env.EMAIL_REPLY_TO ? ` (${process.env.EMAIL_REPLY_TO})` : ''}</dd>
+                  <dd>{process.env.EMAIL_REPLY_TO ? `Come to ${process.env.EMAIL_REPLY_TO}` : 'Go to the sending address'}</dd>
                 </dl>
                 <EditDetails key={`e${lead.id}`} lead={lead} />
                 <Link className="btn full" href={`/leads/${lead.id}`}>

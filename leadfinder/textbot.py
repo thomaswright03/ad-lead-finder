@@ -324,7 +324,7 @@ def _amount(a: str) -> float:
     return float(a.replace(",", "").rstrip("."))
 
 
-def problem(text: str, lead_texts=()) -> str | None:
+def problem(text: str, lead_texts=(), most: int = MAX_LEN) -> str | None:
     """Why this draft must not be sent, or None when it is fine. `lead_texts` are the lead's own
     texts: a dollar amount or a deal they stated (for their flyer) may be repeated back to them."""
     t = straight(text).strip()
@@ -332,7 +332,7 @@ def problem(text: str, lead_texts=()) -> str | None:
     stated = " ".join(said.lower() for said in lead_texts if said and "?" not in said)
     if not t:
         return "empty"
-    if len(t) > MAX_LEN:
+    if len(t) > most:
         return f"too long ({len(t)} characters)"
     host_of = lambda link: re.sub(r"^(https?://)?(www\.)?", "", link.lower()).split("/")[0].rstrip(".,!?)")  # noqa: E731
     their_sites = {host_of(link) for said in lead_texts for link in LINK.findall(EMAIL.sub(" ", said or ""))}
@@ -957,7 +957,9 @@ def waiting(db, phone: str = "") -> int:
         len(db.execute(q, {"phone": phone, "limit": cap}).fetchall())
         for q, cap in ((NEED_HELLO, MAX_OPENERS), (NEED_OPENER, MAX_OPENERS), (NEED_REPLY, MAX_REPLIES), (NEED_NUDGE, MAX_NUDGES), (NEED_PAID, MAX_REPLIES))
     )
-    return n + db.execute("select count(*) from bot_drafts where status = 'queued'").fetchone()[0]
+    from .emailbot import emails_waiting  # here, not at the top: emailbot imports this module
+
+    return n + db.execute("select count(*) from bot_drafts where status = 'queued'").fetchone()[0] + emails_waiting(db)
 
 
 def tell_app(db, url: str, path: str = "/api/bot/send") -> None:
@@ -1053,9 +1055,13 @@ def main() -> None:
     if ref:
         db.execute("delete from bot_settings where key = %s", (f"kick:{ref}",))
     done = work(db, phone=phone, ask=lambda b, t: ask_claude(b, t, **kw), nudge=lambda b, t, s: ask_nudge(b, t, s, **kw), check=lambda d: ask_handoff(d, **kw))
+    from .emailbot import ask_email, work_emails  # here, not at the top: emailbot imports this module
+
+    done.update(work_emails(db, ask=lambda b, e, **about: ask_email(b, e, **about, **kw)) if not phone else {})
     log.info("%s", done)
     log.info("Claude use: %s", usage_line())
-    if app and db.execute("select 1 from bot_drafts where status = 'queued' limit 1").fetchone():
+    queued_email = db.execute("select 1 from emails where direction = 'out' and status = 'queued' limit 1").fetchone()
+    if app and (queued_email or db.execute("select 1 from bot_drafts where status = 'queued' limit 1").fetchone()):
         tell_app(db, app)
     if FAILURES:
         # Shown in red on the run's page in GitHub, and GitHub emails you about a failed run.

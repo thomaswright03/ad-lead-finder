@@ -335,6 +335,18 @@ alter table people add column if not exists pay_handle text;           -- where 
 alter table people add column if not exists reset_hash text;
 alter table people add column if not exists reset_expires timestamptz;
 alter table people add column if not exists reset_sent_at timestamptz;
+-- What a person may do beyond working leads: 'sales' (a salesperson) or 'partner' (Thomas, 2026-12-10).
+-- A partner also sees everyone's payouts (read only) and Results, steps into bot texts with their own
+-- password and may press Pause everything (not turn it back on). Only the owner changes this.
+alter table people add column if not exists access text not null default 'sales';
+-- Everything a partner did with a partner-only power (web/lib/partner.js), shown to the owner on Settings.
+create table if not exists partner_log (
+  id     bigserial primary key,
+  person text not null,
+  what   text not null,
+  at     timestamptz not null default now()
+);
+create index if not exists partner_log_at_idx on partner_log (at desc);
 alter table leads add column if not exists owner text;
 alter table leads add column if not exists owner_since timestamptz;
 alter table leads add column if not exists owner_at timestamptz;
@@ -534,6 +546,15 @@ create table if not exists emails (
 );
 create index if not exists emails_lead_idx on emails (lead_id, created_at);
 create index if not exists emails_address_idx on emails (address, created_at);
+-- Replies by email and the bot's answers (web/app/api/email/inbound, leadfinder/emailbot.py).
+-- direction 'in' rows are their replies (status 'received'); a bot answer is an 'out' row with
+-- status 'draft' (waits for a person) or 'queued' (the app sends it), then 'sent' or 'failed'.
+alter table emails add column if not exists message_id text;                -- the email's Message-ID header
+alter table emails add column if not exists in_reply_to text;               -- the Message-ID it answers
+alter table emails add column if not exists seen boolean not null default true;   -- false: a reply nobody opened yet
+alter table emails add column if not exists inbound_id text;                -- Resend's id for a received email
+create unique index if not exists emails_inbound_idx on emails (inbound_id) where inbound_id is not null;
+create index if not exists emails_message_idx on emails (message_id) where message_id is not null;
 -- Addresses that used the unsubscribe link. Never emailed again, even when the lead is deleted.
 create table if not exists email_optouts (
   address    text primary key,

@@ -4,13 +4,16 @@ import Nav from '@/components/Nav';
 import { ClaudeTokens, GithubMinutes, MetaRequests } from '@/components/UsageCards';
 import { adminLoginSet } from '@/lib/adminAuth';
 import { requireOwner } from '@/lib/auth';
+import { partnerLog } from '@/lib/partner';
 import { kickOn } from '@/lib/bot';
 import { fmtTime, today } from '@/lib/db';
 import { mailOn } from '@/lib/mail';
 import { pinSet } from '@/lib/pin';
 import { flyerHold, paused, restoreTested } from '@/lib/settings';
-import { flyerHoldAction, pauseAllAction, restoreTestedAction, signOutEverywhereAction } from '@/lib/settingsActions';
+import { emailScriptsAction, flyerHoldAction, pauseAllAction, restoreTestedAction, signOutEverywhereAction } from '@/lib/settingsActions';
 import { twilioOn } from '@/lib/twilio';
+import { emailTemplates } from '@/lib/emailScripts';
+import { EMAIL_TEMPLATES } from '@/lib/emailWords';
 import { logged } from '@/lib/log';
 import { MIN_TOKEN_LENGTH, tokenProblem } from '@/lib/statusCore';
 import { claudeUsage, githubMinutes, metaUsage } from '@/lib/usage';
@@ -18,6 +21,18 @@ import { period } from '@/lib/usageRules';
 
 export const dynamic = 'force-dynamic';
 export const metadata = { title: 'Settings' };
+
+/** lead_touches kinds in words, for the partner log. */
+/** @type {Record<string, string>} */
+const TOUCH_WORDS = {
+  import: 'Imported',
+  call: 'Logged a call on',
+  text: 'Texted',
+  note: 'Wrote a note on',
+  takeover: 'Took over from the bot on',
+  edit: 'Edited',
+  given: 'Was given',
+};
 
 // What still needs setting up, in plain words. The names in brackets are what to add in Vercel
 // (Project > Settings > Environment Variables), for whoever does it.
@@ -70,6 +85,14 @@ export default async function Settings({ searchParams }) {
     githubMinutes(),
     metaUsage().catch(logged('settings page: metaUsage()', null)),
   ]);
+  const scripts = await emailTemplates().catch(
+    logged(
+      'settings page: emailTemplates()',
+      EMAIL_TEMPLATES.map((t) => ({ ...t, changed: false })),
+    ),
+  );
+  /** @type {{ person: string, what: string, at: string, lead_id: number | null, business: string | null }[]} */
+  const plog = /** @type {any} */ (await partnerLog(30));
   return (
     <>
       <Nav current="settings" />
@@ -113,6 +136,40 @@ export default async function Settings({ searchParams }) {
           <GithubMinutes gh={gh} />
         </div>
 
+        <section className="card email-scripts" id="email-scripts">
+          <h2>Email scripts</h2>
+          <p className="muted">
+            The emails your salespeople send. Only you can change them here. &quot;Requested an email&quot; on a call sends script 1 by itself, exactly as written below. These fill
+            themselves in: <code>{'{business}'}</code> the business name, <code>{'{problem}'}</code> what is wrong with their ad, <code>{'{price}'}</code> the price with the
+            caller&apos;s promo code, <code>{'{site}'}</code> the website, <code>{'{name}'}</code> the person sending it. Your business name, mailing address and an unsubscribe
+            link are added at the bottom of every email.
+          </p>
+          <form action={emailScriptsAction}>
+            {scripts.map((/** @type {{ id: string, name: string, subject: string, text: string, changed: boolean }} */ t) => (
+              <fieldset key={t.id} className="script">
+                <legend>
+                  {t.name}
+                  {t.changed && <span className="chip">Your wording</span>}
+                </legend>
+                <label>
+                  <span>Subject</span>
+                  <input name={`subject_${t.id}`} defaultValue={t.subject} maxLength={200} required />
+                </label>
+                <label>
+                  <span>Email</span>
+                  <textarea name={`text_${t.id}`} defaultValue={t.text} rows={12} maxLength={8000} required />
+                </label>
+                {t.changed && (
+                  <button className="btn" name="reset" value={t.id} formNoValidate>
+                    Back to the original wording
+                  </button>
+                )}
+              </fieldset>
+            ))}
+            <button className="btn primary">Save email scripts</button>
+          </form>
+        </section>
+
         <section className="card">
           <h2>Flyer emails to customers</h2>
           <p>
@@ -131,6 +188,41 @@ export default async function Settings({ searchParams }) {
             <input type="hidden" name="hold" value={hold ? 'off' : 'on'} />
             <button className={`btn${hold ? ' primary' : ''}`}>{hold ? 'Send flyers automatically again' : 'Hold flyer emails for me'}</button>
           </form>
+        </section>
+
+        <section className="card partner-log">
+          <h2>What partners did</h2>
+          <p className="muted">
+            The last 30 days: every time a partner opened everyone&apos;s payouts, stepped into the bot&apos;s texts or pressed Pause, and every call, text, import or note they
+            made on a lead. Make someone a partner on <Link href="/payouts">Payouts</Link> (Sign-in, share and access).
+          </p>
+          {plog.length === 0 ? (
+            <p className="muted">Nothing yet.</p>
+          ) : (
+            <div className="payout-scroll">
+              <table className="payout-rows">
+                <tbody>
+                  {plog.map((r, i) => (
+                    <tr key={i}>
+                      <td className="day">{fmtTime(r.at)}</td>
+                      <td>
+                        <b>{r.person}</b>
+                      </td>
+                      <td>
+                        {r.lead_id ? (
+                          <>
+                            {TOUCH_WORDS[r.what] || r.what} <Link href={`/leads/${r.lead_id}`}>{r.business || `lead ${r.lead_id}`}</Link>
+                          </>
+                        ) : (
+                          r.what
+                        )}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
         </section>
 
         <section className="card">

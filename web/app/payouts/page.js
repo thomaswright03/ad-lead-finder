@@ -1,6 +1,6 @@
 import Nav from '@/components/Nav';
 import { AddPerson, PersonTools } from '@/components/PeopleForms';
-import { payoutsUnlocked, requireAuth, UNLOCK_MINUTES } from '@/lib/auth';
+import { isPartner, payoutsUnlocked, requireAuth, UNLOCK_MINUTES } from '@/lib/auth';
 import PayoutsLock from '@/components/PayoutsLock';
 import { giveOrderAction, lockPayoutsAction, markPaidOut, removeCredit } from '@/lib/actions';
 import { sql, today } from '@/lib/db';
@@ -22,10 +22,13 @@ const shift = (m, by) => {
 };
 
 // What each person earned: their paid orders for the month, their share, and what has been paid out.
-// The owner sees everyone and manages the people. A person with their own sign-in sees only theirs.
+// The owner sees everyone and manages the people. A partner sees everyone too, read only (no buttons,
+// no payout handles). A salesperson with their own sign-in sees only theirs.
 export default async function Payouts({ searchParams }) {
   const me = await requireAuth();
   const owner = me.role === 'owner';
+  const partner = !owner && (await isPartner());
+  const all = owner || partner;
   const sp = await searchParams;
   const month = /^\d{4}-\d{2}$/.test(sp?.m || '') ? sp.m : today().slice(0, 7);
   if (!(await payoutsUnlocked()))
@@ -41,12 +44,12 @@ export default async function Payouts({ searchParams }) {
   await peopleTables();
   await creditPaidOrders();
   const everyone = await listPeople();
-  const people = owner ? everyone : everyone.filter((p) => p.key === nameKey(me.name));
+  const people = all ? everyone : everyone.filter((p) => p.key === nameKey(me.name));
   const rows = await sql`
     select p.*, o.data->>'business' as business, o.data->>'package' as package, o.data->>'source' as source
     from payouts p left join orders o on o.id = p.order_id
     where to_char(p.paid_at at time zone 'America/Phoenix', 'YYYY-MM') = ${month}
-      ${owner ? sql`` : sql`and p.person = ${nameKey(me.name)}`}
+      ${all ? sql`` : sql`and p.person = ${nameKey(me.name)}`}
     order by p.paid_at`;
   // Paid orders of the month that nobody earned a share on. The owner can credit one by hand.
   const house = owner
@@ -65,7 +68,7 @@ export default async function Payouts({ searchParams }) {
   const back = await sql`
     select person, count(*)::int as n, coalesce(sum(cents), 0)::int as cents from payouts
     where removed_at is not null and paid_out_at is not null and taken_back_at is null
-      ${owner ? sql`` : sql`and person = ${nameKey(me.name)}`}
+      ${all ? sql`` : sql`and person = ${nameKey(me.name)}`}
     group by person`;
 
   // Each person's numbers for the month, worked out once: the cards below and the totals on top use them.
@@ -97,7 +100,13 @@ export default async function Payouts({ searchParams }) {
           </form>
         </div>
         <p className="muted">
-          {owner
+          {partner && (
+            <>
+              <span className="pill partner-pill">Partner view</span> You see everyone&apos;s payouts here, read only. Only the owner can change a share, credit an order or record
+              a payout.{' '}
+            </>
+          )}
+          {all
             ? "Each person's share of the flyers they sold. A sale is theirs when they imported the lead, logged a call on it or texted it before the moment it was paid, however long before. Only the first order from a business counts. What they do after the payment does not count, and notes or edits alone do not either. A sale also counts when the customer used their own promo code."
             : 'Your share of the flyers you sold. A sale is yours when you imported the lead, logged a call on it or texted it before the moment it was paid, however long before. Only the first order from a business counts. What you do after the payment does not count, and notes or edits alone do not either. A sale also counts when the customer used your promo code.'}
         </p>
@@ -118,14 +127,14 @@ export default async function Payouts({ searchParams }) {
         {people.length > 0 && (
           <div className="rs-hero pay-hero">
             <div className={`rs-money${sum('owed') ? '' : ' settled'}`}>
-              <span>{owner ? 'Still to pay out' : 'Still coming to you'}</span>
+              <span>{all ? 'Still to pay out' : 'Still coming to you'}</span>
               <b>{dollars(sum('owed'))}</b>
               <small>{sum('owed') ? `for ${monthName(month)}` : `all settled for ${monthName(month)}`}</small>
             </div>
             <div className="rs-kpi">
               <span>Flyer orders</span>
               <b>{orders}</b>
-              <small>{owner ? 'sold by your people' : 'sold by you'}</small>
+              <small>{owner ? 'sold by your people' : partner ? 'sold by everyone' : 'sold by you'}</small>
             </div>
             <div className="rs-kpi">
               <span>Customers paid</span>
@@ -133,7 +142,7 @@ export default async function Payouts({ searchParams }) {
               <small>on those orders</small>
             </div>
             <div className="rs-kpi">
-              <span>{owner ? 'Shares earned' : 'Your share'}</span>
+              <span>{all ? 'Shares earned' : 'Your share'}</span>
               <b>{dollars(sum('earned'))}</b>
               <small>{sum('earned') ? `${dollars(sum('earned') - cards.reduce((a, c) => a + c.unpaid, 0))} paid out so far` : 'nothing yet'}</small>
             </div>
@@ -156,6 +165,7 @@ export default async function Payouts({ searchParams }) {
                 </span>
                 <h2>
                   {p.name}
+                  {p.access === 'partner' && <span className="chip partner-chip">Partner</span>}
                   {!p.active && <span className="chip quiet">sign-in off</span>}
                 </h2>
                 <span className="pay-terms">
@@ -177,7 +187,7 @@ export default async function Payouts({ searchParams }) {
                   <span className="muted pay-contact">{[p.email, p.phone && showPhone(p.phone)].filter(Boolean).join(' · ') || 'No email or phone on their profile'}</span>
                 </div>
               )}
-              {!owner && (
+              {!owner && p.key === nameKey(me.name) && (
                 <p className="muted">
                   {p.pay_method ? `Paid by ${payWords(p.pay_method, p.pay_handle)}. ` : 'No payout method chosen yet. '}
                   <a href="/profile">{p.pay_method ? 'Change it on your profile' : 'Pick one on your profile'}</a>
@@ -194,7 +204,7 @@ export default async function Payouts({ searchParams }) {
                 </div>
                 <div>
                   <b>{dollars(earned)}</b>
-                  <span>{owner ? `${p.name}'s share` : 'your share'}</span>
+                  <span>{p.key !== nameKey(me.name) ? `${p.name}'s share` : 'your share'}</span>
                 </div>
                 <div className={owed ? 'hot' : ''}>
                   <b>{dollars(owed)}</b>
@@ -301,7 +311,7 @@ export default async function Payouts({ searchParams }) {
                   <span className="muted">This only records it. No money is sent from here.</span>
                 </form>
               )}
-              {owner && <PersonTools person={{ key: p.key, name: p.name, rate: p.rate, active: p.active, hasPassword: p.has_password, linkOpen: p.link_open }} />}
+              {owner && <PersonTools person={{ key: p.key, name: p.name, rate: p.rate, active: p.active, access: p.access, hasPassword: p.has_password, linkOpen: p.link_open }} />}
             </section>
           );
         })}
