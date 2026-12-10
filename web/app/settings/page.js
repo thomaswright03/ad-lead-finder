@@ -9,8 +9,10 @@ import { fmtTime, today } from '@/lib/db';
 import { mailOn } from '@/lib/mail';
 import { pinSet } from '@/lib/pin';
 import { flyerHold, paused, restoreTested } from '@/lib/settings';
-import { flyerHoldAction, pauseAllAction, restoreTestedAction, signOutEverywhereAction } from '@/lib/settingsActions';
+import { emailScriptsAction, flyerHoldAction, pauseAllAction, restoreTestedAction, signOutEverywhereAction } from '@/lib/settingsActions';
 import { twilioOn } from '@/lib/twilio';
+import { emailTemplates } from '@/lib/emailScripts';
+import { EMAIL_TEMPLATES } from '@/lib/emailWords';
 import { logged } from '@/lib/log';
 import { MIN_TOKEN_LENGTH, tokenProblem } from '@/lib/statusCore';
 
@@ -74,6 +76,12 @@ export default async function Settings() {
     restoreTested().catch(logged('settings page: restoreTested()', null)),
     paused().catch(logged('settings page: paused()', false)),
   ]);
+  const scripts = await emailTemplates().catch(
+    logged(
+      'settings page: emailTemplates()',
+      EMAIL_TEMPLATES.map((t) => ({ ...t, changed: false })),
+    ),
+  );
   /** @type {{ person: string, what: string, at: string, lead_id: number | null, business: string | null }[]} */
   const plog = /** @type {any} */ (await partnerLog(30));
   return (
@@ -107,6 +115,40 @@ export default async function Settings() {
           <form action={pauseAllAction}>
             <input type="hidden" name="pause" value={stopped ? 'off' : 'on'} />
             <button className={`btn${stopped ? ' primary' : ''}`}>{stopped ? 'Resume everything' : 'Pause everything'}</button>
+          </form>
+        </section>
+
+        <section className="card email-scripts" id="email-scripts">
+          <h2>Email scripts</h2>
+          <p className="muted">
+            The emails your salespeople send. Only you can change them here. &quot;Requested an email&quot; on a call sends script 1 by itself, exactly as written below. These fill
+            themselves in: <code>{'{business}'}</code> the business name, <code>{'{problem}'}</code> what is wrong with their ad, <code>{'{price}'}</code> the price with the
+            caller&apos;s promo code, <code>{'{site}'}</code> the website, <code>{'{name}'}</code> the person sending it. Your business name, mailing address and an unsubscribe
+            link are added at the bottom of every email.
+          </p>
+          <form action={emailScriptsAction}>
+            {scripts.map((/** @type {{ id: string, name: string, subject: string, text: string, changed: boolean }} */ t) => (
+              <fieldset key={t.id} className="script">
+                <legend>
+                  {t.name}
+                  {t.changed && <span className="chip">Your wording</span>}
+                </legend>
+                <label>
+                  <span>Subject</span>
+                  <input name={`subject_${t.id}`} defaultValue={t.subject} maxLength={200} required />
+                </label>
+                <label>
+                  <span>Email</span>
+                  <textarea name={`text_${t.id}`} defaultValue={t.text} rows={12} maxLength={8000} required />
+                </label>
+                {t.changed && (
+                  <button className="btn" name="reset" value={t.id} formNoValidate>
+                    Back to the original wording
+                  </button>
+                )}
+              </fieldset>
+            ))}
+            <button className="btn primary">Save email scripts</button>
           </form>
         </section>
 

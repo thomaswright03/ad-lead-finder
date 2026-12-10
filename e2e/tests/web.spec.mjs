@@ -90,14 +90,15 @@ test('call card: "Requested an email" saves their address and lists the lead und
   await page.getByRole('button', { name: /^Answered/ }).click();
   await page.locator('button.choice', { hasText: 'Requested an email' }).click();
   const form = page.locator('form.cc-email');
-  await expect(form.locator('input[name=subject]')).toHaveValue(`The flyers we talked about, ${first}`);
+  // The caller cannot change the email: it goes out in the owner's wording.
+  await expect(form).toContainText(`The flyers we talked about, ${first}`);
+  await expect(form.locator('input[name=subject], textarea')).toHaveCount(0);
   await form.locator('input[name=email]').fill('Owner@E2E-Email.example');
   await form.getByRole('button', { name: 'Save and send email' }).click();
-  const done = page.locator('.cc-done');
-  await expect(done).toContainText('owner@e2e-email.example');
-  await expect(done).toContainText('The first email did not go out'); // no email service in these tests
-  await done.getByRole('button', { name: 'Done' }).click();
+  // The card moves on at once; the email waits out the undo bar.
+  await expect(page.locator('.undo')).toContainText('first email goes out in');
   await expect(page.locator('article.lead h2')).not.toHaveText(first, { timeout: 15_000 });
+  await expect(page.locator('.undo-slot')).toContainText('First email NOT sent', { timeout: 20_000 }); // no email service in these tests
   const sql = db();
   try {
     const [lead] = await sql`select id, email, status, (select count(*)::int from lead_tags t where t.lead_id = l.id and t.tag = 'email-requested') as tagged
@@ -108,6 +109,45 @@ test('call card: "Requested an email" saves their address and lists the lead und
   } finally {
     await sql.end();
   }
+});
+
+test('call card: Undo after "Requested an email" takes the address back and no email goes', async ({ page }) => {
+  await signIn(page);
+  const first = (await page.locator('article.lead h2').innerText()).trim();
+  await page.getByRole('button', { name: /^Answered/ }).click();
+  await page.locator('button.choice', { hasText: 'Requested an email' }).click();
+  await page.locator('form.cc-email input[name=email]').fill('undo@e2e-email.example');
+  await page.locator('form.cc-email').getByRole('button', { name: 'Save and send email' }).click();
+  await page.locator('.undo').getByRole('button', { name: /Undo/ }).click();
+  await expect(page.locator('.undo-slot')).toContainText('Undone');
+  const sql = db();
+  try {
+    const [lead] = await sql`select id, email, (select count(*)::int from lead_tags t where t.lead_id = l.id and t.tag = 'email-requested') as tagged
+      from leads l where business = ${first}`;
+    expect([lead.email, lead.tagged]).toEqual([null, 0]);
+    expect((await sql`select 1 from emails where lead_id = ${lead.id}`).length).toBe(0);
+    await page.waitForTimeout(16_000); // past the server's backstop: still nothing
+    expect((await sql`select 1 from emails where lead_id = ${lead.id}`).length).toBe(0);
+  } finally {
+    await sql.end();
+  }
+});
+
+test('Settings > Email scripts: the owner\'s wording is what "Requested an email" sends', async ({ page }) => {
+  await signIn(page);
+  await page.goto(`${WEB}/settings`);
+  const box = page.locator('#email-scripts');
+  await box.locator('input[name=subject_after_call]').fill('Your flyer examples, {business}');
+  await box.getByRole('button', { name: 'Save email scripts' }).click();
+  await expect(box.locator('.chip', { hasText: 'Your wording' })).toBeVisible();
+  await page.goto(`${WEB}/`);
+  const first = (await page.locator('article.lead h2').innerText()).trim();
+  await page.getByRole('button', { name: /^Answered/ }).click();
+  await page.locator('button.choice', { hasText: 'Requested an email' }).click();
+  await expect(page.locator('form.cc-email')).toContainText(`Your flyer examples, ${first}`);
+  await page.goto(`${WEB}/settings`);
+  await page.locator('#email-scripts').getByRole('button', { name: 'Back to the original wording' }).click();
+  await expect(page.locator('#email-scripts input[name=subject_after_call]')).toHaveValue('The flyers we talked about, {business}');
 });
 
 test('call card: Undo puts the lead back as it was', async ({ page }) => {

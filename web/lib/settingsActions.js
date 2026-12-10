@@ -4,6 +4,8 @@ import { endSessions, isPartner, requireAuth, requireOwner } from './auth';
 import { logPartner } from './partner';
 import { redirect } from 'next/navigation';
 import { setFlyerHold, setPaused, setRestoreTested } from './settings';
+import { saveEmailTemplates } from './emailScripts';
+import { EMAIL_TEMPLATES } from './emailWords.js';
 
 /** Settings: hold finished flyers for the owner instead of emailing them to customers. */
 export async function flyerHoldAction(form) {
@@ -35,6 +37,28 @@ export async function signOutEverywhereAction() {
 export async function pauseAllAction(form) {
   await requireOwner();
   await setPaused(form.get('pause') === 'on');
+  revalidatePath('/', 'layout');
+}
+
+/**
+ * Settings > Email scripts: the owner changes the wording of the emails everyone sends. "Back to the
+ * original" on a script forgets the owner's wording for that one.
+ * @param {FormData} form
+ */
+export async function emailScriptsAction(form) {
+  await requireOwner();
+  const reset = String(form.get('reset') || '');
+  /** @type {Record<string, { subject: string, text: string }>} */
+  const byId = {};
+  for (const t of EMAIL_TEMPLATES) {
+    if (reset === t.id) continue;
+    const subject = String(form.get(`subject_${t.id}`) || '').trim();
+    const text = String(form.get(`text_${t.id}`) || '')
+      .replace(/\r\n/g, '\n')
+      .trim();
+    if (subject && text && (subject !== t.subject || text !== t.text)) byId[t.id] = { subject, text };
+  }
+  await saveEmailTemplates(byId);
   revalidatePath('/', 'layout');
 }
 

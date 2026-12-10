@@ -61,6 +61,7 @@ export async function setMode(mode) {
             on conflict (key) do update set value = excluded.value`;
   // Switching away from "On" must not leave texts waiting to go out by themselves.
   if (mode !== 'on') await sql`update bot_drafts set status = 'draft' where status = 'queued'`;
+  if (mode !== 'on') await sql`update emails set status = 'draft' where direction = 'out' and status = 'queued'`;
 }
 
 export { kickOn, startWorkflow };

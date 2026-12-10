@@ -14,7 +14,7 @@ import { emailLead } from './emails';
 import { OUTCOMES } from './outcomes';
 import { isOutsideArea } from './dnc';
 import { logOne } from './outcomeSave.js';
-import { markYes, rememberUndo, settleUndo, undoLast } from './undo';
+import { BACKSTOP_MS, markYes, rememberUndo, settleIfWaiting, settleUndo, undoLast } from './undo';
 import { goodTry, lockedFor, lockedWords } from './loginLimit';
 import { checkOwnPassword, logPartner } from './partner';
 import {
@@ -90,6 +90,14 @@ export async function logout() {
 /** @param {FormData} form */
 export async function logOutcome(form) {
   await requireAuth();
+  await saveOutcome(form);
+}
+
+/**
+ * @param {FormData} form
+ * @param {{ mail?: boolean, emailBefore?: string | null, taggedEmail?: boolean, settled?: boolean }} [held] set only by requestEmail: the first email waits out the undo
+ */
+async function saveOutcome(form, held = {}) {
   const id = Number(form.get('lead_id'));
   const key = String(form.get('outcome') || '');
   const o = OUTCOMES[key];
@@ -105,12 +113,12 @@ export async function logOutcome(form) {
   const by = await who();
 
   // The person's earlier tap can no longer be undone once the next one comes: it stands now.
-  await settleUndo(by);
+  if (!held.settled) await settleUndo(by);
   // A double tap, a second tab or a network retry records the outcome once (lib/outcomeSave.js).
   const { saved, activityId, before, since } = await logOne(sql, { id, key, notes, by, status: o.status, follow });
   if (!saved) {
     revalidatePath('/', 'layout');
-    return;
+    return null;
   }
   // Kept under their name with the time: a sale paid after this counts for them (lib/people.js).
   if (o.kind !== 'auto') await worked(id, by, o.status ? 'call' : 'note');
@@ -130,10 +138,14 @@ export async function logOutcome(form) {
     before,
     hello: toBot,
     taggedYes,
+    mail: Boolean(held.mail),
+    emailBefore: held.emailBefore ?? null,
+    taggedEmail: Boolean(held.taggedEmail),
   });
   // Screenshots of leads finished more than 10 minutes ago (lib/adShots.js). Never stops the save.
   await deleteOldScreenshots().catch(logged('logOutcome: deleteOldScreenshots()', null));
   revalidatePath('/', 'layout');
+  return activityId;
 }
 
 /** Undo on the bar that shows for ten seconds after a tap: the lead goes back as it was. */
@@ -144,14 +156,14 @@ export async function undoOutcome() {
   return res;
 }
 
-/** The ten seconds are over: the tap stands, and what was held for it (the first text) goes out. */
-/** @returns {Promise<{ business: string, sent: boolean, error: string } | null>} the first text's result, when one was held */
+/** The ten seconds are over: the tap stands, and what was held for it (the first text or email) goes out. */
+/** @returns {Promise<{ business: string, what: 'text' | 'email', sent: boolean, error: string } | null>} its result, when something was held */
 export async function settleOutcome() {
   await requireAuth();
   const rec = await settleUndo(await who());
-  if (!rec?.hello) return null;
+  if (!rec?.hello && !rec?.mail) return null;
   revalidatePath('/', 'layout');
-  return { business: rec.business || '', sent: Boolean(rec.sent?.ok), error: rec.sent?.error || '' };
+  return { business: rec.business || '', what: rec.mail ? 'email' : 'text', sent: Boolean(rec.sent?.ok), error: rec.sent?.error || '' };
 }
 
 /**
@@ -234,35 +246,45 @@ export async function buyNow(_prev, form) {
 /**
  * "Requested an email" on the call card: they answered and asked to be emailed instead. Saves the
  * address on the lead (it replaces an older one: they just gave it), tags the lead email-requested
- * so it is listed under Emails, and sends the first email at once when the box is ticked. The
- * outcome itself is logged by "Done" on the card (logOutcome), as with "Wants to buy now", so the
- * caller keeps the lead, and the credit for any sale, under their name.
+ * so it is listed under Emails, and logs the outcome with the ten-second undo bar. The first email
+ * goes out when the undo time is over (lib/undo.js), never if Undo is pressed. The caller keeps the
+ * lead, and the credit for any sale, under their name.
  */
 /** @param {unknown} _prev @param {FormData} form */
 export async function requestEmail(_prev, form) {
   await requireAuth();
   const id = Number(form.get('lead_id'));
   const email = cleanEmail(form.get('email'));
-  const send = form.get('send') === 'yes';
-  const subject = String(form.get('subject') || '').trim();
-  const body = String(form.get('body') || '').trim();
-  const values = { email, send: send ? 'yes' : 'no', subject, body };
+  const values = { email };
   if (!id) return { error: 'This lead could not be found. Reload the page.', values };
   if (!isEmail(email)) return { error: 'Type the email address they gave you, like owner@business.com.', field: 'email', values };
-  if (send && (!subject || !body)) return { error: 'Write a subject and a message, or untick "Send the first email now".', values };
   await botTables();
-  const [lead] = await sql`select id, business, status from leads where id = ${id}`;
+  const [lead] = await sql`select * from leads where id = ${id}`;
   if (!lead) return { error: 'This lead could not be found. Reload the page.', values };
   if (lead.status === 'do_not_call') return { error: 'This business asked not to be contacted, so nothing was saved.', values };
   const by = await who();
   await settleUndo(by);
+  const before = lead.email || null;
   await sql`update leads set email = ${email}, updated_at = now() where id = ${id}`;
-  await addTag(id, 'email-requested', { by });
-  await worked(id, by, 'call');
-  const res = send ? await emailLead({ leadId: id, subject, body, by }) : null;
-  if (res?.ok) await worked(id, by, 'email');
-  await addNote(id, `Asked on the call to be emailed at ${email}.${res ? (res.ok ? ' First email sent.' : ` First email NOT sent: ${res.error}`) : ''}`, { by });
-  return { ok: true, email, sent: Boolean(res?.ok), error: res && !res.ok ? res.error : '' };
+  const taggedEmail = Boolean(await addTag(id, 'email-requested', { by }));
+  // Logged like any other tap, with the undo bar. The first email (owner's wording, caller's name
+  // and code) is held for the ten seconds and goes out when they are over (lib/undo.js), so an
+  // Undo means it never goes.
+  const fd = new FormData();
+  fd.set('lead_id', String(id));
+  fd.set('outcome', 'email_requested');
+  fd.set('notes', `Wants emails at ${email}`);
+  const activityId = await saveOutcome(fd, { mail: true, emailBefore: before, taggedEmail, settled: true });
+  // After the outcome, so an Undo (which clears what was written since the tap) takes it away too.
+  if (activityId) await addNote(id, `Asked on the call to be emailed at ${email}.`, { by });
+  // If the caller closes the app before the bar runs out, the server still sends it about 15
+  // seconds after the tap, well inside the minute it should take.
+  if (activityId)
+    after(async () => {
+      await new Promise((r) => setTimeout(r, BACKSTOP_MS));
+      await settleIfWaiting(by, activityId).catch(logged('requestEmail: settleIfWaiting()', null));
+    });
+  return { ok: true, email };
 }
 
 /** Sends one email to one lead, from the Emails box. There is no way to email many leads at once. */
@@ -402,6 +424,23 @@ export async function approveDraft(form) {
     const [draft] = await sql`select lead_id from bot_drafts where id = ${id}`;
     const res = await sendDraft(id, String(form.get('body') || ''), { by: await who() });
     if (draft && !res?.error) await worked(draft.lead_id, await who(), 'text');
+  }
+  revalidatePath('/', 'layout');
+}
+
+/** The bot's email answer on the Emails page: send it (edited or not) or dismiss it. @param {FormData} form */
+export async function approveEmailDraft(form) {
+  await requireAuth();
+  const id = Number(form.get('draft_id'));
+  const leadId = Number(form.get('lead_id'));
+  if (!id || !leadId) return;
+  await botTables();
+  if (form.get('do') === 'dismiss') {
+    await sql`update emails set status = 'dismissed' where id = ${id} and direction = 'out' and status in ('draft', 'queued')`;
+  } else {
+    const by = await who();
+    const res = await emailLead({ leadId, subject: String(form.get('subject') || ''), body: String(form.get('body') || ''), by: `Bot, sent by ${by}`, draftId: id });
+    if (res.ok) await worked(leadId, by, 'email');
   }
   revalidatePath('/', 'layout');
 }

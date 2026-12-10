@@ -31,12 +31,17 @@ export async function cannotEmail(lead, address = lead?.email) {
   });
 }
 
+/** The domain our own Message-IDs use: the one in EMAIL_FROM. */
+const ourDomain = () => (String(process.env.EMAIL_FROM || '').match(/@([\w.-]+)/)?.[1] || 'wrightaisolutions.org').toLowerCase();
+
 /**
- * Sends one email to a lead's saved address and keeps it in the emails table.
- * @param {{ leadId: number, subject: string, body: string, by: string }} msg
+ * Sends one email to a lead's saved address and keeps it in the emails table. With `draftId` it
+ * sends that bot draft (an 'out' row with status draft or queued) instead of adding a row. It answers
+ * their newest reply in the same email thread (In-Reply-To), when they replied.
+ * @param {{ leadId: number, subject: string, body: string, by: string, draftId?: number }} msg
  * @returns {Promise<{ ok: true, id: number } | { ok: false, error: string }>}
  */
-export async function emailLead({ leadId, subject, body, by }, post = fetch) {
+export async function emailLead({ leadId, subject, body, by, draftId }, post = fetch) {
   const [lead] = await sql`select id, business, email, status from leads where id = ${leadId}`;
   const why = await cannotEmail(lead);
   if (why) return { ok: false, error: why };
@@ -48,10 +53,20 @@ export async function emailLead({ leadId, subject, body, by }, post = fetch) {
     .trim()
     .slice(0, 8000);
   if (!title || !words) return { ok: false, error: 'Write a subject and a message first.' };
+  const [theirs] = await sql`select message_id from emails where lead_id = ${leadId} and direction = 'in' and message_id is not null
+    order by created_at desc, id desc limit 1`;
+  const inReplyTo = theirs?.message_id || null;
   const token = randomBytes(24).toString('base64url');
+  const messageId = `<${token}@${ourDomain()}>`;
   const unsubscribe = `${appUrl({ self: true })}/unsubscribe/${token}`;
   const oneClick = `${appUrl({ self: true })}/api/email/unsubscribe/${token}`;
   const text = words + footer({ postal: postal(), unsubscribe });
+  // A bot draft is claimed before it is sent, so two sends at once never email it twice.
+  if (draftId) {
+    const claimed = await sql`update emails set status = 'sending' where id = ${draftId} and lead_id = ${leadId}
+      and direction = 'out' and status in ('draft', 'queued') returning id`;
+    if (!claimed.length) return { ok: false, error: 'This draft was already sent or dismissed.' };
+  }
   let resendId = null;
   let error = '';
   try {
@@ -65,7 +80,13 @@ export async function emailLead({ leadId, subject, body, by }, post = fetch) {
         text,
         ...(process.env.EMAIL_REPLY_TO ? { reply_to: process.env.EMAIL_REPLY_TO } : {}),
         // Gmail and Outlook show their own "Unsubscribe" button from these (one click, RFC 8058).
-        headers: { 'List-Unsubscribe': `<${oneClick}>`, 'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click' },
+        // Message-ID and In-Reply-To keep a reply in the same email thread.
+        headers: {
+          'List-Unsubscribe': `<${oneClick}>`,
+          'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click',
+          'Message-ID': messageId,
+          ...(inReplyTo && { 'In-Reply-To': inReplyTo, References: inReplyTo }),
+        },
       }),
       signal: AbortSignal.timeout(15_000),
     });
@@ -75,12 +96,39 @@ export async function emailLead({ leadId, subject, body, by }, post = fetch) {
   } catch (e) {
     error = `Resend did not answer (${e.message}).`;
   }
-  const [row] = await sql`insert into emails (lead_id, address, subject, body, sent_by, resend_id, status, error, token)
-    values (${leadId}, ${to}, ${title}, ${text}, ${by || null}, ${resendId}, ${error ? 'failed' : 'sent'}, ${error || null}, ${token})
-    returning id`;
+  const status = error ? 'failed' : 'sent';
+  if (draftId && error) {
+    // Not sent: the draft goes back to waiting, unchanged, with the reason shown on the Emails page.
+    await sql`update emails set status = 'draft', error = ${error} where id = ${draftId}`;
+    return { ok: false, error: `The email did not go out. ${error}` };
+  }
+  const [row] = draftId
+    ? await sql`update emails set address = ${to}, subject = ${title}, body = ${text}, sent_by = ${by || 'Bot'}, resend_id = ${resendId},
+        status = ${status}, error = ${error || null}, token = ${token}, message_id = ${messageId}, in_reply_to = ${inReplyTo}, created_at = now()
+        where id = ${draftId} returning id`
+    : await sql`insert into emails (lead_id, address, subject, body, sent_by, resend_id, status, error, token, message_id, in_reply_to)
+        values (${leadId}, ${to}, ${title}, ${text}, ${by || null}, ${resendId}, ${status}, ${error || null}, ${token}, ${messageId}, ${inReplyTo})
+        returning id`;
   if (error) return { ok: false, error: `The email did not go out. ${error}` };
   await sql`update leads set last_contacted_at = now(), updated_at = now() where id = ${leadId}`;
+  // A person's own email replaces whatever the bot had ready for this lead.
+  if (!draftId) await sql`update emails set status = 'dismissed' where lead_id = ${leadId} and direction = 'out' and status in ('draft', 'queued')`;
   return { ok: true, id: Number(row.id) };
+}
+
+/** Sends the bot's queued email answers (the bot is On). Called with the texts by /api/bot/send. */
+export async function sendQueuedEmails(post = fetch) {
+  const queued = await sql`select id, lead_id, subject, body from emails where direction = 'out' and status = 'queued' order by id limit 30`;
+  let sent = 0;
+  for (const d of queued) {
+    const res = await emailLead({ leadId: Number(d.lead_id), subject: d.subject, body: d.body, by: 'Bot', draftId: Number(d.id) }, post);
+    if (res.ok) sent += 1;
+    else if (!/already sent/.test(res.error)) {
+      // Not sendable now (unsubscribed, paused, no address, Resend said no): it waits for a person on the Emails page.
+      await sql`update emails set status = 'draft', error = ${res.error} where id = ${d.id} and status = 'queued'`;
+    }
+  }
+  return { sent, of: queued.length };
 }
 
 /** The unsubscribe link: the address of the email that holds this token, or null. @param {unknown} token @returns {Promise<string | null>} */

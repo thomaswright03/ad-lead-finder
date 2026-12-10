@@ -57,7 +57,7 @@ function Choices({ items, onBuy, onEmail = () => {}, saving, lost }) {
 
 // "What happened?" on the call card: Answered or Didn't Answer first, then the few things that
 // can have happened. A lead that may not be called (flows is empty) can only be closed.
-/** @param {{ leadId: number, flows: Flow[], closing: Choice[], buy: any, ask: { email: string, business: string, first: { subject: string, text: string } } }} props */
+/** @param {{ leadId: number, flows: Flow[], closing: Choice[], buy: any, ask: { email: string, business: string, subject: string } }} props */
 export default function CallOutcome({ leadId, flows, closing, buy, ask }) {
   const [open, setOpen] = useState(/** @type {string | null} */ (null));
   const [buying, setBuying] = useState(false);
