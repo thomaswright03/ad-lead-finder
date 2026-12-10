@@ -188,7 +188,9 @@ test('order form on a phone: every link and button is at least 40px tall, and ev
   expect(small).toEqual([]);
 });
 
-test('orders inbox: signing out ends the session, so a copied cookie no longer opens the orders', async ({ page, context }) => {
+test('orders inbox: signing out ends the session, so a copied cookie no longer opens the orders', async ({ page, context }, info) => {
+  // WebKit refuses the Secure sign-in cookie on plain http://localhost (the real site is https), so only Chromium can sign in here.
+  test.skip(info.project.name !== 'chromium', 'WebKit does not keep Secure cookies over http');
   await page.goto(`${SITE}/login`);
   await page.fill('input[name=password]', PASSWORDS.app);
   await page.locator('form button').click();
