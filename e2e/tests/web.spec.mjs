@@ -244,3 +244,14 @@ test('"Sign out everywhere" signs every browser out', async ({ page, browser }) 
   await second.waitForURL(`${WEB}/login`);
   await other.close();
 });
+
+test('calling app: every page carries the browser safety headers', async ({ request }) => {
+  for (const path of ['/', '/login']) {
+    const res = await request.get(`${WEB}${path}`);
+    const h = res.headers();
+    expect(h['x-frame-options'], path).toBe('DENY');
+    expect(h['x-content-type-options'], path).toBe('nosniff');
+    expect(h['referrer-policy'], path).toBe('strict-origin-when-cross-origin');
+    expect(h['strict-transport-security'], path).toContain('max-age=');
+  }
+});

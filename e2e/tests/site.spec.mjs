@@ -201,3 +201,14 @@ test('orders inbox: signing out ends the session, so a copied cookie no longer o
   await page.goto(`${SITE}/orders`);
   await page.waitForURL(`${SITE}/login`);
 });
+
+test('order site: every page carries the browser safety headers', async ({ request }) => {
+  for (const path of ['/', '/login']) {
+    const res = await request.get(`${SITE}${path}`);
+    const h = res.headers();
+    expect(h['x-frame-options'], path).toBe('DENY');
+    expect(h['x-content-type-options'], path).toBe('nosniff');
+    expect(h['referrer-policy'], path).toBe('strict-origin-when-cross-origin');
+    expect(h['strict-transport-security'], path).toContain('max-age=');
+  }
+});
