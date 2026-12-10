@@ -3,6 +3,7 @@ import { cookies } from 'next/headers';
 import { redirect } from 'next/navigation';
 import { sql } from './db';
 import { logged } from './log.js';
+import { viewOf } from './viewRules.js';
 import { ensureSchema } from './schema';
 
 // Two ways in:
@@ -58,12 +59,20 @@ export async function signIn(name, role = 'owner') {
   await sql`insert into sessions (id_hash, app, role, name, expires_at)
             values (${idHash(id)}, 'app', ${role}, ${cleanName(name)}, now() + make_interval(days => ${DAYS}))`;
   const jar = await cookies();
+  jar.delete(VIEW);
   jar.set(COOKIE, id, opts);
   jar.set(NAME, cleanName(name), opts);
 }
 
-/** 'owner', 'person', or null when not signed in. */
-export async function session() {
+// "View as" (the owner only): the owner picks a person on the Profiles page and the whole app is
+// shown as that person sees it, until "Back to admin". Which person is kept in a cookie that only
+// an owner's session is allowed to use, so editing it gives nobody anything they did not have.
+// Whatever is saved while viewing is recorded under the owner's own name (who()), never the
+// person's, so no call, text or sale is credited to someone who did not make it.
+const VIEW = 'crm_view';
+
+/** The signed-in session as the database has it, before any "view as". */
+async function realSession() {
   if (!passwordSet()) return null;
   const id = (await cookies()).get(COOKIE)?.value;
   if (!validId(id)) return null;
@@ -72,11 +81,48 @@ export async function session() {
     .then(() => sql`select role, name from sessions where id_hash = ${idHash(id)} and app = 'app' and expires_at > now()`)
 
     .then((/** @type {any[]} */ r) => r[0], logged('auth: reading the session', null));
-  return row?.name ? { role: row.role, name: row.name } : null;
+  return row?.name ? { role: /** @type {string} */ (row.role), name: /** @type {string} */ (row.name) } : null;
 }
 
-/** The name the person signed in with. */
+/**
+ * Who the pages are shown for: 'owner' or 'person', or null when not signed in. While the owner
+ * views as a person this is that person, with viewing: true and the owner's own name in admin.
+ * @returns {Promise<{ role: string, name: string, viewing?: boolean, admin?: string } | null>}
+ */
+export async function session() {
+  const real = await realSession();
+  if (real?.role !== 'owner') return real;
+  const key = decodeURIComponent((await cookies()).get(VIEW)?.value || '');
+  if (!key) return real;
+  const { personByName } = await import('./people');
+  const p = await personByName(key).catch(logged('auth: view as', null));
+  return viewOf(real, p);
+}
+
+/** Starts showing the app as this person. Only for an owner's session. */
+export async function viewAs(/** @type {string} */ key) {
+  const real = await realSession();
+  if (real?.role !== 'owner') return false;
+  const { personByName } = await import('./people');
+  const p = await personByName(key);
+  if (!p) return false;
+  (await cookies()).set(VIEW, encodeURIComponent(p.key), { httpOnly: true, sameSite: 'lax', secure: process.env.NODE_ENV === 'production', maxAge: 60 * 60 * 8, path: '/' });
+  return true;
+}
+
+/** Back to the owner's own view. */
+export async function stopViewing() {
+  (await cookies()).delete(VIEW);
+}
+
+/** The name things are saved under: always the person really signed in, also while viewing as someone. */
 export async function who() {
+  const s = await session().catch(logged('auth: session()', null));
+  return s?.admin || s?.name || '';
+}
+
+/** The name the pages are shown for: the person being viewed, or else the one signed in. */
+export async function seenAs() {
   return (await session().catch(logged('auth: session()', null)))?.name || '';
 }
 
@@ -91,6 +137,7 @@ export async function signOut() {
   if (validId(id)) await sql`delete from sessions where id_hash = ${idHash(id)}`.catch(logged('auth: ending the session', null));
   jar.delete(COOKIE);
   jar.delete(NAME);
+  jar.delete(VIEW);
 }
 
 /**
@@ -111,6 +158,8 @@ export async function requireAuth() {
   const p = await personByName(s.name).catch(logged('auth: personByName()', null));
   // A person's name belongs to that person: the app's password cannot be used under it, and
   // turning their sign-in off on the Payouts page stops it at once.
+  // The owner viewing as a person is let through as long as that person exists (session() checked).
+  if (s.viewing) return s;
   if (s.role === 'owner' ? p : !p?.active || !p.pass_hash) redirect('/login');
   return s;
 }

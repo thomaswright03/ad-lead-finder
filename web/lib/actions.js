@@ -34,6 +34,7 @@ import { RESET_SENT_WORDS } from './profileRules';
 import { botHandles } from './myLeads';
 import { after } from 'next/server';
 import { checkPin } from './pin';
+import { VIEWING_BLOCKED } from './viewRules';
 import { deleteOld, GROUPS } from './records';
 import { addNote, addTag, cleanTag, removeTag, tagFromLabel } from './tags';
 import { tenDigits } from './twilio';
@@ -639,6 +640,7 @@ export async function saveProfileAction(_prev, form) {
   const me = await requireAuth();
   const field = (/** @type {string} */ k) => String(form.get(k) || '').slice(0, 200);
   const values = { email: field('email'), phone: field('phone'), method: field('method'), handle: field('handle') };
+  if (me.viewing) return { error: VIEWING_BLOCKED, values };
   if (me.role !== 'person') return { error: 'Only the people you add on Payouts have a profile.', values };
   const p = await personByName(me.name);
   if (!p) return { error: 'Your profile was not found. Sign out and in again.', values };
@@ -653,6 +655,7 @@ export async function saveProfileAction(_prev, form) {
 /** @param {unknown} _prev @param {FormData} form */
 export async function changePasswordAction(_prev, form) {
   const me = await requireAuth();
+  if (me.viewing) return { error: VIEWING_BLOCKED };
   if (me.role !== 'person') return { error: 'The owner signs in with the app password, which is set in Vercel.' };
   const locked = await lockedFor('profile');
   if (locked) return { error: lockedWords(locked) };
@@ -700,7 +703,8 @@ export async function unlockPayoutsAction(_prev, form) {
   const me = await requireAuth();
   const month = String(form.get('m') || '');
   const back = `/payouts${/^\d{4}-\d{2}$/.test(month) ? `?m=${month}` : ''}`;
-  if (me.role === 'owner') {
+  // The owner viewing as a person opens Payouts with the PIN, as always (never the person's password).
+  if (me.role === 'owner' || me.viewing) {
     const pin = await checkPin(form.get('pin'));
     if (pin.error) return { error: pin.error };
   } else {

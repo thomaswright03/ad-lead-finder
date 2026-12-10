@@ -6,7 +6,7 @@ import { OUTCOMES } from './outcomes.js';
 /** The buttons under "Answered" and "Didn't Answer" on the call card, and the older ones that meant the same. */
 const ANSWERED = ['buy_now', 'interested', 'not_interested', 'wrong_number', 'robot', 'do_not_call', 'callback', 'mockup_sent', 'sold'];
 const MISSED = ['disconnected', 'no_answer', 'voicemail'];
-const CALLS = [...ANSWERED, ...MISSED];
+export const CALLS = [...ANSWERED, ...MISSED];
 /** A lead counts as warm once someone tapped one of these: the close rate is how many of them paid. */
 const WARM = ['interested', 'buy_now'];
 

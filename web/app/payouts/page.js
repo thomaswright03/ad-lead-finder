@@ -34,7 +34,7 @@ export default async function Payouts({ searchParams }) {
         <Nav current="payouts" />
         <main id="main" tabIndex={-1}>
           <h1>Payouts</h1>
-          <PayoutsLock owner={owner} month={sp?.m || ''} minutes={UNLOCK_MINUTES} />
+          <PayoutsLock owner={owner || Boolean(me.viewing)} month={sp?.m || ''} minutes={UNLOCK_MINUTES} />
         </main>
       </>
     );

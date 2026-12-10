@@ -110,6 +110,9 @@ export default async function TextsPage({ searchParams }) {
                                        coalesce((select array_agg(m.id order by m.id) from text_media m where m.text_id = t.id), '{}') as media
                                 from texts t where t.phone = ${open} order by t.created_at, t.id`
     : [];
+  // Their newest text came in within the last two minutes: the bot, when it answers by itself, is writing.
+  const newest = msgs.at(-1);
+  const justIn = Boolean(newest && newest.direction === 'in' && Date.now() - new Date(newest.created_at).getTime() < 120_000);
   const [optout] = open ? await sql`select 1 from text_optouts where phone = ${open}` : [];
   const blocked = Boolean(optout) || lead?.status === 'do_not_call';
   const [draft] =
@@ -296,6 +299,16 @@ export default async function TextsPage({ searchParams }) {
                     </div>
                   );
                 })}
+                {/* Their reply just came in and the bot answers this lead by itself: three moving dots. */}
+                {mode === 'on' && lead && lead.text_ok && !lead.bot_hold && !blocked && justIn && (
+                  <div className="msg out typing" role="status" aria-label="The bot is writing a reply">
+                    <span className="bubble-text">
+                      <i />
+                      <i />
+                      <i />
+                    </span>
+                  </div>
+                )}
                 <ScrollEnd count={msgs.length} />
               </div>
               <div className="composer">

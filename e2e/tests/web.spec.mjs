@@ -17,7 +17,7 @@ test('call queue: Do Not Call numbers stay out, an outcome is logged once, the n
   const main = page.locator('main');
   await expect(main).not.toContainText(/E2E Business 2\b/);
   await expect(main).not.toContainText(/E2E Business 3\b/);
-  await expect(main).toContainText('on the Do Not Call list and left out of this queue');
+  await expect(main).toContainText('kept out of this queue');
   const first = (await page.locator('article.lead h2').innerText()).trim();
   // Only who to call and the two cards: no texting box, and no outcome buttons until one is opened.
   await expect(page.locator('article.lead a[href^="tel:"]')).toHaveCount(1);

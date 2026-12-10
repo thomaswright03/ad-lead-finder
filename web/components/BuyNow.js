@@ -1,6 +1,6 @@
 'use client';
 
-import { useActionState, useState } from 'react';
+import { useActionState, useEffect, useState } from 'react';
 import { useFormStatus } from 'react-dom';
 import { buyNow, logOutcome } from '@/lib/actions';
 import CopyButton from './CopyButton';
@@ -23,6 +23,12 @@ export default function BuyNow({ leadId, packages, code, service, email, busines
   // A box left empty is named here, under the button, instead of the browser's own bubble (which
   // could sit under the sticky top bar); the empty box is scrolled to and gets the focus.
   const [missing, setMissing] = useState('');
+  // An order taken on the phone is a win: the burst of colour and today's count (components/Fx.js).
+  const res = /** @type {any} */ (state);
+  const won = Boolean(res?.ok && !res.again);
+  useEffect(() => {
+    if (won) window.dispatchEvent(new CustomEvent('fx:logged', { detail: { key: 'buy_now' } }));
+  }, [won]);
   if (state?.ok) {
     return (
       <div className="cc-buy cc-done" role="status">

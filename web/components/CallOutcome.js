@@ -1,6 +1,6 @@
 'use client';
 
-import { startTransition, useState } from 'react';
+import { startTransition, useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { logOutcome } from '@/lib/actions';
 import BuyNow from './BuyNow';
@@ -19,9 +19,10 @@ function Choices({ items, onBuy, saving, lost }) {
   const picked = saving;
   return (
     <div className="cc-subs">
-      {items.map((c) =>
+      {items.map((c, n) =>
         c.key === 'buy_now' ? (
           <button key={c.key} type="button" className="btn choice cc-sub t-buy" disabled={pending} onClick={onBuy}>
+            <kbd aria-hidden="true">{n + 1}</kbd>
             <b>{c.label}</b>
             <small>{c.hint}</small>
           </button>
@@ -34,6 +35,7 @@ function Choices({ items, onBuy, saving, lost }) {
             disabled={pending}
             aria-busy={picked === c.key || undefined}
           >
+            <kbd aria-hidden="true">{n + 1}</kbd>
             <b>{picked === c.key ? 'Saving…' : c.label}</b>
             <small>{lost === c.key ? 'Not saved yet' : c.hint}</small>
           </button>
@@ -57,7 +59,33 @@ export default function CallOutcome({ leadId, flows, closing, buy }) {
   // A tap that did not save: what was sent (to send again) and why, in plain words.
   const [failed, setFailed] = useState(/** @type {{ fd: FormData, why: string } | null} */ (null));
   const router = useRouter();
+  const form = useRef(/** @type {HTMLFormElement | null} */ (null));
   const flow = flows.find((f) => f.id === open);
+  // Keys for a caller at a keyboard: A = Answered, D = Didn't Answer, then the number on a button,
+  // Esc to close. Never while typing in a box, with Ctrl/Alt/Cmd held, or while a tap is saving.
+  useEffect(() => {
+    if (!flows.length) return undefined;
+    const onKey = (/** @type {KeyboardEvent} */ e) => {
+      const el = e.target instanceof Element ? e.target : null;
+      if (e.ctrlKey || e.metaKey || e.altKey || e.repeat || el?.closest('input, textarea, select, [contenteditable], dialog')) return;
+      if (document.querySelectorAll('.cc-outcome').length !== 1) return;
+      const k = e.key.toLowerCase();
+      const pick = k === 'a' ? 'answered' : k === 'd' ? 'missed' : '';
+      if (pick && flows.some((f) => f.id === pick)) {
+        e.preventDefault();
+        setOpen((was) => (was === pick ? null : pick));
+      } else if (k === 'escape') setOpen(null);
+      else if (/^[1-9]$/.test(k)) {
+        const b = form.current?.querySelectorAll('.cc-subs > button')[Number(k) - 1];
+        if (b instanceof HTMLButtonElement && !b.disabled && form.current?.querySelector('.cc-big.on')) {
+          e.preventDefault();
+          b.click();
+        }
+      }
+    };
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, [flows]);
   // Saved here rather than by a plain form post, so a failure (no signal, or the server not
   // answering) keeps the caller on this lead with the tap still marked, instead of an error page.
   const save = (fd) => {
@@ -71,6 +99,16 @@ export default function CallOutcome({ leadId, flows, closing, buy }) {
     startTransition(async () => {
       try {
         await logOutcome(fd);
+        // A little life for the caller (components/Fx.js): the ring pulses for every call logged, a
+        // yes gets a burst of colour, and in the queue the card is dealt away before the next comes up.
+        const at = form.current?.querySelector(`button[value="${key}"]`)?.getBoundingClientRect();
+        window.dispatchEvent(new CustomEvent('fx:logged', { detail: { key, x: at ? at.left + at.width / 2 : null, y: at ? at.top + at.height / 2 : null } }));
+        const dealt = key !== 'note' ? form.current?.closest('.lead-in > .callcard') : null;
+        if (dealt && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+          dealt.classList.add('dealt');
+          setTimeout(() => dealt.classList.remove('dealt'), 1500);
+          await new Promise((done) => setTimeout(done, 230));
+        }
         router.refresh();
         // The next lead takes this card's place: bring its name and Call button back into view on
         // a phone, where the caller had scrolled down to the outcome buttons.
@@ -109,7 +147,7 @@ export default function CallOutcome({ leadId, flows, closing, buy }) {
   if (buying) return <BuyNow leadId={leadId} {...buy} onBack={() => setBuying(false)} />;
   if (!flows.length && !closing.length) return null;
   return (
-    <form action={logOutcome} onSubmit={submit} className="outcome cc-outcome">
+    <form ref={form} action={logOutcome} onSubmit={submit} className="outcome cc-outcome">
       <input type="hidden" name="lead_id" value={leadId} />
       {flows.length > 0 ? (
         <>
@@ -128,6 +166,7 @@ export default function CallOutcome({ leadId, flows, closing, buy }) {
                   <b>{f.title}</b>
                   <small>{f.hint}</small>
                 </span>
+                <kbd aria-hidden="true">{f.id === 'answered' ? 'A' : f.id === 'missed' ? 'D' : ''}</kbd>
               </button>
             ))}
           </div>
