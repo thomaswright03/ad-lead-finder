@@ -2,6 +2,7 @@
 
 import json
 import os
+import re
 from pathlib import Path
 
 import pytest
@@ -62,7 +63,13 @@ def test_phone_on_the_ad_goes_straight_to_call_today(db):
     added = shots.work(db, read=read, lookup=lambda b, c: looked.append(b) or "")
     assert added == ["shot:4805550199"] and looked == []
     lead = db.execute("select kind, phone, phone_source, local_number, lazy_score, lazy_reasons, ad_image_url, source, status from leads where page_id = 'shot:4805550199'").fetchone()
-    assert lead == ("call", "480-555-0199", "screenshot", True, 9, "no offer", f"/api/texts/media/{ids[1]}", "screenshot", "new")
+    assert lead[:6] + lead[7:] == ("call", "480-555-0199", "screenshot", True, 9, "no offer", "screenshot", "new")
+    # The lead has its own copy of the second picture, at a random address, kept when the texts are cleared.
+    token = re.fullmatch(r"/api/pictures/([0-9a-f]{32})", lead[6]).group(1)
+    db.execute("delete from texts where phone = '8015550100'")
+    assert db.execute("select count(*) from text_media where id = any(%s)", (ids,)).fetchone()[0] == 0
+    kept = db.execute("select p.data, p.media_type from lead_pictures p join leads l on l.id = p.lead_id where p.token = %s and l.page_id = 'shot:4805550199'", (token,)).fetchone()
+    assert kept and bytes(kept[0]).startswith(b"\x89PNG") and kept[1] == "image/png"
     status, result = db.execute("select status, result from ad_shots where id = %s", (shot_id,)).fetchone()
     assert status == "done" and result == "Added Sunny Pools (480-555-0199, from the ad) to Call today."
 

@@ -107,7 +107,7 @@ export default async function TextsPage({ searchParams }) {
   const [lead] = current?.lead_id ? await sql`select * from leads where id = ${current.lead_id}` : [];
   const msgs = open
     ? await sql`select t.id, t.direction, t.body, t.status, t.error_code, t.sent_by, t.created_at, t.pictures,
-                                       coalesce((select array_agg(m.id order by m.id) from text_media m where m.text_id = t.id), '{}') as media
+                                       coalesce((select array_agg(m.token order by m.id) from text_media m where m.text_id = t.id), '{}') as media
                                 from texts t where t.phone = ${open} order by t.created_at, t.id`
     : [];
   // Their newest text came in within the last two minutes: the bot, when it answers by itself, is writing.
@@ -268,9 +268,9 @@ export default async function TextsPage({ searchParams }) {
                       <div className={`msg ${m.direction}`}>
                         {m.direction === 'in' && <Avatar name={lead?.business} id={open} />}
                         <div>
-                          {m.media.map((id) => (
-                            <a key={id} href={`/api/texts/media/${id}`} target="_blank" rel="noreferrer">
-                              <img className="bubble-pic" src={`/api/texts/media/${id}`} alt="Picture they texted" />
+                          {m.media.map((token) => (
+                            <a key={token} href={`/api/pictures/${token}`} target="_blank" rel="noreferrer">
+                              <img className="bubble-pic" src={`/api/pictures/${token}`} alt="Picture they texted" />
                             </a>
                           ))}
                           {(m.pictures || []).map((url) =>

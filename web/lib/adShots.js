@@ -51,7 +51,9 @@ export async function queueShots({ textId, mediaIds, note }) {
 /** The latest screenshots, for the Import page. */
 export async function recentShots(limit = 20) {
   await ensureSchema();
-  return sql`select s.id, s.media_ids, s.note, s.status, s.result, s.lead_ids, s.created_at, s.done_at
+  // The pictures by their random tokens (shown at /api/pictures/<token>), in the order they came.
+  return sql`select s.id, s.note, s.status, s.result, s.lead_ids, s.created_at, s.done_at,
+      coalesce((select array_agg(m.token order by m.id) from text_media m where m.id = any(s.media_ids)), '{}') as pictures
     from ad_shots s order by s.created_at desc limit ${limit}`;
 }
 

@@ -295,6 +295,19 @@ def test_an_order_is_saved_the_way_the_website_saves_one():
     assert tb.make_order(OrderDb(), 7, order, download=lambda url: None)
 
 
+def test_an_order_from_a_screenshot_lead_attaches_the_screenshot_itself():
+    class ShotDb(OrderDb):
+        def execute(self, q, params=None):
+            if " ".join(q.split()).startswith("select media_type, data from lead_pictures"):
+                return type("Rows", (), {"fetchone": lambda s: ("image/png", b"\x89PNG-shot")})()
+            return super().execute(q, params)
+
+    db = ShotDb()
+    order = tb.read_reply(f"<order>{GOOD_ORDER}</order>").order
+    oid = tb.make_order(db, 7, order, download=lambda url: pytest.fail("the screenshot is in the database"))
+    assert db.orders[oid]["adFiles"] == ["1.png"] and ("ad", "1.png", "image/png") in db.files
+
+
 def test_a_texted_card_number_is_hidden_and_handed_over():
     for said in ["its 4111 1111 1111 1111", "card 4111-1111-1111-1111 exp 04/29", "378282246310005"]:
         kept = tb.hide_card_numbers(said)
