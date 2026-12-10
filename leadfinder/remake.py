@@ -25,6 +25,7 @@ from pathlib import Path
 
 from . import photos
 from .lang import is_spanish
+from .pins import claude_env
 from .scorer import download_image
 
 log = logging.getLogger(__name__)
@@ -414,10 +415,7 @@ def remake(
         name = f"ad.{EXT[img[1]]}"
         (Path(tmp) / name).write_bytes(img[0])
         install_skills(tmp)
-        env = dict(os.environ)
-        if env.get("CLAUDE_CODE_OAUTH_TOKEN"):
-            # A token copied from a narrow terminal window often carries a line break or spaces.
-            env["CLAUDE_CODE_OAUTH_TOKEN"] = "".join(env["CLAUDE_CODE_OAUTH_TOKEN"].split())
+        env = claude_env()  # only the Claude login: never the database address or other secrets
         prompt = build_prompt(d, name, set(used_photos))
         if d.get("order"):
             prompt += ORDER.format(facts=order_facts(d["order"]), ad="" if d.get("ad_image") else NO_AD)

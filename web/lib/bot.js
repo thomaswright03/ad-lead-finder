@@ -8,6 +8,7 @@ import { describeFlags, disallowedLinks, latestStopRequest, liabilityFlags } fro
 import { addNote, addTag, DRIP_DONE, funnel, tagsOf } from './tags';
 import { ensureSchema } from './schema';
 import { optedOut } from './texts';
+import { paused, PAUSED_WORDS } from './settings';
 import { sendSms, tenDigits, twilioOn } from './twilio';
 import { DNC_WHY, dncFor } from './dnc';
 import { testPhones } from './testNumbers';
@@ -130,6 +131,8 @@ export async function deliver(
   } = {},
 ) {
   if (!twilioOn()) return { error: 'Texting is not set up yet (the Twilio settings are missing).' };
+  // The master switch: nothing is texted while everything is paused. A switch that cannot be read stops the text too.
+  if (await paused().catch(() => true)) return { error: PAUSED_WORDS };
   const [lead] = await sql`select id, business, phone, status from leads where id = ${leadId}`;
   const phone = tenDigits(lead?.phone);
   if (!phone) return { error: 'This lead has no usable phone number.' };
@@ -249,6 +252,7 @@ async function stale(draft) {
 /** Sends one bot draft (after you pressed Send, or from the queue). */
 export async function sendDraft(id, body, { by = /** @type {string | null} */ (null), send = sendSms } = {}) {
   await botTables();
+  if (await paused().catch(() => true)) return { error: PAUSED_WORDS }; // before claiming, so the draft stays as it was
   // Claimed first, so two requests can never send the same draft twice.
   const [draft] = await sql`update bot_drafts set status = 'sending', sending_at = now()
     where id = ${id} and status in ('draft', 'queued') returning *`;
@@ -297,6 +301,7 @@ export async function sendQueued(send = sendSms, wait = 1200) {
   await botTables();
   const stuck = await rescueStuck();
   if ((await botMode()) !== 'on') return { sent: 0, why: 'the bot is not switched on', ...(stuck && { stuck }) };
+  if (await paused().catch(() => true)) return { sent: 0, why: 'everything is paused', ...(stuck && { stuck }) };
   const now = new Date();
   const queued = await sql`select d.id, d.kind, l.phone from bot_drafts d join leads l on l.id = d.lead_id
                            where d.status = 'queued' order by d.id limit 60`;

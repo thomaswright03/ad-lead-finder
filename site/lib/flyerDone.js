@@ -1,6 +1,6 @@
 import { emailFlyer } from './deliver';
 import { alertOwner, draftMessage, emailOn, sendEmail } from './email';
-import { flyerHold } from './settings';
+import { flyerHold, paused } from './settings';
 import { claimDelayMail, claimFlyerAlert, getOrder } from './store';
 import { logged } from './log.js';
 import { BUSINESS, CONTACT_EMAIL, orderNo } from './site';
@@ -55,7 +55,7 @@ export async function flyerDone(id, deps = {}) {
     get = getOrder,
     claim = claimFlyerAlert,
     claimDelay = claimDelayMail,
-    held = flyerHold,
+    held = async () => (await flyerHold()) || (await paused().catch(() => true)), // paused: a finished flyer waits for the owner
     deliver = emailFlyer,
     alert = alertOwner,
     mailOn = emailOn,

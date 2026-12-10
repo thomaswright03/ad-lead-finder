@@ -2,20 +2,21 @@
 // reading code. Each round REPLACES this content: the date, the frontend changes first (what you
 // will see and where), then everything that changed.
 export const LATEST = {
-  date: 'December 9, 2026 (Spanish texting bot, better lead searches, round 14 and 16 fixes)',
+  date: 'December 9, 2026 (security check, round 1: fixes 1 to 9)',
   frontend: [
-    'Import page: no sideways scroll on phones any more (the hidden file box was wider than the screen).',
-    'Results: the funnel follows the leads you contacted in the period through reply, order and paid, so a later step can no longer show more than an earlier one.',
-    'Order site: the homepage shows the examples inside the pricing section and the "Before and after" block is gone. The logo and agreement links are full-size tap targets on phones.',
-    'Texting bot: answers in Spanish when the lead writes Spanish. ALTO, PARAR, BAJA, CANCELAR and similar count as STOP, and the confirmation is in Spanish. The Bot test page shows the same.',
+    'Calling app Settings, and the order site\'s /admin page: a new "Pause everything" card with one button (Pause everything / Resume everything). While paused, no text goes out, the order form takes no new order, no payment page opens, finished flyers wait for you, and the scheduled runs do nothing. Payments already made are still recorded.',
+    'Calling app, Settings: a new "Signed-in browsers" card with a "Sign out everywhere" button. It signs every browser out of the app, this one included, and sends you to the sign-in page.',
+    'Everyone is signed out once when this goes live and signs in again with the same password. "Sign out" now really ends the session.',
+    'Order site, order form: someone who sends more than 10 orders in an hour from one connection now sees "Too many orders from this connection in the last hour" at the top of the form. Everything they typed stays in the boxes.',
   ],
   all: [
-    'Orders job: one order that crashes no longer marks the other paid orders failed; each is tried on its own and counted when it starts.',
-    'Low fixes: .coverage is no longer committed, the unused Basic example pictures and five unused exports are gone, README states that CI does not block merges and that the bot runs hourly, and the scorer is type-checked.',
-    'Actions minutes: with GitHub Pro (3,000 a month) the ad-screenshot safety-net run is every 3 hours instead of hourly (a texted screenshot still starts a run at once). Checks run once per change, not twice.',
-    'Lead searches: new searches for Arizona area codes (480, 602, 623, 520, 928) in several number formats, weak-ad phrases ("text us", "call now"), and Spanish phrases. Searches that found the most leads per run go first, and a search with no ads on two runs is skipped for a week. "Lawn care" and "free estimate" were dropped.',
-    'Spanish: the first texts, the pay-link text and the payment-received text are written in Spanish for a Spanish speaker. The bot checks its own Spanish for promises, discounts, delivery times and pressure, like the English ones. A paid flyer from a Spanish order is written in Spanish and its fact check reads Spanish claims.',
-    "Docs: a new Emergency section in the README says how to switch the bot, flyer emails and the lead finder off, and what to do when Claude is down. Tests that run the apps' code now skip with a clear message on a fresh clone until npm ci has run.",
+    'Security: the flyer maker and the ad-screenshot reader (Claude) now run with only their own Claude login. They no longer receive the database address, the email key or any other secret, so text a stranger types on the order form cannot lead them to reveal one.',
+    'Security: the public order form accepts at most 10 orders an hour from one internet address. Website orders that were never paid are deleted with their pictures after 7 days; orders made on a call or by text are kept.',
+    'Security: sign-in cookies used to be a scrambled copy of the password and lasted 30 days no matter what. Now each sign-in gets its own random session, stored (hashed) in the database with an expiry. The cookie reveals nothing about the password, signing out ends the session, and the name shown on texts and calls comes from the session, not from a cookie that could be edited. When a person sets a new password, their sessions end. The same applies to the order inbox on the order site.',
+    "Security: both apps now send browser safety headers on every page: not allowed inside another site's frame (stops click-tricking), no file-type guessing, a short referrer, and always-secure (https). Nothing looks different.",
+    'Safety: the emergency switch above is one setting in the database that the apps and every scheduled job (text bot, flyer maker, lead finder, screenshot reader) check first, so it works at once with no redeploy. Runs that stop for it are recorded as Paused, not as failures. If the switch cannot be read, texts and orders stop.',
+    'Security: the nightly database backup now refuses to save an unencrypted copy. Until the BACKUP_PASSPHRASE secret is added in GitHub, the backup run fails with a clear message and you are told. Also added: weekly Dependabot checks for out-of-date dependencies, and a SECURITY.md with how to report a problem, the emergency switch and how to rotate a secret.',
+    'Security: the flyer maker and the lead finder no longer fetch web addresses that point at private or internal places (for example 169.254.169.254, localhost or 10.x addresses). This covers the website a customer types on the order form, links in ads, and every redirect along the way.',
   ],
 };
 

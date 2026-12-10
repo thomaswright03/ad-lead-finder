@@ -47,6 +47,18 @@ export async function clearFiles(id, kind) {
 }
 
 /**
+ * Delete website orders that were never paid, with their pictures, after 7 days. Orders made on a call
+ * or by text (they carry a "source") are kept: their pay link may be used later.
+ */
+export async function purgeStaleUnpaid(days = 7) {
+  if (!dbOn()) return 0;
+  await tables();
+  const gone = await sql`delete from orders where status = 'unpaid' and coalesce(data->>'source', '') = ''
+                         and created_at < now() - make_interval(days => ${days}) returning id`;
+  return gone.length;
+}
+
+/**
  * Forget a flyer that was not finished ("needs a photo" or "failed"), or a finished one the fact
  * check held and nobody sent, so the flyer maker takes the order again on its next run. A finished
  * flyer that passed, or was sent, is never touched.

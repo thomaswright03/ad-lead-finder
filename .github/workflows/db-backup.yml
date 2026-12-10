@@ -87,9 +87,14 @@ jobs:
             || { echo "::warning::pg_restore reported $(grep -c . restore-errors.txt) message(s); the row counts below decide."; head -20 restore-errors.txt; }
           python -m leadfinder.restorecheck --source "$DATABASE_URL" --restored "$scratch" --out backup-check.json \
             --since "$dump_started" --seconds $((SECONDS - restore_from))
-          if [ -n "$BACKUP_PASSPHRASE" ]; then
-            gpg --batch --yes --pinentry-mode loopback --passphrase "$BACKUP_PASSPHRASE" --symmetric --cipher-algo AES256 "$file" && rm "$file"
+          # The copy holds every lead, text and order, so it is never uploaded unencrypted: without the
+          # BACKUP_PASSPHRASE secret the run fails here (and the owner is emailed) instead of saving it.
+          if [ -z "$BACKUP_PASSPHRASE" ]; then
+            rm -f "$file"
+            echo "::error::The BACKUP_PASSPHRASE secret is missing, so the backup was not saved. Add it in GitHub (Settings, Secrets and variables, Actions) and keep the passphrase in a password manager: without it a backup cannot be opened."
+            exit 1
           fi
+          gpg --batch --yes --pinentry-mode loopback --passphrase "$BACKUP_PASSPHRASE" --symmetric --cipher-algo AES256 "$file" && rm "$file"
           ls -l backup
           echo "KEEP_DAYS=$([ "$(date -u +%u)" = 7 ] && echo 35 || echo 7)" >> "$GITHUB_ENV"
       - uses: actions/upload-artifact@v7

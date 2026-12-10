@@ -366,6 +366,11 @@ def fetch_html(url: str, timeout: float = 15, max_bytes: int = 2_000_000) -> tup
     """(html, final url after redirects) of one web page, or ('', '') when it can't be read."""
     import urllib.request
 
+    from .safeurl import is_public_url
+
+    if not is_public_url(url):  # an address a stranger typed must not point at a private one
+        log.info("    website %s is not a public address, so it was not read", url[:80])
+        return "", ""
     req = urllib.request.Request(url, headers={"User-Agent": _UA, "Accept": "text/html,application/xhtml+xml", "Accept-Language": "en-US,en;q=0.8"})
     try:
         with urllib.request.urlopen(req, timeout=timeout) as r:

@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 import { expect, test } from '@playwright/test';
 import { PASSWORDS } from '../playwright.config.mjs';
-import { db, WEB, WEB_NO_DB } from './helpers.mjs';
+import { db, SITE, WEB, WEB_NO_DB } from './helpers.mjs';
 
 async function signIn(page) {
   await page.goto(`${WEB}/login`);
@@ -204,4 +204,73 @@ test('/admin has an Important "Texts to leads go out" row, Down without Twilio',
   await page.goto(`${WEB}/admin`);
   const row = page.locator('.status-row', { hasText: 'Texts to leads go out' });
   await expect(row).toContainText(/down/i);
+});
+
+test('signing out ends the session: a copied cookie stops working, and so does the old password-hash cookie', async ({ page, context }) => {
+  await signIn(page);
+  const mine = (await context.cookies()).find((c) => c.name === 'crm_auth');
+  expect(mine.value).not.toBe(createHash('sha256').update(`lead-crm:${PASSWORDS.app}`).digest('hex'));
+  await page.goto(`${WEB}/settings`);
+  await expect(page.locator('h1')).not.toHaveCount(0);
+  await page.locator('.side-me button').click();
+  await page.waitForURL(`${WEB}/login`);
+  // Put the copied cookie back, as someone who had seen it would.
+  await context.addCookies([
+    { name: 'crm_auth', value: mine.value, url: WEB },
+    { name: 'crm_name', value: 'Tester', url: WEB },
+  ]);
+  await page.goto(`${WEB}/settings`);
+  await page.waitForURL(`${WEB}/login`);
+  // The old cookie was the app password's own hash: it must not sign anyone in.
+  const old = createHash('sha256').update(`lead-crm:${PASSWORDS.app}`).digest('hex');
+  await context.addCookies([{ name: 'crm_auth', value: old, url: WEB }]);
+  await page.goto(`${WEB}/settings`);
+  await page.waitForURL(`${WEB}/login`);
+});
+
+test('"Sign out everywhere" signs every browser out', async ({ page, browser }) => {
+  await signIn(page);
+  const other = await browser.newContext();
+  const second = await other.newPage();
+  await second.goto(`${WEB}/login`);
+  await second.fill('input[name=name]', 'Second');
+  await second.fill('input[name=password]', PASSWORDS.app);
+  await second.locator('form button').click();
+  await second.waitForURL(`${WEB}/`);
+  await page.goto(`${WEB}/settings`);
+  await page.getByRole('button', { name: 'Sign out everywhere' }).click();
+  await page.waitForURL(`${WEB}/login`);
+  await second.goto(`${WEB}/settings`);
+  await second.waitForURL(`${WEB}/login`);
+  await other.close();
+});
+
+test('calling app: every page carries the browser safety headers', async ({ request }) => {
+  for (const path of ['/', '/login']) {
+    const res = await request.get(`${WEB}${path}`);
+    const h = res.headers();
+    expect(h['x-frame-options'], path).toBe('DENY');
+    expect(h['x-content-type-options'], path).toBe('nosniff');
+    expect(h['referrer-policy'], path).toBe('strict-origin-when-cross-origin');
+    expect(h['strict-transport-security'], path).toContain('max-age=');
+  }
+});
+
+test('Settings: "Pause everything" pauses and resumes, and the order site shows it on /admin', async ({ page }) => {
+  await signIn(page);
+  await page.goto(`${WEB}/settings`);
+  await expect(page.locator('#pause')).toContainText('Running');
+  await page.getByRole('button', { name: 'Pause everything' }).click();
+  await expect(page.locator('#pause')).toContainText('Paused.');
+  try {
+    await page.goto(`${SITE}/admin/login`);
+    await page.fill('input[name=user]', PASSWORDS.adminUser);
+    await page.fill('input[name=password]', PASSWORDS.admin);
+    await page.locator('form button').click();
+    await expect(page.locator('#pause')).toContainText('Paused.');
+  } finally {
+    await page.goto(`${WEB}/settings`);
+    await page.getByRole('button', { name: 'Resume everything' }).click();
+    await expect(page.locator('#pause')).toContainText('Running');
+  }
 });

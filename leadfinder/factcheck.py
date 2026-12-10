@@ -165,6 +165,22 @@ CHANGED_FACT = re.compile(
 )
 
 
+LOOKS_LIKE_DESIGN = re.compile(r"%|\bpx\b|\b(?:gradient|background|font|margin|padding|size|colou?r|line|spacing|position|crop|photo|image|button|headline)\b", re.I)
+
+
+def _says_fact_changed(review: str) -> bool:
+    """True when the look-over report says a fact changed. A bare 'instead of' only counts when the
+    sentence is not about looks ('clear until 32% down instead of 24%' is a design change)."""
+    for m in CHANGED_FACT.finditer(review):
+        if m.group().lower() != "instead of":
+            return True
+        start = max(review.rfind(".", 0, m.start()), review.rfind(";", 0, m.start())) + 1
+        end = min([i for i in (review.find(".", m.end()), review.find(";", m.end())) if i >= 0] or [len(review)])
+        if not LOOKS_LIKE_DESIGN.search(review[start:end]):
+            return True
+    return False
+
+
 def visible_text(page: str) -> str:
     """What a person reads on the flyer: the HTML without its styles, scripts, tags and comments."""
     page = re.sub(r"<(style|script)\b.*?</\1\s*>", " ", page or "", flags=re.I | re.S)
@@ -297,7 +313,7 @@ def check(order: dict, page: str, caption: str = "", review: str = "", phone: st
     given = " ".join(str(order.get(k) or "") for k in ("priceInfo", "deal", "notes", "service", "business", "area", "promo")).lower()
     pricing = " ".join(str(order.get(k) or "") for k in ("priceInfo", "deal", "promo")).lower()
     problems = _money(shown, given, pricing) + _wording(shown, given) + _places_named(order, flyer, shown, given) + _contact(order, flyer, shown, phone)
-    if review and CHANGED_FACT.search(review):
+    if review and _says_fact_changed(review):
         problems.append(f"The look-over pass says it changed a fact: {review.strip()[:240]}")
     return problems
 

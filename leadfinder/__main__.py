@@ -405,6 +405,14 @@ def main() -> None:
     else:
         store = Store(cfg.get("db_path", "data/leads.db"))
 
+    if hasattr(store, "db") and not args.dry_run:
+        from .pause import stop_if_paused
+
+        if stop_if_paused(store.db, "the lead finder"):
+            Path("output").mkdir(exist_ok=True)
+            Path("output/run-summary.json").write_text(json.dumps({"paused": True}))  # so the run is recorded as paused, not as a crash
+            return
+
     scorer = None
     if cfg.get("ai", {}).get("enabled", False) and not args.dry_run:
         from .scorer import Scorer  # needs ANTHROPIC_API_KEY or `ant auth login`

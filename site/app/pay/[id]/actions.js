@@ -7,6 +7,7 @@ import { getOrder, saveOrder } from '@/lib/store';
 import { orderPaid } from '@/lib/paid';
 import { createCheckout, getCheckout, stripeOn } from '@/lib/stripe';
 import { logged } from '@/lib/log';
+import { paused } from '@/lib/settings';
 
 // The "Pay" button on a pay link. Opens Stripe's own checkout page for this order's amount:
 // the card is typed there, never here and never by text.
@@ -15,6 +16,8 @@ export async function payNow(fd) {
   const order = await getOrder(String(fd.get('id') || ''));
   if (!order) redirect('/order');
   if (order.status === 'paid' || !stripeOn()) redirect(`/pay/${order.id}`);
+  // The master switch: no payment page opens while everything is paused.
+  if (await paused().catch(() => true)) redirect(`/pay/${order.id}?problem=${Date.now()}`);
   const pkg = orderedPackage(order.package);
   if (!pkg) redirect(`/pay/${order.id}?problem=${Date.now()}`);
   // An order taken by text is signed here: their typed full name, before the card page opens.

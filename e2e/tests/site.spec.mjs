@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { PASSWORDS } from '../playwright.config.mjs';
 import { db, SITE } from './helpers.mjs';
 
 // Every example flyer on the home page shows whole: 9:16, never cropped or stretched.
@@ -185,4 +186,29 @@ test('order form on a phone: every link and button is at least 40px tall, and ev
     return out;
   });
   expect(small).toEqual([]);
+});
+
+test('orders inbox: signing out ends the session, so a copied cookie no longer opens the orders', async ({ page, context }, info) => {
+  // WebKit refuses the Secure sign-in cookie on plain http://localhost (the real site is https), so only Chromium can sign in here.
+  test.skip(info.project.name !== 'chromium', 'WebKit does not keep Secure cookies over http');
+  await page.goto(`${SITE}/login`);
+  await page.fill('input[name=password]', PASSWORDS.app);
+  await page.locator('form button').click();
+  await page.waitForURL(`${SITE}/orders`);
+  const mine = (await context.cookies()).find((c) => c.name === 'orders_auth');
+  await page.getByRole('button', { name: /sign out/i }).click();
+  await context.addCookies([{ name: 'orders_auth', value: mine.value, url: SITE }]);
+  await page.goto(`${SITE}/orders`);
+  await page.waitForURL(`${SITE}/login`);
+});
+
+test('order site: every page carries the browser safety headers', async ({ request }) => {
+  for (const path of ['/', '/login']) {
+    const res = await request.get(`${SITE}${path}`);
+    const h = res.headers();
+    expect(h['x-frame-options'], path).toBe('DENY');
+    expect(h['x-content-type-options'], path).toBe('nosniff');
+    expect(h['referrer-policy'], path).toBe('strict-origin-when-cross-origin');
+    expect(h['strict-transport-security'], path).toContain('max-age=');
+  }
 });

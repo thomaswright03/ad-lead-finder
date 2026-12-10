@@ -46,3 +46,32 @@ export async function wrongTry(door) {
 }
 
 export const lockedWords = (minutes) => `Too many wrong tries. Try again in ${minutes} minute${minutes === 1 ? '' : 's'}.`;
+
+// The public order form: at most ORDER_MAX orders an hour from one internet address, so a script
+// cannot fill the database with pictures or open thousands of payment pages. Every try is counted
+// (door 'order'), whatever comes of it.
+export const ORDER_MAX = 10;
+const ORDER_WINDOW_MINUTES = 60;
+
+/**
+ * Counts this try and says whether this address is over the hourly limit.
+ * @param {string} [from] the address, for tests; otherwise read from the request
+ */
+export async function orderTooMany(from) {
+  const ip = from || (await address());
+  if (!dbOn()) {
+    const key = `order:${ip}`;
+    const win = (mem.get(key) || []).filter((/** @type {number} */ t) => t > Date.now() - ORDER_WINDOW_MINUTES * 60000);
+    mem.set(key, [...win, Date.now()]);
+    return win.length >= ORDER_MAX;
+  }
+  await table();
+  // Count first, then add this try: the tries of one address are only ever added, so a burst of
+  // parallel requests can overshoot by the few in flight, never by thousands.
+  const [r] = await sql`select count(*)::int as n from login_tries
+                        where door = 'order' and address = ${ip} and at > now() - make_interval(mins => ${ORDER_WINDOW_MINUTES})`;
+  await sql`insert into login_tries (door, address) values ('order', ${ip})`;
+  return r.n >= ORDER_MAX;
+}
+
+export const orderLimitWords = 'Too many orders from this connection in the last hour. Please try again in a while, or email us and we will help.';

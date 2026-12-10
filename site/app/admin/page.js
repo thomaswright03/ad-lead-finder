@@ -1,8 +1,8 @@
 import { requireAdmin } from '@/lib/adminAuth';
-import { flyerHold } from '@/lib/settings';
+import { flyerHold, paused } from '@/lib/settings';
 import { orderedPackage, money, PAY_WORDS } from '@/lib/site';
 import { fullStatus } from '@/lib/status';
-import { adminLogout, flyerHoldAction } from './actions';
+import { adminLogout, flyerHoldAction, pauseAllAction } from './actions';
 import LatestUpdate from './LatestUpdate';
 import Refresh from './Refresh';
 import StatusView from './StatusView';
@@ -17,7 +17,11 @@ const RUN = (r) => (r.status !== 'completed' ? r.status.replace('_', ' ') : r.co
 
 export default async function Admin() {
   await requireAdmin();
-  const [{ status, extras }, hold] = await Promise.all([fullStatus(), flyerHold().catch(logged('admin page: flyerHold()', false))]);
+  const [{ status, extras }, hold, stopped] = await Promise.all([
+    fullStatus(),
+    flyerHold().catch(logged('admin page: flyerHold()', false)),
+    paused().catch(logged('admin page: paused()', false)),
+  ]);
   const s = extras.stats || {};
   return (
     <main id="main" tabIndex={-1} className="wrap page admin">
@@ -144,6 +148,29 @@ export default async function Admin() {
       <section className="settings-area" aria-labelledby="settings">
         <h2 id="settings">Settings</h2>
         <LatestUpdate />
+
+        <div className="card" id="pause">
+          <h3>Pause everything</h3>
+          <p>
+            {stopped ? (
+              <>
+                <b>Paused.</b> The order form takes no new order and no payment page opens. A finished flyer waits for you on the orders page. The calling app sends no text, and
+                the text bot, flyer maker and lead finder do nothing. Payments already made are still recorded.
+              </>
+            ) : (
+              <>
+                <b>Running.</b> Everything works as normal.
+              </>
+            )}
+          </p>
+          <p className="muted">
+            The emergency button. It takes effect for the next order, text or run, with no redeploy. The calling app&apos;s Settings page has the same button.
+          </p>
+          <form action={pauseAllAction}>
+            <input type="hidden" name="pause" value={stopped ? 'off' : 'on'} />
+            <button className={`btn small${stopped ? '' : ' ghost'}`}>{stopped ? 'Resume everything' : 'Pause everything'}</button>
+          </form>
+        </div>
 
         <div className="card">
           <h3>Flyer emails to customers</h3>

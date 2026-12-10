@@ -7,8 +7,8 @@ import { kickOn } from '@/lib/bot';
 import { fmtTime, today } from '@/lib/db';
 import { mailOn } from '@/lib/mail';
 import { pinSet } from '@/lib/pin';
-import { flyerHold, restoreTested } from '@/lib/settings';
-import { flyerHoldAction, restoreTestedAction } from '@/lib/settingsActions';
+import { flyerHold, paused, restoreTested } from '@/lib/settings';
+import { flyerHoldAction, pauseAllAction, restoreTestedAction, signOutEverywhereAction } from '@/lib/settingsActions';
 import { twilioOn } from '@/lib/twilio';
 import { logged } from '@/lib/log';
 import { MIN_TOKEN_LENGTH, tokenProblem } from '@/lib/statusCore';
@@ -56,7 +56,11 @@ const SETUP = [
 
 export default async function Settings() {
   await requireOwner();
-  const [hold, tested] = await Promise.all([flyerHold().catch(logged('settings page: flyerHold()', false)), restoreTested().catch(logged('settings page: restoreTested()', null))]);
+  const [hold, tested, stopped] = await Promise.all([
+    flyerHold().catch(logged('settings page: flyerHold()', false)),
+    restoreTested().catch(logged('settings page: restoreTested()', null)),
+    paused().catch(logged('settings page: paused()', false)),
+  ]);
   return (
     <>
       <Nav current="settings" />
@@ -66,6 +70,30 @@ export default async function Settings() {
           Only you (the owner) can see this page. Is everything working right now? Open the <Link href="/admin">status page</Link>. What changed lately is at the{' '}
           <a href="#latest-update">bottom of this page</a>.
         </p>
+
+        <section className="card" id="pause">
+          <h2>Pause everything</h2>
+          <p>
+            {stopped ? (
+              <>
+                <b>Paused.</b> No text goes out, the order form takes no new order, no payment page opens, and the text bot, flyer maker, lead finder and screenshot reader do
+                nothing. Payments already made are still recorded.
+              </>
+            ) : (
+              <>
+                <b>Running.</b> Everything works as normal.
+              </>
+            )}
+          </p>
+          <p className="muted">
+            The emergency button: use it if something is going wrong and you do not know what. It takes effect for the next text, order or run, with no redeploy. The order
+            site&apos;s /admin page has the same button.
+          </p>
+          <form action={pauseAllAction}>
+            <input type="hidden" name="pause" value={stopped ? 'off' : 'on'} />
+            <button className={`btn${stopped ? ' primary' : ''}`}>{stopped ? 'Resume everything' : 'Pause everything'}</button>
+          </form>
+        </section>
 
         <section className="card">
           <h2>Flyer emails to customers</h2>
@@ -84,6 +112,14 @@ export default async function Settings() {
           <form action={flyerHoldAction}>
             <input type="hidden" name="hold" value={hold ? 'off' : 'on'} />
             <button className={`btn${hold ? ' primary' : ''}`}>{hold ? 'Send flyers automatically again' : 'Hold flyer emails for me'}</button>
+          </form>
+        </section>
+
+        <section className="card">
+          <h2>Signed-in browsers</h2>
+          <p className="muted">Lost a phone, or used a shared computer? This signs everyone out of this app, including you. Sign back in with your password.</p>
+          <form action={signOutEverywhereAction}>
+            <button className="btn">Sign out everywhere</button>
           </form>
         </section>
 

@@ -16,6 +16,14 @@ async function write(key, value) {
   await sql`insert into bot_settings (key, value) values (${key}, ${value}) on conflict (key) do update set value = excluded.value`;
 }
 
+// pause_all  'on': the master switch. The text bot, the flyer maker, the lead finder and the screenshot
+//            reader do nothing (leadfinder/pause.py), and the apps send no text, take no new order and open no
+//            payment page until it is turned off. It is read before each of those, so it works at once.
+export const paused = async () => (await read('pause_all')) === 'on';
+/** @param {boolean} on */
+export const setPaused = (on) => write('pause_all', on ? 'on' : 'off');
+export const PAUSED_WORDS = 'Everything is paused (Settings > Pause everything), so nothing was sent.';
+
 export const flyerHold = async () => (await read('flyer_email_hold')) === 'on';
 export const setFlyerHold = (on) => write('flyer_email_hold', on ? 'on' : 'off');
 export const restoreTested = () => read('backup_restore_tested');
