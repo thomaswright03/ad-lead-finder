@@ -1,6 +1,6 @@
 import Link from 'next/link';
 import SpanishMark from './SpanishMark';
-import { who } from '@/lib/auth';
+import { isOwner, who } from '@/lib/auth';
 import { CALL_PACKAGES } from '@/lib/callOrder';
 import { consentFor } from '@/lib/consent';
 import { fmtDate, fmtTime, sql } from '@/lib/db';
@@ -8,7 +8,9 @@ import { DNC_WHY, dncFor, isOutsideArea } from '@/lib/dnc';
 import { OUTSIDE_LABEL, outsideWhy } from '@/lib/areas';
 import { logged } from '@/lib/log';
 import { HOLD_MINUTES, heldBy } from '@/lib/holds';
-import { CALL_FLOW, CALL_HINTS, CLOSING, MAX_TRIES, MAX_TRIES_WHY, OUTCOMES, STATUSES } from '@/lib/outcomes';
+import { CALL_FLOW, CALL_HINTS, CLOSING, MAX_TRIES, MAX_TRIES_WHY, OPEN, OUTCOMES, STATUSES } from '@/lib/outcomes';
+import { RELEASE_DAYS } from '@/lib/ownership';
+import { nameKey } from '@/lib/payoutRules';
 import { codeOf } from '@/lib/people';
 import { CODE, callScript } from '@/lib/templates';
 import { EMAIL_TEMPLATES, filledEmails } from '@/lib/emailWords';
@@ -48,14 +50,18 @@ export default async function CallCard({ lead }) {
     }
   }
   const held = dnc !== 'clear';
-  const canCall = Boolean(tel && !stopped && !held);
+  // Another caller has this lead open in Call today right now (lib/holds.js): it is taken for
+  // everyone else, the owner included, so the business is never phoned twice (Thomas, 2026-12-10).
+  const me = await who();
+  const busyWith = heldBy(lead, me);
+  // A lead someone else owns: its callbacks are theirs to make (lib/ownership.js).
+  const isOwnerView = await isOwner().catch(logged('CallCard: isOwner()', false));
+  const ownedBy = lead.owner && OPEN.includes(lead.status) && nameKey(lead.owner) !== nameKey(me) ? lead.owner : null;
+  const canCall = Boolean(tel && !stopped && !held && !busyWith && !ownedBy);
   const [{ n: emails } = { n: 0 }] = await sql`select count(*)::int as n from emails where lead_id = ${lead.id}`.catch(logged('CallCard: emails', []));
   const [{ n: texts } = { n: 0 }] = ten ? await sql`select count(*)::int as n from texts where lead_id = ${lead.id}`.catch(logged('CallCard: texts', [])) : [];
   const code = canCall ? (await codeOf(await who()).catch(logged('CallCard: codeOf()', null))) || CODE : CODE;
-  // Another caller has this lead open in Call today right now (lib/holds.js).
-  const me = await who();
   const scripts = await emailTemplates().catch(logged('CallCard: emailTemplates()', EMAIL_TEMPLATES));
-  const busyWith = heldBy(lead, me);
   const facts = [
     lead.days_running != null && `ad running ${lead.days_running} days`,
     lead.active_ads != null && `${lead.active_ads} ad${lead.active_ads === 1 ? '' : 's'}`,
@@ -73,7 +79,8 @@ export default async function CallCard({ lead }) {
           <p className="muted">{[lead.trade, lead.city].filter(Boolean).join(' · ')}</p>
         </div>
         <span className="pills">
-          {busyWith && <span className="pill busy">Being called by {busyWith}</span>}
+          {busyWith && <span className="pill busy">Taken by {busyWith}</span>}
+          {!busyWith && ownedBy && <span className="pill busy">{ownedBy}&apos;s lead</span>}
           {outside && <span className="pill outside">{OUTSIDE_LABEL}</span>}
           <span className={`pill s-${lead.status}`}>{STATUSES[lead.status] || lead.status}</span>
         </span>
@@ -85,6 +92,11 @@ export default async function CallCard({ lead }) {
             <span>Call</span>
             {lead.phone}
           </a>
+        ) : busyWith || ownedBy ? (
+          <span className="callbtn taken" aria-disabled="true">
+            <span>Taken</span>
+            {busyWith ? `${busyWith} is calling` : `${ownedBy}'s lead`}
+          </span>
         ) : (
           lead.phone && <span className="cc-phone">{lead.phone}</span>
         )}
@@ -103,7 +115,14 @@ export default async function CallCard({ lead }) {
 
       {busyWith && (
         <p className="notice">
-          <b>{busyWith} has this lead open right now.</b> Wait until they log what happened (or {HOLD_MINUTES} minutes) before calling, so the business is not phoned twice.
+          <b>Unavailable: {busyWith} has this lead open right now.</b> The Call button and the call buttons below come back when they log what happened, or after {HOLD_MINUTES}{' '}
+          minutes, so the business is never phoned twice.
+        </p>
+      )}
+      {!busyWith && ownedBy && (
+        <p className="notice">
+          <b>Unavailable: this is {ownedBy}&apos;s lead.</b> {ownedBy} makes its callbacks and follow-ups, so the business is never phoned by two people. It goes back to the shared
+          pool by itself if {ownedBy} does not follow up for {RELEASE_DAYS} days{isOwnerView ? ', or move it below (On this lead > Give this lead to someone)' : ''}.
         </p>
       )}
       {stopped && <p className="notice">This business asked not to be contacted. Do not call or text.</p>}

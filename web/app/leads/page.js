@@ -1,7 +1,8 @@
 import Link from 'next/link';
 import SpanishMark from '@/components/SpanishMark';
 import Nav from '@/components/Nav';
-import { requireAuth } from '@/lib/auth';
+import { requireAuth, who } from '@/lib/auth';
+import { heldBy } from '@/lib/holds';
 import { fmtDate, fmtTime, safe, sql } from '@/lib/db';
 import { STATUSES } from '@/lib/outcomes';
 import { leadsAt } from '@/lib/pipeline';
@@ -19,6 +20,7 @@ const PER_PAGE = 100;
 
 export default async function Leads({ searchParams }) {
   await requireAuth();
+  const me = await who();
   const sp = await searchParams;
   // "outside" is not a status: it is every lead whose number is outside the area codes we call.
   const outsideOnly = sp.status === 'outside';
@@ -112,6 +114,7 @@ export default async function Leads({ searchParams }) {
                   <small>{[l.trade, l.city].filter(Boolean).join(', ') || ' '}</small>
                 </Link>
                 <span className="list-side">
+                  {heldBy(l, me) && <span className="pill busy">Taken by {heldBy(l, me)}</span>}
                   {l.outside ? <span className="pill outside">{OUTSIDE_LABEL}</span> : <span className={`pill s-${l.status}`}>{STATUSES[l.status] || l.status}</span>}
                   {l.next_follow_up && <small>follow up {fmtDate(l.next_follow_up)}</small>}
                 </span>
@@ -146,6 +149,7 @@ export default async function Leads({ searchParams }) {
                   <td className="nowrap">{l.phone || <span className="muted">no phone</span>}</td>
                   <td className="muted">{[l.trade, l.city].filter(Boolean).join(', ') || DASH}</td>
                   <td>
+                    {heldBy(l, me) && <span className="pill busy">Taken by {heldBy(l, me)}</span>}{' '}
                     {l.outside ? (
                       <span className="pill outside" title={OUTSIDE_LABEL}>
                         {OUTSIDE_LABEL}

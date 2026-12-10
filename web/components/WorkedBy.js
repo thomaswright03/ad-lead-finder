@@ -36,17 +36,18 @@ export default async function WorkedBy({ leadId }) {
       </span>
       {people.length > 0 && (
         <details className="edit">
-          <summary>Give this lead to someone</summary>
+          <summary>Give this lead to someone, or back to the pool</summary>
           <form action={reassignLead} className="row">
             <input type="hidden" name="lead_id" value={leadId} />
             <select name="owner">
+              <option value="">The shared pool (anyone may call it)</option>
               {people.map((p) => (
                 <option key={p.key} value={p.name}>
                   {p.name}
                 </option>
               ))}
             </select>
-            <button className="btn">Give</button>
+            <button className="btn">Move</button>
           </form>
         </details>
       )}

@@ -362,3 +362,9 @@ main > section.rs-funnel { padding: var(--space-6); border-radius: 22px; }
 .usage-bars td:first-child { width: 1%; }
 .usage-bars .bar span { height: 10px; }
 @media (max-width: 640px) { .usage-table .meter { display: none; } .usage-tiles { grid-template-columns: 1fr 1fr; } .usage-tiles .rs-kpi:last-child { grid-column: 1 / -1; } }
+
+/* A lead another caller has open (lib/holds.js): the Call button turns grey and cannot be pressed. */
+.callbtn.taken { background: color-mix(in srgb, var(--ink) 10%, var(--card)); color: var(--muted); box-shadow: none; cursor: not-allowed; }
+.callbtn.taken::after { display: none; }
+.callbtn.taken:hover, .callbtn.taken:active { transform: none; }
+.pill.busy { background: color-mix(in srgb, var(--warn) 18%, transparent); color: var(--warn); }

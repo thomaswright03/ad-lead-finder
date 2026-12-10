@@ -12,7 +12,8 @@ import LeadCard from './LeadCard';
 import Nav from './Nav';
 import Undo from './Undo';
 import { logged } from '@/lib/log';
-import { heldByOtherSql, holdFirst } from '@/lib/holds';
+import { heldBy, heldByOtherSql, holdFirst } from '@/lib/holds';
+import { goingBackSoon, ownedByOtherSql, releaseStale, RELEASE_DAYS } from '@/lib/ownership';
 
 const isCallKind = (kind) => kind === 'call';
 
@@ -24,9 +25,12 @@ export default async function Queue({ kind }) {
   // A number on the Do Not Call Registry never enters the call queue (it is on the Do Not Call
   // page instead). A number that still needs its check stays, marked, with its Call button hidden.
   // A number outside our area codes is called like any other, with a note (lib/areas.js).
-  const held = isCallKind(kind) ? sql`and not ${listedSql()}` : sql``;
-  // Leads another caller has open right now go to the end (lib/holds.js).
+  // Leads another caller has open right now go to the end (lib/holds.js), and a lead someone else
+  // owns (their callbacks and follow-ups) is never in your queue, the owner's included (lib/ownership.js).
   const me = await who();
+  if (isCallKind(kind)) await releaseStale().catch(logged('Queue: releaseStale()', 0));
+  const held = isCallKind(kind) ? sql`and not ${listedSql()} and not ${ownedByOtherSql(me)}` : sql``;
+  const soon = isCallKind(kind) ? await goingBackSoon(me).catch(logged('Queue: goingBackSoon()', [])) : [];
   const leads = await safe(
     sql`
     select l.*, ${isCallKind(kind) ? dncDueSql() : sql`false`} as dnc_due from leads l
@@ -117,6 +121,21 @@ export default async function Queue({ kind }) {
             ) : null}
           </div>
         </div>
+        {soon.length > 0 && (
+          <div className="notice going-back" role="status">
+            <b>
+              Follow up {soon.length === 1 ? 'on this lead' : `on these ${soon.length} leads`} today, or {soon.length === 1 ? 'it goes' : 'they go'} back to the shared pool
+            </b>{' '}
+            (no call or text for {RELEASE_DAYS} days after the follow-up day):{' '}
+            {soon.map((/** @type {Record<string, any>} */ l, /** @type {number} */ i) => (
+              <span key={l.id}>
+                {i > 0 && ', '}
+                <Link href={`/leads/${l.ref}`}>{l.business}</Link>
+              </span>
+            ))}
+            .
+          </div>
+        )}
         {isCall && dncDue > 0 && (
           <Link href="/dnc" className="alert-chip">
             <span className="alert-chip-icon" aria-hidden="true">
@@ -182,6 +201,7 @@ export default async function Queue({ kind }) {
                         <small>{[l.trade, l.city].filter(Boolean).join(', ')}</small>
                       </span>
                       <span className="list-side">
+                        {heldBy(l, me) && <span className="pill busy">Taken by {heldBy(l, me)}</span>}
                         {l.dnc_due && <span className="pill dnc-due">Needs a Do Not Call check</span>}
                         {l.next_follow_up && <small>due {fmtDate(l.next_follow_up)}</small>}
                         <span className={`pill s-${l.status}`}>{STATUSES[l.status]}</span>

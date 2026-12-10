@@ -100,3 +100,21 @@ test('months follow Phoenix time and money is shown to the cent', () => {
   assert.equal(dollars(864), '$8.64');
   assert.equal(dollars(0), '$0.00');
 });
+
+test('a lead that went back to the pool sells for the person who had it at the moment of sale (Thomas, 2026-12-10)', () => {
+  const touches = [
+    { person: 'Sam', kind: 'call', at: at('08:00') },
+    { person: 'Sam', kind: 'released', at: at('09:00') },
+    { person: 'Mike', kind: 'call', at: at('10:00') },
+  ];
+  assert.equal(creditFor({ order: { paidAt }, touches, people }).person.key, 'mike');
+  // Back in the pool and nobody called it since: nobody earns on the lead (a promo code still can).
+  assert.equal(creditFor({ order: { paidAt }, touches: touches.slice(0, 2), people }), null);
+  // Released after the sale changes nothing.
+  const after = [
+    { person: 'Sam', kind: 'call', at: at('08:00') },
+    { person: 'Sam', kind: 'released', at: at('14:00') },
+  ];
+  assert.equal(creditFor({ order: { paidAt }, touches: after, people }).person.key, 'sam');
+  assert.ok(!EARNS.includes('released'));
+});
