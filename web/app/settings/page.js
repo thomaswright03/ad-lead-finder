@@ -91,7 +91,7 @@ export default async function Settings({ searchParams }) {
       EMAIL_TEMPLATES.map((t) => ({ ...t, changed: false })),
     ),
   );
-  /** @type {{ person: string, what: string, at: string, lead_id: number | null, business: string | null }[]} */
+  /** @type {{ person: string, what: string, at: string, lead_id: number | null, lead_ref: string | null, business: string | null }[]} */
   const plog = /** @type {any} */ (await partnerLog(30));
   return (
     <>
@@ -211,7 +211,7 @@ export default async function Settings({ searchParams }) {
                       <td>
                         {r.lead_id ? (
                           <>
-                            {TOUCH_WORDS[r.what] || r.what} <Link href={`/leads/${r.lead_id}`}>{r.business || `lead ${r.lead_id}`}</Link>
+                            {TOUCH_WORDS[r.what] || r.what} {r.lead_ref ? <Link href={`/leads/${r.lead_ref}`}>{r.business || 'a lead'}</Link> : r.business || 'a deleted lead'}
                           </>
                         ) : (
                           r.what

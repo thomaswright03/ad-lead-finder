@@ -183,7 +183,7 @@ export async function buyNow(_prev, form) {
   const read = readCallOrder(form);
   if (!read.order) return { error: read.error, field: read.field, values };
   await botTables();
-  const [lead] = await sql`select id, business, phone, city, page_url, kind, status from leads where id = ${id}`;
+  const [lead] = await sql`select id, ref, business, phone, city, page_url, kind, status from leads where id = ${id}`;
   if (!lead) return { error: 'This lead could not be found. Reload the page.', values };
   if (lead.status === 'do_not_call') return { error: 'This business asked not to be contacted, so no order was made.', values };
   const by = await who();

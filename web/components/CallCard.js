@@ -67,7 +67,7 @@ export default async function CallCard({ lead }) {
       <header className="cc-head">
         <div>
           <h2>
-            <Link href={`/leads/${lead.id}`}>{lead.business}</Link>
+            <Link href={`/leads/${lead.ref}`}>{lead.business}</Link>
             <SpanishMark lead={lead} />
           </h2>
           <p className="muted">{[lead.trade, lead.city].filter(Boolean).join(' · ')}</p>

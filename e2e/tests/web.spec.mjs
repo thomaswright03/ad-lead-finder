@@ -243,13 +243,16 @@ test('numbers outside our area codes are callable, need no Do Not Call check, an
   await expect(shots).not.toContainText(/only our area codes are called|Do Not Call check still applies/);
 
   const sql = db();
-  let id;
+  let ref, id;
   try {
-    [{ id }] = await sql`select id from leads where page_id = 'e2e-out-1'`;
+    [{ ref, id }] = await sql`select ref, id from leads where page_id = 'e2e-out-1'`;
   } finally {
     await sql.end();
   }
-  await page.goto(`${WEB}/leads/${id}`);
+  // A lead's address is its long random id: its row number finds nothing (Thomas, 2026-12-10).
+  expect((await page.goto(`${WEB}/leads/${id}`))?.status()).toBe(404);
+  expect(ref).toMatch(/^[0-9a-f]{32}$/);
+  await page.goto(`${WEB}/leads/${ref}`);
   const card = page.locator('article.lead');
   await expect(card).toContainText('Outside area codes');
   await expect(card).not.toContainText('Do not call or text');

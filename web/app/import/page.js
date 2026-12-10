@@ -76,8 +76,8 @@ export default async function Import() {
                       </p>
                       {s.result && <p>{s.result}</p>}
                     </div>
-                    {(s.lead_ids || []).map((id) => (
-                      <Link key={id} className="btn small" href={`/leads/${id}`}>
+                    {(s.lead_refs || []).map((/** @type {string} */ ref) => (
+                      <Link key={ref} className="btn small" href={`/leads/${ref}`}>
                         Open lead
                       </Link>
                     ))}

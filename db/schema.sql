@@ -617,3 +617,8 @@ create table if not exists github_run_minutes (
   counted_at timestamptz not null default now()
 );
 create index if not exists github_run_minutes_created_idx on github_run_minutes (created_at);
+
+-- 2026-12-10 (Thomas): a lead's page address uses a long random id (/leads/<ref>), not its row number,
+-- so the addresses cannot be counted through. Existing leads get theirs when the column is added.
+alter table leads add column if not exists ref text not null default replace(gen_random_uuid()::text, '-', '');
+create unique index if not exists leads_ref_idx on leads (ref);

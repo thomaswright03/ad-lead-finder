@@ -43,7 +43,7 @@ export default function MyLeads({ leads, stage, base, who }) {
         <ul className="my-list">
           {shown.slice(0, 200).map((l) => (
             <li key={l.id}>
-              <Link href={`/profile/leads/${l.id}`} className="my-lead">
+              <Link href={`/profile/leads/${l.ref}`} className="my-lead">
                 <span className={`stage-dot s-${l.at.key}`} aria-hidden="true" />
                 <span className="my-lead-main">
                   <b>{l.business || 'A lead'}</b>

@@ -65,7 +65,7 @@ export function callOrderMail(lead, summary, { by = '', link = '', emailed = fal
       `${business} ordered on a call${by ? ` with ${by}` : ''} and has the pay link. Nothing is charged until they pay there; you get another email when they do.\n\n` +
       `The order: ${summary}\n\n` +
       `${emailed && texted ? 'The pay link was emailed and texted to them' : emailed ? 'The pay link was emailed to them' : texted ? 'The pay link was texted to them' : 'The pay link was NOT emailed or texted to them (the caller has it to pass on)'}: ${link}\n\n` +
-      `${lead?.id ? `${appUrl()}/leads/${lead.id}` : appUrl()}`,
+      `${lead?.ref ? `${appUrl()}/leads/${lead.ref}` : appUrl()}`,
   };
 }
 

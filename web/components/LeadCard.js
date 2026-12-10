@@ -33,7 +33,7 @@ export default async function LeadCard({ lead }) {
       <header className="lead-head">
         <div>
           <h2>
-            <Link href={`/leads/${lead.id}`}>{lead.business}</Link>
+            <Link href={`/leads/${lead.ref}`}>{lead.business}</Link>
             <SpanishMark lead={lead} />
           </h2>
           <p className="muted">{facts.join(' · ')}</p>

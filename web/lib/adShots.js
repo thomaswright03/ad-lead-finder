@@ -53,6 +53,7 @@ export async function recentShots(limit = 20) {
   await ensureSchema();
   // The pictures by their random tokens (shown at /api/pictures/<token>), in the order they came.
   return sql`select s.id, s.note, s.status, s.result, s.lead_ids, s.created_at, s.done_at,
+      coalesce((select array_agg(x.ref order by x.id) from leads x where x.id = any(s.lead_ids)), '{}') as lead_refs,
       coalesce((select array_agg(m.token order by m.id) from text_media m where m.id = any(s.media_ids)), '{}') as pictures
     from ad_shots s order by s.created_at desc limit ${limit}`;
 }
