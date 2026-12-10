@@ -187,6 +187,17 @@ test('all leads on a phone: a card per lead, every phone number on one line', as
   expect(Math.max(...heights)).toBe(1);
 });
 
+test('Import on a phone: the page does not scroll sideways (the hidden file input stays 1px wide)', async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 812 });
+  await signIn(page);
+  await page.goto(`${WEB}/import`);
+  await expect(page.getByText('Choose a CSV file').first()).toBeVisible();
+  const { scrollWidth, clientWidth } = await page.evaluate(() => ({ scrollWidth: document.documentElement.scrollWidth, clientWidth: document.documentElement.clientWidth }));
+  expect(scrollWidth).toBeLessThanOrEqual(clientWidth);
+  const input = await page.locator('input[type="file"]').boundingBox();
+  expect(input === null || input.width <= 2).toBe(true);
+});
+
 test('/admin has an Important "Texts to leads go out" row, Down without Twilio', async ({ page, context }) => {
   const token = createHash('sha256').update(`calls-admin:${PASSWORDS.adminUser}:${PASSWORDS.admin}`).digest('hex');
   await context.addCookies([{ name: 'admin_auth', value: token, url: `${WEB}/admin` }]);
