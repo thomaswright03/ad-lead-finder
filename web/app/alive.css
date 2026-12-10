@@ -277,7 +277,7 @@ kbd { display: none; }
 /* ---- The owner viewing the app as one of their people (components/Nav.js, lib/auth.js) ---- */
 .viewing-bar { position: fixed; z-index: 45; top: 8px; right: 12px; display: flex; align-items: center; gap: var(--space-3); padding: 6px 6px 6px 12px; border-radius: 999px; font-size: var(--fs-sm); color: #3b2500;
   background: linear-gradient(135deg, #ffd76a, #f5a524); box-shadow: 0 10px 28px -8px rgba(245, 165, 36, .7), inset 0 1px 0 rgba(255, 255, 255, .5); animation: drop .5s var(--ease-spring) backwards; }
-.viewing-bar > span:nth-child(2) { display: grid; line-height: 1.2; }
+.viewing-bar > span:not(.viewing-eye) { display: grid; line-height: 1.2; }
 .viewing-bar small { font-size: var(--fs-3xs); opacity: .8; }
 .viewing-bar .btn { border-radius: 999px; background: #3b2500; color: #ffe9b0; border-color: transparent; font-weight: 700; white-space: nowrap; }
 .viewing-eye { width: 22px; height: 22px; flex: none; border-radius: 50%; background: #3b2500 radial-gradient(circle, #ffd76a 0 3px, transparent 4px); box-shadow: 0 0 0 0 rgba(59, 37, 0, .5); animation: ping-view 2.4s var(--ease-out) infinite; }
@@ -289,3 +289,551 @@ body:has(.viewing-bar)::after { content: ""; position: fixed; inset: 0; z-index:
 .card.view-as .btn { white-space: nowrap; flex: none; }
 @media (max-width: 720px) { .viewing-bar { top: auto; bottom: 10px; left: 10px; right: 10px; border-radius: 18px; justify-content: space-between; } .card.view-as { flex-direction: column; align-items: flex-start; } body:has(.viewing-bar) .undo-slot { bottom: 84px; } }
 @media (prefers-reduced-motion: reduce) { .viewing-bar, .viewing-eye { animation: none; } }
+
+/* ================= Import and Payouts in the new look ================= */
+
+/* ---- Import: the screenshot way in as a hero, the list form as its own card ---- */
+.card.shots {
+  position: relative;
+  overflow: hidden;
+}
+.card.shots::after {
+  content: '';
+  position: absolute;
+  width: 380px;
+  height: 380px;
+  right: -140px;
+  top: -200px;
+  border-radius: 50%;
+  pointer-events: none;
+  background: radial-gradient(closest-side, color-mix(in srgb, var(--call-2) 16%, transparent), transparent);
+}
+.shots-hero {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-6);
+  flex-wrap: wrap;
+}
+.shots-hero h2 {
+  margin: var(--space-1) 0 0;
+  font-size: var(--fs-2xl);
+}
+.shots-number {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  justify-items: center;
+  gap: var(--space-2);
+  padding: var(--space-4) var(--space-6);
+  border-radius: 20px;
+  color: var(--call-ink);
+  background: linear-gradient(135deg, var(--call), var(--call-2));
+  box-shadow:
+    0 18px 36px -14px color-mix(in srgb, var(--call) 70%, transparent),
+    inset 0 1px 0 rgba(255, 255, 255, 0.28);
+  animation: rise-in 0.6s var(--ease-spring) 0.15s backwards;
+}
+.shots-number span {
+  font-size: var(--fs-2xs);
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  opacity: 0.85;
+}
+.shots-number b {
+  font-size: var(--fs-2xl);
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.shots-number .btn {
+  background: rgba(255, 255, 255, 0.2);
+  border-color: rgba(255, 255, 255, 0.35);
+  color: inherit;
+  padding: 4px 14px;
+  min-height: 0;
+  font-size: var(--fs-xs);
+  border-radius: 999px;
+}
+.shots-rules,
+.card.shots > details.clear {
+  margin-top: var(--space-4);
+  padding: var(--space-3) var(--space-4);
+  border-radius: 14px;
+  border: 1px solid var(--line);
+  background: color-mix(in srgb, var(--soft) 60%, transparent);
+  transition:
+    border-color var(--t-fast) var(--ease),
+    background-color var(--t-fast) var(--ease);
+}
+.card.shots > details.clear {
+  margin-top: var(--space-2);
+  max-width: none;
+}
+.shots-rules:hover,
+.card.shots > details.clear:hover {
+  border-color: color-mix(in srgb, var(--accent) 40%, var(--line));
+}
+.shots-rules summary,
+.card.shots > details.clear summary {
+  cursor: pointer;
+  font-weight: 650;
+  font-size: var(--fs-sm);
+}
+.shots-rules[open] p {
+  animation: lede-open 0.4s var(--ease-out);
+  margin-bottom: 0;
+}
+.card.shots h3.sub {
+  margin: var(--space-5) 0 0;
+}
+.shotlist {
+  gap: var(--space-2);
+  margin-top: var(--space-3);
+}
+.shotlist li.shot {
+  align-items: center;
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--card);
+  animation: rise-in 0.45s var(--ease-out) backwards;
+  animation-delay: calc(min(var(--n, 0), 10) * 50ms + 150ms);
+  transition:
+    transform var(--t-med) var(--ease-out),
+    box-shadow var(--t-med) var(--ease-out);
+}
+.shotlist li.shot:hover {
+  transform: translateY(-2px);
+  box-shadow: var(--shadow-sm);
+}
+.shotlist li.shot:nth-child(2) {
+  --n: 1;
+}
+.shotlist li.shot:nth-child(3) {
+  --n: 2;
+}
+.shotlist li.shot:nth-child(4) {
+  --n: 3;
+}
+.shotlist li.shot:nth-child(n + 5) {
+  --n: 4;
+}
+.shot-main {
+  flex: 1;
+  min-width: 0;
+}
+.shot-main p {
+  margin: 0;
+}
+.shot-main p + p {
+  margin-top: var(--space-1);
+  font-size: var(--fs-sm);
+}
+.pill.shotstatus.done {
+  color: var(--good);
+  background: color-mix(in srgb, var(--good) 13%, transparent);
+}
+.pill.shotstatus.failed {
+  color: var(--bad);
+  background: color-mix(in srgb, var(--bad) 12%, transparent);
+}
+.pill.shotstatus.new {
+  color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 13%, transparent);
+  animation: pulse-soft 1.4s var(--ease-in-out) infinite alternate;
+}
+@keyframes pulse-soft {
+  from {
+    opacity: 0.55;
+  }
+  to {
+    opacity: 1;
+  }
+}
+.shotpics img {
+  width: 44px;
+  height: 78px;
+  border-radius: 9px;
+  transition: transform var(--t-med) var(--ease-spring);
+}
+.shotpics img:hover {
+  transform: scale(1.6);
+  position: relative;
+  z-index: 2;
+}
+.card.addlist h2 {
+  margin: var(--space-1) 0 var(--space-1);
+}
+.card.addlist .importform {
+  margin-top: var(--space-4);
+}
+.importform textarea {
+  min-height: 150px;
+  font-family: ui-monospace, 'SF Mono', Menlo, monospace;
+  font-size: var(--fs-sm);
+  line-height: 1.6;
+}
+.file-pick.drop {
+  padding: var(--space-4);
+  border: 1.5px dashed color-mix(in srgb, var(--accent) 35%, var(--line));
+  border-radius: 16px;
+  background: color-mix(in srgb, var(--accent) 4%, transparent);
+  transition:
+    border-color var(--t-fast) var(--ease),
+    background-color var(--t-fast) var(--ease);
+}
+.file-pick.drop:hover,
+.file-pick.drop.has {
+  border-color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 8%, transparent);
+}
+.file-pick.drop.has {
+  border-style: solid;
+}
+.file-pick.drop svg {
+  width: 26px;
+  height: 26px;
+  flex: none;
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  transition: transform var(--t-med) var(--ease-spring);
+}
+.file-pick.drop:hover svg {
+  transform: translateY(-3px);
+}
+.check.consent {
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: color-mix(in srgb, var(--soft) 60%, transparent);
+  transition:
+    border-color var(--t-fast) var(--ease),
+    background-color var(--t-med) var(--ease),
+    box-shadow var(--t-med) var(--ease);
+}
+.check.consent:has(input:checked) {
+  border-color: var(--call);
+  background: color-mix(in srgb, var(--call) 9%, transparent);
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--call) 12%, transparent);
+}
+.check.consent input {
+  accent-color: var(--call);
+}
+.check.consent .muted {
+  font-size: var(--fs-sm);
+}
+@media (max-width: 640px) {
+  .shots-number {
+    width: 100%;
+  }
+}
+
+/* ---- Payouts: month switch, totals on top, a card per person ---- */
+.pay-month {
+  display: inline-grid;
+  grid-auto-flow: column;
+  align-items: center;
+  gap: var(--space-1);
+  padding: var(--space-1);
+  margin: var(--space-3) 0 0;
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--ink) 6%, transparent);
+}
+.pay-month a,
+.pay-month b {
+  padding: var(--space-2) var(--space-4);
+  border-radius: 10px;
+  font-size: var(--fs-sm);
+  white-space: nowrap;
+}
+.pay-month a {
+  color: var(--muted);
+  font-weight: 600;
+  text-decoration: none;
+  transition:
+    color var(--t-fast) var(--ease),
+    background-color var(--t-fast) var(--ease);
+}
+.pay-month a:hover {
+  color: var(--ink);
+  background: color-mix(in srgb, var(--card) 60%, transparent);
+}
+.pay-month b {
+  background: var(--card);
+  box-shadow: var(--shadow-sm);
+  animation: pill-pop 0.35s var(--ease-spring);
+}
+.pay-month span:empty {
+  display: none;
+}
+.pay-hero {
+  margin-bottom: var(--space-5);
+}
+.rs-money.settled {
+  background: linear-gradient(135deg, var(--call), var(--call-2));
+  color: var(--call-ink);
+  box-shadow:
+    0 22px 44px -18px color-mix(in srgb, var(--call) 70%, transparent),
+    inset 0 1px 0 rgba(255, 255, 255, 0.25);
+}
+.card.payout {
+  position: relative;
+  overflow: hidden;
+}
+.payout-head {
+  align-items: center;
+  justify-content: flex-start;
+}
+.payout-head .profile-avatar {
+  flex: none;
+}
+.payout-head h2 {
+  flex: 1;
+}
+.pay-terms {
+  display: flex;
+  gap: var(--space-2);
+  flex-wrap: wrap;
+}
+.pay-terms .pill.code {
+  color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 12%, transparent);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.02em;
+}
+.pay-to {
+  padding: var(--space-2) var(--space-3);
+  border-radius: 14px;
+  border: 1px solid var(--line);
+  background: color-mix(in srgb, var(--soft) 60%, transparent);
+}
+.payout .tiles .hot {
+  background: linear-gradient(135deg, color-mix(in srgb, #f59e0b 20%, var(--card)), var(--card));
+  border-color: color-mix(in srgb, #f59e0b 45%, var(--line));
+  box-shadow: 0 12px 26px -14px rgba(245, 158, 11, 0.6);
+}
+.payout .tiles .hot b {
+  color: #d98a06;
+}
+:root[data-theme='dark'] .payout .tiles .hot b {
+  color: #ffcf6b;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='light']) .payout .tiles .hot b {
+    color: #ffcf6b;
+  }
+}
+.pay-progress {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  margin-top: var(--space-3);
+}
+.pay-progress .goal-bar {
+  flex: 1;
+  max-width: none;
+}
+.pay-progress .goal-bar i {
+  background: linear-gradient(90deg, var(--call), var(--call-2));
+}
+.pay-progress small {
+  color: var(--muted);
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+@media (min-width: 561px) {
+  table.payout-rows.stack {
+    display: table;
+    margin-top: 0;
+  }
+}
+@media (max-width: 560px) {
+  table.payout-rows.stack td.num {
+    text-align: left;
+  }
+  table.payout-rows.stack tr {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    column-gap: var(--space-4);
+  }
+  table.payout-rows.stack td {
+    width: auto;
+  }
+  table.payout-rows.stack td.cell-name {
+    order: -1;
+  }
+  table.payout-rows.stack td.cell-name,
+  table.payout-rows.stack td:nth-child(4),
+  table.payout-rows.stack td:last-child {
+    grid-column: 1 / -1;
+  }
+}
+.payout-rows tbody tr {
+  transition: background-color var(--t-fast) var(--ease);
+  animation: rise-in 0.4s var(--ease-out) backwards;
+}
+.payout-rows tbody tr:nth-child(2) {
+  animation-delay: 50ms;
+}
+.payout-rows tbody tr:nth-child(3) {
+  animation-delay: 100ms;
+}
+.payout-rows tbody tr:nth-child(n + 4) {
+  animation-delay: 150ms;
+}
+.payout-rows tbody tr:hover {
+  background: color-mix(in srgb, var(--accent) 5%, transparent);
+}
+.payout-rows th {
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  font-size: var(--fs-3xs);
+  padding-bottom: var(--space-3);
+}
+.payout-rows td.cell-name {
+  font-weight: 650;
+  color: var(--ink);
+}
+.pill.pay-st {
+  white-space: normal;
+}
+.pill.pay-st.owed {
+  color: #b97a06;
+  background: rgba(245, 158, 11, 0.16);
+}
+:root[data-theme='dark'] .pill.pay-st.owed {
+  color: #ffcf6b;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='light']) .pill.pay-st.owed {
+    color: #ffcf6b;
+  }
+}
+.pill.pay-st.done {
+  color: var(--good);
+  background: color-mix(in srgb, var(--good) 13%, transparent);
+}
+.pill.pay-st.gone {
+  color: var(--muted);
+}
+.payout-rows form.inline {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  opacity: 0.55;
+  transition: opacity var(--t-fast) var(--ease);
+}
+.payout-rows tr:hover form.inline,
+.payout-rows form.inline:focus-within {
+  opacity: 1;
+}
+.payout-rows input.tiny {
+  width: 110px;
+  padding: 4px 10px;
+  font-size: var(--fs-xs);
+  border-radius: 999px;
+}
+.pay-now {
+  align-items: center;
+  gap: var(--space-3);
+  flex-wrap: wrap;
+  padding: var(--space-3);
+  border-radius: 16px;
+  background: color-mix(in srgb, var(--call) 7%, transparent);
+  border: 1px solid color-mix(in srgb, var(--call) 25%, var(--line));
+}
+.btn.primary.paid-btn,
+.btn.primary.paid-btn:hover {
+  background: linear-gradient(135deg, var(--call), var(--call-2));
+  color: var(--call-ink);
+  box-shadow:
+    0 12px 26px -10px color-mix(in srgb, var(--call) 65%, transparent),
+    inset 0 1px 0 rgba(255, 255, 255, 0.25);
+}
+.payout details.edit,
+.pay-house details.edit {
+  margin-top: var(--space-3);
+  padding: var(--space-3) var(--space-4);
+  border-radius: 14px;
+  border: 1px solid var(--line);
+  background: color-mix(in srgb, var(--soft) 50%, transparent);
+}
+.payout details.edit summary,
+.pay-house details.edit summary {
+  cursor: pointer;
+  font-weight: 650;
+  font-size: var(--fs-sm);
+}
+.payout details.edit[open] > :not(summary) {
+  animation: lede-open 0.35s var(--ease-out);
+}
+.pay-house h2,
+.pay-add h2 {
+  margin: var(--space-1) 0;
+}
+.pay-add .people-form {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-3) var(--space-4);
+  max-width: 760px;
+  margin-top: var(--space-4);
+}
+.pay-add .people-form label {
+  margin: 0;
+}
+.pay-add .people-form input {
+  width: 100%;
+  max-width: none;
+}
+.pay-add .people-form > .btn,
+.pay-add .people-form > .error,
+.pay-add .people-form > .notice {
+  grid-column: 1 / -1;
+  justify-self: start;
+}
+@media (max-width: 720px) {
+  .pay-add .people-form {
+    grid-template-columns: 1fr;
+  }
+  .pay-month {
+    display: grid;
+    grid-auto-columns: 1fr;
+    width: 100%;
+  }
+  .pay-month a,
+  .pay-month b {
+    text-align: center;
+    padding-inline: var(--space-2);
+  }
+  .pay-progress {
+    flex-direction: column;
+    align-items: stretch;
+    gap: var(--space-1);
+  }
+  .pay-progress .goal-bar {
+    flex: none;
+  }
+  .payout-rows form.inline {
+    opacity: 1;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .shots-number,
+  .shotlist li.shot,
+  .pill.shotstatus.new,
+  .pay-month b,
+  .payout-rows tbody tr,
+  .shots-rules[open] p,
+  .payout details.edit[open] > :not(summary) {
+    animation: none;
+  }
+  .shotlist li.shot:hover,
+  .shotpics img:hover,
+  .file-pick.drop:hover svg {
+    transform: none;
+  }
+}

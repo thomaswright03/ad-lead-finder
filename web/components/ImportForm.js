@@ -10,7 +10,7 @@ export default function ImportForm() {
   const [state, action, busy] = useActionState(importLeads, null);
   const [file, setFile] = useState('');
   return (
-    <form action={action} className="card importform">
+    <form action={action} className="importform">
       <label className="field">
         <span className="group-title">Paste your list</span>
         <textarea name="list" rows={8} placeholder={EXAMPLE} />
@@ -18,7 +18,10 @@ export default function ImportForm() {
       {/* The same styled button as the Do Not Call page's file picker, with the chosen name beside it. */}
       <div className="field">
         <span className="group-title">Or choose a CSV file</span>
-        <span className="row file-pick">
+        <span className={`row file-pick drop${file ? ' has' : ''}`}>
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M12 16V5m0 0-4 4m4-4 4 4M5 15v3a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-3" />
+          </svg>
           <label className="btn">
             {file ? 'Choose another file' : 'Choose a CSV file'}
             <input type="file" name="file" accept=".csv,.txt,text/csv,text/plain" className="sr-only" onChange={(e) => setFile(e.currentTarget.files?.[0]?.name || '')} />
@@ -26,7 +29,7 @@ export default function ImportForm() {
           <span className="muted">{file || 'No file chosen'}</span>
         </span>
       </div>
-      <label className="check">
+      <label className="check consent">
         <input type="checkbox" name="text_ok" value="yes" />
         <span>
           <b>Everyone on this list said yes on a call to being texted.</b>

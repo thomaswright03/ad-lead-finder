@@ -1,5 +1,7 @@
 import { listAreas } from '@/lib/areas';
 import Link from 'next/link';
+import CopyButton from '@/components/CopyButton';
+import HowSteps from '@/components/HowSteps';
 import ImportForm from '@/components/ImportForm';
 import Nav from '@/components/Nav';
 import ShotPhones from '@/components/ShotPhones';
@@ -26,6 +28,7 @@ export default async function Import() {
   const owner = await isOwner();
   const phones = await shotPhones().catch(logged('Import: shotPhones()', []));
   const shots = await safe(recentShots(), []);
+  const number = appNumber();
   return (
     <>
       <Nav current="import" />
@@ -33,42 +36,64 @@ export default async function Import() {
         <h1>Import leads</h1>
 
         <section className="card shots">
-          <h2>Text a screenshot of a weak ad</h2>
-          <p className="muted">
-            See a bad Instagram or Facebook ad? Screenshot it and text the picture to <b>{appNumber()}</b> from your phone. No grading: the business goes straight to the top of
-            Call today. The phone number is read off the ad, or found on Google Maps when the ad has none. Screenshot leads skip the Do Not Call check, since you picked them
-            yourself. A number outside our area codes ({listAreas()}) is still called and texted, marked &ldquo;Outside area codes&rdquo;. Up to 4 pictures a text.
-          </p>
+          <div className="shots-hero">
+            <div>
+              <p className="goal-kicker">Fastest way in</p>
+              <h2>Text a screenshot of a weak ad</h2>
+              <HowSteps kind="shot" />
+            </div>
+            <div className="shots-number">
+              <span>Text the picture to</span>
+              <b>{number}</b>
+              {/^\(/.test(number) && <CopyButton text={number} label="Copy number" />}
+            </div>
+          </div>
+          <details className="shots-rules">
+            <summary>How it works, and the rules</summary>
+            <p className="muted">
+              See a bad Instagram or Facebook ad? Screenshot it and text the picture to <b>{number}</b> from your phone. No grading: the business goes straight to the top of Call
+              today. The phone number is read off the ad, or found on Google Maps when the ad has none. Screenshot leads skip the Do Not Call check, since you picked them yourself.
+              A number outside our area codes ({listAreas()}) is still called and texted, marked &ldquo;Outside area codes&rdquo;. Up to 4 pictures a text.
+            </p>
+          </details>
           {owner && <ShotPhones phones={phones} />}
           {shots.length > 0 && (
-            <ul className="shotlist">
-              {shots.map((s) => (
-                <li key={s.id}>
-                  <div className="shotpics">
-                    {(s.media_ids || []).slice(0, 4).map((m) => (
-                      <img key={m} src={`/api/texts/media/${m}`} alt="Your screenshot" loading="lazy" />
-                    ))}
-                  </div>
-                  <div>
-                    <p>
-                      <b className={`shotstatus ${s.status}`}>{STATUS[s.status] || s.status}</b> <span className="muted">{fmtTime(s.created_at)}</span>
-                    </p>
-                    {s.result && <p>{s.result}</p>}
+            <>
+              <h3 className="sub">Your latest screenshots</h3>
+              <ul className="shotlist">
+                {shots.map((s) => (
+                  <li key={s.id} className={`shot ${s.status}`}>
+                    {(s.media_ids || []).length > 0 && (
+                      <div className="shotpics">
+                        {(s.media_ids || []).slice(0, 4).map((m) => (
+                          <img key={m} src={`/api/texts/media/${m}`} alt="Your screenshot" loading="lazy" />
+                        ))}
+                      </div>
+                    )}
+                    <div className="shot-main">
+                      <p>
+                        <b className={`pill shotstatus ${s.status}`}>{STATUS[s.status] || s.status}</b> <span className="muted">{fmtTime(s.created_at)}</span>
+                      </p>
+                      {s.result && <p>{s.result}</p>}
+                    </div>
                     {(s.lead_ids || []).map((id) => (
-                      <Link key={id} className="btn" href={`/leads/${id}`}>
+                      <Link key={id} className="btn small" href={`/leads/${id}`}>
                         Open lead
                       </Link>
                     ))}
-                  </div>
-                </li>
-              ))}
-            </ul>
+                  </li>
+                ))}
+              </ul>
+            </>
           )}
         </section>
 
-        <h2>Add a list</h2>
-        <p className="muted">Add your own list. Each line needs a business name and a phone number. A number that is already here is not added twice.</p>
-        <ImportForm />
+        <section className="card addlist">
+          <p className="goal-kicker">Your own list</p>
+          <h2>Add a list</h2>
+          <p className="muted">Each line needs a business name and a phone number. A number that is already here is not added twice.</p>
+          <ImportForm />
+        </section>
       </main>
     </>
   );

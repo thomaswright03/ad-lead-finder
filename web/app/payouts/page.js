@@ -68,6 +68,24 @@ export default async function Payouts({ searchParams }) {
       ${owner ? sql`` : sql`and person = ${nameKey(me.name)}`}
     group by person`;
 
+  // Each person's numbers for the month, worked out once: the cards below and the totals on top use them.
+  /** @type {{ p: any, mine: any[], live: any[], sold: number, earned: number, unpaid: number, takeBack: { n: number, cents: number }, covers: boolean, owed: number }[]} */
+  const cards = people.map((p) => {
+    const mine = rows.filter((r) => r.person === p.key);
+    const live = mine.filter((r) => !r.removed_at);
+    const sold = live.reduce((a, r) => a + r.amount_cents, 0);
+    const earned = live.reduce((a, r) => a + r.cents, 0);
+    const unpaid = live.filter((r) => !r.paid_out_at).reduce((a, r) => a + r.cents, 0);
+    const takeBack = back.find((b) => b.person === p.key) || { n: 0, cents: 0 };
+    // A refund on an order already paid out comes off what is owed now. If it is more than
+    // this month's share, it waits for a month that covers it.
+    const covers = takeBack.cents > 0 && unpaid >= takeBack.cents;
+    const owed = covers ? unpaid - takeBack.cents : unpaid;
+    return { p, mine, live, sold, earned, unpaid, takeBack, covers, owed };
+  });
+  const sum = (/** @type {'sold' | 'earned' | 'owed'} */ k) => cards.reduce((a, c) => a + c[k], 0);
+  const orders = cards.reduce((a, c) => a + c.live.length, 0);
+
   return (
     <>
       <Nav current="payouts" />
@@ -83,11 +101,44 @@ export default async function Payouts({ searchParams }) {
             ? "Each person's share of the flyers they sold. A sale is theirs when they imported the lead, logged a call on it or texted it before the moment it was paid, however long before. Only the first order from a business counts. What they do after the payment does not count, and notes or edits alone do not either. A sale also counts when the customer used their own promo code."
             : 'Your share of the flyers you sold. A sale is yours when you imported the lead, logged a call on it or texted it before the moment it was paid, however long before. Only the first order from a business counts. What you do after the payment does not count, and notes or edits alone do not either. A sale also counts when the customer used your promo code.'}
         </p>
-        <div className="month-pick">
-          <a href={`/payouts?m=${shift(month, -1)}`}>← {monthName(shift(month, -1))}</a>
+        <div className="pay-month">
+          <a href={`/payouts?m=${shift(month, -1)}`} aria-label={`Go to ${monthName(shift(month, -1))}`}>
+            ← {monthName(shift(month, -1))}
+          </a>
           <b>{monthName(month)}</b>
-          {month < today().slice(0, 7) ? <a href={`/payouts?m=${shift(month, 1)}`}>{monthName(shift(month, 1))} →</a> : <span />}
+          {month < today().slice(0, 7) ? (
+            <a href={`/payouts?m=${shift(month, 1)}`} aria-label={`Go to ${monthName(shift(month, 1))}`}>
+              {monthName(shift(month, 1))} →
+            </a>
+          ) : (
+            <span />
+          )}
         </div>
+
+        {people.length > 0 && (
+          <div className="rs-hero pay-hero">
+            <div className={`rs-money${sum('owed') ? '' : ' settled'}`}>
+              <span>{owner ? 'Still to pay out' : 'Still coming to you'}</span>
+              <b>{dollars(sum('owed'))}</b>
+              <small>{sum('owed') ? `for ${monthName(month)}` : `all settled for ${monthName(month)}`}</small>
+            </div>
+            <div className="rs-kpi">
+              <span>Flyer orders</span>
+              <b>{orders}</b>
+              <small>{owner ? 'sold by your people' : 'sold by you'}</small>
+            </div>
+            <div className="rs-kpi">
+              <span>Customers paid</span>
+              <b>{dollars(sum('sold'))}</b>
+              <small>on those orders</small>
+            </div>
+            <div className="rs-kpi">
+              <span>{owner ? 'Shares earned' : 'Your share'}</span>
+              <b>{dollars(sum('earned'))}</b>
+              <small>{sum('earned') ? `${dollars(sum('earned') - cards.reduce((a, c) => a + c.unpaid, 0))} paid out so far` : 'nothing yet'}</small>
+            </div>
+          </div>
+        )}
 
         {people.length === 0 && (
           <div className="card">
@@ -95,26 +146,21 @@ export default async function Payouts({ searchParams }) {
           </div>
         )}
 
-        {people.map((p) => {
-          const mine = rows.filter((r) => r.person === p.key);
-          const live = mine.filter((r) => !r.removed_at);
-          const sold = live.reduce((a, r) => a + r.amount_cents, 0);
-          const earned = live.reduce((a, r) => a + r.cents, 0);
-          const unpaid = live.filter((r) => !r.paid_out_at).reduce((a, r) => a + r.cents, 0);
-          const takeBack = back.find((b) => b.person === p.key) || { n: 0, cents: 0 };
-          // A refund on an order already paid out comes off what is owed now. If it is more than
-          // this month's share, it waits for a month that covers it.
-          const covers = takeBack.cents > 0 && unpaid >= takeBack.cents;
-          const owed = covers ? unpaid - takeBack.cents : unpaid;
+        {cards.map(({ p, mine, live, sold, earned, unpaid, takeBack, covers, owed }) => {
+          const paidShare = earned ? (earned - unpaid) / earned : 0;
           return (
             <section className="card payout" key={p.key}>
               <div className="payout-head">
+                <span className="profile-avatar" aria-hidden="true">
+                  {p.name.charAt(0).toUpperCase()}
+                </span>
                 <h2>
                   {p.name}
                   {!p.active && <span className="chip quiet">sign-in off</span>}
                 </h2>
-                <span className="muted">
-                  {p.rate}% of each sale{p.code ? ` · code ${p.code}` : ''}
+                <span className="pay-terms">
+                  <span className="pill">{p.rate}% of each sale</span>
+                  {p.code ? <span className="pill code">code {p.code}</span> : null}
                 </span>
               </div>
               {owner && (
@@ -155,6 +201,16 @@ export default async function Payouts({ searchParams }) {
                   <span>still to pay out</span>
                 </div>
               </div>
+              {earned > 0 && (
+                <div className="pay-progress" title={`${dollars(earned - unpaid)} of ${dollars(earned)} paid out`}>
+                  <div className="goal-bar" aria-hidden="true">
+                    <i style={{ width: `${paidShare * 100}%` }} />
+                  </div>
+                  <small>
+                    {dollars(earned - unpaid)} of {dollars(earned)} paid out
+                  </small>
+                </div>
+              )}
               {mine.length > 0 && (
                 <div className="payout-scroll">
                   <table className="payout-rows stack">
@@ -191,11 +247,13 @@ export default async function Payouts({ searchParams }) {
                             {dollars(r.cents)}
                           </td>
                           <td data-label="Status">
-                            {r.removed_at
-                              ? `Removed: ${r.removed_why}${r.paid_out_at ? (r.taken_back_at ? ' (taken back)' : ' (already paid out, to take back)') : ''}`
-                              : r.paid_out_at
-                                ? `Paid out ${dayOf(r.paid_out_at)}`
-                                : 'Owed'}
+                            <span className={`pill pay-st ${r.removed_at ? 'gone' : r.paid_out_at ? 'done' : 'owed'}`}>
+                              {r.removed_at
+                                ? `Removed: ${r.removed_why}${r.paid_out_at ? (r.taken_back_at ? ' (taken back)' : ' (already paid out, to take back)') : ''}`
+                                : r.paid_out_at
+                                  ? `Paid out ${dayOf(r.paid_out_at)}`
+                                  : 'Owed'}
+                            </span>
                           </td>
                           {owner && (
                             <td>
@@ -232,11 +290,11 @@ export default async function Payouts({ searchParams }) {
                 </p>
               )}
               {owner && (owed > 0 || covers) && unpaid > 0 && (
-                <form action={markPaidOut} className="row">
+                <form action={markPaidOut} className="row pay-now">
                   <input type="hidden" name="person" value={p.key} />
                   <input type="hidden" name="month" value={month} />
                   {covers && <input type="hidden" name="take_back" value="yes" />}
-                  <button className="btn primary">
+                  <button className="btn primary paid-btn">
                     I paid {p.name} {dollars(owed)} for {monthName(month)}
                     {p.pay_method ? ` by ${PAY_METHODS[p.pay_method]?.name || p.pay_method}` : ''}
                   </button>
@@ -250,7 +308,8 @@ export default async function Payouts({ searchParams }) {
 
         {owner && (
           <>
-            <section className="card">
+            <section className="card pay-house">
+              <p className="goal-kicker">All yours</p>
               <h2>Not credited to anyone</h2>
               <p className="muted">
                 {house.length
@@ -291,7 +350,8 @@ export default async function Payouts({ searchParams }) {
                 </details>
               )}
             </section>
-            <section className="card">
+            <section className="card pay-add">
+              <p className="goal-kicker">Grow the team</p>
               <h2>Add a person</h2>
               <p className="muted">
                 They get a link to choose their own password. From then on everything they do on a lead is kept under their name with the time. Do not give them the app&apos;s own

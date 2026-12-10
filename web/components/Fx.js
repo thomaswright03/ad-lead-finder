@@ -7,7 +7,7 @@ const LIT = '.card, .tiles div, .rs-kpi, .rs-money, .cc-big, .cc-sub, .list li, 
 const PRESS = '.btn, .callbtn, .cc-big, .cc-sub, .chip, .alert-chip';
 // Headline numbers that roll up from zero when a page opens, and long page intros that fold to one line.
 const NUMBERS = '.tiles b, .rs-kpi b, .rs-money b, .funnel-n, .dnc-stats b, .cs-big';
-const INTROS = 'main h1 + p.muted, main .rs-top p.muted';
+const INTROS = 'main h1 + p.muted, main .rs-top p.muted, main .pagehead + p.muted';
 const PLAIN_NUMBER = /^(\$?)(\d[\d,]*)(\.\d+)?(%?)$/;
 
 const calm = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -80,6 +80,18 @@ function roll(/** @type {HTMLElement} */ el, /** @type {number} */ delay) {
   requestAnimationFrame(step);
 }
 
+/** A long intro folds to one line that opens when tapped (the words stay in the page for a screen reader). */
+function foldIntros() {
+  document.querySelectorAll(INTROS).forEach((p) => {
+    if (!(p instanceof HTMLElement) || (p.textContent || '').length < 110 || p.classList.contains('lede')) return;
+    p.classList.add('lede');
+    p.tabIndex = 0;
+    p.setAttribute('role', 'button');
+    p.setAttribute('aria-expanded', 'false');
+    p.title = 'Show the full explanation';
+  });
+}
+
 /**
  * Small touches of motion for the whole app, from one pair of listeners (no work per element):
  * a glow that follows the pointer across cards and rows, and a ripple from the point a button is
@@ -92,17 +104,27 @@ export default function Fx() {
   // Each time a page opens: its headline numbers roll up, and a long intro folds to one line
   // that opens when tapped (the words stay in the page, so a screen reader still reads them all).
   useEffect(() => {
-    document.querySelectorAll(INTROS).forEach((p) => {
-      if (!(p instanceof HTMLElement) || (p.textContent || '').length < 110 || p.classList.contains('lede')) return;
-      p.classList.add('lede');
-      p.tabIndex = 0;
-      p.setAttribute('role', 'button');
-      p.setAttribute('aria-expanded', 'false');
-      p.title = 'Show the full explanation';
-    });
+    foldIntros();
     if (calm()) return;
     document.querySelectorAll(NUMBERS).forEach((el, k) => el instanceof HTMLElement && roll(el, Math.min(k, 8) * 70 + 250));
   }, [path, query]);
+
+  // A page can also change without its address changing (Payouts after it is unlocked): fold what arrives then too.
+  useEffect(() => {
+    let frame = 0;
+    const seen = new MutationObserver(() => {
+      if (!frame)
+        frame = requestAnimationFrame(() => {
+          frame = 0;
+          foldIntros();
+        });
+    });
+    seen.observe(document.body, { childList: true, subtree: true });
+    return () => {
+      seen.disconnect();
+      cancelAnimationFrame(frame);
+    };
+  }, []);
 
   useEffect(() => {
     const fold = (/** @type {Event} */ e) => {
