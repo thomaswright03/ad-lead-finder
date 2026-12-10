@@ -1,3 +1,4 @@
+import { randomBytes } from 'node:crypto';
 import { sql, today } from './db';
 import { mailOwner, orderAgreedMail } from './mail';
 import { optOutAlreadyRecorded, recordOptOut } from './optout';
@@ -65,7 +66,22 @@ export async function setMode(mode) {
 export { kickOn, startWorkflow };
 
 /** Starts a bot run on GitHub now. With `phone` (ten digits) the run works on that one lead only. */
-export const startBotRun = ({ phone = '', post = fetch } = {}) => startWorkflow('text-bot.yml', phone ? { phone } : null, 'bot run', { post, agent: 'lead-calls' });
+export const startBotRun = async ({ phone = '', post = fetch } = {}) => {
+  // The phone number never goes to GitHub: a public run page shows its inputs. The run gets a random
+  // reference instead, and the bot looks the number up in the database (leadfinder/textbot.py, --ref).
+  let inputs = null;
+  const digits = tenDigits(phone);
+  if (digits) {
+    const ref = randomBytes(8).toString('hex');
+    try {
+      await sql`insert into bot_settings (key, value) values (${`kick:${ref}`}, ${digits})`;
+      inputs = { ref };
+    } catch {
+      inputs = null; // the run then works on everyone who is waiting, which includes this lead
+    }
+  }
+  return startWorkflow('text-bot.yml', inputs, 'bot run', { post, agent: 'lead-calls' });
+};
 
 export { textingHours };
 

@@ -33,7 +33,7 @@ from pathlib import Path
 
 import yaml
 
-from .enrich import DEFAULT_TEMPLATES, city_of, fill_message, find_phone, is_local, lazy_score, maps_phone, messenger_link, own_site, trade_of, valid_phone, website_phone
+from .enrich import DEFAULT_TEMPLATES, city_of, fill_message, find_phone, is_local, lazy_score, maps_phone, mask_phone, messenger_link, own_site, trade_of, valid_phone, website_phone
 from .filters import FilterConfig, check_page, prefilter, shortfall
 from .output import write_csv, write_hand_csv
 from .parse import Ad
@@ -339,7 +339,7 @@ class Run:
             ad.page_name,
             n_ads,
             longest,
-            phone or "none",
+            mask_phone(phone) if phone else "none",
             source or "-",
             ", local" if lead.local_number else ", not local",
             lead.lazy_score,

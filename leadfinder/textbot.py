@@ -1022,6 +1022,7 @@ def main() -> None:
     p = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     p.add_argument("--check", action="store_true", help="only print how many leads are waiting")
     p.add_argument("--phone", default="", help="work on this one lead only (ten digits)")
+    p.add_argument("--ref", default="", help="the calling app's opaque reference to one lead (the phone number is looked up, never passed on a public run page)")
     p.add_argument("--daily", action="store_true", help="review yesterday, then have the app build the daily report")
     p.add_argument("--model", default=BOT_MODEL, help="defaults to the model pinned in claude.json")
     args = p.parse_args()
@@ -1030,6 +1031,12 @@ def main() -> None:
         log.info("Using %s", pins())
     phone = re.sub(r"\D", "", args.phone)[-10:]
     db = connect()
+    ref = re.sub(r"[^0-9a-f]", "", args.ref.lower())[:32]
+    if ref and not phone:
+        row = db.execute("select value from bot_settings where key = %s", (f"kick:{ref}",)).fetchone()
+        phone = re.sub(r"\D", "", row[0])[-10:] if row else ""
+        if not row:
+            log.info("No lead is waiting under that reference; working on everyone who is waiting")
     app = os.environ.get("CALLING_APP_URL", "").strip()
     if args.check:
         print(waiting(db, phone))
@@ -1046,6 +1053,8 @@ def main() -> None:
         return
     if not shutil.which("claude"):
         raise SystemExit("The `claude` command isn't installed.")
+    if ref:
+        db.execute("delete from bot_settings where key = %s", (f"kick:{ref}",))
     done = work(db, phone=phone, ask=lambda b, t: ask_claude(b, t, **kw), nudge=lambda b, t, s: ask_nudge(b, t, s, **kw), check=lambda d: ask_handoff(d, **kw))
     log.info("%s", done)
     log.info("Claude use: %s", usage_line())

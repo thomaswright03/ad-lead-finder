@@ -16,6 +16,13 @@ export function ensureSchema() {
       const [row] = await sql`select value from bot_settings where key = 'schema_version'`;
       if (row?.value === SCHEMA_VERSION) return;
     }
+    // A limited login (see SECURITY.md, "Separate database logins") cannot create tables and does not try:
+    // the migrate workflow applies the schema with the owner's login.
+    const [priv] = await sql`select has_schema_privilege('public', 'create') as can`;
+    if (!priv?.can) {
+      console.warn('Database schema differs from this version, and this login cannot change it: run the "Apply database schema" workflow.');
+      return;
+    }
     await sql.begin(async (tx) => {
       await tx`set local lock_timeout = '30s'`;
       await tx`select pg_advisory_xact_lock(${SCHEMA_LOCK})`;

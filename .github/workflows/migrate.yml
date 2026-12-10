@@ -1,0 +1,40 @@
+name: Apply database schema
+
+# Applies db/schema.sql to the live database with the database OWNER's login and gives the limited
+# logins (app_web, app_jobs, app_backup) their rights: scripts/migrate.mjs. The apps and the scheduled
+# jobs run with limited logins that cannot create, change or drop a table, so this is the only place the
+# schema changes. Runs when the schema changes (and by hand: Actions > Apply database schema).
+# Needs one repository secret, MIGRATE_DATABASE_URL: the owner's connection string (SECURITY.md,
+# "Separate database logins"). Without it this run only says so and ends.
+on:
+  push:
+    branches: [main]
+    paths: ["db/schema.sql", "scripts/migrate.mjs", "web/lib/schemaSql.js"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: migrate
+  cancel-in-progress: false
+
+jobs:
+  migrate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      MIGRATE_DATABASE_URL: ${{ secrets.MIGRATE_DATABASE_URL }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version: 22
+      - name: Apply the schema and the logins' rights
+        run: |
+          if [ -z "$MIGRATE_DATABASE_URL" ]; then
+            echo "::warning::The MIGRATE_DATABASE_URL secret is not set, so nothing was applied (the apps still apply the schema themselves while they use the owner's login)."
+            exit 0
+          fi
+          (cd web && npm ci --ignore-scripts --no-audit --no-fund)
+          node scripts/migrate.mjs
