@@ -1,5 +1,5 @@
 playwright>=1.48
-pyyaml>=6.0
+pyyaml>=6.0.4
 pytest>=8.0
 pillow>=10.0   # flyer pictures (remake, orders) and their tests
 psycopg[binary]>=3.2   # only used when DATABASE_URL is set (Neon)
