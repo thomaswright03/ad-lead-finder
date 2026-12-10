@@ -8,7 +8,7 @@ import { dncTable } from '@/lib/dnc';
 import { OPEN } from '@/lib/outcomes';
 import { pipelineCounts } from '@/lib/pipeline';
 import { stops, WHO } from '@/lib/pipelineWords';
-import { placeOf, RESULTS, SETTINGS, TABS } from '@/lib/steps';
+import { placeOf, PROFILE, RESULTS, SETTINGS, TABS } from '@/lib/steps';
 import { watchNow } from '@/lib/watchdog';
 import { after } from 'next/server';
 import SideShell from './SideShell';
@@ -54,7 +54,7 @@ export default async function Nav({ current, wide }) {
 
   const place = placeOf(current);
   const at = list.findIndex((s) => s.key === place);
-  const title = at >= 0 ? list[at].name : place === SETTINGS.key ? SETTINGS.name : RESULTS.name;
+  const title = at >= 0 ? list[at].name : place === SETTINGS.key ? SETTINGS.name : place === PROFILE.key ? PROFILE.name : RESULTS.name;
   const closed = (await cookies()).get('side')?.value === 'closed';
 
   return (
@@ -93,6 +93,15 @@ export default async function Nav({ current, wide }) {
             <span className="side-name">{RESULTS.name}</span>
           </Link>
         </div>
+        <div className={`side-rest${place === PROFILE.key ? ' on' : ''}`}>
+          <Link href={PROFILE.href} className="side-link" title="My profile: my leads, contact and payout method" aria-current={place === PROFILE.key ? 'page' : undefined}>
+            {place === PROFILE.key && <Glide name="side-glide" className="side-glide" />}
+            <span className="side-dot person">
+              <i />
+            </span>
+            <span className="side-name">{PROFILE.name}</span>
+          </Link>
+        </div>
         {owner && (
           <div className={`side-rest${place === SETTINGS.key ? ' on' : ''}`}>
             <Link href={SETTINGS.href} className="side-link" title="Settings: the latest update, switches and setup" aria-current={place === SETTINGS.key ? 'page' : undefined}>
@@ -106,7 +115,9 @@ export default async function Nav({ current, wide }) {
         )}
         <ThemeToggle />
         <form action={logout} className="side-me">
-          <span className="side-name">{name}</span>
+          <Link href="/profile" className="side-name" title="My profile">
+            {name}
+          </Link>
           <button>Sign out</button>
         </form>
       </SideShell>

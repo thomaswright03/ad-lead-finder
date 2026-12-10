@@ -115,6 +115,32 @@ export async function requireAuth() {
   return s;
 }
 
+// ---- the Payouts page's own lock ----------------------------------------------------------------
+// Payouts is not shown, even to someone signed in, until the PIN (the owner) or their own password (a
+// person) is typed again. It stays open in that browser for UNLOCK_MINUTES, then locks again.
+export const UNLOCK_MINUTES = 10;
+
+/** True when this browser opened Payouts with the PIN or password in the last UNLOCK_MINUTES. */
+export async function payoutsUnlocked() {
+  const id = (await cookies()).get(COOKIE)?.value;
+  if (!validId(id)) return false;
+  const [row] = await sql`select 1 from sessions where id_hash = ${idHash(id)} and app = 'app' and payouts_until > now()`.catch(logged('auth: payouts lock', []));
+  return Boolean(row);
+}
+
+/** Opens Payouts in this browser for UNLOCK_MINUTES (the caller checked the PIN or password). */
+export async function unlockPayouts() {
+  const id = (await cookies()).get(COOKIE)?.value;
+  if (!validId(id)) return;
+  await sql`update sessions set payouts_until = now() + make_interval(mins => ${UNLOCK_MINUTES}) where id_hash = ${idHash(id)} and app = 'app'`;
+}
+
+/** Locks Payouts again in this browser. */
+export async function lockPayouts() {
+  const id = (await cookies()).get(COOKIE)?.value;
+  if (validId(id)) await sql`update sessions set payouts_until = null where id_hash = ${idHash(id)}`.catch(logged('auth: locking payouts', null));
+}
+
 /** For pages and actions only the owner may use. */
 export async function requireOwner() {
   const s = await requireAuth();

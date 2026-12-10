@@ -263,6 +263,7 @@ create table if not exists sessions (
   expires_at timestamptz not null
 );
 create index if not exists sessions_expires_idx on sessions (expires_at);
+alter table sessions add column if not exists payouts_until timestamptz;  -- Payouts opened with the PIN (or the person's password) until then
 
 -- Versions 2 and 3 of a 3-pack order. Version 1 is on the order's own row.
 create table if not exists order_flyers (
@@ -321,6 +322,15 @@ create table if not exists people (
   created_at    timestamptz not null default now()
 );
 create unique index if not exists people_code_idx on people (upper(code)) where code is not null;
+-- Each person's own profile (web/app/profile): how to reach them, and how they want their share paid.
+-- The reset link for a forgotten password is kept like the setup link: only its hash, for 30 minutes, used once.
+alter table people add column if not exists email text;
+alter table people add column if not exists phone text;                -- ten digits
+alter table people add column if not exists pay_method text;           -- zelle, paypal, venmo or applecash
+alter table people add column if not exists pay_handle text;           -- where that method sends the money
+alter table people add column if not exists reset_hash text;
+alter table people add column if not exists reset_expires timestamptz;
+alter table people add column if not exists reset_sent_at timestamptz;
 alter table leads add column if not exists owner text;
 alter table leads add column if not exists owner_since timestamptz;
 alter table leads add column if not exists owner_at timestamptz;

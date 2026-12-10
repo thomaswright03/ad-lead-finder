@@ -3,7 +3,7 @@
 import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
 import { botMode, botTables, deliver, sendDraft, setMode, startBotRun } from './bot';
-import { checkPassword, cleanName, requireAuth, requireOwner, signIn, signOut, who } from './auth';
+import { checkPassword, cleanName, endSessions, lockPayouts, payoutsUnlocked, requireAuth, requireOwner, signIn, signOut, unlockPayouts, who } from './auth';
 import { runDaily } from './daily';
 import { sql, today } from './db';
 import { parseList } from './importLeads';
@@ -14,7 +14,25 @@ import { isOutsideArea } from './dnc';
 import { logOne } from './outcomeSave.js';
 import { markYes, rememberUndo, settleUndo, undoLast } from './undo';
 import { goodTry, lockedFor, lockedWords } from './loginLimit';
-import { addPerson, codeOf, giveOrder, newSetupToken, passwordMatches, peopleTables, personByName, reassign, setPasswordWithToken, worked } from './people';
+import {
+  addPerson,
+  askReset,
+  changeOwnPassword,
+  codeOf,
+  giveOrder,
+  newSetupToken,
+  passwordMatches,
+  peopleTables,
+  personByName,
+  reassign,
+  resetPasswordWithToken,
+  saveProfile,
+  setPasswordWithToken,
+  worked,
+} from './people';
+import { RESET_SENT_WORDS } from './profileRules';
+import { botHandles } from './myLeads';
+import { after } from 'next/server';
 import { checkPin } from './pin';
 import { deleteOld, GROUPS } from './records';
 import { addNote, addTag, cleanTag, removeTag, tagFromLabel } from './tags';
@@ -232,6 +250,16 @@ export async function sendText(_prev, form) {
     .slice(0, 1200);
   if (!id || !body) return { error: 'Write a message first.' };
   await botTables();
+  // A conversation the bot is handling (nothing flagged it for a person) needs the PIN for every text
+  // a person sends into it: "Step in?" on the Texts page.
+  const mode = await botMode();
+  const [lead] = await sql`select id, text_ok, bot_hold, status,
+      coalesce((select array_agg(g.tag) from lead_tags g where g.lead_id = leads.id), '{}') as tags from leads where id = ${id}`;
+  const stepIn = botHandles({ mode, lead, tags: lead?.tags });
+  if (stepIn) {
+    const pin = await checkPin(form.get('pin'));
+    if (pin.error) return { error: pin.error, pin: true };
+  }
   const res = await deliver(id, body, { by: await who() });
   revalidatePath('/', 'layout');
   if (!res.ok) return { error: res.error };
@@ -241,7 +269,7 @@ export async function sendText(_prev, form) {
   // Stepping into a conversation the bot is having takes it over: the bot never talks over a person.
   const [botHere] = await sql`select 1 from texts t join leads l on l.id = t.lead_id
     where t.lead_id = ${id} and t.direction = 'out' and t.sent_by like 'Bot%' and l.text_ok and l.bot_hold is null limit 1`;
-  if (botHere && (await botMode()) !== 'off') {
+  if ((botHere || stepIn) && mode !== 'off') {
     await addTag(id, 'ai-needs-human', { why: 'you replied in this conversation yourself' });
     await addNote(id, 'AI stopped: a person replied in this conversation. Remove the ai-needs-human tag (or press "Give back to bot") when the bot should answer again.');
   }
@@ -605,6 +633,96 @@ export async function choosePassword(_prev, form) {
   redirect('/login?ready=1');
 }
 
+/** A signed-in person saves their email, phone and how they want to be paid. Only their own profile. */
+/** @param {unknown} _prev @param {FormData} form */
+export async function saveProfileAction(_prev, form) {
+  const me = await requireAuth();
+  const field = (/** @type {string} */ k) => String(form.get(k) || '').slice(0, 200);
+  const values = { email: field('email'), phone: field('phone'), method: field('method'), handle: field('handle') };
+  if (me.role !== 'person') return { error: 'Only the people you add on Payouts have a profile.', values };
+  const p = await personByName(me.name);
+  if (!p) return { error: 'Your profile was not found. Sign out and in again.', values };
+  const res = await saveProfile(p.key, values);
+  if (res.error) return { ...res, values };
+  revalidatePath('/profile');
+  revalidatePath('/payouts');
+  return { saved: Date.now() };
+}
+
+/** A signed-in person changes their password. Their other browsers are signed out; this one stays in. */
+/** @param {unknown} _prev @param {FormData} form */
+export async function changePasswordAction(_prev, form) {
+  const me = await requireAuth();
+  if (me.role !== 'person') return { error: 'The owner signs in with the app password, which is set in Vercel.' };
+  const locked = await lockedFor('profile');
+  if (locked) return { error: lockedWords(locked) };
+  const next = String(form.get('password') || '');
+  if (next !== String(form.get('again') || '')) return { error: 'The two new passwords are not the same.', field: 'again' };
+  const p = await personByName(me.name);
+  const res = p ? await changeOwnPassword(p.key, String(form.get('current') || ''), next) : { error: 'Your profile was not found.' };
+  if (res.error) {
+    await new Promise((r) => setTimeout(r, 800));
+    return res;
+  }
+  await goodTry('profile');
+  await endSessions(p.name);
+  await signIn(p.name, 'person');
+  return { saved: Date.now() };
+}
+
+/** Forgot password: the same answer for everyone. The link is sent after the answer goes out, so
+ *  how long the page takes says nothing either. Five asks per 15 minutes from one address. */
+/** @param {unknown} _prev @param {FormData} form */
+export async function forgotAction(_prev, form) {
+  const typed = String(form.get('who') || '')
+    .trim()
+    .slice(0, 120);
+  if (!typed) return { error: 'Type your name, email or phone number.' };
+  const locked = await lockedFor('reset').catch(() => 1);
+  if (locked) return { error: lockedWords(locked) };
+  after(() => askReset(typed).catch(logged('forgot: askReset()', null)));
+  return { done: RESET_SENT_WORDS };
+}
+
+/** The person chooses a new password from their reset link. No sign-in needed: the link is the key. */
+/** @param {unknown} _prev @param {FormData} form */
+export async function resetAction(_prev, form) {
+  const password = String(form.get('password') || '');
+  if (password !== String(form.get('again') || '')) return { error: 'The two passwords are not the same.' };
+  const res = await resetPasswordWithToken(String(form.get('token') || ''), password);
+  if (res.error) return { error: res.error };
+  redirect('/login?ready=1');
+}
+
+/** Opens the Payouts page in this browser for a few minutes: the PIN for the owner, their own password for a person. */
+/** @param {unknown} _prev @param {FormData} form */
+export async function unlockPayoutsAction(_prev, form) {
+  const me = await requireAuth();
+  const month = String(form.get('m') || '');
+  const back = `/payouts${/^\d{4}-\d{2}$/.test(month) ? `?m=${month}` : ''}`;
+  if (me.role === 'owner') {
+    const pin = await checkPin(form.get('pin'));
+    if (pin.error) return { error: pin.error };
+  } else {
+    const locked = await lockedFor('payouts');
+    if (locked) return { error: lockedWords(locked) };
+    const p = await personByName(me.name);
+    if (!p?.pass_hash || !passwordMatches(String(form.get('pin') || ''), p.pass_hash)) {
+      await new Promise((res) => setTimeout(res, 800));
+      return { error: 'That password is not right.' };
+    }
+    await goodTry('payouts');
+  }
+  await unlockPayouts();
+  redirect(back);
+}
+
+export async function lockPayoutsAction() {
+  await requireAuth();
+  await lockPayouts();
+  redirect('/payouts');
+}
+
 /** The owner gives a lead to one of the people. */
 export async function reassignLead(form) {
   await requireOwner();
@@ -620,6 +738,7 @@ export async function reassignLead(form) {
 /** Marks everything still owed to one person for one month as paid out. */
 export async function markPaidOut(form) {
   await requireOwner();
+  if (!(await payoutsUnlocked())) redirect('/payouts');
   await peopleTables();
   const person = String(form.get('person') || '');
   const month = String(form.get('month') || '');
@@ -638,6 +757,7 @@ export async function markPaidOut(form) {
 /** Takes one order out of what is owed (a refund, a test, a mistake), or puts it back. */
 export async function removeCredit(form) {
   await requireOwner();
+  if (!(await payoutsUnlocked())) redirect('/payouts');
   await peopleTables();
   const id = String(form.get('order_id') || '');
   if (!id) return;
@@ -656,6 +776,7 @@ export async function removeCredit(form) {
 /** The owner credits a paid order to a person by hand, whatever the rule said. */
 export async function giveOrderAction(form) {
   await requireOwner();
+  if (!(await payoutsUnlocked())) redirect('/payouts');
   const id = String(form.get('order_id') || '');
   const person = String(form.get('person') || '');
   if (id && person) await giveOrder(id, person, await who());
