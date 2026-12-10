@@ -63,10 +63,10 @@ export default async function Import() {
               <ul className="shotlist">
                 {shots.map((s) => (
                   <li key={s.id} className={`shot ${s.status}`}>
-                    {(s.media_ids || []).length > 0 && (
+                    {(s.pictures || []).length > 0 && (
                       <div className="shotpics">
-                        {(s.media_ids || []).slice(0, 4).map((m) => (
-                          <img key={m} src={`/api/texts/media/${m}`} alt="Your screenshot" loading="lazy" />
+                        {(s.pictures || []).slice(0, 4).map((m) => (
+                          <img key={m} src={`/api/pictures/${m}`} alt="Your screenshot" loading="lazy" />
                         ))}
                       </div>
                     )}

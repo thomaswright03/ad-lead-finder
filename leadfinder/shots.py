@@ -177,7 +177,7 @@ def add_lead(db, f: Found, *, shot_id: int, n: int, media_id: int, lookup=maps_p
             f.city or None,
             9,  # above any graded lead (0-5): he picked this one himself
             reasons,
-            f"/api/texts/media/{media_id}",
+            None,  # set below, once the lead has its own copy of the picture
             instagram_url(f.handle),
             f.ad_text or None,
             fill_message(DEFAULT_TEMPLATES[0], f.business, f.trade, f.city),
@@ -185,6 +185,15 @@ def add_lead(db, f: Found, *, shot_id: int, n: int, media_id: int, lookup=maps_p
     ).fetchone()
     if not row:
         return None, f"{f.business} could not be added (it is already here)."
+    # The lead keeps its own copy of the screenshot, under a random token, so clearing the texts it
+    # came in never breaks the Call card's link, and the address cannot be guessed.
+    pic = db.execute(
+        """insert into lead_pictures (lead_id, media_type, data)
+             select %s, media_type, data from text_media where id = %s returning token""",
+        (row[0], media_id),
+    ).fetchone()
+    if pic:
+        db.execute("update leads set ad_image_url = %s where id = %s", (f"/api/pictures/{pic[0]}", row[0]))
     db.execute(
         "insert into activities (lead_id, outcome, notes, by) values (%s, 'note', %s, 'Screenshot')",
         (row[0], f"Added from your screenshot. Phone {'from ' + ('the ad' if source == 'screenshot' else 'Google Maps') if phone else 'not found on the ad or on Google Maps'}."),

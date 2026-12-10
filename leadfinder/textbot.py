@@ -830,7 +830,10 @@ def make_order(db, lead_id: int, order: dict, *, download=None, code: str | None
     }
     db.execute("insert into orders (id, status, data) values (%s, 'unpaid', %s)", (oid, json.dumps(data)))
     files = [("photo", mt, bytes(blob)) for mt, blob in db.execute("select media_type, data from text_media where lead_id = %s order by id desc limit 4", (lead_id,)).fetchall()]
-    if ad_url:
+    shot = db.execute("select media_type, data from lead_pictures where lead_id = %s order by created_at limit 1", (lead_id,)).fetchone()
+    if shot:  # the screenshot the owner texted of their ad (leadfinder/shots.py)
+        files.append(("ad", shot[0], bytes(shot[1])))
+    elif ad_url and not ad_url.startswith("/"):
         if download is None:
             from .scorer import download_image as download
         got = download(ad_url)  # the ad the lead finder saw; its address may have expired, and that is fine
