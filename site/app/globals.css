@@ -4,12 +4,10 @@
   --fs-3xs: 0.68rem; --fs-2xs: 0.75rem; --fs-xs: 0.8rem; --fs-sm: 0.88rem; --fs-md: 0.94rem; --fs-base: 1rem; --fs-lg: 1.1rem; --fs-xl: 1.25rem; --fs-2xl: 1.5rem; --fs-3xl: 1.9rem; --fs-4xl: 2.4rem; --fs-5xl: 3rem;
   /* Spacing scale: every padding, margin and gap comes from these steps (4px grid, plus 2px for hairline nudges). */
   --space-half: 2px; --space-1: 4px; --space-2: 8px; --space-3: 12px; --space-4: 16px; --space-5: 20px; --space-6: 24px; --space-8: 32px; --space-10: 40px; --space-12: 48px; --space-16: 64px; --space-20: 80px;
-  --fs-h1: clamp(2.4rem, 6vw, 4.4rem); --fs-h2: clamp(1.9rem, 4vw, 2.8rem); --fs-mock: clamp(2rem, 5vw, 3.1rem);
+  --fs-h1: clamp(2.4rem, 6vw, 4.4rem); --fs-h2: clamp(1.9rem, 4vw, 2.8rem);
   --bg: #0d0f14; --panel: #161a22; --panel2: #1d222c; --ink: #f4f4f2; --muted: #a3a8b3; --line: #2a303b;
   --red: #ff2d3d; --red-fill: #e01b2c; /* behind white text: 4.8:1 (--red is only 3.7:1) */ --blue: #4d9bff; --good: #3ecf7a; --amber: #f5b942; --down: #ff6b76;
   --white: #fff; --black: #000; --ink-soft: #d3d6dc; --err-ink: #ff8a93; --err-label: #ffb3b9;
-  /* The "typical boosted post" mock-up on the home page: an old-fashioned look on purpose. */
-  --mock-bg: #f3e9c9; --mock-ink: #1a1a1a; --mock-red: #b00; --mock-grey: #555;
   /* Motion: one set of curves and durations for the whole site (see "Motion" near the end). */
   --ease: cubic-bezier(.2, 0, 0, 1); --ease-out: cubic-bezier(.22, 1, .36, 1); --ease-in-out: cubic-bezier(.65, 0, .35, 1);
   --t-fast: 150ms; --t-med: 220ms; --t-slow: 300ms;
@@ -59,19 +57,6 @@ section.alt { background: var(--panel); border-block: 1px solid var(--line); }
 .phone-frame { border-radius: 26px; overflow: hidden; border: 1px solid var(--line); box-shadow: 0 30px 80px rgba(0,0,0,.55); transform: rotate(2deg); }
 @media (max-width: 860px) { .hero { grid-template-columns: minmax(0,1fr); } .phone-frame { max-width: 380px; margin: 0 auto; transform: none; } }
 
-.compare { max-width: 820px; display: grid; grid-template-columns: 1fr auto 1fr; gap: var(--space-6); align-items: center; margin-top: var(--space-8); }
-.compare .arrow { font-size: var(--fs-4xl); color: var(--muted); }
-.compare figure { margin: 0; }
-.compare figcaption { margin-top: var(--space-3); font-weight: 700; }
-.compare figcaption span { display: block; font-weight: 400; color: var(--muted); font-size: var(--fs-md); }
-@media (max-width: 760px) { .compare { grid-template-columns: 1fr; } .compare .arrow { transform: rotate(90deg); text-align: center; } }
-.bad-ad { aspect-ratio: 9/16; background: var(--mock-bg); color: var(--mock-ink); border-radius: 14px; display: flex; flex-direction: column; justify-content: center; align-items: center; text-align: center; padding: var(--space-6); font-family: "Comic Sans MS", "Arial Rounded MT Bold", sans-serif; border: 1px solid var(--line); }
-.bad-ad .b1 { font-size: var(--fs-lg); font-weight: 700; color: var(--mock-red); }
-.bad-ad .b2 { font-size: var(--fs-mock); font-weight: 900; margin: var(--space-3) 0; letter-spacing: 0; }
-.bad-ad .b3 { font-size: var(--fs-base); }
-.bad-ad .b4 { margin-top: var(--space-5); font-size: var(--fs-sm); color: var(--mock-grey); }
-.good-ad { border-radius: 14px; overflow: hidden; border: 1px solid var(--line); }
-.good-ad img { width: 100%; height: auto; aspect-ratio: 9/16; object-fit: contain; }
 
 .steps { display: grid; grid-template-columns: repeat(3, 1fr); gap: var(--space-5); margin-top: var(--space-8); counter-reset: s; }
 .step { background: var(--panel2); border: 1px solid var(--line); border-radius: 18px; padding: var(--space-6); }
@@ -156,18 +141,16 @@ th, td { padding: var(--space-3) var(--space-3) var(--space-3) 0; border-bottom:
 .price .pack span { display: block; color: var(--muted); font-size: var(--fs-sm); }
 .price .two { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-3); }
 .price .two .btn { padding: var(--space-3) var(--space-3); }
+/* The example flyer at the top of each price card (the made-up Dunkwell Pool Care). */
+.price-ex { margin: var(--space-2) auto var(--space-5); width: 100%; max-width: 300px; }
+.price-ex img, .price-ex video { width: 100%; height: auto; aspect-ratio: 9/16; object-fit: contain; border-radius: 14px; border: 1px solid var(--line); display: block; background: var(--black); }
+.price-ex figcaption { margin-top: var(--space-2); font-size: var(--fs-sm); text-align: center; }
 .qty { display: flex; gap: var(--space-3); flex-wrap: wrap; margin-top: var(--space-4); }
 .qty label { border: 2px solid var(--line); border-radius: 999px; padding: var(--space-2) var(--space-4); cursor: pointer; font-weight: 600; }
 .qty label:has(input:checked) { border-color: var(--red); background: rgba(255,45,61,.07); }
 .qty input { accent-color: var(--red); margin: 0 var(--space-2) 0 0; flex: none; }
 .hero-ex { margin: 0; }
 .hero-ex figcaption { text-align: center; margin-top: var(--space-4); font-size: var(--fs-sm); }
-.examples { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); max-width: 760px; margin-inline: auto; gap: var(--space-6); margin-top: var(--space-8); }
-.examples figure { margin: 0; }
-.examples img, .examples video { width: 100%; height: auto; aspect-ratio: 9/16; object-fit: contain; border-radius: 16px; border: 1px solid var(--line); display: block; background: var(--black); }
-.examples figcaption { margin-top: var(--space-3); }
-.examples figcaption span { display: block; color: var(--muted); font-size: var(--fs-md); }
-@media (max-width: 760px) { .examples { grid-template-columns: minmax(0,1fr); max-width: 380px; margin-inline: auto; } }
 .phone-frame img { width: 100%; height: auto; aspect-ratio: 9/16; object-fit: contain; }
 @media (min-width: 861px) { .phone-frame { max-width: 400px; margin-left: auto; } }
 .photo-ask { border: 1px dashed var(--blue); border-radius: 12px; padding: var(--space-4); background: rgba(77,155,255,.06); }

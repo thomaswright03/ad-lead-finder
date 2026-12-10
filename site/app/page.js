@@ -2,6 +2,13 @@ import Link from 'next/link';
 import LazyVideo from './LazyVideo';
 import { CONTACT_EMAIL, TIERS, TURNAROUND, USUAL_TIME, money } from '@/lib/site';
 
+// What each example shows, under the example in its price card.
+/** @type {Record<string, string>} */
+const EXAMPLE_NOTE = {
+  quality: 'Example: a hook about the problem, a real photo and a dated deal.',
+  animated: 'Example: the same flyer, moving. The hook types out and the deal lands.',
+};
+
 const QUALITY = money(TIERS.find((t) => t.id === 'quality')?.single ?? 0);
 
 export default function Home() {
@@ -40,71 +47,60 @@ export default function Home() {
         </figure>
       </div>
 
-      <section className="alt">
+      <section id="pricing" className="alt">
         <div className="wrap reveal">
-          <div className="kicker">Before and after</div>
-          <h2>Same business. Same budget. Different ad.</h2>
-          <p className="muted">Most boosted posts look like a business card. Ours start with the moment your customer feels the problem.</p>
-          <div className="compare">
-            <figure>
-              <div className="bad-ad" role="img" aria-label="Example of a typical boosted post: a phone number on a plain background">
-                <div className="b1">★ POOL SERVICE!! ★</div>
-                <div className="b2">
-                  CALL TODAY
-                  <br />
-                  (602) 555-0142
+          <div className="kicker">Examples and pricing</div>
+          <h2>Pick your flyer.</h2>
+          <p className="muted">One-time price. No subscription. Each example is for Dunkwell Pool Care, a made-up business we use for examples: the same deal at each level.</p>
+          <div className="prices">
+            {TIERS.map((t) => (
+              <div key={t.id} className={'price' + (t.popular ? ' popular' : '')}>
+                {t.popular && <span className="tag">Recommended</span>}
+                <figure className="price-ex">
+                  {t.id === 'animated' ? (
+                    <LazyVideo src="/examples/animated.mp4" poster="/examples/quality.webp" label="Animated example: the hook types itself out, then the deal appears" />
+                  ) : (
+                    <img
+                      src="/examples/quality.webp"
+                      width="720"
+                      height="1280"
+                      loading="lazy"
+                      alt="Quality example: real photo of a green pool with the hook 'That's not a pool. That's a pond.'"
+                    />
+                  )}
+                  <figcaption className="muted">{EXAMPLE_NOTE[t.id]}</figcaption>
+                </figure>
+                <h3>{t.name} flyer</h3>
+                <div className="amt">
+                  <b>{money(t.single)}</b>
                 </div>
-                <div className="b3">Fast • Reliable • Trusted</div>
-                <div className="b4">Weekly Service · Green Pools · Filter Cleans · Repairs · Acid Washes · Equipment</div>
+                <p>{t.blurb}</p>
+                <ul>
+                  {t.includes.map((i) => (
+                    <li key={i}>{i}</li>
+                  ))}
+                </ul>
+                <div className="pack">
+                  <div>
+                    <strong>3-pack: {money(t.pack)}</strong>
+                  </div>
+                  <span>About {money(Math.round((t.pack / 3) * 100) / 100)} each. Three different versions to test.</span>
+                </div>
+                <div className="two">
+                  <Link href={`/order?package=${t.id}`} className={'btn' + (t.popular ? '' : ' ghost')}>
+                    Order 1
+                  </Link>
+                  <Link href={`/order?package=${t.id}-3`} className="btn ghost">
+                    Order 3
+                  </Link>
+                </div>
               </div>
-              <figcaption>
-                A typical boosted post<span>No hook, no price, no reason to call today.</span>
-              </figcaption>
-            </figure>
-            <div className="arrow">→</div>
-            <figure>
-              <div className="good-ad">
-                <img src="/examples/quality.webp" width="720" height="1280" loading="lazy" alt="Remade flyer for a pool cleaning business" />
-              </div>
-              <figcaption>
-                Our remake<span>The problem in their words, a real photo, a price and a deadline.</span>
-              </figcaption>
-            </figure>
+            ))}
           </div>
         </div>
       </section>
 
-      <section id="examples">
-        <div className="wrap reveal">
-          <div className="kicker">Examples</div>
-          <h2>One business, two ways.</h2>
-          <p className="muted">Dunkwell Pool Care is a made-up business we use for examples. Here&apos;s the same deal at each level.</p>
-          <div className="examples">
-            <figure>
-              <img
-                src="/examples/quality.webp"
-                width="720"
-                height="1280"
-                loading="lazy"
-                alt="Quality example: real photo of a green pool with the hook 'That's not a pool. That's a pond.'"
-              />
-              <figcaption>
-                <strong>Quality</strong> · {money(TIERS[0].single)}
-                <span>A hook about the problem, a real photo and a dated deal.</span>
-              </figcaption>
-            </figure>
-            <figure>
-              <LazyVideo src="/examples/animated.mp4" poster="/examples/quality.webp" label="Animated example: the hook types itself out, then the deal appears" />
-              <figcaption>
-                <strong>Animated</strong> · {money(TIERS[1].single)}
-                <span>The quality flyer, moving: the hook types out and the deal lands.</span>
-              </figcaption>
-            </figure>
-          </div>
-        </div>
-      </section>
-
-      <section id="how" className="alt">
+      <section id="how">
         <div className="wrap reveal">
           <div className="kicker">How it works</div>
           <h2>Three steps. No calls, no meetings.</h2>
@@ -142,44 +138,6 @@ export default function Home() {
                 <li>Cluttered service checklists and badges</li>
               </ul>
             </div>
-          </div>
-        </div>
-      </section>
-
-      <section id="pricing">
-        <div className="wrap reveal">
-          <h2>Pick your flyer.</h2>
-          <p className="muted">One-time price. No subscription.</p>
-          <div className="prices">
-            {TIERS.map((t) => (
-              <div key={t.id} className={'price' + (t.popular ? ' popular' : '')}>
-                {t.popular && <span className="tag">Recommended</span>}
-                <h3>{t.name} flyer</h3>
-                <div className="amt">
-                  <b>{money(t.single)}</b>
-                </div>
-                <p>{t.blurb}</p>
-                <ul>
-                  {t.includes.map((i) => (
-                    <li key={i}>{i}</li>
-                  ))}
-                </ul>
-                <div className="pack">
-                  <div>
-                    <strong>3-pack: {money(t.pack)}</strong>
-                  </div>
-                  <span>About {money(Math.round((t.pack / 3) * 100) / 100)} each. Three different versions to test.</span>
-                </div>
-                <div className="two">
-                  <Link href={`/order?package=${t.id}`} className={'btn' + (t.popular ? '' : ' ghost')}>
-                    Order 1
-                  </Link>
-                  <Link href={`/order?package=${t.id}-3`} className="btn ghost">
-                    Order 3
-                  </Link>
-                </div>
-              </div>
-            ))}
           </div>
         </div>
       </section>
