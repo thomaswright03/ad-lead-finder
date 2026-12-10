@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import SpanishMark from './SpanishMark';
 import { who } from '@/lib/auth';
 import { CALL_PACKAGES } from '@/lib/callOrder';
 import { consentFor } from '@/lib/consent';
@@ -62,6 +63,7 @@ export default async function CallCard({ lead }) {
         <div>
           <h2>
             <Link href={`/leads/${lead.id}`}>{lead.business}</Link>
+            <SpanishMark lead={lead} />
           </h2>
           <p className="muted">{[lead.trade, lead.city].filter(Boolean).join(' · ')}</p>
         </div>
