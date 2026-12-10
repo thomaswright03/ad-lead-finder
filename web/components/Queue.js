@@ -2,6 +2,7 @@ import Link from 'next/link';
 import SpanishMark from './SpanishMark';
 import { ViewTransition } from 'react';
 import CountUp from './CountUp';
+import HowSteps from './HowSteps';
 import { requireAuth, who } from '@/lib/auth';
 import { TZ, fmtDate, safe, sql, today } from '@/lib/db';
 import { dncDueSql, dncTable, listedSql } from '@/lib/dnc';
@@ -76,38 +77,68 @@ export default async function Queue({ kind }) {
         <div className="pagehead">
           <div>
             <h1>{isCall ? 'Call today' : 'No phone'}</h1>
-            <p className="muted">
-              {isCall
-                ? 'One business at a time. Call, tap what happened, and the next one appears.'
-                : 'These businesses had no phone number. Message each one yourself; nothing here sends by itself.'}
-            </p>
+            <HowSteps kind={isCall ? 'call' : 'message'} />
           </div>
-          <div className="progress" aria-label="Progress today">
-            <CountUp value={leads.length} />
-            <span>left today</span>
-            <div className="track">
-              <i style={{ width: `${total ? (done / total) * 100 : 0}%` }} />
+          <div
+            className={`progress ring${done ? '' : ' zero'}`}
+            aria-label={`Progress today: ${done} done, ${leads.length} left`}
+            style={/** @type {import('react').CSSProperties} */ ({ '--p': total ? done / total : 0 })}
+          >
+            <svg viewBox="0 0 120 120" aria-hidden="true">
+              <defs>
+                <linearGradient id="ring-g" x1="0" y1="0" x2="1" y2="1">
+                  <stop offset="0" stopColor="var(--call)" />
+                  <stop offset="1" stopColor="var(--call-2)" />
+                </linearGradient>
+              </defs>
+              <circle className="ring-bg" cx="60" cy="60" r="52" pathLength="100" />
+              <circle className="ring-fg" cx="60" cy="60" r="52" pathLength="100" />
+            </svg>
+            <div className="ring-mid">
+              <CountUp value={leads.length} />
+              <span>left today</span>
             </div>
             <small>
-              {done} done{later ? ` · ${later} scheduled for later` : ''}
+              {done} done{later ? ` · ${later} later` : ''}
             </small>
           </div>
         </div>
         {isCall && dncDue > 0 && (
-          <p className="notice">
-            <b>
-              {dncDue} lead{dncDue === 1 ? ' has' : 's have'} not been checked against the Do Not Call Registry in the last 31 days.
-            </b>{' '}
-            They stay in the queue marked &ldquo;Needs a Do Not Call check&rdquo;, with the Call button hidden until they are. <Link href="/dnc">Run the check</Link>
-          </p>
+          <Link href="/dnc" className="alert-chip">
+            <span className="alert-chip-icon" aria-hidden="true">
+              !
+            </span>
+            <span>
+              <b>
+                {dncDue} lead{dncDue === 1 ? '' : 's'} need{dncDue === 1 ? 's' : ''} a Do Not Call check
+              </b>
+              <small>Their Call button stays hidden until checked (every 31 days)</small>
+            </span>
+            <em>Run the check</em>
+          </Link>
         )}
         {isCall && listed > 0 && (
-          <p className="muted">
-            {listed} lead{listed === 1 ? ' is' : 's are'} on the Do Not Call list and left out of this queue. <Link href="/dnc">See them on the Do Not Call page</Link>.
-          </p>
+          <Link href="/dnc" className="chip dnc-chip" title="These numbers are on the Do Not Call list, so they are left out of this queue">
+            <svg viewBox="0 0 20 20" aria-hidden="true">
+              <path d="M10 2 3.5 4.6v4.6c0 4 2.8 7.3 6.5 8.8 3.7-1.5 6.5-4.8 6.5-8.8V4.6z" />
+              <path d="m6.6 6.6 6.8 6.8" />
+            </svg>
+            <CountUp value={listed} />
+            <span>on Do Not Call, kept out of this queue</span>
+            <i aria-hidden="true">→</i>
+          </Link>
         )}
         {!next && (
-          <p className="empty">
+          <p className="empty all-done">
+            <span className="done-mark" aria-hidden="true">
+              <svg viewBox="0 0 52 52">
+                <circle cx="26" cy="26" r="24" pathLength="100" />
+                <path d="m15 27 7 7 15-16" pathLength="100" />
+              </svg>
+              {Array.from({ length: 12 }, (_, k) => (
+                <i key={k} />
+              ))}
+            </span>
             <b>All done for today.</b>
             <br />
             New leads appear here after each lead finder run, twice a day (about 6:17 AM and 2:17 PM).

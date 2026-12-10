@@ -1,8 +1,10 @@
 import { Suspense } from 'react';
 import Live from '@/components/Live';
 import RouteFx from '@/components/RouteFx';
+import Fx from '@/components/Fx';
 import './globals.css';
 import './revamp.css';
+import './alive.css';
 
 export const metadata = { title: { default: 'Lead calls', template: '%s · Lead calls' }, robots: { index: false, follow: false } };
 export const viewport = {
@@ -34,6 +36,7 @@ export default function RootLayout({ children }) {
         <Live />
         <Suspense>
           <RouteFx />
+          <Fx />
         </Suspense>
       </body>
     </html>
