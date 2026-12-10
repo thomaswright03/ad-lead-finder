@@ -41,7 +41,7 @@ import { deleteOld, GROUPS } from './records';
 import { addNote, addTag, cleanTag, removeTag, tagFromLabel } from './tags';
 import { tenDigits } from './twilio';
 import { isTestPhone, MAX_TEST_PHONES, readTestPhones, saveTestPhones } from './testNumbers';
-import { MAX_SHOT_PHONES, readShotPhones, saveShotPhones } from './adShots';
+import { MAX_SHOT_PHONES, deleteOldScreenshots, readShotPhones, saveShotPhones } from './adShots';
 import { logged } from './log.js';
 import { PAUSED_WORDS, paused } from './settings';
 
@@ -130,6 +130,8 @@ export async function logOutcome(form) {
     hello: toBot,
     taggedYes,
   });
+  // Screenshots of leads finished more than 10 minutes ago (lib/adShots.js). Never stops the save.
+  await deleteOldScreenshots().catch(logged('logOutcome: deleteOldScreenshots()', null));
   revalidatePath('/', 'layout');
 }
 

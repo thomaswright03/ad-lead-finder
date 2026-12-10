@@ -2,6 +2,8 @@ import { sql } from '@/lib/db';
 import { mailOwner } from '@/lib/mail';
 import { ensureSchema } from '@/lib/schema';
 import { watch } from '@/lib/watchdog';
+import { deleteOldScreenshots } from '@/lib/adShots';
+import { logged } from '@/lib/log';
 
 export const dynamic = 'force-dynamic';
 export const maxDuration = 60;
@@ -27,7 +29,9 @@ export async function GET(req) {
   const ok = secret ? req.headers.get('authorization') === `Bearer ${secret}` : process.env.VERCEL_ENV !== 'production';
   if (!ok) return new Response('No', { status: 401 });
   try {
-    return Response.json(await watch());
+    // Once a day: screenshots of closed leads, and texted copies, older than 10 days (lib/adShots.js).
+    const screenshots = await deleteOldScreenshots().catch(logged('watchdog: deleteOldScreenshots()', null));
+    return Response.json({ ...(await watch()), screenshots });
   } catch (e) {
     // The watchdog needs the database. If that is what is down, say so: this email needs no database.
     await mailOwner({
