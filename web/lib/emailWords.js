@@ -87,11 +87,13 @@ export const footer = ({ postal, unsubscribe }) =>
   '\n\n--\n' + `Wright AI Solutions, ${postal}\n` + "You're getting this because you asked us on the phone to email you. " + `To get no more emails from us: ${unsubscribe}`;
 
 /** Why an email to this lead cannot go out, in plain words, or '' when it can.
- * @param {{ lead: any, address: string, optedOut: boolean, isPaused: boolean, mailReady: boolean, postal: string }} facts */
+ * @param {{ lead: any, address: string, optedOut: boolean | string, isPaused: boolean, mailReady: boolean, postal: string }} facts */
 export function emailBlock({ lead, address, optedOut, isPaused, mailReady, postal }) {
   if (!lead) return 'This lead could not be found. Reload the page.';
   if (lead.status === 'do_not_call') return 'This business asked not to be contacted, so no email was sent.';
   if (!isEmail(address)) return 'This lead has no usable email address. Add it first.';
+  if (optedOut === 'bounced') return `Email to ${address} bounced (the address does not exist), so it is not emailed again. Ask them for a working address.`;
+  if (optedOut === 'complained') return `${address} marked our email as spam, so it is never emailed again.`;
   if (optedOut) return `${address} used the unsubscribe link, so it is never emailed again.`;
   if (isPaused) return 'Everything is paused (Settings), so no email was sent.';
   if (!mailReady) return 'Email is not switched on: RESEND_API_KEY and EMAIL_FROM are missing on this app.';

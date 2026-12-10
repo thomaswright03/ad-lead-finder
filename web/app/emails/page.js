@@ -52,14 +52,14 @@ export default async function EmailsPage({ searchParams }) {
   if (open) await sql`update emails set seen = true where lead_id = ${open} and direction = 'in' and not seen`;
   const all = await sql`
     select l.id, l.business, l.email, l.status,
-           e.subject, e.status as mail_status, e.created_at as last_at,
+           e.subject, e.status as mail_status, e.delivery, e.created_at as last_at,
            e.direction,
            (select count(*)::int from emails x where x.lead_id = l.id and x.direction = 'out' and x.status = 'sent') as sent,
            (select count(*)::int from emails x where x.lead_id = l.id and x.direction = 'in' and not x.seen) as unread,
-           exists (select 1 from email_optouts o where o.address = lower(coalesce(l.email, ''))) as opted_out,
+           (select o.reason from email_optouts o where o.address = lower(coalesce(l.email, ''))) as opted_out,
            coalesce((select g.created_at from lead_tags g where g.lead_id = l.id and g.tag = 'email-requested'), l.updated_at) as asked_at
     from leads l
-    left join lateral (select subject, status, direction, created_at from emails x where x.lead_id = l.id and x.status in ('sent', 'failed', 'received')
+    left join lateral (select subject, status, delivery, direction, created_at from emails x where x.lead_id = l.id and x.status in ('sent', 'failed', 'received')
                        order by created_at desc, id desc limit 1) e on true
     where exists (select 1 from lead_tags g where g.lead_id = l.id and g.tag = 'email-requested')
        or exists (select 1 from emails x where x.lead_id = l.id)`;
@@ -73,7 +73,7 @@ export default async function EmailsPage({ searchParams }) {
   };
   const [lead] = open ? await sql`select * from leads where id = ${open}` : [];
   const mails = lead
-    ? await sql`select id, address, direction, subject, body, sent_by, status, error, created_at from emails
+    ? await sql`select id, address, direction, subject, body, sent_by, status, delivery, error, created_at from emails
         where lead_id = ${lead.id} and status in ('sent', 'failed', 'received') order by created_at, id`
     : [];
   // The bot's answer waiting for a person (Bot page set to Drafts, or it could not be sent by itself).
@@ -113,14 +113,18 @@ export default async function EmailsPage({ searchParams }) {
                     <span className="convo-sub">
                       <small>
                         {r.subject
-                          ? `${r.direction === 'in' ? 'Them: ' : r.mail_status === 'failed' ? 'Not sent: ' : 'You: '}${r.subject}`
+                          ? `${r.direction === 'in' ? 'Them: ' : r.mail_status === 'failed' ? 'Not sent: ' : r.delivery === 'bounced' ? 'Bounced: ' : 'You: '}${r.subject}`
                           : r.email
                             ? `Waiting for your first email to ${r.email}`
                             : 'No email address yet'}
                       </small>
                       {r.unread > 0 && <span className="badge">{r.unread}</span>}
                       {!r.sent && <span className="tag warn">To email</span>}
-                      {r.opted_out && <span className="tag">Unsubscribed</span>}
+                      {r.opted_out && (
+                        <span className={`tag${r.opted_out === 'unsubscribed' ? '' : ' bad'}`}>
+                          {r.opted_out === 'bounced' ? 'Bounced' : r.opted_out === 'complained' ? 'Marked spam' : 'Unsubscribed'}
+                        </span>
+                      )}
                     </span>
                   </span>
                 </Link>
@@ -166,6 +170,18 @@ export default async function EmailsPage({ searchParams }) {
                             <>
                               {' '}
                               · <span className="delivery bad">Not sent: {m.error}</span>
+                            </>
+                          )}
+                          {m.status === 'sent' && m.delivery === 'delivered' && (
+                            <>
+                              {' '}
+                              · <span className="delivery ok">Delivered</span>
+                            </>
+                          )}
+                          {m.status === 'sent' && (m.delivery === 'bounced' || m.delivery === 'complained') && (
+                            <>
+                              {' '}
+                              · <span className="delivery bad">{m.delivery === 'bounced' ? `Bounced: ${m.error || 'the address does not exist'}` : 'They marked it as spam'}</span>
                             </>
                           )}
                         </small>

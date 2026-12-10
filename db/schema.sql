@@ -560,6 +560,13 @@ create table if not exists email_optouts (
   address    text primary key,
   created_at timestamptz not null default now()
 );
+-- Why: 'unsubscribed' (their link or their words), 'bounced' (the address does not exist) or
+-- 'complained' (they marked our email as spam). Any of them means the address is never emailed again.
+alter table email_optouts add column if not exists reason text not null default 'unsubscribed';
+-- What Resend heard back about an email we sent: 'delivered', 'bounced' (error says why) or
+-- 'complained'. Empty until Resend reports. status stays 'sent' either way.
+alter table emails add column if not exists delivery text;
+create index if not exists emails_resend_idx on emails (resend_id) where resend_id is not null;
 
 -- 2026-12-10: screenshot leads used to point at /api/texts/media/<row number>. Each one whose picture
 -- is still saved gets its own copy under a random token; one whose picture was already deleted (its

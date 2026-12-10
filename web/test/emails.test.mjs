@@ -165,7 +165,6 @@ test('a received reply is kept with its lead, and "unsubscribe" stops all email 
     await sql`delete from emails where address in ('office@other.test', 'stranger@nowhere.test')`;
     await sql`delete from email_optouts where address = ${address}`;
     await sql`delete from leads where id = ${id}`;
-    await sql.end();
   }
 });
 
@@ -184,4 +183,128 @@ test("the owner's saved wording replaces the default script by script, and bad s
       EMAIL_TEMPLATES.map((t) => t.subject),
       String(junk),
     );
+});
+
+test('a typed address is checked for a mail server; DNS trouble never blocks a save', async () => {
+  const { domainTakesMail } = await import('../lib/emailCheck.js');
+  const err = (code) => Promise.reject(Object.assign(new Error(code), { code }));
+  const dns = (mx, a = () => err('ENODATA')) => ({ resolveMx: mx, resolve4: a });
+  assert.deepEqual(
+    await domainTakesMail(
+      'o@acefence.com',
+      dns(async () => [{ exchange: 'mx.acefence.com', priority: 10 }]),
+    ),
+    { ok: true, domain: 'acefence.com' },
+  );
+  assert.equal(
+    (
+      await domainTakesMail(
+        'o@gmial.con',
+        dns(() => err('ENOTFOUND')),
+      )
+    ).ok,
+    false,
+    'no such domain',
+  );
+  assert.equal(
+    (
+      await domainTakesMail(
+        'o@nomail.com',
+        dns(async () => [{ exchange: '.', priority: 0 }]),
+      )
+    ).ok,
+    false,
+    'null MX',
+  );
+  assert.equal(
+    (
+      await domainTakesMail(
+        'o@site.com',
+        dns(
+          () => err('ENODATA'),
+          async () => ['1.2.3.4'],
+        ),
+      )
+    ).ok,
+    true,
+    'no MX but an address',
+  );
+  assert.equal(
+    (
+      await domainTakesMail(
+        'o@site.com',
+        dns(() => err('ENODATA')),
+      )
+    ).ok,
+    false,
+    'no MX and no address',
+  );
+  assert.equal(
+    (
+      await domainTakesMail(
+        'o@slow.com',
+        dns(() => new Promise(() => {})),
+        30,
+      )
+    ).ok,
+    true,
+    'timeout',
+  );
+  assert.equal(
+    (
+      await domainTakesMail(
+        'o@x.com',
+        dns(() => err('ESERVFAIL')),
+      )
+    ).ok,
+    true,
+    'DNS server trouble',
+  );
+  assert.equal(
+    (
+      await domainTakesMail(
+        'o@gmail.invalid',
+        dns(async () => [{ exchange: 'mx', priority: 1 }]),
+      )
+    ).ok,
+    false,
+    'reserved names',
+  );
+});
+
+test('Resend reports: delivered is shown, a bounce stops all email to the address, a soft bounce does not', { skip: !url && 'TEST_DATABASE_URL not set' }, async () => {
+  process.env.DATABASE_URL = url;
+  const { sql } = await import('../lib/db.js');
+  const { ensureSchema } = await import('../lib/schema.js');
+  const { emailEvent } = await import('../lib/emailEvents.js');
+  const { optedOut } = await import('../lib/emails.js');
+  await ensureSchema();
+  const t = Date.now();
+  const address = `bounce-${t}@acefence.test`;
+  const [{ id }] = await sql`insert into leads (page_id, business, kind, email) values (${`bounce-${t}`}, 'Ace Fence', 'call', ${address}) returning id`;
+  try {
+    await sql`insert into emails (lead_id, address, subject, body, status, resend_id) values
+      (${id}, ${address}, 'Hi', 'x', 'sent', ${`re_a${t}`}), (${id}, ${address}, 'Hi again', 'x', 'sent', ${`re_b${t}`})`;
+    await sql`insert into emails (lead_id, address, direction, subject, body, status) values (${id}, ${address}, 'out', 'Re: Hi', 'draft', 'draft')`;
+    assert.equal(await emailEvent({ type: 'email.delivered', data: { email_id: `re_a${t}` } }), 'delivered');
+    assert.equal(await emailEvent({ type: 'email.bounced', data: { email_id: `re_b${t}`, bounce: { type: 'Transient', message: 'Mailbox full' } } }), 'soft_bounce');
+    assert.equal(await optedOut(address), '');
+    assert.equal(await emailEvent({ type: 'email.bounced', data: { email_id: `re_b${t}`, bounce: { type: 'Permanent', message: 'No such user' } } }), 'bounced');
+    assert.equal(await optedOut(address), 'bounced');
+    const rows = await sql`select subject, status, delivery, error from emails where lead_id = ${id} order by id`;
+    assert.deepEqual(
+      rows.map((r) => [r.subject, r.status, r.delivery]),
+      [
+        ['Hi', 'sent', 'delivered'],
+        ['Hi again', 'sent', 'bounced'],
+        ['Re: Hi', 'dismissed', null],
+      ],
+    );
+    assert.equal(rows[1].error, 'No such user');
+    assert.equal(await emailEvent({ type: 'email.delivered', data: { email_id: 're_someone_else' } }), 'not_ours');
+  } finally {
+    await sql`delete from email_optouts where address = ${address}`;
+    await sql`delete from leads where id = ${id}`;
+    await sql.end();
+  }
 });

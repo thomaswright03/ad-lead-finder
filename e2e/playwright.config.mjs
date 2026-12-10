@@ -17,6 +17,8 @@ const env = (db) => ({
   ADMIN_STATUS_TOKEN: PASSWORDS.token,
   NODE_ENV: 'production',
   NEXT_TELEMETRY_DISABLED: '1',
+  // No internet here: the mail-server lookup on typed email addresses is skipped (web/lib/emailCheck.js).
+  EMAIL_DNS_CHECK: 'off',
   PATH: process.env.PATH,
   HOME: process.env.HOME || '',
 });
