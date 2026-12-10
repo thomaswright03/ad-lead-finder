@@ -279,3 +279,15 @@ main > section.rs-funnel { padding: var(--space-6); border-radius: 22px; }
   text-decoration: none;
   cursor: help;
 }
+
+/* Results, "Where leads stop": one bar split by the step each lead stopped at, colored per step. */
+.rs-stops { --c-find: #8b93a7; --c-call: #4f8cff; --c-text: #8a6cff; --c-order: #d06cf0; --c-pay: #f0a43c; --c-flyer: #2fbf71; }
+.rs-stack { display: flex; height: 14px; border-radius: 999px; overflow: hidden; gap: 2px; margin: var(--space-3) 0 var(--space-2); }
+.rs-stack i { display: block; min-width: 4px; animation: fill 1s var(--ease-out) backwards; }
+.rs-stops .s-find { --c: var(--c-find); } .rs-stops .s-call { --c: var(--c-call); } .rs-stops .s-text { --c: var(--c-text); }
+.rs-stops .s-order { --c: var(--c-order); } .rs-stops .s-pay { --c: var(--c-pay); } .rs-stops .s-flyer { --c: var(--c-flyer); }
+.rs-stack i { background: var(--c); }
+.rs-stops .rs-n { color: var(--c); background: color-mix(in srgb, var(--c) 14%, transparent); }
+.rs-stops .rs-main small { font-size: var(--fs-xs); }
+@media (max-width: 640px) { .rs-stops .rs-rate { display: grid; } .rs-stops li { grid-template-columns: 24px minmax(0, 1fr) 3em 3em; } }
+@media (prefers-reduced-motion: reduce) { .rs-stack i { animation: none; } }

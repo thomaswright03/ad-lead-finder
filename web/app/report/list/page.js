@@ -2,7 +2,7 @@ import Link from 'next/link';
 import Nav from '@/components/Nav';
 import { requireAuth } from '@/lib/auth';
 import { fmtTime } from '@/lib/db';
-import { listFor, STEPS, WINDOWS } from '@/lib/results';
+import { listFor, STEPS, STOPS, WINDOWS } from '@/lib/results';
 
 export const dynamic = 'force-dynamic';
 export const metadata = { title: 'Results list' };
@@ -15,6 +15,7 @@ export default async function ResultList({ searchParams }) {
   const EXTRA = [
     ['other', 'Other orders'],
     ['otherPaid', 'Other orders, paid'],
+    ...STOPS.map(([k, label]) => [`stop-${k}`, `Stopped at ${label}`]),
   ];
   const what = [...STEPS, ...EXTRA].some(([k]) => k === sp?.what) ? sp.what : 'found';
   const days = WINDOWS.some(([d]) => String(d) === sp?.days) ? Number(sp.days) : 7;

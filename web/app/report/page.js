@@ -2,7 +2,7 @@ import CallStats from '@/components/CallStats';
 import CountUp from '@/components/CountUp';
 import Link from 'next/link';
 import Nav from '@/components/Nav';
-import { funnelFor, rate, STEPS, WINDOWS } from '@/lib/results';
+import { funnelFor, rate, shares, STEPS, STOPS, stopsFor, WINDOWS } from '@/lib/results';
 import { requireAuth } from '@/lib/auth';
 import { TZ, safe, sql, today } from '@/lib/db';
 import { OUTCOMES, STATUSES } from '@/lib/outcomes';
@@ -80,6 +80,11 @@ export default async function Report({ searchParams }) {
     console.error('Results not counted:', e.message);
     return null;
   });
+  const stops = await stopsFor(Number(span)).catch((e) => {
+    console.error('Where leads stop not counted:', e.message);
+    return null;
+  });
+  const stopPct = stops ? shares(STOPS.map(([k]) => stops[k])) : [];
   const top = f ? Math.max(1, ...STEPS.map(([what]) => f[what])) : 1;
   const labels = Object.fromEntries(Object.entries(OUTCOMES).map(([k, o]) => [k, o.label]));
 
@@ -171,6 +176,36 @@ export default async function Report({ searchParams }) {
               </p>
             </section>
           </>
+        )}
+        {stops && (
+          <section className="rs-funnel rs-stops">
+            <h3>Where leads stop</h3>
+            <p className="muted">
+              The {stops.total} {stops.total === 1 ? 'lead' : 'leads'} found {within}, each counted once at the furthest step it has reached so far. The percents add up to 100.
+            </p>
+            {stops.total > 0 && (
+              <div className="rs-stack" aria-hidden="true">
+                {STOPS.map(([k], i) => (stops[k] ? <i key={k} className={`s-${k}`} style={{ flexGrow: stops[k] }} title={`${STOPS[i][1]}: ${stopPct[i]}%`} /> : null))}
+              </div>
+            )}
+            <ol>
+              {STOPS.map(([k, label, means], i) => (
+                <li key={k}>
+                  <span className={`rs-n s-${k}`}>{i + 1}</span>
+                  <div className="rs-main">
+                    <b>{label}</b>
+                    <small className="muted">{means}</small>
+                  </div>
+                  <span className="rs-rate">
+                    {stopPct[i]}%<small>of leads found</small>
+                  </span>
+                  <Link href={`/report/list?what=stop-${k}&days=${span}`} className="funnel-n" aria-label={`Stopped at ${label}: ${stops[k]}. See who.`}>
+                    {stops[k]}
+                  </Link>
+                </li>
+              ))}
+            </ol>
+          </section>
         )}
         <h3 className="sub">Calling</h3>
         <CallStats days={Number(span)} />
