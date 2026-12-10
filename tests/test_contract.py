@@ -19,6 +19,8 @@ NAMES = ["Ace Fence LLC", "Desert Shade Pool Care, Inc.", "Arizona Desert Premie
 def node(app: str, script: str):
     if not shutil.which("node"):
         pytest.skip("node is not installed")
+    if not (ROOT / app / "node_modules").is_dir():
+        pytest.skip(f"run `npm ci` in {app}/ first (the {app} code needs its packages); CI does")
     out = subprocess.run(
         ["node", "--import", f"./{app}/test/loader.mjs", "--input-type=module", "-e", script],
         cwd=ROOT,
