@@ -173,6 +173,10 @@ def _fetch_text(url: str, timeout: float = 15, max_bytes: int = 2_000_000) -> st
     """Any text file (a sitemap is XML, which fetch_html refuses), or ''."""
     import urllib.request
 
+    from .safeurl import is_public_url
+
+    if not is_public_url(url):
+        return ""
     try:
         req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0 (X11; Linux x86_64) Chrome/131.0 Safari/537.36"})
         with urllib.request.urlopen(req, timeout=timeout) as r:

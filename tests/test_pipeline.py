@@ -1111,3 +1111,30 @@ def test_pause_everything_stops_every_job_and_resuming_starts_them_again():
         assert pause.is_paused(db) is False
     finally:
         db.execute("delete from bot_settings where key = 'pause_all'")
+
+
+def test_addresses_a_stranger_typed_cannot_aim_the_runner_at_private_places():
+    from leadfinder import enrich
+    from leadfinder.safeurl import is_public_host, is_public_url
+    from leadfinder.scorer import download_image
+
+    for bad in (
+        "http://169.254.169.254/latest/meta-data/",
+        "http://127.0.0.1/",
+        "http://localhost:8080/",
+        "http://10.0.0.5/",
+        "http://192.168.1.1/",
+        "http://[::1]/",
+        "http://[::ffff:127.0.0.1]/",
+        "http://2130706433/",
+        "http://0x7f.1/",
+        "http://metadata.google.internal/",
+        "file:///etc/passwd",
+        "ftp://example.com/",
+        "http://",
+        "",
+    ):
+        assert not is_public_url(bad), bad
+    assert not is_public_host("")
+    assert enrich.fetch_html("http://169.254.169.254/") == ("", "")
+    assert download_image("http://10.0.0.5/a.jpg") is None
