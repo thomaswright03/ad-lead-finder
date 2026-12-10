@@ -18,7 +18,11 @@ const SCHEMA_LOCK = 72024001; // the same number as web/lib/schema.js, site/lib/
 //              rows, but never the sign-in sessions, and only the code column of people (not password hashes)
 //  app_backup  the nightly backup: read only
 export const GRANTS = {
-  app_web: ['grant usage on schema public to app_web', 'grant select, insert, update, delete on all tables in schema public to app_web', 'grant usage, select on all sequences in schema public to app_web'],
+  app_web: [
+    'grant usage on schema public to app_web',
+    'grant select, insert, update, delete on all tables in schema public to app_web',
+    'grant usage, select on all sequences in schema public to app_web',
+  ],
   app_jobs: [
     'grant usage on schema public to app_jobs',
     'grant select, insert, update, delete on all tables in schema public to app_jobs',
@@ -27,7 +31,11 @@ export const GRANTS = {
     'revoke all on people from app_jobs',
     'grant select (key, code) on people to app_jobs',
   ],
-  app_backup: ['grant usage on schema public to app_backup', 'grant select on all tables in schema public to app_backup', 'grant select on all sequences in schema public to app_backup'],
+  app_backup: [
+    'grant usage on schema public to app_backup',
+    'grant select on all tables in schema public to app_backup',
+    'grant select on all sequences in schema public to app_backup',
+  ],
 };
 
 /** @param {string} url the owner's connection string */
