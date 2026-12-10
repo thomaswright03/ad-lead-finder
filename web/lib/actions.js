@@ -874,6 +874,15 @@ export async function lockPayoutsAction() {
 }
 
 /** The owner gives a lead to one of the people. */
+/** Call today: keeps the lead the caller has open held for them while the page stays open. */
+export async function keepHoldAction(/** @type {number} */ id) {
+  await requireAuth();
+  const n = Number(id);
+  if (!Number.isInteger(n) || n <= 0) return false;
+  const { keepHold } = await import('./holds');
+  return keepHold(sql, n, await who());
+}
+
 export async function reassignLead(form) {
   await requireOwner();
   const id = Number(form.get('lead_id'));

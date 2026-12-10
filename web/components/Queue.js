@@ -12,7 +12,8 @@ import LeadCard from './LeadCard';
 import Nav from './Nav';
 import Undo from './Undo';
 import { logged } from '@/lib/log';
-import { heldBy, heldByOtherSql, holdFirst } from '@/lib/holds';
+import { heldBy, holdFirst } from '@/lib/holds';
+import KeepHold from './KeepHold';
 import { goingBackSoon, ownedByOtherSql, releaseStale, RELEASE_DAYS } from '@/lib/ownership';
 
 const isCallKind = (kind) => kind === 'call';
@@ -27,27 +28,42 @@ export default async function Queue({ kind }) {
   // A number outside our area codes is called like any other, with a note (lib/areas.js).
   // Leads another caller has open right now go to the end (lib/holds.js), and a lead someone else
   // owns (their callbacks and follow-ups) is never in your queue, the owner's included (lib/ownership.js).
+  // While the owner views as someone, the list is worked out for that person (who they would be
+  // given, what is taken from them) and nothing is held: only a real caller holds a lead.
   const me = await who();
+  const seen = await seenAs();
+  const viewing = Boolean(seen && seen !== me);
+  const as = viewing ? seen : me;
   if (isCallKind(kind)) await releaseStale().catch(logged('Queue: releaseStale()', 0));
-  const held = isCallKind(kind) ? sql`and not ${listedSql()} and not ${ownedByOtherSql(me)}` : sql``;
-  const soon = isCallKind(kind) ? await goingBackSoon(me).catch(logged('Queue: goingBackSoon()', [])) : [];
+  const held = isCallKind(kind) ? sql`and not ${listedSql()} and not ${ownedByOtherSql(as)}` : sql``;
+  const soon = isCallKind(kind) ? await goingBackSoon(as).catch(logged('Queue: goingBackSoon()', [])) : [];
   const leads = await safe(
     sql`
     select l.*, ${isCallKind(kind) ? dncDueSql() : sql`false`} as dnc_due from leads l
     where l.kind = ${kind} and l.status in ${sql(OPEN)} and (l.next_follow_up is null or l.next_follow_up <= ${t}) ${held}
-    order by ${heldByOtherSql(sql, me)} asc, (l.status <> 'new') desc, l.next_follow_up asc nulls last, l.local_number desc, l.lazy_score desc, l.found_at asc
+    order by (l.status <> 'new') desc, l.next_follow_up asc nulls last, l.local_number desc, l.lazy_score desc, l.found_at asc
     limit 200`,
     [],
   );
-  // The lead shown first is held for this caller, so another caller is given a different one.
+  // The lead shown first is held for this caller, so another caller is given a different one. Leads
+  // someone else holds keep their place in Up next, marked "Taken by" (Thomas, 2026-12-10).
+  let holding = null;
   if (isCallKind(kind) && leads.length) {
-    const got = await holdFirst(
-      sql,
-      leads.slice(0, 20).map((l) => l.id),
-      me,
-    ).catch(logged('Queue: holdFirst()', null));
+    const top = leads.slice(0, 20);
+    const got = viewing
+      ? (top.find((/** @type {any} */ l) => !heldBy(l, as))?.id ?? null)
+      : await holdFirst(
+          sql,
+          top.map((l) => l.id),
+          me,
+        ).catch(logged('Queue: holdFirst()', null));
     const at = got ? leads.findIndex((l) => l.id === got) : -1;
     if (at > 0) leads.unshift(...leads.splice(at, 1));
+    if (got && !viewing) {
+      holding = got;
+      // The hold was just written: show it as this caller's, not as the stale value read above.
+      leads[0] = { ...leads[0], held_by: me, held_until: null };
+    }
   }
   const [{ n: later } = { n: 0 }] = await safe(
     sql`
@@ -72,7 +88,6 @@ export default async function Queue({ kind }) {
     : await sql`
     select count(*)::int as n from leads l where l.kind = 'call' and l.status in ${sql(OPEN)} and ${listedSql()}`.catch(logged('Queue: Do Not Call listed', []));
   // The caller's own daily goal (set on My profile), shown under the ring.
-  const seen = await seenAs();
   const goal = isCallKind(kind) && seen ? await goalOf(seen).catch(logged('Queue: goalOf()', null)) : null;
   const made = goal ? await callsToday(seen).catch(logged('Queue: callsToday()', 0)) : 0;
   const [next, ...rest] = leads;
@@ -182,6 +197,7 @@ export default async function Queue({ kind }) {
           <ViewTransition key={next.id} name={`lead-${next.id}`} share="morph">
             <div className="lead-in">
               <LeadCard lead={next} />
+              {holding && <KeepHold id={holding} />}
             </div>
           </ViewTransition>
         )}
@@ -201,7 +217,7 @@ export default async function Queue({ kind }) {
                         <small>{[l.trade, l.city].filter(Boolean).join(', ')}</small>
                       </span>
                       <span className="list-side">
-                        {heldBy(l, me) && <span className="pill busy">Taken by {heldBy(l, me)}</span>}
+                        {heldBy(l, as) && <span className="pill busy">Taken by {heldBy(l, as)}</span>}
                         {l.dnc_due && <span className="pill dnc-due">Needs a Do Not Call check</span>}
                         {l.next_follow_up && <small>due {fmtDate(l.next_follow_up)}</small>}
                         <span className={`pill s-${l.status}`}>{STATUSES[l.status]}</span>

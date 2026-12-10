@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import postgres from 'postgres';
-import { heldBy, heldByOtherSql, holdFirst } from '../lib/holds.js';
+import { heldBy, heldByOtherSql, holdFirst, keepHold } from '../lib/holds.js';
 import { saveOutcome } from '../lib/outcomeSave.js';
 
 // Needs a throwaway Postgres (CI starts one): TEST_DATABASE_URL=postgresql://... npm test
@@ -44,6 +44,26 @@ test('two callers are given different leads; an outcome or the time running out 
       ids,
     );
     await sql`delete from leads where page_id like ${`${tag}-%`}`;
+  } finally {
+    await sql.end();
+  }
+});
+
+test('a caller with the page still open keeps the lead; renewing never takes it from someone else', { skip: !url && 'TEST_DATABASE_URL not set' }, async () => {
+  const sql = postgres(url, { max: 4, onnotice: () => {} });
+  try {
+    await sql.unsafe(readFileSync(new URL('../../db/schema.sql', import.meta.url), 'utf8'));
+    const [{ id }] = await sql`insert into leads (page_id, business, phone) values (${`keep-${Date.now()}`}, 'Keep Co', '602-555-0111') returning id`;
+    assert.equal(await holdFirst(sql, [id], 'Thomas'), id);
+    // 14 minutes later the hold is nearly over; the open page renews it.
+    await sql`update leads set held_until = now() + interval '1 minute' where id = ${id}`;
+    assert.equal(await keepHold(sql, id, 'Thomas'), true);
+    const [l] = await sql`select * from leads where id = ${id}`;
+    assert.ok(new Date(l.held_until) > new Date(Date.now() + 10 * 60 * 1000), 'renewed for the full time');
+    // Drew opens Call today: Thomas still has it, so Drew is not given it and cannot renew it.
+    assert.equal(await holdFirst(sql, [id], 'Drew'), null);
+    assert.equal(await keepHold(sql, id, 'Drew'), false);
+    await sql`delete from leads where id = ${id}`;
   } finally {
     await sql.end();
   }

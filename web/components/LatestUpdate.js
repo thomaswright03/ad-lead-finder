@@ -4,7 +4,7 @@
 export const LATEST = {
   date: 'December 10, 2026 (no double calls)',
   frontend: [
-    'Call today: the lead at the top of someone\'s Call today shows as "Taken by" that person for everyone else, the owner included, with no Call button.',
+    'Call today: the lead at the top of your Call today stays yours while the page is open (before, the hold ran out after 15 minutes and the next caller got the same business). Leads someone else has open now stay in their place in Up next, marked "Taken by" with no Call button, instead of being pushed to the bottom. While you View as someone, Call today shows what they would get.',
     'A lead belongs to the first person who calls, texts or imports it: its callbacks and follow-ups come up only in their Call today, and other people see "Sam\'s lead" with no Call button.',
     'Call today warns you about call-back leads that go back to the shared pool tomorrow: a call-back lead goes back by itself 3 days after its follow-up day if its owner has not acted.',
     'Payouts > Sign-in, share and access: "Move all of Sam\'s open leads to" another person or the shared pool (needs your PIN). On a lead page, "Give this lead to someone" can now also send it to the shared pool.',

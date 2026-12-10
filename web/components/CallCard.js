@@ -1,6 +1,6 @@
 import Link from 'next/link';
 import SpanishMark from './SpanishMark';
-import { isOwner, who } from '@/lib/auth';
+import { isOwner, seenAs, who } from '@/lib/auth';
 import { CALL_PACKAGES } from '@/lib/callOrder';
 import { consentFor } from '@/lib/consent';
 import { fmtDate, fmtTime, sql } from '@/lib/db';
@@ -52,7 +52,8 @@ export default async function CallCard({ lead }) {
   const held = dnc !== 'clear';
   // Another caller has this lead open in Call today right now (lib/holds.js): it is taken for
   // everyone else, the owner included, so the business is never phoned twice (Thomas, 2026-12-10).
-  const me = await who();
+  // While the owner views as someone, it is shown as that person would see it.
+  const me = (await seenAs()) || (await who());
   const busyWith = heldBy(lead, me);
   // A lead someone else owns: its callbacks are theirs to make (lib/ownership.js).
   const isOwnerView = await isOwner().catch(logged('CallCard: isOwner()', false));

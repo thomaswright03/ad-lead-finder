@@ -9,6 +9,7 @@ export const HOLD_MINUTES = 15;
 export const heldByOtherSql = (sql, me) => sql`coalesce(l.held_until > now() and l.held_by is distinct from ${me || ''}, false)`;
 
 /** The name of whoever else is holding this lead right now, or null. */
+/** @param {{ held_by?: string | null, held_until?: string | Date | null } | null | undefined} lead @param {string} me */
 export function heldBy(lead, me, now = new Date()) {
   if (!lead?.held_by || !lead.held_until || lead.held_by === (me || '')) return null;
   return new Date(lead.held_until) > now ? lead.held_by : null;
@@ -32,4 +33,17 @@ export async function holdFirst(db, ids, me) {
     }
   }
   return null;
+}
+
+/**
+ * Renews `me`'s hold on a lead they still have open. Does nothing if someone else holds it now.
+ * @param {import('postgres').Sql} db @param {number} id @param {string} me
+ */
+export async function keepHold(db, id, me) {
+  if (!me) return false;
+  const [row] = await db`
+    update leads set held_by = ${me}, held_until = now() + make_interval(mins => ${HOLD_MINUTES})
+    where id = ${id} and (held_by = ${me} or held_until is null or held_until <= now())
+    returning id`;
+  return Boolean(row);
 }
