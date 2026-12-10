@@ -2,10 +2,13 @@
 // reading code. Each round REPLACES this content: the date, the frontend changes first (what you
 // will see and where), then everything that changed.
 export const LATEST = {
-  date: 'December 9, 2026 (security check: round 1, fix 1)',
-  frontend: ['No frontend changes in this round.'],
+  date: 'December 9, 2026 (security check: round 1, fix 2)',
+  frontend: [
+    'Order site, order form: someone who sends more than 10 orders in an hour from one connection now sees "Too many orders from this connection in the last hour" at the top of the form. Everything they typed stays in the boxes.',
+  ],
   all: [
-    'Security: the flyer maker and the ad-screenshot reader (Claude) now run with only their own Claude login. They no longer receive the database address, the email key or any other secret, so text a stranger types on the order form cannot lead them to reveal one. Flyers and texts are made the same way as before.',
+    'Security: the public order form accepts at most 10 orders an hour from one internet address, so a script cannot fill the database with pictures or open thousands of payment pages.',
+    'Security: website orders that were never paid are deleted with their pictures after 7 days. Orders made on a call or by text are kept, because their pay link may be used later.',
   ],
 };
 

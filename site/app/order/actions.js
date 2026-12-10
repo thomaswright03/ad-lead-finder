@@ -5,9 +5,10 @@ import { cleanSignature, signedNow } from '@/lib/agreement';
 import { promoForAnyone } from '@/lib/promo';
 import { CONTACT_EMAIL, findPackage, priceOf, TERMS_VERSION } from '@/lib/site';
 import { checkOrder, flyerPhoneFrom, LIMITS, notPictures } from '@/lib/orderCheck';
-import { clearFiles, getOrder, newId, saveFiles, saveOrder } from '@/lib/store';
+import { clearFiles, getOrder, newId, purgeStaleUnpaid, saveFiles, saveOrder } from '@/lib/store';
 import { createCheckout, stripeOn } from '@/lib/stripe';
 import { logged } from '@/lib/log';
+import { orderLimitWords, orderTooMany } from '@/lib/loginLimit';
 
 const text = (fd, k, max = 500) =>
   String(fd.get(k) || '')
@@ -29,6 +30,10 @@ async function reusable(id, email) {
 
 /** @param {unknown} _prev @param {FormData} fd */
 export async function placeOrder(_prev, fd) {
+  // Before anything is read or saved: too many orders from one address in an hour are refused.
+  const values0 = Object.fromEntries([...fd.entries()].filter(([, v]) => typeof v === 'string'));
+  if (await orderTooMany().catch(logged('order: the hourly limit check', false))) return { error: orderLimitWords, errors: {}, values: values0 };
+  await purgeStaleUnpaid().catch(logged('order: removing old unpaid orders', 0));
   const pkg = findPackage(text(fd, 'package'));
   const typed = text(fd, 'promo', 40);
   const promo = await promoForAnyone(typed);
