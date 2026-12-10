@@ -14,6 +14,7 @@ Paid orders get their flyer from leadfinder/orders.py, which does not depend on 
 
 from __future__ import annotations
 
+import json
 import logging
 import os
 import shutil
@@ -283,10 +284,21 @@ def render(html: str | Path, png: str | Path, wait_ms: int = 2500) -> bool:
         return False
 
 
+# Places the flyer maker has no business reading. The job's own process holds the database address in its
+# startup environment (/proc/<pid>/environ), so reading /proc is the first thing an instruction hidden in an
+# order would try. A second fence on top of the filtered environment (pins.claude_env); security check round 2.
+DENY_READ = ["Read(//proc/**)", "Read(//sys/**)", "Read(//etc/**)", "Read(//root/**)", "Read(//home/**)", "Read(//run/**)", "Read(//var/**)", "Read(//opt/**)", "Read(//usr/**)"]
+
+
+def deny_settings() -> str:
+    """The --settings JSON that refuses those reads (and any shell)."""
+    return json.dumps({"permissions": {"deny": [*DENY_READ, "Bash"]}})
+
+
 def _claude(command: str, prompt: str, tmp: str, env: dict, model: str | None, timeout: int):
     from .pins import FLYER_MODEL
 
-    cmd = [command, "-p", prompt, "--allowedTools", *TOOLS, "--permission-mode", "acceptEdits", "--model", model or FLYER_MODEL]  # pinned in claude.json
+    cmd = [command, "-p", prompt, "--allowedTools", *TOOLS, "--permission-mode", "acceptEdits", "--settings", deny_settings(), "--model", model or FLYER_MODEL]  # pinned in claude.json
     # Runs inside a temp folder that holds only the ad image, the flyer and the skills,
     # with read, write and web tools and no shell.
     return subprocess.run(cmd, cwd=tmp, capture_output=True, text=True, timeout=timeout, stdin=subprocess.DEVNULL, env=env, check=False)  # the caller reads the return code

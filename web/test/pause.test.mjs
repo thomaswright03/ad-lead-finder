@@ -41,3 +41,39 @@ test(
     }
   },
 );
+
+test(
+  'pause everything also stops pay-link emails to customers, and 40 simultaneous wrong PINs lock after five',
+  { skip: !url && 'TEST_DATABASE_URL not set' },
+  async () => {
+    process.env.DATABASE_URL = url;
+    process.env.PIN = '4821';
+    process.env.RESEND_API_KEY = 're_test';
+    process.env.EMAIL_FROM = 'a@example.com';
+    const { sql } = await import('../lib/db.js');
+    const { mailCustomer } = await import('../lib/mail.js');
+    const { setPaused } = await import('../lib/settings.js');
+    const { checkPin } = await import('../lib/pin.js');
+    try {
+      let posts = 0;
+      const post = async () => {
+        posts += 1;
+        return { ok: true, text: async () => '' };
+      };
+      await setPaused(true);
+      assert.equal(await mailCustomer({ to: 'x@example.com', subject: 's', text: 't' }, post), false);
+      assert.equal(posts, 0, 'no email while paused');
+      await setPaused(false);
+      assert.equal(await mailCustomer({ to: 'x@example.com', subject: 's', text: 't' }, post), true);
+      assert.equal(posts, 1);
+      await sql`delete from bot_settings where key = 'pin_wrong'`;
+      const results = await Promise.all(Array.from({ length: 40 }, (_, i) => checkPin(String(1000 + i))));
+      const evaluated = results.filter((r) => /Wrong PIN/.test(r.error || '')).length;
+      assert.ok(evaluated <= 5, `at most 5 guesses are evaluated, ${evaluated} were`);
+      assert.ok(results.some((r) => /Too many wrong PINs/.test(r.error || '')), 'the rest are told it is locked');
+    } finally {
+      await sql`delete from bot_settings where key in ('pause_all', 'pin_wrong')`;
+      await sql.end({ timeout: 1 });
+    }
+  },
+);

@@ -44,7 +44,12 @@ export async function POST(req) {
 
   // Pictures they texted (a photo of their work for an order, say): up to four are kept.
   const mediaIds = [];
-  for (let i = 0; i < pictures; i += 1) {
+  // Total picture bytes are capped, and a number that is not a known lead or a screenshot phone keeps one picture
+  // at most, so strangers cannot fill the database with picture texts (security check round 2, issue 6).
+  const [{ bytes }] = pictures ? await sql`select coalesce(sum(length(data)), 0)::bigint as bytes from text_media` : [{ bytes: 0 }];
+  const room = Number(bytes) < 100 * 1024 * 1024;
+  for (let i = 0; i < (lead || shot ? pictures : Math.min(pictures, 1)); i += 1) {
+    if (!room) break;
     const pic = await fetchMedia(params[`MediaUrl${i}`]);
     if (pic) {
       const [m] = await sql`insert into text_media (text_id, lead_id, media_type, data) values (${added[0].id}, ${lead?.id ?? null}, ${pic.type}, ${pic.data}) returning id`;

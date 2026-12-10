@@ -1,4 +1,5 @@
 import { startFlyerRun } from './kick';
+import { looksLikeImage } from './orderCheck';
 import { clearFiles, resetFlyer, saveFiles, saveOrder } from './store';
 
 // Making a flyer again for a paid order that ended "needs a photo" or "failed": from the orders
@@ -27,10 +28,10 @@ export const photosFrom = (form) =>
     .filter((f) => f && typeof f === 'object' && f.size > 0)
     .slice(0, MAX_PHOTOS);
 
-/** What is wrong with these pictures, or '' when they are fine. */
-export function photoProblem(photos) {
+/** What is wrong with these pictures, or '' when they are fine. A picture is judged by its first bytes, never by the type the browser claims (an SVG can carry a script). */
+export async function photoProblem(photos) {
   for (const f of photos) {
-    if (!String(f.type).startsWith('image/')) return `"${f.name}" isn't a picture. Choose a photo (JPG, PNG or similar).`;
+    if (!looksLikeImage(new Uint8Array(await f.slice(0, 16).arrayBuffer()))) return `"${f.name}" isn't a picture. Choose a photo (JPG, PNG or similar).`;
     if (f.size > MAX_FILE) return `"${f.name}" is too large. Try a smaller picture.`;
   }
   if (photos.reduce((n, f) => n + f.size, 0) > MAX_TOTAL) return 'Those pictures are too large together. Send fewer, or smaller ones.';
