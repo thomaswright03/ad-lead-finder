@@ -103,9 +103,9 @@ main > .chip { margin-bottom: var(--space-4); }
   .chip:hover, .alert-chip:hover, .chip:hover i, .alert-chip:hover em { transform: none; }
 }
 
-/* Phones: the steps fit on one line, and the alert's link sits under its words. */
+/* Phones: the steps are smaller (and wrap on a narrow phone), and the alert's link sits under its words. */
 @media (max-width: 640px) {
-  .how { gap: 6px; flex-wrap: nowrap; } .how li { font-size: var(--fs-2xs); padding: 5px 9px 5px 5px; gap: 5px; white-space: nowrap; } .how svg { width: 18px; height: 18px; padding: 3px; }
+  .how { gap: 5px; } .how li { font-size: var(--fs-3xs); padding: 4px 8px 4px 4px; gap: 4px; white-space: nowrap; } .how svg { width: 18px; height: 18px; padding: 3px; }
   .how li + li::before { display: none; }
   .alert-chip { flex-wrap: wrap; } .alert-chip > span:nth-child(2) { flex-basis: calc(100% - 28px - var(--space-3)); } .alert-chip em { margin-left: calc(28px + var(--space-3)); }
   .chip { font-size: var(--fs-xs); }
