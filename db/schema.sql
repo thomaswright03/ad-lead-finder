@@ -482,3 +482,18 @@ begin
     insert into schema_fixes (name) values ('recheck-rejected-2026-12-09');
   end if;
 end $$;
+
+-- "Ask AI" on Results (web/lib/ask.js, leadfinder/ask.py): one row per question. The calling app saves
+-- the chat so far with the numbers and conversations Claude may read (pack); a GitHub run answers it
+-- with Claude Code (the setup token), saves the answer and empties the pack. Rows go after 30 days.
+create table if not exists ask_questions (
+  id          bigserial primary key,
+  ref         text unique not null,                     -- a long random id: the page asks for its answer by it
+  asked_by    text,
+  messages    jsonb not null,                           -- [{role: 'user' | 'assistant', content}], the question last
+  pack        jsonb,                                    -- what Claude reads; null once answered
+  status      text not null default 'queued',           -- queued, working, done or failed
+  answer      text,
+  created_at  timestamptz not null default now(),
+  answered_at timestamptz
+);

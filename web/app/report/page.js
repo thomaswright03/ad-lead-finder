@@ -1,9 +1,10 @@
+import AskAI from '@/components/AskAI';
 import CallStats from '@/components/CallStats';
 import CountUp from '@/components/CountUp';
 import Link from 'next/link';
 import Nav from '@/components/Nav';
-import { funnelFor, rate, STEPS, WINDOWS } from '@/lib/results';
-import { requireAuth } from '@/lib/auth';
+import { funnelFor, rate, shares, STEPS, STOPS, stopsFor, WINDOWS } from '@/lib/results';
+import { isOwner, requireAuth } from '@/lib/auth';
 import { TZ, safe, sql, today } from '@/lib/db';
 import { OUTCOMES, STATUSES } from '@/lib/outcomes';
 
@@ -39,6 +40,7 @@ function Bars({ rows, labels }) {
 export default async function Report({ searchParams }) {
   const sp = await searchParams;
   await requireAuth();
+  const owner = await isOwner();
   const t = today();
   const day = sql`(created_at at time zone ${TZ})::date`;
   const [tot = {}] = await safe(
@@ -80,6 +82,11 @@ export default async function Report({ searchParams }) {
     console.error('Results not counted:', e.message);
     return null;
   });
+  const stops = await stopsFor(Number(span)).catch((e) => {
+    console.error('Where leads stop not counted:', e.message);
+    return null;
+  });
+  const stopPct = stops ? shares(STOPS.map(([k]) => stops[k])) : [];
   const top = f ? Math.max(1, ...STEPS.map(([what]) => f[what])) : 1;
   const labels = Object.fromEntries(Object.entries(OUTCOMES).map(([k, o]) => [k, o.label]));
 
@@ -92,19 +99,22 @@ export default async function Report({ searchParams }) {
             <h1>Results</h1>
             <p className="muted">From a lead found to a paid order. Tap a number to see who it is.</p>
           </div>
-          <nav className="rs-range" aria-label="Days shown">
-            {WINDOWS.map(([d, label]) => (
-              <Link
-                key={d}
-                href={d === 30 ? '/report' : `/report?days=${d}`}
-                scroll={false}
-                className={d === span ? 'on' : undefined}
-                aria-current={d === span ? 'true' : undefined}
-              >
-                {label}
-              </Link>
-            ))}
-          </nav>
+          <div className="rs-tools">
+            {owner && <AskAI />}
+            <nav className="rs-range" aria-label="Days shown">
+              {WINDOWS.map(([d, label]) => (
+                <Link
+                  key={d}
+                  href={d === 30 ? '/report' : `/report?days=${d}`}
+                  scroll={false}
+                  className={d === span ? 'on' : undefined}
+                  aria-current={d === span ? 'true' : undefined}
+                >
+                  {label}
+                </Link>
+              ))}
+            </nav>
+          </div>
         </div>
         {!f ? (
           <p className="notice">These numbers could not be read just now. Reload the page.</p>
@@ -171,6 +181,36 @@ export default async function Report({ searchParams }) {
               </p>
             </section>
           </>
+        )}
+        {stops && (
+          <section className="rs-funnel rs-stops">
+            <h3>Where leads stop</h3>
+            <p className="muted">
+              The {stops.total} {stops.total === 1 ? 'lead' : 'leads'} found {within}, each counted once at the furthest step it has reached so far. The percents add up to 100.
+            </p>
+            {stops.total > 0 && (
+              <div className="rs-stack" aria-hidden="true">
+                {STOPS.map(([k], i) => (stops[k] ? <i key={k} className={`s-${k}`} style={{ flexGrow: stops[k] }} title={`${STOPS[i][1]}: ${stopPct[i]}%`} /> : null))}
+              </div>
+            )}
+            <ol>
+              {STOPS.map(([k, label, means], i) => (
+                <li key={k}>
+                  <span className={`rs-n s-${k}`}>{i + 1}</span>
+                  <div className="rs-main">
+                    <b>{label}</b>
+                    <small className="muted">{means}</small>
+                  </div>
+                  <span className="rs-rate">
+                    {stopPct[i]}%<small>of leads found</small>
+                  </span>
+                  <Link href={`/report/list?what=stop-${k}&days=${span}`} className="funnel-n" aria-label={`Stopped at ${label}: ${stops[k]}. See who.`}>
+                    {stops[k]}
+                  </Link>
+                </li>
+              ))}
+            </ol>
+          </section>
         )}
         <h3 className="sub">Calling</h3>
         <CallStats days={Number(span)} />

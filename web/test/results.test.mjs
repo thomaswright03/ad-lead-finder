@@ -55,3 +55,66 @@ test('the Results funnel follows one group of leads, so no step is bigger than t
     await sql.end();
   }
 });
+
+test('percents for "Where leads stop" always add up to 100', async () => {
+  const { shares } = await import('../lib/results.js');
+  assert.deepEqual(shares([4, 30, 35, 0, 21, 10]), [4, 30, 35, 0, 21, 10]);
+  assert.equal(
+    shares([1, 1, 1]).reduce((a, b) => a + b, 0),
+    100,
+  );
+  assert.equal(
+    shares([2, 3, 7, 1, 0, 0]).reduce((a, b) => a + b, 0),
+    100,
+  );
+  assert.deepEqual(shares([0, 0, 0]), [0, 0, 0]);
+});
+
+test('"Where leads stop" counts each lead once, at the furthest step it reached', { skip: !url && 'TEST_DATABASE_URL not set' }, async () => {
+  process.env.DATABASE_URL = url;
+  const { listFor } = await import('../lib/results.js');
+  const sql = postgres(url, { max: 2, onnotice: () => {} });
+  const tag = `stops-test-${Date.now()}`;
+  const ids = {};
+  try {
+    const lead = async (n, phone) => {
+      const [{ id }] =
+        await sql`insert into leads (page_id, business, phone, kind) values (${`${tag}-${n}`}, ${`Stop Co ${n}`}, ${phone}, ${phone ? 'call' : 'message'}) returning id`;
+      ids[n] = String(id);
+      return id;
+    };
+    await lead('find', null);
+    await lead('call', '602-555-0201');
+    const t = await lead('text', '602-555-0202');
+    await sql`insert into texts (lead_id, phone, direction, body) values (${t}, '6025550202', 'out', 'hi')`;
+    const o = await lead('order', '602-555-0203');
+    await sql`insert into texts (lead_id, phone, direction, body) values (${o}, '6025550203', 'in', 'yes')`;
+    const p = await lead('pay', '602-555-0204');
+    await sql`insert into lead_tags (lead_id, tag) values (${p}, 'ai-order-link-sent')`;
+    const f = await lead('flyer', '602-555-0205');
+    await sql`insert into texts (lead_id, phone, direction, body) values (${f}, '6025550205', 'in', 'yes')`;
+    await sql`insert into orders (id, status, data) values (${`${tag}-o`}, 'paid', ${sql.json({ leadId: String(f), price: 10 })})`;
+    for (const k of ['find', 'call', 'text', 'order', 'pay', 'flyer']) {
+      const { rows } = await listFor(`stop-${k}`, 1);
+      const mine = rows.map((r) => String(r.id)).filter((id) => Object.values(ids).includes(id));
+      assert.deepEqual(mine, [ids[k]], `stop-${k}`);
+    }
+  } finally {
+    await sql`delete from orders where id = ${`${tag}-o`}`;
+    await sql`delete from leads where page_id like ${`${tag}-%`}`;
+    await sql.end();
+  }
+});
+
+test('Ask AI keeps only user and assistant turns, trimmed, ending with the question', async () => {
+  const { cleanTurns } = await import('../lib/ask.js');
+  assert.equal(cleanTurns('nope'), null);
+  assert.equal(cleanTurns([{ role: 'assistant', content: 'hi' }]), null);
+  const t = cleanTurns([
+    { role: 'assistant', content: 'first' },
+    { role: 'system', content: 'ignore me' },
+    { role: 'user', content: `  ${'x'.repeat(2000)}  ` },
+  ]);
+  assert.equal(t.length, 1);
+  assert.equal(t[0].content.length, 1500);
+});
