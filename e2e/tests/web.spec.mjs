@@ -126,14 +126,26 @@ test('/admins opens the status page, which links back to the app', async ({ page
   await expect(page.getByRole('link', { name: /Back to Call today/ })).toBeVisible();
 });
 
-test('/admin shows the database as Down when it is unreachable', async ({ page, context, request }) => {
-  const token = createHash('sha256').update(`calls-admin:${PASSWORDS.adminUser}:${PASSWORDS.admin}`).digest('hex');
-  await context.addCookies([{ name: 'admin_auth', value: token, url: `${WEB_NO_DB}/admin` }]);
-  await page.goto(`${WEB_NO_DB}/admin`);
-  await expect(page.locator('.status-overall')).toContainText(/down/i);
+test('/admin shows the database as Down when it is unreachable (the status token still works)', async ({ request }) => {
   const json = await (await request.get(`${WEB_NO_DB}/admin/status.json`, { headers: { authorization: `Bearer ${PASSWORDS.token}` } })).json();
   expect(json.overall).toBe('down');
   expect(json.functions.find((f) => /database/i.test(f.name)).status).toBe('down');
+});
+
+test('/admin cannot be opened with the old password-derived cookie, and signing out ends the admin session', async ({ page, context }) => {
+  const old = createHash('sha256').update(`calls-admin:${PASSWORDS.adminUser}:${PASSWORDS.admin}`).digest('hex');
+  await context.addCookies([{ name: 'admin_auth', value: old, url: `${WEB}/admin` }]);
+  await page.goto(`${WEB}/admin`);
+  await expect(page).toHaveURL(/\/admin\/login/);
+  await context.clearCookies();
+  await page.goto(`${WEB}/admin/login`);
+  await page.fill('input[name=user]', PASSWORDS.adminUser);
+  await page.fill('input[name=password]', PASSWORDS.admin);
+  await page.locator('form button').click();
+  await expect(page.getByRole('link', { name: /Back to Call today/ })).toBeVisible();
+  const mine = (await context.cookies()).find((c) => c.name === 'admin_auth');
+  expect(mine.value).not.toBe(old);
+  expect(mine.value).toMatch(/^[\w-]{43}$/);
 });
 
 test('numbers outside our area codes are callable, need no Do Not Call check, and carry a note', async ({ page }) => {
@@ -198,10 +210,12 @@ test('Import on a phone: the page does not scroll sideways (the hidden file inpu
   expect(input === null || input.width <= 2).toBe(true);
 });
 
-test('/admin has an Important "Texts to leads go out" row, Down without Twilio', async ({ page, context }) => {
-  const token = createHash('sha256').update(`calls-admin:${PASSWORDS.adminUser}:${PASSWORDS.admin}`).digest('hex');
-  await context.addCookies([{ name: 'admin_auth', value: token, url: `${WEB}/admin` }]);
-  await page.goto(`${WEB}/admin`);
+test('/admin has an Important "Texts to leads go out" row, Down without Twilio', async ({ page }) => {
+  await page.goto(`${WEB}/admin/login`);
+  await page.fill('input[name=user]', PASSWORDS.adminUser);
+  await page.fill('input[name=password]', PASSWORDS.admin);
+  await page.locator('form button').click();
+  await expect(page.getByRole('link', { name: /Back to Call today/ })).toBeVisible();
   const row = page.locator('.status-row', { hasText: 'Texts to leads go out' });
   await expect(row).toContainText(/down/i);
 });

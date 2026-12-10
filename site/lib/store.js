@@ -4,12 +4,14 @@ import { mkdir, readFile, readdir, rm, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { dbOn, sql, tables } from './db';
+import { sniffType } from './orderCheck';
 
 const DATA_DIR = process.env.ORDERS_DIR || path.join(process.cwd(), 'data');
 const ORDERS = path.join(DATA_DIR, 'orders');
 const UPLOADS = path.join(DATA_DIR, 'uploads');
 const FLYERS = path.join(DATA_DIR, 'flyers');
-const TYPES = { '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.webp': 'image/webp', '.gif': 'image/gif' };
+const EXT = { 'image/jpeg': '.jpg', 'image/png': '.png', 'image/gif': '.gif', 'image/webp': '.webp', 'image/heic': '.heic', 'image/avif': '.avif' };
+const TYPES = { '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.webp': 'image/webp', '.gif': 'image/gif', '.heic': 'image/heic', '.avif': 'image/avif' };
 const okId = (id) => /^[0-9a-f-]+$/i.test(id || '');
 const dirFor = (id, kind) => (kind === 'photo' ? path.join(UPLOADS, id, 'photos') : path.join(UPLOADS, id));
 
@@ -21,15 +23,22 @@ export function newId() {
 
 /** Save an order's uploads. kind is 'ad' or 'photo'. Call after saveOrder. Returns the file names. */
 export async function saveFiles(id, kind, files) {
+  // Only real pictures are ever stored, and the stored type comes from the bytes, never from the browser.
+  const checked = [];
+  for (const f of files) {
+    const data = Buffer.from(await f.arrayBuffer());
+    const type = sniffType(data.subarray(0, 16));
+    if (!type) throw new Error(`"${f.name}" is not a picture`);
+    checked.push({ type, data });
+  }
   const names = [];
   if (!dbOn()) await mkdir(dirFor(id, kind), { recursive: true });
-  for (const [i, f] of files.entries()) {
-    const ext = (path.extname(f.name || '') || '.jpg').toLowerCase().replace(/[^.a-z0-9]/g, '');
+  for (const [i, { type, data }] of checked.entries()) {
+    const ext = EXT[type];
     const name = `${i + 1}${ext}`;
-    const data = Buffer.from(await f.arrayBuffer());
     if (dbOn()) {
       await sql`insert into order_files (order_id, kind, name, media_type, data)
-                values (${id}, ${kind}, ${name}, ${f.type || TYPES[ext] || 'image/jpeg'}, ${data})
+                values (${id}, ${kind}, ${name}, ${type}, ${data})
                 on conflict (order_id, kind, name) do update set data = excluded.data, media_type = excluded.media_type`;
     } else {
       await writeFile(path.join(dirFor(id, kind), name), data);
@@ -56,6 +65,16 @@ export async function purgeStaleUnpaid(days = 7) {
   const gone = await sql`delete from orders where status = 'unpaid' and coalesce(data->>'source', '') = ''
                          and created_at < now() - make_interval(days => ${days}) returning id`;
   return gone.length;
+}
+
+/** Bytes of pictures held for orders that are not paid yet. Capped so nobody can fill the database with them. */
+export const UNPAID_BYTES_MAX = 50 * 1024 * 1024;
+export async function unpaidBytes() {
+  if (!dbOn()) return 0;
+  await tables();
+  const [r] = await sql`select coalesce(sum(length(f.data)), 0)::bigint as bytes from order_files f
+                        join orders o on o.id = f.order_id where o.status = 'unpaid'`;
+  return Number(r.bytes);
 }
 
 /**

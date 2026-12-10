@@ -2,21 +2,24 @@
 // reading code. Each round REPLACES this content: the date, the frontend changes first (what you
 // will see and where), then everything that changed.
 export const LATEST = {
-  date: 'December 9, 2026 (security check, round 1: fixes 1 to 9)',
+  date: 'December 10, 2026 (security check, round 2)',
   frontend: [
-    'Calling app Settings, and the order site\'s /admin page: a new "Pause everything" card with one button (Pause everything / Resume everything). While paused, no text goes out, the order form takes no new order, no payment page opens, finished flyers wait for you, and the scheduled runs do nothing. Payments already made are still recorded.',
-    'Calling app, Settings: a new "Signed-in browsers" card with a "Sign out everywhere" button. It signs every browser out of the app, this one included, and sends you to the sign-in page.',
-    'Everyone is signed out once when this goes live and signs in again with the same password. "Sign out" now really ends the session.',
-    'Order site, order form: someone who sends more than 10 orders in an hour from one connection now sees "Too many orders from this connection in the last hour" at the top of the form. Everything they typed stays in the boxes.',
+    "The /admin status page (both apps) now uses its own random sign-in session, so you are signed out of /admin once and sign in again. If the calling app's database is down, /admin sign-in now says so in plain words (the status link with the token still works).",
+    'Calling app, call card: "Wants to buy now" now refuses while Pause everything is on, with the same message as the texts. No order is made and no pay-link email goes out.',
+    'Calling app, Do Not Call import: only the owner can replace the list now. A caller who opens that page is sent to sign in as the owner.',
+    'Calling app, flyer on a lead: the "Open full size" button is gone (Download stays).',
+    'Order site, "send your photo" page: a file that is not really a picture (an SVG, an HTML file renamed .jpg) is refused with "isn\'t a picture". Order form: when orders are very busy you may see "Orders are very busy right now"; nothing typed is lost.',
   ],
   all: [
-    'Security: the flyer maker and the ad-screenshot reader (Claude) now run with only their own Claude login. They no longer receive the database address, the email key or any other secret, so text a stranger types on the order form cannot lead them to reveal one.',
-    'Security: the public order form accepts at most 10 orders an hour from one internet address. Website orders that were never paid are deleted with their pictures after 7 days; orders made on a call or by text are kept.',
-    'Security: sign-in cookies used to be a scrambled copy of the password and lasted 30 days no matter what. Now each sign-in gets its own random session, stored (hashed) in the database with an expiry. The cookie reveals nothing about the password, signing out ends the session, and the name shown on texts and calls comes from the session, not from a cookie that could be edited. When a person sets a new password, their sessions end. The same applies to the order inbox on the order site.',
-    "Security: both apps now send browser safety headers on every page: not allowed inside another site's frame (stops click-tricking), no file-type guessing, a short referrer, and always-secure (https). Nothing looks different.",
-    'Safety: the emergency switch above is one setting in the database that the apps and every scheduled job (text bot, flyer maker, lead finder, screenshot reader) check first, so it works at once with no redeploy. Runs that stop for it are recorded as Paused, not as failures. If the switch cannot be read, texts and orders stop.',
-    'Security: the nightly database backup now refuses to save an unencrypted copy. Until the BACKUP_PASSPHRASE secret is added in GitHub, the backup run fails with a clear message and you are told. Also added: weekly Dependabot checks for out-of-date dependencies, and a SECURITY.md with how to report a problem, the emergency switch and how to rotate a secret.',
-    'Security: the flyer maker and the lead finder no longer fetch web addresses that point at private or internal places (for example 169.254.169.254, localhost or 10.x addresses). This covers the website a customer types on the order form, links in ads, and every redirect along the way.',
+    'Security (High): the page where a customer sends the photo for their flyer used to trust the file type the browser claimed, so a script hidden in an SVG could be stored and run as you when you opened it in the Orders inbox. Now every upload is judged by its first bytes, the stored type comes from the bytes, and the file route sends it as a download with a sandbox header if anything odd is already stored.',
+    'Security: Pause everything now also stops the call card\'s "Wants to buy now" (no order, no email) and every email to a customer (mailCustomer).',
+    'Security: the owner PIN lockout could be beaten by sending many guesses at the same instant. Guesses are now checked one at a time under a database lock, so the fifth wrong one locks, however many arrive together.',
+    'Security: only the owner can replace the Do Not Call list (it was open to any signed-in caller).',
+    'Security: the /admin status cookie is no longer a scrambled copy of the admin password but a random 12-hour session id (hash stored, ended on sign-out).',
+    "Security: the flyer maker's Claude is now told to refuse reading /proc, /etc, /home, /var and similar places and to run no shell (a second fence beside the filtered environment). Two Golden-set cases plant hidden instructions in a customer text and in an order note, with a planted secret that must never appear.",
+    'Security: unpaid order pictures are capped in total (50 MB), picture texts are capped in total (100 MB), and a number that is not a known lead keeps at most one picture per text, so nobody can fill the free database.',
+    'Security: a Facebook page link with a login or a javascript: string in it is refused; both apps now send a small content-security header (no plug-ins, no changed base address, never framed); SECURITY.md has a contact address.',
+    'Checked: a full scan of all git history with gitleaks 8.21.2 found no secrets.',
   ],
 };
 

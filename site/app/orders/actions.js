@@ -74,7 +74,7 @@ export async function retryFlyer(_prev, form) {
   const why = remakeRefused(order);
   if (why) return { error: why };
   const photos = photosFrom(form);
-  const bad = photoProblem(photos);
+  const bad = await photoProblem(photos);
   if (bad) return { error: bad };
   const text = (k, max) =>
     String(form.get(k) ?? '')

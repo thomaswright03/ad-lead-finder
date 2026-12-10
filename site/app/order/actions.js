@@ -5,7 +5,7 @@ import { cleanSignature, signedNow } from '@/lib/agreement';
 import { promoForAnyone } from '@/lib/promo';
 import { CONTACT_EMAIL, findPackage, priceOf, TERMS_VERSION } from '@/lib/site';
 import { checkOrder, flyerPhoneFrom, LIMITS, notPictures } from '@/lib/orderCheck';
-import { clearFiles, getOrder, newId, purgeStaleUnpaid, saveFiles, saveOrder } from '@/lib/store';
+import { clearFiles, getOrder, newId, purgeStaleUnpaid, saveFiles, saveOrder, UNPAID_BYTES_MAX, unpaidBytes } from '@/lib/store';
 import { createCheckout, stripeOn } from '@/lib/stripe';
 import { logged } from '@/lib/log';
 import { PAUSED_WORDS, paused } from '@/lib/settings';
@@ -95,6 +95,11 @@ export async function placeOrder(_prev, fd) {
 
   // The master switch: no new order and no payment page while everything is paused (a switch that cannot be read counts as paused).
   if (await paused().catch(() => true)) return { error: PAUSED_WORDS, errors: {}, values };
+
+  // Pictures of orders nobody has paid for are capped in total, so a script cannot fill the database (round 2, issue 6).
+  if (files.length + photos.length && (await unpaidBytes().catch(() => UNPAID_BYTES_MAX)) >= UNPAID_BYTES_MAX) {
+    return { error: 'Orders are very busy right now. Please try again in a little while, or email us and we will help.', errors: {}, values };
+  }
 
   let saved = false;
   try {

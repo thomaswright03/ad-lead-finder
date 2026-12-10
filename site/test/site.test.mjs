@@ -297,7 +297,12 @@ test('a photo from the customer replaces the old ones and starts the flyer again
   assert.equal(remakeRefused(order), '');
   assert.match(remakeRefused({ ...order, flyer: { status: 'done' } }), /already has a finished flyer/);
   assert.match(remakeRefused({ ...order, status: 'unpaid' }), /not paid/);
-  assert.match(photoProblem([{ name: 'a.pdf', type: 'application/pdf', size: 10 }]), /isn't a picture/);
+  const fake = (name, type, text) => new File([text], name, { type });
+  assert.match(await photoProblem([fake('a.pdf', 'application/pdf', '%PDF-1.4 hello')]), /isn't a picture/);
+  // An SVG that says it is an image is refused: it can carry a script (security check round 2).
+  assert.match(await photoProblem([fake('x.svg', 'image/svg+xml', '<svg xmlns="http://www.w3.org/2000/svg"><script>alert(1)</script></svg>')]), /isn't a picture/);
+  assert.match(await photoProblem([fake('x.png', 'image/png', '<html><script>1</script></html>')]), /isn't a picture/);
+  assert.equal(await photoProblem([new File([new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 1, 2, 3, 4])], 'ok.jpg', { type: 'image/jpeg' })]), '');
   const calls = [];
   const started = await remakeWith(
     order,
@@ -493,4 +498,12 @@ test('/admin says network failures in plain words, and the Stripe check uses STR
       else process.env[k] = v;
     }
   }
+});
+
+test('a Facebook page link cannot smuggle in a javascript: string or a login', async () => {
+  const { socialPage } = await import('../lib/orderCheck.js');
+  assert.equal(socialPage("javascript:alert(document.domain);'x@facebook.com/x'"), false);
+  assert.equal(socialPage('https://user:pw@facebook.com/acefence'), false);
+  assert.equal(socialPage('facebook.com/acefence'), true);
+  assert.equal(socialPage('https://www.instagram.com/ace.fence/'), true);
 });

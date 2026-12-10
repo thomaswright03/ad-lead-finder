@@ -16,7 +16,7 @@ export async function sendPhoto(_prev, form) {
   if (order.flyer?.status === 'needs_photo' || order.flyer?.status === 'failed') {
     const photos = photosFrom(form);
     if (!photos.length) return { error: 'Choose a photo first.' };
-    const bad = photoProblem(photos);
+    const bad = await photoProblem(photos);
     if (bad) return { error: bad };
     if (remakeRefused(order)) return { error: remakeRefused(order) };
     const started = await remakeWith(order, photos);

@@ -14,7 +14,12 @@ export async function adminLogin(_prev, form) {
     await new Promise((r) => setTimeout(r, 800));
     return { error: 'Wrong admin name or password.', values };
   }
-  await adminSignIn();
+  try {
+    await adminSignIn();
+  } catch (/** @type {any} */ e) {
+    console.error('admin sign-in could not be saved:', e.message);
+    return { error: "The database isn't answering, so a sign-in can't be saved. The status link with the token still works.", values };
+  }
   redirect('/admin');
 }
 

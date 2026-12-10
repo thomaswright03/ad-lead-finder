@@ -7,6 +7,7 @@
 //   RESEND_API_KEY, EMAIL_FROM   your Resend key and a sender on your verified domain
 //   BOT_ALERT_TO                 where alerts and the daily report go (ORDER_ALERT_TO is used when unset)
 // Without them nothing is emailed; everything is still on the Bot page and in the inbox.
+import { paused } from './settings';
 import { appUrl as ownUrl } from './urls';
 const to = () =>
   String(process.env.BOT_ALERT_TO || process.env.ORDER_ALERT_TO || '')
@@ -88,6 +89,8 @@ export function payLinkMail(data, { number = null, link, name, price, full }) {
 /** @param {{ to: string, subject: string, text: string }} mail */
 export async function mailCustomer({ to: address, subject, text }, post = fetch) {
   if (!process.env.RESEND_API_KEY || !process.env.EMAIL_FROM || !address) return false;
+  // Every email to a customer stops while everything is paused (a switch that cannot be read counts as paused).
+  if (process.env.DATABASE_URL && (await paused().catch(() => true))) return false;
   try {
     const res = await post('https://api.resend.com/emails', {
       method: 'POST',

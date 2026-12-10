@@ -22,6 +22,7 @@ import { tenDigits } from './twilio';
 import { isTestPhone, MAX_TEST_PHONES, readTestPhones, saveTestPhones } from './testNumbers';
 import { MAX_SHOT_PHONES, readShotPhones, saveShotPhones } from './adShots';
 import { logged } from './log.js';
+import { PAUSED_WORDS, paused } from './settings';
 
 const SAID_YES_ON_IMPORT = 'Imported with the box ticked: they said yes on a call to being texted.';
 
@@ -136,6 +137,8 @@ export async function buyNow(_prev, form) {
   const values = Object.fromEntries(['package', 'email', 'service', 'priceInfo', 'deal', 'notes'].map((k) => [k, String(form.get(k) || '')]));
   const wantsEmail = form.get('email_link') === 'yes'; // "Send via email too"
   values.email_link = wantsEmail ? 'yes' : 'no';
+  // The master switch: no new order and no pay-link email while everything is paused (round 2, issue 2).
+  if (await paused().catch(() => true)) return { error: PAUSED_WORDS, values };
   if (!id) return { error: 'This lead could not be found. Reload the page.', values };
   const read = readCallOrder(form);
   if (!read.order) return { error: read.error, field: read.field, values };
