@@ -33,6 +33,7 @@ from pathlib import Path
 
 import yaml
 
+from . import meta
 from .enrich import DEFAULT_TEMPLATES, city_of, fill_message, find_phone, is_local, lazy_score, maps_phone, mask_phone, messenger_link, own_site, trade_of, valid_phone, website_phone
 from .filters import FilterConfig, check_page, prefilter, shortfall
 from .output import write_csv, write_hand_csv
@@ -167,6 +168,10 @@ class Run:
             "facebook_page_lookups": dict(self.lookups),
             "dry_run": bool(self.args.dry_run),
             "limit": self.args.limit,
+            "meta_requests": meta.BUDGET.sent,  # requests to Facebook this run (meta.py)
+            "meta_used_24h": meta.BUDGET.used(),
+            "meta_max": meta.BUDGET.max,
+            "meta_limit_hit": meta.BUDGET.hit,
         }
 
     def _save_now(self, lead, kind: str) -> None:
@@ -412,6 +417,12 @@ def main() -> None:
             Path("output").mkdir(exist_ok=True)
             Path("output/run-summary.json").write_text(json.dumps({"paused": True}))  # so the run is recorded as paused, not as a crash
             return
+
+    if hasattr(store, "db"):  # the owner's maximum of requests to Facebook per rolling 24 hours (Settings)
+        meta.BUDGET = meta.Budget.load(store.db)
+        if meta.BUDGET.left() == 0:
+            log.warning("The last 24 hours already hold the maximum of %d requests to Facebook (Settings), so no search runs now.", meta.BUDGET.max)
+            print(f"::warning::No search ran: the Meta limit of {meta.BUDGET.max} requests in 24 hours is already reached.")
 
     scorer = None
     if cfg.get("ai", {}).get("enabled", False) and not args.dry_run:

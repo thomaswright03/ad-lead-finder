@@ -582,7 +582,11 @@ def test_usage_is_recorded_per_feature_and_the_handoff_check_uses_the_small_mode
     and the yes/no handoff check runs on CHECK_MODEL (claude.json), not the writer's model."""
     import json as _json
 
-    monkeypatch.setattr(tb, "USAGE", {})
+    from leadfinder import usage
+
+    noted: dict = {}
+    monkeypatch.setattr(usage, "USAGE", noted)
+    monkeypatch.setattr(tb, "USAGE", noted)
     cmds = []
 
     class R:

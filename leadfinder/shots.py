@@ -34,6 +34,7 @@ import tempfile
 from dataclasses import dataclass, field
 from pathlib import Path
 
+from . import usage
 from .enrich import DEFAULT_TEMPLATES, fill_message, is_local, maps_phone, valid_phone
 from .pins import BOT_MODEL
 from .scorer import _media_type
@@ -125,12 +126,13 @@ def read_pictures(pictures: list[tuple[bytes, str]], *, command: str = "claude",
             Path(tmp, name).write_bytes(data)
             names.append(name)
         prompt = PROMPT.format(n=len(names), files=", ".join(f"./{n}" for n in names), problems=", ".join(PROBLEMS))
-        cmd = [command, "-p", prompt, "--allowedTools", "Read", "--model", model or BOT_MODEL]  # pinned in claude.json
+        cmd = [command, "-p", prompt, "--allowedTools", "Read", "--model", model or BOT_MODEL, "--output-format", "json"]  # pinned in claude.json
         try:
             r = run(cmd, cwd=tmp, capture_output=True, text=True, timeout=timeout, stdin=subprocess.DEVNULL, env=claude_env(), check=False)
         except (subprocess.TimeoutExpired, OSError) as e:
             log.warning("claude could not read the screenshots: %s", e)
             return None
+    r = usage.unwrap(r, "screenshots")  # the tokens it used, for Settings; r.stdout becomes the plain answer
     if r.returncode != 0:
         log.warning("claude failed: %s", " ".join((r.stderr or r.stdout or "").split())[:300])
         return None

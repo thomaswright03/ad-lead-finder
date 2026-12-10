@@ -45,3 +45,9 @@ def _close_postgres_connections(monkeypatch):
     for conn in opened:
         if not conn.closed:
             conn.close()
+
+
+@pytest.fixture(autouse=True)
+def _claude_usage_file(tmp_path, monkeypatch):
+    """Claude use noted by a test goes to a throwaway file, never into the repository's output/."""
+    monkeypatch.setenv("CLAUDE_USAGE_FILE", str(tmp_path / "claude-usage.jsonl"))

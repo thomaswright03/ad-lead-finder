@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import LatestUpdate from '@/components/LatestUpdate';
 import Nav from '@/components/Nav';
+import { ClaudeTokens, GithubMinutes, MetaRequests } from '@/components/UsageCards';
 import { adminLoginSet } from '@/lib/adminAuth';
 import { requireOwner } from '@/lib/auth';
 import { kickOn } from '@/lib/bot';
@@ -12,6 +13,8 @@ import { flyerHoldAction, pauseAllAction, restoreTestedAction, signOutEverywhere
 import { twilioOn } from '@/lib/twilio';
 import { logged } from '@/lib/log';
 import { MIN_TOKEN_LENGTH, tokenProblem } from '@/lib/statusCore';
+import { claudeUsage, githubMinutes, metaUsage } from '@/lib/usage';
+import { period } from '@/lib/usageRules';
 
 export const dynamic = 'force-dynamic';
 export const metadata = { title: 'Settings' };
@@ -54,12 +57,18 @@ const SETUP = [
   [pinSet, 'Owner PIN', 'Clearing a conversation asks for your PIN.', 'Clearing a conversation is locked until you add a 4-digit PIN', 'PIN'],
 ];
 
-export default async function Settings() {
+/** @param {{ searchParams: Promise<{ usage?: string, meta?: string }> }} props */
+export default async function Settings({ searchParams }) {
   await requireOwner();
-  const [hold, tested, stopped] = await Promise.all([
+  const q = await searchParams;
+  const p = period(q.usage);
+  const [hold, tested, stopped, tokens, gh, meta] = await Promise.all([
     flyerHold().catch(logged('settings page: flyerHold()', false)),
     restoreTested().catch(logged('settings page: restoreTested()', null)),
     paused().catch(logged('settings page: paused()', false)),
+    claudeUsage(p).catch(logged('settings page: claudeUsage()', null)),
+    githubMinutes(),
+    metaUsage().catch(logged('settings page: metaUsage()', null)),
   ]);
   return (
     <>
@@ -94,6 +103,15 @@ export default async function Settings() {
             <button className={`btn${stopped ? ' primary' : ''}`}>{stopped ? 'Resume everything' : 'Pause everything'}</button>
           </form>
         </section>
+
+        <h2 className="usage-title" id="usage">
+          Usage
+        </h2>
+        <ClaudeTokens usage={tokens} p={p} />
+        <div className="usage-pair">
+          <MetaRequests meta={meta} saved={String(q.meta || '')} />
+          <GithubMinutes gh={gh} />
+        </div>
 
         <section className="card">
           <h2>Flyer emails to customers</h2>

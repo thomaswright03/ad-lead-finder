@@ -125,6 +125,8 @@ def describe(job: str, result: str, summary: dict | None, *, earlier: int = 0, f
     )
     if outside:
         line += f" {outside} more had a number outside our area codes (saved with that note)."
+    if summary.get("meta_limit_hit"):
+        line += f" Stopped early at the Meta limit: {summary.get('meta_used_24h', 0)} requests to Facebook in the last 24 hours, of a maximum of {summary.get('meta_max')} (Settings)."
     if summary.get("limit") is not None:
         line += f" A test run limited to {summary['limit']} companies, so the target does not apply."
         target = None
@@ -224,6 +226,9 @@ def main() -> None:
     detail, *_ = describe(args.job, result, summary, earlier=earlier, final=final)
     log.info("%s %s at %s. %s", args.job, result, now.isoformat(timespec="seconds"), detail)
     claude = None if args.job in NO_CLAUDE else args.claude
+    from .usage import save
+
+    save(db, args.job)  # the Claude tokens this run used (leadfinder/usage.py), for the Settings page
     record(db, job=args.job, result=result, started=args.started, run_id=run_id or None, url=url, summary=summary, claude=claude, earlier=earlier, final=final)
     app = os.environ.get("CALLING_APP_URL", "").strip()
     if app:
