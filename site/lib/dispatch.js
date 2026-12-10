@@ -7,7 +7,7 @@
 export const kickOn = () => Boolean(process.env.GITHUB_REPO && process.env.GITHUB_DISPATCH_TOKEN);
 
 /** How long a call to GitHub may take before it is given up (it then counts as "could not start"). */
-export const GITHUB_TIMEOUT_MS = 10_000;
+const GITHUB_TIMEOUT_MS = 10_000;
 
 /**
  * Never throws and never waits more than `timeoutMs`: the scheduled run picks the work up if this

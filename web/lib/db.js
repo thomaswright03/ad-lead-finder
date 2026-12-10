@@ -4,7 +4,7 @@ import postgres from 'postgres';
 // When the database is down a page must fail fast with its friendly error, not hang: a connection
 // gives up after 5 s (default 30), and a retry waits a quarter second (the default back-off grows
 // to 20 s per try, so queued queries waited minutes).
-export const FAIL_FAST = { connect_timeout: 5, backoff: () => 0.25 };
+const FAIL_FAST = { connect_timeout: 5, backoff: () => 0.25 };
 const g = globalThis;
 export const sql =
   g.__sql ??

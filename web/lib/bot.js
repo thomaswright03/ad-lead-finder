@@ -318,7 +318,7 @@ export async function sendQueued(send = sendSms, wait = 1200) {
 }
 
 /** A send that started this long ago and never finished (the function was stopped mid-send). */
-export const STUCK_MINUTES = 10;
+const STUCK_MINUTES = 10;
 
 /**
  * Drafts left "sending" by a send that was cut off: if the text is in the texts table it did go

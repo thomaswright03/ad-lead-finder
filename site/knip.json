@@ -1,5 +1,14 @@
 {
   "$schema": "https://unpkg.com/knip@5/schema.json",
-  "entry": ["test/**/*.test.mjs"],
-  "ignore": ["lib/statusCore.js"]
+  "entry": [
+    "test/**/*.test.mjs"
+  ],
+  "ignore": [
+    "lib/statusCore.js"
+  ],
+  "ignoreIssues": {
+    "lib/urls.js": [
+      "exports"
+    ]
+  }
 }

@@ -1,5 +1,5 @@
 """Find small advertisers running weak ads: search -> free filters -> check each
-company's full ad list -> (optional) Claude judges the ad -> Sheet/CSV.
+company's full ad list -> (optional) Claude judges the ad -> the database and CSV.
 
 A company is a lead when it has fewer than 10 active ads (video advertisers are allowed, owner
 2026-12-08) and its longest-running ad has been up 7-730 days (all configurable). The lead's
@@ -15,7 +15,7 @@ by leadfinder/runs.py for the status page and alerts).
 
     python -m leadfinder                     # full run using config.yaml
     python -m leadfinder --limit 10          # check at most 10 companies (quick test)
-    python -m leadfinder --dry-run           # same checks, but save nothing (no Sheet, no memory)
+    python -m leadfinder --dry-run           # same checks, but save nothing (no database, no memory)
     python -m leadfinder --no-headless       # watch the browser while it works
 """
 
@@ -126,7 +126,7 @@ class Run:
             return 0
 
     def write_leads(self) -> None:
-        """Write this run's leads to the CSV (and Sheet), laziest ads first."""
+        """Write this run's leads to the CSV (and the database), laziest ads first."""
         new_leads = ranked(self.leads)
         if self.args.dry_run:
             return

@@ -169,3 +169,20 @@ for (const width of [390, 1440]) {
     expect(scrollWidth).toBeLessThanOrEqual(clientWidth);
   });
 }
+
+test('order form on a phone: every link and button is at least 40px tall, and every radio sits in a label that is', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto(`${SITE}/order`);
+  await expect(page.locator('#promo')).toBeVisible();
+  const small = await page.evaluate(() => {
+    const out = [];
+    for (const el of document.querySelectorAll('a, button, input[type=radio]')) {
+      const target = el.matches('input') ? el.closest('label') || el : el;
+      const r = target.getBoundingClientRect();
+      if (r.width && r.height && r.height < 40 && !el.closest('.sr-only'))
+        out.push(`${el.tagName} ${(el.textContent || el.name || '').trim().slice(0, 30)} ${Math.round(r.height)}px`);
+    }
+    return out;
+  });
+  expect(small).toEqual([]);
+});

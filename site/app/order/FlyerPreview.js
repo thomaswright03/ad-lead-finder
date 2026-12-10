@@ -15,7 +15,7 @@ export const EXAMPLE = {
   priceInfo: 'From $129 a month',
   deal: '$75 OFF',
   area: 'Phoenix, AZ',
-  phone: '602-555-0142',
+  phone: '(602) 555-0142',
 };
 
 const clean = (s, max) =>
