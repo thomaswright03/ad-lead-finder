@@ -29,18 +29,17 @@ test('the straight pitch names one real weak point as a sentence', () => {
   assert.match(none, /on Meta\. I made these/);
 });
 
-test("call script: Thomas's words, with the business and the caller filled in", () => {
-  const lines = callScript({ business: 'Dunkwell Pool Care' }, 'Thomas');
+test("call script: Thomas's words (2026-12-10), with the business filled in", () => {
+  const lines = callScript({ business: 'Dunkwell Pool Care' });
   const you = lines.filter((l) => l.who === 'you').map((l) => l.line);
   assert.deepEqual(you, [
     'Hey is this Dunkwell Pool Care?',
-    'Great this is Thomas, Can I ask you a question?',
-    'I make social media flyers, and was wondering if I could send you some of my drafts for your social media?',
+    "Great, I make social media flyers, and was wondering if I could text you some of my drafts for your company's meta ads?",
     'Is this number good to text?',
-    'Great let me know what you think.',
   ]);
-  assert.equal(lines.filter((l) => l.who === 'them').length, 4);
-  const blank = callScript({}, '');
-  assert.equal(blank[0].line, 'Hey is this the owner?');
-  assert.equal(blank[2].line, 'Great this is me, Can I ask you a question?');
+  assert.deepEqual(
+    lines.filter((l) => l.who === 'them').map((l) => l.line),
+    ['Yes', 'yeah sure'],
+  );
+  assert.equal(callScript({})[0].line, 'Hey is this the owner?');
 });
