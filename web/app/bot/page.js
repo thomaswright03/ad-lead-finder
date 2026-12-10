@@ -3,7 +3,9 @@ import Nav from '@/components/Nav';
 import BotModeButtons from '@/components/BotModeButtons';
 import TestNumbers from '@/components/TestNumbers';
 import { approveDraft, releaseHold, runBotNow, setBotMode } from '@/lib/actions';
-import { isOwner, requireAuth } from '@/lib/auth';
+import { isOwner, isPartner, requireAuth } from '@/lib/auth';
+import { paused } from '@/lib/settings';
+import { partnerPauseAction } from '@/lib/settingsActions';
 import { botMode, botTables, kickOn, kindLabel, MODES, textingHours } from '@/lib/bot';
 import { tagOrders } from '@/lib/daily';
 import { NEEDS_PERSON, TAGS, tagLabel } from '@/lib/tags';
@@ -23,10 +25,13 @@ const EXPLAIN = {
 };
 
 export default async function Bot() {
-  await requireAuth();
+  const me = await requireAuth();
   await botTables();
   const mode = await botMode();
   const owner = await isOwner();
+  // A partner's emergency stop (lib/partner.js): Pause everything, never Resume. The owner has both on Settings.
+  const partner = !owner && !me.viewing && (await isPartner());
+  const stopped = partner ? await paused().catch(logged('bot page: paused()', false)) : false;
   const tests = owner ? await testPhones() : [];
   const drafts = await sql`
     select d.id, d.kind, d.body, d.status, d.created_at, l.id as lead_id, l.business,
@@ -60,6 +65,26 @@ export default async function Bot() {
           nothing else until they answer it. Their answer gets the examples and the promo code. Then it answers their replies, nudges once after a day and once more a week later,
           then stops.
         </p>
+
+        {partner && (
+          <section className="card partner-pause">
+            <p className="goal-kicker">Partner</p>
+            <h3>{stopped ? 'Everything is paused' : 'Emergency stop'}</h3>
+            {stopped ? (
+              <p className="muted">No texts, orders, payment pages or scheduled runs go out. Only the owner can turn it back on, from Settings.</p>
+            ) : (
+              <>
+                <p className="muted">
+                  If something is going wrong (the bot is texting the wrong people, flyers come out broken), press this. Every text, order, payment page and scheduled run stops at
+                  once. Only the owner can turn it back on, and the owner sees that you pressed it.
+                </p>
+                <form action={partnerPauseAction}>
+                  <button className="btn danger">Pause everything</button>
+                </form>
+              </>
+            )}
+          </section>
+        )}
 
         <section className="card">
           <h3>The bot is: {MODES[mode]}</h3>

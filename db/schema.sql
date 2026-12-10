@@ -335,6 +335,18 @@ alter table people add column if not exists pay_handle text;           -- where 
 alter table people add column if not exists reset_hash text;
 alter table people add column if not exists reset_expires timestamptz;
 alter table people add column if not exists reset_sent_at timestamptz;
+-- What a person may do beyond working leads: 'sales' (a salesperson) or 'partner' (Thomas, 2026-12-10).
+-- A partner also sees everyone's payouts (read only) and Results, steps into bot texts with their own
+-- password and may press Pause everything (not turn it back on). Only the owner changes this.
+alter table people add column if not exists access text not null default 'sales';
+-- Everything a partner did with a partner-only power (web/lib/partner.js), shown to the owner on Settings.
+create table if not exists partner_log (
+  id     bigserial primary key,
+  person text not null,
+  what   text not null,
+  at     timestamptz not null default now()
+);
+create index if not exists partner_log_at_idx on partner_log (at desc);
 alter table leads add column if not exists owner text;
 alter table leads add column if not exists owner_since timestamptz;
 alter table leads add column if not exists owner_at timestamptz;

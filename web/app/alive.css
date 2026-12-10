@@ -837,3 +837,8 @@ body:has(.viewing-bar)::after { content: ""; position: fixed; inset: 0; z-index:
     transform: none;
   }
 }
+/* Partner access (lib/partner.js): the Partner badge on Payouts, the read-only note, the partner's Pause card */
+.chip.partner-chip,.pill.partner-pill{background:color-mix(in srgb,var(--accent,#6d5efc) 16%,transparent);color:var(--accent,#6d5efc);border:1px solid color-mix(in srgb,var(--accent,#6d5efc) 40%,transparent);font-weight:600}
+.pill.partner-pill{margin-right:.4em}
+.partner-pause{border-color:color-mix(in srgb,var(--bad) 45%,transparent)}
+.partner-log td.day{white-space:nowrap}

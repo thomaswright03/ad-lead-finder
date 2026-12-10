@@ -53,8 +53,12 @@ export function PersonTools({ person }) {
   return (
     <details className="edit">
       <summary>
-        Sign-in and share
-        <span className="muted"> · {person.hasPassword ? 'has a password' : person.linkOpen ? 'setup link sent, not used yet' : 'no password yet'}</span>
+        Sign-in, share and access
+        <span className="muted">
+          {' '}
+          · {person.access === 'partner' ? 'Partner · ' : 'Salesperson · '}
+          {person.hasPassword ? 'has a password' : person.linkOpen ? 'setup link sent, not used yet' : 'no password yet'}
+        </span>
       </summary>
       <form action={action} className="people-form">
         <input type="hidden" name="person" value={person.key} />
@@ -70,6 +74,15 @@ export function PersonTools({ person }) {
           <button className="btn" name="do" value="rate" disabled={busy}>
             Save share
           </button>
+          {person.access === 'partner' ? (
+            <button className="btn" name="do" value="sales" disabled={busy}>
+              Make salesperson
+            </button>
+          ) : (
+            <button className="btn" name="do" value="partner" disabled={busy}>
+              Make partner
+            </button>
+          )}
           {person.active ? (
             <button className="btn" name="do" value="off" disabled={busy}>
               Turn sign-in off
@@ -83,6 +96,10 @@ export function PersonTools({ person }) {
         <p className="muted">
           A new share applies to sales credited from now on. What is already listed keeps its share. With sign-in off they cannot get in, their promo code stops working and new
           sales are no longer credited to them.
+        </p>
+        <p className="muted">
+          A partner also sees everyone&apos;s payouts (read only), can step into the bot&apos;s texts with their own password and can press Pause everything. A partner still cannot
+          change a share, record or remove a payout, credit or hand over a sale, add people, view as someone, delete leads or orders, or change settings.
         </p>
         {state?.error && <p className="error">{state.error}</p>}
         {state?.saved && <p className="muted">Saved.</p>}
