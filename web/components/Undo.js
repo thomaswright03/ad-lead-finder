@@ -9,7 +9,9 @@ export default async function Undo() {
   const rec = await pendingUndo(await who()).catch(logged('Undo: pendingUndo()', null));
   return (
     <UndoBar
-      tap={rec ? { id: String(rec.activityId), label: rec.label || '', business: rec.business || '', hello: Boolean(rec.hello), msLeft: rec.msLeft } : null}
+      tap={
+        rec ? { id: String(rec.activityId), label: rec.label || '', business: rec.business || '', held: rec.hello ? 'text' : rec.mail ? 'email' : '', msLeft: rec.msLeft } : null
+      }
       seconds={UNDO_SECONDS}
     />
   );

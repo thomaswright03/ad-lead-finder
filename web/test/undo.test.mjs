@@ -119,6 +119,61 @@ test('undo puts a lead back exactly as it was, and only inside its ten seconds',
     await sql`delete from bot_settings where key like 'undo:undo tester%'`;
     await sql`delete from no_contact where phone in ${sql(phones)}`;
     await sql`delete from leads where page_id like ${`${tag}%`}`;
-    await sql.end();
   }
 });
+
+test(
+  '"Requested an email": Undo takes the address back and the held email never goes; the backstop settles only the same tap',
+  { skip: !url && 'TEST_DATABASE_URL not set' },
+  async () => {
+    process.env.DATABASE_URL = url;
+    const { sql } = await import('../lib/db.js');
+    const { ensureSchema } = await import('../lib/schema.js');
+    const { logOne } = await import('../lib/outcomeSave.js');
+    const { addTag } = await import('../lib/tags.js');
+    const { rememberUndo, settleIfWaiting, undoLast, pendingUndo } = await import('../lib/undo.js');
+    const tag = `undo-mail-${Date.now()}`;
+    const who = `Mail Tester ${Date.now()}`;
+    await ensureSchema();
+    const [{ id }] = await sql`insert into leads (page_id, business, kind, phone, status, email) values
+    (${tag}, 'Mail Pools', 'call', '602-555-0181', 'new', 'old@mailpools.com') returning id`;
+    try {
+      const tap = async () => {
+        await sql`update leads set email = 'new@mailpools.com' where id = ${id}`;
+        const taggedEmail = Boolean(await addTag(id, 'email-requested', { by: who }));
+        const one = await logOne(sql, { id, key: 'email_requested', by: who, status: 'messaged', follow: null });
+        await rememberUndo(who, {
+          activityId: one.activityId,
+          leadId: id,
+          key: 'email_requested',
+          at: new Date().toISOString(),
+          since: one.since,
+          before: one.before,
+          mail: true,
+          emailBefore: 'old@mailpools.com',
+          taggedEmail,
+        });
+        return one.activityId;
+      };
+      await tap();
+      assert.equal((await undoLast(who)).undone, true);
+      const [lead] =
+        await sql`select email, status, (select count(*)::int from lead_tags t where t.lead_id = ${id} and t.tag = 'email-requested') as tagged from leads where id = ${id}`;
+      assert.deepEqual([lead.email, lead.status, lead.tagged], ['old@mailpools.com', 'new', 0]);
+      assert.equal((await sql`select 1 from emails where lead_id = ${id}`).length, 0, 'nothing was emailed');
+
+      // The backstop leaves another tap alone, and settles its own one once.
+      const act = await tap();
+      assert.equal(await settleIfWaiting(who, act + 999999), null);
+      assert.ok(await pendingUndo(who));
+      const done = await settleIfWaiting(who, act);
+      assert.equal(done.mail, true);
+      assert.equal(typeof done.sent.ok, 'boolean'); // no email service in tests: it is refused and noted
+      assert.equal(await pendingUndo(who), null);
+      assert.equal(await settleIfWaiting(who, act), null);
+    } finally {
+      await sql`delete from leads where id = ${id}`;
+      await sql.end();
+    }
+  },
+);

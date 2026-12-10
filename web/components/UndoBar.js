@@ -6,12 +6,12 @@ import { settleOutcome, undoOutcome } from '@/lib/actions';
 /**
  * The bar that pops up for ten seconds after "what happened" is tapped: what was saved, a line
  * that runs down, and Undo. When the time is up the tap stands, and what was held for it (the
- * first text after "Interested") goes out.
- * @param {{ tap: { id: string, label: string, business: string, hello: boolean, msLeft: number } | null, seconds: number }} props
+ * first text after "Interested", the first email after "Requested an email") goes out.
+ * @param {{ tap: { id: string, label: string, business: string, held: '' | 'text' | 'email', msLeft: number } | null, seconds: number }} props
  */
 export default function UndoBar({ tap, seconds }) {
   // The tap being counted down. Kept here so the page's own refreshes do not restart the line.
-  const [live, setLive] = useState(/** @type {null | { id: string, label: string, business: string, hello: boolean, ms: number, until: number }} */ (null));
+  const [live, setLive] = useState(/** @type {null | { id: string, label: string, business: string, held: '' | 'text' | 'email', ms: number, until: number }} */ (null));
   const [left, setLeft] = useState(0);
   const [note, setNote] = useState('');
   const [bad, setBad] = useState(false); // the note says the first text did NOT go out
@@ -65,11 +65,12 @@ export default function UndoBar({ tap, seconds }) {
       .then((res) => {
         if (!res) return;
         setBad(!res.sent);
-        setNote(res.sent ? `First text sent to ${res.business || 'the lead'}.` : `First text NOT sent to ${res.business || 'the lead'}: ${res.error}. It is noted on the lead.`);
+        const what = res.what === 'email' ? 'First email' : 'First text';
+        setNote(res.sent ? `${what} sent to ${res.business || 'the lead'}.` : `${what} NOT sent to ${res.business || 'the lead'}: ${res.error}. It is noted on the lead.`);
       })
       .catch(() => {
         setBad(true);
-        setNote("Could not tell whether the first text went out. Check the lead's texts.");
+        setNote("Could not tell whether it went out. Check the lead's texts and emails.");
       });
   }
 
@@ -90,7 +91,7 @@ export default function UndoBar({ tap, seconds }) {
               <b>Saved: {live.label}</b>
               <span>
                 {live.business}
-                {live.hello ? ` · first text goes out in ${left}s` : ''}
+                {live.held ? ` · first ${live.held} goes out in ${left}s` : ''}
               </span>
             </p>
             <button type="button" className="undo-btn" onClick={undo} disabled={busy}>

@@ -1,60 +1,21 @@
 'use client';
 
-import { useActionState } from 'react';
-import { useFormStatus } from 'react-dom';
-import Link from 'next/link';
-import { logOutcome, requestEmail } from '@/lib/actions';
-
-function Done() {
-  const { pending } = useFormStatus();
-  return (
-    <button className="btn primary" disabled={pending}>
-      {pending ? 'Saving…' : 'Done'}
-    </button>
-  );
-}
+import { useActionState, useEffect } from 'react';
+import { requestEmail } from '@/lib/actions';
 
 // "Requested an email" on the call card: they answered and asked to be emailed instead. The caller
-// types the address they give, and the first email goes out at once in the owner's wording
-// (Settings > Email scripts), which the caller cannot change.
-// The card stays on this lead until "Done", which logs the outcome and brings up the next lead.
+// types the address they give, and the first email goes out in the owner's wording (Settings >
+// Email scripts), which the caller cannot change, once the ten-second undo bar has run out.
 /** @param {{ leadId: number, email: string, business: string, subject: string, onBack: () => void }} props */
 export default function EmailAsk({ leadId, email, business, subject, onBack }) {
   const [state, action, pending] = useActionState(requestEmail, /** @type {any} */ (null));
   const v = state?.values || { email };
-  if (state?.ok) {
-    return (
-      <div className="cc-buy cc-done" role="status">
-        <p className="cc-kicker">Requested an email</p>
-        <h3>
-          {business}: {state.email}
-        </h3>
-        <ul className="cc-sent">
-          <li className="ok">The address is saved on the lead, and it is listed under Emails.</li>
-          {state.sent && (
-            <li className="ok">
-              The first email went to <b>{state.email}</b>.
-            </li>
-          )}
-          {state.error && <li className="bad">The first email did not go out. {state.error}</li>}
-        </ul>
-        <p className="muted small">
-          Their replies come to your email inbox. Send more from <Link href={`/emails?l=${leadId}`}>Emails</Link>.
-        </p>
-        <form
-          action={async (fd) => {
-            await logOutcome(fd);
-            onBack();
-          }}
-        >
-          <input type="hidden" name="lead_id" value={leadId} />
-          <input type="hidden" name="outcome" value="email_requested" />
-          <input type="hidden" name="notes" value={`Wants emails at ${state.email}`} />
-          <Done />
-        </form>
-      </div>
-    );
-  }
+  // Saved: the card moves on to the next lead, and the undo bar counts down before the email goes.
+  useEffect(() => {
+    if (!state?.ok) return;
+    window.dispatchEvent(new CustomEvent('fx:logged', { detail: { key: 'email_requested' } }));
+    onBack();
+  }, [state, onBack]);
   return (
     <form action={action} className="cc-buy cc-email">
       <input type="hidden" name="lead_id" value={leadId} />
@@ -74,8 +35,8 @@ export default function EmailAsk({ leadId, email, business, subject, onBack }) {
         </label>
       </div>
       <p className="muted small">
-        Saving sends them the first email right away: <b>&ldquo;{subject}&rdquo;</b>, with your name and promo code. Your business name, mailing address and an unsubscribe link are
-        added at the bottom.
+        Saving sends them the first email within about 15 seconds (you can still Undo for 10): <b>&ldquo;{subject}&rdquo;</b>, with your name and promo code. Your business name,
+        mailing address and an unsubscribe link are added at the bottom.
       </p>
       {state?.error && (
         <p className="error" role="alert">

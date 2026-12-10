@@ -2,10 +2,11 @@
 // with an Undo button (components/UndoBar.js). Undo puts the lead back exactly as it was: status,
 // tries, follow-up date, whose lead it is, the no-call list, and the history line.
 //
-// The one thing that cannot be taken back is a text. So "Interested" does not send the first text
-// at the moment of the tap: it is held for those ten seconds and goes out when they are over
-// (settleUndo), or never if Undo was pressed. If the browser is closed in between, it still goes
-// out: with the person's next tap or page, or with the bot's next run (the lead keeps its tag).
+// The things that cannot be taken back are a text and an email. So "Interested" does not send the
+// first text, and "Requested an email" does not send the first email, at the moment of the tap:
+// each is held for those ten seconds and goes out when they are over (settleUndo), or never if Undo
+// was pressed. If the browser is closed in between, it still goes out with the person's next tap
+// (and a held first text also with the bot's next run, as the lead keeps its tag).
 //
 // One record per signed-in person, their latest tap, kept in bot_settings under "undo:<name>".
 import { deliver } from './bot';
@@ -14,6 +15,12 @@ import { sql } from './db';
 import { nameKey } from './payoutRules';
 import { worked } from './people';
 import { addNote, addTag, removeTag } from './tags';
+import { emailTemplates } from './emailScripts';
+import { filledEmails } from './emailWords.js';
+import { emailLead } from './emails';
+import { codeOf } from './people';
+import { CODE } from './templates.js';
+import { logged } from './log.js';
 
 export const UNDO_SECONDS = 10;
 /** Undo is still accepted this long after the bar ran out, for a tap that was already on its way. */
@@ -52,6 +59,33 @@ async function sendHello(leadId, by) {
   return { ok: false, error: res.error || 'unknown error' };
 }
 
+/**
+ * The first email after "Requested an email", in the owner's wording (Settings > Email scripts)
+ * with the caller's name and promo code. A failure is left as a note; the address stays saved.
+ * @param {number} leadId @param {string} by
+ */
+async function sendFirstEmail(leadId, by) {
+  const [lead] = await sql`select * from leads where id = ${leadId}`;
+  if (!lead) return { ok: false, error: 'the lead is gone' };
+  const code = (await codeOf(by).catch(logged('undo: codeOf()', null))) || CODE;
+  const [first] = filledEmails(lead, code, by, await emailTemplates());
+  const res = await emailLead({ leadId, subject: first.subject, body: first.text, by });
+  if (res.ok) {
+    await worked(leadId, by, 'email');
+    await addNote(leadId, `First email sent to ${lead.email}.`, { by });
+    return { ok: true, error: '' };
+  }
+  await addNote(leadId, `The first email did not go out: ${res.error}`);
+  return { ok: false, error: res.error || 'unknown error' };
+}
+
+/** What was held back for the tap goes out now. @param {any} rec @param {string} name */
+async function release(rec, name) {
+  if (rec?.hello) return { ...rec, sent: await sendHello(rec.leadId, rec.by || name) };
+  if (rec?.mail) return { ...rec, sent: await sendFirstEmail(rec.leadId, rec.by || name) };
+  return rec;
+}
+
 /** Remembers the tap just saved, replacing the person's earlier one. */
 export async function rememberUndo(name, rec) {
   if (!nameKey(name) || !rec?.activityId) return;
@@ -85,13 +119,25 @@ async function claim(name) {
 
 /**
  * The ten seconds are over (or the person moved on to the next lead): the tap stands. What was
- * held back for the undo happens now: the first text after "Interested".
+ * held back for the undo happens now: the first text after "Interested", or the first email after
+ * "Requested an email".
  */
 export async function settleUndo(name) {
-  const rec = await claim(name);
-  if (rec?.hello) return { ...rec, sent: await sendHello(rec.leadId, rec.by || name) };
-  return rec;
+  return release(await claim(name), name);
 }
+
+/**
+ * The backstop for a held email: run on the server a little after the undo time is over, in case
+ * the caller's browser was closed before its bar ran out. Settles the tap only if it is still the
+ * same one waiting (a bar, a next tap or Undo may already have taken it), so nothing goes twice.
+ * @param {string} name @param {number | string} activityId
+ */
+export async function settleIfWaiting(name, activityId) {
+  const [row] = await sql`delete from bot_settings where key = ${keyFor(name)} and (value::jsonb ->> 'activityId') = ${String(activityId)} returning value`;
+  return row ? release(read(row.value), name) : null;
+}
+/** How long after the tap the backstop runs: the undo time, its grace, and two seconds more. */
+export const BACKSTOP_MS = (UNDO_SECONDS + GRACE_SECONDS + 2) * 1000;
 
 /**
  * Undo was pressed. Puts the lead back as it was and removes what the tap added. Returns
@@ -101,7 +147,7 @@ export async function undoLast(name) {
   const rec = await claim(name);
   if (!rec) return { undone: false };
   if (age(rec) > UNDO_SECONDS + GRACE_SECONDS) {
-    if (rec.hello) await sendHello(rec.leadId, rec.by || name);
+    await release(rec, name);
     return { undone: false };
   }
   const b = rec.before || {};
@@ -117,5 +163,11 @@ export async function undoLast(name) {
              where id = ${rec.leadId}`;
   });
   if (rec.taggedYes) await removeTag(rec.leadId, 'ai-outreach-eligible');
+  // "Requested an email": the address they gave and the tag go too, and the held email never goes.
+  if (rec.mail) {
+    await sql`update leads set email = ${rec.emailBefore ?? null}, updated_at = now() where id = ${rec.leadId}`;
+    if (rec.taggedEmail) await removeTag(rec.leadId, 'email-requested');
+    await sql`delete from activities where lead_id = ${rec.leadId} and outcome = 'note' and notes like 'Asked on the call to be emailed at %' and created_at >= ${rec.since}`;
+  }
   return { undone: true, business: rec.business || '', label: rec.label || '' };
 }
