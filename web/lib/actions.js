@@ -9,6 +9,8 @@ import { sql, today } from './db';
 import { parseList } from './importLeads';
 import { callOrderData, callOrderSummary, callPackage, newOrderId, orderNo, payLink, payLinkText, readCallOrder } from './callOrder';
 import { callOrderMail, mailCustomer, mailOwner, payLinkMail } from './mail';
+import { cleanEmail, isEmail } from './emailWords.js';
+import { emailLead } from './emails';
 import { OUTCOMES } from './outcomes';
 import { isOutsideArea } from './dnc';
 import { logOne } from './outcomeSave.js';
@@ -224,6 +226,57 @@ export async function buyNow(_prev, form) {
   // this lead so the caller can read out or copy the link. "Done" on the card logs the outcome
   // (buy_now, through logOutcome) and brings up the next lead.
   return result;
+}
+
+/**
+ * "Requested an email" on the call card: they answered and asked to be emailed instead. Saves the
+ * address on the lead (it replaces an older one: they just gave it), tags the lead email-requested
+ * so it is listed under Emails, and sends the first email at once when the box is ticked. The
+ * outcome itself is logged by "Done" on the card (logOutcome), as with "Wants to buy now", so the
+ * caller keeps the lead, and the credit for any sale, under their name.
+ */
+/** @param {unknown} _prev @param {FormData} form */
+export async function requestEmail(_prev, form) {
+  await requireAuth();
+  const id = Number(form.get('lead_id'));
+  const email = cleanEmail(form.get('email'));
+  const send = form.get('send') === 'yes';
+  const subject = String(form.get('subject') || '').trim();
+  const body = String(form.get('body') || '').trim();
+  const values = { email, send: send ? 'yes' : 'no', subject, body };
+  if (!id) return { error: 'This lead could not be found. Reload the page.', values };
+  if (!isEmail(email)) return { error: 'Type the email address they gave you, like owner@business.com.', field: 'email', values };
+  if (send && (!subject || !body)) return { error: 'Write a subject and a message, or untick "Send the first email now".', values };
+  await botTables();
+  const [lead] = await sql`select id, business, status from leads where id = ${id}`;
+  if (!lead) return { error: 'This lead could not be found. Reload the page.', values };
+  if (lead.status === 'do_not_call') return { error: 'This business asked not to be contacted, so nothing was saved.', values };
+  const by = await who();
+  await settleUndo(by);
+  await sql`update leads set email = ${email}, updated_at = now() where id = ${id}`;
+  await addTag(id, 'email-requested', { by });
+  await worked(id, by, 'call');
+  const res = send ? await emailLead({ leadId: id, subject, body, by }) : null;
+  if (res?.ok) await worked(id, by, 'email');
+  await addNote(id, `Asked on the call to be emailed at ${email}.${res ? (res.ok ? ' First email sent.' : ` First email NOT sent: ${res.error}`) : ''}`, { by });
+  return { ok: true, email, sent: Boolean(res?.ok), error: res && !res.ok ? res.error : '' };
+}
+
+/** Sends one email to one lead, from the Emails box. There is no way to email many leads at once. */
+/** @param {unknown} _prev @param {FormData} form */
+export async function sendEmail(_prev, form) {
+  await requireAuth();
+  const id = Number(form.get('lead_id'));
+  const subject = String(form.get('subject') || '').trim();
+  const body = String(form.get('body') || '').trim();
+  if (!id || !subject || !body) return { error: 'Write a subject and a message first.' };
+  await botTables();
+  const by = await who();
+  const res = await emailLead({ leadId: id, subject, body, by });
+  revalidatePath('/', 'layout');
+  if (!res.ok) return { error: res.error };
+  await worked(id, by, 'email');
+  return { sent: Date.now() };
 }
 
 /** @param {FormData} form */

@@ -11,6 +11,7 @@ import { HOLD_MINUTES, heldBy } from '@/lib/holds';
 import { CALL_FLOW, CALL_HINTS, CLOSING, MAX_TRIES, MAX_TRIES_WHY, OUTCOMES, STATUSES } from '@/lib/outcomes';
 import { codeOf } from '@/lib/people';
 import { CODE, callScript } from '@/lib/templates';
+import { filledEmails } from '@/lib/emailWords';
 import { tenDigits } from '@/lib/twilio';
 import AdImage from './AdImage';
 import CallOutcome from './CallOutcome';
@@ -47,6 +48,7 @@ export default async function CallCard({ lead }) {
   }
   const held = dnc !== 'clear';
   const canCall = Boolean(tel && !stopped && !held);
+  const [{ n: emails } = { n: 0 }] = await sql`select count(*)::int as n from emails where lead_id = ${lead.id}`.catch(logged('CallCard: emails', []));
   const [{ n: texts } = { n: 0 }] = ten ? await sql`select count(*)::int as n from texts where lead_id = ${lead.id}`.catch(logged('CallCard: texts', [])) : [];
   const code = canCall ? (await codeOf(await who()).catch(logged('CallCard: codeOf()', null))) || CODE : CODE;
   // Another caller has this lead open in Call today right now (lib/holds.js).
@@ -150,6 +152,7 @@ export default async function CallCard({ lead }) {
           business: lead.business,
           phone: lead.phone || '',
         }}
+        ask={{ email: lead.email || '', business: lead.business, first: filledEmails(lead, code, me)[0] }}
       />
 
       <details className="more cc-more">
@@ -177,6 +180,7 @@ export default async function CallCard({ lead }) {
                   </a>
                 )}
                 {texts > 0 && <Link href={`/texts?c=${ten}`}>Their texts ({texts})</Link>}
+                {emails > 0 && <Link href={`/emails?l=${lead.id}`}>Their emails ({emails})</Link>}
               </p>
               {lead.post_text && (
                 <details>

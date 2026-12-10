@@ -789,10 +789,10 @@ a.cc-ads:hover { border-color: var(--ink); background: var(--soft); }
 /* ---- Results: the calling numbers (components/CallStats.js) ----
    Each final card keeps one colour, in a fixed order checked for colour-blind readers on the white
    and the dark card; the table beside the pie carries every name and number in plain text. */
-.callstats { --cs-1: #257de0; --cs-2: #f47230; --cs-3: #00b894; --cs-4: #f2a600; --cs-5: #ee7fac; --cs-6: #008a17; --cs-7: #6a4ce2; --cs-8: #ec4647; --cs-quiet: #8a94a3; --cs-other: #c9cfd8; display: grid; gap: var(--space-4); margin: var(--space-4) 0 var(--space-6); }
-:root[data-theme="dark"] .callstats { --cs-1: #338ced; --cs-2: #e76624; --cs-3: #00a888; --cs-4: #d28e05; --cs-5: #e24d8b; --cs-6: #0aac23; --cs-7: #9887ef; --cs-8: #eb6263; --cs-quiet: #7b8696; --cs-other: #414b5a; }
+.callstats { --cs-1: #257de0; --cs-2: #f47230; --cs-3: #00b894; --cs-4: #f2a600; --cs-5: #ee7fac; --cs-6: #008a17; --cs-7: #6a4ce2; --cs-8: #ec4647; --cs-9: #9c6b30; --cs-quiet: #8a94a3; --cs-other: #c9cfd8; display: grid; gap: var(--space-4); margin: var(--space-4) 0 var(--space-6); }
+:root[data-theme="dark"] .callstats { --cs-1: #338ced; --cs-2: #e76624; --cs-3: #00a888; --cs-4: #d28e05; --cs-5: #e24d8b; --cs-6: #0aac23; --cs-7: #9887ef; --cs-8: #eb6263; --cs-9: #c08a4e; --cs-quiet: #7b8696; --cs-other: #414b5a; }
 @media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]) .callstats { --cs-1: #338ced; --cs-2: #e76624; --cs-3: #00a888; --cs-4: #d28e05; --cs-5: #e24d8b; --cs-6: #0aac23; --cs-7: #9887ef; --cs-8: #eb6263; --cs-quiet: #7b8696; --cs-other: #414b5a; }
+  :root:not([data-theme="light"]) .callstats { --cs-1: #338ced; --cs-2: #e76624; --cs-3: #00a888; --cs-4: #d28e05; --cs-5: #e24d8b; --cs-6: #0aac23; --cs-7: #9887ef; --cs-8: #eb6263; --cs-9: #c08a4e; --cs-quiet: #7b8696; --cs-other: #414b5a; }
 }
 
 .callstats .card { margin: 0; }
@@ -808,6 +808,7 @@ a.cc-ads:hover { border-color: var(--ink); background: var(--soft); }
 .cs-3 { fill: var(--cs-3); background: var(--cs-3); } .cs-4 { fill: var(--cs-4); background: var(--cs-4); }
 .cs-5 { fill: var(--cs-5); background: var(--cs-5); } .cs-6 { fill: var(--cs-6); background: var(--cs-6); }
 .cs-7 { fill: var(--cs-7); background: var(--cs-7); } .cs-8 { fill: var(--cs-8); background: var(--cs-8); }
+.cs-9 { fill: var(--cs-9); background: var(--cs-9); }
 .cs-quiet { fill: var(--cs-quiet); background: var(--cs-quiet); } .cs-other { fill: var(--cs-other); background: var(--cs-other); }
 .cs-legend { width: 100%; border-collapse: collapse; }
 .cs-legend th, .cs-legend td { padding: var(--space-2) var(--space-3) var(--space-2) 0; border-bottom: 1px solid var(--line); vertical-align: middle; }
@@ -1286,3 +1287,11 @@ input[type="file"].sr-only { width: 1px; }
   border-radius: 12px 12px 0 0;
   box-sizing: border-box;
 }
+
+/* Emails box (app/emails/page.js, components/EmailBox.js): each sent email as a card, not a chat bubble. */
+.emails .msg.out { text-align: left; max-width: 100%; width: 100%; }
+.emails .msg.out > div { width: 100%; }
+.emails .mail-card { max-width: 100%; padding: var(--space-3) var(--space-4); border: 1px solid var(--line); border-radius: 14px; background: var(--card); box-shadow: var(--shadow-sm, none); }
+.emails .mail-subject { margin: 0 0 var(--space-2); }
+.emails .msg.out .bubble-text.mail-body { margin: 0 0 var(--space-2); padding: 0; background: none; color: inherit; border: 0; box-shadow: none; border-radius: 0; }
+.emailbox input[name="subject"] { width: 100%; }

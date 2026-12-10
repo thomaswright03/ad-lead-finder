@@ -15,7 +15,7 @@ test('the call card shows exactly the buttons Thomas listed, in his order', () =
     CALL_FLOW.map((f) => f.title),
     ['Answered', "Didn't Answer"],
   );
-  assert.deepEqual(labels('answered'), ['Wants to buy now', 'Interested', 'Not Interested', 'Wrong Number', 'AI/Robot answered', 'DO NOT CONTACT AGAIN']);
+  assert.deepEqual(labels('answered'), ['Wants to buy now', 'Interested', 'Requested an email', 'Not Interested', 'Wrong Number', 'AI/Robot answered', 'DO NOT CONTACT AGAIN']);
   assert.deepEqual(labels('missed'), ['Disconnected Number', 'Rang and no answer', "Didn't ring (straight to voicemail)"]);
   for (const key of [...CALL_FLOW.flatMap((f) => f.items), ...CLOSING]) assert.ok(OUTCOMES[key] && CALL_HINTS[key], key);
 });

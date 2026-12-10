@@ -13,6 +13,10 @@ export const OUTCOMES = {
   interested: { group: 'talk', label: 'Interested', status: 'interested', follow: 1, kind: 'both', tone: 'good' },
   // The caller took the order on the phone and the pay link was made (buyNow in lib/actions.js).
   buy_now: { group: 'talk', label: 'Wants to buy now', status: 'interested', follow: 1, kind: 'call', tone: 'good' },
+  // They answered and asked to be emailed instead (often "not interested, just email me"): the
+  // caller types the address on the call card, it is saved on the lead, and the first email can
+  // go out at once (requestEmail in lib/actions.js). Then the Emails box (/emails) carries on.
+  email_requested: { group: 'talk', label: 'Requested an email', status: 'messaged', follow: 7, kind: 'call', tone: 'plain' },
   not_interested: { group: 'end', label: 'Not Interested', status: 'not_interested', follow: null, kind: 'both', tone: 'bad' },
   wrong_number: { group: 'end', label: 'Wrong Number', status: 'bad_number', follow: null, kind: 'call', tone: 'bad' },
   // Puts the number on the company's own no-call list for good (the no_contact table).
@@ -32,7 +36,7 @@ export const OUTCOMES = {
 // The call card (components/CallCard.js): two cards, and what each one opens, in the order shown.
 // "buy_now" is not saved by a tap: it opens the order form.
 export const CALL_FLOW = [
-  { id: 'answered', title: 'Answered', hint: 'Someone picked up', items: ['buy_now', 'interested', 'not_interested', 'wrong_number', 'robot', 'do_not_call'] },
+  { id: 'answered', title: 'Answered', hint: 'Someone picked up', items: ['buy_now', 'interested', 'email_requested', 'not_interested', 'wrong_number', 'robot', 'do_not_call'] },
   { id: 'missed', title: "Didn't Answer", hint: 'Nobody picked up', items: ['disconnected', 'no_answer', 'voicemail'] },
 ];
 // A number that may not be called (outside our area codes, or held by the Do Not Call check) can
@@ -42,6 +46,7 @@ export const CLOSING = ['not_interested', 'wrong_number', 'do_not_call'];
 export const CALL_HINTS = {
   buy_now: 'Take the order now and get their pay link',
   interested: 'OK to text. The bot sends the first text right away',
+  email_requested: 'Type their email. The first email can go out at once',
   not_interested: 'Leaves the queue',
   wrong_number: 'Leaves the queue',
   robot: 'Back in the queue tomorrow',

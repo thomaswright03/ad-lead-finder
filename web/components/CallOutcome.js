@@ -4,6 +4,7 @@ import { startTransition, useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { logOutcome } from '@/lib/actions';
 import BuyNow from './BuyNow';
+import EmailAsk from './EmailAsk';
 
 /**
  * @typedef {{ key: string, label: string, hint: string, tone: string }} Choice
@@ -13,15 +14,21 @@ import BuyNow from './BuyNow';
 // The buttons one card opened. While a tap is being saved every button is disabled and the tapped
 // one reads "Saving…", so nobody taps twice. The server ignores a repeat anyway (lib/outcomeSave.js).
 // A tap that could not be saved stays marked "Not saved" until it is tried again.
-/** @param {{ items: Choice[], onBuy: () => void, saving: string, lost: string }} props */
-function Choices({ items, onBuy, saving, lost }) {
+/** @param {{ items: Choice[], onBuy: () => void, onEmail?: () => void, saving: string, lost: string }} props */
+function Choices({ items, onBuy, onEmail = () => {}, saving, lost }) {
   const pending = Boolean(saving);
   const picked = saving;
   return (
     <div className="cc-subs">
       {items.map((c, n) =>
-        c.key === 'buy_now' ? (
-          <button key={c.key} type="button" className="btn choice cc-sub t-buy" disabled={pending} onClick={onBuy}>
+        c.key === 'buy_now' || c.key === 'email_requested' ? (
+          <button
+            key={c.key}
+            type="button"
+            className={`btn choice cc-sub ${c.key === 'buy_now' ? 't-buy' : `t-${c.tone} t-email`}`}
+            disabled={pending}
+            onClick={c.key === 'buy_now' ? onBuy : onEmail}
+          >
             <kbd aria-hidden="true">{n + 1}</kbd>
             <b>{c.label}</b>
             <small>{c.hint}</small>
@@ -50,10 +57,11 @@ function Choices({ items, onBuy, saving, lost }) {
 
 // "What happened?" on the call card: Answered or Didn't Answer first, then the few things that
 // can have happened. A lead that may not be called (flows is empty) can only be closed.
-/** @param {{ leadId: number, flows: Flow[], closing: Choice[], buy: any }} props */
-export default function CallOutcome({ leadId, flows, closing, buy }) {
+/** @param {{ leadId: number, flows: Flow[], closing: Choice[], buy: any, ask: { email: string, business: string, first: { subject: string, text: string } } }} props */
+export default function CallOutcome({ leadId, flows, closing, buy, ask }) {
   const [open, setOpen] = useState(/** @type {string | null} */ (null));
   const [buying, setBuying] = useState(false);
+  const [asking, setAsking] = useState(false);
   const [note, setNote] = useState(false);
   const [saving, setSaving] = useState('');
   // A tap that did not save: what was sent (to send again) and why, in plain words.
@@ -145,6 +153,7 @@ export default function CallOutcome({ leadId, flows, closing, buy }) {
     </div>
   );
   if (buying) return <BuyNow leadId={leadId} {...buy} onBack={() => setBuying(false)} />;
+  if (asking) return <EmailAsk leadId={leadId} {...ask} onBack={() => setAsking(false)} />;
   if (!flows.length && !closing.length) return null;
   return (
     <form ref={form} action={logOutcome} onSubmit={submit} className="outcome cc-outcome">
@@ -170,7 +179,7 @@ export default function CallOutcome({ leadId, flows, closing, buy }) {
               </button>
             ))}
           </div>
-          {flow && <Choices key={flow.id} items={flow.items} onBuy={() => setBuying(true)} saving={saving} lost={lost} />}
+          {flow && <Choices key={flow.id} items={flow.items} onBuy={() => setBuying(true)} onEmail={() => setAsking(true)} saving={saving} lost={lost} />}
           {problem}
         </>
       ) : (

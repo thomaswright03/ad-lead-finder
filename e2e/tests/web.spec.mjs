@@ -45,7 +45,15 @@ test('call card: "Wants to buy now" saves the order and shows the pay link until
   await signIn(page);
   const first = (await page.locator('article.lead h2').innerText()).trim();
   await page.getByRole('button', { name: /^Answered/ }).click();
-  await expect(page.locator('button.choice b')).toHaveText(['Wants to buy now', 'Interested', 'Not Interested', 'Wrong Number', 'AI/Robot answered', 'DO NOT CONTACT AGAIN']);
+  await expect(page.locator('button.choice b')).toHaveText([
+    'Wants to buy now',
+    'Interested',
+    'Requested an email',
+    'Not Interested',
+    'Wrong Number',
+    'AI/Robot answered',
+    'DO NOT CONTACT AGAIN',
+  ]);
   await page.locator('button.choice', { hasText: 'Wants to buy now' }).click();
   const form = page.locator('form.cc-buy');
   await form.locator('.cc-pkg', { hasText: 'Quality flyer' }).first().click();
@@ -71,6 +79,32 @@ test('call card: "Wants to buy now" saves the order and shows the pay link until
     const [lead] =
       await sql`select status, (select count(*)::int from lead_tags t where t.lead_id = l.id and t.tag = 'ai-order-link-sent') as tagged from leads l where business = ${first}`;
     expect([lead.status, lead.tagged]).toEqual(['interested', 1]);
+  } finally {
+    await sql.end();
+  }
+});
+
+test('call card: "Requested an email" saves their address and lists the lead under Emails', async ({ page }) => {
+  await signIn(page);
+  const first = (await page.locator('article.lead h2').innerText()).trim();
+  await page.getByRole('button', { name: /^Answered/ }).click();
+  await page.locator('button.choice', { hasText: 'Requested an email' }).click();
+  const form = page.locator('form.cc-email');
+  await expect(form.locator('input[name=subject]')).toHaveValue(`The flyers we talked about, ${first}`);
+  await form.locator('input[name=email]').fill('Owner@E2E-Email.example');
+  await form.getByRole('button', { name: 'Save and send email' }).click();
+  const done = page.locator('.cc-done');
+  await expect(done).toContainText('owner@e2e-email.example');
+  await expect(done).toContainText('The first email did not go out'); // no email service in these tests
+  await done.getByRole('button', { name: 'Done' }).click();
+  await expect(page.locator('article.lead h2')).not.toHaveText(first, { timeout: 15_000 });
+  const sql = db();
+  try {
+    const [lead] = await sql`select id, email, status, (select count(*)::int from lead_tags t where t.lead_id = l.id and t.tag = 'email-requested') as tagged
+      from leads l where business = ${first}`;
+    expect([lead.email, lead.status, lead.tagged]).toEqual(['owner@e2e-email.example', 'messaged', 1]);
+    await page.goto(`${WEB}/emails`);
+    await expect(page.locator('.convo', { hasText: first })).toContainText('To email');
   } finally {
     await sql.end();
   }

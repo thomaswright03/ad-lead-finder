@@ -497,3 +497,28 @@ create table if not exists ask_questions (
   created_at  timestamptz not null default now(),
   answered_at timestamptz
 );
+
+-- Emails to leads from the calling app's Emails box (web/lib/emails.js): a business that asked on a
+-- call to be emailed instead ("Requested an email"). One row per email sent, or tried and refused
+-- by Resend. Their replies go to the EMAIL_REPLY_TO mailbox, not here.
+create table if not exists emails (
+  id         bigserial primary key,
+  lead_id    bigint references leads(id) on delete set null,
+  address    text not null,                             -- lower case
+  direction  text not null default 'out',
+  subject    text not null,
+  body       text not null,
+  sent_by    text,                                      -- the person who sent it
+  resend_id  text,                                      -- Resend's id for the email
+  status     text not null,                             -- 'sent' or 'failed'
+  error      text,
+  token      text unique,                               -- long random id in the email's unsubscribe link
+  created_at timestamptz not null default now()
+);
+create index if not exists emails_lead_idx on emails (lead_id, created_at);
+create index if not exists emails_address_idx on emails (address, created_at);
+-- Addresses that used the unsubscribe link. Never emailed again, even when the lead is deleted.
+create table if not exists email_optouts (
+  address    text primary key,
+  created_at timestamptz not null default now()
+);
