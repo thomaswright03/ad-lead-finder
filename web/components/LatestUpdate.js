@@ -12,7 +12,7 @@ export const LATEST = {
     'Security: the flyer maker and the ad-screenshot reader (Claude) now run with only their own Claude login. They no longer receive the database address, the email key or any other secret, so text a stranger types on the order form cannot lead them to reveal one.',
     'Security: the public order form accepts at most 10 orders an hour from one internet address. Website orders that were never paid are deleted with their pictures after 7 days; orders made on a call or by text are kept.',
     'Security: sign-in cookies used to be a scrambled copy of the password and lasted 30 days no matter what. Now each sign-in gets its own random session, stored (hashed) in the database with an expiry. The cookie reveals nothing about the password, signing out ends the session, and the name shown on texts and calls comes from the session, not from a cookie that could be edited. When a person sets a new password, their sessions end. The same applies to the order inbox on the order site.',
-    'Security: both apps now send browser safety headers on every page: not allowed inside another site\'s frame (stops click-tricking), no file-type guessing, a short referrer, and always-secure (https). Nothing looks different.',
+    "Security: both apps now send browser safety headers on every page: not allowed inside another site's frame (stops click-tricking), no file-type guessing, a short referrer, and always-secure (https). Nothing looks different.",
   ],
 };
 
