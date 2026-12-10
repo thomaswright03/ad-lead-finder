@@ -39,7 +39,7 @@ Resend emails the finished flyer to the customer; the owner gets alerts
 - **Configuration is real environment variables only**: Vercel project settings for the two apps,
   GitHub Actions secrets for the workflows. There is no `.env` file.
 - **Secrets, by place** (every variable is explained in "Every setting" below and in `site/README.md`):
-  - GitHub Actions secrets: `DATABASE_URL`, `CLAUDE_CODE_OAUTH_TOKEN`, and optionally `BACKUP_PASSPHRASE`
+  - GitHub Actions secrets: `DATABASE_URL`, `CLAUDE_CODE_OAUTH_TOKEN`, and `BACKUP_PASSPHRASE` (required: the nightly backup fails without it rather than saving an unencrypted copy)
     (encrypts the nightly database copy).
   - Vercel, calling app: `DATABASE_URL`, `APP_PASSWORD`, `ADMIN_USER`, `ADMIN_PASSWORD`,
     `ADMIN_STATUS_TOKEN`, `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, `TWILIO_FROM`, `RESEND_API_KEY`,
@@ -416,8 +416,8 @@ Turn each one back on the same way you turned it off.
 The database is Neon's free plan, which keeps a restore window (point-in-time restore) of the
 last day of changes. For anything older, `.github/workflows/db-backup.yml` saves a full copy every
 night (`pg_dump`, read only) as a private artifact of that run: weekday copies are kept 7 days, the
-Sunday copy 35 days, so copies always reach back at least 30 days. With the `BACKUP_PASSPHRASE`
-secret set, the copy is encrypted (gpg, AES-256). The status page's "Database backup and restore"
+Sunday copy 35 days, so copies always reach back at least 30 days. The `BACKUP_PASSPHRASE`
+secret is required: the copy is always encrypted (gpg, AES-256), and the run fails rather than save an unencrypted one. The status page's "Database backup and restore"
 row shows the latest copy and the last restore test; a missed night emails you.
 
 **Every night's copy is restore-tested automatically.** The backup run restores the fresh copy into

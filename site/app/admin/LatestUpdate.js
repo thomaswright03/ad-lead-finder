@@ -2,7 +2,7 @@
 // reading code. Each round REPLACES this content: the date, the frontend changes first (what you
 // will see and where), then everything that changed.
 export const LATEST = {
-  date: 'December 9, 2026 (security check, round 1: fixes 1 to 6)',
+  date: 'December 9, 2026 (security check, round 1: fixes 1 to 8)',
   frontend: [
     'Calling app Settings, and the order site\'s /admin page: a new "Pause everything" card with one button (Pause everything / Resume everything). While paused, no text goes out, the order form takes no new order, no payment page opens, finished flyers wait for you, and the scheduled runs do nothing. Payments already made are still recorded.',
     'Calling app, Settings: a new "Signed-in browsers" card with a "Sign out everywhere" button. It signs every browser out of the app, this one included, and sends you to the sign-in page.',
@@ -15,6 +15,7 @@ export const LATEST = {
     'Security: sign-in cookies used to be a scrambled copy of the password and lasted 30 days no matter what. Now each sign-in gets its own random session, stored (hashed) in the database with an expiry. The cookie reveals nothing about the password, signing out ends the session, and the name shown on texts and calls comes from the session, not from a cookie that could be edited. When a person sets a new password, their sessions end. The same applies to the order inbox on the order site.',
     "Security: both apps now send browser safety headers on every page: not allowed inside another site's frame (stops click-tricking), no file-type guessing, a short referrer, and always-secure (https). Nothing looks different.",
     'Safety: the emergency switch above is one setting in the database that the apps and every scheduled job (text bot, flyer maker, lead finder, screenshot reader) check first, so it works at once with no redeploy. Runs that stop for it are recorded as Paused, not as failures. If the switch cannot be read, texts and orders stop.',
+    'Security: the nightly database backup now refuses to save an unencrypted copy. Until the BACKUP_PASSPHRASE secret is added in GitHub, the backup run fails with a clear message and you are told. Also added: weekly Dependabot checks for out-of-date dependencies, and a SECURITY.md with how to report a problem, the emergency switch and how to rotate a secret.',
   ],
 };
 
