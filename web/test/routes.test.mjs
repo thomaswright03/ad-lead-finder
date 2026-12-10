@@ -57,11 +57,13 @@ test('incoming texts, the bot send hook and the watchdog only answer to the righ
 
     // The watchdog: the same token rule by POST; Vercel's cron by GET.
     assert.equal((await bearer(watchdog, 'y'.repeat(30))).status, 401);
+    process.env.VERCEL_ENV = 'production'; // in production the secret is required, even when it is not set yet
     assert.equal((await bearer(watchdog, '', 'GET')).status, 401);
     process.env.CRON_SECRET = 'cron-secret-for-tests';
     assert.equal((await bearer(watchdog, 'wrong', 'GET')).status, 401);
   } finally {
     delete process.env.CRON_SECRET;
+    delete process.env.VERCEL_ENV;
     await sql`delete from texts where sid = ${sid}`;
     await sql.end();
   }
