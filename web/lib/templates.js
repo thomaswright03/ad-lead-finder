@@ -68,6 +68,18 @@ export function fill(text, lead, code) {
 
 export const filled = (lead, code) => TEMPLATES.map((t) => ({ id: t.id, name: t.name, text: fill(t.text, lead, code) }));
 
-// What to say when they pick up. The goal of the call is permission to text the examples.
-export const callScript = (lead) =>
-  `Hi, is this ${lead.business || 'the owner'}? I saw your ad on Facebook and had a quick idea to get it more calls. Can I text you a couple of examples?`;
+// What to say when they pick up: Thomas's call script, word for word. "you" lines are the
+// caller's, "them" lines are the answer to wait for. The goal of the call is permission to text
+// the drafts ("Is this number good to text?"); a yes there is the "Interested" button.
+/** @param {any} lead @param {string} [caller] */
+export const callScript = (lead, caller) => [
+  { who: 'you', line: `Hey is this ${lead.business || 'the owner'}?` },
+  { who: 'them', line: 'Yes' },
+  { who: 'you', line: `Great this is ${caller || 'me'}, Can I ask you a question?` },
+  { who: 'them', line: 'Sure' },
+  { who: 'you', line: 'I make social media flyers, and was wondering if I could send you some of my drafts?' },
+  { who: 'them', line: 'yeah sure' },
+  { who: 'you', line: 'Is this number good to text?' },
+  { who: 'them', line: 'yes' },
+  { who: 'you', line: 'Great let me know what you think.' },
+];
