@@ -9,7 +9,9 @@ import { sql, today } from './db';
 import { parseList } from './importLeads';
 import { callOrderData, callOrderSummary, callPackage, newOrderId, orderNo, payLink, payLinkText, readCallOrder } from './callOrder';
 import { callOrderMail, mailCustomer, mailOwner, payLinkMail } from './mail';
-import { cleanEmail, isEmail } from './emailWords.js';
+import { cleanEmail, filledEmails, isEmail } from './emailWords.js';
+import { emailTemplates } from './emailScripts';
+import { CODE } from './templates.js';
 import { emailLead } from './emails';
 import { OUTCOMES } from './outcomes';
 import { isOutsideArea } from './dnc';
@@ -240,15 +242,11 @@ export async function requestEmail(_prev, form) {
   await requireAuth();
   const id = Number(form.get('lead_id'));
   const email = cleanEmail(form.get('email'));
-  const send = form.get('send') === 'yes';
-  const subject = String(form.get('subject') || '').trim();
-  const body = String(form.get('body') || '').trim();
-  const values = { email, send: send ? 'yes' : 'no', subject, body };
+  const values = { email };
   if (!id) return { error: 'This lead could not be found. Reload the page.', values };
   if (!isEmail(email)) return { error: 'Type the email address they gave you, like owner@business.com.', field: 'email', values };
-  if (send && (!subject || !body)) return { error: 'Write a subject and a message, or untick "Send the first email now".', values };
   await botTables();
-  const [lead] = await sql`select id, business, status from leads where id = ${id}`;
+  const [lead] = await sql`select * from leads where id = ${id}`;
   if (!lead) return { error: 'This lead could not be found. Reload the page.', values };
   if (lead.status === 'do_not_call') return { error: 'This business asked not to be contacted, so nothing was saved.', values };
   const by = await who();
@@ -256,10 +254,14 @@ export async function requestEmail(_prev, form) {
   await sql`update leads set email = ${email}, updated_at = now() where id = ${id}`;
   await addTag(id, 'email-requested', { by });
   await worked(id, by, 'call');
-  const res = send ? await emailLead({ leadId: id, subject, body, by }) : null;
-  if (res?.ok) await worked(id, by, 'email');
-  await addNote(id, `Asked on the call to be emailed at ${email}.${res ? (res.ok ? ' First email sent.' : ` First email NOT sent: ${res.error}`) : ''}`, { by });
-  return { ok: true, email, sent: Boolean(res?.ok), error: res && !res.ok ? res.error : '' };
+  // The first email goes out at once, in the owner's wording (Settings > Email scripts), with the
+  // caller's own promo code and name. The caller cannot change it.
+  const code = (await codeOf(by).catch(logged('requestEmail: codeOf()', null))) || CODE;
+  const [first] = filledEmails({ ...lead, email }, code, by, await emailTemplates());
+  const res = await emailLead({ leadId: id, subject: first.subject, body: first.text, by });
+  if (res.ok) await worked(id, by, 'email');
+  await addNote(id, `Asked on the call to be emailed at ${email}. ${res.ok ? 'First email sent.' : `First email NOT sent: ${res.error}`}`, { by });
+  return { ok: true, email, sent: Boolean(res.ok), error: res.ok ? '' : res.error };
 }
 
 /** Sends one email to one lead, from the Emails box. There is no way to email many leads at once. */

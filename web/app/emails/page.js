@@ -7,6 +7,7 @@ import { botMode, botTables } from '@/lib/bot';
 import { approveEmailDraft } from '@/lib/actions';
 import { sql, TZ, today } from '@/lib/db';
 import { cleanEmail, filledEmails } from '@/lib/emailWords';
+import { emailTemplates } from '@/lib/emailScripts';
 import { cannotEmail } from '@/lib/emails';
 import { STATUSES } from '@/lib/outcomes';
 import { codeOf } from '@/lib/people';
@@ -80,7 +81,7 @@ export default async function EmailsPage({ searchParams }) {
   const mode = await botMode();
   const blocked = lead ? await cannotEmail(lead) : '';
   const me = await who();
-  const templates = lead ? filledEmails(lead, await codeOf(me), me) : [];
+  const templates = lead ? filledEmails(lead, await codeOf(me), me, await emailTemplates()) : [];
   const address = cleanEmail(lead?.email);
 
   return (

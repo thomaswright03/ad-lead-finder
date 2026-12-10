@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { cleanEmail, emailBlock, filledEmails, footer, isEmail } from '../lib/emailWords.js';
+import { EMAIL_TEMPLATES, cleanEmail, emailBlock, filledEmails, footer, isEmail, mergeTemplates } from '../lib/emailWords.js';
 import { CALL_FLOW, CALL_HINTS, OUTCOMES } from '../lib/outcomes.js';
 
 const lead = { id: 7, business: 'Ace Fence', email: 'owner@acefence.com', status: 'messaged', lazy_reasons: 'no offer' };
@@ -167,4 +167,21 @@ test('a received reply is kept with its lead, and "unsubscribe" stops all email 
     await sql`delete from leads where id = ${id}`;
     await sql.end();
   }
+});
+
+test("the owner's saved wording replaces the default script by script, and bad saves fall back", () => {
+  const mine = mergeTemplates(JSON.stringify({ after_call: { subject: 'Hi {business}', text: 'Short one.\r\n\n{name}' }, check_in: { subject: '  ', text: '' } }));
+  assert.deepEqual(
+    mine.map((t) => t.changed),
+    [true, false],
+  );
+  assert.equal(mine[1].subject, EMAIL_TEMPLATES[1].subject);
+  const [first] = filledEmails(lead, 'MIKE10', 'Mike', mine);
+  assert.deepEqual([first.subject, first.text], ['Hi Ace Fence', 'Short one.\n\nMike']);
+  for (const junk of [null, '', 'not json', '[]', '{"after_call":5}'])
+    assert.deepEqual(
+      mergeTemplates(junk).map((t) => t.subject),
+      EMAIL_TEMPLATES.map((t) => t.subject),
+      String(junk),
+    );
 });

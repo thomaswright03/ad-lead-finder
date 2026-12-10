@@ -39,10 +39,36 @@ export const EMAIL_TEMPLATES = [
   },
 ];
 
+/**
+ * The owner's saved wording (Settings > Email scripts) over the default wording, script by script.
+ * Anything missing, unknown or empty falls back to the default, so a bad save can never leave a
+ * script blank.
+ * @param {unknown} saved what is stored, as JSON text or already parsed
+ */
+export function mergeTemplates(saved) {
+  /** @type {any} */
+  let got = saved;
+  if (typeof saved === 'string') {
+    try {
+      got = JSON.parse(saved);
+    } catch {
+      got = null;
+    }
+  }
+  const byId = got && typeof got === 'object' ? got : {};
+  return EMAIL_TEMPLATES.map((t) => {
+    const mine = byId[t.id] || {};
+    const subject = typeof mine.subject === 'string' && mine.subject.trim() ? mine.subject.trim().slice(0, 200) : t.subject;
+    const text = typeof mine.text === 'string' && mine.text.trim() ? mine.text.replace(/\r\n/g, '\n').trim().slice(0, 8000) : t.text;
+    return { ...t, subject, text, changed: subject !== t.subject || text !== t.text };
+  });
+}
+
 /** The scripts filled in for one lead and the person sending.
- * @param {any} lead @param {string | null | undefined} code @param {string | null | undefined} name */
-export const filledEmails = (lead, code, name) =>
-  EMAIL_TEMPLATES.map((t) => ({
+ * @param {any} lead @param {string | null | undefined} code @param {string | null | undefined} name
+ * @param {{ id: string, name: string, subject: string, text: string }[]} [templates] the owner's wording (lib/emailScripts.js), else the default */
+export const filledEmails = (lead, code, name, templates = EMAIL_TEMPLATES) =>
+  templates.map((t) => ({
     id: t.id,
     name: t.name,
     subject: fill(t.subject, lead, code),

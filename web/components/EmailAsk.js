@@ -1,6 +1,6 @@
 'use client';
 
-import { useActionState, useState } from 'react';
+import { useActionState } from 'react';
 import { useFormStatus } from 'react-dom';
 import Link from 'next/link';
 import { logOutcome, requestEmail } from '@/lib/actions';
@@ -15,13 +15,13 @@ function Done() {
 }
 
 // "Requested an email" on the call card: they answered and asked to be emailed instead. The caller
-// types the address they give, and the first email (already written, editable) can go out at once.
+// types the address they give, and the first email goes out at once in the owner's wording
+// (Settings > Email scripts), which the caller cannot change.
 // The card stays on this lead until "Done", which logs the outcome and brings up the next lead.
-/** @param {{ leadId: number, email: string, business: string, first: { subject: string, text: string }, onBack: () => void }} props */
-export default function EmailAsk({ leadId, email, business, first, onBack }) {
+/** @param {{ leadId: number, email: string, business: string, subject: string, onBack: () => void }} props */
+export default function EmailAsk({ leadId, email, business, subject, onBack }) {
   const [state, action, pending] = useActionState(requestEmail, /** @type {any} */ (null));
-  const v = state?.values || { email, send: 'yes', subject: first.subject, body: first.text };
-  const [send, setSend] = useState(v.send === 'yes');
+  const v = state?.values || { email };
   if (state?.ok) {
     return (
       <div className="cc-buy cc-done" role="status">
@@ -73,32 +73,17 @@ export default function EmailAsk({ leadId, email, business, first, onBack }) {
           <input name="email" type="email" required autoFocus autoComplete="off" defaultValue={v.email} placeholder="owner@business.com" />
         </label>
       </div>
-      <label className="cc-tick">
-        <input type="checkbox" name="send" value="yes" checked={send} onChange={(e) => setSend(e.target.checked)} />
-        <span>
-          Send the first email now <em className="muted">(edit it below if you like)</em>
-        </span>
-      </label>
-      {send && (
-        <div className="cc-fields">
-          <label className="wide">
-            <span>Subject</span>
-            <input name="subject" maxLength={200} defaultValue={v.subject} />
-          </label>
-          <label className="wide">
-            <span>Email</span>
-            <textarea name="body" rows={9} maxLength={8000} defaultValue={v.body} />
-          </label>
-        </div>
-      )}
-      {send && <p className="muted small">Your business name, mailing address and an unsubscribe link are added at the bottom automatically.</p>}
+      <p className="muted small">
+        Saving sends them the first email right away: <b>&ldquo;{subject}&rdquo;</b>, with your name and promo code. Your business name, mailing address and an unsubscribe link are
+        added at the bottom.
+      </p>
       {state?.error && (
         <p className="error" role="alert">
           {state.error}
         </p>
       )}
       <button className="btn primary cc-make" disabled={pending}>
-        {pending ? 'Saving…' : send ? 'Save and send email' : 'Save email'}
+        {pending ? 'Sending…' : 'Save and send email'}
       </button>
     </form>
   );

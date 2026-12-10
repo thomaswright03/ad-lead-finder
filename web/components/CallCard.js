@@ -11,7 +11,8 @@ import { HOLD_MINUTES, heldBy } from '@/lib/holds';
 import { CALL_FLOW, CALL_HINTS, CLOSING, MAX_TRIES, MAX_TRIES_WHY, OUTCOMES, STATUSES } from '@/lib/outcomes';
 import { codeOf } from '@/lib/people';
 import { CODE, callScript } from '@/lib/templates';
-import { filledEmails } from '@/lib/emailWords';
+import { EMAIL_TEMPLATES, filledEmails } from '@/lib/emailWords';
+import { emailTemplates } from '@/lib/emailScripts';
 import { tenDigits } from '@/lib/twilio';
 import AdImage from './AdImage';
 import CallOutcome from './CallOutcome';
@@ -53,6 +54,7 @@ export default async function CallCard({ lead }) {
   const code = canCall ? (await codeOf(await who()).catch(logged('CallCard: codeOf()', null))) || CODE : CODE;
   // Another caller has this lead open in Call today right now (lib/holds.js).
   const me = await who();
+  const scripts = await emailTemplates().catch(logged('CallCard: emailTemplates()', EMAIL_TEMPLATES));
   const busyWith = heldBy(lead, me);
   const facts = [
     lead.days_running != null && `ad running ${lead.days_running} days`,
@@ -152,7 +154,7 @@ export default async function CallCard({ lead }) {
           business: lead.business,
           phone: lead.phone || '',
         }}
-        ask={{ email: lead.email || '', business: lead.business, first: filledEmails(lead, code, me)[0] }}
+        ask={{ email: lead.email || '', business: lead.business, subject: filledEmails(lead, code, me, scripts)[0].subject }}
       />
 
       <details className="more cc-more">

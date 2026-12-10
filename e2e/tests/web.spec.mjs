@@ -90,7 +90,9 @@ test('call card: "Requested an email" saves their address and lists the lead und
   await page.getByRole('button', { name: /^Answered/ }).click();
   await page.locator('button.choice', { hasText: 'Requested an email' }).click();
   const form = page.locator('form.cc-email');
-  await expect(form.locator('input[name=subject]')).toHaveValue(`The flyers we talked about, ${first}`);
+  // The caller cannot change the email: it goes out in the owner's wording.
+  await expect(form).toContainText(`The flyers we talked about, ${first}`);
+  await expect(form.locator('input[name=subject], textarea')).toHaveCount(0);
   await form.locator('input[name=email]').fill('Owner@E2E-Email.example');
   await form.getByRole('button', { name: 'Save and send email' }).click();
   const done = page.locator('.cc-done');
@@ -108,6 +110,23 @@ test('call card: "Requested an email" saves their address and lists the lead und
   } finally {
     await sql.end();
   }
+});
+
+test('Settings > Email scripts: the owner\'s wording is what "Requested an email" sends', async ({ page }) => {
+  await signIn(page);
+  await page.goto(`${WEB}/settings`);
+  const box = page.locator('#email-scripts');
+  await box.locator('input[name=subject_after_call]').fill('Your flyer examples, {business}');
+  await box.getByRole('button', { name: 'Save email scripts' }).click();
+  await expect(box.locator('.chip', { hasText: 'Your wording' })).toBeVisible();
+  await page.goto(`${WEB}/`);
+  const first = (await page.locator('article.lead h2').innerText()).trim();
+  await page.getByRole('button', { name: /^Answered/ }).click();
+  await page.locator('button.choice', { hasText: 'Requested an email' }).click();
+  await expect(page.locator('form.cc-email')).toContainText(`Your flyer examples, ${first}`);
+  await page.goto(`${WEB}/settings`);
+  await page.locator('#email-scripts').getByRole('button', { name: 'Back to the original wording' }).click();
+  await expect(page.locator('#email-scripts input[name=subject_after_call]')).toHaveValue('The flyers we talked about, {business}');
 });
 
 test('call card: Undo puts the lead back as it was', async ({ page }) => {
