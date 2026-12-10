@@ -18,6 +18,33 @@ export const STEPS = [
   ['paid', 'Paid'],
 ];
 
+// Where leads stop: every lead found in the period, counted once at the furthest pipeline step it
+// has reached so far (the same step names as the side menu; Payout is about money, not leads).
+export const STOPS = [
+  ['find', 'Find leads', 'No phone number we can call (or on the Do Not Call list), never called'],
+  ['call', 'Call', 'Can be called or was called, never got the first text'],
+  ['text', 'First text', 'Got the first text, never answered it'],
+  ['order', 'Order by text', 'Answered and talked with the bot, never got a pay link'],
+  ['pay', 'Pay', 'Got the pay link or ordered, has not paid'],
+  ['flyer', 'Flyer made', 'Paid: the flyer is made or being made'],
+];
+const LD = sql`right(regexp_replace(coalesce(l.phone, ''), '\\D', '', 'g'), 10)`;
+const leadOrder = sql`(o.data->>'leadId' = l.id::text
+  or (length(${LD}) = 10 and right(regexp_replace(coalesce(o.data->>'phone', ''), '\\D', '', 'g'), 10) = ${LD}))`;
+const hasTag = (/** @type {string[]} */ t) => sql`exists (select 1 from lead_tags g where g.lead_id = l.id and g.tag in ${sql(t)})`;
+/** The furthest step one lead (aliased l) has reached, as a STOPS key. */
+const furthest = sql`case
+  when exists (select 1 from orders o where o.status = 'paid' and ${leadOrder}) then 'flyer'
+  when ${hasTag(['ai-order-link-sent', 'ai-order-placed'])} or exists (select 1 from orders o where ${leadOrder}) then 'pay'
+  when exists (select 1 from text_consents c where c.phone = ${LD} and c.yes_at is not null)
+    or exists (select 1 from funnel_events e where e.lead_id = l.id and e.event = 'responded')
+    or exists (select 1 from texts t where t.lead_id = l.id and t.direction = 'in') then 'order'
+  when exists (select 1 from text_consents c where c.phone = ${LD})
+    or exists (select 1 from texts t where t.lead_id = l.id and t.direction = 'out') then 'text'
+  when exists (select 1 from activities a where a.lead_id = l.id and a.outcome <> 'note')
+    or (length(${LD}) = 10 and l.status <> 'do_not_call') then 'call'
+  else 'find' end`;
+
 /** @param {number} days */
 const since = (days) => sql`(${today()}::date - ${days - 1}::int)`;
 /** @param {string} col */
@@ -68,6 +95,13 @@ function query(/** @type {string} */ what, /** @type {number} */ days) {
       return sql`select o.id from orders o where ${local('o.created_at')} >= ${from} and o.id not in (${orderedIds(from)})`;
     case 'otherPaid':
       return sql`select o.id from orders o where o.status = 'paid' and (${paidAt} at time zone ${TZ})::date >= ${from} and o.id not in (${orderedIds(from)})`;
+    case 'stop-find':
+    case 'stop-call':
+    case 'stop-text':
+    case 'stop-order':
+    case 'stop-pay':
+    case 'stop-flyer':
+      return sql`select l.id from leads l where ${local('l.found_at')} >= ${from} and ${furthest} = ${what.slice(5)}`;
     case 'paidAny':
       return sql`select id from orders where status = 'paid' and (${paidAt} at time zone ${TZ})::date >= ${from}`;
     default:
@@ -88,6 +122,37 @@ export async function funnelFor(days) {
   const [{ revenue }] = await sql`select coalesce(sum((data->>'price')::numeric), 0)::float as revenue from orders
                                   where id in (${query('paidAny', days)})`;
   out.revenue = revenue;
+  return out;
+}
+
+/** { find: n, call: n, ..., total } for the leads found in the last `days` days: each lead once, at its furthest step. */
+/** @param {number} days */
+export async function stopsFor(days) {
+  await ensureSchema();
+  const rows = await sql`select ${furthest} as k, count(*)::int as n from leads l where ${local('l.found_at')} >= ${since(days)} group by 1`;
+  /** @type {Record<string, number>} */
+  const out = Object.fromEntries(STOPS.map(([k]) => [k, 0]));
+  for (const r of rows) out[r.k] = r.n;
+  out.total = STOPS.reduce((a, [k]) => a + out[k], 0);
+  return out;
+}
+
+/**
+ * Whole percents that add up to exactly 100 (largest remainder), so the column never shows 99% or 101%.
+ * @param {number[]} counts
+ */
+export function shares(counts) {
+  const total = counts.reduce((a, b) => a + b, 0);
+  if (!total) return counts.map(() => 0);
+  const raw = counts.map((n) => (n * 100) / total);
+  const out = raw.map(Math.floor);
+  let left = 100 - out.reduce((a, b) => a + b, 0);
+  const order = raw.map((r, i) => [r - Math.floor(r), i]).sort((a, b) => b[0] - a[0]);
+  for (const [, i] of order) {
+    if (left <= 0) break;
+    out[i] += 1;
+    left -= 1;
+  }
   return out;
 }
 
