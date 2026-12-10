@@ -12,11 +12,7 @@ const money = (n) => `$${Number(n || 0).toFixed(2)}`;
 export default async function ResultList({ searchParams }) {
   await requireAuth();
   const sp = await searchParams;
-  const EXTRA = [
-    ['other', 'Other orders'],
-    ['otherPaid', 'Other orders, paid'],
-    ...STOPS.map(([k, label]) => [`stop-${k}`, `Stopped at ${label}`]),
-  ];
+  const EXTRA = [['other', 'Other orders'], ['otherPaid', 'Other orders, paid'], ...STOPS.map(([k, label]) => [`stop-${k}`, `Stopped at ${label}`])];
   const what = [...STEPS, ...EXTRA].some(([k]) => k === sp?.what) ? sp.what : 'found';
   const days = WINDOWS.some(([d]) => String(d) === sp?.days) ? Number(sp.days) : 7;
   const label = [...STEPS, ...EXTRA].find(([k]) => k === what)?.[1] || '';

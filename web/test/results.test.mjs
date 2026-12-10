@@ -59,8 +59,14 @@ test('the Results funnel follows one group of leads, so no step is bigger than t
 test('percents for "Where leads stop" always add up to 100', async () => {
   const { shares } = await import('../lib/results.js');
   assert.deepEqual(shares([4, 30, 35, 0, 21, 10]), [4, 30, 35, 0, 21, 10]);
-  assert.equal(shares([1, 1, 1]).reduce((a, b) => a + b, 0), 100);
-  assert.equal(shares([2, 3, 7, 1, 0, 0]).reduce((a, b) => a + b, 0), 100);
+  assert.equal(
+    shares([1, 1, 1]).reduce((a, b) => a + b, 0),
+    100,
+  );
+  assert.equal(
+    shares([2, 3, 7, 1, 0, 0]).reduce((a, b) => a + b, 0),
+    100,
+  );
   assert.deepEqual(shares([0, 0, 0]), [0, 0, 0]);
 });
 
@@ -72,7 +78,8 @@ test('"Where leads stop" counts each lead once, at the furthest step it reached'
   const ids = {};
   try {
     const lead = async (n, phone) => {
-      const [{ id }] = await sql`insert into leads (page_id, business, phone, kind) values (${`${tag}-${n}`}, ${`Stop Co ${n}`}, ${phone}, ${phone ? 'call' : 'message'}) returning id`;
+      const [{ id }] =
+        await sql`insert into leads (page_id, business, phone, kind) values (${`${tag}-${n}`}, ${`Stop Co ${n}`}, ${phone}, ${phone ? 'call' : 'message'}) returning id`;
       ids[n] = String(id);
       return id;
     };
