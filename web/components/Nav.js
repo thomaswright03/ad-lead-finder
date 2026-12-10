@@ -2,7 +2,8 @@ import Link from 'next/link';
 import { ViewTransition } from 'react';
 import { cookies } from 'next/headers';
 import { logout } from '@/lib/actions';
-import { isOwner, who } from '@/lib/auth';
+import { isOwner, session } from '@/lib/auth';
+import { stopViewAction } from '@/lib/viewActions';
 import { safe, sql, today } from '@/lib/db';
 import { dncTable } from '@/lib/dnc';
 import { OPEN } from '@/lib/outcomes';
@@ -28,7 +29,9 @@ const Glide = ({ name, className }) => (
 // (lib/steps.js). `current` is the tab key of the page being shown.
 /** @param {{ current: string, wide?: boolean }} props */
 export default async function Nav({ current, wide }) {
-  const [owner, name] = [await isOwner(), await who()];
+  // Shown for the person being viewed, when the owner is looking at the app as one of their people.
+  const seen = await session();
+  const [owner, name] = [await isOwner(), seen?.name || ''];
   await dncTable().catch((e) => console.error('Do Not Call table not ready:', e.message));
   // While the app is in use, check at most every 30 minutes for failed or missed scheduled runs.
   after(watchNow);
@@ -59,6 +62,18 @@ export default async function Nav({ current, wide }) {
 
   return (
     <>
+      {seen?.viewing && (
+        <form action={stopViewAction} className="viewing-bar" role="status">
+          <span className="viewing-eye" aria-hidden="true" />
+          <span>
+            <span>
+              Viewing as <b>{name}</b>
+            </span>
+            <small>Saves go under your name, {seen.admin}</small>
+          </span>
+          <button className="btn small">Back to admin</button>
+        </form>
+      )}
       <SideShell startClosed={closed}>
         <p className="side-label">Pipeline</p>
         <ol className="side-steps">

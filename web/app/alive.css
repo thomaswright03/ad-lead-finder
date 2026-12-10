@@ -273,3 +273,19 @@ kbd { display: none; }
 :root[data-theme="dark"] .ring-goal.reached { color: #ffd76a; }
 @media (max-width: 640px) { .card.goal { flex-direction: column; align-items: flex-start; gap: var(--space-4); padding: var(--space-5); } .progress.ring.goal-ring { width: auto; display: grid; grid-template-columns: none; } .progress.ring.goal-ring svg { width: 120px; height: 120px; } .goal-ring .ring-mid { height: 120px; width: 120px; } .progress.ring .ring-goal { grid-column: 2; } }
 @media (prefers-reduced-motion: reduce) { .goal-bar i, .goal-form { animation: none; transition: none; } }
+
+/* ---- The owner viewing the app as one of their people (components/Nav.js, lib/auth.js) ---- */
+.viewing-bar { position: fixed; z-index: 45; top: 8px; right: 12px; display: flex; align-items: center; gap: var(--space-3); padding: 6px 6px 6px 12px; border-radius: 999px; font-size: var(--fs-sm); color: #3b2500;
+  background: linear-gradient(135deg, #ffd76a, #f5a524); box-shadow: 0 10px 28px -8px rgba(245, 165, 36, .7), inset 0 1px 0 rgba(255, 255, 255, .5); animation: drop .5s var(--ease-spring) backwards; }
+.viewing-bar > span:nth-child(2) { display: grid; line-height: 1.2; }
+.viewing-bar small { font-size: var(--fs-3xs); opacity: .8; }
+.viewing-bar .btn { border-radius: 999px; background: #3b2500; color: #ffe9b0; border-color: transparent; font-weight: 700; white-space: nowrap; }
+.viewing-eye { width: 22px; height: 22px; flex: none; border-radius: 50%; background: #3b2500 radial-gradient(circle, #ffd76a 0 3px, transparent 4px); box-shadow: 0 0 0 0 rgba(59, 37, 0, .5); animation: ping-view 2.4s var(--ease-out) infinite; }
+@keyframes ping-view { 0% { box-shadow: 0 0 0 0 rgba(59, 37, 0, .45); } 70%, 100% { box-shadow: 0 0 0 8px transparent; } }
+/* While viewing, the page wears an amber edge so it is never mistaken for your own. */
+body:has(.viewing-bar)::after { content: ""; position: fixed; inset: 0; z-index: 44; pointer-events: none; border: 3px solid #f5a524; border-radius: 0; opacity: .85; }
+.card.view-as { display: flex; align-items: center; justify-content: space-between; gap: var(--space-5); }
+.card.view-as h2 { margin: 0 0 var(--space-1); } .card.view-as p { margin: 0; max-width: 60ch; }
+.card.view-as .btn { white-space: nowrap; flex: none; }
+@media (max-width: 720px) { .viewing-bar { top: auto; bottom: 10px; left: 10px; right: 10px; border-radius: 18px; justify-content: space-between; } .card.view-as { flex-direction: column; align-items: flex-start; } body:has(.viewing-bar) .undo-slot { bottom: 84px; } }
+@media (prefers-reduced-motion: reduce) { .viewing-bar, .viewing-eye { animation: none; } }

@@ -4,7 +4,7 @@ import { ViewTransition } from 'react';
 import CountUp from './CountUp';
 import HowSteps from './HowSteps';
 import { callsToday, goalOf } from '@/lib/goal';
-import { requireAuth, who } from '@/lib/auth';
+import { requireAuth, seenAs, who } from '@/lib/auth';
 import { TZ, fmtDate, safe, sql, today } from '@/lib/db';
 import { dncDueSql, dncTable, listedSql } from '@/lib/dnc';
 import { OPEN, STATUSES } from '@/lib/outcomes';
@@ -68,8 +68,9 @@ export default async function Queue({ kind }) {
     : await sql`
     select count(*)::int as n from leads l where l.kind = 'call' and l.status in ${sql(OPEN)} and ${listedSql()}`.catch(logged('Queue: Do Not Call listed', []));
   // The caller's own daily goal (set on My profile), shown under the ring.
-  const goal = isCallKind(kind) && me ? await goalOf(me).catch(logged('Queue: goalOf()', null)) : null;
-  const made = goal ? await callsToday(me).catch(logged('Queue: callsToday()', 0)) : 0;
+  const seen = await seenAs();
+  const goal = isCallKind(kind) && seen ? await goalOf(seen).catch(logged('Queue: goalOf()', null)) : null;
+  const made = goal ? await callsToday(seen).catch(logged('Queue: callsToday()', 0)) : 0;
   const [next, ...rest] = leads;
   const isCall = kind === 'call';
   const total = done + leads.length;

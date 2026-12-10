@@ -8,6 +8,7 @@ import { callsToday, goalOf } from '@/lib/goal';
 import { leadsOf, listPeople, MIN_PASSWORD, personByName } from '@/lib/people';
 import { STAGES } from '@/lib/myLeads';
 import { payWords, showPhone } from '@/lib/profileRules';
+import { startViewAction } from '@/lib/viewActions';
 
 export const dynamic = 'force-dynamic';
 export const metadata = { title: 'My profile' };
@@ -43,6 +44,19 @@ export default async function Profile({ searchParams }) {
               ))}
             </div>
           </div>
+          {pick && (
+            <form action={startViewAction} className="card view-as">
+              <input type="hidden" name="person" value={pick.key} />
+              <div>
+                <h2>See the app as {pick.name}</h2>
+                <p className="muted">
+                  Their menu, their leads, their profile and their goal, exactly as they see them. Anything you save while viewing is recorded under your own name, so no call or
+                  sale is credited to them.
+                </p>
+              </div>
+              <button className="btn primary">View as {pick.name}</button>
+            </form>
+          )}
           {pick && <CallGoal key={pick.key} made={await callsToday(pick.name)} goal={await goalOf(pick.name)} who={pick.name} />}
           {pick && <MyLeads leads={await leadsOf(pick.name)} stage={stage} base={`/profile?p=${encodeURIComponent(pick.key)}`} who={pick.name} />}
         </main>
