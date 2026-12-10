@@ -36,7 +36,7 @@ test('every email ends with who sent it, the mailing address and the unsubscribe
   const f = footer({ postal: '123 Main St, Phoenix, AZ 85001', unsubscribe: 'https://x.test/unsubscribe/abc' });
   assert.ok(f.includes('Wright AI Solutions, 123 Main St, Phoenix, AZ 85001'));
   assert.ok(f.includes('https://x.test/unsubscribe/abc'));
-  assert.ok(f.includes('asked us on the phone to email you'));
+  assert.ok(f.endsWith('Unsubscribe: https://x.test/unsubscribe/abc'));
 });
 
 test('an email is refused, in plain words, when it may not or cannot go out', () => {

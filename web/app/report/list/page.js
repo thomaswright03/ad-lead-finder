@@ -42,7 +42,7 @@ export default async function ResultList({ searchParams }) {
                     <b>{o.business || 'Unnamed business'}</b>
                     <small>
                       {o.package} · {money(o.price)} · {o.status === 'paid' ? `paid ${fmtTime(o.paid_at)}` : `ordered ${fmtTime(o.created_at)}, not paid`}
-                      {o.source === 'text' ? ' · ordered by text' : ' · on the website'}
+                      {o.source === 'text' ? ' · ordered by text' : o.source === 'email' ? ' · ordered by email' : ' · on the website'}
                     </small>
                   </span>
                   <span className="list-side">{o.lead_ref ? <Link href={`/leads/${o.lead_ref}`}>Open the lead</Link> : <span className="muted">No matching lead</span>}</span>

@@ -36,11 +36,13 @@ export async function orderPaid(order, paidBy, deps = {}) {
       text: `Thank you for your order (order number ${orderNo(paid)}). This is your copy of the agreement you signed. Your flyer follows in a separate email. ${waitFor(paid)}\n\n${agreementText(paid)}`,
     }).catch((e) => console.error('Agreement copy not sent:', e.message));
   }
-  if (order.source === 'text') await startBot(order.phone); // the bot texts them that the payment arrived
+  if (order.source === 'text')
+    await startBot(order.phone); // the bot texts them that the payment arrived
+  else if (order.source === 'email') await startBot(''); // a whole bot run: it emails them that the payment arrived
   await alert(
     `Paid order: ${order.business}`,
     `${order.business} paid for order ${orderNo(order)}: ${orderedPackage(order.package)?.name || order.package} (${money(order.price)}).\n\n` +
-      `${[order.name, showPhone(order.phone), order.email].filter(Boolean).join(' · ')}${order.source === 'text' ? ' · ordered by text' : ''}\n` +
+      `${[order.name, showPhone(order.phone), order.email].filter(Boolean).join(' · ')}${order.source === 'text' ? ' · ordered by text' : order.source === 'email' ? ' · ordered by email' : ''}\n` +
       `Sells: ${order.service}\n\n` +
       (started
         ? 'The flyer is being made now. It is emailed to the customer as soon as it is made, and you get an email when that happens (or if it needs you).'

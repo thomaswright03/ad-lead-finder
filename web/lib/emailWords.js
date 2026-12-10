@@ -83,8 +83,7 @@ export const filledEmails = (lead, code, name, templates = EMAIL_TEMPLATES) =>
  * app under what the person wrote; nobody can leave it out.
  * @param {{ postal: string, unsubscribe: string }} parts
  */
-export const footer = ({ postal, unsubscribe }) =>
-  '\n\n--\n' + `Wright AI Solutions, ${postal}\n` + "You're getting this because you asked us on the phone to email you. " + `To get no more emails from us: ${unsubscribe}`;
+export const footer = ({ postal, unsubscribe }) => '\n\n--\n' + `Wright AI Solutions, ${postal}\n` + `Unsubscribe: ${unsubscribe}`;
 
 /** Why an email to this lead cannot go out, in plain words, or '' when it can.
  * @param {{ lead: any, address: string, optedOut: boolean | string, isPaused: boolean, mailReady: boolean, postal: string }} facts */
