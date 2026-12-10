@@ -3,6 +3,7 @@ import LatestUpdate from '@/components/LatestUpdate';
 import Nav from '@/components/Nav';
 import { adminLoginSet } from '@/lib/adminAuth';
 import { requireOwner } from '@/lib/auth';
+import { partnerLog } from '@/lib/partner';
 import { kickOn } from '@/lib/bot';
 import { fmtTime, today } from '@/lib/db';
 import { mailOn } from '@/lib/mail';
@@ -17,6 +18,18 @@ import { MIN_TOKEN_LENGTH, tokenProblem } from '@/lib/statusCore';
 
 export const dynamic = 'force-dynamic';
 export const metadata = { title: 'Settings' };
+
+/** lead_touches kinds in words, for the partner log. */
+/** @type {Record<string, string>} */
+const TOUCH_WORDS = {
+  import: 'Imported',
+  call: 'Logged a call on',
+  text: 'Texted',
+  note: 'Wrote a note on',
+  takeover: 'Took over from the bot on',
+  edit: 'Edited',
+  given: 'Was given',
+};
 
 // What still needs setting up, in plain words. The names in brackets are what to add in Vercel
 // (Project > Settings > Environment Variables), for whoever does it.
@@ -69,6 +82,8 @@ export default async function Settings() {
       EMAIL_TEMPLATES.map((t) => ({ ...t, changed: false })),
     ),
   );
+  /** @type {{ person: string, what: string, at: string, lead_id: number | null, business: string | null }[]} */
+  const plog = /** @type {any} */ (await partnerLog(30));
   return (
     <>
       <Nav current="settings" />
@@ -155,6 +170,41 @@ export default async function Settings() {
             <input type="hidden" name="hold" value={hold ? 'off' : 'on'} />
             <button className={`btn${hold ? ' primary' : ''}`}>{hold ? 'Send flyers automatically again' : 'Hold flyer emails for me'}</button>
           </form>
+        </section>
+
+        <section className="card partner-log">
+          <h2>What partners did</h2>
+          <p className="muted">
+            The last 30 days: every time a partner opened everyone&apos;s payouts, stepped into the bot&apos;s texts or pressed Pause, and every call, text, import or note they
+            made on a lead. Make someone a partner on <Link href="/payouts">Payouts</Link> (Sign-in, share and access).
+          </p>
+          {plog.length === 0 ? (
+            <p className="muted">Nothing yet.</p>
+          ) : (
+            <div className="payout-scroll">
+              <table className="payout-rows">
+                <tbody>
+                  {plog.map((r, i) => (
+                    <tr key={i}>
+                      <td className="day">{fmtTime(r.at)}</td>
+                      <td>
+                        <b>{r.person}</b>
+                      </td>
+                      <td>
+                        {r.lead_id ? (
+                          <>
+                            {TOUCH_WORDS[r.what] || r.what} <Link href={`/leads/${r.lead_id}`}>{r.business || `lead ${r.lead_id}`}</Link>
+                          </>
+                        ) : (
+                          r.what
+                        )}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
         </section>
 
         <section className="card">

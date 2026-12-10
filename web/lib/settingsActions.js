@@ -1,6 +1,7 @@
 'use server';
 import { revalidatePath } from 'next/cache';
-import { endSessions, requireOwner } from './auth';
+import { endSessions, isPartner, requireAuth, requireOwner } from './auth';
+import { logPartner } from './partner';
 import { redirect } from 'next/navigation';
 import { setFlyerHold, setPaused, setRestoreTested } from './settings';
 import { saveEmailTemplates } from './emailScripts';
@@ -58,5 +59,14 @@ export async function emailScriptsAction(form) {
     if (subject && text && (subject !== t.subject || text !== t.text)) byId[t.id] = { subject, text };
   }
   await saveEmailTemplates(byId);
+  revalidatePath('/', 'layout');
+}
+
+/** A partner's emergency stop: Pause everything, on only. Turning it back on stays with the owner (Settings). */
+export async function partnerPauseAction() {
+  const me = await requireAuth();
+  if (me.role !== 'owner' && !(me.viewing ? false : await isPartner())) redirect('/bot');
+  await setPaused(true);
+  if (me.role !== 'owner') await logPartner(me.name, 'Pressed Pause everything');
   revalidatePath('/', 'layout');
 }

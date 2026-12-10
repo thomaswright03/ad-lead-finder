@@ -10,7 +10,7 @@ import TagsBox from '@/components/TagsBox';
 import TextBox from '@/components/TextBox';
 import { botHandles } from '@/lib/myLeads';
 import { addLeadNote, addLeadTag, answerNow, approveDraft, releaseHold, removeLeadTag, toggleStar } from '@/lib/actions';
-import { requireAuth, who } from '@/lib/auth';
+import { isPartner, requireAuth, who } from '@/lib/auth';
 import { botMode, botTables, kickOn, KINDS } from '@/lib/bot';
 import { fmtDate, sql, TZ, today } from '@/lib/db';
 import { OUTCOMES, STATUSES } from '@/lib/outcomes';
@@ -49,7 +49,8 @@ const when = (d) => (day(d) === today() ? clock(d) : dayLabel(day(d)));
 
 // The texting inbox: every conversation on the left, the open one in the middle, the business on the right.
 export default async function TextsPage({ searchParams }) {
-  await requireAuth();
+  const me = await requireAuth();
+  const partner = !me.viewing && (await isPartner());
   await botTables();
   const sp = await searchParams;
   const tab = TABS[sp.tab] ? sp.tab : 'all';
@@ -107,7 +108,7 @@ export default async function TextsPage({ searchParams }) {
   const [lead] = current?.lead_id ? await sql`select * from leads where id = ${current.lead_id}` : [];
   const msgs = open
     ? await sql`select t.id, t.direction, t.body, t.status, t.error_code, t.sent_by, t.created_at, t.pictures,
-                                       coalesce((select array_agg(m.id order by m.id) from text_media m where m.text_id = t.id), '{}') as media
+                                       coalesce((select array_agg(m.token order by m.id) from text_media m where m.text_id = t.id), '{}') as media
                                 from texts t where t.phone = ${open} order by t.created_at, t.id`
     : [];
   // Their newest text came in within the last two minutes: the bot, when it answers by itself, is writing.
@@ -268,9 +269,9 @@ export default async function TextsPage({ searchParams }) {
                       <div className={`msg ${m.direction}`}>
                         {m.direction === 'in' && <Avatar name={lead?.business} id={open} />}
                         <div>
-                          {m.media.map((id) => (
-                            <a key={id} href={`/api/texts/media/${id}`} target="_blank" rel="noreferrer">
-                              <img className="bubble-pic" src={`/api/texts/media/${id}`} alt="Picture they texted" />
+                          {m.media.map((token) => (
+                            <a key={token} href={`/api/pictures/${token}`} target="_blank" rel="noreferrer">
+                              <img className="bubble-pic" src={`/api/pictures/${token}`} alt="Picture they texted" />
                             </a>
                           ))}
                           {(m.pictures || []).map((url) =>
@@ -341,7 +342,14 @@ export default async function TextsPage({ searchParams }) {
                 {!blocked &&
                   lead &&
                   (twilioOn() ? (
-                    <TextBox key={lead.id} leadId={lead.id} templates={filled(lead, await codeOf(await who()))} rows={2} botHandling={botHandles({ mode, lead, tags, blocked })} />
+                    <TextBox
+                      key={lead.id}
+                      leadId={lead.id}
+                      templates={filled(lead, await codeOf(await who()))}
+                      rows={2}
+                      botHandling={botHandles({ mode, lead, tags, blocked })}
+                      ownPassword={partner}
+                    />
                   ) : (
                     <p className="muted">Texting is not switched on yet.</p>
                   ))}

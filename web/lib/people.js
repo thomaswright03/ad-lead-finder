@@ -48,7 +48,7 @@ export async function personByName(name) {
 
 export async function listPeople() {
   await peopleTables();
-  return sql`select key, name, rate, code, active, email, phone, pay_method, pay_handle, pass_hash is not null as has_password,
+  return sql`select key, name, rate, code, active, access, email, phone, pay_method, pay_handle, pass_hash is not null as has_password,
                     setup_expires > now() and setup_hash is not null as link_open from people order by created_at`;
 }
 

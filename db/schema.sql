@@ -164,6 +164,10 @@ create table if not exists text_media (
   created_at timestamptz not null default now()
 );
 create index if not exists text_media_text_idx on text_media (text_id);
+-- Each picture is shown at /api/pictures/<token>: a long random token, never the row number, so
+-- the addresses cannot be guessed or counted through (Thomas, 2026-12-10). Sign-in is still needed.
+alter table text_media add column if not exists token text not null default replace(gen_random_uuid()::text, '-', '');
+create unique index if not exists text_media_token_idx on text_media (token);
 
 -- Written permission to text, kept as proof: the exact words sent and their YES. Not tied to the
 -- lead row, so it survives when a lead or a conversation is deleted.
@@ -331,6 +335,18 @@ alter table people add column if not exists pay_handle text;           -- where 
 alter table people add column if not exists reset_hash text;
 alter table people add column if not exists reset_expires timestamptz;
 alter table people add column if not exists reset_sent_at timestamptz;
+-- What a person may do beyond working leads: 'sales' (a salesperson) or 'partner' (Thomas, 2026-12-10).
+-- A partner also sees everyone's payouts (read only) and Results, steps into bot texts with their own
+-- password and may press Pause everything (not turn it back on). Only the owner changes this.
+alter table people add column if not exists access text not null default 'sales';
+-- Everything a partner did with a partner-only power (web/lib/partner.js), shown to the owner on Settings.
+create table if not exists partner_log (
+  id     bigserial primary key,
+  person text not null,
+  what   text not null,
+  at     timestamptz not null default now()
+);
+create index if not exists partner_log_at_idx on partner_log (at desc);
 alter table leads add column if not exists owner text;
 alter table leads add column if not exists owner_since timestamptz;
 alter table leads add column if not exists owner_at timestamptz;
@@ -429,6 +445,19 @@ create table if not exists ad_shots (
   done_at    timestamptz
 );
 create index if not exists ad_shots_new_idx on ad_shots (status) where status = 'new';
+-- The lead's own copy of the screenshot it came from (the Call card's "Your screenshot of their ad").
+-- Kept apart from text_media, so clearing your own conversation on the Texts page (which deletes
+-- those texts and their pictures) never takes a lead's screenshot with it. Goes when the lead goes,
+-- or 10 minutes after the lead is marked Do not contact, Sold, Not interested, Wrong number or
+-- Disconnected (web/lib/adShots.js).
+create table if not exists lead_pictures (
+  token      text primary key default replace(gen_random_uuid()::text, '-', ''),
+  lead_id    bigint not null references leads(id) on delete cascade,
+  media_type text not null,
+  data       bytea not null,
+  created_at timestamptz not null default now()
+);
+create index if not exists lead_pictures_lead_idx on lead_pictures (lead_id);
 
 -- Call today: the lead a caller has open is held for them (web/lib/holds.js), so two callers
 -- never phone the same business minutes apart. Released by an outcome or when the time runs out.
@@ -531,3 +560,21 @@ create table if not exists email_optouts (
   address    text primary key,
   created_at timestamptz not null default now()
 );
+
+-- 2026-12-10: screenshot leads used to point at /api/texts/media/<row number>. Each one whose picture
+-- is still saved gets its own copy under a random token; one whose picture was already deleted (its
+-- text was cleared) loses the dead link instead of opening "Not found". Runs once, by name.
+do $$
+begin
+  if not exists (select 1 from schema_fixes where name = 'lead-pictures-2026-12-10') then
+    with copied as (
+      insert into lead_pictures (lead_id, media_type, data)
+        select l.id, m.media_type, m.data from leads l
+        join text_media m on l.ad_image_url = '/api/texts/media/' || m.id
+      returning lead_id, token
+    )
+    update leads l set ad_image_url = '/api/pictures/' || c.token from copied c where l.id = c.lead_id;
+    update leads set ad_image_url = null where ad_image_url ~ '^/api/texts/media/';
+    insert into schema_fixes (name) values ('lead-pictures-2026-12-10');
+  end if;
+end $$;
