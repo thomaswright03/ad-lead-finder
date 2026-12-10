@@ -25,6 +25,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from . import photos
+from .flyerbrowser import browser_env, guarded_page
 from .lang import is_spanish
 from .pins import claude_env
 from .scorer import download_image
@@ -268,8 +269,9 @@ def render(html: str | Path, png: str | Path, wait_ms: int = 2500) -> bool:
         from playwright.sync_api import sync_playwright
 
         with sync_playwright() as pw:
-            browser = pw.chromium.launch()
-            page = browser.new_page(viewport={"width": 1080, "height": 1920})
+            folder = Path(html).resolve().parent
+            browser = pw.chromium.launch(env=browser_env(folder))  # no DATABASE_URL or other secrets
+            page = guarded_page(browser, folder)  # loads only the flyer's own folder and the font sites
             page.goto(Path(html).resolve().as_uri(), wait_until="load", timeout=30000)
             page.wait_for_timeout(wait_ms)  # photo and font finish loading
             target = page.locator("#flyer")

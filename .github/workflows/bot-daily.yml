@@ -48,12 +48,12 @@ jobs:
           if [ -z "$DATABASE_URL" ]; then
             echo "::warning::The DATABASE_URL secret is missing, so there is no report."; exit 0
           fi
-          pip install -q "psycopg[binary]>=3.2"
+          pip install -q --require-hashes -r requirements.txt
           if [ -n "$CLAUDE_CODE_OAUTH_TOKEN" ]; then npm install -g --silent "@anthropic-ai/claude-code@$(python -m leadfinder.pins cli)"; fi
           python -m leadfinder.textbot --daily
       - name: Record the run (and email the owner if it failed)
         if: always()
         run: |
           if [ -z "$DATABASE_URL" ]; then exit 0; fi
-          pip install -q "psycopg[binary]>=3.2"
+          pip install -q --require-hashes -r requirements.txt
           python -m leadfinder.runs --job bot-daily --result "${{ job.status }}" || { echo "::error::The run could not be recorded (the owner was emailed directly where Resend is set)."; exit 1; }

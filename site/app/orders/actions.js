@@ -5,7 +5,7 @@ import { checkPassword, requireAuth, signIn, signOut } from '@/lib/auth';
 import { emailFlyer } from '@/lib/deliver';
 import { emailOn } from '@/lib/email';
 import { orderPaid } from '@/lib/paid';
-import { lockedFor, lockedWords, wrongTry } from '@/lib/loginLimit';
+import { goodTry, lockedFor, lockedWords } from '@/lib/loginLimit';
 import { kickOn } from '@/lib/kick';
 import { getOrder } from '@/lib/store';
 import { photoProblem, photosFrom, remakeRefused, remakeWith } from '@/lib/remake';
@@ -15,10 +15,10 @@ export async function login(_prev, form) {
   const locked = await lockedFor('orders');
   if (locked) return { error: lockedWords(locked) };
   if (!checkPassword(String(form.get('password') || ''))) {
-    await wrongTry('orders');
     await new Promise((r) => setTimeout(r, 800)); // slow down guessing
     return { error: 'Wrong password.' };
   }
+  await goodTry('orders');
   await signIn();
   redirect('/orders');
 }

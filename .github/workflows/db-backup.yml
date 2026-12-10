@@ -80,7 +80,7 @@ jobs:
           # The restore test: restore the copy into the scratch database and compare every table's
           # row count with the live database (read only). A failed check fails the run, so the owner
           # is emailed; a passing one is shown on the status page as the latest restore test.
-          pip install -q "psycopg[binary]>=3.2"
+          pip install -q --require-hashes -r requirements.txt
           scratch="postgresql://postgres:postgres@localhost:5432/restore"
           restore_from=$SECONDS
           /usr/lib/postgresql/18/bin/pg_restore --no-owner --no-privileges --dbname="$scratch" "$file" 2> restore-errors.txt \
@@ -94,7 +94,7 @@ jobs:
             echo "::error::The BACKUP_PASSPHRASE secret is missing, so the backup was not saved. Add it in GitHub (Settings, Secrets and variables, Actions) and keep the passphrase in a password manager: without it a backup cannot be opened."
             exit 1
           fi
-          gpg --batch --yes --pinentry-mode loopback --passphrase "$BACKUP_PASSPHRASE" --symmetric --cipher-algo AES256 "$file" && rm "$file"
+          printf %s "$BACKUP_PASSPHRASE" | gpg --batch --yes --pinentry-mode loopback --passphrase-fd 0 --symmetric --cipher-algo AES256 "$file" && rm "$file"
           ls -l backup
           echo "KEEP_DAYS=$([ "$(date -u +%u)" = 7 ] && echo 35 || echo 7)" >> "$GITHUB_ENV"
       - uses: actions/upload-artifact@v7
@@ -107,5 +107,5 @@ jobs:
         if: always()
         run: |
           if [ -z "$DATABASE_URL" ]; then exit 0; fi
-          pip install -q "psycopg[binary]>=3.2"
+          pip install -q --require-hashes -r requirements.txt
           python -m leadfinder.runs --job db-backup --result "${{ job.status }}" --summary backup-check.json || { echo "::error::The run could not be recorded (the owner was emailed directly where Resend is set)."; exit 1; }

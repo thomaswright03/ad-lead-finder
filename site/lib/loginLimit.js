@@ -19,30 +19,48 @@ async function address() {
 // The login_tries table is in db/schema.sql, applied once per version by tables() in lib/db.js.
 const table = () => tables();
 
-/** Minutes left on the lock for this visitor at this door ('orders', 'admins', 'app'), or 0. */
-export async function lockedFor(door) {
+/**
+ * Minutes left on the lock for this visitor at this door ('orders', 'admins', 'app'), or 0.
+ * Every call that is not locked RESERVES one try in the same step (under a database lock for this
+ * address and door), so guesses sent at the same instant are counted one after another: the sixth
+ * is refused however many arrive together (security check round 3, issue 2). Call goodTry(door)
+ * when the password turns out right, to give the try back.
+ * @param {string} door
+ * @param {string} [from] the address, for tests; otherwise read from the request
+ */
+export async function lockedFor(door, from) {
+  const ip = from || (await address());
+  if (!dbOn()) {
+    const t = recent(`${door}:${ip}`);
+    if (t.length >= MAX_WRONG) return Math.max(1, Math.ceil((t[0] + LOCK_MINUTES * 60000 - Date.now()) / 60000));
+    mem.set(`${door}:${ip}`, [...t, Date.now()]);
+    return 0;
+  }
+  await table();
+  return sql.begin(async (/** @type {any} */ tx) => {
+    await tx`select pg_advisory_xact_lock(hashtext(${`login:${door}:${ip}`}))`;
+    const [r] = await tx`select count(*)::int as n, min(at) as first from login_tries
+                         where door = ${door} and address = ${ip} and at > now() - make_interval(mins => ${LOCK_MINUTES})`;
+    if (r.n >= MAX_WRONG) return Math.max(1, Math.ceil((new Date(r.first).getTime() + LOCK_MINUTES * 60000 - Date.now()) / 60000));
+    await tx`insert into login_tries (door, address) values (${door}, ${ip})`;
+    await tx`delete from login_tries where at < now() - interval '1 day'`;
+    return 0;
+  });
+}
+
+/**
+ * The password was right: give back the try lockedFor reserved.
+ * @param {string} door
+ */
+export async function goodTry(door) {
   const ip = await address();
   if (!dbOn()) {
     const t = recent(`${door}:${ip}`);
-    return t.length < MAX_WRONG ? 0 : Math.max(1, Math.ceil((t[0] + LOCK_MINUTES * 60000 - Date.now()) / 60000));
-  }
-  await table();
-  const [r] = await sql`select count(*)::int as n, min(at) as first from login_tries
-                        where door = ${door} and address = ${ip} and at > now() - make_interval(mins => ${LOCK_MINUTES})`;
-  if (r.n < MAX_WRONG) return 0;
-  return Math.max(1, Math.ceil((new Date(r.first).getTime() + LOCK_MINUTES * 60000 - Date.now()) / 60000));
-}
-
-/** Count one wrong try. */
-export async function wrongTry(door) {
-  const ip = await address();
-  if (!dbOn()) {
-    mem.set(`${door}:${ip}`, [...recent(`${door}:${ip}`), Date.now()]);
+    mem.set(`${door}:${ip}`, t.slice(0, -1));
     return;
   }
   await table();
-  await sql`insert into login_tries (door, address) values (${door}, ${ip})`;
-  await sql`delete from login_tries where at < now() - interval '1 day'`;
+  await sql`delete from login_tries where ctid = (select ctid from login_tries where door = ${door} and address = ${ip} order by at desc limit 1)`;
 }
 
 export const lockedWords = (minutes) => `Too many wrong tries. Try again in ${minutes} minute${minutes === 1 ? '' : 's'}.`;
@@ -66,12 +84,15 @@ export async function orderTooMany(from) {
     return win.length >= ORDER_MAX;
   }
   await table();
-  // Count first, then add this try: the tries of one address are only ever added, so a burst of
-  // parallel requests can overshoot by the few in flight, never by thousands.
-  const [r] = await sql`select count(*)::int as n from login_tries
-                        where door = 'order' and address = ${ip} and at > now() - make_interval(mins => ${ORDER_WINDOW_MINUTES})`;
-  await sql`insert into login_tries (door, address) values ('order', ${ip})`;
-  return r.n >= ORDER_MAX;
+  // Counted and recorded in one step under a database lock for this address, so a burst of parallel
+  // requests is counted one by one (security check round 3, issue 2).
+  return sql.begin(async (/** @type {any} */ tx) => {
+    await tx`select pg_advisory_xact_lock(hashtext(${`order:${ip}`}))`;
+    const [r] = await tx`select count(*)::int as n from login_tries
+                         where door = 'order' and address = ${ip} and at > now() - make_interval(mins => ${ORDER_WINDOW_MINUTES})`;
+    await tx`insert into login_tries (door, address) values ('order', ${ip})`;
+    return r.n >= ORDER_MAX;
+  });
 }
 
 export const orderLimitWords = 'Too many orders from this connection in the last hour. Please try again in a while, or email us and we will help.';

@@ -1,7 +1,8 @@
 {
-  "_about": "Which Claude writes the flyers and the bot's texts (check_model: the smaller one that only answers the yes/no 'does this text hand off to a person?' check). Pinned on purpose: a new model or a new Claude Code version changes every flyer and text a customer gets, so change these only together with a golden-set run (the 'Golden set' workflow runs by itself on a pull request that edits this file, and must pass before merging). The flyer maker loads only the skills stored in this repository (skills/), so they change only through a pull request; no outside skill is downloaded.",
+  "_about": "Which Claude writes the flyers and the bot's texts (check_model: the smaller one that only answers the yes/no 'does this text hand off to a person?' check). Pinned on purpose: a new model or a new Claude Code version changes every flyer and text a customer gets, so change these only together with a golden-set run (the 'Golden set' workflow runs by itself on a pull request that edits this file, and must pass before merging). The flyer maker loads the skills stored in this repository (skills/) plus ONE outside skill, Anthropic's public frontend-design skill, fetched at the exact commit in skills_commit (scripts/fetch-skills.sh refuses to run without it), so every skill changes only through a pull request here.",
   "cli_version": "2.1.337",
   "flyer_model": "claude-opus-5-5",
   "bot_model": "claude-opus-5-5",
-  "check_model": "claude-haiku-5-5"
+  "check_model": "claude-haiku-5-5",
+  "skills_commit": "c82f95bc9d46711013adb11f692bcd915f559ce0"
 }
