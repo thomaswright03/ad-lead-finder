@@ -111,3 +111,23 @@ export async function mailCustomer({ to: address, subject, text }, post = fetch)
     return false;
   }
 }
+
+/** Sends one email to one of the people who work leads (a password reset link). Not stopped by the
+ *  Pause everything switch: it goes to your own team, never to a customer. Never throws. */
+/** @param {{ to: string, subject: string, text: string }} mail */
+export async function mailPerson({ to: address, subject, text }, post = fetch) {
+  if (!process.env.RESEND_API_KEY || !process.env.EMAIL_FROM || !address) return false;
+  try {
+    const res = await post('https://api.resend.com/emails', {
+      method: 'POST',
+      headers: { authorization: `Bearer ${process.env.RESEND_API_KEY}`, 'content-type': 'application/json' },
+      body: JSON.stringify({ from: process.env.EMAIL_FROM, to: [address], subject: String(subject).slice(0, 200), text }),
+      signal: AbortSignal.timeout(15_000),
+    });
+    if (!res.ok) console.error('Reset email not sent:', res.status, (await res.text()).slice(0, 200));
+    return res.ok;
+  } catch (e) {
+    console.error('Reset email not sent:', e.message);
+    return false;
+  }
+}

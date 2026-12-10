@@ -30,9 +30,12 @@ export const TABS = {
     ['botreport', 'Bot report', '/bot/report'],
     ['records', 'Old records', '/records'],
   ],
+  profile: [['profile', 'My profile', '/profile']],
   settings: [['settings', 'Settings', '/settings']],
 };
 export const RESULTS = { key: 'results', name: 'Results', href: '/report' };
+/** Each person's own place: their leads in the pipeline, contact, payout method and password. Below Results. */
+export const PROFILE = { key: 'profile', name: 'My profile', href: '/profile' };
 /** The owner's own place: the latest update, switches and setup (not a pipeline step). */
 export const SETTINGS = { key: 'settings', name: 'Settings', href: '/settings' };
 

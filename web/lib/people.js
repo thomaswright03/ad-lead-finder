@@ -5,6 +5,10 @@ import { ensureSchema } from './schema';
 import { creditFor, KINDS, nameKey } from './payoutRules';
 import { CODE } from './templates.js';
 import { logged } from './log.js';
+import { mailPerson } from './mail.js';
+import { checkHandle, cleanEmail, cleanPhone, PAY_METHODS, RESET_GAP_SECONDS, RESET_MINUTES } from './profileRules.js';
+import { sendSms, twilioOn } from './twilio.js';
+import { appUrl } from './urls.js';
 
 // People who work leads and are paid a share of the sales they bring in.
 //
@@ -44,7 +48,7 @@ export async function personByName(name) {
 
 export async function listPeople() {
   await peopleTables();
-  return sql`select key, name, rate, code, active, pass_hash is not null as has_password,
+  return sql`select key, name, rate, code, active, email, phone, pay_method, pay_handle, pass_hash is not null as has_password,
                     setup_expires > now() and setup_hash is not null as link_open from people order by created_at`;
 }
 
@@ -68,8 +72,172 @@ export async function setPasswordWithToken(token, password) {
   const p = await personBySetupToken(token);
   if (!p) return { error: 'This setup link has been used or has run out. Ask for a new one.' };
   if (String(password || '').length < MIN_PASSWORD) return { error: `Use at least ${MIN_PASSWORD} characters.` };
-  await sql`update people set pass_hash = ${hashPassword(password)}, setup_hash = null, setup_expires = null where key = ${p.key}`;
+  await sql`update people set pass_hash = ${hashPassword(password)}, setup_hash = null, setup_expires = null,
+                              reset_hash = null, reset_expires = null where key = ${p.key}`;
   await endSessions(p.name); // a new password signs that person out everywhere
+  return { ok: true, name: p.name };
+}
+
+// ---- their own profile ------------------------------------------------------------------------
+
+/** Saves how to reach a person and how they want their share paid. Email or phone is required, so a
+ *  forgotten password can be reset. */
+/** @param {string} key @param {{ email: string, phone: string, method: string, handle: string }} profile */
+export async function saveProfile(key, { email, phone, method, handle }) {
+  await peopleTables();
+  const e = String(email || '').trim() ? cleanEmail(email) : '';
+  const d = String(phone || '').trim() ? cleanPhone(phone) : '';
+  if (String(email || '').trim() && !e) return { error: 'That email does not look right.', field: 'email' };
+  if (String(phone || '').trim() && !d) return { error: 'Type a 10-digit US phone number.', field: 'phone' };
+  if (!e && !d) return { error: 'Add an email or a phone number, so a forgotten password can be reset.', field: 'email' };
+  const pay = String(method || '');
+  if (pay && !PAY_METHODS[pay]) return { error: 'Pick Zelle, PayPal, Venmo or Apple Cash.', field: 'method' };
+  const h = checkHandle(pay, String(handle || ''));
+  if ('error' in h) return { error: h.error, field: 'handle' };
+  // A reset link goes to whoever owns the email or phone, so two people cannot share one.
+  if (e) {
+    const [taken] = await sql`select 1 from people where lower(email) = ${e} and key <> ${key}`;
+    if (taken) return { error: 'Someone else here already uses that email.', field: 'email' };
+  }
+  if (d) {
+    const [taken] = await sql`select 1 from people where phone = ${d} and key <> ${key}`;
+    if (taken) return { error: 'Someone else here already uses that phone number.', field: 'phone' };
+  }
+  await sql`update people set email = ${e || null}, phone = ${d || null}, pay_method = ${pay || null}, pay_handle = ${h.handle || null}
+            where key = ${key}`;
+  return { ok: true };
+}
+
+/** A signed-in person changes their own password. Their other browsers are signed out. */
+/** @param {string} key @param {string} current @param {string} next */
+export async function changeOwnPassword(key, current, next) {
+  await peopleTables();
+  const [p] = await sql`select name, pass_hash from people where key = ${key} and active`;
+  if (!p || !passwordMatches(current, p.pass_hash)) return { error: 'Your current password is not right.', field: 'current' };
+  if (String(next || '').length < MIN_PASSWORD) return { error: `Use at least ${MIN_PASSWORD} characters.`, field: 'password' };
+  await sql`update people set pass_hash = ${hashPassword(next)}, reset_hash = null, reset_expires = null where key = ${key}`;
+  return { ok: true, name: p.name };
+}
+
+// ---- their leads ------------------------------------------------------------------------------
+
+const LEAD_FACTS = () => sql`
+  select l.id, l.business, l.phone, l.status, l.trade, l.city, l.owner, l.text_ok, l.bot_hold, l.updated_at, l.found_at,
+         coalesce((select array_agg(g.tag) from lead_tags g where g.lead_id = l.id), '{}') as tags,
+         c.asked_at, c.yes_at,
+         exists (select 1 from orders o where o.status = 'paid' and o.data->>'leadId' = l.id::text) as paid,
+         exists (select 1 from orders o where o.status = 'paid' and o.data->>'leadId' = l.id::text and o.flyer_status = 'done') as flyer_done,
+         (select t.body from texts t where t.lead_id = l.id order by t.created_at desc, t.id desc limit 1) as last_text,
+         (select t.created_at from texts t where t.lead_id = l.id order by t.created_at desc, t.id desc limit 1) as last_text_at
+  from leads l
+  left join text_consents c on c.phone = right(regexp_replace(coalesce(l.phone, ''), '\\D', '', 'g'), 10)`;
+
+/** The person's leads: the ones with their name on them, or that they imported, called or texted.
+ *  Newest activity first. @param {string} name */
+export async function leadsOf(name) {
+  const key = nameKey(name);
+  if (!key) return [];
+  await peopleTables();
+  return sql`${LEAD_FACTS()}
+    where lower(l.owner) = ${key} or exists (select 1 from lead_touches t where t.lead_id = l.id and lower(t.person) = ${key})
+    order by coalesce((select max(t.created_at) from texts t where t.lead_id = l.id), l.updated_at, l.found_at) desc nulls last
+    limit 500`;
+}
+
+/** One lead with the same facts, when this person may read it (the owner may read any).
+ *  @param {number} id @param {{ role: string, name: string }} me */
+export async function leadFor(id, me) {
+  await peopleTables();
+  const key = nameKey(me.name);
+  const [lead] =
+    me.role === 'owner'
+      ? await sql`${LEAD_FACTS()} where l.id = ${id}`
+      : await sql`${LEAD_FACTS()} where l.id = ${id}
+          and (lower(l.owner) = ${key} or exists (select 1 from lead_touches t where t.lead_id = l.id and lower(t.person) = ${key}))`;
+  return lead || null;
+}
+
+// ---- forgot password --------------------------------------------------------------------------
+
+const hashReset = (/** @type {string} */ token) => createHash('sha256').update(`reset:${token}`).digest('hex');
+
+/** Finds the person by their name, email or phone. Only someone whose sign-in is on. */
+/** @param {string} typed */
+async function personFor(typed) {
+  const t = String(typed || '').trim();
+  if (!t) return null;
+  const e = cleanEmail(t);
+  const d = cleanPhone(t);
+  const [p] = e
+    ? await sql`select * from people where lower(email) = ${e} and active`
+    : d && !/[a-z]/i.test(t)
+      ? await sql`select * from people where phone = ${d} and active`
+      : await sql`select * from people where key = ${nameKey(t)} and active`;
+  return p || null;
+}
+
+/**
+ * Someone typed a name, email or phone on the Forgot password page. When it is a person with an email
+ * or phone on their profile, a one-time link goes there (to both when both are saved). The caller tells
+ * everyone the same thing whatever happened here, so nobody learns who has an account.
+ * @param {string} typed
+ * @param {{ mail?: typeof mailPerson, text?: (to: string, body: string) => Promise<unknown> }} [send]
+ * @returns {Promise<{ sent: string[] }>} where it went, for the tests and the log only
+ */
+export async function askReset(typed, { mail = mailPerson, text = sendSms } = {}) {
+  await peopleTables();
+  const p = await personFor(typed);
+  if (!p || (!p.email && !p.phone)) return { sent: [] };
+  // One link every 2 minutes per person, however many times it is asked for.
+  const token = randomBytes(24).toString('base64url');
+  const [took] = await sql`
+    update people set reset_hash = ${hashReset(token)}, reset_expires = now() + make_interval(mins => ${RESET_MINUTES}), reset_sent_at = now()
+    where key = ${p.key} and (reset_sent_at is null or reset_sent_at < now() - make_interval(secs => ${RESET_GAP_SECONDS}))
+    returning key`;
+  if (!took) return { sent: [] };
+  const link = `${appUrl({ self: true })}/reset/${token}`;
+  const sent = [];
+  if (p.email) {
+    const ok = await mail({
+      to: p.email,
+      subject: 'Reset your Lead calls password',
+      text:
+        `Hi ${p.name},\n\nSomeone asked to reset your password for the Lead calls app. If it was you, choose a new one here:\n\n${link}\n\n` +
+        `The link works once, for ${RESET_MINUTES} minutes. If you did not ask for it, ignore this email: your password stays the same.\n`,
+    });
+    if (ok) sent.push('email');
+  }
+  if (p.phone && twilioOn()) {
+    const ok = await text(p.phone, `Lead calls: reset your password here (works once, for ${RESET_MINUTES} min): ${link} Didn't ask? Ignore this.`).then(
+      () => true,
+      (e) => (console.error('Password reset text not sent:', e.message), false),
+    );
+    if (ok) sent.push('text');
+  }
+  return { sent };
+}
+
+/** @param {string} token */
+export async function personByResetToken(token) {
+  if (!/^[\w-]{20,60}$/.test(String(token || ''))) return null;
+  await peopleTables();
+  const [p] = await sql`select key, name from people where reset_hash = ${hashReset(token)} and reset_expires > now() and active`;
+  return p || null;
+}
+
+/** The person sets a new password from their reset link. The link is used up, and every browser
+ *  signed in as them is signed out. Only one request can use a link: the update checks it again. */
+/** @param {string} token @param {string} password */
+export async function resetPasswordWithToken(token, password) {
+  if (String(password || '').length < MIN_PASSWORD) return { error: `Use at least ${MIN_PASSWORD} characters.` };
+  if (!/^[\w-]{20,60}$/.test(String(token || ''))) return { error: 'This reset link has been used or has run out. Ask for a new one.' };
+  await peopleTables();
+  const [p] = await sql`
+    update people set pass_hash = ${hashPassword(password)}, reset_hash = null, reset_expires = null, setup_hash = null, setup_expires = null
+    where reset_hash = ${hashReset(token)} and reset_expires > now() and active
+    returning key, name`;
+  if (!p) return { error: 'This reset link has been used or has run out. Ask for a new one.' };
+  await endSessions(p.name);
   return { ok: true, name: p.name };
 }
 

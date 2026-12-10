@@ -1,11 +1,14 @@
 import Nav from '@/components/Nav';
 import { AddPerson, PersonTools } from '@/components/PeopleForms';
-import { requireAuth } from '@/lib/auth';
-import { giveOrderAction, markPaidOut, removeCredit } from '@/lib/actions';
+import { payoutsUnlocked, requireAuth, UNLOCK_MINUTES } from '@/lib/auth';
+import PayoutsLock from '@/components/PayoutsLock';
+import { giveOrderAction, lockPayoutsAction, markPaidOut, removeCredit } from '@/lib/actions';
 import { sql, today } from '@/lib/db';
 import { creditPaidOrders, listPeople, peopleTables } from '@/lib/people';
 import { dollars, nameKey, PACKAGES } from '@/lib/payoutRules';
 import { logged } from '@/lib/log';
+import CopyButton from '@/components/CopyButton';
+import { PAY_METHODS, payWords, showPhone } from '@/lib/profileRules';
 
 export const dynamic = 'force-dynamic';
 export const metadata = { title: 'Payouts' };
@@ -25,6 +28,16 @@ export default async function Payouts({ searchParams }) {
   const owner = me.role === 'owner';
   const sp = await searchParams;
   const month = /^\d{4}-\d{2}$/.test(sp?.m || '') ? sp.m : today().slice(0, 7);
+  if (!(await payoutsUnlocked()))
+    return (
+      <>
+        <Nav current="payouts" />
+        <main id="main" tabIndex={-1}>
+          <h1>Payouts</h1>
+          <PayoutsLock owner={owner} month={sp?.m || ''} minutes={UNLOCK_MINUTES} />
+        </main>
+      </>
+    );
   await peopleTables();
   await creditPaidOrders();
   const everyone = await listPeople();
@@ -59,7 +72,12 @@ export default async function Payouts({ searchParams }) {
     <>
       <Nav current="payouts" />
       <main id="main" tabIndex={-1} className="wide">
-        <h1>Payouts</h1>
+        <div className="pagehead">
+          <h1>Payouts</h1>
+          <form action={lockPayoutsAction}>
+            <button className="btn">Lock Payouts</button>
+          </form>
+        </div>
         <p className="muted">
           {owner
             ? "Each person's share of the flyers they sold. A sale is theirs when they imported the lead, logged a call on it or texted it before the moment it was paid, however long before. Only the first order from a business counts. What they do after the payment does not count, and notes or edits alone do not either. A sale also counts when the customer used their own promo code."
@@ -99,6 +117,26 @@ export default async function Payouts({ searchParams }) {
                   {p.rate}% of each sale{p.code ? ` · code ${p.code}` : ''}
                 </span>
               </div>
+              {owner && (
+                <div className="pay-to">
+                  {p.pay_method ? (
+                    <>
+                      <span className="pay-badge">{PAY_METHODS[p.pay_method]?.name || p.pay_method}</span>
+                      <b className="pay-handle">{p.pay_handle}</b>
+                      {p.pay_handle && <CopyButton text={p.pay_handle} label="Copy" />}
+                    </>
+                  ) : (
+                    <span className="muted">No payout method chosen yet. They pick one on their profile.</span>
+                  )}
+                  <span className="muted pay-contact">{[p.email, p.phone && showPhone(p.phone)].filter(Boolean).join(' · ') || 'No email or phone on their profile'}</span>
+                </div>
+              )}
+              {!owner && (
+                <p className="muted">
+                  {p.pay_method ? `Paid by ${payWords(p.pay_method, p.pay_handle)}. ` : 'No payout method chosen yet. '}
+                  <a href="/profile">{p.pay_method ? 'Change it on your profile' : 'Pick one on your profile'}</a>
+                </p>
+              )}
               <div className="tiles">
                 <div>
                   <b>{live.length}</b>
@@ -200,6 +238,7 @@ export default async function Payouts({ searchParams }) {
                   {covers && <input type="hidden" name="take_back" value="yes" />}
                   <button className="btn primary">
                     I paid {p.name} {dollars(owed)} for {monthName(month)}
+                    {p.pay_method ? ` by ${PAY_METHODS[p.pay_method]?.name || p.pay_method}` : ''}
                   </button>
                   <span className="muted">This only records it. No money is sent from here.</span>
                 </form>

@@ -1,0 +1,90 @@
+import Link from 'next/link';
+import MyLeads from '@/components/MyLeads';
+import Nav from '@/components/Nav';
+import { ChangePassword, ProfileForm } from '@/components/ProfileForms';
+import { requireAuth } from '@/lib/auth';
+import { leadsOf, listPeople, MIN_PASSWORD, personByName } from '@/lib/people';
+import { STAGES } from '@/lib/myLeads';
+import { payWords, showPhone } from '@/lib/profileRules';
+
+export const dynamic = 'force-dynamic';
+export const metadata = { title: 'My profile' };
+
+// A person's own page: where their leads are in the pipeline (each opens read-only, with its
+// conversation), how to reach them (for a forgotten password), how they want their share paid, and
+// their password. The owner picks a person to see their leads; the owner's own sign-in has no profile.
+/** @param {{ searchParams: Promise<Record<string, string | undefined>> }} props */
+export default async function Profile({ searchParams }) {
+  const me = await requireAuth();
+  const sp = await searchParams;
+  const stage = STAGES.some((s) => s.key === sp?.s) ? String(sp.s) : '';
+  if (me.role === 'owner') {
+    const people = await listPeople();
+    const pick = people.find((/** @type {any} */ p) => p.key === sp?.p);
+    return (
+      <>
+        <Nav current="profile" />
+        <main id="main" tabIndex={-1}>
+          <h1>Profiles</h1>
+          <div className="card">
+            <p className="muted">
+              You sign in as the owner with the app&apos;s password (APP_PASSWORD in Vercel), so you have no profile of your own. Each person you add on{' '}
+              <Link href="/payouts">Payouts</Link> has one: pick a person to see their leads as they see them.
+            </p>
+            <div className="row people-pick">
+              {people.length === 0 && <span className="muted">Nobody added yet.</span>}
+              {people.map((/** @type {any} */ p) => (
+                <Link key={p.key} href={`/profile?p=${encodeURIComponent(p.key)}`} className={`btn${pick?.key === p.key ? ' primary' : ''}`}>
+                  {p.name}
+                </Link>
+              ))}
+            </div>
+          </div>
+          {pick && <MyLeads leads={await leadsOf(pick.name)} stage={stage} base={`/profile?p=${encodeURIComponent(pick.key)}`} who={pick.name} />}
+        </main>
+      </>
+    );
+  }
+  const p = await personByName(me.name);
+  if (!p) return null;
+  return (
+    <>
+      <Nav current="profile" />
+      <main id="main" tabIndex={-1}>
+        <h1>My profile</h1>
+        <section className="card profile-card">
+          <div className="profile-head">
+            <span className="profile-avatar" aria-hidden="true">
+              {p.name.charAt(0).toUpperCase()}
+            </span>
+            <div>
+              <h2>{p.name}</h2>
+              <p className="muted">
+                {p.rate}% of each sale{p.code ? ` · your promo code ${p.code}` : ''}
+              </p>
+            </div>
+          </div>
+          <dl className="profile-facts">
+            <dt>Email</dt>
+            <dd>{p.email || <span className="muted">not added</span>}</dd>
+            <dt>Phone</dt>
+            <dd>{p.phone ? showPhone(p.phone) : <span className="muted">not added</span>}</dd>
+            <dt>Paid by</dt>
+            <dd>{payWords(p.pay_method, p.pay_handle) || <span className="muted">not chosen yet</span>}</dd>
+          </dl>
+          {!p.email && !p.phone && <p className="notice">Add an email or phone below, so you can reset your password if you forget it.</p>}
+        </section>
+        <MyLeads leads={await leadsOf(p.name)} stage={stage} base="/profile" who="you" />
+        <section className="card">
+          <h2>Contact and payout</h2>
+          <p className="muted">Your share is sent by the method you pick. Check the handle: money sent to a wrong one is hard to get back.</p>
+          <ProfileForm profile={{ email: p.email || '', phone: p.phone ? showPhone(p.phone) : '', method: p.pay_method || '', handle: p.pay_handle || '' }} />
+        </section>
+        <section className="card">
+          <h2>Password</h2>
+          <ChangePassword min={MIN_PASSWORD} />
+        </section>
+      </main>
+    </>
+  );
+}

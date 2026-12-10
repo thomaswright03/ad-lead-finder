@@ -8,6 +8,7 @@ import Nav from '@/components/Nav';
 import ScrollEnd from '@/components/ScrollEnd';
 import TagsBox from '@/components/TagsBox';
 import TextBox from '@/components/TextBox';
+import { botHandles } from '@/lib/myLeads';
 import { addLeadNote, addLeadTag, answerNow, approveDraft, releaseHold, removeLeadTag, toggleStar } from '@/lib/actions';
 import { requireAuth, who } from '@/lib/auth';
 import { botMode, botTables, kickOn, KINDS } from '@/lib/bot';
@@ -67,7 +68,7 @@ export default async function TextsPage({ searchParams }) {
 
   const all = await sql`
     select distinct on (t.phone) t.phone, t.direction, t.body, t.created_at,
-           l.id as lead_id, l.business, l.bot_hold, l.starred,
+           l.id as lead_id, l.business, l.bot_hold, l.starred, l.text_ok, l.status as lead_status,
            coalesce((select array_agg(g.tag) from lead_tags g where g.lead_id = l.id), '{}') as tags,
            (select count(*)::int from texts u where u.phone = t.phone and u.direction = 'in' and not u.seen) as unread
     from texts t
@@ -75,7 +76,12 @@ export default async function TextsPage({ searchParams }) {
                        order by x.id desc limit 1) l on true
     order by t.phone, t.created_at desc, t.id desc`;
   all.sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime());
-  for (const r of all) r.needs = r.tags.some((t) => NEEDS_PERSON.includes(t));
+  const mode = await botMode();
+  for (const r of all) {
+    r.needs = r.tags.some((t) => NEEDS_PERSON.includes(t));
+    r.bot =
+      Boolean(r.lead_id) && botHandles({ mode, lead: { text_ok: r.text_ok, bot_hold: r.bot_hold, status: r.lead_status }, tags: r.tags, blocked: r.tags.includes('ai-opted-out') });
+  }
   const counts = { unread: all.filter((r) => r.unread).length, needs: all.filter((r) => r.needs).length };
   const usedTags = [...new Set(all.flatMap((r) => r.tags))].sort();
   const needle = q.toLowerCase();
@@ -106,7 +112,6 @@ export default async function TextsPage({ searchParams }) {
     : [];
   const [optout] = open ? await sql`select 1 from text_optouts where phone = ${open}` : [];
   const blocked = Boolean(optout) || lead?.status === 'do_not_call';
-  const mode = await botMode();
   const [draft] =
     lead && mode !== 'off'
       ? await sql`select id, body, kind from bot_drafts
@@ -196,6 +201,11 @@ export default async function TextsPage({ searchParams }) {
                       </small>
                       {r.unread > 0 && <span className="badge">{r.unread}</span>}
                       {r.needs && <span className="tag warn">Needs you</span>}
+                      {r.bot && (
+                        <span className="tag bot-chip" title="The bot is handling this conversation">
+                          <span className="bot-live-dot" aria-hidden="true" /> Bot
+                        </span>
+                      )}
                       {r.starred && (
                         <span className="star on" aria-label="Starred">
                           ★
@@ -318,7 +328,7 @@ export default async function TextsPage({ searchParams }) {
                 {!blocked &&
                   lead &&
                   (twilioOn() ? (
-                    <TextBox key={lead.id} leadId={lead.id} templates={filled(lead, await codeOf(await who()))} rows={2} />
+                    <TextBox key={lead.id} leadId={lead.id} templates={filled(lead, await codeOf(await who()))} rows={2} botHandling={botHandles({ mode, lead, tags, blocked })} />
                   ) : (
                     <p className="muted">Texting is not switched on yet.</p>
                   ))}
