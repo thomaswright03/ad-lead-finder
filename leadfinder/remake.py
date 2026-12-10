@@ -59,8 +59,7 @@ HOW THIS RUN WORKS (overrides anything above that conflicts):
   would title a snapshot of the problem at their own home ("dented garage door", "leaning backyard
   fence", "green swimming pool"), each one different. Never one of these, which other flyers used:
   {used}
-- Skills are installed in ./.claude/skills. Use the flyer-remake skill before you design (and
-  frontend-design if it is there). If the Skill tool is missing, read ./.claude/skills/flyer-remake/
+- Skills are installed in ./.claude/skills. Use the flyer-remake skill before you design. If the Skill tool is missing, read ./.claude/skills/flyer-remake/
   SKILL.md and the files it names with the Read tool instead. Where a skill and the prompt above
   disagree, the skill wins on fonts (one Google Fonts family is allowed) and the prompt wins on
   everything else.

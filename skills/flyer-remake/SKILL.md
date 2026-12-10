@@ -13,8 +13,7 @@ before writing `flyer.html`:
 - `checklist.md`: what the finished flyer is checked against. Meet it the first time.
 - `photos.md`: what makes a background photo pass or fail.
 
-If a design skill such as `frontend-design` is available, use it too for type and color
-choices, inside the limits below.
+Use no other design skill: this one holds the type and color choices, inside the limits below.
 
 ## Limits that always win
 
