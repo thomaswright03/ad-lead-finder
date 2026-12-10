@@ -18,6 +18,7 @@ import os
 import subprocess
 import tempfile
 
+from . import usage
 from .pgstore import connect
 from .pins import CLI_VERSION, claude_env
 
@@ -73,6 +74,8 @@ def ask_claude(text: str, *, command: str = "claude", run=subprocess.run) -> tup
         data = json.loads(r.stdout)
     except ValueError:
         return (r.stdout.strip() or None), "empty answer"
+    if isinstance(data, dict) and "result" in data:
+        usage.note("ask ai", data)
     if not isinstance(data, dict) or data.get("is_error"):
         return None, " ".join(str((data or {}).get("result") or "error").split())[:300]
     return (str(data.get("result") or "").strip() or None), "empty answer"
@@ -107,6 +110,7 @@ def main() -> None:
     log.info("Answering with %s on Claude Code %s.", MODEL, CLI_VERSION)
     with connect() as db:
         ok = answer(db, a.ref.strip()[:64])
+        usage.save(db, "ask")  # the tokens it used, for the Settings page
     raise SystemExit(0 if ok else 1)
 
 

@@ -34,13 +34,13 @@ export default async function Bot() {
   const stopped = partner ? await paused().catch(logged('bot page: paused()', false)) : false;
   const tests = owner ? await testPhones() : [];
   const drafts = await sql`
-    select d.id, d.kind, d.body, d.status, d.created_at, l.id as lead_id, l.business,
+    select d.id, d.kind, d.body, d.status, d.created_at, l.id as lead_id, l.ref, l.business,
            (select t.body from texts t where t.id = d.reply_to) as answers
     from bot_drafts d join leads l on l.id = d.lead_id
     where d.status in ('draft', 'queued') order by d.id`;
   await tagOrders().catch(logged('bot page: tagOrders()', 0));
   const held = await sql`
-    select l.id, l.business, l.phone, l.bot_hold, array_agg(g.tag order by g.created_at) as tags
+    select l.id, l.ref, l.business, l.phone, l.bot_hold, array_agg(g.tag order by g.created_at) as tags
     from lead_tags g join leads l on l.id = g.lead_id
     where g.tag in ${sql(NEEDS_PERSON)} group by l.id order by max(g.created_at) desc limit 100`;
   const [funnel] = await sql`select
@@ -155,7 +155,7 @@ export default async function Bot() {
               <li key={l.id}>
                 <div className="list-row">
                   <span className="list-main">
-                    <Link href={tenDigits(l.phone) ? `/texts?c=${tenDigits(l.phone)}` : `/leads/${l.id}`}>
+                    <Link href={tenDigits(l.phone) ? `/texts?c=${tenDigits(l.phone)}` : `/leads/${l.ref}`}>
                       <b>{l.business}</b>
                     </Link>
                     <small>
@@ -184,7 +184,7 @@ export default async function Bot() {
             <input type="hidden" name="draft_id" value={d.id} />
             <div className="lead-head">
               <b>
-                <Link href={`/leads/${d.lead_id}`}>{d.business}</Link>
+                <Link href={`/leads/${d.ref}`}>{d.business}</Link>
               </b>
               <span className="muted">
                 {kindLabel(d.kind)} · written {fmtTime(d.created_at)}

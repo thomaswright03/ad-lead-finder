@@ -178,11 +178,12 @@ export async function listFor(what, days) {
       select o.id, o.status, o.created_at, coalesce((o.data->>'paidAt')::timestamptz, o.created_at) as paid_at,
              o.data->>'business' as business, o.data->>'package' as package,
              (o.data->>'price')::float as price, o.data->>'source' as source,
-             ${orderLead} as lead_id
+             ${orderLead} as lead_id,
+             (select x.ref from leads x where x.id = (${orderLead})) as lead_ref
       from orders o where o.id in (${q}) order by o.created_at desc limit 300`;
     return { kind: 'orders', rows };
   }
-  const rows = await sql`select id, business, city, phone, status, found_at from leads where id in (${q}) order by found_at desc limit 300`;
+  const rows = await sql`select id, ref, business, city, phone, status, found_at from leads where id in (${q}) order by found_at desc limit 300`;
   return { kind: 'leads', rows };
 }
 

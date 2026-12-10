@@ -51,7 +51,7 @@ export default async function EmailsPage({ searchParams }) {
   // Opening a conversation marks their replies as read.
   if (open) await sql`update emails set seen = true where lead_id = ${open} and direction = 'in' and not seen`;
   const all = await sql`
-    select l.id, l.business, l.email, l.status,
+    select l.id, l.ref, l.business, l.email, l.status,
            e.subject, e.status as mail_status, e.created_at as last_at,
            e.direction,
            (select count(*)::int from emails x where x.lead_id = l.id and x.direction = 'out' and x.status = 'sent') as sent,
@@ -139,7 +139,7 @@ export default async function EmailsPage({ searchParams }) {
                 </Link>
                 <Avatar name={lead.business} id={lead.email || lead.id} />
                 <h2>{lead.business}</h2>
-                <Link className="btn details-link" href={`/leads/${lead.id}`}>
+                <Link className="btn details-link" href={`/leads/${lead.ref}`}>
                   Details
                 </Link>
               </div>
@@ -232,7 +232,7 @@ export default async function EmailsPage({ searchParams }) {
                   <dd>{process.env.EMAIL_REPLY_TO ? `Come to ${process.env.EMAIL_REPLY_TO}` : 'Go to the sending address'}</dd>
                 </dl>
                 <EditDetails key={`e${lead.id}`} lead={lead} />
-                <Link className="btn full" href={`/leads/${lead.id}`}>
+                <Link className="btn full" href={`/leads/${lead.ref}`}>
                   Open the full lead
                 </Link>
               </div>

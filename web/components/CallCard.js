@@ -67,7 +67,7 @@ export default async function CallCard({ lead }) {
       <header className="cc-head">
         <div>
           <h2>
-            <Link href={`/leads/${lead.id}`}>{lead.business}</Link>
+            <Link href={`/leads/${lead.ref}`}>{lead.business}</Link>
             <SpanishMark lead={lead} />
           </h2>
           <p className="muted">{[lead.trade, lead.city].filter(Boolean).join(' · ')}</p>
@@ -131,7 +131,7 @@ export default async function CallCard({ lead }) {
         <div className="say cc-say">
           <b>What to say</b>
           <ol className="script">
-            {callScript(lead, me).map((l, i) => (
+            {callScript(lead).map((l, i) => (
               <li key={i} className={l.who === 'you' ? 'you' : 'them'}>
                 {l.who === 'you' ? <>“{l.line}”</> : <i>They say: {l.line}</i>}
               </li>

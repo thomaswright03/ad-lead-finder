@@ -42,6 +42,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
+from . import usage
 from .botprompts import FACTS, HANDOFF_CHECK, NUDGE_1, NUDGE_2, REVIEW, SKIP_BLOCK, SYSTEM
 from .botsql import (
     DIGITS,
@@ -452,24 +453,17 @@ FAILURES: list[str] = []  # why Claude could not run, this process; the run ends
 
 
 # What each part of the bot used this run (calls, tokens, Claude Code's own cost figure), printed at
-# the end of the run so a change in usage shows up per feature (round 12).
-USAGE: dict[str, dict[str, float]] = {}
+# the end of the run so a change in usage shows up per feature (round 12), and saved for the Settings
+# page's token count (leadfinder/usage.py).
+USAGE = usage.USAGE
 
 
 def note_usage(feature: str, data: dict) -> None:
-    u = USAGE.setdefault(feature, {"calls": 0, "tokens_in": 0, "tokens_out": 0, "cost_usd": 0.0})
-    used = data.get("usage") or {}
-    u["calls"] += 1
-    u["tokens_in"] += sum(int(used.get(k) or 0) for k in ("input_tokens", "cache_read_input_tokens", "cache_creation_input_tokens"))
-    u["tokens_out"] += int(used.get("output_tokens") or 0)
-    u["cost_usd"] += float(data.get("total_cost_usd") or 0)
+    usage.note(feature, data)
 
 
 def usage_line() -> str:
-    return (
-        "; ".join(f"{f}: {int(u['calls'])} call(s), {int(u['tokens_in']):,} tokens in, {int(u['tokens_out']):,} out, ${u['cost_usd']:.2f}" for f, u in sorted(USAGE.items()))
-        or "no Claude calls"
-    )
+    return usage.line()
 
 
 def claude(prompt: str, system: str, *, command: str = "claude", model: str | None = None, timeout: int = 180, run=subprocess.run, feature: str = "reply") -> str | None:

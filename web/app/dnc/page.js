@@ -21,7 +21,7 @@ export default async function Dnc() {
   const old = first && ageDays > MAX_AGE_DAYS;
   await dncTable();
   const listed = await sql`
-    select l.id, l.business, l.phone, d.checked_at from leads l join dnc_checks d on d.phone = ${DIGITS}
+    select l.id, l.ref, l.business, l.phone, d.checked_at from leads l join dnc_checks d on d.phone = ${DIGITS}
     where d.listed order by d.checked_at desc, l.business limit 200`;
   const due = s.unchecked + s.stale;
   const dueAreas = s.byArea.filter((a) => a.due > 0);
@@ -129,7 +129,7 @@ export default async function Dnc() {
             <ul className="list">
               {listed.map((l) => (
                 <li key={l.id}>
-                  <Link href={`/leads/${l.id}`}>
+                  <Link href={`/leads/${l.ref}`}>
                     <span className="list-main">
                       <b>{l.business}</b>
                       <small>{l.phone}</small>

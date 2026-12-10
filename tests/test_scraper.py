@@ -147,6 +147,9 @@ def test_scrape_all_hands_on_only_new_ads_and_stops_on_a_login_wall(monkeypatch)
         async def new_context(self, **kw):
             return self
 
+        def on(self, event, fn):
+            self.listener = fn
+
         async def new_page(self):
             return "page"
 
@@ -195,3 +198,91 @@ def test_scrape_all_hands_on_only_new_ads_and_stops_on_a_login_wall(monkeypatch)
 
     stop_after_first = asyncio.run(scraper.scrape_all(["a", "b"], pause_between_queries=(0, 0), on_ads=lambda new, page: asyncio.sleep(0, True)))
     assert len(stop_after_first) == 3
+
+
+class _Req:
+    def __init__(self, url, kind):
+        self.url, self.resource_type = url, kind
+
+
+def test_meta_requests_are_counted_and_the_24_hour_maximum_stops_the_run(monkeypatch):
+    """Thomas, 2026-12-10: count requests to Meta, with a maximum per rolling 24 hours (Settings)."""
+    from leadfinder import meta
+
+    assert meta.is_meta_request("https://www.facebook.com/api/graphql/", "xhr")
+    assert meta.is_meta_request("https://www.facebook.com/ads/library/?q=x", "document")
+    assert not meta.is_meta_request("https://scontent.xx.fbcdn.net/a.jpg", "image")
+    assert not meta.is_meta_request("https://www.facebook.com/rsrc.php/x.js", "script")
+    assert not meta.is_meta_request("https://notfacebook.com/", "document")
+
+    class Browser:
+        async def new_context(self, **kw):
+            return self
+
+        def on(self, event, fn):
+            self.listener = fn
+
+        async def new_page(self):
+            return "page"
+
+        async def close(self):
+            pass
+
+    browser = Browser()
+
+    class PW:
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, *a):
+            return False
+
+        @property
+        def chromium(self):
+            return self
+
+        async def launch(self, **kw):
+            return browser
+
+    searched: list[str] = []
+
+    async def fake_query(page, q, **kw):
+        meta.BUDGET.check()
+        searched.append(q)
+        for _ in range(4):  # a search: one page load and three data requests
+            browser.listener(_Req("https://www.facebook.com/api/graphql/", "xhr"))
+        browser.listener(_Req("https://scontent.fbcdn.net/x.jpg", "image"))  # not counted
+        return []
+
+    monkeypatch.setattr(scraper, "async_playwright", PW)
+    monkeypatch.setattr(scraper, "scrape_query", fake_query)
+    monkeypatch.setattr(meta, "BUDGET", meta.Budget(max_24h=10, before=3))  # 3 already in the last 24 hours
+    asyncio.run(scraper.scrape_all(["a", "b", "c"], pause_between_queries=(0, 0)))
+    assert searched == ["a", "b"]  # 3 + 4 = 7 left room for "b"; 3 + 8 = 11 reached the maximum of 10
+    assert meta.BUDGET.sent == 8 and meta.BUDGET.hit and meta.BUDGET.left() == 0
+
+    monkeypatch.setattr(meta, "BUDGET", meta.Budget())  # no maximum: everything runs
+    searched.clear()
+    asyncio.run(scraper.scrape_all(["a", "b", "c"], pause_between_queries=(0, 0)))
+    assert searched == ["a", "b", "c"] and meta.BUDGET.sent == 12 and not meta.BUDGET.hit
+
+
+def test_a_search_stops_scrolling_at_the_meta_maximum(monkeypatch):
+    from leadfinder import meta
+
+    page = Page(ssr=[FIXTURE], on_scroll=[Resp("https://www.facebook.com/api/graphql/", FIXTURE)] * 3)
+    monkeypatch.setattr(meta, "BUDGET", meta.Budget(max_24h=5, before=5))
+    with pytest.raises(meta.MetaLimitReached):
+        asyncio.run(scraper.scrape_query(page, "q", scroll_delay=(0, 0)))
+    assert page.visited == []  # no page load once the maximum is reached
+    budget = meta.Budget(max_24h=5, before=4)
+    monkeypatch.setattr(meta, "BUDGET", budget)
+
+    class Counted(Page):
+        async def goto(self, url, **kw):
+            budget.count(1)  # the page load itself is the fifth request
+            await super().goto(url, **kw)
+
+    page = Counted(ssr=[FIXTURE], on_scroll=[Resp("https://www.facebook.com/api/graphql/", FIXTURE)] * 3)
+    ads = asyncio.run(scraper.scrape_query(page, "q", scroll_delay=(0, 0)))
+    assert page.visited and ads and budget.hit and len(page.on_scroll) == 3  # loaded, kept its ads, never scrolled

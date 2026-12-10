@@ -249,7 +249,7 @@ export default async function TextsPage({ searchParams }) {
                   </a>
                 )}
                 {lead && (
-                  <Link className="btn details-link" href={`/leads/${lead.id}`}>
+                  <Link className="btn details-link" href={`/leads/${lead.ref}`}>
                     Details
                   </Link>
                 )}
@@ -475,7 +475,7 @@ export default async function TextsPage({ searchParams }) {
                   </>
                 )}
                 {lead && (
-                  <Link className="btn full" href={`/leads/${lead.id}`}>
+                  <Link className="btn full" href={`/leads/${lead.ref}`}>
                     Open the full lead
                   </Link>
                 )}

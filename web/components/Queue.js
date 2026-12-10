@@ -173,7 +173,7 @@ export default async function Queue({ kind }) {
               {rest.map((l) => (
                 <ViewTransition key={l.id} name={`lead-${l.id}`} share="morph">
                   <li>
-                    <Link href={`/leads/${l.id}`}>
+                    <Link href={`/leads/${l.ref}`}>
                       <span className="list-main">
                         <b>
                           {l.business}

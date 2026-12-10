@@ -122,7 +122,7 @@ export async function changeOwnPassword(key, current, next) {
 // ---- their leads ------------------------------------------------------------------------------
 
 const LEAD_FACTS = () => sql`
-  select l.id, l.business, l.phone, l.status, l.trade, l.city, l.owner, l.text_ok, l.bot_hold, l.updated_at, l.found_at,
+  select l.id, l.ref, l.business, l.phone, l.status, l.trade, l.city, l.owner, l.text_ok, l.bot_hold, l.updated_at, l.found_at,
          coalesce((select array_agg(g.tag) from lead_tags g where g.lead_id = l.id), '{}') as tags,
          c.asked_at, c.yes_at,
          exists (select 1 from orders o where o.status = 'paid' and o.data->>'leadId' = l.id::text) as paid,
@@ -144,15 +144,16 @@ export async function leadsOf(name) {
     limit 500`;
 }
 
-/** One lead with the same facts, when this person may read it (the owner may read any).
- *  @param {number} id @param {{ role: string, name: string }} me */
-export async function leadFor(id, me) {
+/** One lead with the same facts, when this person may read it (the owner may read any). Found by its
+ *  long random id (leads.ref), the one in the page address, never by its row number.
+ *  @param {string} ref @param {{ role: string, name: string }} me */
+export async function leadFor(ref, me) {
   await peopleTables();
   const key = nameKey(me.name);
   const [lead] =
     me.role === 'owner'
-      ? await sql`${LEAD_FACTS()} where l.id = ${id}`
-      : await sql`${LEAD_FACTS()} where l.id = ${id}
+      ? await sql`${LEAD_FACTS()} where l.ref = ${ref}`
+      : await sql`${LEAD_FACTS()} where l.ref = ${ref}
           and (lower(l.owner) = ${key} or exists (select 1 from lead_touches t where t.lead_id = l.id and lower(t.person) = ${key}))`;
   return lead || null;
 }

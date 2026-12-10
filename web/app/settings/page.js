@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import LatestUpdate from '@/components/LatestUpdate';
 import Nav from '@/components/Nav';
+import { ClaudeTokens, GithubMinutes, MetaRequests } from '@/components/UsageCards';
 import { adminLoginSet } from '@/lib/adminAuth';
 import { requireOwner } from '@/lib/auth';
 import { partnerLog } from '@/lib/partner';
@@ -15,6 +16,8 @@ import { emailTemplates } from '@/lib/emailScripts';
 import { EMAIL_TEMPLATES } from '@/lib/emailWords';
 import { logged } from '@/lib/log';
 import { MIN_TOKEN_LENGTH, tokenProblem } from '@/lib/statusCore';
+import { claudeUsage, githubMinutes, metaUsage } from '@/lib/usage';
+import { period } from '@/lib/usageRules';
 
 export const dynamic = 'force-dynamic';
 export const metadata = { title: 'Settings' };
@@ -69,12 +72,18 @@ const SETUP = [
   [pinSet, 'Owner PIN', 'Clearing a conversation asks for your PIN.', 'Clearing a conversation is locked until you add a 4-digit PIN', 'PIN'],
 ];
 
-export default async function Settings() {
+/** @param {{ searchParams: Promise<{ usage?: string, meta?: string }> }} props */
+export default async function Settings({ searchParams }) {
   await requireOwner();
-  const [hold, tested, stopped] = await Promise.all([
+  const q = await searchParams;
+  const p = period(q.usage);
+  const [hold, tested, stopped, tokens, gh, meta] = await Promise.all([
     flyerHold().catch(logged('settings page: flyerHold()', false)),
     restoreTested().catch(logged('settings page: restoreTested()', null)),
     paused().catch(logged('settings page: paused()', false)),
+    claudeUsage(p).catch(logged('settings page: claudeUsage()', null)),
+    githubMinutes(),
+    metaUsage().catch(logged('settings page: metaUsage()', null)),
   ]);
   const scripts = await emailTemplates().catch(
     logged(
@@ -82,7 +91,7 @@ export default async function Settings() {
       EMAIL_TEMPLATES.map((t) => ({ ...t, changed: false })),
     ),
   );
-  /** @type {{ person: string, what: string, at: string, lead_id: number | null, business: string | null }[]} */
+  /** @type {{ person: string, what: string, at: string, lead_id: number | null, lead_ref: string | null, business: string | null }[]} */
   const plog = /** @type {any} */ (await partnerLog(30));
   return (
     <>
@@ -117,6 +126,15 @@ export default async function Settings() {
             <button className={`btn${stopped ? ' primary' : ''}`}>{stopped ? 'Resume everything' : 'Pause everything'}</button>
           </form>
         </section>
+
+        <h2 className="usage-title" id="usage">
+          Usage
+        </h2>
+        <ClaudeTokens usage={tokens} p={p} />
+        <div className="usage-pair">
+          <MetaRequests meta={meta} saved={String(q.meta || '')} />
+          <GithubMinutes gh={gh} />
+        </div>
 
         <section className="card email-scripts" id="email-scripts">
           <h2>Email scripts</h2>
@@ -193,7 +211,7 @@ export default async function Settings() {
                       <td>
                         {r.lead_id ? (
                           <>
-                            {TOUCH_WORDS[r.what] || r.what} <Link href={`/leads/${r.lead_id}`}>{r.business || `lead ${r.lead_id}`}</Link>
+                            {TOUCH_WORDS[r.what] || r.what} {r.lead_ref ? <Link href={`/leads/${r.lead_ref}`}>{r.business || 'a lead'}</Link> : r.business || 'a deleted lead'}
                           </>
                         ) : (
                           r.what

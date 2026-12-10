@@ -24,7 +24,7 @@ from collections.abc import Collection, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 
-from . import photos
+from . import photos, usage
 from .flyerbrowser import browser_env, guarded_page
 from .lang import is_spanish
 from .pins import claude_env
@@ -297,13 +297,29 @@ def deny_settings() -> str:
     return json.dumps({"permissions": {"deny": [*DENY_READ, "Bash"]}})
 
 
-def _claude(command: str, prompt: str, tmp: str, env: dict, model: str | None, timeout: int):
+def _claude(command: str, prompt: str, tmp: str, env: dict, model: str | None, timeout: int, feature: str = "flyer"):
     from .pins import FLYER_MODEL
 
-    cmd = [command, "-p", prompt, "--allowedTools", *TOOLS, "--permission-mode", "acceptEdits", "--settings", deny_settings(), "--model", model or FLYER_MODEL]  # pinned in claude.json
+    cmd = [
+        command,
+        "-p",
+        prompt,
+        "--allowedTools",
+        *TOOLS,
+        "--permission-mode",
+        "acceptEdits",
+        "--settings",
+        deny_settings(),
+        "--model",
+        model or FLYER_MODEL,
+        "--output-format",
+        "json",
+    ]  # pinned in claude.json
     # Runs inside a temp folder that holds only the ad image, the flyer and the skills,
-    # with read, write and web tools and no shell.
-    return subprocess.run(cmd, cwd=tmp, capture_output=True, text=True, timeout=timeout, stdin=subprocess.DEVNULL, env=env, check=False)  # the caller reads the return code
+    # with read, write and web tools and no shell. The JSON answer carries the tokens used
+    # (leadfinder/usage.py); r.stdout is given back as Claude's plain answer.
+    r = subprocess.run(cmd, cwd=tmp, capture_output=True, text=True, timeout=timeout, stdin=subprocess.DEVNULL, env=env, check=False)  # the caller reads the return code
+    return usage.unwrap(r, feature)
 
 
 def look_and_fix(tmp: str, *, command: str, env: dict, model: str | None, timeout: int, rounds: int = 2) -> tuple[bytes | None, str]:
@@ -315,7 +331,7 @@ def look_and_fix(tmp: str, *, command: str, env: dict, model: str | None, timeou
             return None, "; ".join(found)
         shown = html.read_text()
         try:
-            r = _claude(command, REVIEW, tmp, env, model, timeout)
+            r = _claude(command, REVIEW, tmp, env, model, timeout, feature="flyer check")
         except subprocess.TimeoutExpired:
             found.append(f"pass {n}: timed out")
             break
@@ -347,7 +363,7 @@ def site_round(tmp: str, images: list, *, command: str, env: dict, model: str | 
         return None, "website: no usable photos"
     (folder / "pick.json").unlink(missing_ok=True)
     try:
-        _claude(command, PICK.format(crops=", ".join("./" + c.crop for c in cands), more="") + SITE_ROUND, tmp, env, model, timeout)
+        _claude(command, PICK.format(crops=", ".join("./" + c.crop for c in cands), more="") + SITE_ROUND, tmp, env, model, timeout, feature="flyer photo")
     except subprocess.TimeoutExpired:
         return None, "website: timed out"
     pick, why = photos.read_pick(folder, cands)
@@ -381,7 +397,7 @@ def choose_photo(tmp: str, *, command: str, env: dict, model: str | None, timeou
         (folder / "photos.json").unlink(missing_ok=True)
         more = MORE.format(offered=", ".join(c.page for c in offered)) if n < rounds else ""
         try:
-            _claude(command, PICK.format(crops=", ".join("./" + c.crop for c in cands), more=more), tmp, env, model, timeout)
+            _claude(command, PICK.format(crops=", ".join("./" + c.crop for c in cands), more=more), tmp, env, model, timeout, feature="flyer photo")
         except subprocess.TimeoutExpired:
             notes.append(f"round {n}: timed out")
             break

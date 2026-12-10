@@ -118,13 +118,17 @@ test('the pay link email goes to the customer through Resend, and a failure is r
 });
 
 test('the email to the owner about an order taken on a call', () => {
-  const m = callOrderMail({ id: 42, business: 'Ace Fence' }, 'order WAS-1007 (Quality flyer)', { by: 'Mike', link: 'https://wrightaisolutions.org/pay/x', emailed: true });
+  const m = callOrderMail({ id: 42, ref: 'a'.repeat(32), business: 'Ace Fence' }, 'order WAS-1007 (Quality flyer)', {
+    by: 'Mike',
+    link: 'https://wrightaisolutions.org/pay/x',
+    emailed: true,
+  });
   assert.equal(m.subject, 'Order agreed: Ace Fence (waiting for payment)');
   for (const part of [
     'Ace Fence ordered on a call with Mike',
     'The order: order WAS-1007 (Quality flyer)',
     'The pay link was emailed to them: https://wrightaisolutions.org/pay/x',
-    '/leads/42',
+    `/leads/${'a'.repeat(32)}`,
   ])
     assert.ok(m.text.includes(part), part);
   assert.ok(callOrderMail({}, 's', { emailed: false }).text.includes('NOT emailed'));

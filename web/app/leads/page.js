@@ -104,7 +104,7 @@ export default async function Leads({ searchParams }) {
           {leads.map((l) => (
             <li key={l.id}>
               <div className="lead-card-row">
-                <Link href={`/leads/${l.id}`} className="list-main">
+                <Link href={`/leads/${l.ref}`} className="list-main">
                   <b>
                     {l.business}
                     <SpanishMark lead={l} />
@@ -140,7 +140,7 @@ export default async function Leads({ searchParams }) {
               {leads.map((l) => (
                 <tr key={l.id}>
                   <td>
-                    <Link href={`/leads/${l.id}`}>{l.business}</Link>
+                    <Link href={`/leads/${l.ref}`}>{l.business}</Link>
                     <SpanishMark lead={l} />
                   </td>
                   <td className="nowrap">{l.phone || <span className="muted">no phone</span>}</td>
