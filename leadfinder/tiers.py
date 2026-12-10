@@ -18,6 +18,7 @@ import subprocess
 import tempfile
 from pathlib import Path
 
+from .flyerbrowser import browser_env, guarded_page
 from .remake import Flyer
 
 log = logging.getLogger(__name__)
@@ -138,10 +139,11 @@ def basic_caption(order: dict) -> str:
     return "\n".join(lines) + (f"\n\n{tags}" if tags else "")
 
 
-def _launch(pw):
-    """The browser flyers are rendered with. FLYER_CHROMIUM points at one that is already installed."""
+def _launch(pw, home: str | Path | None = None):
+    """The browser flyers are rendered with (no secrets in its environment). FLYER_CHROMIUM points at one that is already installed."""
     exe = os.environ.get("FLYER_CHROMIUM")
-    return pw.chromium.launch(executable_path=exe) if exe else pw.chromium.launch()
+    env = browser_env(home or tempfile.gettempdir())
+    return pw.chromium.launch(executable_path=exe, env=env) if exe else pw.chromium.launch(env=env)
 
 
 def _shot(page, path: str) -> None:
@@ -158,8 +160,8 @@ def basic(order: dict, version: int = 1) -> Flyer | None:
         with tempfile.TemporaryDirectory(prefix="basic-") as tmp, sync_playwright() as pw:
             src = Path(tmp) / "flyer.html"
             src.write_text(page_html)
-            browser = _launch(pw)
-            page = browser.new_page(viewport={"width": 1080, "height": 1920})
+            browser = _launch(pw, tmp)
+            page = guarded_page(browser, tmp)
             page.goto(src.as_uri(), wait_until="load", timeout=30000)
             _shot(page, str(Path(tmp) / "flyer.png"))
             browser.close()
@@ -190,8 +192,8 @@ def animate(flyer_html: str, *, seconds: int = SECONDS, fps: int = FPS) -> bytes
         with tempfile.TemporaryDirectory(prefix="motion-") as tmp, sync_playwright() as pw:
             src = Path(tmp) / "flyer.html"
             src.write_text(add_motion(flyer_html))
-            browser = _launch(pw)
-            page = browser.new_page(viewport={"width": 1080, "height": 1920})
+            browser = _launch(pw, tmp)
+            page = guarded_page(browser, tmp)
             page.goto(src.as_uri(), wait_until="load", timeout=30000)
             page.wait_for_timeout(1500)  # photo and font finish loading
             for i in range(seconds * fps):

@@ -1,0 +1,10 @@
+# Direct dependencies. requirements.txt is the locked copy with hashes: after changing this file run
+#   uv pip compile --python-version 3.12 --universal --generate-hashes requirements.in -o requirements.txt
+# The workflows install requirements.txt with --require-hashes, so only these reviewed versions run.
+playwright
+pyyaml
+pytest
+pytesseract   # reads phone numbers from ad images in the lead finder
+pillow   # flyer pictures (remake, orders) and their tests
+psycopg[binary]   # only used when DATABASE_URL is set (Neon)
+ocrmac; sys_platform == "darwin"   # free on-device OCR for phone numbers in ad images

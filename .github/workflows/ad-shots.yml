@@ -53,7 +53,7 @@ jobs:
             echo "::warning::The DATABASE_URL secret is missing, so nothing was read."
             echo "waiting=0" >> "$GITHUB_OUTPUT"; exit 0
           fi
-          pip install -q "psycopg[binary]>=3.2"
+          pip install -q --require-hashes -r requirements.txt
           waiting=$(python -m leadfinder.shots --check)
           echo "waiting=$waiting" >> "$GITHUB_OUTPUT"
           if [ "$waiting" != "0" ] && [ -z "$CLAUDE_CODE_OAUTH_TOKEN" ]; then
@@ -67,12 +67,11 @@ jobs:
       - name: Install
         if: steps.check.outputs.waiting != '0'
         run: |
-          pip install -q -r requirements.txt pillow
+          pip install -q --require-hashes -r requirements.txt
           docker pull -q "$(python -c 'from leadfinder.enrich import MAPS_IMAGE; print(MAPS_IMAGE)')" \
             || echo "::warning::The Google Maps scraper image could not be pulled; screenshots without a phone go to No phone."
           python -m playwright install --with-deps chromium
           npm install -g --silent "@anthropic-ai/claude-code@$(python -m leadfinder.pins cli)"   # pinned in claude.json
-          bash scripts/fetch-skills.sh   # design skill at the commit pinned in claude.json
       - name: Read the screenshots and add the leads
         if: steps.check.outputs.waiting != '0'
         run: python -m leadfinder.shots --summary output/shots-summary.json   # no flyers before payment (owner, 2026-12-08)
@@ -80,5 +79,5 @@ jobs:
         if: always()
         run: |
           if [ -z "$DATABASE_URL" ]; then exit 0; fi
-          pip install -q "psycopg[binary]>=3.2"
+          pip install -q --require-hashes -r requirements.txt
           python -m leadfinder.runs --job ad-shots --result "${{ job.status }}" --summary output/shots-summary.json || { echo "::error::The run could not be recorded (the owner was emailed directly where Resend is set)."; exit 1; }

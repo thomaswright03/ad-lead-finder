@@ -1,3 +1,4 @@
+import { looksLikeImage } from './pictureBytes';
 // A paid flyer stuck on "needs a photo": the owner finds a free photo by hand on Google and adds it
 // here (Thomas, 2026-12-09). The urgent email (site/lib/flyerDone.js) links to /flyers/<order id>.
 
@@ -24,11 +25,11 @@ export const GOOGLE_STEPS = [
 ];
 
 /** What is wrong with these picture files, or '' when they are fine. */
-export function photoProblem(files) {
+export async function photoProblem(files) {
   if (!files.length) return 'Choose a photo first.';
   if (files.length > MAX_PHOTOS) return `Add at most ${MAX_PHOTOS} photos.`;
   for (const f of files) {
-    if (!String(f.type).startsWith('image/')) return `"${f.name}" isn't a picture. Choose a photo (JPG, PNG or similar).`;
+    if (!looksLikeImage(new Uint8Array(await f.slice(0, 16).arrayBuffer()))) return `"${f.name}" isn't a picture. Choose a photo (JPG, PNG or similar).`;
     if (f.size > MAX_FILE) return `"${f.name}" is too large. Try a smaller picture.`;
   }
   return '';

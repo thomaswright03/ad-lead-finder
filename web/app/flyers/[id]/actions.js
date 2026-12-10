@@ -5,6 +5,7 @@ import { requireAuth, requireOwner, who } from '@/lib/auth';
 import { kickOn, startWorkflow } from '@/lib/bot';
 import { sql } from '@/lib/db';
 import { photoProblem, refused } from '@/lib/flyerPhoto';
+import { sniffType } from '@/lib/pictureBytes';
 import { checkPin } from '@/lib/pin';
 
 /**
@@ -12,6 +13,8 @@ import { checkPin } from '@/lib/pin';
  * photos, the unfinished flyer is forgotten, and the flyer maker is started now. It uses the photo
  * as the background, and the finished flyer is emailed to the customer by itself.
  */
+const EXT = { 'image/jpeg': '.jpg', 'image/png': '.png', 'image/gif': '.gif', 'image/webp': '.webp', 'image/heic': '.heic', 'image/avif': '.avif' };
+
 export async function addPhoto(_prev, form) {
   await requireAuth();
   const id = String(form.get('id') || '');
@@ -19,16 +22,17 @@ export async function addPhoto(_prev, form) {
   const why = refused(order);
   if (why) return { error: why };
   const files = form.getAll('photos').filter((f) => f && typeof f === 'object' && f.size > 0);
-  const bad = photoProblem(files);
+  const bad = await photoProblem(files);
   if (bad) return { error: bad };
   const names = [];
   await sql.begin(async (tx) => {
     await tx`delete from order_files where order_id = ${id} and kind = 'photo'`;
     for (const [i, f] of files.entries()) {
-      const ext = (String(f.name).match(/\.[a-z0-9]+$/i)?.[0] || '.jpg').toLowerCase();
-      const name = `${i + 1}${ext}`;
+      const data = Buffer.from(await f.arrayBuffer());
+      const type = sniffType(data.subarray(0, 16)); // the type comes from the bytes, never from the browser
+      const name = `${i + 1}${EXT[type] || '.jpg'}`;
       await tx`insert into order_files (order_id, kind, name, media_type, data)
-               values (${id}, 'photo', ${name}, ${f.type || 'image/jpeg'}, ${Buffer.from(await f.arrayBuffer())})`;
+               values (${id}, 'photo', ${name}, ${type || 'image/jpeg'}, ${data})`;
       names.push(name);
     }
     await tx`update orders set data = jsonb_set(data, '{photoFiles}', ${tx.json(names)}), flyer_status = null, flyer_notes = null

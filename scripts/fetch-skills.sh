@@ -3,7 +3,7 @@
 # ("skills_commit") and points the flyer maker at it (FLYER_EXTRA_SKILLS). Every workflow that
 # makes flyers uses this one script, the golden set included, so a flyer checked by the golden set
 # is made with exactly the skills a paying customer's flyer is made with.
-# With no pin it uses the newest commit and prints a warning naming it, to copy into claude.json.
+# With no pin it REFUSES to download anything (an unreviewed skill is instructions for the flyer maker).
 set -u
 dest="${RUNNER_TEMP:-/tmp}/anthropic-skills"
 repo=$(python -c 'import json;print(json.load(open("claude.json")).get("skills_repo","https://github.com/anthropics/skills"))')
@@ -13,9 +13,8 @@ if [ -n "$pin" ]; then
   git init -q "$dest" && git -C "$dest" fetch -q --depth 1 "$repo" "$pin" && git -C "$dest" checkout -q FETCH_HEAD \
     || { echo "::warning::Could not fetch the pinned design skill ($pin); flyers are made with this repo's skills only."; exit 0; }
 else
-  git clone -q --depth 1 "$repo" "$dest" \
-    || { echo "::warning::Could not fetch the design skill; flyers are made with this repo's skills only."; exit 0; }
-  echo "::warning::claude.json has no skills_commit, so the newest design skill ($(git -C "$dest" rev-parse HEAD)) was used. Put that commit in claude.json to pin it."
+  echo "::error::claude.json has no skills_commit, so no outside design skill is downloaded (an unreviewed skill could change every customer's flyer). Put the reviewed commit in claude.json."
+  exit 1
 fi
 design=$(find "$dest" -type d -name frontend-design 2>/dev/null | head -1)
 if [ -n "$design" ]; then

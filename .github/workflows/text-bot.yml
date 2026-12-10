@@ -57,7 +57,7 @@ jobs:
             echo "::warning::DATABASE_URL or CLAUDE_CODE_OAUTH_TOKEN secret is missing, so the bot did nothing."
             echo "waiting=0" >> "$GITHUB_OUTPUT"; exit 0
           fi
-          pip install -q "psycopg[binary]>=3.2"
+          pip install -q --require-hashes -r requirements.txt
           echo "waiting=$(python -m leadfinder.textbot --check --phone "$ONE_PHONE")" >> "$GITHUB_OUTPUT"
       - uses: actions/setup-node@v7
         if: steps.check.outputs.waiting != '0'
@@ -76,7 +76,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          pip install -q "psycopg[binary]>=3.2"
+          pip install -q --require-hashes -r requirements.txt
           n=$(python -m leadfinder.orders --waiting --older 15)
           if [ "$n" != "0" ]; then
             echo "::warning::$n paid order(s) have waited 15+ minutes for their flyer with no run making it; starting the flyer run."
@@ -87,5 +87,5 @@ jobs:
         if: always()
         run: |
           if [ -z "$DATABASE_URL" ]; then exit 0; fi
-          pip install -q "psycopg[binary]>=3.2"
+          pip install -q --require-hashes -r requirements.txt
           python -m leadfinder.runs --job text-bot --result "${{ job.status }}" || { echo "::error::The run could not be recorded (the owner was emailed directly where Resend is set)."; exit 1; }

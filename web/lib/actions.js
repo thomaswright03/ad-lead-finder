@@ -13,7 +13,7 @@ import { OUTCOMES } from './outcomes';
 import { isOutsideArea } from './dnc';
 import { logOne } from './outcomeSave.js';
 import { markYes, rememberUndo, settleUndo, undoLast } from './undo';
-import { lockedFor, lockedWords, wrongTry } from './loginLimit';
+import { goodTry, lockedFor, lockedWords } from './loginLimit';
 import { addPerson, codeOf, giveOrder, newSetupToken, passwordMatches, peopleTables, personByName, reassign, setPasswordWithToken, worked } from './people';
 import { checkPin } from './pin';
 import { deleteOld, GROUPS } from './records';
@@ -41,17 +41,21 @@ export async function login(_prev, form) {
     };
   }
   if (locked) return { error: lockedWords(locked), values };
-  if (!name) return { error: 'Type your name so your texts show who sent them.', values };
+  if (!name) {
+    await goodTry('app');
+    return { error: 'Type your name so your texts show who sent them.', values };
+  }
   const password = String(form.get('password') || '');
   // Someone with a password of their own signs in with that one. The app's password never signs
   // anyone in under their name, so what they did stays theirs.
   const person = await personByName(name).catch(logged('actions: personByName()', null));
   const right = person ? Boolean(person.active && person.pass_hash && passwordMatches(password, person.pass_hash)) : checkPassword(password);
   if (!right) {
-    await wrongTry('app');
     await new Promise((r) => setTimeout(r, 800)); // slow down guessing
-    return { error: person ? "That name and password didn't work. Check them and try again." : "That password didn't work. Check it and try again.", field: 'password', values };
+    // The same words whether or not the name is a registered caller, so nobody can learn who is one.
+    return { error: "That name and password didn't work. Check them and try again.", field: 'password', values };
   }
+  await goodTry('app');
   await signIn(person ? person.name : name, person ? 'person' : 'owner');
   redirect('/');
 }
@@ -438,6 +442,8 @@ export async function removeLeadTag(form) {
   const id = Number(form.get('lead_id'));
   const tag = cleanTag(form.get('tag'));
   if (!id || !tag) return;
+  // Lifting a number's STOP record is the owner's call, not a caller's (security check round 3, issue 11).
+  if (tag === 'ai-opted-out') await requireOwner();
   const by = await who();
   if ((await removeTag(id, tag)) && tag.startsWith('ai-')) await addNote(id, `${by} removed the ${tag} tag.`, { by });
   if (tag === 'ai-needs-human' && (await botMode()) !== 'off') await startBotRun();

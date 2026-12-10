@@ -1,19 +1,36 @@
-# Weekly checks for out-of-date and known-vulnerable dependencies. Each becomes a pull request
-# that the normal CI (and Golden set, where it applies) tests; nothing is merged by itself.
+# Monthly checks for out-of-date and known-vulnerable dependencies. Updates come as ONE grouped pull
+# request per folder (minor and patch versions only; big version jumps are left for a deliberate
+# upgrade), at most two open at a time, so a first run does not flood the repository or spend CI
+# minutes. Each PR is tested by the normal CI; nothing is merged by itself. Security updates for a
+# known vulnerability still arrive on their own as soon as GitHub reports them.
 version: 2
 updates:
   - package-ecosystem: github-actions
     directory: /
-    schedule: { interval: weekly }
+    schedule: { interval: monthly }
+    open-pull-requests-limit: 2
+    groups: { actions: { patterns: ["*"] } }
   - package-ecosystem: npm
     directory: /web
-    schedule: { interval: weekly }
+    schedule: { interval: monthly }
+    open-pull-requests-limit: 2
+    groups: { web: { patterns: ["*"] } }
+    ignore: [{ dependency-name: "*", update-types: ["version-update:semver-major"] }]
   - package-ecosystem: npm
     directory: /site
-    schedule: { interval: weekly }
+    schedule: { interval: monthly }
+    open-pull-requests-limit: 2
+    groups: { site: { patterns: ["*"] } }
+    ignore: [{ dependency-name: "*", update-types: ["version-update:semver-major"] }]
   - package-ecosystem: npm
     directory: /e2e
-    schedule: { interval: weekly }
+    schedule: { interval: monthly }
+    open-pull-requests-limit: 1
+    groups: { e2e: { patterns: ["*"] } }
+    ignore: [{ dependency-name: "*", update-types: ["version-update:semver-major"] }]
   - package-ecosystem: pip
     directory: /
-    schedule: { interval: weekly }
+    schedule: { interval: monthly }
+    open-pull-requests-limit: 2
+    groups: { python: { patterns: ["*"] } }
+    ignore: [{ dependency-name: "*", update-types: ["version-update:semver-major"] }]
