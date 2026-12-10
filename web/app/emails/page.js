@@ -1,0 +1,203 @@
+import Link from 'next/link';
+import EditDetails from '@/components/EditDetails';
+import EmailBox from '@/components/EmailBox';
+import Nav from '@/components/Nav';
+import { requireAuth, who } from '@/lib/auth';
+import { botTables } from '@/lib/bot';
+import { sql, TZ, today } from '@/lib/db';
+import { cleanEmail, filledEmails } from '@/lib/emailWords';
+import { cannotEmail } from '@/lib/emails';
+import { STATUSES } from '@/lib/outcomes';
+import { codeOf } from '@/lib/people';
+
+export const dynamic = 'force-dynamic';
+export const metadata = { title: 'Emails' };
+
+const initials = (/** @type {unknown} */ name) =>
+  String(name || '?')
+    .replace(/[^A-Za-z0-9 ]/g, ' ')
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((w) => w[0].toUpperCase())
+    .join('') || '@';
+const hue = (/** @type {unknown} */ s) => [...String(s)].reduce((n, c) => (n * 31 + c.charCodeAt(0)) % 360, 7);
+const Avatar = (/** @type {{ name: string, id: unknown }} */ { name, id }) => (
+  <span className="avatar" style={/** @type {import('react').CSSProperties} */ ({ '--h': hue(id) })}>
+    {initials(name)}
+  </span>
+);
+const day = (/** @type {string | Date} */ d) => new Intl.DateTimeFormat('en-CA', { timeZone: TZ }).format(new Date(d));
+const clock = (/** @type {string | Date} */ d) => new Date(d).toLocaleTimeString('en-US', { timeZone: TZ, hour: 'numeric', minute: '2-digit' });
+const dayLabel = (/** @type {string} */ d) =>
+  d === today() ? 'Today' : d === today(-1) ? 'Yesterday' : new Date(`${d}T12:00:00Z`).toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' });
+const when = (/** @type {string | Date} */ d) => (day(d) === today() ? clock(d) : dayLabel(day(d)));
+
+// The Emails box: every business that asked on a call to be emailed (tag email-requested) or was
+// emailed from here, on the left; the emails sent to the open one in the middle, with the box to
+// send the next; its details on the right. Laid out like the texting inbox (/texts).
+/** @param {{ searchParams: Promise<Record<string, string>> }} props */
+export default async function EmailsPage({ searchParams }) {
+  await requireAuth();
+  await botTables();
+  const sp = await searchParams;
+  const q = String(sp.q || '')
+    .trim()
+    .slice(0, 60)
+    .toLowerCase();
+  const open = Number(sp.l) || 0;
+  const all = await sql`
+    select l.id, l.business, l.email, l.status,
+           e.subject, e.status as mail_status, e.created_at as last_at,
+           (select count(*)::int from emails x where x.lead_id = l.id) as sent,
+           exists (select 1 from email_optouts o where o.address = lower(coalesce(l.email, ''))) as opted_out,
+           coalesce((select g.created_at from lead_tags g where g.lead_id = l.id and g.tag = 'email-requested'), l.updated_at) as asked_at
+    from leads l
+    left join lateral (select subject, status, created_at from emails x where x.lead_id = l.id order by created_at desc, id desc limit 1) e on true
+    where exists (select 1 from lead_tags g where g.lead_id = l.id and g.tag = 'email-requested')
+       or exists (select 1 from emails x where x.lead_id = l.id)`;
+  for (const r of all) r.at = r.last_at || r.asked_at;
+  all.sort((/** @type {any} */ a, /** @type {any} */ b) => new Date(b.at).getTime() - new Date(a.at).getTime());
+  const rows = all.filter((/** @type {any} */ r) => !q || `${r.business} ${r.email || ''} ${r.subject || ''}`.toLowerCase().includes(q));
+  const href = (/** @type {Record<string, string>} */ over) => {
+    const p = new URLSearchParams({ ...(q && { q }), ...(open && { l: String(open) }), ...over });
+    for (const [k, v] of [...p]) if (!v) p.delete(k);
+    return `/emails${p.size ? `?${p}` : ''}`;
+  };
+  const [lead] = open ? await sql`select * from leads where id = ${open}` : [];
+  const mails = lead ? await sql`select id, address, subject, body, sent_by, status, error, created_at from emails where lead_id = ${lead.id} order by created_at, id` : [];
+  const blocked = lead ? await cannotEmail(lead) : '';
+  const me = await who();
+  const templates = lead ? filledEmails(lead, await codeOf(me), me) : [];
+  const address = cleanEmail(lead?.email);
+
+  return (
+    <>
+      <Nav current="emails" wide />
+      <main id="main" tabIndex={-1} className={`inbox emails${lead ? ' has-open' : ''}`}>
+        <aside className="pane inbox-list">
+          <div className="pane-head">
+            <h1>Emails</h1>
+          </div>
+          <form className="inbox-search">
+            <input name="q" defaultValue={q} placeholder="Search name, email or subject" />
+          </form>
+          <ul className="convos">
+            {!rows.length && (
+              <li className="none">
+                {all.length ? 'Nothing here.' : 'No emails yet. When someone on a call asks you to email them, tap "Requested an email" and they show up here.'}
+              </li>
+            )}
+            {rows.map((/** @type {any} */ r) => (
+              <li key={r.id}>
+                <Link href={href({ l: String(r.id) })} className={`convo${r.id === lead?.id ? ' on' : ''}`}>
+                  <Avatar name={r.business} id={r.email || r.id} />
+                  <span className="convo-main">
+                    <span className="convo-top">
+                      <b>{r.business}</b>
+                      <small>{when(r.at)}</small>
+                    </span>
+                    <span className="convo-sub">
+                      <small>
+                        {r.subject
+                          ? `${r.mail_status === 'failed' ? 'Not sent: ' : 'You: '}${r.subject}`
+                          : r.email
+                            ? `Waiting for your first email to ${r.email}`
+                            : 'No email address yet'}
+                      </small>
+                      {!r.sent && <span className="tag warn">To email</span>}
+                      {r.opted_out && <span className="tag">Unsubscribed</span>}
+                    </span>
+                  </span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </aside>
+
+        <section className="pane inbox-thread">
+          {!lead && <div className="none big">Pick a business on the left.</div>}
+          {lead && (
+            <>
+              <div className="pane-head">
+                <Link href={href({ l: '' })} className="back" aria-label="Back to the list">
+                  ‹
+                </Link>
+                <Avatar name={lead.business} id={lead.email || lead.id} />
+                <h2>{lead.business}</h2>
+                <Link className="btn details-link" href={`/leads/${lead.id}`}>
+                  Details
+                </Link>
+              </div>
+              <div className="thread">
+                {!mails.length && <p className="none">No emails sent yet. Write the first one below.</p>}
+                {mails.map((/** @type {any} */ m) => (
+                  <div key={m.id} className="msg-wrap">
+                    <div className="msg out">
+                      <div className="mail-card">
+                        <p className="mail-subject">
+                          <b>{m.subject}</b>
+                        </p>
+                        <p className="bubble-text mail-body">{m.body}</p>
+                        <small>
+                          <b className="by">{m.sent_by || 'You'}</b> · to {m.address} · {when(m.created_at)} {day(m.created_at) === today() ? '' : clock(m.created_at)}
+                          {m.status === 'failed' && (
+                            <>
+                              {' '}
+                              · <span className="delivery bad">Not sent: {m.error}</span>
+                            </>
+                          )}
+                        </small>
+                      </div>
+                    </div>
+                  </div>
+                ))}
+              </div>
+              <div className="composer">{blocked ? <p className="notice">{blocked}</p> : <EmailBox key={lead.id} leadId={lead.id} address={address} templates={templates} />}</div>
+            </>
+          )}
+        </section>
+
+        <aside className="pane inbox-info">
+          {lead && (
+            <>
+              <div className="pane-head">
+                <h3>Details</h3>
+              </div>
+              <div className="info">
+                <div className="info-top">
+                  <Avatar name={lead.business} id={lead.email || lead.id} />
+                  <div>
+                    <b>{lead.business}</b>
+                    <small>{[lead.trade, lead.city].filter(Boolean).join(' · ') || 'Local business'}</small>
+                  </div>
+                </div>
+                <div className="tags">
+                  <span className={`pill s-${lead.status}`}>{STATUSES[/** @type {keyof typeof STATUSES} */ (lead.status)] || lead.status}</span>
+                </div>
+                <dl>
+                  <dt>Email</dt>
+                  <dd>{lead.email || 'None yet: add it with Edit details'}</dd>
+                  {lead.phone && (
+                    <>
+                      <dt>Phone</dt>
+                      <dd>
+                        <a href={`tel:+1${lead.phone.replace(/\D/g, '')}`}>{lead.phone}</a>
+                      </dd>
+                    </>
+                  )}
+                  <dt>Replies</dt>
+                  <dd>Go to your own mailbox{process.env.EMAIL_REPLY_TO ? ` (${process.env.EMAIL_REPLY_TO})` : ''}</dd>
+                </dl>
+                <EditDetails key={`e${lead.id}`} lead={lead} />
+                <Link className="btn full" href={`/leads/${lead.id}`}>
+                  Open the full lead
+                </Link>
+              </div>
+            </>
+          )}
+        </aside>
+      </main>
+    </>
+  );
+}

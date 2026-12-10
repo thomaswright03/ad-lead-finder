@@ -52,8 +52,21 @@ export default async function Nav({ current, wide }) {
     console.error('Bot count not read:', e.message);
     return [];
   });
+  // Businesses that asked on a call to be emailed and have not been emailed yet (the Emails tab).
+  const [{ n: toEmail } = { n: 0 }] = await safe(
+    sql`select count(*)::int as n from lead_tags g where g.tag = 'email-requested'
+        and not exists (select 1 from emails e where e.lead_id = g.lead_id and e.status = 'sent')`,
+    [],
+  );
   const call = list.find((s) => s.key === 'call');
-  const badge = { calls: [Number(call?.value) || 0], messages: [noPhone], dnc: [call?.alert ? parseInt(call.alert.text, 10) : 0, true], texts: [unread, true], bot: [bot, true] };
+  const badge = {
+    emails: [toEmail, true],
+    calls: [Number(call?.value) || 0],
+    messages: [noPhone],
+    dnc: [call?.alert ? parseInt(call.alert.text, 10) : 0, true],
+    texts: [unread, true],
+    bot: [bot, true],
+  };
 
   const place = placeOf(current);
   const at = list.findIndex((s) => s.key === place);

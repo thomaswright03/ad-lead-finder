@@ -17,6 +17,7 @@ export const TABS = {
   text: [
     ['waiting', 'Waiting for an answer', '/texts?step=waiting'],
     ['texts', 'All conversations', '/texts'],
+    ['emails', 'Emails', '/emails'],
   ],
   order: [
     ['talking', 'Talking with the bot', '/texts?step=talking'],

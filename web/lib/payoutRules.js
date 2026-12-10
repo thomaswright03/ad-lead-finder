@@ -13,6 +13,7 @@ export const KINDS = {
   import: 'Imported the lead',
   call: 'Logged a call',
   text: 'Sent a text',
+  email: 'Sent an email',
   note: 'Added a note',
   takeover: 'Handed the chat back to the bot',
   edit: 'Edited the lead',
