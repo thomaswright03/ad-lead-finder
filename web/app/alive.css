@@ -240,3 +240,36 @@ kbd { display: none; }
   .rs-money::before { display: none; }
   .fx-win p { transform: translateX(-50%); }
 }
+
+/* ---- Daily call goal (components/CallGoal.js on My profile; a small line under the Call today ring) ---- */
+.card.goal { display: flex; align-items: center; gap: var(--space-6); padding: var(--space-6); position: relative; overflow: hidden; }
+.card.goal::after { content: ""; position: absolute; width: 320px; height: 320px; right: -120px; top: -160px; border-radius: 50%; pointer-events: none; background: radial-gradient(closest-side, color-mix(in srgb, var(--accent) 16%, transparent), transparent); }
+.card.goal.reached::after { background: radial-gradient(closest-side, rgba(245, 184, 61, .22), transparent); }
+.progress.ring.goal-ring { width: 150px; }
+.progress.ring.goal-ring svg { width: 150px; height: 150px; }
+.goal-ring .ring-mid { height: 150px; }
+.progress.ring.goal-ring .ring-mid b { font-size: var(--fs-4xl); }
+.goal-ring .ring-mid span { font-size: var(--fs-xs); }
+.goal-ring .ring-fg { stroke: url(#goal-g); filter: drop-shadow(0 0 7px color-mix(in srgb, var(--accent) 60%, transparent)); }
+.goal-main { flex: 1; min-width: 0; display: grid; gap: var(--space-2); justify-items: start; }
+.goal-kicker { margin: 0; font-size: var(--fs-xs); font-weight: 800; letter-spacing: .1em; text-transform: uppercase; background: linear-gradient(90deg, var(--accent), var(--accent-2)); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.goal-main h2 { margin: 0; font-size: var(--fs-2xl); }
+.goal-words { margin: 0; color: var(--muted); }
+.reached .goal-words { color: #d59a17; font-weight: 700; }
+.goal-bar { width: 100%; max-width: 420px; height: 8px; border-radius: 999px; overflow: hidden; background: color-mix(in srgb, var(--ink) 8%, transparent); }
+.goal-bar i { display: block; height: 100%; border-radius: 999px; background: linear-gradient(90deg, var(--accent), var(--accent-2)); transition: width .8s var(--ease-out); transform-origin: left center; animation: fill .9s var(--ease-out) .3s backwards; }
+.reached .goal-bar i { background: linear-gradient(90deg, #f5b83d, #ffe08a); }
+.goal-form { display: grid; gap: var(--space-2); margin-top: var(--space-2); animation: rise-in .35s var(--ease-out); }
+.goal-form label { font-size: var(--fs-sm); font-weight: 600; }
+.goal-row { display: flex; align-items: center; gap: var(--space-3); flex-wrap: wrap; }
+.goal-row input { width: 110px; font-size: var(--fs-lg); font-weight: 700; font-variant-numeric: tabular-nums; }
+.goal-picks { display: flex; gap: var(--space-2); flex-wrap: wrap; }
+.goal-picks .chip { cursor: pointer; font: inherit; font-size: var(--fs-sm); font-weight: 700; padding: 5px 14px; }
+.goal-picks .chip.on { border-color: var(--accent); color: var(--accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 16%, transparent); }
+.goal-change { margin-top: var(--space-2); }
+.ring-goal { font-size: var(--fs-2xs); font-weight: 700; padding: 3px 10px; border-radius: 999px; text-decoration: none; color: var(--accent); background: color-mix(in srgb, var(--accent) 12%, transparent); font-variant-numeric: tabular-nums; transition: transform var(--t-fast) var(--ease-out); }
+.ring-goal:hover { transform: translateY(-1px); }
+.ring-goal.reached { color: #b07c0c; background: rgba(245, 184, 61, .2); }
+:root[data-theme="dark"] .ring-goal.reached { color: #ffd76a; }
+@media (max-width: 640px) { .card.goal { flex-direction: column; align-items: flex-start; gap: var(--space-4); padding: var(--space-5); } .progress.ring.goal-ring { width: auto; display: grid; grid-template-columns: none; } .progress.ring.goal-ring svg { width: 120px; height: 120px; } .goal-ring .ring-mid { height: 120px; width: 120px; } .progress.ring .ring-goal { grid-column: 2; } }
+@media (prefers-reduced-motion: reduce) { .goal-bar i, .goal-form { animation: none; transition: none; } }

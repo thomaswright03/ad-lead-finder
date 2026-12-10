@@ -3,6 +3,7 @@ import SpanishMark from './SpanishMark';
 import { ViewTransition } from 'react';
 import CountUp from './CountUp';
 import HowSteps from './HowSteps';
+import { callsToday, goalOf } from '@/lib/goal';
 import { requireAuth, who } from '@/lib/auth';
 import { TZ, fmtDate, safe, sql, today } from '@/lib/db';
 import { dncDueSql, dncTable, listedSql } from '@/lib/dnc';
@@ -66,6 +67,9 @@ export default async function Queue({ kind }) {
     ? []
     : await sql`
     select count(*)::int as n from leads l where l.kind = 'call' and l.status in ${sql(OPEN)} and ${listedSql()}`.catch(logged('Queue: Do Not Call listed', []));
+  // The caller's own daily goal (set on My profile), shown under the ring.
+  const goal = isCallKind(kind) && me ? await goalOf(me).catch(logged('Queue: goalOf()', null)) : null;
+  const made = goal ? await callsToday(me).catch(logged('Queue: callsToday()', 0)) : 0;
   const [next, ...rest] = leads;
   const isCall = kind === 'call';
   const total = done + leads.length;
@@ -105,6 +109,11 @@ export default async function Queue({ kind }) {
             <small>
               {done} done{later ? ` · ${later} later` : ''}
             </small>
+            {goal ? (
+              <Link href="/profile" className={`ring-goal${made >= goal ? ' reached' : ''}`} title="Your daily call goal. Change it on My profile.">
+                Goal {made}/{goal}
+              </Link>
+            ) : null}
           </div>
         </div>
         {isCall && dncDue > 0 && (
