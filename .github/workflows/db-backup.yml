@@ -48,7 +48,8 @@ jobs:
         ports: ["5432:5432"]
         options: --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 10
     env:
-      DATABASE_URL: ${{ secrets.DATABASE_URL }}
+      # The backup only needs to read: use the read-only login when BACKUP_DATABASE_URL is set (SECURITY.md, "Separate database logins").
+      DATABASE_URL: ${{ secrets.BACKUP_DATABASE_URL || secrets.DATABASE_URL }}
       BACKUP_PASSPHRASE: ${{ secrets.BACKUP_PASSPHRASE }}
       CALLING_APP_URL: https://lead-calls-parkless.vercel.app
     steps:

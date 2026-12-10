@@ -305,6 +305,12 @@ _TAG = re.compile(r"<[^>]+>")
 _CONTACT_LINK = re.compile(r"""<a\b[^>]*href\s*=\s*["']([^"'#]+)["'][^>]*>(.*?)</a>""", re.I | re.S)
 
 
+def mask_phone(phone: str) -> str:
+    """480-408-4760 -> 480-408-xxxx: run logs are public while the repository is, and a lead's number is not for them."""
+    d = re.sub(r"\D", "", phone or "")[-10:]
+    return f"{d[:3]}-{d[3:6]}-xxxx" if len(d) == 10 else ("none" if not d else "xxxx")
+
+
 def valid_phone(text: str) -> str:
     """A 10-digit US number as 480-555-0199, or '' (area code and exchange can't start with 0 or 1)."""
     digits = re.sub(r"\D", "", text or "")

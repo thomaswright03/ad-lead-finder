@@ -30,6 +30,11 @@ def apply_schema(db) -> None:
     on a connection whose search_path someone emptied (pg_dump does that; on 2026-12-08 a dump
     through the pooler left it empty on a shared connection and every job failed with "no schema
     has been selected to create in")."""
+    row = db.execute("select has_schema_privilege('public', 'create')").fetchone()
+    if row is not None and not row[0]:
+        # A limited login (SECURITY.md, "Separate database logins") cannot create tables and does not try:
+        # the "Apply database schema" workflow applies the schema with the owner's login.
+        return
     with db.transaction():
         db.execute("set local search_path = public")
         db.execute("set local lock_timeout = '30s'")

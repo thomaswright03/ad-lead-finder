@@ -188,3 +188,12 @@ def test_a_maps_lookup_that_times_out_stops_its_container(monkeypatch):
     assert enrich._maps_search("Acme Pools Mesa", None, 5) == []
     name = calls[0][calls[0].index("--name") + 1]
     assert calls[1] == ["docker", "rm", "-f", name]
+
+
+def test_mask_phone_keeps_area_code_and_exchange_only():
+    from leadfinder.enrich import mask_phone
+
+    assert mask_phone("480-408-4760") == "480-408-xxxx"
+    assert mask_phone("(602) 555-0123") == "602-555-xxxx"
+    assert mask_phone("") == "none"
+    assert mask_phone("12") == "xxxx"

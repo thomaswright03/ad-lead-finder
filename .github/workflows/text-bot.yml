@@ -12,6 +12,10 @@ on:
         description: "Only this lead (ten digits). Leave empty for everyone who is waiting."
         required: false
         default: ""
+      ref:
+        description: "Set by the calling app: an opaque reference to one lead (never a phone number, a public run page shows inputs)."
+        required: false
+        default: ""
 
 permissions:
   contents: read
@@ -43,6 +47,7 @@ jobs:
       CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
       CALLING_APP_URL: https://lead-calls-parkless.vercel.app
       ONE_PHONE: ${{ inputs.phone }}
+      ONE_REF: ${{ inputs.ref }}
     steps:
       - name: Note the start time
         run: echo "RUN_STARTED_AT=$(date -u +%Y-%m-%dT%H:%M:%SZ)" >> "$GITHUB_ENV"
@@ -58,7 +63,7 @@ jobs:
             echo "waiting=0" >> "$GITHUB_OUTPUT"; exit 0
           fi
           pip install -q --require-hashes -r requirements.txt
-          echo "waiting=$(python -m leadfinder.textbot --check --phone "$ONE_PHONE")" >> "$GITHUB_OUTPUT"
+          echo "waiting=$(python -m leadfinder.textbot --check --phone "$ONE_PHONE" --ref "$ONE_REF")" >> "$GITHUB_OUTPUT"
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         if: steps.check.outputs.waiting != '0'
         with:
@@ -67,12 +72,12 @@ jobs:
         if: steps.check.outputs.waiting != '0'
         run: |
           npm install -g --silent "@anthropic-ai/claude-code@$(python -m leadfinder.pins cli)"   # pinned in claude.json
-          python -m leadfinder.textbot --phone "$ONE_PHONE"
+          python -m leadfinder.textbot --phone "$ONE_PHONE" --ref "$ONE_REF"
       # Safety net for paid flyers: the site starts the flyer run the moment an order is paid, but if
       # that start failed (an expired token, GitHub down), an order paid 15+ minutes ago with no run
       # making it gets one now, instead of waiting for the next lead run (up to about 16 hours).
       - name: Start the flyer run for paid orders still waiting
-        if: env.DATABASE_URL != '' && env.ONE_PHONE == ''
+        if: env.DATABASE_URL != '' && env.ONE_PHONE == '' && env.ONE_REF == ''
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
