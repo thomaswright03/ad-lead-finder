@@ -1,21 +1,28 @@
-import { createHash, timingSafeEqual } from 'node:crypto';
+import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
 import { cookies } from 'next/headers';
 import { redirect } from 'next/navigation';
-import { nameKey } from './payoutRules';
+import { sql } from './db';
 import { logged } from './log.js';
+import { ensureSchema } from './schema';
 
 // Two ways in:
 //  - the owner: the app's password (APP_PASSWORD) plus a name,
 //  - a person added on the Payouts page: their own name and their own password.
-// The cookie says who is signed in and as what, and is signed with the app's password, which
-// only the owner knows. So a person cannot change the name on their own cookie to someone else's.
+// Signing in makes a long random session id. The browser keeps the id in a cookie; the database keeps
+// only its hash (table sessions) with the role, the name and when it ends. So the cookie says nothing
+// about any password, signing out really ends it, and a stolen id stops working at the expiry. The
+// name shown comes from the database, never from a cookie the person could edit.
 const COOKIE = 'crm_auth';
-const NAME = 'crm_name'; // who is using the app, so each text can show who sent it
+const NAME = 'crm_name'; // for display only; nothing trusts it
+const DAYS = 30;
 const token = (pw) => createHash('sha256').update(`lead-crm:${pw}`).digest('hex');
-const signed = (role, name) =>
-  `${role}.${createHash('sha256')
-    .update(`lead-crm:${process.env.APP_PASSWORD}:${role}:${nameKey(name)}`)
-    .digest('hex')}`;
+/** @param {unknown} id */
+const idHash = (id) =>
+  createHash('sha256')
+    .update(`session:${String(id)}`)
+    .digest('hex');
+/** @param {unknown} id */
+const validId = (id) => /^[\w-]{43}$/.test(String(id || ''));
 
 export function passwordSet() {
   return Boolean(process.env.APP_PASSWORD);
@@ -42,31 +49,35 @@ export async function signIn(name, role = 'owner') {
     httpOnly: true,
     sameSite: /** @type {'lax'} */ ('lax'),
     secure: process.env.NODE_ENV === 'production',
-    maxAge: 60 * 60 * 24 * 30,
+    maxAge: 60 * 60 * 24 * DAYS,
     path: '/',
   };
+  const id = randomBytes(32).toString('base64url');
+  await ensureSchema();
+  await sql`delete from sessions where expires_at < now()`;
+  await sql`insert into sessions (id_hash, app, role, name, expires_at)
+            values (${idHash(id)}, 'app', ${role}, ${cleanName(name)}, now() + make_interval(days => ${DAYS}))`;
   const jar = await cookies();
-  jar.set(COOKIE, signed(role, cleanName(name)), opts);
+  jar.set(COOKIE, id, opts);
   jar.set(NAME, cleanName(name), opts);
 }
 
 /** 'owner', 'person', or null when not signed in. */
 export async function session() {
   if (!passwordSet()) return null;
-  const jar = await cookies();
-  const c = jar.get(COOKIE)?.value;
-  const name = cleanName(jar.get(NAME)?.value);
-  if (!c) return null;
-  // Signed in before people had their own passwords: the cookie proves the app's password.
-  if (c === token(process.env.APP_PASSWORD)) return name ? { role: 'owner', name } : null;
-  if (!name) return null;
-  for (const role of ['owner', 'person']) if (c === signed(role, name)) return { role, name };
-  return null;
+  const id = (await cookies()).get(COOKIE)?.value;
+  if (!validId(id)) return null;
+  // The database not answering means nobody can be told apart: signed out, and the login page says why.
+  const row = await ensureSchema()
+    .then(() => sql`select role, name from sessions where id_hash = ${idHash(id)} and app = 'app' and expires_at > now()`)
+
+    .then((/** @type {any[]} */ r) => r[0], logged('auth: reading the session', null));
+  return row?.name ? { role: row.role, name: row.name } : null;
 }
 
 /** The name the person signed in with. */
 export async function who() {
-  return cleanName((await cookies()).get(NAME)?.value);
+  return (await session().catch(logged('auth: session()', null)))?.name || '';
 }
 
 /** True for the owner. A person with their own password is not the owner. */
@@ -76,8 +87,20 @@ export async function isOwner() {
 
 export async function signOut() {
   const jar = await cookies();
+  const id = jar.get(COOKIE)?.value;
+  if (validId(id)) await sql`delete from sessions where id_hash = ${idHash(id)}`.catch(logged('auth: ending the session', null));
   jar.delete(COOKIE);
   jar.delete(NAME);
+}
+
+/**
+ * Ends every signed-in browser of the calling app (Settings > Sign out everywhere), or only one person's.
+ * @param {string} [name]
+ */
+export async function endSessions(name) {
+  await ensureSchema();
+  if (name) await sql`delete from sessions where app = 'app' and lower(name) = lower(${cleanName(name)})`;
+  else await sql`delete from sessions where app = 'app'`;
 }
 
 /** Call at the top of every page and action. Without APP_PASSWORD nothing is shown at all. */

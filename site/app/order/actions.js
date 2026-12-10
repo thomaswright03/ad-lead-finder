@@ -30,10 +30,6 @@ async function reusable(id, email) {
 
 /** @param {unknown} _prev @param {FormData} fd */
 export async function placeOrder(_prev, fd) {
-  // Before anything is read or saved: too many orders from one address in an hour are refused.
-  const values0 = Object.fromEntries([...fd.entries()].filter(([, v]) => typeof v === 'string'));
-  if (await orderTooMany().catch(logged('order: the hourly limit check', false))) return { error: orderLimitWords, errors: {}, values: values0 };
-  await purgeStaleUnpaid().catch(logged('order: removing old unpaid orders', 0));
   const pkg = findPackage(text(fd, 'package'));
   const typed = text(fd, 'promo', 40);
   const promo = await promoForAnyone(typed);
@@ -90,6 +86,11 @@ export async function placeOrder(_prev, fd) {
     const n = Object.keys(errors).length;
     return { error: n === 1 ? 'Please fix the box marked below.' : `Please fix the ${n} boxes marked below.`, errors, values };
   }
+
+  // The order is good and is about to be saved (pictures and a payment page cost something): more than
+  // 10 of these an hour from one address are refused. Forms with mistakes are not counted.
+  if (await orderTooMany().catch(logged('order: the hourly limit check', false))) return { error: orderLimitWords, errors: {}, values };
+  await purgeStaleUnpaid().catch(logged('order: removing old unpaid orders', 0));
 
   let saved = false;
   try {

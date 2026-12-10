@@ -2,13 +2,16 @@
 // reading code. Each round REPLACES this content: the date, the frontend changes first (what you
 // will see and where), then everything that changed.
 export const LATEST = {
-  date: 'December 9, 2026 (security check: round 1, fix 2)',
+  date: 'December 9, 2026 (security check, round 1: fixes 1 to 3)',
   frontend: [
+    'Calling app, Settings: a new "Signed-in browsers" card with a "Sign out everywhere" button. It signs every browser out of the app, this one included, and sends you to the sign-in page.',
+    'Everyone is signed out once when this goes live and signs in again with the same password. "Sign out" now really ends the session.',
     'Order site, order form: someone who sends more than 10 orders in an hour from one connection now sees "Too many orders from this connection in the last hour" at the top of the form. Everything they typed stays in the boxes.',
   ],
   all: [
-    'Security: the public order form accepts at most 10 orders an hour from one internet address, so a script cannot fill the database with pictures or open thousands of payment pages.',
-    'Security: website orders that were never paid are deleted with their pictures after 7 days. Orders made on a call or by text are kept, because their pay link may be used later.',
+    'Security: the flyer maker and the ad-screenshot reader (Claude) now run with only their own Claude login. They no longer receive the database address, the email key or any other secret, so text a stranger types on the order form cannot lead them to reveal one.',
+    'Security: the public order form accepts at most 10 orders an hour from one internet address. Website orders that were never paid are deleted with their pictures after 7 days; orders made on a call or by text are kept.',
+    'Security: sign-in cookies used to be a scrambled copy of the password and lasted 30 days no matter what. Now each sign-in gets its own random session, stored (hashed) in the database with an expiry. The cookie reveals nothing about the password, signing out ends the session, and the name shown on texts and calls comes from the session, not from a cookie that could be edited. When a person sets a new password, their sessions end. The same applies to the order inbox on the order site.',
   ],
 };
 

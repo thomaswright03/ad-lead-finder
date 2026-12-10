@@ -53,12 +53,15 @@ export const lockedWords = (minutes) => `Too many wrong tries. Try again in ${mi
 export const ORDER_MAX = 10;
 const ORDER_WINDOW_MINUTES = 60;
 
-/** Counts this try and says whether this address is over the hourly limit. `from` is for tests. */
+/**
+ * Counts this try and says whether this address is over the hourly limit.
+ * @param {string} [from] the address, for tests; otherwise read from the request
+ */
 export async function orderTooMany(from) {
   const ip = from || (await address());
   if (!dbOn()) {
     const key = `order:${ip}`;
-    const win = (mem.get(key) || []).filter((t) => t > Date.now() - ORDER_WINDOW_MINUTES * 60000);
+    const win = (mem.get(key) || []).filter((/** @type {number} */ t) => t > Date.now() - ORDER_WINDOW_MINUTES * 60000);
     mem.set(key, [...win, Date.now()]);
     return win.length >= ORDER_MAX;
   }

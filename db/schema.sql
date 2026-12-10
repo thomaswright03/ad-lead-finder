@@ -251,6 +251,19 @@ create table if not exists login_tries (
   at      timestamptz not null default now()
 );
 
+-- Signed-in browsers of both apps (web/lib/auth.js, site/lib/auth.js). The browser holds a long random
+-- id; only its hash is stored here, so reading this table does not let anyone sign in. A row ends at
+-- expires_at or when the person signs out, and "Sign out everywhere" on Settings deletes them all.
+create table if not exists sessions (
+  id_hash    text primary key,
+  app        text not null,                              -- 'app' (calling app) or 'orders' (order inbox)
+  role       text not null,                              -- 'owner' or 'person'
+  name       text not null default '',
+  created_at timestamptz not null default now(),
+  expires_at timestamptz not null
+);
+create index if not exists sessions_expires_idx on sessions (expires_at);
+
 -- Versions 2 and 3 of a 3-pack order. Version 1 is on the order's own row.
 create table if not exists order_flyers (
   order_id text not null references orders(id) on delete cascade,

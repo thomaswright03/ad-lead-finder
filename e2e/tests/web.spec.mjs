@@ -205,3 +205,42 @@ test('/admin has an Important "Texts to leads go out" row, Down without Twilio',
   const row = page.locator('.status-row', { hasText: 'Texts to leads go out' });
   await expect(row).toContainText(/down/i);
 });
+
+test('signing out ends the session: a copied cookie stops working, and so does the old password-hash cookie', async ({ page, context }) => {
+  await signIn(page);
+  const mine = (await context.cookies()).find((c) => c.name === 'crm_auth');
+  expect(mine.value).not.toBe(createHash('sha256').update(`lead-crm:${PASSWORDS.app}`).digest('hex'));
+  await page.goto(`${WEB}/settings`);
+  await expect(page.locator('h1')).not.toHaveCount(0);
+  await page.locator('.side-me button').click();
+  await page.waitForURL(`${WEB}/login`);
+  // Put the copied cookie back, as someone who had seen it would.
+  await context.addCookies([
+    { name: 'crm_auth', value: mine.value, url: WEB },
+    { name: 'crm_name', value: 'Tester', url: WEB },
+  ]);
+  await page.goto(`${WEB}/settings`);
+  await page.waitForURL(`${WEB}/login`);
+  // The old cookie was the app password's own hash: it must not sign anyone in.
+  const old = createHash('sha256').update(`lead-crm:${PASSWORDS.app}`).digest('hex');
+  await context.addCookies([{ name: 'crm_auth', value: old, url: WEB }]);
+  await page.goto(`${WEB}/settings`);
+  await page.waitForURL(`${WEB}/login`);
+});
+
+test('"Sign out everywhere" signs every browser out', async ({ page, browser }) => {
+  await signIn(page);
+  const other = await browser.newContext();
+  const second = await other.newPage();
+  await second.goto(`${WEB}/login`);
+  await second.fill('input[name=name]', 'Second');
+  await second.fill('input[name=password]', PASSWORDS.app);
+  await second.locator('form button').click();
+  await second.waitForURL(`${WEB}/`);
+  await page.goto(`${WEB}/settings`);
+  await page.getByRole('button', { name: 'Sign out everywhere' }).click();
+  await page.waitForURL(`${WEB}/login`);
+  await second.goto(`${WEB}/settings`);
+  await second.waitForURL(`${WEB}/login`);
+  await other.close();
+});

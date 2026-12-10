@@ -1,4 +1,5 @@
 import { createHash, randomBytes, scryptSync, timingSafeEqual } from 'node:crypto';
+import { endSessions } from './auth';
 import { sql } from './db';
 import { ensureSchema } from './schema';
 import { creditFor, KINDS, nameKey } from './payoutRules';
@@ -68,6 +69,7 @@ export async function setPasswordWithToken(token, password) {
   if (!p) return { error: 'This setup link has been used or has run out. Ask for a new one.' };
   if (String(password || '').length < MIN_PASSWORD) return { error: `Use at least ${MIN_PASSWORD} characters.` };
   await sql`update people set pass_hash = ${hashPassword(password)}, setup_hash = null, setup_expires = null where key = ${p.key}`;
+  await endSessions(p.name); // a new password signs that person out everywhere
   return { ok: true, name: p.name };
 }
 

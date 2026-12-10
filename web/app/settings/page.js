@@ -8,7 +8,7 @@ import { fmtTime, today } from '@/lib/db';
 import { mailOn } from '@/lib/mail';
 import { pinSet } from '@/lib/pin';
 import { flyerHold, restoreTested } from '@/lib/settings';
-import { flyerHoldAction, restoreTestedAction } from '@/lib/settingsActions';
+import { flyerHoldAction, restoreTestedAction, signOutEverywhereAction } from '@/lib/settingsActions';
 import { twilioOn } from '@/lib/twilio';
 import { logged } from '@/lib/log';
 import { MIN_TOKEN_LENGTH, tokenProblem } from '@/lib/statusCore';
@@ -84,6 +84,14 @@ export default async function Settings() {
           <form action={flyerHoldAction}>
             <input type="hidden" name="hold" value={hold ? 'off' : 'on'} />
             <button className={`btn${hold ? ' primary' : ''}`}>{hold ? 'Send flyers automatically again' : 'Hold flyer emails for me'}</button>
+          </form>
+        </section>
+
+        <section className="card">
+          <h2>Signed-in browsers</h2>
+          <p className="muted">Lost a phone, or used a shared computer? This signs everyone out of this app, including you. Sign back in with your password.</p>
+          <form action={signOutEverywhereAction}>
+            <button className="btn">Sign out everywhere</button>
           </form>
         </section>
 
