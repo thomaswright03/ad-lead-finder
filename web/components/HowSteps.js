@@ -8,6 +8,7 @@ const ICONS = {
   tap: 'M9 9V4.5a1.5 1.5 0 0 1 3 0V10l3.6.8c1 .2 1.6 1.2 1.4 2.2l-.8 3.7c-.2.8-.9 1.3-1.7 1.3H9.8c-.6 0-1.1-.3-1.4-.8L5.6 13c-.5-.8.3-1.8 1.2-1.4L9 12.6',
   next: 'M4 10h10m-4-5 5 5-5 5',
   find: 'M8.5 3.5a5 5 0 1 1 0 10 5 5 0 0 1 0-10zm3.6 8.6 4.4 4.4',
+  shot: 'M6 3.5h8c.8 0 1.5.7 1.5 1.5v10c0 .8-.7 1.5-1.5 1.5H6c-.8 0-1.5-.7-1.5-1.5V5c0-.8.7-1.5 1.5-1.5zm-1.5 9 3-3 2.5 2.5 2-2 3.5 3.5',
   chat: 'M4 5.5C4 4.7 4.7 4 5.5 4h9c.8 0 1.5.7 1.5 1.5v6c0 .8-.7 1.5-1.5 1.5H9l-3.5 3v-3h0c-.8 0-1.5-.7-1.5-1.5z',
 };
 
@@ -17,6 +18,11 @@ const STEPS = {
     ['tap', 'Tap what happened'],
     ['next', 'Next one appears'],
   ],
+  shot: [
+    ['shot', 'Screenshot the ad'],
+    ['chat', 'Text it to the number'],
+    ['phone', 'It lands in Call today'],
+  ],
   message: [
     ['find', 'Find their page'],
     ['chat', 'Message them yourself'],
@@ -24,7 +30,7 @@ const STEPS = {
   ],
 };
 
-/** @param {{ kind: 'call' | 'message' }} props */
+/** @param {{ kind: 'call' | 'message' | 'shot' }} props */
 export default function HowSteps({ kind }) {
   return (
     <ol className="how" aria-label="How this page works">
