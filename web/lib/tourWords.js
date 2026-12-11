@@ -1,0 +1,501 @@
+// The words of the Get Started help: the welcome card shown on a first visit, the guided tour of
+// Call today, and the Get Started page (app/start/page.js). No database here, so it can be tested
+// alone. Every entry says who it is for, so a salesperson is never shown an owner-only page.
+//
+// who: 'owner' (signed in with the app's password), 'partner' (a person set to Partner on Payouts)
+// or 'person' (a salesperson). An entry or step without `only` is for everyone.
+
+/** @typedef {'owner' | 'partner' | 'person'} Who */
+
+/** @param {{ only?: Who[] }} x @param {Who} who */
+const isFor = (x, who) => !x.only || x.only.includes(who);
+
+// ---- Welcome ----------------------------------------------------------------------------------
+
+/** @param {Who} who */
+export function welcomeFor(who) {
+  return {
+    title: 'Welcome to Lead calls',
+    line: 'This app helps you call local businesses that run weak Facebook and Instagram ads, and sell them a better flyer.',
+    things: [
+      { icon: 'phone', text: 'Call the businesses on today’s list, then tap what happened.' },
+      { icon: 'chat', text: 'Let the texting bot follow up, take the order and send the pay link.' },
+      who === 'owner'
+        ? { icon: 'money', text: 'Watch the orders, the results and what you owe your people.' }
+        : { icon: 'money', text: 'Track your leads and your share of each flyer you sell.' },
+    ],
+  };
+}
+
+// ---- Guided tour ------------------------------------------------------------------------------
+// One step per thing worth knowing on Call today, in the order a caller meets them. `sel` is the
+// element that is lit up; a step whose element is not on the page (an empty queue has no call card)
+// is left out. `side: true` is in the side menu, which a phone has to open first.
+
+/** @type {{ sel: string, title: string, text: string, side?: boolean, only?: Who[] }[]} */
+const STEPS = [
+  {
+    sel: '.side-steps',
+    side: true,
+    title: 'Your pipeline',
+    text: 'Every sale goes through these 7 steps, top to bottom. The number on each one is what is waiting there right now. Tap a step to open it.',
+  },
+  { sel: '.pagehead .how', title: 'How calling works', text: 'Call the business, tap what happened, and the next one appears. That is the whole job on this page.' },
+  {
+    sel: '.pagehead .progress',
+    title: 'Today so far',
+    text: 'How many calls are left today and how many you have done. Set a daily goal on My profile and it shows here too.',
+  },
+  {
+    sel: '.lead-in .cc-reach',
+    title: 'Call, and see their ad',
+    text: 'Tap Call and your phone dials them. “See their ads” opens the ad they are running now, so you know what to talk about.',
+  },
+  { sel: '.lead-in .cc-say', title: 'What to say', text: 'A short script for the call. Read it as it is, or say it in your own words.' },
+  {
+    sel: '.lead-in .cc-outcome',
+    title: 'Tap what happened',
+    text: 'After the call, tap Answered or Didn’t Answer, then what happened. Interested hands them to the texting bot. A wrong tap can be undone for 10 seconds.',
+  },
+  { sel: '.lead-in .cc-more', title: 'More about this lead', text: 'Their ad, what is weak about it, tags, and Edit details if a name or number is wrong.' },
+  { sel: 'main .list', title: 'Up next', text: 'The businesses after this one. Follow-ups that are due come first. Tap one to open its page.' },
+  {
+    sel: '.side-steps a[href="/texts?step=waiting"]',
+    side: true,
+    title: 'Texts',
+    text: 'Once they say yes, the bot texts them and takes the order. Every reply lands in the inbox here, and “Needs you” means the bot wants a person.',
+  },
+  {
+    sel: '.side-steps a[href="/flyers"]',
+    side: true,
+    title: 'Flyer made',
+    text: 'After they pay, the flyer is made and emailed to them by itself, usually in 2 to 15 minutes.',
+  },
+  {
+    sel: '.side-steps a[href="/payouts"]',
+    side: true,
+    title: 'Payout',
+    text: 'Your share of each flyer you sold. It asks for your password before it opens.',
+    only: ['person', 'partner'],
+  },
+  {
+    sel: '.side-steps a[href="/payouts"]',
+    side: true,
+    title: 'Payout',
+    text: 'What you owe each of your people for the flyers they sold. It asks for your PIN before it opens.',
+    only: ['owner'],
+  },
+  {
+    sel: '.side-help',
+    side: true,
+    title: 'Get Started',
+    text: 'Every feature explained in plain words. You can watch this tour again from there any time.',
+  },
+];
+
+/** @param {Who} who */
+export const tourFor = (who) => STEPS.filter((s) => isFor(s, who)).map(({ only: _only, ...s }) => s);
+
+// ---- Get Started page -------------------------------------------------------------------------
+
+/** @typedef {{ id: string, name: string, what: string, how: string[], tip?: string, only?: Who[] }} Entry */
+
+/** @type {{ id: string, name: string, entries: Entry[] }[]} */
+const GUIDE = [
+  {
+    id: 'around',
+    name: 'Finding your way',
+    entries: [
+      {
+        id: 'menu',
+        name: 'The menu and the pipeline',
+        what: 'To see where every business is, from found to paid, and jump to any step.',
+        how: [
+          'The menu on the left lists the 7 steps a sale goes through, in order: Find leads, Call, First text, Order by text, Pay, Flyer made and Payout.',
+          'The small line under each step says what is waiting there now. A red dot means something there needs you.',
+          'Tap a step to open it. The tabs across the top are that step’s pages.',
+          'On a phone, tap the ☰ button in the top left corner to open the menu.',
+        ],
+        tip: 'On a computer, the arrow at the top of the menu folds it into a narrow strip to give the page more room.',
+      },
+      {
+        id: 'theme',
+        name: 'Light and dark look',
+        what: 'To make the app light, dark, or match your device.',
+        how: ['Near the bottom of the menu, tap Theme.', 'Each tap moves to the next choice: Auto, Light, Dark.'],
+        tip: 'Auto follows your phone or computer’s own setting.',
+      },
+    ],
+  },
+  {
+    id: 'calling',
+    name: 'Calling',
+    entries: [
+      {
+        id: 'call-today',
+        name: 'Call today',
+        what: 'Your list of businesses to call today, best ones first.',
+        how: [
+          'Open Call in the menu. It is also the first page you see after signing in.',
+          'The big card at the top is the business to call now. “Up next” lists the rest.',
+          'Call them, tap what happened, and the next business moves up.',
+          'The ring at the top right shows how many are left and how many you have done today.',
+        ],
+        tip: 'Follow-ups that are due today come before new leads. New leads arrive after each lead finder run, about 6:17 AM and 2:17 PM.',
+      },
+      {
+        id: 'call-card',
+        name: 'Making a call',
+        what: 'Everything you need for one call, in one card.',
+        how: ['Tap “See their ads” to look at the ad they are running now.', 'Tap the green Call button. Your phone dials the number.', 'Follow “What to say” while you talk.'],
+        tip: 'A grey “Taken” button means another caller has this lead open, or it is someone else’s lead. That way nobody phones a business twice.',
+      },
+      {
+        id: 'what-happened',
+        name: 'Logging what happened',
+        what: 'To record how the call went, so the app knows what to do next.',
+        how: [
+          'Tap Answered or Didn’t Answer.',
+          'Tap what happened. The small line under each button says what it does, for example “Back in the queue tomorrow”.',
+          'To keep a note, tap “Add a note” first. You can also pick a follow-up date there; left blank, the usual wait is used.',
+        ],
+        tip: 'With a keyboard: A for Answered, D for Didn’t Answer, then the number of the button. Tapped the wrong one? Press Undo on the bar at the bottom within 10 seconds.',
+      },
+      {
+        id: 'interested',
+        name: 'Interested: hand it to the texting bot',
+        what: 'When they say yes to getting a text, so the bot follows up for you.',
+        how: [
+          'On the call, ask if you can text them some examples.',
+          'If they say yes, tap Answered, then Interested.',
+          'When the 10 seconds to undo are up, the bot sends them the first text.',
+        ],
+        tip: 'Only tap Interested when they really said yes to texts. Between 8 PM and 8 AM the first text waits until morning.',
+      },
+      {
+        id: 'buy-now',
+        name: 'Wants to buy now',
+        what: 'To take an order on the phone and give them a pay link.',
+        how: [
+          'Tap Answered, then Wants to buy now.',
+          'Pick the package and fill in the boxes with them, then tap Take the order.',
+          'Their pay link is texted to them (and emailed, if you typed an email). Ask them to open it while you are still on the phone. Copy link is there too.',
+          'Tap Done when you hang up.',
+        ],
+        tip: 'Never take a card number on the phone. They always pay on the secure payment page the link opens.',
+      },
+      {
+        id: 'email-requested',
+        name: 'Requested an email',
+        what: 'When they would rather get an email than a text.',
+        how: [
+          'Tap Answered, then Requested an email.',
+          'Type the email address they give you.',
+          'Tap Save and send email. The first email goes out within about 15 seconds, and their replies show on the Emails tab.',
+        ],
+        tip: 'If the app says the address can’t get email, read it back to them. If it really is what they said, tap Bad email and they are called again tomorrow.',
+      },
+      {
+        id: 'lead-page',
+        name: 'A lead’s own page',
+        what: 'To see everything about one business in one place.',
+        how: [
+          'Tap a business name anywhere in the app.',
+          'Open “More about this lead” for their ad, what is weak about it, and their tags.',
+          'Use Edit details to fix a wrong name, phone number or email.',
+          'History lists every call, text and note so far.',
+        ],
+      },
+      {
+        id: 'ownership',
+        name: 'Your leads and the shared pool',
+        what: 'So two people never call the same business.',
+        how: [
+          'While you have a lead open on Call today, it is held for you and others see “Taken by” your name.',
+          'Once you log a call on a lead, its callbacks and follow-ups are yours, and others see it as your lead.',
+          'If you do not follow up for 3 days after the follow-up day, it goes back to the shared pool. Call today warns you before that happens.',
+        ],
+      },
+      {
+        id: 'no-phone',
+        name: 'No phone',
+        what: 'Businesses with no phone number found, to reach on their Facebook or Instagram page instead.',
+        how: ['Open Call, then the No phone tab.', 'Open their page from the card and message them yourself.', 'Come back and tap what happened, for example Message sent.'],
+      },
+      {
+        id: 'dnc',
+        name: 'Do Not Call check',
+        what: 'Keeps you from calling numbers on the National Do Not Call Registry.',
+        how: [
+          'Numbers on the list are kept out of Call today by themselves.',
+          'A lead marked “Needs a Do Not Call check” has its Call button hidden until it is checked.',
+          'Open Call, then the Do Not Call tab, to see where your leads stand.',
+        ],
+        tip: 'Tapping DO NOT CONTACT AGAIN on a call puts that number on your own no-call list for good.',
+      },
+      {
+        id: 'dnc-owner',
+        name: 'Updating the Do Not Call list',
+        what: 'To keep the registry list fresh, as the law requires.',
+        how: [
+          'Download a fresh list for your area codes from the registry at least every 31 days.',
+          'Open Call, then Do Not Call, and import it under “Run the check”.',
+          'New leads are checked against it as they come in, until you import the next one.',
+        ],
+        tip: 'The page tells you when the next download is due.',
+        only: ['owner'],
+      },
+    ],
+  },
+  {
+    id: 'leads',
+    name: 'Finding leads',
+    entries: [
+      {
+        id: 'find',
+        name: 'Found today and All leads',
+        what: 'To see the new businesses that were found and search every lead.',
+        how: [
+          'The lead finder looks for weak ads by itself twice a day.',
+          'Open Find leads in the menu. Found today shows what is new.',
+          'All leads lets you search by business, phone or city, and filter by status.',
+        ],
+      },
+      {
+        id: 'import-list',
+        name: 'Import a list',
+        what: 'To add leads of your own.',
+        how: ['Open Find leads, then Import.', 'Under “Add a list”, put one business per line, each with a name and a phone number.', 'Add them. They join Call today.'],
+        tip: 'A number that is already in the app is not added twice.',
+      },
+      {
+        id: 'screenshots',
+        name: 'Text a screenshot of a weak ad',
+        what: 'The fastest way to add a business you spot yourself.',
+        how: [
+          'See a weak Instagram or Facebook ad? Take a screenshot.',
+          'Text the picture to the number shown on the Import page.',
+          'The business goes straight to the top of Call today. The phone number is read off the ad, or found on Google Maps.',
+        ],
+        tip: 'Only the phones listed under “Phones that can text screenshots” on the Import page can do this. Up to 4 pictures a text.',
+        only: ['owner'],
+      },
+    ],
+  },
+  {
+    id: 'texts',
+    name: 'Texts and emails',
+    entries: [
+      {
+        id: 'inbox',
+        name: 'Texts (the inbox)',
+        what: 'To read and answer every text conversation.',
+        how: [
+          'Open First text in the menu, then All conversations.',
+          'Use the tabs Unread, All, Starred and Needs you, the search box, or “Filter by tag” to find one.',
+          'Tap a conversation. The Details panel on the right shows the business and its tags.',
+          'Type in the box at the bottom and tap Send text, or start from “Use one of your scripts”.',
+        ],
+        tip: 'A green Bot chip means the bot is handling that conversation. To text into it yourself, tap Step in? Your text stops the bot there.',
+      },
+      {
+        id: 'needs-you',
+        name: 'Bot and Needs you',
+        what: 'To see what the texting bot is doing, and answer the conversations it left for a person.',
+        how: [
+          'Open Order by text, then Bot and Needs you.',
+          '“Needs you” lists conversations the bot handed over. Open one and answer it.',
+          'When you are done, tap Give back to bot.',
+          'If the bot wrote a text for a person to check, edit it if you like, then tap Send the bot’s text or Dismiss.',
+        ],
+        tip: 'The bot only texts businesses tagged OK to text. When they go quiet it nudges them after 23 hours and once more 3 days later.',
+      },
+      {
+        id: 'bot-mode',
+        name: 'Turning the bot on or off',
+        what: 'To choose how much the texting bot does by itself.',
+        how: [
+          'Open Order by text, then Bot and Needs you.',
+          'Pick Off (it sends nothing), Drafts only (it writes texts for you to send) or On (it texts by itself).',
+          'Add your own phone under “Your test numbers” to try the bot on yourself first.',
+        ],
+        only: ['owner'],
+      },
+      {
+        id: 'emails',
+        name: 'Emails',
+        what: 'To follow up with businesses that asked for an email.',
+        how: [
+          'Open First text, then the Emails tab.',
+          '“To email” marks a business that asked for an email but has not been sent one yet.',
+          'Tap a business, write your email or pick one of your email scripts, and send it. Their replies show here too.',
+        ],
+        tip: 'Every email gets your business name, mailing address and an unsubscribe link at the bottom by itself.',
+      },
+    ],
+  },
+  {
+    id: 'money',
+    name: 'Orders and money',
+    entries: [
+      {
+        id: 'pay',
+        name: 'Has the pay link',
+        what: 'Businesses that got a pay link but have not paid yet.',
+        how: ['Open Pay in the menu.', 'Tap a conversation to see where it stands.', 'If they went quiet, send a friendly text.'],
+      },
+      {
+        id: 'flyers',
+        name: 'Flyer made (orders)',
+        what: 'To see every paid order and where its flyer is.',
+        how: [
+          'Open Flyer made in the menu.',
+          'Each row shows the business, what they bought, when they paid, the flyer, and when it was emailed to them.',
+          'If an order needs you (for example, no photo was found), open it and add a photo. The page shows how to find a free one.',
+        ],
+        tip: 'A flyer is made and emailed by itself, usually 2 to 15 minutes after payment.',
+      },
+      {
+        id: 'payouts',
+        name: 'Payouts',
+        what: 'To see your share of each flyer you sold.',
+        how: [
+          'Open Payout in the menu and type your password to unlock it. It stays open for 10 minutes.',
+          'Use the arrows to pick a month.',
+          'Tap Lock Payouts when you are done.',
+        ],
+        tip: 'A sale is yours when you imported the lead, logged a call on it or texted it before they paid. A sale also counts when they used your promo code.',
+        only: ['person'],
+      },
+      {
+        id: 'payouts-partner',
+        name: 'Payouts',
+        what: 'To see everyone’s share of the flyers they sold, read only.',
+        how: [
+          'Open Payout in the menu and type your own password to unlock it. It stays open for 10 minutes.',
+          'Use the arrows to pick a month.',
+          'Tap Lock Payouts when you are done.',
+        ],
+        tip: 'Only the owner can change a share, credit an order or record a payout.',
+        only: ['partner'],
+      },
+      {
+        id: 'payouts-owner',
+        name: 'Payouts and your people',
+        what: 'To add your callers and pay them their share.',
+        how: [
+          'Open Payout in the menu and type your PIN. It stays open for 10 minutes.',
+          'Under “Add a person”, add a caller with their share and, if you like, their own promo code.',
+          'Each month, see what each person sold and record a payout when you pay them.',
+          'Orders under “Not credited to anyone” can be given to the right person.',
+        ],
+        tip: 'Tap Lock Payouts when you step away from the computer.',
+        only: ['owner'],
+      },
+    ],
+  },
+  {
+    id: 'results',
+    name: 'Results',
+    entries: [
+      {
+        id: 'results',
+        name: 'Results',
+        what: 'To see how many leads turn into calls, texts and paid orders.',
+        how: ['Open Results in the menu.', 'Pick a time span at the top.', 'Tap a number to see which businesses it counts.'],
+        tip: '“Where leads stop” shows the step where most businesses drop off.',
+      },
+      {
+        id: 'ask-ai',
+        name: 'Ask AI',
+        what: 'To ask a question about your numbers in plain words.',
+        how: ['Open Results and tap Ask AI.', 'Pick a suggested question or type your own.', 'Wait about a minute for the answer.'],
+        only: ['owner'],
+      },
+      {
+        id: 'bot-report',
+        name: 'Bot report',
+        what: 'A daily summary of what the texting bot did.',
+        how: ['Open Results, then the Bot report tab.', 'Read the day in brief, the numbers, who is waiting on you, and what to improve.'],
+      },
+      {
+        id: 'records',
+        name: 'Old records',
+        what: 'To delete records that are past the time your privacy policy keeps them.',
+        how: ['Open Results, then the Old records tab.', 'See what is past its period.', 'Delete it with the PIN.'],
+        tip: 'Deleting cannot be undone. Nothing is deleted by itself; an email reminds you on the first of each month.',
+        only: ['owner'],
+      },
+    ],
+  },
+  {
+    id: 'account',
+    name: 'Your account',
+    entries: [
+      {
+        id: 'profile',
+        name: 'My profile',
+        what: 'Your leads, your daily goal, how you get paid, and your password.',
+        how: [
+          'Open My profile in the menu.',
+          'Set a daily call goal. It shows on Call today.',
+          'See your leads and where each one is.',
+          'Add an email or phone, pick how you want to be paid, and change your password.',
+        ],
+        tip: 'Add an email or phone, so you can reset your password if you forget it.',
+        only: ['person', 'partner'],
+      },
+      {
+        id: 'profiles-owner',
+        name: 'Profiles and View as',
+        what: 'To see the app exactly as one of your people sees it.',
+        how: ['Open My profile in the menu.', 'Pick a person to see their leads and goal.', 'Tap View as to see their whole app. Tap Back to admin to return.'],
+        tip: 'Anything you save while viewing is recorded under your own name, never theirs.',
+        only: ['owner'],
+      },
+      {
+        id: 'sign-in',
+        name: 'Signing in and out',
+        what: 'To keep your account safe.',
+        how: [
+          'Tap Sign out at the bottom of the menu when you are done on a shared computer.',
+          'Forgot your password? Tap “Forgot your password?” on the sign-in page. A link is sent to your email or phone.',
+        ],
+        only: ['person', 'partner'],
+      },
+      {
+        id: 'pause-partner',
+        name: 'Pause everything',
+        what: 'An emergency stop if something is going wrong.',
+        how: [
+          'Open Order by text, then Bot and Needs you.',
+          'Tap Pause everything. Every text, order, payment page and scheduled run stops at once.',
+          'Only the owner can turn it back on, and the owner sees that you pressed it.',
+        ],
+        only: ['partner'],
+      },
+    ],
+  },
+  {
+    id: 'owner',
+    name: 'Settings',
+    entries: [
+      {
+        id: 'settings',
+        name: 'Settings',
+        what: 'Switches and setup for the whole app.',
+        how: [
+          'Open Settings in the menu.',
+          'Pause everything stops every text, order, payment page and scheduled run at once.',
+          'Edit your email scripts and the bot’s email nudges.',
+          'Hold flyer emails if flyers start coming out wrong.',
+          'See what partners did, sign every browser out, and check the database backup and setup.',
+        ],
+        only: ['owner'],
+      },
+    ],
+  },
+];
+
+/** The Get Started page for this person: the groups, each with only the entries meant for them. @param {Who} who */
+export const guideFor = (who) => GUIDE.map((g) => ({ ...g, entries: g.entries.filter((e) => isFor(e, who)) })).filter((g) => g.entries.length > 0);

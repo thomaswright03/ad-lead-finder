@@ -388,3 +388,42 @@ test('Settings: "Pause everything" pauses and resumes, and the order site shows 
     await expect(page.locator('#pause')).toContainText('Running');
   }
 });
+
+test('Get Started: the welcome shows once, the tour walks Call today with the keyboard, the page lists the features', async ({ page }) => {
+  const sql = db();
+  try {
+    await sql`delete from bot_settings where key = 'tour_seen:owner'`;
+    await signIn(page);
+    const welcome = page.getByRole('dialog', { name: 'Welcome to Lead calls' });
+    await expect(welcome).toBeVisible();
+    await expect(welcome.getByRole('button', { name: 'Show me around' })).toBeFocused();
+    await welcome.getByRole('button', { name: 'Show me around' }).click();
+    const tip = page.getByRole('dialog', { name: 'Your pipeline' });
+    await expect(tip).toContainText('Step 1 of');
+    await page.keyboard.press('ArrowRight');
+    await expect(page.getByRole('dialog', { name: 'How calling works' })).toBeVisible();
+    await page.getByRole('button', { name: 'Back' }).click();
+    await expect(tip).toBeVisible();
+    // The page's own A key (Answered) does nothing while the tour is open.
+    await page.keyboard.press('a');
+    await page.keyboard.press('Escape');
+    await expect(page.locator('.gs-tour')).toHaveCount(0);
+    await expect(page.locator('.cc-big.on')).toHaveCount(0);
+    // Remembered for this person: not shown again, also in a fresh browser.
+    await expect.poll(async () => (await sql`select count(*)::int as n from bot_settings where key = 'tour_seen:owner'`)[0].n).toBe(1);
+    await page.reload();
+    await expect(page.locator('.gs-shade')).toHaveCount(0);
+
+    await page.getByRole('link', { name: 'Get Started' }).first().click();
+    await expect(page.locator('h1')).toHaveText('Get Started');
+    await expect(page.locator('.gs-entry h3', { hasText: 'Call today' })).toBeVisible();
+    await expect(page.locator('.gs-entry h3', { hasText: 'Settings' })).toBeVisible();
+    await page.getByRole('link', { name: 'Take the tour' }).click();
+    await expect(page.getByRole('dialog', { name: 'Your pipeline' })).toBeVisible();
+    await page.getByRole('button', { name: 'Skip tour' }).click();
+    await expect(page.locator('.gs-tour')).toHaveCount(0);
+  } finally {
+    await sql`insert into bot_settings (key, value) values ('tour_seen:owner', 'e2e') on conflict (key) do nothing`;
+    await sql.end();
+  }
+});

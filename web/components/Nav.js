@@ -9,11 +9,14 @@ import { dncTable } from '@/lib/dnc';
 import { OPEN } from '@/lib/outcomes';
 import { pipelineCounts } from '@/lib/pipeline';
 import { stops, WHO } from '@/lib/pipelineWords';
-import { placeOf, PROFILE, RESULTS, SETTINGS, TABS } from '@/lib/steps';
+import { HELP, placeOf, PROFILE, RESULTS, SETTINGS, TABS } from '@/lib/steps';
+import { tourKey, tourState } from '@/lib/tour';
+import { tourFor, welcomeFor } from '@/lib/tourWords';
 import { watchNow } from '@/lib/watchdog';
 import { after } from 'next/server';
 import SideShell from './SideShell';
 import ThemeToggle from './ThemeToggle';
+import Tour from './Tour';
 
 // The bar beside the step you are on, and the one under its tab. Each has one name on every page, so
 // on a page change it slides from the old place to the new one ("glide" in app/revamp.css).
@@ -73,7 +76,11 @@ export default async function Nav({ current, wide }) {
 
   const place = placeOf(current);
   const at = list.findIndex((s) => s.key === place);
-  const title = at >= 0 ? list[at].name : place === SETTINGS.key ? SETTINGS.name : place === PROFILE.key ? PROFILE.name : RESULTS.name;
+  const title = at >= 0 ? list[at].name : ({ [SETTINGS.key]: SETTINGS.name, [PROFILE.key]: PROFILE.name, [HELP.key]: HELP.name }[place] ?? RESULTS.name);
+  // The Get Started welcome on a person's first visit (lib/tour.js), and the tour it offers.
+  const tour = await tourState(seen);
+  // The welcome and tour differ only for the owner (a partner's are a salesperson's), so no extra read here.
+  const helpFor = owner ? 'owner' : 'person';
   const closed = (await cookies()).get('side')?.value === 'closed';
 
   return (
@@ -144,6 +151,15 @@ export default async function Nav({ current, wide }) {
             </Link>
           </div>
         )}
+        <div className={`side-rest side-help-row${place === HELP.key ? ' on' : ''}`}>
+          <Link href={HELP.href} className="side-link side-help" title="Get Started: how every part of the app works" aria-current={place === HELP.key ? 'page' : undefined}>
+            {place === HELP.key && <Glide name="side-glide" className="side-glide" />}
+            <span className="side-dot help" aria-hidden="true">
+              ?
+            </span>
+            <span className="side-name">{HELP.name}</span>
+          </Link>
+        </div>
         <ThemeToggle />
         <form action={logout} className="side-me">
           <Link href="/profile" className="side-name" title="My profile">
@@ -175,6 +191,7 @@ export default async function Nav({ current, wide }) {
           )}
         </div>
       </header>
+      <Tour state={tour} cookieKey={tourKey(seen)} welcome={welcomeFor(helpFor)} steps={tourFor(helpFor)} />
     </>
   );
 }
