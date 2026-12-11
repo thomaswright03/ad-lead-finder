@@ -40,7 +40,7 @@ function SCREENSHOT() {
   return sql`(coalesce(l.source, '') = 'screenshot' and coalesce(l.phone_source, '') <> ${BY_HAND})`;
 }
 /** leads.phone_source for a number someone typed in (lib/actions.js savePhone and saveDetails). */
-export const BY_HAND = 'entered by hand';
+const BY_HAND = 'entered by hand';
 
 const TEST_PHONE = () => sql`exists (select 1 from bot_settings s where s.key = 'test_phones' and ${DIGITS} = any(string_to_array(s.value, ',')))`;
 

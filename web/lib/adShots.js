@@ -66,7 +66,7 @@ export const twimlReply = (words) =>
   `<?xml version="1.0" encoding="UTF-8"?><Response><Message>${String(words).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')}</Message></Response>`;
 
 /** A lead with one of these is finished: its screenshot is no longer needed (Thomas, 2026-12-10). */
-export const DONE_WITH_SCREENSHOT = ['do_not_call', 'sold', 'not_interested', 'bad_number'];
+const DONE_WITH_SCREENSHOT = ['do_not_call', 'sold', 'not_interested', 'bad_number'];
 
 /**
  * Frees the database of screenshots nobody needs (Thomas, 2026-12-10). A lead's own copy stays

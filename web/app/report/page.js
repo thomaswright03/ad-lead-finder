@@ -228,15 +228,15 @@ export default async function Report({ searchParams }) {
             <b>
               {lead.contacted || 0} of {lead.total || 0}
             </b>
-            <span>leads contacted</span>
+            <span>leads called, all time</span>
           </div>
           <div>
             <CountUp value={lead.interested || 0} />
-            <span>interested{lead.contacted ? ` (${pct(lead.interested, lead.contacted)} of contacted)` : ''}</span>
+            <span>interested{lead.contacted ? ` (${pct(lead.interested, lead.contacted)} of called)` : ''}</span>
           </div>
           <div>
             <CountUp value={lead.sold || 0} />
-            <span>marked Sold on a call{lead.contacted ? ` (${pct(lead.sold, lead.contacted)} of contacted)` : ''}</span>
+            <span>marked Sold on a call{lead.contacted ? ` (${pct(lead.sold, lead.contacted)} of called)` : ''}</span>
           </div>
         </div>
         <div className="cols">

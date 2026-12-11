@@ -11,9 +11,9 @@ import { startWorkflow, kickOn } from './dispatch';
 // on the setup token and saves the answer, which the page then picks up. Claude gets no tools: it
 // can read what is in the pack and nothing else, and can't send, tag or change anything.
 
-export const MAX_QUESTION = 1500;
-export const MAX_TURNS = 16;
-export const PER_HOUR = 30;
+const MAX_QUESTION = 1500;
+const MAX_TURNS = 16;
+const PER_HOUR = 30;
 const CONVERSATIONS = 30;
 const MESSAGES_EACH = 24;
 
@@ -40,7 +40,7 @@ export function cleanTurns(raw) {
 const short = (/** @type {any} */ s, n = 300) => (s == null ? null : String(s).replace(/\s+/g, ' ').trim().slice(0, n));
 
 /** Everything Claude may read for one question. Numbers come from the same code as the Results page. */
-export async function buildPack() {
+async function buildPack() {
   await ensureSchema();
   /** @type {Record<string, any>} */
   const periods = {};

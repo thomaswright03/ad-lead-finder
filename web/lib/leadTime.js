@@ -9,7 +9,7 @@ export const CALL_FROM = 8; // 8 AM
 export const CALL_UNTIL = 20; // 8 PM
 export const AFTER_HOURS_LABEL = 'After hours';
 /** Used when the area code is not a North American one we know (or the number is short). */
-export const FALLBACK_ZONE = 'America/Phoenix';
+const FALLBACK_ZONE = 'America/Phoenix';
 
 /** @param {unknown} phone */
 const areaOf = (phone) => {
@@ -22,13 +22,13 @@ const areaOf = (phone) => {
 const hourIn = (zone, now) => Number(new Intl.DateTimeFormat('en-US', { timeZone: zone, hour: 'numeric', hourCycle: 'h23' }).format(now));
 
 /** True when the hour in this zone is outside 8 AM to 8 PM. @param {string} zone */
-export const outsideHours = (zone, now = new Date()) => {
+const outsideHours = (zone, now = new Date()) => {
   const h = hourIn(zone, now);
   return h < CALL_FROM || h >= CALL_UNTIL;
 };
 
 /** Texts typed by a person go out only from 8 AM until 9 PM where the business is (Thomas, 2026-12-11). */
-export const TEXT_UNTIL = 21; // 9 PM
+const TEXT_UNTIL = 21; // 9 PM
 
 /**
  * Why a text typed by a person may not go to this number now ('' when it may): outside 8 AM to 9 PM
@@ -59,7 +59,7 @@ export function zonesFor(phone) {
 }
 
 /** "9:41 PM" and "EST" in a zone. @param {string} zone */
-export function clockIn(zone, now = new Date()) {
+function clockIn(zone, now = new Date()) {
   const parts = new Intl.DateTimeFormat('en-US', { timeZone: zone, hour: 'numeric', minute: '2-digit', timeZoneName: 'short' }).formatToParts(now);
   const abbr = parts.find((p) => p.type === 'timeZoneName')?.value || '';
   const time = parts

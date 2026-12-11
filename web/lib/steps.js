@@ -54,9 +54,9 @@ export const HELP = { key: 'help', name: 'Get Started', href: '/start' };
 export const SALES_HIDDEN_TABS = ['new', 'leads', 'import', 'messages', 'dnc', 'bot', 'flyers', 'botreport', 'records'];
 export const SALES_HIDDEN_STEPS = ['find', 'flyer'];
 /** Only salespeople get this tab: the owner and partners have Bot and Needs you. */
-export const SALES_ONLY_TABS = ['needs'];
+const SALES_ONLY_TABS = ['needs'];
 /** A salesperson's own names for shared tabs: they see only their own conversations. */
-export const SALES_LABELS = { texts: 'My conversations' };
+const SALES_LABELS = { texts: 'My conversations' };
 
 /** The tabs of a place as this level sees them. @param {string} place @param {string} level @returns {string[][]} */
 export const tabsFor = (place, level) => {

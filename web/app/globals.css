@@ -154,6 +154,7 @@ textarea { width: 100%; resize: vertical; }
 .list a, .list-row { display: flex; justify-content: space-between; align-items: center; gap: var(--space-3); padding: var(--space-3) var(--space-4); color: inherit; text-decoration: none; }
 .list a:hover { background: var(--soft); }
 .list-main { min-width: 0; display: grid; }
+.list-row .list-main > a { min-height: 44px; padding: 0; }
 .list-main small, .list-side small { color: var(--muted); font-size: var(--fs-sm); }
 .list-main small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .list-side { display: flex; align-items: center; gap: var(--space-3); flex: none; }

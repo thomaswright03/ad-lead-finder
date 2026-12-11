@@ -25,7 +25,7 @@ const MISSED = ['no_answer', 'voicemail', 'disconnected'];
 const SKIP = ['text_sent', 'text_reply'];
 
 /** The timeline's words for one tag being put on the lead. Tags not listed are left out. */
-export const TAG_EVENTS = {
+const TAG_EVENTS = {
   'ai-outreach-eligible': { what: 'Said yes to texts', tone: 'good' },
   'ai-needs-human': { what: 'Bot asked for a person (Needs you)', tone: 'warn' },
   'ai-order-link-sent': { what: 'Pay link sent', tone: 'good' },
