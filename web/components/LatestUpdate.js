@@ -5,8 +5,8 @@ export const LATEST = {
   date: 'December 11, 2026 ("I know them" button; security round 5 and review round 18 fixes)',
   frontend: [
     'Before the first text to a number, Twilio checks what kind of line it is (once per number, $0.008). A landline, or a number that does not exist, is not texted: the lead gets the red "Can\'t text" pill and comes back to Call today so you can ask for a cell number. After the check, the call card shows the line type in a small pill (Cell phone, Internet phone, ...).',
-    'Every lead card with a phone number has an "I know them" button that only the owner sees. It shows the exact text first ("Text <business> this?"), then sends the intro with three Animated example videos. After 8 PM or before 8 AM their time it waits for the bot\'s first run after 8 AM. The card then says the intro went out or is queued.',
-    'Settings has a new "Text scripts" box with the intro wording. COMPANY NAME fills itself in (without LLC or Inc.).',
+    'Every lead card with a phone number has an "I know them" button that only the owner sees. It shows the exact texts first, then sends only the first question ("Is this <business>?"). When they answer (anything but no or wrong number), the intro goes out with three Animated example videos, then the bot takes over. After 8 PM or before 8 AM their time the first text waits for the bot\'s first run after 8 AM.',
+    'Settings has a new "Text scripts" box with both wordings, the first question and the intro. COMPANY NAME fills itself in (without LLC or Inc.).',
     'The lead\'s history shows "I know them: intro text" with who pressed it.',
     'The owner now signs in on a page of their own: /owner (there is an "Owner sign-in" link under the form on /login). The app password no longer does anything on /login, which is only for people with their own password.',
     'The first time you sign in as owner on a browser, a six-digit code is emailed to you and you type it in. That browser is then remembered for 90 days. If email is not set up there is no code step, and OWNER_SIGNIN_CODE=off in Vercel turns it off.',

@@ -736,7 +736,12 @@ def test_the_text_drip_nudges_twice_and_resets():
 def test_the_i_know_them_intro():
     """Thomas's "I know them" button (2026-12-11): his intro with three Animated videos stands in for
     texts 1 and 2. The bot is told so, reads the videos for what they are, and the nudges fit it."""
-    intro = [("out", "Hey Ace Fence I make flyers for businesses to post on social media. Which of these do you like best?")]
+    # Since 10:45 AM: text 1 only asks "Is this ...?", so an unanswered one offers the examples.
+    ask = [("out", "Is this Ace Fence?")]
+    assert tb.fixed_nudge(ask, 1, "Dave", intro=True).text == "Hey it's Dave. I make flyers for businesses to post on social media. Want me to send over a few examples?"
+    assert tb.fixed_nudge(ask, 2, intro=True).text.startswith("No rush at all. Whenever you want to see the flyer examples")
+    # An earlier intro that went with its videos as text 1.
+    intro = [("out", "Hey Ace Fence I make flyers for businesses to post on social media. Which of these do you like best? " + tb.INTRO_PICTURES_SENT)]
     assert tb.fixed_nudge(intro, 1, "Dave", intro=True).text == "Hey just checking back, did any of those flyer styles catch your eye?"
     assert tb.fixed_nudge(intro, 2, intro=True).text.startswith("No rush at all. Whenever you want a flyer")
     # Once they answered, the usual stalled-conversation pair.

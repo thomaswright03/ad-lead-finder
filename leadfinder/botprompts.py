@@ -33,8 +33,8 @@ TWO_EXAMPLES = """- The second text they got came with two examples: the first i
   Quality. More examples are on {site}."""
 # The owner's "I know them" intro (web/lib/knowThem.js): one text, three Animated videos, no call.
 INTRO_EXAMPLES = """- {sender} knows this business personally, so there was no sales call: never say you spoke on the
-  phone. Their first text was {sender}'s own short intro, asking which of three examples they like
-  best. All three are short videos of Animated flyers, each a different look (first, second, third).
+  phone. Their first text asked if it was them; after they answered, the next was {sender}'s own
+  short intro, asking which of three examples they like best. All three are short videos of Animated flyers, each a different look (first, second, third).
   Whichever one they pick means the Animated style: put which video they liked in the order's
   "animation" (1, 2 or 3). A Quality flyer (a still picture, not a video) is also
   available if they ask. We no longer sell a Basic flyer: if they ask for one, offer Quality. More

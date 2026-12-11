@@ -26,7 +26,7 @@ import LeadMore from './LeadMore';
 import TagsBox from './TagsBox';
 import WorkedBy from './WorkedBy';
 import KnowThem from './KnowThem';
-import { introTemplate } from '@/lib/knowThem';
+import { firstTemplate, introTemplate } from '@/lib/knowThem';
 import { introText } from '@/lib/consentWords';
 import { textingHours } from '@/lib/hours';
 import Who from './Who';
@@ -100,15 +100,18 @@ export default async function CallCard({ lead }) {
       ),
     ]);
     if (!consent && !waiting) {
-      const { text } = await introTemplate().catch(logged('CallCard: introTemplate()', { text: '' }));
-      intro = { text: introText(text, lead.business), late: !textingHours(new Date(), ten) };
+      const [{ text: q1 }, { text: q2 }] = await Promise.all([
+        firstTemplate().catch(logged('CallCard: firstTemplate()', { text: '' })),
+        introTemplate().catch(logged('CallCard: introTemplate()', { text: '' })),
+      ]);
+      intro = { first: introText(q1, lead.business), text: introText(q2, lead.business), late: !textingHours(new Date(), ten) };
     } else if (consent?.intro) {
       introSent = consent.yes_at
-        ? 'They answered your "I know them" intro. The bot has the conversation.'
-        : `Your "I know them" intro went out ${fmtTime(consent.asked_at)}. The bot answers when they reply.`;
+        ? 'They answered your "I know them" text. The bot has the conversation.'
+        : `Your "I know them" first text went out ${fmtTime(consent.asked_at)}. When they answer, the intro with the three videos goes out.`;
     } else if (waiting && !consent) {
       const [q] = await sql`select 1 from bot_drafts where lead_id = ${lead.id} and kind = 'intro' and status = 'queued' limit 1`.catch(logged('CallCard: bot_drafts', []));
-      if (q) introSent = 'Your "I know them" intro is queued: it goes out with the bot\'s first run after 8 AM their time.';
+      if (q) introSent = 'Your "I know them" first text is queued: it goes out with the bot\'s first run after 8 AM their time.';
     }
   }
   const facts = [
@@ -191,7 +194,7 @@ export default async function CallCard({ lead }) {
         )}
       </div>
 
-      {intro && <KnowThem key={`k${lead.id}`} leadId={lead.id} text={intro.text} business={lead.business} late={intro.late} />}
+      {intro && <KnowThem key={`k${lead.id}`} leadId={lead.id} first={intro.first} text={intro.text} business={lead.business} late={intro.late} />}
       {introSent && <p className="know-them done">{introSent}</p>}
 
       {busyWith && (
