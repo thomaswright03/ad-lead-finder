@@ -12,11 +12,11 @@ export const PACKAGES = [
   {
     key: 'flyers',
     name: 'Flyer Plan',
-    price: '$79',
+    price: '$59',
     per: 'a month',
     line: 'The easy yes for someone who liked their flyer.',
     gets: ['4 new flyers every month', 'Made for their slow days and deals', 'Ready to post, with captions'],
-    say: 'You liked the first one. For $79 a month you get a fresh one every week, so your page never goes quiet.',
+    say: 'You liked the first one. For $59 a month you get a fresh one every week, so your page never goes quiet.',
   },
   {
     key: 'social',
