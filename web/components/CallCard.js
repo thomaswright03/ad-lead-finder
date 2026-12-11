@@ -89,11 +89,7 @@ export default async function CallCard({ lead }) {
           <h2>
             <Link href={`/leads/${lead.ref}`}>{lead.business}</Link>
             <SpanishMark lead={lead} />
-            {late && (
-              <span className="after-hours-star" title={AFTER_HOURS_LABEL} aria-label={AFTER_HOURS_LABEL}>
-                *
-              </span>
-            )}
+            {late && <span className="after-hours-star" role="img" title={AFTER_HOURS_LABEL} aria-label={AFTER_HOURS_LABEL} />}
           </h2>
           <p className="muted">{[lead.trade, lead.city].filter(Boolean).join(' · ')}</p>
           {clock && (

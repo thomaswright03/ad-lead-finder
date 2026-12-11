@@ -377,6 +377,8 @@ main > section.rs-funnel { padding: var(--space-6); border-radius: 22px; }
 .lead-time-ah { color: var(--warn); font-weight: 700; }
 .pill.after-hours { background: color-mix(in srgb, var(--warn) 18%, transparent); color: var(--warn); }
 .after-hours-star { color: var(--warn); font-weight: 800; margin-left: 2px; }
+/* Drawn by CSS, so the star is never part of the business name's text (copying it, or reading it in tests). */
+.after-hours-star::after { content: '*'; }
 .card.lead.after-hours { outline: 2px dashed var(--warn); outline-offset: -2px; }
 .list li.after-hours > a, .list li.after-hours .lead-card-row, tr.after-hours > td:first-child { box-shadow: inset 4px 0 0 var(--warn); }
 tr.after-hours > td:first-child { padding-left: 12px; }

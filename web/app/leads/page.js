@@ -63,12 +63,7 @@ export default async function Leads({ searchParams }) {
   const mayLate = await mayCallAfterHours().catch(logged('leads: mayCallAfterHours()', false));
   const clocks = new Map(leads.map((l) => [l.id, l.status === 'do_not_call' ? null : leadClock(l.phone)]));
   const late = (/** @type {any} */ l) => Boolean(clocks.get(l.id)?.afterHours);
-  const Star = (/** @type {{ l: any }} */ { l }) =>
-    late(l) ? (
-      <span className="after-hours-star" aria-label={AFTER_HOURS_LABEL}>
-        *
-      </span>
-    ) : null;
+  const Star = (/** @type {{ l: any }} */ { l }) => (late(l) ? <span className="after-hours-star" role="img" aria-label={AFTER_HOURS_LABEL} /> : null);
   const Clock = (/** @type {{ l: any }} */ { l }) => {
     const c = clocks.get(l.id);
     return c ? <LeadTime zone={c.zone} first={`${c.time} ${c.abbr}`} late={c.afterHours} why={c.why} short /> : null;

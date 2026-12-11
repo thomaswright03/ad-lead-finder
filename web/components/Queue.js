@@ -223,11 +223,7 @@ export default async function Queue({ kind }) {
                           <b>
                             {l.business}
                             <SpanishMark lead={l} />
-                            {clock?.afterHours && (
-                              <span className="after-hours-star" aria-label={AFTER_HOURS_LABEL}>
-                                *
-                              </span>
-                            )}
+                            {clock?.afterHours && <span className="after-hours-star" role="img" aria-label={AFTER_HOURS_LABEL} />}
                           </b>
                           <small>{[l.trade, l.city].filter(Boolean).join(', ')}</small>
                         </span>
