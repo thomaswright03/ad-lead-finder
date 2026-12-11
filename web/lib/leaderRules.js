@@ -95,7 +95,7 @@ export function checkLeader(f, now = new Date()) {
   const social = {};
   for (const s of SOCIALS) {
     const v = cleanSocial(s.key, f[s.key]);
-    if (v === null) return { error: `That does not look like a ${s.name} profile link. Paste the address of your profile, like ${s.example}.`, field: s.key };
+    if (v === null) return { error: `That is not a link to a ${s.name} profile. Paste your profile address, like ${s.example}.`, field: s.key };
     social[s.key] = v;
   }
   const m = String(f.since || '').match(/^(\d{4})-(\d{2})$/);
