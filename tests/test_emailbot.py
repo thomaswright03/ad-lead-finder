@@ -135,7 +135,7 @@ def test_an_email_order_becomes_an_unpaid_order_with_a_pay_link_email_and_a_paid
         db.close()
 
 
-def test_the_email_drip_nudges_twice_resets_and_finishes():
+def test_the_email_drip_nudges_twice_and_resets():
     """Needs a throwaway Postgres: TEST_DATABASE_URL=postgresql://... pytest (CI starts one)."""
     from datetime import datetime
     from zoneinfo import ZoneInfo
@@ -169,9 +169,6 @@ def test_the_email_drip_nudges_twice_resets_and_finishes():
         def send_draft():
             db.execute("update emails set status = 'sent', created_at = now() where lead_id = %s and status = 'draft'", (lead,))
 
-        def finished():
-            return bool(db.execute("select 1 from lead_tags where lead_id = %s and tag = 'email-drip-finished'", (lead,)).fetchone())
-
         email("out")
         # Resend said the first email bounced: no nudges at all.
         db.execute("update emails set delivery = 'bounced' where lead_id = %s", (lead,))
@@ -195,9 +192,8 @@ def test_the_email_drip_nudges_twice_resets_and_finishes():
         assert "stop filling up your inbox" in db.execute("select body from emails where lead_id = %s and status = 'draft'", (lead,)).fetchone()[0]
         send_draft()
         age(200)
-        assert drip()["email_nudges"] == 0 and finished()
-        # Their reply starts it over (the app takes the tag off when their email arrives).
-        db.execute("delete from lead_tags where lead_id = %s", (lead,))
+        assert drip()["email_nudges"] == 0
+        # Their reply starts it over.
         email("in")
         email("out")
         age(23.5)
@@ -206,10 +202,8 @@ def test_the_email_drip_nudges_twice_resets_and_finishes():
         age(72.5)
         assert drip()["email_nudges"] == 1
         send_draft()
-        age(71)
-        assert drip()["email_nudges"] == 0 and not finished()
-        age(1.5)
-        assert drip()["email_drips_finished"] == 1 and finished()
+        age(200)
+        assert drip()["email_nudges"] == 0
         # The owner's own wording from Settings is used.
         db.execute(
             "insert into bot_settings (key, value) values ('email_templates', %s) on conflict (key) do update set value = excluded.value",

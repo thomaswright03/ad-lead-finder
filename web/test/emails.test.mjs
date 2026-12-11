@@ -272,7 +272,7 @@ test('a typed address is checked for a mail server; DNS trouble never blocks a s
   );
 });
 
-test('an email nudge threads under our last email; their reply drops an unsent nudge and the finished tag', { skip: !url && 'TEST_DATABASE_URL not set' }, async () => {
+test('an email nudge threads under our last email; their reply drops an unsent nudge', { skip: !url && 'TEST_DATABASE_URL not set' }, async () => {
   process.env.DATABASE_URL = url;
   const before = { ...process.env };
   Object.assign(process.env, { RESEND_API_KEY: 're_test', EMAIL_FROM: 'Wright AI <hi@wrightaisolutions.org>', EMAIL_POSTAL_ADDRESS: '123 Main St', APP_URL: 'https://app.test' });
@@ -280,7 +280,6 @@ test('an email nudge threads under our last email; their reply drops an unsent n
   const { ensureSchema } = await import('../lib/schema.js');
   const { emailLead } = await import('../lib/emails.js');
   const { receiveEmail } = await import('../lib/emailInbound.js');
-  const { addTag, tagsOf } = await import('../lib/tags.js');
   await ensureSchema();
   await sql`insert into bot_settings (key, value) values ('mode', 'off') on conflict (key) do update set value = 'off'`;
   const address = `nudge-${Date.now()}@acefence.test`;
@@ -296,13 +295,11 @@ test('an email nudge threads under our last email; their reply drops an unsent n
       await sql`insert into emails (lead_id, address, subject, body, status, sent_by, kind) values (${id}, ${address}, 'Re: Hi', 'Nudge', 'queued', 'Bot', 'nudge1') returning id`;
     assert.ok((await emailLead({ leadId: id, subject: 'Re: Hi', body: 'Nudge', by: 'Bot', draftId: Number(d.id) }, post)).ok);
     assert.equal(calls[0].headers['In-Reply-To'], '<ours-first@wrightaisolutions.org>');
-    // Nudge 2 is waiting when they write back: it is dropped, and so is the finished tag.
+    // Nudge 2 is waiting when they write back: it is dropped.
     await sql`insert into emails (lead_id, address, subject, body, status, sent_by, kind) values (${id}, ${address}, 'Re: Hi', 'Nudge 2', 'queued', 'Bot', 'nudge2')`;
-    await addTag(id, 'email-drip-finished');
     assert.equal(await receiveEmail({ id: `nin-${Date.now()}`, from: address, subject: 'Re: Hi', text: 'Busy, later' }), 'bot_off');
     const [{ status }] = await sql`select status from emails where lead_id = ${id} and kind = 'nudge2'`;
     assert.equal(status, 'dismissed');
-    assert.ok(!(await tagsOf(id)).includes('email-drip-finished'));
   } finally {
     await sql`delete from leads where id = ${id}`;
     await sql`delete from emails where address = ${address}`;

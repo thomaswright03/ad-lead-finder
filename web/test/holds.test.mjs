@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { applySchema } from './applySchema.mjs';
 import postgres from 'postgres';
 import { heldBy, heldByOtherSql, holdFirst, keepHold } from '../lib/holds.js';
 import { saveOutcome } from '../lib/outcomeSave.js';
@@ -11,7 +11,7 @@ const url = process.env.TEST_DATABASE_URL;
 test('two callers are given different leads; an outcome or the time running out releases the hold', { skip: !url && 'TEST_DATABASE_URL not set' }, async () => {
   const sql = postgres(url, { max: 4, onnotice: () => {} });
   try {
-    await sql.unsafe(readFileSync(new URL('../../db/schema.sql', import.meta.url), 'utf8'));
+    await applySchema(sql);
     const tag = `hold-test-${Date.now()}`;
     const ids = [];
     for (const n of [1, 2, 3]) {
@@ -52,7 +52,7 @@ test('two callers are given different leads; an outcome or the time running out 
 test('a caller with the page still open keeps the lead; renewing never takes it from someone else', { skip: !url && 'TEST_DATABASE_URL not set' }, async () => {
   const sql = postgres(url, { max: 4, onnotice: () => {} });
   try {
-    await sql.unsafe(readFileSync(new URL('../../db/schema.sql', import.meta.url), 'utf8'));
+    await applySchema(sql);
     const [{ id }] = await sql`insert into leads (page_id, business, phone) values (${`keep-${Date.now()}`}, 'Keep Co', '602-555-0111') returning id`;
     assert.equal(await holdFirst(sql, [id], 'Thomas'), id);
     // 14 minutes later the hold is nearly over; the open page renews it.

@@ -261,8 +261,7 @@ it said yes to texts) and a **Bot** page with a three-way switch: Off, Drafts on
 - The bot works only on leads tagged `ai-outreach-eligible` (ticking "OK to text" adds the tag).
   It sends one fixed opening text and answers their replies. When they go quiet it sends nudge 1
   after 23 hours and nudge 2 three days later (fixed wording, leadfinder/textbot.py NUDGES); any
-  text from them starts that over, and 3 days after nudge 2 with no answer it tags
-  `ai-drip-finished`. Emails get the same drip (leadfinder/emailbot.py, `email-drip-finished`).
+  text from them starts that over. Emails get the same drip (leadfinder/emailbot.py).
   It never touches anyone without the tag.
 - Replies are written by Claude Code on your Claude plan in the `Text bot` GitHub
   Actions run (`leadfinder/textbot.py`, secrets `DATABASE_URL` and `CLAUDE_CODE_OAUTH_TOKEN`; no
@@ -331,7 +330,6 @@ lead, and removing one undoes what it stands for. Your own tags are allowed; the
 | `ai-outreach-eligible` | They said yes to texts. The bot may text first and answers replies. |
 | `ai-outreach-sent` | The bot's first text went out. |
 | `ai-followup-1-sent`, `ai-followup-2-sent` | Nudge 1 (after 23 hours) and nudge 2 (3 days later) went out. Removed when they text. |
-| `ai-drip-finished`, `email-drip-finished` | No answer 3 days after nudge 2 and no order (the Messenger page reads these). |
 | `ai-followups-stopped` | No more nudges (they said no, or asked not to be followed up). The bot still answers. |
 | `ai-needs-human` | A person has the conversation. The bot writes nothing until the tag is removed. |
 | `ai-follow-up-promised` | The bot told them a person would do something. Do it, then remove the tag. |

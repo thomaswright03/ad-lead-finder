@@ -12,7 +12,7 @@ It works the way the Kaizen bot does in GoHighLevel, with tags on each lead (tab
     through CLAUDE_CODE_OAUTH_TOKEN; no API key);
   - a lead who went quiet gets nudge 1 after 23 hours (ai-followup-1-sent) and nudge 2 three days
     later (ai-followup-2-sent), in fixed wording, unless a tag says to leave them be; any text from
-    them starts the drip over, and 3 days after nudge 2 with no answer it is finished (ai-drip-finished);
+    them starts the drip over;
   - ai-needs-human locks the bot out of a conversation until a person removes the tag.
 
 The rules that matter are enforced in code, outside the AI: stop requests, handing a
@@ -52,7 +52,6 @@ from .botsql import (
     NEED_OPENER,
     NEED_PAID,
     NEED_REPLY,
-    NEED_TEXT_FINISHED,
 )
 from .botsql import DRIP_DONE as DRIP_DONE  # re-exported: botlab and the contract test read it here
 from .lang import is_spanish
@@ -886,7 +885,6 @@ def work(db, *, ask=ask_claude, nudge=None, check=ask_handoff, phone: str = "") 
         "not_written": 0,
         "orders": 0,
         "paid": 0,
-        "drips_finished": 0,
     }
     if m == "off":
         return done
@@ -967,13 +965,6 @@ def work(db, *, ask=ask_claude, nudge=None, check=ask_handoff, phone: str = "") 
             tag(db, lead_id, "ai-followups-stopped")
             note(db, lead_id, f"AI stopped follow-ups, so follow-up #{stage} wasn't sent{f' ({n.why})' if n.why else ''}.")
             done["nudges_skipped"] += 1
-
-    # Three days after nudge 2 with no answer and no order: the drip is finished (the Messenger page reads the tag).
-    if not phone:
-        for (lead_id,) in db.execute(NEED_TEXT_FINISHED, {"limit": 200}).fetchall():
-            tag(db, lead_id, "ai-drip-finished")
-            note(db, lead_id, "Text drip finished: no answer 3 days after the second nudge, and no order.")
-            done["drips_finished"] += 1
     return done
 
 

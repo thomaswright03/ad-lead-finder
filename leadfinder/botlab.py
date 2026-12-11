@@ -164,7 +164,7 @@ class Lab:
         body = tb.hide_card_numbers(body)  # as the app does when a text arrives
         self.items.append({"kind": "in", "body": body, "picture": picture})
         # Any text from them starts the drip over: 2 new nudges (as in web/lib/inbound.js).
-        self.tags = [t for t in self.tags if t not in ("ai-followup-1-sent", "ai-followup-2-sent", "ai-drip-finished")]
+        self.tags = [t for t in self.tags if t not in ("ai-followup-1-sent", "ai-followup-2-sent")]
         v = self._rules(body=body)
         self.simplified = v["simplified"]
         if "ai-opted-out" in self.tags:

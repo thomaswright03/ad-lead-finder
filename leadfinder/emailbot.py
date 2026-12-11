@@ -16,7 +16,7 @@ from datetime import datetime
 from zoneinfo import ZoneInfo
 
 from .botprompts import EMAIL_SYSTEM
-from .botsql import DRIP_DONE, FINISHED_AFTER_HOURS, NO_ORDER, NUDGE_1_AFTER_HOURS, NUDGE_2_AFTER_HOURS
+from .botsql import DRIP_DONE, NUDGE_1_AFTER_HOURS, NUDGE_2_AFTER_HOURS
 from .textbot import (
     COULD_NOT_RUN,
     FULL,
@@ -74,8 +74,7 @@ limit %(limit)s
 
 # ---- the email drip (Thomas, 2026-12-10): the same timing as the texts -------------------------
 # Nudge 1 when our last email got no answer for 23 hours, nudge 2 three days after nudge 1, sent as
-# replies in the same email thread. An email from them starts it over. 3 days after nudge 2 with no
-# answer and no order the lead is tagged email-drip-finished (the Messenger page reads it).
+# replies in the same email thread. An email from them starts it over.
 # The wording is the owner's (Settings > Email scripts, kept in bot_settings 'email_templates' under
 # nudge_1 and nudge_2); these defaults are EMAIL_NUDGES in web/lib/emailWords.js, word for word.
 EMAIL_NUDGES = {
@@ -104,12 +103,6 @@ where e.direction = 'out' and {EMAIL_OK} and {EMAIL_NUDGES_SENT} < 2
   and not exists (select 1 from emails q where q.lead_id = l.id and q.direction = 'out'
                   and (q.status in ('draft', 'queued', 'sending') or (q.status = 'dismissed' and q.kind is not null and q.created_at > e.created_at)))
 order by e.created_at limit %(limit)s"""
-
-NEED_EMAIL_FINISHED = f"""
-select l.id from leads l {EMAIL_LAST}
-where e.direction = 'out' and {EMAIL_NUDGES_SENT} >= 2 and e.created_at < now() - interval '{FINISHED_AFTER_HOURS} hours' and {NO_ORDER}
-  and not exists (select 1 from lead_tags g where g.lead_id = l.id and g.tag in ('email-drip-finished', 'ai-order-placed'))
-limit %(limit)s"""
 
 
 def email_nudges(db) -> dict[str, str]:
@@ -153,7 +146,7 @@ def email_hours(now: datetime | None = None) -> bool:
 
 
 def email_drip(db, status: str, now: datetime | None = None) -> dict:
-    done = {"email_nudges": 0, "email_drips_finished": 0}
+    done = {"email_nudges": 0}
     if email_hours(now):
         words = None
         for lead_id, business, subject, stage in db.execute(NEED_EMAIL_NUDGE, {"limit": MAX_EMAILS}).fetchall():
@@ -166,10 +159,6 @@ def email_drip(db, status: str, now: datetime | None = None) -> dict:
                 (re_subject(subject), body, status, f"nudge{stage}", lead_id),
             )
             done["email_nudges"] += 1
-    for (lead_id,) in db.execute(NEED_EMAIL_FINISHED, {"limit": 200}).fetchall():
-        tag(db, lead_id, "email-drip-finished")
-        note(db, lead_id, "Email drip finished: no answer 3 days after the second email nudge, and no order.")
-        done["email_drips_finished"] += 1
     return done
 
 
@@ -300,7 +289,7 @@ def re_subject(subject: str | None) -> str:
 def work_emails(db, *, ask=ask_email) -> dict:
     """Writes an answer to every email reply that is waiting. Returns counts for the log."""
     m = mode(db)
-    done = {"emails": 0, "emails_handed_over": 0, "emails_stopped": 0, "emails_not_written": 0, "email_orders": 0, "email_paid": 0, "email_nudges": 0, "email_drips_finished": 0}
+    done = {"emails": 0, "emails_handed_over": 0, "emails_stopped": 0, "emails_not_written": 0, "email_orders": 0, "email_paid": 0, "email_nudges": 0}
     if m == "off":
         return done
     status = "queued" if m == "on" else "draft"

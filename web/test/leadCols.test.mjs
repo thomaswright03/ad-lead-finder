@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { applySchema } from './applySchema.mjs';
 import test from 'node:test';
 
 // Needs a throwaway Postgres (CI starts one): TEST_DATABASE_URL=postgresql://... npm test
@@ -8,7 +8,7 @@ const url = process.env.TEST_DATABASE_URL;
 test('lead pages read every lead column except the flyer HTML, plus has_flyer', { skip: !url && 'TEST_DATABASE_URL not set' }, async () => {
   process.env.DATABASE_URL = url;
   const { sql, leadCols } = await import('../lib/db.js');
-  await sql.unsafe(readFileSync(new URL('../../db/schema.sql', import.meta.url), 'utf8'));
+  await applySchema(sql);
   const [{ id }] = await sql`insert into leads (page_id, business, flyer_status, flyer_html)
                              values ('leadcols-test', 'Cols Test', 'done', ${`<p>${'x'.repeat(5000)}</p>`}) returning id`;
   try {

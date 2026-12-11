@@ -16,16 +16,6 @@ export const TAGS = {
   'ai-outreach-sent': { label: 'First text sent', tone: '', what: 'The bot’s first text went out.' },
   'ai-followup-1-sent': { label: 'First nudge sent', tone: '', what: 'First nudge sent, 23 hours with no reply. Removed when they text, so the drip starts over.' },
   'ai-followup-2-sent': { label: 'Last nudge sent', tone: '', what: 'Second nudge sent, 3 days after the first. No more nudges unless they text, which starts the drip over.' },
-  'ai-drip-finished': {
-    label: 'Text drip finished',
-    tone: '',
-    what: 'No answer 3 days after the second text nudge, and no order. The Messenger page can pick them up. Removed when they text.',
-  },
-  'email-drip-finished': {
-    label: 'Email drip finished',
-    tone: '',
-    what: 'No answer 3 days after the second email nudge, and no order. The Messenger page can pick them up. Removed when they email.',
-  },
   'ai-followups-stopped': { label: 'No more nudges', tone: '', what: 'No more nudges (they said no, or asked not to be followed up). The bot still answers if they text.' },
   'ai-needs-human': { label: 'A person has this', tone: 'warn', what: 'A person has this conversation. The bot writes nothing for this lead until you remove the tag.' },
   'ai-follow-up-promised': { label: 'Follow-up promised', tone: 'warn', what: 'The bot told them a person would do something. Do it, then remove the tag.' },
@@ -47,9 +37,9 @@ export const TAGS = {
 /** Tags that mean a person has something to do. These fill the inbox's "Needs you" tab. */
 export const NEEDS_PERSON = ['ai-needs-human', 'ai-follow-up-promised', 'ai-liability-flag', 'ai-dnd-review-needed'];
 /** With any of these the bot sends no more nudges, by text or by email (DRIP_DONE in leadfinder/botsql.py). */
-export const DRIP_DONE = ['ai-opted-out', 'ai-needs-human', 'ai-followups-stopped', 'ai-order-placed', 'messenger-queue'];
+export const DRIP_DONE = ['ai-opted-out', 'ai-needs-human', 'ai-followups-stopped', 'ai-order-placed'];
 /** Tags of the current drip round. A text from them takes these off, so they can get 2 new nudges. */
-export const TEXT_DRIP_ROUND = ['ai-followup-1-sent', 'ai-followup-2-sent', 'ai-drip-finished'];
+export const TEXT_DRIP_ROUND = ['ai-followup-1-sent', 'ai-followup-2-sent'];
 
 /** The words a person sees for a tag: "OK to text" for ai-outreach-eligible. Your own tags as typed. */
 export const tagLabel = (tag) => TAGS[tag]?.label || tag;

@@ -26,6 +26,11 @@ export function ensureSchema() {
     await sql.begin(async (tx) => {
       await tx`set local lock_timeout = '30s'`;
       await tx`select pg_advisory_xact_lock(${SCHEMA_LOCK})`;
+      // Someone else may have applied this version while we waited for the lock. Applying it again
+      // would take table locks for nothing, and against their running queries that can deadlock.
+      const [made] = await tx`select to_regclass('bot_settings') is not null as ok`;
+      const [done] = made?.ok ? await tx`select value from bot_settings where key = 'schema_version'` : [];
+      if (done?.value === SCHEMA_VERSION) return;
       await tx.unsafe(SCHEMA_SQL);
       await tx`insert into bot_settings (key, value) values ('schema_version', ${SCHEMA_VERSION})
                on conflict (key) do update set value = excluded.value`;

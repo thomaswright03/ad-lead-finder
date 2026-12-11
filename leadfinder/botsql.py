@@ -6,11 +6,8 @@ from .areas import in_area_sql
 DNC_MAX_AGE_DAYS = 31  # the Do Not Call Registry must be re-checked at least this often
 # The drip (Thomas, 2026-12-10): nudge 1 when our last message got no answer for 23 hours, nudge 2
 # three days after nudge 1. Any message from them starts it over, so they can get 2 new nudges.
-# Three days after nudge 2 with still no answer (and no order) the drip is finished: tag
-# ai-drip-finished for texts, email-drip-finished for emails (the Messenger page reads those).
 NUDGE_1_AFTER_HOURS = 23
 NUDGE_2_AFTER_HOURS = 24 * 3
-FINISHED_AFTER_HOURS = 24 * 3
 
 # ---- queries ----------------------------------------------------------------------------------
 
@@ -18,7 +15,7 @@ FINISHED_AFTER_HOURS = 24 * 3
 
 DIGITS = "regexp_replace(coalesce(l.phone, ''), '\\D', '', 'g')"
 # With any of these tags a lead gets no more nudges, by text or by email (the same list as web/lib/tags.js).
-DRIP_DONE = ("ai-opted-out", "ai-needs-human", "ai-followups-stopped", "ai-order-placed", "messenger-queue")
+DRIP_DONE = ("ai-opted-out", "ai-needs-human", "ai-followups-stopped", "ai-order-placed")
 HAS_TAG = "exists (select 1 from lead_tags g where g.lead_id = l.id and g.tag = '{}')"
 # The bot's own leads: tagged eligible, not stopped, not with a person. %(phone)s narrows a run to one lead.
 MINE = f"""{HAS_TAG.format("ai-outreach-eligible")} and l.status <> 'do_not_call' and l.bot_hold is null
@@ -84,8 +81,6 @@ TEXT_1_SENT = f"""exists (select 1 from text_consents c where c.phone = right({D
 # text_bad_numbers, which MINE already leaves out; this catches every other failed first text.
 FIRST_TEXT_ARRIVED = """not exists (select 1 from (select t.status from texts t where t.lead_id = l.id and t.direction = 'out'
                                 order by t.created_at, t.id limit 1) f where f.status in ('failed', 'undelivered'))"""
-# Any order, paid or not: someone who placed an order is not moved on to Messenger.
-NO_ORDER = "not exists (select 1 from orders o where o.data->>'leadId' = l.id::text)"
 
 # Quiet since our last text: 23 hours for nudge 1, 3 more days for nudge 2, then nothing until they text.
 NEED_NUDGE = f"""
@@ -97,14 +92,6 @@ where {MINE} and {TEXT_1_SENT} and last.direction = 'out' and {FIRST_TEXT_ARRIVE
                                                          then {NUDGE_2_AFTER_HOURS} else {NUDGE_1_AFTER_HOURS} end)
   and not exists (select 1 from bot_drafts d where d.lead_id = l.id and (d.status in ('draft', 'queued', 'sending') or d.reply_to = last.id))
 order by last.created_at limit %(limit)s"""
-
-# Both nudges went out, 3 days passed with no answer and no order: the text drip is finished.
-NEED_TEXT_FINISHED = f"""
-select l.id from leads l {LAST}
-where {HAS_TAG.format("ai-outreach-eligible")} and last.direction = 'out' and {NUDGES_SENT} >= 2
-  and last.created_at < now() - interval '{FINISHED_AFTER_HOURS} hours' and {NO_ORDER}
-  and not {HAS_TAG.format("ai-drip-finished")} and not {HAS_TAG.format("ai-order-placed")}
-limit %(limit)s"""
 
 
 # A text order that was paid and not yet confirmed by text. An order row keeps the lead it came from.

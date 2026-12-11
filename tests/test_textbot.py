@@ -627,8 +627,8 @@ def test_usage_is_recorded_per_feature_and_the_handoff_check_uses_the_small_mode
     assert tb.FAILURES == ["usage limit reached"]
 
 
-def test_the_text_drip_resets_and_finishes():
-    """23 hours, then 3 days, then finished after 3 more days; a text from them starts it over.
+def test_the_text_drip_nudges_twice_and_resets():
+    """23 hours, then 3 days, then nothing until a text from them starts it over.
     Needs a throwaway Postgres: TEST_DATABASE_URL=postgresql://... pytest (CI starts one)."""
     import os
 
@@ -694,14 +694,10 @@ def test_the_text_drip_resets_and_finishes():
         age(72.5)
         assert run()["nudges"] == 1
         send_last_draft()
-        age(71)
-        assert tb.work(db, ask=None, check=None)["drips_finished"] == 0 or not db.execute("select 1 from lead_tags where lead_id = %s and tag = 'ai-drip-finished'", (lead,)).fetchone()
-        age(1.5)
+        age(200)
         assert run()["nudges"] == 0
-        tb.work(db, ask=None, check=None)
-        assert db.execute("select 1 from lead_tags where lead_id = %s and tag = 'ai-drip-finished'", (lead,)).fetchone()
-        # Moved to Messenger: no more nudges even after they text again.
-        db.execute("insert into lead_tags (lead_id, tag) values (%s, 'messenger-queue')", (lead,))
+        # They said no: no more nudges even after a later quiet spell.
+        db.execute("insert into lead_tags (lead_id, tag) values (%s, 'ai-followups-stopped')", (lead,))
         text("in", "hm")
         text("out", "ok")
         age(30)
