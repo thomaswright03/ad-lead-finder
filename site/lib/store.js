@@ -41,7 +41,7 @@ export async function saveFiles(id, kind, files) {
                 values (${id}, ${kind}, ${name}, ${type}, ${data})
                 on conflict (order_id, kind, name) do update set data = excluded.data, media_type = excluded.media_type`;
     } else {
-      await writeFile(path.join(dirFor(id, kind), name), data);
+      await writeFile(path.join(/* turbopackIgnore: true */ dirFor(id, kind), name), data);
     }
     names.push(name);
   }

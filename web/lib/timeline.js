@@ -9,7 +9,7 @@ import { buildTimeline } from './timelineRules.js';
 /**
  * @param {{ id: number, phone?: string | null, found_at?: any, created_at?: any, page_id?: string | null, source?: string | null }} lead
  */
-export async function timelineFor(lead) {
+async function timelineFor(lead) {
   const id = lead.id;
   const digits = String(lead.phone || '')
     .replace(/\D/g, '')

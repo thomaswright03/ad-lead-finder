@@ -13,7 +13,7 @@ import { addNote } from './tags';
 export const RELEASE_DAYS = 3;
 // Only leads that wait for a person to phone them go back to the pool. A lead that said yes to
 // texts is the bot's to work, and its owner keeps it however long that takes.
-export const CALLBACK_STATUSES = ['new', 'attempted', 'callback'];
+const CALLBACK_STATUSES = ['new', 'attempted', 'callback'];
 
 /** SQL: the day this lead's follow-up was due (its follow-up day, else the owner's last action). */
 const dueDay = sql`coalesce(l.next_follow_up, (coalesce(l.owner_at, l.owner_since, l.updated_at) at time zone ${TZ})::date)`;

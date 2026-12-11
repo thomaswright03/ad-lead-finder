@@ -2,13 +2,22 @@
 // reading code. Each round REPLACES this content: the date, the frontend changes first (what you
 // will see and where), then everything that changed.
 export const LATEST = {
-  date: 'December 11, 2026 (lead search moved, shorter runs)',
-  frontend: [],
+  date: 'December 11, 2026 (review round 17 fixes, and everything since December 10)',
+  frontend: [
+    'Results > Where leads stop: a lead that was never called and is on the Do Not Call list now counts under "Find leads", as the label says (before, it was counted as "Can be called").',
+    'Results: the lower tile now says "leads called, all time" (it counts leads with a logged call). The boxes at the top keep "contacted", which means called or texted in the period.',
+    'Call card: the hint about the Interested button now says it shows once you tap Answered, and that the first text goes out between 8 AM and 8 PM the lead\'s time (before, it said "right away" even at night).',
+    'Results lists on a phone: each row is now tall enough to tap easily. A failed text message no longer ends in two full stops.',
+    'Since December 10, in order: Call today keeps your top lead while the page is open and shows "Taken by" (PR 111, 114). Emails show Delivered, Bounced or Spam, and a "Bad email" button sends the lead back to Call today (PR 110, 116). Lead emails come in and the bot answers and takes orders by email (PR 105, 113). Texts show Delivered or Not delivered, and a landline is marked "Can\'t text" (PR 118). Nudges go out after 23 hours and 3 days (PR 119).',
+    'Also since December 10: Get Started welcome, guided tour and /start page (PR 121). Each lead shows its local time and an "After hours" mark (PR 123). My profile has a calls and sales graph (PR 124). Title badges by every name and a Leadership page (PR 125). Salespeople see only their own part of the pipeline and can no longer import, edit leads or run the bot (PR 126, 127). Each lead has a timeline, and partners confirm deletes with their own password (PR 128).',
+  ],
   all: [
-    "The twice-a-day lead search now runs from its own public repository (thomaswright03/ad-lead-search), which checks out this code and saves leads to the same database, so it uses none of this repository's GitHub minutes. The Daily leads workflow here stays as the backup: its scheduled runs only make flyers for paid orders still waiting, and Run workflow by hand still does a full search.",
-    'A lead run now also stops after 40 searches in a row that bring no new company to look up (scrape.stop_after_empty_searches), instead of always using its 70 minutes.',
-    "Searches that show no ads are now remembered (before, they were tried first again on every run: 148 of the 195 searches on the afternoon of December 10 showed no ads). A search made in the last 20 hours goes to the back of the line, so the afternoon run does not repeat the morning's.",
-    "With PUBLIC_LOG=1 the run log shows no business name, link or full phone number (leadfinder/publiclog.py), because the other repository's logs are public. No run-log file is kept there.",
+    'lib/results.js: the "furthest step" rule uses the same Do Not Call test as the call queue (listedSql in lib/dnc.js), with a test.',
+    'The lead search runs from the public repository thomaswright03/ad-lead-search and stops after 40 searches in a row with nothing new; empty searches are remembered (PR 129). The Daily leads workflow here is the backup.',
+    'Checkout adds 1.8% Tempe sales tax as its own line; commission and revenue stay on the pre-tax price (PR 122).',
+    'Pages no longer re-read every lead with its flyer photos every 5 seconds, which is what used up the database plan on December 10 (PR 115).',
+    'The /admin status page follows the CAO format: product name, kill switch row, email, drip and delivery rows (PR 120).',
+    '18 exports nothing else used are no longer exported. README: the install line that failed is fixed, and it no longer says the repository is private or that CI can never block a merge.',
   ],
 };
 

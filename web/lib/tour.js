@@ -12,7 +12,7 @@ import { ensureSchema } from './schema';
 // Cost (Neon free plan): one small row written once, when the welcome is closed. Pages read it only
 // while this browser has no "tour" cookie for this person; once seen, the cookie answers and the
 // database is not asked again.
-export const TOUR_COOKIE = 'tour';
+const TOUR_COOKIE = 'tour';
 
 /** The key for this session, or '' when nothing should be remembered (signed out, or viewing as someone). */
 export function tourKey(/** @type {{ role: string, name: string, viewing?: boolean } | null} */ s) {

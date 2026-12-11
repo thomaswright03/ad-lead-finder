@@ -14,7 +14,7 @@ import { failWhy } from './textStatus';
 /** Error codes that mean this number will never get a text. */
 export const NEVER_TEXTABLE = ['30005', '30006', '21211', '21614'];
 /** "Phone off or out of service": a number is given up on after this many in a row. */
-export const UNREACHABLE = '30003';
+const UNREACHABLE = '30003';
 const UNREACHABLE_IN_A_ROW = 2;
 /** The statuses a call lead can be in while texts are still how it is being worked. */
 const WAITING = ['new', 'attempted', 'callback', 'interested', 'messaged', 'mockup_sent'];

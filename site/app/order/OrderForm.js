@@ -180,14 +180,18 @@ export default function OrderForm({ initialPackage, promo, payOn }) {
     const fields = Object.fromEntries([...new FormData(form.current).entries()].filter(([k, v]) => typeof v === 'string' && !['agreed', 'orderId'].includes(k)));
     try {
       sessionStorage.setItem(DRAFT_KEY, JSON.stringify(fields));
-    } catch {}
+    } catch {
+      // Private browsing or a full store: the draft is a convenience, the form still works.
+    }
   };
   useEffect(() => {
     if (state) return; // after a try the server's values are on the form already
     let saved = null;
     try {
       saved = JSON.parse(sessionStorage.getItem(DRAFT_KEY) || 'null');
-    } catch {}
+    } catch {
+      // No readable draft (storage blocked or old data): start with an empty form.
+    }
     if (!saved || !form.current) return;
     for (const [k, val] of Object.entries(saved)) {
       const el = /** @type {any} */ (form.current.elements.namedItem(k));

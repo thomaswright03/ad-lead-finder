@@ -118,3 +118,30 @@ test('Ask AI keeps only user and assistant turns, trimmed, ending with the quest
   assert.equal(t.length, 1);
   assert.equal(t[0].content.length, 1500);
 });
+
+test('"Where leads stop" counts a never-called lead on the Do Not Call list under Find leads, not Call', { skip: !url && 'TEST_DATABASE_URL not set' }, async () => {
+  process.env.DATABASE_URL = url;
+  const { stopOf } = await import('../lib/results.js');
+  const sql = postgres(url, { max: 2, onnotice: () => {} });
+  const tag = `dnc-stop-${Date.now()}`;
+  const phones = ['6025557701', '6025557702'];
+  const ids = [];
+  try {
+    for (const [i, p] of phones.entries()) {
+      const [{ id }] = await sql`insert into leads (page_id, business, phone) values (${`${tag}-${i}`}, ${`Listed Co ${i}`}, ${p}) returning id`;
+      ids.push(id);
+    }
+    await sql`insert into dnc_checks (phone, listed) values (${phones[0]}, true) on conflict (phone) do update set listed = true, checked_at = now()`;
+    const where = await stopOf(ids);
+    assert.equal(where[String(ids[0])], 'find'); // on the list, never called
+    assert.equal(where[String(ids[1])], 'call'); // not on the list: can be called
+    // Once someone has called it (an old call, before the listing), it counts as reached.
+    await sql`insert into activities (lead_id, outcome) values (${ids[0]}, 'no_answer')`;
+    assert.equal((await stopOf(ids))[String(ids[0])], 'call');
+  } finally {
+    await sql`delete from activities where lead_id in ${sql(ids.length ? ids : [0])}`;
+    await sql`delete from leads where id in ${sql(ids.length ? ids : [0])}`;
+    await sql`delete from dnc_checks where phone in ${sql(phones)}`;
+    await sql.end();
+  }
+});

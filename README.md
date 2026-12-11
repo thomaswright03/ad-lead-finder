@@ -30,9 +30,10 @@ Resend emails the finished flyer to the customer; the owner gets alerts
 
 - **Merging to `main` deploys both Vercel projects to production** (the calling app and the order
   site). CI (`.github/workflows/ci.yml`: Python tests and lint, both apps' lint, type check, tests and
-  build, and browser tests of both apps) runs on every pull request. **CI does not block
-  merges on this plan** (a private repository on a personal plan can't enforce branch rules), so whoever
-  merges must check that all four checks are green first.
+  build, and browser tests of both apps) runs on every pull request. **CI blocks a merge only while
+  the branch rule on `main` is on** (GitHub > Settings > Rules: require the four checks below; this
+  works on a public repository and on a private one with GitHub Pro). It is an owner setting, not
+  code, so if the rule is off, whoever merges must check that all four checks are green first.
 - **Claude runs through the Claude Code command line with the plan token** (`CLAUDE_CODE_OAUTH_TOKEN`),
   pinned in `claude.json`. Production uses **no Anthropic API key**. The optional AI judging of ads
   (`ai.enabled` in `config.yaml`) is **off** in production.
@@ -175,7 +176,7 @@ Everything that runs costs one of these. Prices change; check the linked page be
 
 | What | Used for | What it costs |
 |---|---|---|
-| GitHub Actions minutes | paid-order flyers, text bot (hourly, 8 AM-7 PM), screenshots (every 3 hours, 7 AM-7 PM), nightly backup, CI on every pull request | While the repository is private, minutes are billed against the account's monthly allowance ([github.com/settings/billing](https://github.com/settings/billing)); Pro includes 3,000. The lead search, which was the largest user (about 4,200 minutes a month at 2 runs of about 72 minutes a day), now runs in the public repository thomaswright03/ad-lead-search, where minutes are free. The two scheduled runs left here take about a minute each unless a paid order is waiting. Extra minutes are billed per minute only if the Actions spending budget is above $0; at $0 every job stops for the rest of the month once the minutes run out. |
+| GitHub Actions minutes | paid-order flyers, text bot (hourly, 8 AM-7 PM), screenshots (every 3 hours, 7 AM-7 PM), nightly backup, CI on every pull request | The repository is public until January 1, 2027, and minutes are free while it is. Once it is private, minutes are billed against the account's monthly allowance ([github.com/settings/billing](https://github.com/settings/billing)); Pro includes 3,000. The lead search, which was the largest user (about 4,200 minutes a month at 2 runs of about 72 minutes a day), now runs in the public repository thomaswright03/ad-lead-search, where minutes are free. The two scheduled runs left here take about a minute each unless a paid order is waiting. Extra minutes are billed per minute only if the Actions spending budget is above $0; at $0 every job stops for the rest of the month once the minutes run out. |
 | Claude plan (`CLAUDE_CODE_OAUTH_TOKEN`) | flyers, the text bot, screenshots, the golden set | Comes out of the owner's Claude subscription's usage limits, not per call. No API key is used. A run that hits the limit fails and emails the owner. |
 | Vercel (two projects, Hobby) | the calling app and the order site | Free; at most 100 deployments a day (previews are off). |
 | Neon | the database | Free plan (0.5 GB storage, a day of restore window). |
@@ -223,9 +224,11 @@ Meta changes the Ad Library from time to time. Run `python -m leadfinder --dry-r
 ## Tests
 
 ```bash
-pip install -r requirements.txt ruff
+pip install -r requirements.txt               # pinned with hashes, so nothing else can share this line
+pip install ruff==0.16.9 mypy==2.4.1 pytest-cov==7.1.0   # the check tools, the versions CI uses
 ruff check .                           # Python lint (rules in ruff.toml)
 ruff format --check .                  # Python formatting (run `ruff format .` to fix)
+mypy leadfinder                        # Python types
 python -m pytest                       # the lead finder, text bot and flyer maker (offline)
 cd web && npm ci && npm run lint && npm run typecheck && npm test && npm run build    # the calling app
 cd site && npm ci && npm run lint && npm run typecheck && npm test && npm run build   # the order site
@@ -240,9 +243,9 @@ production database). The browser tests (`e2e/`) start both built apps on a thro
 their 9:16 shape, the order form, the call queue, paging, and that `/admin` shows Down without a
 database. `npm run typecheck` checks `lib/`, `app/` and `components/` in both apps with strict null
 checks (JSDoc types, `tsconfig.check.json`). All of this runs on every pull request (`.github/workflows/ci.yml`, no secrets; CI starts
-its own Postgres). CI does **not** stop a merge on this plan (branch rules aren't enforced on a private
-repository here), so before merging, check that "Python tests", "web (lint, test, build)", "site (lint,
-test, build)" and "Browser tests (both apps)" are all green. A red build can ship if nobody looks.
+its own Postgres). CI stops a merge only while the branch rule on `main` requires "Python tests", "web (lint, test, build)",
+"site (lint, test, build)" and "Browser tests (both apps)" (GitHub > Settings > Rules). If that rule
+is off, check all four are green before merging: a red build can ship if nobody looks.
 
 **Shared files.** A few files are written once and copied into both apps, because Vercel builds
 each app from its own folder: `prices.json` (the one price list), `db/schema.sql` (every table),

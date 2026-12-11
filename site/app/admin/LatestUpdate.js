@@ -2,14 +2,17 @@
 // reading code. Each round REPLACES this content: the date, the frontend changes first (what you
 // will see and where), then everything that changed.
 export const LATEST = {
-  date: 'December 10, 2026 (security check, round 3 follow-up)',
+  date: 'December 11, 2026 (review round 17 fixes, and everything since December 10)',
   frontend: [
-    'Nothing changes on screen. Run logs on GitHub now show phone numbers as 480-408-xxxx, and the Text bot no longer receives a phone number from the apps (it gets a one-time reference).',
+    'Checkout: the Stripe payment page now adds 1.8% Tempe sales tax as its own line; the flyer prices on the site are unchanged (PR 122).',
+    'This status page follows the CAO format: product name at the top, a kill switch row, and rows for email, the drip nudges and text delivery; it refreshes with a lighter request (PR 120).',
+    'Emails to leads end with a short Unsubscribe footer, and an order can now be taken by email as well as by text (PR 113).',
   ],
   all: [
-    'Security: the public repo\'s run logs no longer print lead phone numbers, and the "text one number" button no longer puts a number in the workflow input (a one-time reference is stored in the database and deleted when the bot picks it up).',
-    'Security: separate database logins are now supported. app_web (the two websites) and app_jobs (GitHub jobs) can read and write rows but cannot create or drop tables; app_jobs cannot read sign-in sessions or password hashes; app_backup can only read. A new "Apply database schema" workflow creates tables with an owner login kept in one secret (MIGRATE_DATABASE_URL). Until you create those logins, everything keeps working on the single login as before.',
-    'Security: the nightly backup reads with the read-only login when BACKUP_DATABASE_URL is set.',
+    "Only partners' promo codes are accepted at checkout, so a salesperson cannot credit a sale by posting a code (PR 126).",
+    'The lead search moved to the public repository thomaswright03/ad-lead-search; the status row for the lead run reads the same run records (PR 129).',
+    'Order form: the two places that skip a storage error now say why in a comment. Two exports in lib/stripe.js that nothing else used are no longer exported. Saving an uploaded file to disk no longer makes the build warn.',
+    'The home page sections fade in as you scroll using CSS only, so they also appear with JavaScript off (checked in this round; no change was needed).',
   ],
 };
 
