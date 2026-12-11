@@ -7,7 +7,7 @@ import { setFlyerHold, setPaused, setRestoreTested } from './settings';
 import { setMetaMax } from './usage';
 import { parseMax } from './usageRules';
 import { saveEmailTemplates } from './emailScripts';
-import { EMAIL_TEMPLATES } from './emailWords.js';
+import { EMAIL_NUDGES, EMAIL_TEMPLATES } from './emailWords.js';
 
 /** Settings: hold finished flyers for the owner instead of emailing them to customers. */
 /** @param {FormData} form */
@@ -65,7 +65,7 @@ export async function metaMaxAction(form) {
 export async function emailScriptsAction(form) {
   await requireOwner();
   const reset = String(form.get('reset') || '');
-  /** @type {Record<string, { subject: string, text: string }>} */
+  /** @type {Record<string, { subject?: string, text: string }>} */
   const byId = {};
   for (const t of EMAIL_TEMPLATES) {
     if (reset === t.id) continue;
@@ -74,6 +74,14 @@ export async function emailScriptsAction(form) {
       .replace(/\r\n/g, '\n')
       .trim();
     if (subject && text && (subject !== t.subject || text !== t.text)) byId[t.id] = { subject, text };
+  }
+  // The bot's email nudges: wording only (they go as a reply, with "Re:" and the last subject).
+  for (const t of EMAIL_NUDGES) {
+    if (reset === t.id) continue;
+    const text = String(form.get(`text_${t.id}`) || '')
+      .replace(/\r\n/g, '\n')
+      .trim();
+    if (text && text !== t.text) byId[t.id] = { text };
   }
   await saveEmailTemplates(byId);
   revalidatePath('/', 'layout');

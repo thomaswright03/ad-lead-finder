@@ -10,8 +10,9 @@ It works the way the Kaizen bot does in GoHighLevel, with tags on each lead (tab
   - a lead never texted gets the fixed opening text (no AI), then ai-outreach-sent;
   - a lead whose last text is from them gets a reply written by Claude Code (your Claude plan,
     through CLAUDE_CODE_OAUTH_TOKEN; no API key);
-  - a lead who went quiet gets one nudge after a day (ai-followup-1-sent) and a last one a week
-    later (ai-followup-2-sent), unless a tag says to leave them be;
+  - a lead who went quiet gets nudge 1 after 23 hours (ai-followup-1-sent) and nudge 2 three days
+    later (ai-followup-2-sent), in fixed wording, unless a tag says to leave them be; any text from
+    them starts the drip over, and 3 days after nudge 2 with no answer it is finished (ai-drip-finished);
   - ai-needs-human locks the bot out of a conversation until a person removes the tag.
 
 The rules that matter are enforced in code, outside the AI: stop requests, handing a
@@ -43,7 +44,7 @@ from pathlib import Path
 from typing import Any
 
 from . import usage
-from .botprompts import FACTS, HANDOFF_CHECK, NUDGE_1, NUDGE_2, REVIEW, SKIP_BLOCK, SYSTEM
+from .botprompts import FACTS, HANDOFF_CHECK, REVIEW, SYSTEM
 from .botsql import (
     DIGITS,
     NEED_HELLO,
@@ -51,6 +52,7 @@ from .botsql import (
     NEED_OPENER,
     NEED_PAID,
     NEED_REPLY,
+    NEED_TEXT_FINISHED,
 )
 from .botsql import DRIP_DONE as DRIP_DONE  # re-exported: botlab and the contract test read it here
 from .lang import is_spanish
@@ -650,50 +652,68 @@ def after_reply(check: dict, last: str) -> dict | None:
     return None
 
 
-# ---- nudges for leads who went quiet (Kaizen's drip follow-ups) ----------------------------------
+# ---- nudges for leads who went quiet (the drip) ------------------------------------------------
+# Fixed wording, no AI (Thomas approved it 2026-12-10). One pair for a lead who never answered text 1
+# ("Hey is this ...?") and one for a lead who answered and then went quiet. {name} is whoever sent
+# text 1 (the same first name text 2 is signed with, afterHello in web/lib/consentWords.js).
+# The Spanish pair goes to a lead whose text 1 was in Spanish or who writes in Spanish.
 
-
-SKIP_MEANS = {"STOP": "the lead asked to stop", "NO": "the lead said no", "CUSTOMER": "the lead is already a customer", "OTHER": "a nudge would be wrong"}
+NUDGES = {
+    ("en", False): (
+        "Hey it's {name}, we spoke on the phone about your Facebook ads. Want me to send over a couple of flyer examples? " + STOP_LINE,
+        "Hey it's {name} again. No rush at all, whenever you want to see the flyer examples just reply here and I'll send them over.",
+    ),
+    ("en", True): (
+        "Hey just checking back on your flyer. Want to pick up where we left off?",
+        "No pressure at all. Whenever you're ready for your flyer, just reply here and we'll finish it up.",
+    ),
+    ("es", False): (
+        "Hola, soy {name}, hablamos por teléfono sobre sus anuncios de Facebook. ¿Quiere que le mande un par de ejemplos de volantes? (si dice ALTO o STOP, no le escribimos más)",
+        "Hola, soy {name} otra vez. Sin prisa, cuando quiera ver los ejemplos de volantes, contésteme aquí y se los mando.",
+    ),
+    ("es", True): (
+        "Hola, solo quería saber cómo va lo de su volante. ¿Seguimos donde nos quedamos?",
+        "Sin ninguna presión. Cuando esté listo para su volante, contésteme aquí y lo terminamos.",
+    ),
+}
 
 
 @dataclass
 class Nudge:
     text: str | None = None
-    skip: str | None = None  # STOP, NO, CUSTOMER or OTHER
-    why: str = ""  # the writer's reason for a skip, or what was wrong with the draft
+    skip: str | None = None  # kept for test stand-ins; the fixed nudges never skip
+    why: str = ""
 
 
-def read_nudge(raw: str | None) -> Nudge:
-    raw = (raw or "").strip()
-    m = re.search(r"<text>(.*?)</text>", raw, re.S)
-    if m:
-        text = re.sub(r"\s+", " ", m.group(1)).strip()
-        bad = problem(text)
-        return Nudge(why=bad) if bad else Nudge(text=text)
-    m = re.match(r"\W*SKIP\b:?\s*(STOP|NO|CUSTOMER|OTHER)?\b[\s:,-]*(.*)", raw, re.I | re.S)
-    if m:
-        kind = (m.group(1) or "OTHER").upper()
-        why = re.sub(r"\s+", " ", m.group(2)).strip()[:200]
-        # A skip with no kind that talks about stopping is a stop request: the safe reading.
-        if not m.group(1) and is_stop(why):
-            kind = "STOP"
-        return Nudge(skip=kind, why=why)
-    return Nudge(why="not a text message between <text> and </text>")
+def first_name(who: str | None) -> str:
+    """The first name in "Thomas Wright"; nothing for the bot ("Bot, sent by ..."). Same as firstName in web/lib/consentWords.js."""
+    who = (who or "").strip()
+    if re.match(r"(?i)bot", who):
+        return ""
+    return "".join(ch for ch in (who.split() or [""])[0] if ch.isalpha() or ch in "'-")[:20]
 
 
-def ask_nudge(business: str, texts: list[tuple[str, str]], stage: int, *, code: str | None = None, **kw) -> Nudge:
-    """Nudge 1 or 2 for a lead who went quiet. One redraft when the first answer can't be sent."""
-    system = (NUDGE_1 if stage == 1 else NUDGE_2).format(sender=SENDER, business=business, site=SITE, facts=facts(code), skip=SKIP_BLOCK)
-    prompt = f"Conversation so far:\n{transcript(texts)}\n\nWrite the output now."
-    out = claude(prompt, system, feature="nudge", **kw)
-    if out is None:
-        return Nudge(why=COULD_NOT_RUN)
-    first = read_nudge(out)
-    if first.text or first.skip:
-        return first
-    retry = f"\n\nYOUR PREVIOUS DRAFT COULD NOT BE SENT ({first.why}). Put only the text message itself between <text> and </text>, or answer with one SKIP line as described above."
-    out = claude(prompt + retry, system, feature="nudge", **kw)
-    return Nudge(why=COULD_NOT_RUN) if out is None else read_nudge(out)
+def nudge_name(asked_by: str | None, owner: str | None) -> str:
+    return first_name(asked_by) or first_name(owner) or first_name(SENDER) or COMPANY
+
+
+def fixed_nudge(texts: list[tuple[str, str]], stage: int, name: str | None = None) -> Nudge:
+    """Nudge 1 or 2. ``texts`` is the conversation (thread()): whether they ever answered and which
+    language it is in decide the wording."""
+    replied = any(d == "in" for d, _ in texts)
+    spanish = (bool(texts) and texts[0][0] == "out" and texts[0][1].startswith("Hola, ¿es usted ")) or is_spanish(" ".join(b for d, b in texts if d == "in"))
+    pair = NUDGES[("es" if spanish else "en", replied)]
+    return Nudge(text=pair[min(max(stage, 1), 2) - 1].replace("{name}", name or nudge_name(None, None)))
+
+
+def name_for(db, lead_id: int) -> str:
+    """Who text 1 came from (text_consents.asked_by), else whose lead it is."""
+    row = db.execute(
+        f"""select (select c.asked_by from text_consents c where c.phone = right({DIGITS}, 10)), l.owner
+            from leads l where l.id = %s""",
+        (lead_id,),
+    ).fetchone()
+    return nudge_name(*(row or (None, None)))
 
 
 def connect():
@@ -852,10 +872,22 @@ def make_order(db, lead_id: int, order: dict, *, download=None, code: str | None
     return oid
 
 
-def work(db, *, ask=ask_claude, nudge=ask_nudge, check=ask_handoff, phone: str = "") -> dict:
+def work(db, *, ask=ask_claude, nudge=None, check=ask_handoff, phone: str = "") -> dict:
     """Writes every draft that is due. Returns counts for the log. `phone` (ten digits) limits it to one lead."""
     m = mode(db)
-    done: dict[str, Any] = {"mode": m, "openers": 0, "replies": 0, "nudges": 0, "handed_over": 0, "stopped": 0, "nudges_skipped": 0, "not_written": 0, "orders": 0, "paid": 0}
+    done: dict[str, Any] = {
+        "mode": m,
+        "openers": 0,
+        "replies": 0,
+        "nudges": 0,
+        "handed_over": 0,
+        "stopped": 0,
+        "nudges_skipped": 0,
+        "not_written": 0,
+        "orders": 0,
+        "paid": 0,
+        "drips_finished": 0,
+    }
     if m == "off":
         return done
     status = "queued" if m == "on" else "draft"
@@ -924,29 +956,24 @@ def work(db, *, ask=ask_claude, nudge=ask_nudge, check=ask_handoff, phone: str =
         save_draft(db, lead_id, "reply", r.text or "", status, last_id, after_reply(check(r.text), last))
         done["replies"] += 1
 
-    for lead_id, business, last_id, second in db.execute(NEED_NUDGE, {"phone": phone, "limit": MAX_NUDGES}).fetchall():
-        stage = 2 if second else 1
-        code = code_for(db, lead_id)
-        n = nudge(business, thread(db, lead_id), stage, code=code) if code else nudge(business, thread(db, lead_id), stage)
+    for lead_id, business, last_id, stage in db.execute(NEED_NUDGE, {"phone": phone, "limit": MAX_NUDGES}).fetchall():
+        stage = int(stage)
+        texts = thread(db, lead_id)
+        n = nudge(business, texts, stage) if nudge else fixed_nudge(texts, stage, name_for(db, lead_id))
         if n.text:
             save_draft(db, lead_id, f"followup{stage}", n.text, status, last_id)
             done["nudges"] += 1
-        elif n.skip == "STOP":
-            stop(db, lead_id, n.why, source="the follow-up writer")
-            done["stopped"] += 1
         elif n.skip:
             tag(db, lead_id, "ai-followups-stopped")
-            note(db, lead_id, f"AI stopped follow-ups: {SKIP_MEANS[n.skip]}{f' ({n.why})' if n.why else ''}, so follow-up #{stage} wasn't sent.")
+            note(db, lead_id, f"AI stopped follow-ups, so follow-up #{stage} wasn't sent{f' ({n.why})' if n.why else ''}.")
             done["nudges_skipped"] += 1
-        elif n.why == COULD_NOT_RUN:
-            log.warning("nudge for lead %s not written this time; the next run tries again", lead_id)
-        else:
-            # Two drafts that could not be sent: leave a marker so this nudge is not tried every hour.
-            db.execute(
-                "insert into bot_drafts (lead_id, kind, body, status, reply_to) values (%s, %s, %s, 'dismissed', %s)", (lead_id, f"followup{stage}", f"(not written: {n.why})", last_id)
-            )
-            note(db, lead_id, f"AI did not send follow-up #{stage}: its draft could not be sent ({n.why}).")
-            done["nudges_skipped"] += 1
+
+    # Three days after nudge 2 with no answer and no order: the drip is finished (the Messenger page reads the tag).
+    if not phone:
+        for (lead_id,) in db.execute(NEED_TEXT_FINISHED, {"limit": 200}).fetchall():
+            tag(db, lead_id, "ai-drip-finished")
+            note(db, lead_id, "Text drip finished: no answer 3 days after the second nudge, and no order.")
+            done["drips_finished"] += 1
     return done
 
 
@@ -1054,7 +1081,7 @@ def main() -> None:
         raise SystemExit("The `claude` command isn't installed.")
     if ref:
         db.execute("delete from bot_settings where key = %s", (f"kick:{ref}",))
-    done = work(db, phone=phone, ask=lambda b, t: ask_claude(b, t, **kw), nudge=lambda b, t, s: ask_nudge(b, t, s, **kw), check=lambda d: ask_handoff(d, **kw))
+    done = work(db, phone=phone, ask=lambda b, t: ask_claude(b, t, **kw), check=lambda d: ask_handoff(d, **kw))
     from .emailbot import ask_email, work_emails  # here, not at the top: emailbot imports this module
 
     done.update(work_emails(db, ask=lambda b, e, **about: ask_email(b, e, **about, **kw)) if not phone else {})

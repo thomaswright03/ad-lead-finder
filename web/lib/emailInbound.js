@@ -3,7 +3,7 @@ import { botMode, startBotRun } from './bot';
 import { sql } from './db';
 import { cleanEmail } from './emailWords.js';
 import { escalationReasons, hideCardNumbers } from './safety';
-import { addNote, addTag, tagsOf } from './tags';
+import { addNote, addTag, removeTag, tagsOf } from './tags';
 
 // Replies to our emails, received by Resend and posted to /api/email/inbound (Resend's "email
 // received" webhook). Each one is matched to its lead (by the address it came from, or by the
@@ -98,6 +98,9 @@ export async function receiveEmail(mail) {
   if (!saved.length) return 'already_received';
   if (!leadId) return 'no_lead';
   await sql`update leads set updated_at = now() where id = ${leadId}`;
+  // Any email from them starts the email drip over: a nudge not sent yet is out of date, and 2 new nudges are allowed.
+  await sql`update emails set status = 'dismissed' where lead_id = ${leadId} and direction = 'out' and kind like 'nudge%' and status in ('draft', 'queued')`;
+  await removeTag(leadId, 'email-drip-finished');
   if (asksToStop(body)) {
     await sql`insert into email_optouts (address) values (${address}) on conflict do nothing`;
     await sql`update emails set status = 'dismissed' where lead_id = ${leadId} and direction = 'out' and status in ('draft', 'queued')`;

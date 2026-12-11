@@ -38,8 +38,8 @@ export const KINDS = {
   consent: 'Asking permission to text',
   opener: 'First text',
   reply: 'Answer to their text',
-  followup1: 'First nudge (a day with no answer)',
-  followup2: 'Last nudge (a week later)',
+  followup1: 'First nudge (23 hours with no answer)',
+  followup2: 'Last nudge (3 days later)',
   paid: 'Payment received',
 };
 /** The plain label for a draft's kind; never the internal name. */

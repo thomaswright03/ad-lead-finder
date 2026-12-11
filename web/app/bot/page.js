@@ -35,7 +35,8 @@ export default async function Bot() {
   const tests = owner ? await testPhones() : [];
   const drafts = await sql`
     select d.id, d.kind, d.body, d.status, d.created_at, l.id as lead_id, l.ref, l.business,
-           (select t.body from texts t where t.id = d.reply_to) as answers
+           (select t.body from texts t where t.id = d.reply_to) as answers,
+           (select t.direction from texts t where t.id = d.reply_to) as answers_dir
     from bot_drafts d join leads l on l.id = d.lead_id
     where d.status in ('draft', 'queued') order by d.id`;
   await tagOrders().catch(logged('bot page: tagOrders()', 0));
@@ -62,8 +63,8 @@ export default async function Bot() {
         <h1>Texting bot</h1>
         <p className="muted">
           The bot works only on leads tagged <b>OK to text</b> (they said yes on a call). It first sends one text, "Hey is this [business] or the owner of [business]?", and writes
-          nothing else until they answer it. Their answer gets the examples and the promo code. Then it answers their replies, nudges once after a day and once more a week later,
-          then stops.
+          nothing else until they answer it, apart from the nudges. Their answer gets the examples and the promo code. Then it answers their replies. When they go quiet it nudges
+          after 23 hours and once more 3 days later, in fixed wording; any text from them starts that over.
         </p>
 
         {partner && (
@@ -191,9 +192,10 @@ export default async function Bot() {
               </span>
             </div>
             {d.answers && (
-              <div className="bubble in">
+              <div className={`bubble ${d.answers_dir === 'out' ? 'out' : 'in'}`}>
                 <p>{d.answers}</p>
-                <span>Them</span>
+                {/* A nudge follows up our own last text, which got no answer. */}
+                <span>{d.answers_dir === 'out' ? 'Our last text, no answer yet' : 'Them'}</span>
               </div>
             )}
             <textarea name="body" rows={3} defaultValue={d.body} />

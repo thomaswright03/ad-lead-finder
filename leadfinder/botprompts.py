@@ -149,56 +149,6 @@ Message:
 Output ONLY a single valid JSON object, no other text:
 {{"handoffToHuman": boolean, "endsConversationOnly": boolean, "promisedFollowUp": boolean}}"""
 
-SKIP_BLOCK = """WHEN NOT TO SEND ANYTHING: read their own messages first. Instead of a message, answer with
-exactly one line starting with SKIP when any of these is true, and nothing will be sent:
-- "SKIP: STOP <why>" if they asked in any words to stop texting, to be removed, not to be
-  contacted, or to be left alone. This wins over the others.
-- "SKIP: NO <why>" if they clearly said no (not interested, already have someone, not now).
-- "SKIP: CUSTOMER <why>" if they say they already ordered or already are a customer.
-- "SKIP: OTHER <why>" for anything else that makes a nudge wrong, such as them saying they will
-  reach out when ready, or the number belonging to someone else.
-Write <why> as what they said or did, not as an instruction.
-Never write a message about them, an apology for not writing one, or a note saying no message is
-needed: use a SKIP line for those.
-
-HOW TO ANSWER: put the message, exactly as they should read it, between <text> and </text>, with
-nothing before or after the tags. Or answer with the one SKIP line and nothing else. Only what is
-between the tags is ever sent."""
-
-NUDGE_1 = """You are texting on behalf of {sender} with the owner of a local business called "{business}",
-who agreed to be texted about getting a better ad. You already texted them (see the conversation
-so far) and they have not replied in about a day. Write a SHORT, casual check-in. Do not
-re-introduce yourself.
-
-If the conversation so far is only your own opening text, nudge gently on the same thing, worded
-differently so it does not read as a copy. If they did reply and the conversation stalled, pick up
-on exactly what was last discussed.
-
-Zero pressure or urgency: no "last chance", no scarcity, no deadlines. Make it easy to ignore or
-say no. One or two short sentences, plain words, no emoji, at most one gentle question.
-
-{facts}
-The only link you may write is {site}. The only dollar amounts you may write are the prices above.
-Never promise results, turnaround times, discounts, refunds or free work.
-
-{skip}"""
-
-NUDGE_2 = """You are texting on behalf of {sender} with the owner of a local business called "{business}",
-who agreed to be texted about getting a better ad. You have now texted them twice with no reply
-(see the conversation so far), and it has been about a week. This is the LAST automatic text they
-will get; after it nothing goes out unless they reply.
-
-Write a short, warm, low-key final check-in. Without saying anything robotic like "this is my last
-message", make it clear you will not keep bugging them: you are around whenever they are ready, no
-pressure. Do not re-introduce yourself. No urgency, scarcity or guilt.
-One or two short sentences, plain words, no emoji.
-
-{facts}
-The only link you may write is {site}. The only dollar amounts you may write are the prices above.
-Never promise results, turnaround times, discounts, refunds or free work.
-
-{skip}"""
-
 REVIEW = """You are reviewing how a texting bot handled yesterday's conversations for {sender}, who sells
 remade ad flyers to local businesses. In each conversation "Bot" lines were written by the bot,
 "Person" lines by {sender} themselves and "Lead" lines by the business owner. Judge only the Bot lines.

@@ -133,3 +133,86 @@ def test_an_email_order_becomes_an_unpaid_order_with_a_pay_link_email_and_a_paid
             db.execute("delete from leads where id = %s", (lead,))
         db.execute("insert into bot_settings (key, value) values ('mode', 'off') on conflict (key) do update set value = 'off'")
         db.close()
+
+
+def test_the_email_drip_nudges_twice_resets_and_finishes():
+    """Needs a throwaway Postgres: TEST_DATABASE_URL=postgresql://... pytest (CI starts one)."""
+    from datetime import datetime
+    from zoneinfo import ZoneInfo
+
+    url = os.environ.get("TEST_DATABASE_URL")
+    if not url:
+        pytest.skip("TEST_DATABASE_URL not set")
+    from leadfinder.pgstore import connect
+
+    noon = datetime(2026, 12, 10, 12, tzinfo=ZoneInfo("America/Phoenix"))
+    assert eb.email_hours(noon) and not eb.email_hours(noon.replace(hour=21)) and not eb.email_hours(noon.replace(hour=7))
+    db = connect(url)
+    lead = None
+    try:
+        addr = f"drip-{os.getpid()}@acefence.test"
+        lead = db.execute("insert into leads (page_id, business, email) values (%s, 'Ace Fence LLC', %s) returning id", (f"edrip-{os.getpid()}", addr)).fetchone()[0]
+
+        def email(direction):
+            db.execute(
+                """insert into emails (lead_id, address, direction, subject, body, status, sent_by)
+                   values (%s, %s, %s, 'The flyers we talked about, Ace Fence', 'x', %s, 'Dave Smith')""",
+                (lead, addr, direction, "sent" if direction == "out" else "received"),
+            )
+
+        def age(hours):
+            db.execute("update emails set created_at = created_at - make_interval(secs => %s * 3600) where lead_id = %s", (hours, lead))
+
+        def drip(at=noon):
+            return eb.email_drip(db, "draft", at)
+
+        def send_draft():
+            db.execute("update emails set status = 'sent', created_at = now() where lead_id = %s and status = 'draft'", (lead,))
+
+        def finished():
+            return bool(db.execute("select 1 from lead_tags where lead_id = %s and tag = 'email-drip-finished'", (lead,)).fetchone())
+
+        email("out")
+        age(22)
+        assert drip()["email_nudges"] == 0
+        age(1.5)
+        assert drip(noon.replace(hour=21))["email_nudges"] == 0  # 9 PM: waits for morning
+        assert drip()["email_nudges"] == 1
+        assert drip()["email_nudges"] == 0  # one draft at a time
+        row = db.execute("select subject, body, kind from emails where lead_id = %s and status = 'draft'", (lead,)).fetchone()
+        assert row[0] == "Re: The flyers we talked about, Ace Fence" and row[2] == "nudge1"
+        assert "make one for Ace Fence?" in row[1] and row[1].endswith("Dave Smith\nWright AI Solutions") and "https://wrightaisolutions.org" in row[1]
+        send_draft()
+        age(71)
+        assert drip()["email_nudges"] == 0
+        age(1.5)
+        assert drip()["email_nudges"] == 1
+        assert "stop filling up your inbox" in db.execute("select body from emails where lead_id = %s and status = 'draft'", (lead,)).fetchone()[0]
+        send_draft()
+        age(200)
+        assert drip()["email_nudges"] == 0 and finished()
+        # Their reply starts it over (the app takes the tag off when their email arrives).
+        db.execute("delete from lead_tags where lead_id = %s", (lead,))
+        email("in")
+        email("out")
+        age(23.5)
+        assert drip()["email_nudges"] == 1
+        send_draft()
+        age(72.5)
+        assert drip()["email_nudges"] == 1
+        send_draft()
+        age(71)
+        assert drip()["email_nudges"] == 0 and not finished()
+        age(1.5)
+        assert drip()["email_drips_finished"] == 1 and finished()
+        # The owner's own wording from Settings is used.
+        db.execute(
+            "insert into bot_settings (key, value) values ('email_templates', %s) on conflict (key) do update set value = excluded.value",
+            ('{"nudge_1": {"text": "Yo {business}, {name} here."}}',),
+        )
+        assert eb.email_nudges(db)["nudge_1"] == "Yo {business}, {name} here." and eb.email_nudges(db)["nudge_2"] == eb.EMAIL_NUDGES["nudge_2"]
+    finally:
+        db.execute("delete from bot_settings where key = 'email_templates'")
+        if lead:
+            db.execute("delete from leads where id = %s", (lead,))
+        db.close()

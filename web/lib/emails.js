@@ -56,7 +56,13 @@ export async function emailLead({ leadId, subject, body, by, draftId }, post = f
   if (!title || !words) return { ok: false, error: 'Write a subject and a message first.' };
   const [theirs] = await sql`select message_id from emails where lead_id = ${leadId} and direction = 'in' and message_id is not null
     order by created_at desc, id desc limit 1`;
-  const inReplyTo = theirs?.message_id || null;
+  // A bot nudge to someone who never wrote back answers our own last email, so it lands in the same thread.
+  const [nudge] = draftId && !theirs ? await sql`select kind from emails where id = ${draftId} and kind like 'nudge%'` : [];
+  const [ours] = nudge
+    ? await sql`select message_id from emails where lead_id = ${leadId} and direction = 'out' and status = 'sent' and message_id is not null
+        order by created_at desc, id desc limit 1`
+    : [];
+  const inReplyTo = theirs?.message_id || ours?.message_id || null;
   const token = randomBytes(24).toString('base64url');
   const messageId = `<${token}@${ourDomain()}>`;
   const unsubscribe = `${appUrl({ self: true })}/unsubscribe/${token}`;
