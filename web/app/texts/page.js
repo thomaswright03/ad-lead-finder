@@ -24,6 +24,8 @@ import { filled } from '@/lib/templates';
 import { codeOf } from '@/lib/people';
 import { tenDigits, twilioOn } from '@/lib/twilio';
 import Who from '@/components/Who';
+import { seenLevel } from '@/lib/access';
+import { needsYouRefusal } from '@/lib/accessRules';
 
 export const dynamic = 'force-dynamic';
 export const metadata = { title: 'All conversations' }; // the same words as its tab
@@ -55,6 +57,10 @@ const when = (/** @type {string | Date} */ d) => (day(d) === today() ? clock(d) 
 export default async function TextsPage({ searchParams }) {
   const me = await requireAuth();
   const partner = !me.viewing && (await isPartner());
+  // A salesperson texts only their own leads the bot handed to a person, and does not use the bot's
+  // drafts, its tags, Answer now, or anything behind the PIN (Thomas, 2026-12-11; lib/accessRules.js).
+  const level = await seenLevel();
+  const sales = level === 'sales';
   await botTables();
   const sp = await searchParams;
   const tab = TABS[sp.tab] ? sp.tab : 'all';
@@ -133,6 +139,7 @@ export default async function TextsPage({ searchParams }) {
   const notes = lead ? await sql`select notes, by, created_at from activities where lead_id = ${lead.id} and outcome = 'note' order by created_at desc limit 12` : [];
   const tags = lead ? await tagsOf(lead.id) : [];
   const name = lead?.business || (open ? pretty(open) : '');
+  const textNo = lead ? needsYouRefusal({ level, me: me.name, lead, tags }, 'text') : '';
   let lastDay = '';
 
   return (
@@ -330,7 +337,7 @@ export default async function TextsPage({ searchParams }) {
                   </p>
                 )}
                 {!blocked && !lead && <p className="muted">This number is not one of your leads, so you can read it but not reply from here.</p>}
-                {!blocked && lead?.bot_hold && (
+                {!blocked && lead?.bot_hold && !sales && (
                   <form action={releaseHold} className="notice row">
                     <input type="hidden" name="lead_id" value={lead.id} />
                     <span className="grow">
@@ -339,7 +346,7 @@ export default async function TextsPage({ searchParams }) {
                     <button className="btn">Give back to bot</button>
                   </form>
                 )}
-                {!blocked && draft && !lead.bot_hold && (
+                {!blocked && draft && !lead.bot_hold && !sales && (
                   <form action={approveDraft} className="botdraft">
                     <input type="hidden" name="draft_id" value={draft.id} />
                     <span className="group-title">The bot wrote this {KINDS[draft.kind] || 'text'}. Edit it if you like.</span>
@@ -354,9 +361,11 @@ export default async function TextsPage({ searchParams }) {
                     </div>
                   </form>
                 )}
+                {!blocked && !cantText && lead && textNo && <p className="muted">{textNo}</p>}
                 {!blocked &&
                   !cantText &&
                   lead &&
+                  !textNo &&
                   (twilioOn() ? (
                     <TextBox
                       key={lead.id}
@@ -429,26 +438,28 @@ export default async function TextsPage({ searchParams }) {
                   <dt>Texts</dt>
                   <dd>{blocked ? 'Blocked (do not disturb)' : cantText ? "Can't reach this number" : 'Allowed'}</dd>
                 </dl>
-                {lead && <EditDetails key={`e${lead.id}`} lead={lead} />}
+                {lead && !sales && <EditDetails key={`e${lead.id}`} lead={lead} />}
 
                 {lead && (
                   <>
                     <h4>Tags</h4>
                     <TagsBox leadId={lead.id} tags={tags} />
                     <div className="info-actions">
-                      {!tags.includes('ai-outreach-eligible') && !blocked && (
+                      {!tags.includes('ai-outreach-eligible') && !blocked && !sales && (
                         <form action={addLeadTag}>
                           <input type="hidden" name="lead_id" value={lead.id} />
                           <input type="hidden" name="tag" value="ai-outreach-eligible" />
                           <button className="link">They said yes to texts: let the bot handle them</button>
                         </form>
                       )}
-                      <form action={blocked ? removeLeadTag : addLeadTag}>
-                        <input type="hidden" name="lead_id" value={lead.id} />
-                        <input type="hidden" name="tag" value="ai-opted-out" />
-                        <button className="link">{blocked ? 'Allow texts again (they asked to hear from you)' : 'Block texts to this number (do not disturb)'}</button>
-                      </form>
-                      {mode !== 'off' && kickOn() && tags.includes('ai-outreach-eligible') && !lead.bot_hold && !blocked && (
+                      {!(blocked && sales) && (
+                        <form action={blocked ? removeLeadTag : addLeadTag}>
+                          <input type="hidden" name="lead_id" value={lead.id} />
+                          <input type="hidden" name="tag" value="ai-opted-out" />
+                          <button className="link">{blocked ? 'Allow texts again (they asked to hear from you)' : 'Block texts to this number (do not disturb)'}</button>
+                        </form>
+                      )}
+                      {!sales && mode !== 'off' && kickOn() && tags.includes('ai-outreach-eligible') && !lead.bot_hold && !blocked && (
                         <form action={answerNow}>
                           <input type="hidden" name="phone" value={open} />
                           <button className="link">Have the bot work on this lead now</button>
@@ -493,8 +504,8 @@ export default async function TextsPage({ searchParams }) {
                     Open the full lead
                   </Link>
                 )}
-                {msgs.length > 0 && <ClearConversation key={open} phone={open} name={name} />}
-                {lead && <DeleteLead key={`d${lead.id}`} leadId={lead.id} name={name} />}
+                {msgs.length > 0 && !sales && <ClearConversation key={open} phone={open} name={name} />}
+                {lead && !sales && <DeleteLead key={`d${lead.id}`} leadId={lead.id} name={name} />}
               </div>
             </>
           )}

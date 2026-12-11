@@ -172,7 +172,7 @@ export default async function Payouts({ searchParams }) {
                 </h2>
                 <span className="pay-terms">
                   <span className="pill">{p.rate}% of each sale</span>
-                  {p.code ? <span className="pill code">code {p.code}</span> : null}
+                  {p.code && p.access === 'partner' ? <span className="pill code">code {p.code}</span> : null}
                 </span>
               </div>
               {owner && (

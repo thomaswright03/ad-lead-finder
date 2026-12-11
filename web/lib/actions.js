@@ -48,6 +48,8 @@ import { MAX_SHOT_PHONES, deleteOldScreenshots, readShotPhones, saveShotPhones }
 import { recoverLostScreenshots } from './recoverShots';
 import { logged } from './log.js';
 import { PAUSED_WORDS, paused } from './settings';
+import { acting, leadGuard, needsYouGuard, salesRefused } from './access';
+import { followUpRefusal, tagRefusal } from './accessRules';
 
 const SAID_YES_ON_IMPORT = 'Imported with the box ticked: they said yes on a call to being texted.';
 
@@ -92,8 +94,40 @@ export async function logout() {
 
 /** @param {FormData} form */
 export async function logOutcome(form) {
+  await tryOutcome(form);
+}
+
+/** logOutcome that says why a tap was refused, for the call card. @param {FormData} form */
+export async function tryOutcome(form) {
   await requireAuth();
-  await saveOutcome(form);
+  const why = await outcomeRefusal(form);
+  if (why) return { error: why };
+  const id = await saveOutcome(form);
+  if (id === false) return { error: DNC_FINAL };
+  return { ok: true };
+}
+
+const DNC_FINAL = 'This business asked not to be contacted. That is final: only the Undo right after the tap takes it back.';
+
+/**
+ * Why a tap on a lead's outcome buttons is refused ('' when it may be saved): a salesperson working
+ * someone else's lead, a call logged after hours by a salesperson, a follow-up day out of range, or
+ * a lead marked Do not contact (final, except for the ten-second Undo: Thomas, 2026-12-11).
+ * @param {FormData} form
+ */
+async function outcomeRefusal(form) {
+  const id = Number(form.get('lead_id'));
+  const key = String(form.get('outcome') || '');
+  if (!id) return '';
+  const guard = await leadGuard(id, { call: key !== 'note' });
+  if (guard) return guard;
+  const late = followUpRefusal(String(form.get('follow_up') || ''), today());
+  if (late) return late;
+  if (OUTCOMES[key]?.status && OUTCOMES[key].status !== 'do_not_call') {
+    const [lead] = await sql`select status from leads where id = ${id}`;
+    if (lead?.status === 'do_not_call') return DNC_FINAL;
+  }
+  return '';
 }
 
 /**
@@ -111,17 +145,17 @@ async function saveOutcome(form, held = {}) {
       .slice(0, 2000) || null;
   if (key === 'note' && !notes) return;
   const picked = String(form.get('follow_up') || '');
-  const follow = o.follow === null ? null : /^\d{4}-\d{2}-\d{2}$/.test(picked) ? picked : today(o.follow);
+  const follow = o.follow === null ? null : /^\d{4}-\d{2}-\d{2}$/.test(picked) && !followUpRefusal(picked, today()) ? picked : today(o.follow);
   await botTables();
   const by = await who();
 
   // The person's earlier tap can no longer be undone once the next one comes: it stands now.
   if (!held.settled) await settleUndo(by);
   // A double tap, a second tab or a network retry records the outcome once (lib/outcomeSave.js).
-  const { saved, activityId, before, since } = await logOne(sql, { id, key, notes, by, status: o.status, follow });
+  const { saved, activityId, before, since, final } = await logOne(sql, { id, key, notes, by, status: o.status, follow });
   if (!saved) {
     revalidatePath('/', 'layout');
-    return null;
+    return final ? false : null;
   }
   // Kept under their name with the time: a sale paid after this counts for them (lib/people.js).
   if (o.kind !== 'auto') await worked(id, by, o.status ? 'call' : 'note');
@@ -180,6 +214,8 @@ export async function buyNow(_prev, form) {
   const values = Object.fromEntries(['package', 'email', 'service', 'priceInfo', 'deal', 'notes'].map((k) => [k, String(form.get(k) || '')]));
   const wantsEmail = form.get('email_link') === 'yes'; // "Send via email too"
   values.email_link = wantsEmail ? 'yes' : 'no';
+  const guard = id ? await leadGuard(id, { call: true }) : '';
+  if (guard) return { error: guard, values };
   // The master switch: no new order and no pay-link email while everything is paused (round 2, issue 2).
   if (await paused().catch(() => true)) return { error: PAUSED_WORDS, values };
   if (!id) return { error: 'This lead could not be found. Reload the page.', values };
@@ -260,6 +296,8 @@ export async function requestEmail(_prev, form) {
   const email = cleanEmail(form.get('email'));
   const values = { email };
   if (!id) return { error: 'This lead could not be found. Reload the page.', values };
+  const guard = await leadGuard(id, { call: true });
+  if (guard) return { error: guard, values };
   if (!isEmail(email)) return { error: 'Type the email address they gave you, like owner@business.com.', field: 'email', values };
   const mx = await domainTakesMail(email);
   if (!mx.ok) return { error: noMailWords(mx.domain), field: 'email', values, bad: true };
@@ -303,6 +341,8 @@ export async function badEmail(form) {
   const id = Number(form.get('lead_id'));
   const email = cleanEmail(form.get('email')).slice(0, 200);
   if (!id) return { error: 'This lead could not be found. Reload the page.' };
+  const guard = await leadGuard(id, { call: true });
+  if (guard) return { error: guard };
   await botTables();
   const [lead] = await sql`select status from leads where id = ${id}`;
   if (!lead) return { error: 'This lead could not be found. Reload the page.' };
@@ -324,6 +364,9 @@ export async function sendEmail(_prev, form) {
   const body = String(form.get('body') || '').trim();
   if (!id || !subject || !body) return { error: 'Write a subject and a message first.' };
   await botTables();
+  // A salesperson emails by hand only their own lead, once the bot handed it to a person (Thomas, 2026-12-11).
+  const why = await needsYouGuard(id, 'email');
+  if (why) return { error: why };
   const by = await who();
   const res = await emailLead({ leadId: id, subject, body, by });
   revalidatePath('/', 'layout');
@@ -335,6 +378,7 @@ export async function sendEmail(_prev, form) {
 /** @param {FormData} form */
 export async function savePhone(form) {
   await requireAuth();
+  if (await salesRefused()) return; // salespeople do not edit leads (Thomas, 2026-12-11)
   const id = Number(form.get('lead_id'));
   const m = String(form.get('phone') || '')
     .replace(/\D/g, '')
@@ -357,6 +401,9 @@ export async function sendText(_prev, form) {
     .slice(0, 1200);
   if (!id || !body) return { error: 'Write a message first.' };
   await botTables();
+  // A salesperson texts by hand only their own lead, once the bot handed it to a person (Thomas, 2026-12-11).
+  const why = await needsYouGuard(id, 'text');
+  if (why) return { error: why };
   // A conversation the bot is handling (nothing flagged it for a person) needs the PIN for every text
   // a person sends into it: "Step in?" on the Texts page.
   const mode = await botMode();
@@ -365,6 +412,8 @@ export async function sendText(_prev, form) {
   const stepIn = botHandles({ mode, lead, tags: lead?.tags });
   // A partner steps in with their own password; everyone else (the owner, a salesperson) needs the owner's PIN.
   const partner = stepIn && !me.viewing && (await isPartner());
+  // A salesperson never steps into the bot's conversation: no PIN box to try (Thomas, 2026-12-11).
+  if (stepIn && (await acting()).level === 'sales') return { error: 'The bot is handling this conversation. Only the owner or a partner can step in.' };
   if (stepIn) {
     const pin = partner ? await checkOwnPassword(me.name, form.get('pin')) : await checkPin(form.get('pin'));
     if ('error' in pin) return { error: pin.error, pin: true };
@@ -389,6 +438,9 @@ export async function sendText(_prev, form) {
 /** Adds a pasted list or CSV file as leads. A number already in the app is not added twice. */
 export async function importLeads(_prev, form) {
   await requireAuth();
+  // Salespeople call and answer Needs you; importing is the owner's and partners' (Thomas, 2026-12-11).
+  const no = await salesRefused();
+  if (no) return { error: no };
   const file = form.get('file');
   let text = String(form.get('list') || '');
   if (file && typeof file === 'object' && file.size) {
@@ -443,6 +495,7 @@ export async function setBotMode(form) {
 /** Sends a draft the bot wrote, with any edits you made to it. */
 export async function approveDraft(form) {
   await requireAuth();
+  if (await salesRefused()) return; // the bot's drafts are the owner's and partners' (Thomas, 2026-12-11)
   const id = Number(form.get('draft_id'));
   if (!id) return;
   if (form.get('do') === 'dismiss') {
@@ -459,6 +512,7 @@ export async function approveDraft(form) {
 /** The bot's email answer on the Emails page: send it (edited or not) or dismiss it. @param {FormData} form */
 export async function approveEmailDraft(form) {
   await requireAuth();
+  if (await salesRefused()) return;
   const id = Number(form.get('draft_id'));
   const leadId = Number(form.get('lead_id'));
   if (!id || !leadId) return;
@@ -476,6 +530,7 @@ export async function approveEmailDraft(form) {
 /** Gives a lead back to the bot after you dealt with whatever it stopped for. */
 export async function releaseHold(form) {
   await requireAuth();
+  if (await salesRefused()) return; // taking ai-needs-human off is the owner's and partners' (Thomas, 2026-12-11)
   const id = Number(form.get('lead_id'));
   if (!id) return;
   await removeTag(id, 'ai-needs-human');
@@ -542,6 +597,7 @@ export async function recoverScreenshots() {
 
 export async function runBotNow() {
   await requireAuth();
+  if (await salesRefused()) return; // each run costs Actions minutes, Claude use and Neon transfer
   await startBotRun();
   revalidatePath('/bot');
 }
@@ -559,6 +615,9 @@ export async function toggleStar(form) {
 /** Deletes every text with one number, after the owner's PIN. Stop requests are kept. */
 export async function clearConversation(_prev, form) {
   await requireAuth();
+  // Salespeople never get a PIN box to try (Thomas, 2026-12-11).
+  const no = await salesRefused();
+  if (no) return { error: no };
   const phone = tenDigits(form.get('phone'));
   if (!phone) return { error: 'No conversation picked.' };
   const pin = await checkPin(form.get('pin'));
@@ -600,6 +659,7 @@ export async function addLeadTag(form) {
   const id = Number(form.get('lead_id'));
   const tag = cleanTag(tagFromLabel(form.get('tag')));
   if (!id || !tag) return;
+  if (tagRefusal((await acting()).level, tag, true) || (await leadGuard(id))) return;
   const by = await who();
   if ((await addTag(id, tag, { by, why: 'you added the tag' })) && tag === 'ai-opted-out') {
     await addNote(id, `${by} blocked texts to this number (added the ai-opted-out tag).`, { by });
@@ -614,6 +674,7 @@ export async function removeLeadTag(form) {
   const id = Number(form.get('lead_id'));
   const tag = cleanTag(form.get('tag'));
   if (!id || !tag) return;
+  if (tagRefusal((await acting()).level, tag, false) || (await leadGuard(id))) return;
   // Lifting a number's STOP record is the owner's call, not a caller's (security check round 3, issue 11).
   if (tag === 'ai-opted-out') await requireOwner();
   const by = await who();
@@ -626,7 +687,7 @@ export async function removeLeadTag(form) {
 export async function addLeadNote(form) {
   await requireAuth();
   const id = Number(form.get('lead_id'));
-  if (!id) return;
+  if (!id || (await leadGuard(id))) return;
   await addNote(id, form.get('note'), { by: await who() });
   if (String(form.get('note') || '').trim()) await worked(id, await who(), 'note');
   revalidatePath('/', 'layout');
@@ -635,6 +696,7 @@ export async function addLeadNote(form) {
 /** Has the bot work on this one lead right now, instead of waiting for its next run. */
 export async function answerNow(form) {
   await requireAuth();
+  if (await salesRefused()) return;
   const phone = tenDigits(form.get('phone'));
   if (phone) await startBotRun({ phone });
   revalidatePath('/texts');
@@ -645,6 +707,9 @@ export async function answerNow(form) {
 /** @param {unknown} _prev @param {FormData} form */
 export async function saveDetails(_prev, form) {
   await requireAuth();
+  // Salespeople do not edit leads (Thomas, 2026-12-11).
+  const no = await salesRefused();
+  if (no) return { error: no };
   const id = Number(form.get('lead_id'));
   const business = String(form.get('business') || '')
     .trim()
@@ -687,6 +752,9 @@ export async function saveDetails(_prev, form) {
 /** Deletes one group of records that are past their keeping period, after the owner's PIN. */
 export async function deleteOldRecords(_prev, form) {
   await requireAuth();
+  // Salespeople never get a PIN box to try (Thomas, 2026-12-11).
+  const no = await salesRefused();
+  if (no) return { error: no };
   const group = GROUPS.find((g) => g.id === String(form.get('group') || ''));
   if (!group) return { error: 'Nothing picked.' };
   const pin = await checkPin(form.get('pin'));
@@ -701,6 +769,9 @@ export async function deleteOldRecords(_prev, form) {
 /** Deletes one lead with its texts, notes and tags, after the owner's PIN. A stop request is kept. */
 export async function deleteLead(_prev, form) {
   await requireAuth();
+  // Salespeople never get a PIN box to try (Thomas, 2026-12-11).
+  const no = await salesRefused();
+  if (no) return { error: no };
   const id = Number(form.get('lead_id'));
   if (!id) return { error: 'No lead picked.' };
   const pin = await checkPin(form.get('pin'));

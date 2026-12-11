@@ -4,6 +4,7 @@ import LeadCard from '@/components/LeadCard';
 import Nav from '@/components/Nav';
 import Undo from '@/components/Undo';
 import { requireAuth } from '@/lib/auth';
+import { seenLevel } from '@/lib/access';
 import { leadCols, sql } from '@/lib/db';
 import { logged } from '@/lib/log';
 
@@ -32,6 +33,7 @@ export default async function Lead({ params }) {
   const [lead] = await sql`select ${sql.unsafe(await leadCols())} from leads l where l.ref = ${ref}`;
   if (!lead) notFound();
   const id = lead.id;
+  const sales = (await seenLevel()) === 'sales'; // no PIN box for salespeople (Thomas, 2026-12-11)
   // A paid flyer for this lead stuck on "needs a photo": link straight to its page.
   const [stuck] = await sql`select id from orders where data->>'leadId' = ${String(id)} and status = 'paid'
                             and flyer_status in ('needs_photo', 'failed') order by created_at desc limit 1`.catch(logged('lead page: stuck flyer', []));
@@ -45,9 +47,11 @@ export default async function Lead({ params }) {
           </p>
         )}
         <LeadCard lead={lead} />
-        <section className="card">
-          <DeleteLead leadId={lead.id} name={lead.business} />
-        </section>
+        {!sales && (
+          <section className="card">
+            <DeleteLead leadId={lead.id} name={lead.business} />
+          </section>
+        )}
       </main>
       <Undo />
     </>

@@ -3,7 +3,7 @@ import SpanishMark from './SpanishMark';
 import { isOwner, mayCallAfterHours, seenAs, who } from '@/lib/auth';
 import { CALL_PACKAGES } from '@/lib/callOrder';
 import { consentFor } from '@/lib/consent';
-import { fmtDate, fmtTime, sql } from '@/lib/db';
+import { fmtDate, fmtTime, sql, today } from '@/lib/db';
 import { badNumber } from '@/lib/textFail';
 import { DNC_WHY, dncFor, isOutsideArea } from '@/lib/dnc';
 import { OUTSIDE_LABEL, outsideWhy } from '@/lib/areas';
@@ -26,6 +26,8 @@ import LeadMore from './LeadMore';
 import TagsBox from './TagsBox';
 import WorkedBy from './WorkedBy';
 import Who from './Who';
+import { seenLevel } from '@/lib/access';
+import { lastFollowDay } from '@/lib/accessRules';
 
 const button = (key) => ({ key, label: OUTCOMES[key].label, hint: CALL_HINTS[key] || '', tone: OUTCOMES[key].tone });
 
@@ -67,11 +69,15 @@ export default async function CallCard({ lead }) {
   const canCall = Boolean(tel && !stopped && !held && !busyWith && !ownedBy);
   // The lead's own clock (lib/leadTime.js). Before 8 AM or after 8 PM their time the lead is marked
   // After hours, and a salesperson gets no Call button; the owner and partners still do (Thomas,
-  // 2026-12-11). The buttons for what happened stay, so a call that ran past 8 PM can still be logged.
+  // 2026-12-11). Nor any button for what happened: no call may be logged after hours by a
+  // salesperson (Thomas, 2026-12-11; the server refuses it too, lib/access.js).
   const clock = leadClock(lead.phone);
   const late = Boolean(clock?.afterHours && !stopped);
   const lateBlocked = late && !(await mayCallAfterHours().catch(logged('CallCard: mayCallAfterHours()', false)));
   const canDial = canCall && !lateBlocked;
+  // A salesperson does not log anything on a lead someone else has (lib/accessRules.js).
+  const sales = (await seenLevel().catch(logged('CallCard: seenLevel()', 'sales'))) === 'sales';
+  const noButtons = lateBlocked || (sales && Boolean(busyWith || ownedBy));
   const [{ n: emails } = { n: 0 }] = await sql`select count(*)::int as n from emails where lead_id = ${lead.id}`.catch(logged('CallCard: emails', []));
   const [{ n: texts } = { n: 0 }] = ten ? await sql`select count(*)::int as n from texts where lead_id = ${lead.id}`.catch(logged('CallCard: texts', [])) : [];
   const code = canCall ? (await codeOf(await who()).catch(logged('CallCard: codeOf()', null))) || CODE : CODE;
@@ -169,7 +175,7 @@ export default async function CallCard({ lead }) {
             {AFTER_HOURS_LABEL}: it is {clock?.time} {clock?.abbr} for this business.
           </b>{' '}
           {lateBlocked
-            ? `Calls only go out from ${CALL_FROM} AM to ${CALL_UNTIL - 12} PM where the business is, so the Call button comes back at ${CALL_FROM} AM their time.`
+            ? `Calls only go out from ${CALL_FROM} AM to ${CALL_UNTIL - 12} PM where the business is, so the Call button and the buttons for what happened come back at ${CALL_FROM} AM their time.`
             : `Salespeople cannot call it until ${CALL_FROM} AM their time. You still can.`}{' '}
           {clock?.why}
         </p>
@@ -217,8 +223,8 @@ export default async function CallCard({ lead }) {
       <CallOutcome
         key={`o${lead.id}`}
         leadId={lead.id}
-        flows={canCall ? CALL_FLOW.map((f) => ({ id: f.id, title: f.title, hint: f.hint, items: f.items.map(button) })) : []}
-        closing={stopped ? [] : CLOSING.map(button)}
+        flows={canCall && !noButtons ? CALL_FLOW.map((f) => ({ id: f.id, title: f.title, hint: f.hint, items: f.items.map(button) })) : []}
+        closing={stopped || noButtons ? [] : CLOSING.map(button)}
         buy={{
           packages: [...CALL_PACKAGES].sort((a, b) => a.qty - b.qty).map((p) => ({ id: p.id, name: p.name, price: p.price, qty: p.qty })),
           code,
@@ -228,6 +234,8 @@ export default async function CallCard({ lead }) {
           phone: lead.phone || '',
         }}
         ask={{ email: lead.email || '', business: lead.business, subject: filledEmails(lead, code, me, scripts)[0].subject }}
+        firstDay={today()}
+        lastDay={lastFollowDay(today())}
       />
 
       <details className="more cc-more">
@@ -270,11 +278,11 @@ export default async function CallCard({ lead }) {
           <p className="muted">
             {/* Where the number came from, in the same words as the line under the Call button. */}
             Number {lead.phone_source ? `found in ${lead.phone_source}` : lead.ad_library_url || lead.source === 'screenshot' ? 'found in the ad' : 'from your own list'}
-            {lead.local_number ? ', Arizona number' : ''}. Wrong details? Use &ldquo;Edit details&rdquo; below.
+            {lead.local_number ? ', Arizona number' : ''}. {sales ? 'Wrong details? Tell the owner.' : <>Wrong details? Use &ldquo;Edit details&rdquo; below.</>}
           </p>
         )}
         <TagsBox leadId={lead.id} />
-        <EditDetails key={`e${lead.id}`} lead={lead} />
+        {!sales && <EditDetails key={`e${lead.id}`} lead={lead} />}
         <WorkedBy leadId={lead.id} />
       </details>
       <LeadMore lead={lead} history={history} />

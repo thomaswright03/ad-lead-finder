@@ -31,7 +31,7 @@ export function AddPerson() {
         <input name="rate" type="number" min="0" max="90" step="1" defaultValue="45" required />
       </label>
       <label>
-        <span>Their own promo code (optional)</span>
+        <span>Their own promo code (optional, works only once you make them a partner)</span>
         <input name="code" maxLength={20} placeholder="Gives the same price as the general code" />
       </label>
       <label>

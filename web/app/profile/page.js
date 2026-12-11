@@ -87,7 +87,7 @@ export default async function Profile({ searchParams }) {
                 {p.name} <RoleTag title={p.access === 'partner' ? TITLES.partner : TITLES.sales} />
               </h2>
               <p className="muted">
-                {p.rate}% of each sale{p.code ? ` · your promo code ${p.code}` : ''}
+                {p.rate}% of each sale{p.code && p.access === 'partner' ? ` · your promo code ${p.code}` : ''}
               </p>
             </div>
           </div>

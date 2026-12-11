@@ -799,7 +799,7 @@ def code_for(db, lead_id: int) -> str | None:
     try:
         row = db.execute(
             """select upper(p.code) from leads l join people p on p.key = lower(l.owner)
-                            where l.id = %s and p.active and p.code is not null""",
+                            where l.id = %s and p.active and p.code is not null and p.access = 'partner'""",
             (lead_id,),
         ).fetchone()
     except Exception:  # noqa: BLE001  the people table is made by the app the first time Payouts is opened
