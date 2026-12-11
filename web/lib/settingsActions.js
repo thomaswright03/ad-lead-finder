@@ -7,6 +7,7 @@ import { setFlyerHold, setPaused, setRestoreTested } from './settings';
 import { setMetaMax } from './usage';
 import { parseMax } from './usageRules';
 import { saveEmailTemplates } from './emailScripts';
+import { saveIntroTemplate } from './knowThem';
 import { EMAIL_NUDGES, EMAIL_TEMPLATES } from './emailWords.js';
 
 /** Settings: hold finished flyers for the owner instead of emailing them to customers. */
@@ -94,4 +95,16 @@ export async function partnerPauseAction() {
   await setPaused(true);
   if (me.role !== 'owner') await logPartner(me.name, 'Pressed Pause everything');
   revalidatePath('/', 'layout');
+}
+
+/**
+ * Settings > Text scripts: the owner's "I know them" intro (lib/knowThem.js). "Back to the original"
+ * forgets his wording.
+ * @param {FormData} form
+ */
+export async function introScriptAction(form) {
+  await requireOwner();
+  await saveIntroTemplate(form.get('reset') ? '' : String(form.get('intro') || ''));
+  revalidatePath('/', 'layout');
+  redirect('/settings?intro=saved#text-scripts');
 }

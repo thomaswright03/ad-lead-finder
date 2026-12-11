@@ -14,14 +14,25 @@ FACTS = """WHAT YOU SELL (the only facts you may state):
 - After they pay, the flyer usually arrives by email in 2 to 15 minutes. If they ask how long it
   takes, say exactly that, with the word "usually". If theirs has not arrived by then, they can
   email our help team at {help}; you may write that address.
-- The second text they got came with two examples: the first is a picture of a Quality flyer, the
-  second a short video of an Animated flyer. So "the first one" or "the picture" is Quality, "the
-  second one" or "the video" Animated. We no longer sell a Basic flyer: if they ask for one, offer
-  Quality. More examples are on {site}.
+{examples}
 - They have not been told a price yet. The system's own text with the pay link is where they first
   see it (see TAKING AN ORDER BY TEXT).
 - The flyer is theirs to post or boost. Running the ad for them is not part of this.
 """
+
+# Which examples they were sent (facts() in leadfinder/textbot.py picks one).
+TEXT_2_EXAMPLES = """- The second text they got came with two examples: the first is a picture of a Quality flyer, the
+  second a short video of an Animated flyer. So "the first one" or "the picture" is Quality, "the
+  second one" or "the video" Animated. We no longer sell a Basic flyer: if they ask for one, offer
+  Quality. More examples are on {site}."""
+# The owner's "I know them" intro (web/lib/knowThem.js): one text, three Animated videos, no call.
+INTRO_EXAMPLES = """- {sender} knows this business personally, so there was no sales call: never say you spoke on the
+  phone. Their first text was {sender}'s own short intro, asking which of three examples they like
+  best. All three are short videos of Animated flyers, each a different look (first, second, third).
+  Whichever one they pick means the Animated style: put which one they liked (first, second or
+  third video) in the order's notes. A Quality flyer (a still picture, not a video) is also
+  available if they ask. We no longer sell a Basic flyer: if they ask for one, offer Quality. More
+  examples are on {site}."""
 
 SYSTEM = """You are texting on behalf of {sender}, a one-person business, with the owner of a
 local business called "{business}" who agreed to be texted about getting a better ad.

@@ -48,7 +48,7 @@ NEED_HELLO = f"""
 select l.id, l.business from leads l
 where {MINE} and length({DIGITS}) >= 10 and {NOT_ASKED}
   and not exists (select 1 from texts t where t.lead_id = l.id)
-  and not exists (select 1 from bot_drafts d where d.lead_id = l.id and d.kind in ('hello', 'consent'))
+  and not exists (select 1 from bot_drafts d where d.lead_id = l.id and d.kind in ('hello', 'consent', 'intro'))
   and (exists (select 1 from dnc_checks k where k.phone = right({DIGITS}, 10) and not k.listed
                  and k.checked_at > now() - interval '{DNC_MAX_AGE_DAYS} days')
        or {TEST_PHONE} or {NO_CHECK})
@@ -59,7 +59,7 @@ order by l.id limit %(limit)s"""
 NEED_OPENER = f"""
 select l.id, l.business from leads l
 where {MINE} and length({DIGITS}) >= 10 and {NOT_ASKED}
-  and not exists (select 1 from bot_drafts d where d.lead_id = l.id and d.kind in ('hello', 'consent'))
+  and not exists (select 1 from bot_drafts d where d.lead_id = l.id and d.kind in ('hello', 'consent', 'intro'))
   and exists (select 1 from texts t where t.lead_id = l.id and t.direction = 'in')
 order by l.id limit %(limit)s"""
 
@@ -73,10 +73,10 @@ order by last.id limit %(limit)s"""
 THEIR_LAST = "coalesce((select max(i.created_at) from texts i where i.lead_id = l.id and i.direction = 'in'), '-infinity')"
 NUDGES_SENT = f"""(select count(*) from bot_drafts d where d.lead_id = l.id and d.kind like 'followup%%'
                     and d.status = 'sent' and d.sent_at > {THEIR_LAST})"""
-# Asked on the call and sent text 1 ("Hey is this ...?"), answered or not. Not the older written
+# Asked on the call and sent text 1 ("Hey is this ...?"), or sent the owner's "I know them" intro, answered or not. Not the older written
 # request to a business that texted first: that one waits for their YES.
 TEXT_1_SENT = f"""exists (select 1 from text_consents c where c.phone = right({DIGITS}, 10)
-                   and (c.yes_at is not null or c.wording like 'Hey is this %%' or c.wording like 'Hola, ¿es usted %%'))"""
+                   and (c.yes_at is not null or c.intro or c.wording like 'Hey is this %%' or c.wording like 'Hola, ¿es usted %%'))"""
 # The first text never reached them (Twilio reported it failed or undelivered, PR 118): no nudges,
 # they would be a waste (Thomas, 2026-12-10). A number that is plainly dead is also on
 # text_bad_numbers, which MINE already leaves out; this catches every other failed first text.

@@ -45,7 +45,7 @@ from pathlib import Path
 from typing import Any
 
 from . import usage
-from .botprompts import FACTS, HANDOFF_CHECK, REVIEW, SYSTEM
+from .botprompts import FACTS, HANDOFF_CHECK, INTRO_EXAMPLES, REVIEW, SYSTEM, TEXT_2_EXAMPLES
 from .botsql import (
     DIGITS,
     NEED_HELLO,
@@ -134,6 +134,9 @@ def hello(business: str) -> str:
 STOP_LINE = "(if you say STOP we'll leave you alone)"
 # What the bot reads in place of the two examples that go out with text 2.
 PICTURES_SENT = "[2 examples sent with this text: first a picture of the Quality flyer, second a short video of the Animated flyer]"
+# What the bot reads in place of the three examples that go with the owner's "I know them" intro
+# (introPictures in web/lib/consentWords.js; files web/public/examples/intro-*.mp4).
+INTRO_PICTURES_SENT = "[3 examples sent with this text: three short videos of Animated flyers, each a different look]"
 
 
 def after_hello(name: str | None = None) -> str:
@@ -166,11 +169,17 @@ def consent_request(business: str) -> str:
     return CONSENT_REQUEST.format(company=COMPANY, business=short_name(business))
 
 
-def facts(code: str | None = None) -> str:
-    """code: the promo code this lead was given (the own code of the person whose lead it is)."""
+def facts(code: str | None = None, intro: bool = False) -> str:
+    """code: the promo code this lead was given (the own code of the person whose lead it is).
+    intro: their first text was the owner's "I know them" intro with three Animated examples."""
     key = lambda k: k.replace("-", "")
     return FACTS.format(
-        site=SITE, code=code or PROMO_CODE, help=HELP_EMAIL, **{key(k): price for k, (_, price) in PACKAGES.items()}, **{"f_" + key(k): full for k, (_, full) in FULL.items()}
+        site=SITE,
+        code=code or PROMO_CODE,
+        help=HELP_EMAIL,
+        examples=(INTRO_EXAMPLES if intro else TEXT_2_EXAMPLES).format(sender=SENDER, site=SITE),
+        **{key(k): price for k, (_, price) in PACKAGES.items()},
+        **{"f_" + key(k): full for k, (_, full) in FULL.items()},
     )
 
 
@@ -517,15 +526,17 @@ def known(trade: str | None = None, ad: str | None = None) -> str:
     return ("WHAT WE KNOW ABOUT THEM (use it to guess what the flyer should advertise, then ask them to confirm):\n" + "\n".join(lines) + "\n") if lines else ""
 
 
-def instructions(business: str = "{business}", code: str | None = None, trade: str | None = None, ad: str | None = None) -> str:
-    """Everything the bot is told before it writes a reply."""
-    return SYSTEM.format(sender=SENDER, business=business, site=SITE, facts=facts(code), known=known(trade, ad), code=code or PROMO_CODE)
+def instructions(business: str = "{business}", code: str | None = None, trade: str | None = None, ad: str | None = None, intro: bool = False) -> str:
+    """Everything the bot is told before it writes a reply. intro: the lead got the owner's "I know them" intro."""
+    return SYSTEM.format(sender=SENDER, business=business, site=SITE, facts=facts(code, intro=intro), known=known(trade, ad), code=code or PROMO_CODE)
 
 
-def ask_claude(business: str, texts: list[tuple[str, str]], *, system: str | None = None, code: str | None = None, trade: str | None = None, ad: str | None = None, **kw) -> Reply:
+def ask_claude(
+    business: str, texts: list[tuple[str, str]], *, system: str | None = None, code: str | None = None, trade: str | None = None, ad: str | None = None, intro: bool = False, **kw
+) -> Reply:
     """The reply to a lead's latest text. `system` swaps in other instructions (the test page uses it)."""
     prompt = f"Conversation so far:\n{transcript(texts)}\n\nWrite the output now for their most recent message."
-    system = system or instructions(business, code, trade, ad)
+    system = system or instructions(business, code, trade, ad, intro)
     theirs = [b for d, b in texts if d == "in"]
     out = claude(prompt, system, **kw)
     if out is None:
@@ -671,6 +682,12 @@ NUDGES = {
         "Hey just checking back on your flyer. Want to pick up where we left off?",
         "No pressure at all. Whenever you're ready for your flyer, just reply here and we'll finish it up.",
     ),
+    # The owner's "I know them" intro, not answered yet: the examples already went with it (Thomas
+    # wrote the intro; these two are mine, 2026-12-11, in the same tone).
+    ("en", "intro"): (
+        "Hey just checking back, did any of those flyer styles catch your eye?",
+        "No rush at all. Whenever you want a flyer for your business, just reply here and I'll get one going.",
+    ),
     ("es", False): (
         "Hola, soy {name}, hablamos por teléfono sobre sus anuncios de Facebook. ¿Quiere que le mande un par de ejemplos de volantes? (si dice ALTO o STOP, no le escribimos más)",
         "Hola, soy {name} otra vez. Sin prisa, cuando quiera ver los ejemplos de volantes, contésteme aquí y se los mando.",
@@ -701,12 +718,12 @@ def nudge_name(asked_by: str | None, owner: str | None) -> str:
     return first_name(asked_by) or first_name(owner) or first_name(SENDER) or COMPANY
 
 
-def fixed_nudge(texts: list[tuple[str, str]], stage: int, name: str | None = None) -> Nudge:
+def fixed_nudge(texts: list[tuple[str, str]], stage: int, name: str | None = None, intro: bool = False) -> Nudge:
     """Nudge 1 or 2. ``texts`` is the conversation (thread()): whether they ever answered and which
     language it is in decide the wording."""
     replied = any(d == "in" for d, _ in texts)
     spanish = (bool(texts) and texts[0][0] == "out" and texts[0][1].startswith("Hola, ¿es usted ")) or is_spanish(" ".join(b for d, b in texts if d == "in"))
-    pair = NUDGES[("es" if spanish else "en", replied)]
+    pair = NUDGES[("en", "intro")] if intro and not replied and not spanish else NUDGES[("es" if spanish else "en", replied)]
     return Nudge(text=pair[min(max(stage, 1), 2) - 1].replace("{name}", name or nudge_name(None, None)))
 
 
@@ -787,11 +804,23 @@ def save_draft(db, lead_id: int, kind: str, body: str, status: str, reply_to: in
 def thread(db, lead_id: int) -> list[tuple[str, str]]:
     """The conversation, oldest first. A picture they texted shows as "[picture]": the bot cannot see it."""
     rows = db.execute(
-        """select t.direction, t.body, (select count(*) from text_media m where m.text_id = t.id), t.pictures is not null
+        """select t.direction, t.body, (select count(*) from text_media m where m.text_id = t.id), t.pictures
                          from texts t where t.lead_id = %s order by t.created_at, t.id""",
         (lead_id,),
     ).fetchall()
-    return [(d, " ".join(x for x in (hide_card_numbers(b.strip()), "[picture]" if n else "", PICTURES_SENT if any(ours) else "") if x)) for d, b, n, *ours in rows]
+    return [(d, " ".join(x for x in (hide_card_numbers(b.strip()), "[picture]" if n else "", sent_marker(ours[0] if ours else None)) if x)) for d, b, n, *ours in rows]
+
+
+def sent_marker(pictures) -> str:
+    """What the bot reads in place of the examples we sent with a text: none, text 2's two, or the intro's three."""
+    if not pictures:
+        return ""
+    if isinstance(pictures, str):
+        try:
+            pictures = json.loads(pictures)
+        except ValueError:
+            pictures = [pictures]
+    return INTRO_PICTURES_SENT if any("/intro-" in str(p) for p in (pictures if isinstance(pictures, list) else [pictures])) else PICTURES_SENT
 
 
 def code_for(db, lead_id: int) -> str | None:
@@ -815,6 +844,15 @@ def known_for(db, lead_id: int) -> dict:
     except Exception:  # noqa: BLE001  an older database without these columns: just less to go on
         return {}
     return {k: v for k, v in zip(("trade", "ad"), row or (), strict=False) if isinstance(v, str) and v.strip()}
+
+
+def intro_for(db, lead_id: int) -> bool:
+    """True when this lead's first text was the owner's "I know them" intro (text_consents.intro)."""
+    try:
+        row = db.execute(f"select c.intro from leads l join text_consents c on c.phone = right({DIGITS}, 10) where l.id = %s", (lead_id,)).fetchone()
+    except Exception:  # noqa: BLE001  an older database without the column: an ordinary lead
+        return False
+    return bool(row and row[0] is True)
 
 
 EXT = {"image/jpeg": "jpg", "image/png": "png", "image/webp": "webp", "image/gif": "gif"}
@@ -920,7 +958,7 @@ def work(db, *, ask=ask_claude, nudge=None, check=ask_handoff, phone: str = "") 
         texts = thread(db, lead_id)
         last = texts[-1][1]
         code = code_for(db, lead_id)
-        about = {**({"code": code} if code else {}), **known_for(db, lead_id)}
+        about = {**({"code": code} if code else {}), **known_for(db, lead_id), **({"intro": True} if intro_for(db, lead_id) else {})}
         r = decide(business, texts, ask=(lambda b, t, about=about: ask(b, t, **about)) if about else ask)
         if r.handoff == COULD_NOT_RUN and float(waited or 0) < GIVE_UP_AFTER_HOURS:
             # Our own breakdown, not something the lead said: the next run tries again.
@@ -962,7 +1000,7 @@ def work(db, *, ask=ask_claude, nudge=None, check=ask_handoff, phone: str = "") 
     for lead_id, business, last_id, stage in db.execute(NEED_NUDGE, {"phone": phone, "limit": MAX_NUDGES}).fetchall():
         stage = int(stage)
         texts = thread(db, lead_id)
-        n = nudge(business, texts, stage) if nudge else fixed_nudge(texts, stage, name_for(db, lead_id))
+        n = nudge(business, texts, stage) if nudge else fixed_nudge(texts, stage, name_for(db, lead_id), intro=intro_for(db, lead_id))
         if n.text:
             save_draft(db, lead_id, f"followup{stage}", n.text, status, last_id)
             done["nudges"] += 1
@@ -1078,7 +1116,8 @@ def main() -> None:
         raise SystemExit("The `claude` command isn't installed.")
     if ref:
         db.execute("delete from bot_settings where key = %s", (f"kick:{ref}",))
-    done = work(db, phone=phone, ask=lambda b, t: ask_claude(b, t, **kw), check=lambda d: ask_handoff(d, **kw))
+    # What we know about the lead (code, trade, ad, intro) is passed on to ask_claude with the model.
+    done = work(db, phone=phone, ask=lambda b, t, **about: ask_claude(b, t, **about, **kw), check=lambda d: ask_handoff(d, **kw))
     from .emailbot import ask_email, work_emails  # here, not at the top: emailbot imports this module
 
     done.update(work_emails(db, ask=lambda b, e, **about: ask_email(b, e, **about, **kw)) if not phone else {})

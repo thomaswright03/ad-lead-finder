@@ -155,7 +155,9 @@ export async function handleInbound({ lead, phone, body, textId, send }) {
   // (The older "reply YES" request still needs a YES.) Until then the bot writes nothing here.
   const consent = await consentFor(phone);
   if (consent && !consent.yes_at) {
-    const first = isHello(consent.wording);
+    // The owner's "I know them" intro counts as text 1 and text 2 together (lib/knowThem.js).
+    const intro = Boolean(consent.intro);
+    const first = intro || isHello(consent.wording);
     const reasons = first ? escalationReasons(body) : [];
     const notThem = first && (saysNo(body) || /\b(wrong number|wrong person)\b/i.test(body));
     const forPerson = reasons.filter((r) => r !== 'possible wrong number');
@@ -165,7 +167,8 @@ export async function handleInbound({ lead, phone, body, textId, send }) {
       await addNote(lead.id, `They answered the first text with ${quote(body)} (${why}). Nothing more was sent. Please read it.`);
       return notThem ? 'first_text_not_them' : 'escalated';
     }
-    if ((first || saysYes(body)) && (await recordYes(phone, { body, textId }))) {
+    const opened = (first || saysYes(body)) && (await recordYes(phone, { body, textId }));
+    if (opened) {
       await addTag(lead.id, 'ai-outreach-eligible');
       await addNote(
         lead.id,
@@ -174,6 +177,11 @@ export async function handleInbound({ lead, phone, body, textId, send }) {
           : `Written permission to text is on file: they replied ${quote(body)} to "${consent.wording}"`,
       );
       if (tags.includes('ai-needs-human') || mode === 'off') return 'consent_recorded';
+    }
+    // The intro already carried the examples and asked which one they like, so their answer goes
+    // to the bot like any later text (below). Text 2 is only for text 1.
+    if (opened && intro) consent.yes_at = new Date();
+    else if (opened) {
       // Text 2 carries the example flyers as pictures and is signed with a first name: whoever
       // sent text 1, or whose lead it is when the bot sent it.
       const [own] = first ? await sql`select owner from leads where id = ${lead.id}`.catch(logged('inbound: database read', [])) : [];

@@ -711,3 +711,19 @@ def test_the_text_drip_nudges_twice_and_resets():
         db.execute("delete from text_consents where phone = %s", (phone,))
         db.execute("insert into bot_settings (key, value) values ('mode', 'off') on conflict (key) do update set value = 'off'")
         db.close()
+
+
+def test_the_i_know_them_intro():
+    """Thomas's "I know them" button (2026-12-11): his intro with three Animated videos stands in for
+    texts 1 and 2. The bot is told so, reads the videos for what they are, and the nudges fit it."""
+    intro = [("out", "Hey Ace Fence I make flyers for businesses to post on social media. Which of these do you like best?")]
+    assert tb.fixed_nudge(intro, 1, "Dave", intro=True).text == "Hey just checking back, did any of those flyer styles catch your eye?"
+    assert tb.fixed_nudge(intro, 2, intro=True).text.startswith("No rush at all. Whenever you want a flyer")
+    # Once they answered, the usual stalled-conversation pair.
+    assert tb.fixed_nudge(intro + [("in", "the first")], 1, intro=True).text.startswith("Hey just checking back on your flyer.")
+    assert tb.sent_marker(["https://x/examples/intro-1.mp4", "https://x/examples/intro-2.mp4", "https://x/examples/intro-3.mp4"]) == tb.INTRO_PICTURES_SENT
+    assert tb.sent_marker('["https://x/examples/quality.jpg", "https://x/examples/animated.mp4"]') == tb.PICTURES_SENT
+    assert tb.sent_marker(None) == ""
+    told = tb.instructions("Ace Fence", intro=True)
+    assert "never say you spoke on the" in told and "knows this business personally" not in tb.instructions("Ace Fence")
+    assert "The second text they got came with two examples" in tb.instructions("Ace Fence") and "second text they got" not in told

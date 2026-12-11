@@ -2,7 +2,7 @@ import { randomBytes } from 'node:crypto';
 import { sql, today } from './db';
 import { mailOwner, orderAgreedMail } from './mail';
 import { optOutAlreadyRecorded, recordOptOut } from './optout';
-import { consentFor, examplePictures } from './consent';
+import { consentFor, examplePictures, introPictures } from './consent';
 import { textingHours } from './hours.js';
 import { OUTCOMES } from './outcomes';
 import { describeFlags, disallowedLinks, latestStopRequest, liabilityFlags } from './safety';
@@ -36,6 +36,7 @@ export const MODES = {
 // What each kind of bot draft is, in the words the owner sees on the Bot page and on a lead.
 export const KINDS = {
   hello: 'First text',
+  intro: 'Your "I know them" intro',
   consent: 'Asking permission to text',
   opener: 'First text',
   reply: 'Answer to their text',
@@ -129,6 +130,8 @@ async function noteSendFailure(e, by) {
  * that said yes on a call; `consentRequest` is the older "reply YES" wording, also once (history and
  * the bot's 'consent' drafts for a business that texted first, written by leadfinder/textbot.py). And a
  * person (never the bot) may answer a business that texted this number first.
+ * `intro` is the owner's "I know them" text (lib/knowThem.js): a first text like `hello`, with the
+ * same checks, that also carries the examples, so their answer goes straight to the bot.
  * `payLink` is the third: the pay link for an order a business just placed on a call, sent by the
  * caller because they asked for it (buyNow in lib/actions.js). Never the bot's, and it needs the
  * same Do Not Call check as a first text. It opens nothing else: later texts still wait for the
@@ -143,6 +146,7 @@ export async function deliver(
     confirmStop = false,
     consentRequest = false,
     hello = false,
+    intro = false,
     payLink = false,
     safety = false,
     pictures = /** @type {string[]} */ ([]),
@@ -167,7 +171,7 @@ export async function deliver(
   if (payLink && fromBot) return { error: 'Not sent: only the person on the call sends a pay link.', stopped: true };
   if (!confirmStop && !safety) {
     const consent = await consentFor(phone);
-    if (consentRequest || hello || payLink) {
+    if (consentRequest || hello || intro || payLink) {
       // The first text is itself a sales contact, so the number must have passed the
       // Do Not Call check in the last 31 days. A business that texted us first is an inquiry.
       const dnc = await dncFor(phone);
@@ -241,9 +245,9 @@ export async function deliver(
              values (${leadId}, ${phone}, 'out', ${body}, ${sent.sid || null}, ${sent.status || 'sent'}, true, ${by},
                      ${withPictures.length ? sql.json(withPictures) : null})`;
     await tx`insert into activities (lead_id, outcome, notes) values (${leadId}, 'text_sent', ${body.slice(0, 200)})`;
-    if (consentRequest || hello) {
-      await tx`insert into text_consents (phone, lead_id, wording, asked_by, ask_sid)
-               values (${phone}, ${leadId}, ${body}, ${by}, ${sent.sid || null}) on conflict (phone) do nothing`;
+    if (consentRequest || hello || intro) {
+      await tx`insert into text_consents (phone, lead_id, wording, asked_by, ask_sid, intro)
+               values (${phone}, ${leadId}, ${body}, ${by}, ${sent.sid || null}, ${intro}) on conflict (phone) do nothing`;
     }
     if (!confirmStop && !safety && !payLink) {
       await tx`update leads set status = case when status in ('new', 'attempted') then 'messaged' else status end,
@@ -268,7 +272,7 @@ const ANSWERS = ['reply', 'paid'];
 async function stale(draft) {
   const [last] = await sql`select id, direction from texts where lead_id = ${draft.lead_id}
                            order by created_at desc, id desc limit 1`;
-  if (draft.kind === 'consent' || draft.kind === 'hello') return false; // deliver() refuses a second one by itself
+  if (draft.kind === 'consent' || draft.kind === 'hello' || draft.kind === 'intro') return false; // deliver() refuses a second one by itself
   if (draft.kind === 'opener') return Boolean(last);
   if (draft.kind === 'paid') return false; // they paid: true whatever was texted since
   if (!last || String(last.id) !== String(draft.reply_to)) return true;
@@ -301,7 +305,8 @@ export async function sendDraft(id, body, { by = /** @type {string | null} */ (n
     send,
     consentRequest: draft.kind === 'consent',
     hello: draft.kind === 'hello',
-    pictures: draft.after?.pictures ? examplePictures() : [],
+    intro: draft.kind === 'intro',
+    pictures: draft.kind === 'intro' ? introPictures() : draft.after?.pictures ? examplePictures() : [],
   });
   if (!res.ok) {
     await sql`update bot_drafts set status = ${res.stopped ? 'dismissed' : 'draft'} where id = ${id}`;
