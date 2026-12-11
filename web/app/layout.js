@@ -11,6 +11,7 @@ import './leadership.css';
 import './bottleneck.css';
 import './messages.css';
 import './work.css';
+import './goals.css';
 
 export const metadata = { title: { default: 'Lead calls', template: '%s · Lead calls' }, robots: { index: false, follow: false } };
 export const viewport = {

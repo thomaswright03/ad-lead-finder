@@ -492,6 +492,13 @@ const GUIDE = [
         only: ['owner', 'partner'],
       },
       {
+        id: 'goals',
+        name: 'Goals',
+        what: 'To see the flyer outreach goals for January 1 and the leads target for each week on the way.',
+        how: ['Open Goals in the menu.', 'Read the two goals at the top and the time left.', 'Tap a week on the chart, or its card, to bring that week forward.'],
+        only: ['owner', 'partner'],
+      },
+      {
         id: 'bot-report',
         name: 'Bot report',
         what: 'A daily summary of what the texting bot did.',
