@@ -70,7 +70,8 @@ export async function setMode(mode) {
 
 export { kickOn, startWorkflow };
 
-/** Starts a bot run on GitHub now. With `phone` (ten digits) the run works on that one lead only. */
+/** Starts a bot run on GitHub now. The run works on everyone who is waiting; `phone` (ten digits) only says
+ * which reply started it (GitHub cancels all but one waiting run, so each run must cover everyone). */
 export const startBotRun = async ({ phone = '', post = fetch } = {}) => {
   // The phone number never goes to GitHub: a public run page shows its inputs. The run gets a random
   // reference instead, and the bot looks the number up in the database (leadfinder/textbot.py, --ref).

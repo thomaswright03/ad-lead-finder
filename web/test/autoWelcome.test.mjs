@@ -26,6 +26,8 @@ test('"I know them": the business\'s automatic opt-in welcome is not a STOP; the
     return { sid: `SM${tag}${sent.length}`, status: 'queued' };
   };
   let id = 0;
+  let nikiId = 0;
+  let nikiPhone = '';
   try {
     await sql`delete from bot_settings where key in ('test_phones', 'intro_text', 'intro_first_text')`;
     await sql`insert into bot_settings (key, value) values ('pause_all', 'off') on conflict (key) do update set value = 'off'`;
@@ -61,11 +63,28 @@ test('"I know them": the business\'s automatic opt-in welcome is not a STOP; the
     // A real STOP afterwards is still a stop.
     assert.equal(await reply('STOP'), 'opted_out');
     assert.ok((await tagsOf(id)).includes('ai-opted-out'));
+
+    // Niki Loves Photography, 12-11 4:35 PM: a plain "Yes." needs no AI reading, so the intro goes out
+    // the moment it arrives instead of after a bot run (she waited 6 minutes).
+    const niki = `480408${String(Date.now()).slice(-4)}`;
+    nikiPhone = niki;
+    [{ id: nikiId }] = await sql`insert into leads (page_id, business, kind, phone, status) values (${`${tag}-n`}, 'Niki Loves Photography', 'call', ${niki}, 'new') returning id`;
+    await sql`insert into dnc_checks (phone, listed) values (${niki}, false) on conflict (phone) do update set listed = false, checked_at = now()`;
+    assert.deepEqual(await knowThem(nikiId, 'Thomas Wright', { now: NOON, send }), { ok: true, sent: true });
+    const before = sent.length;
+    const [nikiLead] = await sql`select * from leads where id = ${nikiId}`;
+    const [{ id: yesId }] = await sql`insert into texts (lead_id, phone, direction, body) values (${nikiId}, ${niki}, 'in', 'Yes.') returning id`;
+    assert.equal(await handleInbound({ lead: nikiLead, phone: niki, body: 'Yes.', textId: yesId, send }), 'consent_recorded');
+    assert.equal(sent.length, before + 1);
+    assert.equal(sent.at(-1).body, introMessage(INTRO_TEXT, 'Niki Loves Photography'));
+    assert.equal(sent.at(-1).pictures.length, 3);
   } finally {
     await sql`delete from text_consents where phone = ${phone}`;
     await sql`delete from text_optouts where phone = ${phone}`;
     await sql`delete from texts where phone = ${phone}`;
-    await sql`delete from leads where id = ${id}`;
+    await sql`delete from text_consents where phone = ${nikiPhone}`;
+    await sql`delete from texts where phone = ${nikiPhone}`;
+    await sql`delete from leads where id in ${sql([id, nikiId])}`;
     await sql.end();
   }
 });
