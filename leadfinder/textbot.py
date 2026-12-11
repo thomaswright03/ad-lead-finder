@@ -1217,6 +1217,12 @@ def review(db, *, ask=claude) -> dict | None:
     return data
 
 
+def run_phone(phone: str, ref: str = "") -> str:
+    """The one lead a run is limited to: only a --phone typed by hand. A run the app starts with --ref
+    works on everyone who is waiting (see main)."""
+    return re.sub(r"\D", "", phone or "")[-10:]
+
+
 def main() -> None:
     p = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     p.add_argument("--check", action="store_true", help="only print how many leads are waiting")
@@ -1228,14 +1234,16 @@ def main() -> None:
     logging.basicConfig(level=logging.INFO, format="%(message)s")
     if not args.check:
         log.info("Using %s", pins())
-    phone = re.sub(r"\D", "", args.phone)[-10:]
+    phone = run_phone(args.phone, args.ref)
     db = connect()
     ref = re.sub(r"[^0-9a-f]", "", args.ref.lower())[:32]
+    # A run the app starts for one lead (a reply came in) works on EVERYONE who is waiting. GitHub keeps
+    # only one waiting run per group and cancels the rest, so when several leads answer within a minute
+    # most of their runs never start (2026-12-11, 4:35 PM: Niki Loves Photography, Mogollon Chimney and
+    # others got no intro after "Yes"). The run that does start must answer them all. --phone (typed by
+    # hand) still means that one lead only.
     if ref and not phone:
-        row = db.execute("select value from bot_settings where key = %s", (f"kick:{ref}",)).fetchone()
-        phone = re.sub(r"\D", "", row[0])[-10:] if row else ""
-        if not row:
-            log.info("No lead is waiting under that reference; working on everyone who is waiting")
+        log.info("Started by the app for one lead; working on everyone who is waiting")
     app = os.environ.get("CALLING_APP_URL", "").strip()
     if args.check:
         print(waiting(db, phone))
@@ -1253,7 +1261,8 @@ def main() -> None:
     if not shutil.which("claude"):
         raise SystemExit("The `claude` command isn't installed.")
     if ref:
-        db.execute("delete from bot_settings where key = %s", (f"kick:{ref}",))
+        # Every waiting lead is worked on below, so every pending reference is used up, the cancelled runs' too.
+        db.execute("delete from bot_settings where key like %s", ("kick:%",))
     # What we know about the lead (code, trade, ad, intro) is passed on to ask_claude with the model.
     done = work(
         db,

@@ -808,3 +808,10 @@ def test_read_answers_writes_each_label_and_a_failed_reading_goes_to_a_person():
     assert n == 2
     assert done == [("them", "6025550101"), ("other", "6025550102")]
     assert "4111" not in seen[1]  # a card number never reaches the AI
+
+
+def test_a_run_the_app_starts_for_one_reply_answers_everyone_waiting():
+    # 2026-12-11 4:35 PM: several "Yes" answers at once; GitHub cancelled all but two of the runs, so
+    # Niki Loves Photography and Mogollon Chimney got no intro. A run from the app is never one lead only.
+    assert tb.run_phone("", "50fbc5635d4e3580") == ""
+    assert tb.run_phone("(480) 408-4760", "") == "4804084760"
