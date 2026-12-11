@@ -22,7 +22,9 @@ test('any text from them starts the text drip over', { skip: !url && 'TEST_DATAB
   await ensureSchema();
   await sql`insert into bot_settings (key, value) values ('mode', 'off') on conflict (key) do update set value = 'off'`;
   const phone = `480555${String(Date.now()).slice(-4)}`;
-  const [lead] = await sql`insert into leads (page_id, business, kind, phone) values (${`drip-${Date.now()}`}, 'Drip Pools', 'call', ${phone}) returning *`;
+  // No phone on the row itself: the leads triggers (Do Not Call, no-contact list) stay out of it, so this
+  // test can't lock rows another test file is using at the same moment (CI saw a deadlock).
+  const [lead] = await sql`insert into leads (page_id, business, kind) values (${`drip-${Date.now()}`}, 'Drip Pools', 'call') returning *`;
   try {
     for (const t of ['ai-outreach-eligible', 'ai-followup-1-sent', 'ai-followup-2-sent', 'ai-drip-finished']) await addTag(lead.id, t);
     const [{ id: textId }] = await sql`insert into texts (lead_id, phone, direction, body) values (${lead.id}, ${phone}, 'in', 'sorry, busy week') returning id`;
