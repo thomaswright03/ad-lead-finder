@@ -4,7 +4,7 @@ import { addNote, addTag } from './tags';
 import { reassign } from './people';
 import { TAKEN_TAG } from './closerRules.js';
 
-// "Interested, never bought" (Thomas, 2026-12-11): the list under Order by text that Drew works.
+// "Interested, never bought" (Thomas, 2026-12-11): the list under Messages (Order by text stage) that Drew works.
 // Which leads are on it is the database function closer_listed() (db/schema.sql), with the rules in
 // lib/closerRules.js. The owner's own "I know them" leads are closed to everyone else until they are
 // on it (closer_locked()). Everything here is read only when a page opens: no polling, and only the

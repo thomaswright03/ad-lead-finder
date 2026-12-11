@@ -8,7 +8,7 @@ import { safe, sql, today } from '@/lib/db';
 import { dncTable } from '@/lib/dnc';
 import { OPEN } from '@/lib/outcomes';
 import { pipelineCounts } from '@/lib/pipeline';
-import { stops, WHO } from '@/lib/pipelineWords';
+import { menuStops, stops, WHO } from '@/lib/pipelineWords';
 import { BOTTLENECK, HELP, LEADERSHIP, placeOf, PROFILE, RESULTS, SALES_HIDDEN_STEPS, SETTINGS, tabsFor } from '@/lib/steps';
 import { tourKey, tourState } from '@/lib/tour';
 import { tourFor, welcomeFor } from '@/lib/tourWords';
@@ -29,11 +29,12 @@ const Glide = ({ name, className }) => (
   </ViewTransition>
 );
 
-// The menu. On the left, the seven pipeline steps in order with what is at each one now, then
+// The menu. On the left, the pipeline steps in order with what is at each one now (First text,
+// Order by text and Pay as one Messages place, each stage still counted on its own line), then
 // Results. Across the top, the step you are in and its tabs: every older page is a tab of a step
 // (lib/steps.js). `current` is the tab key of the page being shown.
-/** @param {{ current: string, wide?: boolean }} props */
-export default async function Nav({ current, wide }) {
+/** @param {{ current: string, wide?: boolean, stage?: string }} props `stage`: the Messages stage being shown (waiting, talking or pay). */
+export default async function Nav({ current, wide, stage = '' }) {
   // Shown for the person being viewed, when the owner is looking at the app as one of their people.
   const seen = await session();
   const [owner, name] = [await isOwner(), seen?.name || ''];
@@ -46,7 +47,8 @@ export default async function Nav({ current, wide }) {
   // While the app is in use, check at most every 30 minutes for failed or missed scheduled runs.
   after(watchNow);
   const counts = await pipelineCounts({ owner, name, mine });
-  const list = stops(counts, { owner, sales }).filter((s) => !(sales && SALES_HIDDEN_STEPS.includes(s.key)));
+  // First text, Order by text and Pay show as one Messages place, with each stage's number under it.
+  const list = menuStops(stops(counts, { owner, sales }).filter((s) => !(sales && SALES_HIDDEN_STEPS.includes(s.key))));
   const [{ n: noPhone } = { n: 0 }] = await safe(
     sql`
     select count(*)::int as n from leads
@@ -143,6 +145,16 @@ export default async function Nav({ current, wide }) {
                 </span>
                 {s.alert && <span className="side-alert" title={s.alert.text} />}
               </Link>
+              {/* Messages: each stage keeps its own number and opens its own list. Hidden in the narrow menu. */}
+              {s.parts && (
+                <span className="side-parts">
+                  {s.parts.map((p) => (
+                    <Link key={p.key} href={p.href} title={`${p.name}: ${p.line}`} className={stage === p.stage ? 'on' : ''}>
+                      <b>{p.value}</b> {p.short}
+                    </Link>
+                  ))}
+                </span>
+              )}
             </li>
           ))}
         </ol>

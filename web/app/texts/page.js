@@ -17,7 +17,7 @@ import { leadClock } from '@/lib/leadTime';
 import { botMode, botTables, kickOn, KINDS } from '@/lib/bot';
 import { fmtDate, leadCols, sql, TZ, today } from '@/lib/db';
 import { OUTCOMES, STATUSES } from '@/lib/outcomes';
-import { leadsAt } from '@/lib/pipeline';
+import { leadsAt, pipelineCounts } from '@/lib/pipeline';
 import { STEP_NAMES } from '@/lib/pipelineWords';
 import { NEEDS_PERSON, tagsOf } from '@/lib/tags';
 import { filled } from '@/lib/templates';
@@ -76,6 +76,16 @@ export default async function TextsPage({ searchParams }) {
   // A stop on the pipeline strip opens this page narrowed to the leads at that step.
   const step = STEP_NAMES[sp.step] && sp.step !== 'new' ? sp.step : '';
   const atStep = step ? new Set(await leadsAt(step)) : null;
+  // The stage row's numbers: the same counts the side menu shows (asked with the same values, so the
+  // page reads them once; no extra database read).
+  const counted = await pipelineCounts({ owner: level === 'owner', name: me.name || '', mine: sales ? me.name || '' : '' });
+  /** @type {[string, string, string, number?][]} */
+  const STAGES = [
+    ['', 'All', 'Every conversation'],
+    ['waiting', 'Waiting', `${STEP_NAMES.waiting}: got the first text, has not answered`, counted.waiting],
+    ['talking', 'Talking', `${STEP_NAMES.talking}: answered, the bot is taking the order`, counted.talking],
+    ['pay', 'Pay link', `${STEP_NAMES.pay}: sent the pay link, has not paid`, counted.payLink],
+  ];
 
   const every = await sql`
     select distinct on (t.phone) t.phone, t.direction, t.body, t.created_at, t.status, t.error_code,
@@ -161,7 +171,7 @@ export default async function TextsPage({ searchParams }) {
 
   return (
     <>
-      <Nav current={step || (sales && tab === 'needs' ? 'needs' : 'texts')} wide />
+      <Nav current={sales && tab === 'needs' ? 'needs' : 'texts'} stage={step} wide />
       <main id="main" tabIndex={-1} className={`inbox${open ? ' has-open' : ''}`}>
         <aside className="pane inbox-list">
           <div className="pane-head">
@@ -177,14 +187,15 @@ export default async function TextsPage({ searchParams }) {
                 </Link>
               ))}
           </div>
-          {step && (
-            <p className="stepfilter">
-              <span>
-                Pipeline step: <b>{STEP_NAMES[step]}</b> ({rows.length})
-              </span>
-              <Link href={href({ step: '' })}>Show all</Link>
-            </p>
-          )}
+          {/* First text, Order by text and Pay are one Messages place: each stage is a filter here, with its count. */}
+          <nav className="stagebar" aria-label="Stage">
+            {STAGES.map(([key, label, about, n]) => (
+              <Link key={key || 'all'} href={href({ step: key })} title={about} className={step === key ? 'on' : ''} aria-current={step === key ? 'true' : undefined}>
+                {label}
+                {n !== undefined && <span className="n">{n}</span>}
+              </Link>
+            ))}
+          </nav>
           <form className="inbox-search">
             {tab !== 'all' && <input type="hidden" name="tab" value={tab} />}
             {tagFilter && <input type="hidden" name="tag" value={tagFilter} />}
