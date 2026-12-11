@@ -1284,3 +1284,37 @@ def test_a_host_that_changes_its_dns_answer_after_the_check_is_refused(monkeypat
     with pytest.raises(urllib.error.URLError, match="no network"):
         safeurl.urlopen(urllib.request.Request("http://steady.example/page"), timeout=2)
     assert connects == [("93.184.216.34", 80)]
+
+
+def test_an_animated_order_uses_the_styles_the_customer_ticked(monkeypatch):
+    # Thomas, Dec 11: on the order form the customer ticks the animations they like.
+    from leadfinder import motions, orders, remake, tiers
+    from leadfinder.remake import Flyer
+
+    skill = Path(__file__).resolve().parent.parent / "skills" / "flyer-remake"
+    page = {look: (skill / f"look-{look}.html").read_text() for look in ("poster", "card", "tape")}
+    assert motions.wanted(["c4", "nope", "C4", "b4", "a2"]) == ["c4", "a2"] and motions.wanted("b5, c3") == ["b5", "c3"]  # the marker circle is not on the form
+    assert motions.wanted(None) == [] and motions.looks_for(["c4", "a2", "c3"]) == ["tape", "poster"]
+    assert motions.choose(page["tape"], allowed=["a2", "c4"]) == "c4"  # only a ticked style of the flyer's own look
+    assert motions.MOTIONS[motions.choose(page["card"], allowed=["a2", "c4"])][0] == "card"  # none ticked for this look: ours as usual
+    assert "the TAPE look" in remake.style_line(["tape"]) and "POSTER or TAPE" in remake.style_line(["poster", "tape"])
+    assert "data-roll" in remake.style_line(["poster"], roll=True) and remake.style_line([]) == ""
+
+    asked, made = [], []
+
+    def fake_remake(d, customer_photo=None, **kw):
+        asked.append((d["version"], d.get("looks"), d.get("roll")))
+        return Flyer(page[(d.get("looks") or ["card"])[0]], "n", png=b"p")
+
+    monkeypatch.setattr(orders, "remake", fake_remake)
+    monkeypatch.setattr(tiers, "animate", lambda html, motion=None: made.append(motion) or b"mp4")
+    assert orders.build({"package": "animated", "styles": ["c4", "a3"]}, {}, None).video == b"mp4"
+    assert asked == [(1, ["tape", "poster"], True)] and made == ["c4"]
+    asked.clear(), made.clear()
+    for n in (1, 2, 3):  # a 3-pack takes the ticked styles in turn; past their picks the look is ours
+        orders.build({"package": "animated-3", "styles": ["a2", "b5"]}, {}, None, n)
+    assert asked == [(1, ["poster"], False), (2, ["card"], False), (3, None, None)] and made == ["a2", "b5", "b5"]
+    asked.clear(), made.clear()
+    orders.build({"package": "quality", "styles": ["c4"]}, {}, None)  # a still flyer ignores them
+    orders.build({"package": "animated"}, {}, None)
+    assert asked == [(1, None, None), (1, None, None)] and made == [None]

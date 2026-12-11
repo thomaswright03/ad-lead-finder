@@ -589,3 +589,18 @@ test('the address Stripe sends a customer back to never comes from the request i
   assert.equal(checkoutOrigin(forged, { SITE_URL: 'https://set.example' }), 'https://set.example');
   assert.equal(checkoutOrigin({ get: (/** @type {string} */ k) => (k === 'host' ? 'localhost:3001' : null) }, {}), 'http://localhost:3001');
 });
+
+test('animation styles: only known ids are kept, each once, and the list matches the flyer maker', async () => {
+  const { STYLES, cleanStyles, styleNames } = await import('../lib/styles.js');
+  assert.deepEqual(cleanStyles('c4, a3,nope,C4,b4,<b>'), ['c4', 'a3']);
+  assert.deepEqual(cleanStyles(['b5', 'b5', 7]), ['b5']);
+  assert.deepEqual(cleanStyles(undefined), []);
+  assert.equal(styleNames(['c4', 'a3']), 'Glitch, Word roll');
+  // The flyer maker's own list (leadfinder/motions.py): every style here is one it can make,
+  // except the marker circle (b4), which is not offered on the form.
+  const { readFileSync, existsSync } = await import('node:fs');
+  const py = readFileSync(new URL('../../leadfinder/motions.py', import.meta.url), 'utf8');
+  const made = [...py.matchAll(/^ {4}"([abc]\d)": \(/gm)].map((m) => m[1]).filter((k) => k !== 'b4');
+  assert.deepEqual(STYLES.map((s) => s.id).sort(), made.sort());
+  for (const s of STYLES) for (const ext of ['mp4', 'webp']) assert.ok(existsSync(new URL(`../public/examples/pick-${s.id}.${ext}`, import.meta.url)), `${s.id}.${ext}`);
+});

@@ -7,6 +7,8 @@ import { shrink } from '@/lib/shrink';
 import { DRAFT_KEY } from './draft';
 import FlyerPreview from './FlyerPreview';
 import PicturePicker from './PicturePicker';
+import LazyVideo from '../LazyVideo';
+import { STYLES, cleanStyles } from '@/lib/styles';
 
 // The boxes the example flyer beside the form shows as the customer types.
 const PREVIEWED = ['business', 'service', 'priceInfo', 'deal', 'area', 'phone', 'flyerPhoneOther'];
@@ -88,6 +90,10 @@ export default function OrderForm({ initialPackage, promo, payOn }) {
   const [tier, setTier] = useState(start.tier);
   const [qty, setQty] = useState(start.qty);
   const pkg = findPackage(qty === 3 ? `${tier}-3` : tier) || start;
+  // Animation styles they tick (animated only). Kept in one hidden box so a failed submit brings them back.
+  const [styles, setStyles] = useState(() => cleanStyles(v?.styles));
+  /** @param {string} id */
+  const toggleStyle = (id) => setStyles((list) => (list.includes(id) ? list.filter((x) => x !== id) : [...list, id]));
   // Promo code: checked on the server (the code itself is not in this page), and checked again when the order is placed.
   const [code, setCode] = useState(v?.promo ?? promo ?? '');
   const [applied, setApplied] = useState(/** @type {any} */ (null)); // { code, percent } | false (not valid) | null (not checked)
@@ -295,6 +301,32 @@ export default function OrderForm({ initialPackage, promo, payOn }) {
             </label>
           ))}
         </div>
+        {tier === 'animated' && (
+          <div className="style-pick" data-testid="style-pick">
+            <input type="hidden" name="styles" value={styles.join(',')} />
+            <p>
+              <strong>Pick the animations you like</strong> <span className="muted">(optional)</span>
+            </p>
+            <p className="muted small">
+              Tick as many as you want and we use one of them{qty === 3 ? ', a different one for each of your three flyers' : ''}. Tick none and we pick the one that fits your
+              flyer best. Each is shown on a made-up example.
+            </p>
+            <div className="style-grid">
+              {STYLES.map((s) => (
+                <label key={s.id} className={styles.includes(s.id) ? 'on' : ''}>
+                  <LazyVideo src={`/examples/pick-${s.id}.mp4`} poster={`/examples/pick-${s.id}.webp`} label={`${s.name}: ${s.says}`} />
+                  <span className="style-name">
+                    <input type="checkbox" checked={styles.includes(s.id)} onChange={() => toggleStyle(s.id)} aria-describedby={`style-${s.id}`} />
+                    <strong>{s.name}</strong>
+                  </span>
+                  <span className="muted small" id={`style-${s.id}`}>
+                    {s.says}
+                  </span>
+                </label>
+              ))}
+            </div>
+          </div>
+        )}
       </fieldset>
 
       <fieldset>

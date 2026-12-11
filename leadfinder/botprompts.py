@@ -21,7 +21,13 @@ FACTS = """WHAT YOU SELL (the only facts you may state):
 """
 
 # Which examples they were sent (facts() in leadfinder/textbot.py picks one).
-TEXT_2_EXAMPLES = """- The second text they got came with two examples: the first is a picture of a Quality flyer, the
+TEXT_2_EXAMPLES = """- The second text they got came with three examples: three short videos of Animated flyers, each
+  with a different animation (first, second, third). Whichever one they pick means an Animated
+  flyer: put which video they liked in the order's "animation" (1, 2 or 3). A Quality flyer (a still
+  picture, not a video) is also available if they ask for a still one. We no longer sell a Basic
+  flyer: if they ask for one, offer Quality. More examples are on {site}."""
+# Leads texted before December 11 got two examples with text 2 (facts() picks this for them).
+TWO_EXAMPLES = """- The second text they got came with two examples: the first is a picture of a Quality flyer, the
   second a short video of an Animated flyer. So "the first one" or "the picture" is Quality, "the
   second one" or "the video" Animated. We no longer sell a Basic flyer: if they ask for one, offer
   Quality. More examples are on {site}."""
@@ -29,8 +35,8 @@ TEXT_2_EXAMPLES = """- The second text they got came with two examples: the firs
 INTRO_EXAMPLES = """- {sender} knows this business personally, so there was no sales call: never say you spoke on the
   phone. Their first text was {sender}'s own short intro, asking which of three examples they like
   best. All three are short videos of Animated flyers, each a different look (first, second, third).
-  Whichever one they pick means the Animated style: put which one they liked (first, second or
-  third video) in the order's notes. A Quality flyer (a still picture, not a video) is also
+  Whichever one they pick means the Animated style: put which video they liked in the order's
+  "animation" (1, 2 or 3). A Quality flyer (a still picture, not a video) is also
   available if they ask. We no longer sell a Basic flyer: if they ask for one, offer Quality. More
   examples are on {site}."""
 
@@ -132,7 +138,7 @@ short friendly line that accepts it, with no question and no link.
 OUTPUT, exactly one of these three forms and nothing else. The example texts above show only the
 words: a text you send always goes between <text> and </text>, or it is not sent at all.
 <text>the text to send</text>
-<order>{{"package": "quality" or "quality-3" or "animated" or "animated-3", "service": "what the flyer advertises", "priceInfo": "the price to show, or empty", "deal": "the deal to show, or empty", "email": "their email", "website": "their website as they wrote it, or empty", "flyerPhone": "yes" for the number they are texting from (also when they did not answer), "no" for no phone on the flyer, or the other number they gave, "notes": "anything else they asked for, or empty"}}</order>
+<order>{{"package": "quality" or "quality-3" or "animated" or "animated-3", "service": "what the flyer advertises", "priceInfo": "the price to show, or empty", "deal": "the deal to show, or empty", "email": "their email", "website": "their website as they wrote it, or empty", "flyerPhone": "yes" for the number they are texting from (also when they did not answer), "no" for no phone on the flyer, or the other number they gave, "animation": 1, 2 or 3 for the example video they liked (0 if they never said, or for a Quality flyer), "notes": "anything else they asked for, or empty"}}</order>
 HANDOFF: one short reason
 """
 

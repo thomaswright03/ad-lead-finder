@@ -45,7 +45,7 @@ from pathlib import Path
 from typing import Any
 
 from . import usage
-from .botprompts import FACTS, HANDOFF_CHECK, INTRO_EXAMPLES, REVIEW, SYSTEM, TEXT_2_EXAMPLES
+from .botprompts import FACTS, HANDOFF_CHECK, INTRO_EXAMPLES, REVIEW, SYSTEM, TEXT_2_EXAMPLES, TWO_EXAMPLES
 from .botsql import (
     DIGITS,
     NEED_HELLO,
@@ -132,17 +132,21 @@ def hello(business: str) -> str:
 
 # How every first text to a new number ends (STOP_LINE in web/lib/consentWords.js). Thomas's wording.
 STOP_LINE = "(if you say STOP we'll leave you alone)"
-# What the bot reads in place of the two examples that go out with text 2.
+# The three animations the bot offers (Thomas, 2026-12-11): the videos intro-1, intro-2 and intro-3,
+# sent with text 2 and with the "I know them" intro. The one a lead picks goes on their order as the
+# animation style the flyer maker uses (leadfinder/motions.py).
+BOT_STYLES = ("a3", "b5", "c3")
+# What the bot reads in place of the two examples that went out with text 2 before December 11.
 PICTURES_SENT = "[2 examples sent with this text: first a picture of the Quality flyer, second a short video of the Animated flyer]"
 # What the bot reads in place of the three examples that go with the owner's "I know them" intro
 # (introPictures in web/lib/consentWords.js; files web/public/examples/intro-*.mp4).
-INTRO_PICTURES_SENT = "[3 examples sent with this text: three short videos of Animated flyers, each a different look]"
+INTRO_PICTURES_SENT = "[3 examples sent with this text: three short videos of Animated flyers, each a different animation]"
 
 
 def after_hello(name: str | None = None) -> str:
-    """Text 2, Thomas's wording: a first name, the two examples, no link and no price. The app
+    """Text 2, Thomas's wording: a first name, the three examples, no link and no price. The app
     sends the real one, signed by whoever sent text 1 (afterHello in web/lib/consentWords.js)."""
-    return f"It's {(name or SENDER).split()[0]}, we spoke on the phone about your ads. Here are two examples of what we make. Which style do you like best? {STOP_LINE}."
+    return f"It's {(name or SENDER).split()[0]}, we spoke on the phone about your ads. Here are three examples of what we make. Which style do you like best? {STOP_LINE}."
 
 
 NOT_THEM = re.compile(
@@ -169,15 +173,22 @@ def consent_request(business: str) -> str:
     return CONSENT_REQUEST.format(company=COMPANY, business=short_name(business))
 
 
-def facts(code: str | None = None, intro: bool = False) -> str:
+def got_two(texts) -> bool:
+    """True for a conversation whose text 2 went out before December 11 with the older two examples
+    (a picture of Quality and one video): its own words say "two examples"."""
+    return any(d == "out" and (PICTURES_SENT in b or "two examples of what we make" in b or "dos ejemplos de lo que hacemos" in b) for d, b in texts)
+
+
+def facts(code: str | None = None, intro: bool = False, two: bool = False) -> str:
     """code: the promo code this lead was given (the own code of the person whose lead it is).
-    intro: their first text was the owner's "I know them" intro with three Animated examples."""
+    intro: their first text was the owner's "I know them" intro with three Animated examples.
+    two: they were texted before December 11 and got the older two examples (a picture and a video)."""
     key = lambda k: k.replace("-", "")
     return FACTS.format(
         site=SITE,
         code=code or PROMO_CODE,
         help=HELP_EMAIL,
-        examples=(INTRO_EXAMPLES if intro else TEXT_2_EXAMPLES).format(sender=SENDER, site=SITE),
+        examples=(INTRO_EXAMPLES if intro else TWO_EXAMPLES if two else TEXT_2_EXAMPLES).format(sender=SENDER, site=SITE),
         **{key(k): price for k, (_, price) in PACKAGES.items()},
         **{"f_" + key(k): full for k, (_, full) in FULL.items()},
     )
@@ -420,7 +431,7 @@ def read_order(raw: str) -> tuple[dict | None, str]:
     if not isinstance(data, dict):
         return None, "it was not readable"
     text = lambda key, most=300: re.sub(r"\s+", " ", str(data.get(key) or "")).strip()[:most]
-    order = {
+    order: dict[str, Any] = {
         "package": text("package", 20).lower(),
         "service": text("service"),
         "priceInfo": text("priceInfo"),
@@ -430,6 +441,9 @@ def read_order(raw: str) -> tuple[dict | None, str]:
         "flyerPhone": text("flyerPhone", 40),
         "notes": text("notes", 1000),
     }
+    # Which of the three example videos they liked: that animation style goes on an Animated order.
+    liked = re.sub(r"\D", "", str(data.get("animation") or ""))[:1]
+    order["styles"] = [BOT_STYLES[int(liked) - 1]] if liked in ("1", "2", "3") and order["package"].startswith("animated") else []
     if order["package"] not in PACKAGES:
         return None, "the flyer type was missing"
     if not re.fullmatch(r"[^@\s]+@[^@\s]+\.[^@\s]+", order["email"]):
@@ -526,9 +540,10 @@ def known(trade: str | None = None, ad: str | None = None) -> str:
     return ("WHAT WE KNOW ABOUT THEM (use it to guess what the flyer should advertise, then ask them to confirm):\n" + "\n".join(lines) + "\n") if lines else ""
 
 
-def instructions(business: str = "{business}", code: str | None = None, trade: str | None = None, ad: str | None = None, intro: bool = False) -> str:
-    """Everything the bot is told before it writes a reply. intro: the lead got the owner's "I know them" intro."""
-    return SYSTEM.format(sender=SENDER, business=business, site=SITE, facts=facts(code, intro=intro), known=known(trade, ad), code=code or PROMO_CODE)
+def instructions(business: str = "{business}", code: str | None = None, trade: str | None = None, ad: str | None = None, intro: bool = False, two: bool = False) -> str:
+    """Everything the bot is told before it writes a reply. intro: the lead got the owner's "I know them" intro.
+    two: the lead got the older two examples."""
+    return SYSTEM.format(sender=SENDER, business=business, site=SITE, facts=facts(code, intro=intro, two=two), known=known(trade, ad), code=code or PROMO_CODE)
 
 
 def ask_claude(
@@ -536,7 +551,7 @@ def ask_claude(
 ) -> Reply:
     """The reply to a lead's latest text. `system` swaps in other instructions (the test page uses it)."""
     prompt = f"Conversation so far:\n{transcript(texts)}\n\nWrite the output now for their most recent message."
-    system = system or instructions(business, code, trade, ad, intro)
+    system = system or instructions(business, code, trade, ad, intro, two=got_two(texts))
     theirs = [b for d, b in texts if d == "in"]
     out = claude(prompt, system, **kw)
     if out is None:
@@ -812,7 +827,8 @@ def thread(db, lead_id: int) -> list[tuple[str, str]]:
 
 
 def sent_marker(pictures) -> str:
-    """What the bot reads in place of the examples we sent with a text: none, text 2's two, or the intro's three."""
+    """What the bot reads in place of the examples we sent with a text: none, the three videos, or
+    (texts sent before December 11) the older two."""
     if not pictures:
         return ""
     if isinstance(pictures, str):
@@ -883,6 +899,8 @@ def make_order(db, lead_id: int, order: dict, *, download=None, code: str | None
         # The phone on the flyer (they were asked); "phone" stays the number they text from.
         "flyerPhone": flyer_phone(order.get("flyerPhone", ""), phone or ""),
         "notes": order["notes"],
+        # The animation they picked from the example videos, as on the website's order form.
+        "styles": order.get("styles", []),
         "promo": code or PROMO_CODE,
         "status": "unpaid",
         "source": source,

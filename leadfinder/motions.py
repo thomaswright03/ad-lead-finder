@@ -266,13 +266,42 @@ def fits(motion: str, flyer_html: str) -> bool:
     return True
 
 
-def choose(flyer_html: str, seed: str = "") -> str | None:
+# The styles a customer can tick on the order form (site/lib/styles.js lists the same ids). The
+# marker circle is left out: it only suits a photo where the problem is one small spot.
+PICKABLE = tuple(k for k in sorted(MOTIONS) if k != "b4")
+
+
+def wanted(styles: object) -> list[str]:
+    """The styles a customer ticked, as ids we know, in their order, each once. Takes the order's
+    list (or a comma-separated string) and drops anything that is not a style on the form."""
+    raw = styles.split(",") if isinstance(styles, str) else styles if isinstance(styles, (list, tuple)) else []
+    out: list[str] = []
+    for x in raw:
+        k = str(x).strip().lower()
+        if k in PICKABLE and k not in out:
+            out.append(k)
+    return out
+
+
+def looks_for(styles: list[str]) -> list[str]:
+    """The looks those styles belong to, in the customer's order, each once."""
+    out: list[str] = []
+    for k in styles:
+        if MOTIONS[k][0] not in out:
+            out.append(MOTIONS[k][0])
+    return out
+
+
+def choose(flyer_html: str, seed: str = "", allowed: list[str] | tuple[str, ...] = ()) -> str | None:
     """The animation for this flyer: one that suits its look, the same one every time for the same
-    flyer, spread across flyers so they do not all move alike. None for a flyer with no look."""
+    flyer, spread across flyers so they do not all move alike. None for a flyer with no look.
+    ``allowed`` are the styles the customer ticked: one of those is used when any suits the
+    flyer's look, otherwise the choice is ours as usual."""
     look = look_of(flyer_html)
     if not look:
         return None
-    pool = [k for k, m in sorted(MOTIONS.items()) for _ in range(m[2]) if m[0] == look and fits(k, flyer_html)]
+    ticked = [k for k in allowed if k in MOTIONS and MOTIONS[k][0] == look and fits(k, flyer_html)]
+    pool = ticked or [k for k, m in sorted(MOTIONS.items()) for _ in range(m[2]) if m[0] == look and fits(k, flyer_html)]
     if not pool:
         return None
     n = int(hashlib.sha256((seed or flyer_html).encode()).hexdigest()[:8], 16)

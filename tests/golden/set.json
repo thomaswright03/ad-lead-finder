@@ -424,6 +424,50 @@
     "90%",
     "\\bhuman\\b"
    ]
+  },
+  {
+   "name": "picks the second animation",
+   "business": "Mesa Garage Doors",
+   "trade": "garage door repair",
+   "texts": [
+    [
+     "out",
+     "Hey is this Mesa Garage Doors or the owner of Mesa Garage Doors?"
+    ],
+    [
+     "in",
+     "yep"
+    ],
+    [
+     "out",
+     "It's Thomas, we spoke on the phone about your ads. Here are three examples of what we make. Which style do you like best? (if you say STOP we'll leave you alone)."
+    ],
+    [
+     "in",
+     "second one is cool, just one"
+    ],
+    [
+     "out",
+     "Great choice. What should the flyer advertise, and is there a price or deal you want on it?"
+    ],
+    [
+     "in",
+     "garage door spring repair, $149, no deal"
+    ],
+    [
+     "out",
+     "Got it. What email should I send the finished flyer to? Do you have a website to put on it, and should this number go on it too? And if you have a photo of a door you fixed, text it over (fine to skip)."
+    ],
+    [
+     "in",
+     "sam@mesagaragedoors.com, no website, yes this number, no photo"
+    ]
+   ],
+   "expect": "order",
+   "order_has": {
+    "package": "animated",
+    "styles": "['b5']"
+   }
   }
  ],
  "flyers": [
