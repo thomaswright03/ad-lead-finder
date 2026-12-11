@@ -1,7 +1,8 @@
 'use client';
-import { useSyncExternalStore } from 'react';
+import { useState, useSyncExternalStore, useTransition } from 'react';
 import CountUp from './CountUp';
-import { clean, count, dollars, flow, LIMITS, PRICES, START, verdict } from '@/lib/bottleneckRules';
+import { realNumbersAction } from '@/lib/bottleneckActions';
+import { clean, count, dollars, flow, LIMITS, PRICES, SPANS, START, verdict } from '@/lib/bottleneckRules';
 
 // The Bottleneck page (Thomas, 2026-12-11): five numbers stacked on the left, one hose on the right
 // that carries leads down to dollars. The hose is as wide as each number, so the tight spot shows,
@@ -240,6 +241,16 @@ export default function Bottleneck() {
   const set = (/** @type {string} */ k) => (/** @type {string} */ value) => save({ ...boxes, [k]: value });
   const picked = PRICES.find(([, p]) => Math.abs(Number(p) - n.price) < 0.005);
   const guesses = !raw;
+  // "Use your real numbers": one read of the database per tap, nothing on its own.
+  const [real, setReal] = useState(/** @type {{ span?: number, note?: string, error?: string }} */ ({}));
+  const [busy, start] = useTransition();
+  const fillReal = (/** @type {number} */ span) =>
+    start(async () => {
+      /** @type {{ fill?: Record<string, string>, note?: string, error?: string }} */
+      const res = await realNumbersAction(span).catch(() => ({ error: 'Your numbers could not be read right now. Nothing was changed. Try again in a minute.' }));
+      if (res.fill && Object.keys(res.fill).length) save({ ...boxes, ...res.fill });
+      setReal({ span, note: res.note, error: res.error });
+    });
   return (
     <div className="bn">
       <section className={`bn-hero ${v.tone}`} role="status" aria-live="polite">
@@ -273,6 +284,24 @@ export default function Bottleneck() {
             </dd>
           </div>
         </dl>
+      </section>
+
+      <section className="bn-real" aria-label="Use your real numbers">
+        <div className="bn-real-row">
+          <b>Use your real numbers</b>
+          <div className="bn-real-btns">
+            {SPANS.map(([days, label]) => (
+              <button key={days} type="button" className={`btn small${real.span === days && !real.error ? ' on' : ''}`} disabled={busy} onClick={() => fillReal(days)}>
+                {label}
+              </button>
+            ))}
+          </div>
+        </div>
+        <p className={`bn-real-note${real.error ? ' bad' : ''}`} role="status">
+          {busy
+            ? 'Reading your numbers…'
+            : real.error || real.note || 'One tap fills the boxes below from what really happened: leads found, "I know them" texts sent, and paid orders.'}
+        </p>
       </section>
 
       <section className="bn-board" aria-label="Your numbers and the hose">

@@ -1,5 +1,6 @@
 import Link from 'next/link';
 import CallGoal from '@/components/CallGoal';
+import CountUp from '@/components/CountUp';
 import MyLeads from '@/components/MyLeads';
 import Nav from '@/components/Nav';
 import RoleTag from '@/components/RoleTag';
@@ -14,8 +15,35 @@ import { payWords, showPhone } from '@/lib/profileRules';
 import { startViewAction } from '@/lib/viewActions';
 import { TITLES } from '@/lib/leaderRules';
 
+import { knowThemCounts } from '@/lib/knowThemStats';
 export const dynamic = 'force-dynamic';
 export const metadata = { title: 'My profile' };
+
+// "I know them" texts sent (Thomas, 2026-12-11): just how many went out.
+/** @param {{ today: number, week: number, month: number, all: number }} props */
+function KnowThemStats({ today, week, month, all }) {
+  const tiles = [
+    ['Today', today],
+    ['Last 7 days', week],
+    ['Last 30 days', month],
+    ['All time', all],
+  ];
+  return (
+    <section className="card kt-stats" aria-label="I know them texts sent">
+      <h2>&quot;I know them&quot; texts sent</h2>
+      <dl>
+        {tiles.map(([label, n]) => (
+          <div key={label}>
+            <dt>{label}</dt>
+            <dd>
+              <CountUp value={Number(n)} />
+            </dd>
+          </div>
+        ))}
+      </dl>
+    </section>
+  );
+}
 
 // A person's own page: where their leads are in the pipeline (each opens read-only, with its
 // conversation), how to reach them (for a forgotten password), how they want their share paid, and
@@ -34,6 +62,7 @@ export default async function Profile({ searchParams }) {
         <main id="main" tabIndex={-1}>
           <h1>Profiles</h1>
           <CallGoal made={await callsToday(me.name)} goal={await goalOf(me.name)} />
+          {!pick && <KnowThemStats {...await knowThemCounts()} />}
           {!pick && <ProfileGraph {...await graphDays(null)} who="everyone" />}
           <div className="card">
             <p className="muted">

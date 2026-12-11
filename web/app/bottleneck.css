@@ -31,6 +31,14 @@
 .bn-meter { display: inline-block; width: 70px; height: 7px; margin-left: 10px; border-radius: 999px; background: rgba(255, 255, 255, 0.25); overflow: hidden; align-self: center; }
 .bn-meter i { display: block; height: 100%; border-radius: inherit; background: #fff; transition: width 0.4s var(--ease-out, ease-out); }
 
+/* One tap fills the boxes from what really happened. */
+.bn-real { padding: 14px 18px; border-radius: 18px; background: var(--card); border: 1px solid var(--line); box-shadow: var(--shadow-sm); display: flex; flex-direction: column; gap: 8px; }
+.bn-real-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.bn-real-btns { display: flex; gap: 8px; flex-wrap: wrap; }
+.bn-real-btns .btn.on { background: linear-gradient(135deg, var(--accent), var(--accent-2)); color: var(--accent-ink); border-color: transparent; }
+.bn-real-note { margin: 0; font-size: 0.88rem; color: var(--muted); line-height: 1.45; }
+.bn-real-note.bad { color: var(--bad); }
+
 /* The numbers and the hose. */
 .bn-board { position: relative; }
 .bn-tube { position: absolute; top: 0; right: 0; bottom: 0; width: var(--bn-w); border-radius: 22px; box-shadow: var(--shadow); background: radial-gradient(120% 60% at 50% 0%, #1e2a55 0%, transparent 70%), linear-gradient(180deg, #0b1022 0%, #101735 55%, #0b1022 100%); }
@@ -114,3 +122,13 @@
   .bn-out b { font-size: 0.78rem; padding: 3px 8px; border-radius: 10px; }
   .bn-out span { font-size: 0.7rem; border-radius: 10px; }
 }
+
+/* My profile (the owner's Profiles page): how many "I know them" texts went out. */
+.kt-stats h2 { margin: 0 0 12px; }
+.kt-stats dl { margin: 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
+.kt-stats dl > div { padding: 12px 14px; border-radius: 14px; background: var(--soft); border: 1px solid var(--line); min-width: 0; }
+.kt-stats dl > div:first-child { background: linear-gradient(135deg, var(--accent), var(--accent-2)); border-color: transparent; color: var(--accent-ink); }
+.kt-stats dt { font-size: 0.8rem; color: var(--muted); }
+.kt-stats dl > div:first-child dt { color: rgba(255, 255, 255, 0.88); }
+.kt-stats dd { margin: 2px 0 0; font-size: 1.7rem; font-weight: 750; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
+@media (max-width: 560px) { .kt-stats dl { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
