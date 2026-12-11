@@ -32,7 +32,7 @@ export function agreementRows(order) {
     ],
     [
       'Price',
-      `${money(order.price)}${order.promo && order.fullPrice ? ` (regular price ${money(order.fullPrice)}, promo code ${order.promo})` : ''}, plus ${money(taxOn(order.price))} ${TAX_WORDS}: ${money(withTax(order.price))} total, charged once. No subscription.`,
+      `${money(order.price)}${order.promo && order.fullPrice ? ` (website price ${money(order.fullPrice)}, promo code ${order.promo})` : ''}, plus ${money(taxOn(order.price))} ${TAX_WORDS}: ${money(withTax(order.price))} total, charged once. No subscription.`,
     ],
     ...('flyerPhone' in order
       ? [

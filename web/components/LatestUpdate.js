@@ -2,13 +2,20 @@
 // reading code. Each round REPLACES this content: the date, the frontend changes first (what you
 // will see and where), then everything that changed.
 export const LATEST = {
-  date: 'December 11, 2026 (lead search moved, shorter runs)',
-  frontend: [],
+  date: 'December 11, 2026 (legal check quick wins)',
+  frontend: [
+    'The pay-link text and the pay-link email a caller sends after an order on a call now say "(website price ...)" where they said "(regular ...)". The bot\'s own pay-link text and email say the same.',
+    'Old records: the 5-year line is now "Texts, emails and permission records" and also counts and deletes emails older than 5 years.',
+    'Nothing else changes on screen in the calling app.',
+    "Since the last note here (no double calls), these also went live and are described in their own pull requests: the email bot and the Emails tab, text and email nudges at 23 hours and 3 days, Delivered / Not delivered and Can't text, the status pages, Get Started and the tour, Tempe sales tax, the lead's local time and After hours, the calls and sales graph, what a salesperson can see and do, title badges and Leadership, the lead timeline, and the lead search stopping early.",
+  ],
   all: [
-    "The twice-a-day lead search now runs from its own public repository (thomaswright03/ad-lead-search), which checks out this code and saves leads to the same database, so it uses none of this repository's GitHub minutes. The Daily leads workflow here stays as the backup: its scheduled runs only make flyers for paid orders still waiting, and Run workflow by hand still does a full search.",
-    'A lead run now also stops after 40 searches in a row that bring no new company to look up (scrape.stop_after_empty_searches), instead of always using its 70 minutes.',
-    "Searches that show no ads are now remembered (before, they were tried first again on every run: 148 of the 195 searches on the afternoon of December 10 showed no ads). A search made in the last 20 hours goes to the back of the line, so the afternoon run does not repeat the morning's.",
-    "With PUBLIC_LOG=1 the run log shows no business name, link or full phone number (leadfinder/publiclog.py), because the other repository's logs are public. No run-log file is kept there.",
+    'Legal check of December 10 (32 of 67 met): this round fixes the items that change no behaviour. Report: LEGAL-REPORT-ad-lead-finder-2026-12-10.md in the project files.',
+    'The bot is told "Website prices" instead of "Regular prices" (leadfinder/botprompts.py), so it never calls the website price a regular price.',
+    'lib/records.js: emails older than 5 years are in the "texts" group, so the privacy policy\'s 5 years for emails has a button behind it.',
+    "The Golden set now writes what the bot did with each case (its text, its order without the email address, or why it handed off) in the run log and on the run's summary page.",
+    "SECURITY.md has a breach plan: who decides, how to contain it, where the logs are, and Arizona's 45-day notice rule.",
+    'Not in this round: backups on the public repository, the picture list, and everything that changes how texting, calling or lead finding works.',
   ],
 };
 
