@@ -10,14 +10,35 @@ import { failWhy } from './textStatus';
 //   - only right before the first text to it, after every other check has passed, so nothing is
 //     paid for a number we would not have texted anyway;
 //   - never for a number that has already had a text from us or sent us one (it is proven).
-// A landline, or a number Twilio says does not exist, goes the same way as a text that bounced
-// (lib/textFail.js): it is put on text_bad_numbers, nothing is sent, and a call lead comes back to
-// Call today to ask for a cell number. Every other answer (VoIP included: many business lines take
-// texts) lets the text go. If the check itself fails, the text goes too: it is a saving, not a gate.
+// It is a gate (Thomas, 2026-12-11, after a wave of "I know them" first texts bounced with 30006,
+// "landline or cannot get texts", although the check had run): a first text goes ONLY to a number
+// Twilio says is a cell phone or a mobile internet number (Google Voice, TextNow and the like).
+// Every other answer (landline, office internet phone line, toll-free, unknown, not a real number)
+// goes the same way as a text that bounced (lib/textFail.js): it is put on text_bad_numbers, nothing
+// is sent, and a call lead comes back to Call today to ask for a cell number. A number that later
+// texts us comes off that list by itself. If the check itself fails (Twilio down, no answer), the
+// text is held, not sent, and nothing is kept, so the next try asks again.
 // Uses the same Twilio settings as texting (TWILIO_ACCOUNT_SID, TWILIO_AUTH_TOKEN); no new ones.
 
-/** Line types texts cannot reach, with the code text_bad_numbers keeps (words in lib/textStatus.js). */
-export const NOT_TEXTABLE = { landline: 'lookup_landline', invalid: 'lookup_invalid' };
+/** The only line types a first text goes to. */
+export const TEXTABLE = ['mobile', 'nonFixedVoip'];
+
+/** The code text_bad_numbers keeps for a line type that is not TEXTABLE (words in lib/textStatus.js). */
+export const NOT_TEXTABLE = { landline: 'lookup_landline', invalid: 'lookup_invalid', fixedVoip: 'lookup_voip' };
+/** @param {string} type */
+export const notTextableCode = (type) => (TEXTABLE.includes(type) ? null : /** @type {Record<string, string>} */ (NOT_TEXTABLE)[type] || 'lookup_other');
+
+/** What deliver() says for each code. */
+const WHY = {
+  lookup_landline: 'it is a landline',
+  lookup_invalid: 'it is not a real phone number',
+  lookup_voip: 'it is an office internet phone line, which usually cannot get texts',
+  lookup_other: 'Twilio could not confirm it is a cell phone',
+};
+
+/** Said when the check could not be done: the text waits. */
+export const LINE_CHECK_HELD =
+  "Not sent yet: Twilio's check of whether this number can get texts did not answer. Nothing goes to a number until it is confirmed a cell phone; try again in a few minutes.";
 
 /** What a line type is called on screen. @param {string | null | undefined} type */
 export function lineLabel(type) {
@@ -76,8 +97,9 @@ export async function lineTypeOf(phone) {
 }
 
 /**
- * Right before the first text to `phone`: checks its line once. Returns why texts cannot reach it
- * (and has put it on the Can't text path), or null when the text may go.
+ * Right before the first text to `phone`: checks its line once. Returns null when the text may go,
+ * { cant } with why texts cannot reach it (it is on the Can't text path now), or { held } when the
+ * check could not be done (nothing kept, nothing sent).
  * @param {string} phone ten digits
  * @param {{ leadId?: number | null, lookup?: typeof lookupLine }} [opts]
  */
@@ -88,17 +110,17 @@ export async function checkLineBeforeText(phone, { leadId = null, lookup = looku
   let type = await lineTypeOf(phone);
   if (!type) {
     const found = await lookup(phone);
-    if (!found) return null;
+    if (!found) return { held: LINE_CHECK_HELD };
     type = found.type;
     await sql`insert into line_checks (phone, line_type, carrier) values (${phone}, ${type}, ${found.carrier})
               on conflict (phone) do update set line_type = excluded.line_type, carrier = excluded.carrier, checked_at = now()`.catch(
       logged('checkLineBeforeText: keep the answer', null),
     );
   }
-  const code = /** @type {Record<string, string>} */ (NOT_TEXTABLE)[type];
+  const code = notTextableCode(type);
   if (!code) return null;
   await textFailed({ phone, leadId, code });
-  return type === 'landline' ? 'it is a landline' : 'it is not a real phone number';
+  return { cant: /** @type {Record<string, string>} */ (WHY)[code] };
 }
 
 /**

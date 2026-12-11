@@ -13,7 +13,7 @@ import { failWhy } from './textStatus';
 
 /** Error codes that mean this number will never get a text. The lookup_ ones come from the line
  *  check before a first text (lib/lineCheck.js), not from Twilio's report on a text. */
-export const NEVER_TEXTABLE = ['30005', '30006', '21211', '21614', 'lookup_landline', 'lookup_invalid'];
+export const NEVER_TEXTABLE = ['30005', '30006', '21211', '21614', 'lookup_landline', 'lookup_invalid', 'lookup_voip', 'lookup_other'];
 /** "Phone off or out of service": a number is given up on after this many in a row. */
 const UNREACHABLE = '30003';
 const UNREACHABLE_IN_A_ROW = 2;

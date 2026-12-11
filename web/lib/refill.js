@@ -1,5 +1,5 @@
 import { sql } from './db';
-import { lookupLine } from './lineCheck.js';
+import { TEXTABLE, lookupLine } from './lineCheck.js';
 import { logged } from './log.js';
 import { paused } from './settings';
 
@@ -41,12 +41,12 @@ const READY = (/** @type {typeof sql} */ s) => s`
     and not exists (select 1 from no_contact x where x.phone = n.d)
     and not exists (select 1 from dnc_checks k where k.phone = n.d and k.listed)`;
 
-/** { ready, unchecked, landlines } (landline and invalid: lib/lineCheck.js NOT_TEXTABLE): the counts, in one small read. */
+/** { ready, unchecked, landlines } (ready: a cell phone, lib/lineCheck.js TEXTABLE; landlines: every other checked line): the counts, in one small read. */
 export async function readyCounts() {
   const [r] = await sql`select
-      count(*) filter (where line_type is not null and line_type not in ('landline', 'invalid'))::int as ready,
+      count(*) filter (where line_type = any(${TEXTABLE}))::int as ready,
       count(*) filter (where line_type is null)::int as unchecked,
-      count(*) filter (where line_type in ('landline', 'invalid'))::int as landlines
+      count(*) filter (where line_type is not null and not line_type = any(${TEXTABLE}))::int as landlines
     from (${READY(sql)}) q`;
   return { ready: r?.ready ?? 0, unchecked: r?.unchecked ?? 0, landlines: r?.landlines ?? 0 };
 }
