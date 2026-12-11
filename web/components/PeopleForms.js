@@ -36,7 +36,7 @@ export function AddPerson() {
       </label>
       <label>
         Your PIN
-        <input name="pin" type="password" inputMode="numeric" maxLength={4} required autoComplete="off" />
+        <input name="pin" type="password" inputMode="numeric" maxLength={8} required autoComplete="off" />
       </label>
       <button className="btn primary" disabled={busy}>
         {busy ? 'Adding…' : 'Add person'}
@@ -70,7 +70,7 @@ export function PersonTools({ person, others = [] }) {
         </label>
         <label>
           Your PIN
-          <input name="pin" type="password" inputMode="numeric" maxLength={4} required autoComplete="off" />
+          <input name="pin" type="password" inputMode="numeric" maxLength={8} required autoComplete="off" />
         </label>
         <div className="row">
           <button className="btn" name="do" value="rate" disabled={busy}>
@@ -122,7 +122,7 @@ export function PersonTools({ person, others = [] }) {
         </label>
         <label>
           Your PIN
-          <input name="pin" type="password" inputMode="numeric" maxLength={4} required autoComplete="off" />
+          <input name="pin" type="password" inputMode="numeric" maxLength={8} required autoComplete="off" />
         </label>
         <div className="row">
           <button className="btn" disabled={moveBusy}>
@@ -144,7 +144,7 @@ export function PersonTools({ person, others = [] }) {
         <input type="hidden" name="person" value={person.key} />
         <label>
           Your PIN
-          <input name="pin" type="password" inputMode="numeric" maxLength={4} required autoComplete="off" />
+          <input name="pin" type="password" inputMode="numeric" maxLength={8} required autoComplete="off" />
         </label>
         <button className="btn" disabled={linkBusy}>
           New password link

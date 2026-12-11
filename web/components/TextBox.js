@@ -62,7 +62,7 @@ export default function TextBox({ leadId, templates, rows = 3, botHandling = fal
             name="pin"
             type="password"
             inputMode={ownPassword ? undefined : 'numeric'}
-            maxLength={ownPassword ? 200 : 4}
+            maxLength={ownPassword ? 200 : 8}
             required
             autoComplete={ownPassword ? 'current-password' : 'off'}
             placeholder={ownPassword ? 'Your password' : 'PIN'}

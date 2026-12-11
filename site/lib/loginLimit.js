@@ -12,8 +12,14 @@ const mem = new Map();
 const recent = (k) => (mem.get(k) || []).filter((t) => t > Date.now() - LOCK_MINUTES * 60000);
 
 async function address() {
-  const h = await headers();
-  return (h.get('x-real-ip') || h.get('x-forwarded-for') || 'unknown').split(',')[0].trim().slice(0, 60);
+  // Outside a request (a test, a script) there are no headers: counted under 'unknown', never an error,
+  // because the limits that use this refuse when they fail.
+  try {
+    const h = await headers();
+    return (h.get('x-real-ip') || h.get('x-forwarded-for') || 'unknown').split(',')[0].trim().slice(0, 60);
+  } catch {
+    return 'unknown';
+  }
 }
 
 // The login_tries table is in db/schema.sql, applied once per version by tables() in lib/db.js.
@@ -96,3 +102,41 @@ export async function orderTooMany(from) {
 }
 
 export const orderLimitWords = 'Too many orders from this connection in the last hour. Please try again in a while, or email us and we will help.';
+
+// The promo box's Apply button is public too: at most PROMO_MAX checks in ten minutes from one
+// address, so partners' codes cannot be guessed by trying thousands (security check round 4, issue 12).
+export const PROMO_MAX = 20;
+const PROMO_WINDOW_MINUTES = 10;
+
+/**
+ * Counts this check and says whether this address is over the limit.
+ * @param {string} [from] the address, for tests; otherwise read from the request
+ */
+export async function promoTooMany(from) {
+  const ip = from || (await address());
+  if (!dbOn()) {
+    const key = `promo:${ip}`;
+    const win = (mem.get(key) || []).filter((/** @type {number} */ t) => t > Date.now() - PROMO_WINDOW_MINUTES * 60000);
+    mem.set(key, [...win, Date.now()]);
+    return win.length >= PROMO_MAX;
+  }
+  await table();
+  return sql.begin(async (/** @type {any} */ tx) => {
+    await tx`select pg_advisory_xact_lock(hashtext(${`promo:${ip}`}))`;
+    const [r] = await tx`select count(*)::int as n from login_tries
+                         where door = 'promo' and address = ${ip} and at > now() - make_interval(mins => ${PROMO_WINDOW_MINUTES})`;
+    if (r.n >= PROMO_MAX) return true;
+    await tx`insert into login_tries (door, address) values ('promo', ${ip})`;
+    return false;
+  });
+}
+
+/**
+ * One line in the server log for every sign-in result, so an attack can be seen afterwards
+ * (security check round 4, issue 19). Never the password. `result` is 'ok', 'wrong' or 'locked'.
+ * @param {string} door @param {string} result
+ */
+export async function logSignIn(door, result) {
+  const ip = await address().catch(() => 'unknown');
+  console.log(`sign-in door=${door} result=${result} from=${ip}`);
+}

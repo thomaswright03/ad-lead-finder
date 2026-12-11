@@ -27,7 +27,13 @@ export async function paused() {
   if (!dbOn()) return false;
   await tables();
   const [row] = await sql`select value from bot_settings where key = 'pause_all'`;
-  return row?.value === 'on';
+  // Once the switch has been used, only a plain 'off' means running: a damaged value counts as paused.
+  return (
+    Boolean(row) &&
+    String(row.value ?? '')
+      .trim()
+      .toLowerCase() !== 'off'
+  );
 }
 
 /** @param {boolean} on */

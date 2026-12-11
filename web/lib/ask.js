@@ -4,6 +4,7 @@ import { ensureSchema } from './schema';
 import { funnelFor, stopOf, stopsFor, STEPS, STOPS, WINDOWS } from './results';
 import { callStats } from './callStats';
 import { startWorkflow, kickOn } from './dispatch';
+import { paused } from './settings';
 
 // "Ask AI" on Results. The question and everything Claude may read (the page's numbers for each
 // period, where leads stop, calling numbers, the bot's daily reports and the latest conversations)
@@ -123,6 +124,8 @@ export async function buildPack() {
 export async function ask(turns, by) {
   if (!kickOn()) return { error: 'Ask AI is not set up: the app cannot start GitHub runs (GITHUB_REPO and GITHUB_DISPATCH_TOKEN in Vercel).', status: 503 };
   await ensureSchema();
+  // The master switch covers this paid AI call too (security check round 4, issue 11).
+  if (await paused()) return { error: 'Everything is paused (Settings > Pause everything), so Ask AI is off too. Turn the pause off to ask.', status: 409 };
   await sql`delete from ask_questions where created_at < now() - interval '30 days'`;
   const [{ n }] = await sql`select count(*)::int as n from ask_questions where created_at > now() - interval '1 hour'`;
   if (n >= PER_HOUR) return { error: "That's a lot of questions this hour. Try again a little later.", status: 429 };

@@ -54,6 +54,16 @@ test('incoming texts, the bot send hook and the watchdog only answer to the righ
     const ok = await bearer(send, token);
     assert.equal(ok.status, 200);
     assert.equal((await bearer(send, token)).status, 401); // spent
+    // The jobs now store only the token's hash; the token itself still opens the door once.
+    const { tokenHash, sameSecret } = await import('../lib/botToken.js');
+    const hashed = randomBytes(24).toString('hex');
+    await sql`insert into bot_tokens (token) values (${tokenHash(hashed)})`;
+    assert.equal((await bearer(send, tokenHash(hashed))).status, 401); // what the table holds is not a token
+    assert.equal((await bearer(send, hashed)).status, 200);
+    assert.equal((await bearer(send, hashed)).status, 401);
+    assert.equal(sameSecret('Bearer abc', 'Bearer abc'), true);
+    assert.equal(sameSecret('Bearer abc', 'Bearer abd'), false);
+    assert.equal(sameSecret(null, 'Bearer abc'), false);
 
     // The watchdog: the same token rule by POST; Vercel's cron by GET.
     assert.equal((await bearer(watchdog, 'y'.repeat(30))).status, 401);

@@ -36,6 +36,16 @@ export function checkPassword(pw) {
   return timingSafeEqual(a, b);
 }
 
+/**
+ * With the OWNER_NAME setting, the app's password signs in only under that one name (any letter
+ * case). Without it, any name that is not a person's works, as before (round 4, issue 7).
+ * @param {unknown} name
+ */
+export function ownerNameFits(name) {
+  const want = cleanName(process.env.OWNER_NAME).toLowerCase();
+  return !want || cleanName(name).toLowerCase() === want;
+}
+
 /** Tidies a typed name: letters, digits and simple punctuation, at most 40 characters. */
 export const cleanName = (name) =>
   String(name || '')

@@ -2,7 +2,7 @@ import { redirect } from 'next/navigation';
 import { isOwner, isPartner, requireAuth } from './auth';
 import { sql } from './db';
 import { afterHoursFor } from './leadTime';
-import { leadRefusal, NOT_FOR_SALES, needsYouRefusal } from './accessRules';
+import { leadRefusal, maySeeLead, NOT_FOR_SALES, needsYouRefusal } from './accessRules';
 
 // Who is acting, for the salesperson rules in lib/accessRules.js (Thomas, 2026-12-11).
 
@@ -63,4 +63,21 @@ export async function needsYouGuard(id, what) {
 /** For pages a salesperson does not see (lib/steps.js SALES_HIDDEN_TABS): sends them to `to`. */
 export async function salesAway(/** @type {string} */ to = '/') {
   if ((await seenLevel()) === 'sales') redirect(to);
+}
+
+/**
+ * For the routes that hand out a lead's picture or flyer by its long random address: true when the
+ * signed-in person may open things of this lead (maySeeLead in lib/accessRules.js). The level is
+ * the one the pages are shown for, so the owner viewing as a salesperson sees what they would.
+ * @param {number | string | null | undefined} leadId
+ */
+export async function maySeeLeadId(leadId) {
+  const s = await requireAuth();
+  const level = await seenLevel();
+  if (level !== 'sales') return true;
+  if (!leadId) return false;
+  const me = s.name.trim().toLowerCase();
+  const [lead] = await sql`select owner, exists (select 1 from lead_touches t where t.lead_id = leads.id and lower(t.person) = ${me}) as touched
+                           from leads where id = ${leadId}`;
+  return maySeeLead({ level, me, lead, touched: Boolean(lead?.touched) });
 }

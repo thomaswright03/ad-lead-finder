@@ -1,4 +1,4 @@
-import { sql } from '@/lib/db';
+import { sameSecret, spendBotToken } from '@/lib/botToken';
 import { mailOwner } from '@/lib/mail';
 import { ensureSchema } from '@/lib/schema';
 import { watch } from '@/lib/watchdog';
@@ -13,11 +13,8 @@ export const maxDuration = 60;
 // Either way it only emails the owner about failed, short or missed runs (lib/watchdog.js).
 /** @param {Request} req */
 export async function POST(req) {
-  const token = (req.headers.get('authorization') || '').replace(/^Bearer\s+/i, '');
-  if (token.length < 20) return new Response('No', { status: 401 });
   await ensureSchema();
-  const used = await sql`delete from bot_tokens where token = ${token} and created_at > now() - interval '10 minutes' returning token`;
-  if (!used.length) return new Response('No', { status: 401 });
+  if (!(await spendBotToken(req))) return new Response('No', { status: 401 });
   return Response.json(await watch());
 }
 
@@ -26,7 +23,7 @@ export async function GET(req) {
   // The secret is required in production: Vercel's cron sends it as a Bearer token. Without it nothing can call this by GET
   // (a User-Agent header is not proof of anything). Outside production (tests, local) it stays open.
   const secret = process.env.CRON_SECRET;
-  const ok = secret ? req.headers.get('authorization') === `Bearer ${secret}` : process.env.VERCEL_ENV !== 'production';
+  const ok = secret ? sameSecret(req.headers.get('authorization'), `Bearer ${secret}`) : process.env.VERCEL_ENV !== 'production';
   if (!ok) return new Response('No', { status: 401 });
   try {
     // Once a day: screenshots of closed leads, and texted copies, older than 10 days (lib/adShots.js).

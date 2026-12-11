@@ -68,6 +68,27 @@ export const asksToStop = (text) => UNSUBSCRIBE.test(String(text || ''));
 /** The address in "Name <a@b.com>" or a bare address. @param {unknown} from */
 export const addressOf = (from) => cleanEmail(String(from || '').match(/<([^>]+)>/)?.[1] || from);
 
+/**
+ * Did the receiving mail server confirm that this email really comes from the domain in its From
+ * line? Read from the Authentication-Results header it adds: dmarc=pass, or an SPF or DKIM pass
+ * for that same domain. A From line alone proves nothing: anyone can type any address there.
+ * @param {Record<string, string>} headers lower-case names @param {string} address
+ * @param {{ spf?: string, dkim?: string, dmarc?: string } | null} [verdicts] Resend's "authentication" field
+ */
+export function senderProven(headers, address, verdicts) {
+  // Resend gives its own verdicts with a received email: { spf, dkim, dmarc }. DMARC passing means
+  // SPF or DKIM passed for the very domain in the From line.
+  if (String(verdicts?.dmarc || '').toLowerCase() === 'pass') return true;
+  const results = String(headers['authentication-results'] || headers['arc-authentication-results'] || '').toLowerCase();
+  const domain = String(address || '').split('@')[1] || '';
+  if (!results || !domain) return false;
+  if (/\bdmarc=pass\b/.test(results)) return true;
+  const same = (/** @type {string} */ d) => d === domain || d.endsWith(`.${domain}`) || domain.endsWith(`.${d}`);
+  const dkim = [...results.matchAll(/\bdkim=pass\b[^;]*?header\.(?:d|i)=@?([a-z0-9.-]+)/g)].some((m) => same(m[1]));
+  const spf = [...results.matchAll(/\bspf=pass\b[^;]*?smtp\.mailfrom=(?:[^\s;@]*@)?([a-z0-9.-]+)/g)].some((m) => same(m[1]));
+  return dkim || spf;
+}
+
 /** One received email as Resend gives it (GET /emails/receiving/{id}). @param {string} id */
 export async function fetchReceived(id, post = fetch) {
   const res = await post(`https://api.resend.com/emails/receiving/${encodeURIComponent(id)}`, {
@@ -80,7 +101,7 @@ export async function fetchReceived(id, post = fetch) {
 
 /**
  * Keeps one received email and does what it asks. Returns what happened, for the log.
- * @param {{ id: string, from: string, subject?: string, text?: string | null, html?: string | null, message_id?: string, headers?: Record<string, string> }} mail
+ * @param {{ id: string, from: string, subject?: string, text?: string | null, html?: string | null, message_id?: string, headers?: Record<string, string>, authentication?: { spf?: string, dkim?: string, dmarc?: string } | null }} mail
  */
 export async function receiveEmail(mail) {
   const address = addressOf(mail.from);
@@ -108,6 +129,18 @@ export async function receiveEmail(mail) {
   }
   const tags = await tagsOf(leadId);
   if (tags.includes('ai-needs-human')) return 'skipped_needs_human';
+  // Matched by its From address only (it answers none of our emails) and the sender is not proven:
+  // it may be forged. It is kept and shown unread in Emails for a person, and the bot is not started, so a
+  // stranger cannot steer what the bot writes to a real business (security check round 4, issue 6).
+  // A stop request above is honoured either way: never emailing an address again is always safe.
+  if (!byThread && !senderProven(headers, address, mail.authentication)) {
+    await addNote(
+      leadId,
+      `An email came in under ${address} but the mail server could not confirm it really came from there, so the bot did not answer. Read it in Emails and answer by hand if it is real.`,
+      { by: 'Email' },
+    );
+    return 'held_unproven_sender';
+  }
   if ((await botMode()) === 'off') return 'bot_off';
   const reasons = escalationReasons(body);
   if (reasons.length) {

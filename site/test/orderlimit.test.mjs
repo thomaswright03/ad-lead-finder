@@ -13,6 +13,14 @@ test('the order form refuses the 11th try from one address in an hour, and only 
   assert.equal(await orderTooMany(`${ip}-other`), false);
 });
 
+test('the promo box refuses the 21st check in ten minutes from one address, and only that address', async () => {
+  const { PROMO_MAX, promoTooMany } = await import('../lib/loginLimit.js');
+  const ip = `promo-${Date.now()}-${Math.random()}`;
+  for (let i = 0; i < PROMO_MAX; i += 1) assert.equal(await promoTooMany(ip), false, `check ${i + 1} is allowed`);
+  assert.equal(await promoTooMany(ip), true);
+  assert.equal(await promoTooMany(`${ip}-other`), false);
+});
+
 test('only unpaid website orders older than a week are removed, with their files; call and text orders stay', { skip: !url && 'TEST_DATABASE_URL not set' }, async () => {
   const { sql, tables } = await import('../lib/db.js');
   const { purgeStaleUnpaid } = await import('../lib/store.js');

@@ -62,3 +62,14 @@ test('a salesperson gets their own tabs: no Find leads, Do Not Call, No phone, B
   assert.deepEqual(keys('order', 'partner'), ['talking', 'bot']);
   assert.deepEqual(SALES_HIDDEN_STEPS, ['find', 'flyer']);
 });
+
+test("pictures and flyers: a salesperson opens their own, touched and un-owned leads, never someone else's", async () => {
+  const { maySeeLead } = await import('../lib/accessRules.js');
+  assert.equal(maySeeLead({ level: 'sales', me: 'Ana', lead: { owner: 'Ben' } }), false);
+  assert.equal(maySeeLead({ level: 'sales', me: 'Ana', lead: { owner: 'Ben' }, touched: true }), true);
+  assert.equal(maySeeLead({ level: 'sales', me: 'ana', lead: { owner: 'Ana' } }), true);
+  assert.equal(maySeeLead({ level: 'sales', me: 'Ana', lead: { owner: null } }), true);
+  assert.equal(maySeeLead({ level: 'sales', me: 'Ana', lead: null }), false);
+  assert.equal(maySeeLead({ level: 'partner', me: 'Pat', lead: { owner: 'Ben' } }), true);
+  assert.equal(maySeeLead({ level: 'owner', me: 'Thomas', lead: null }), true);
+});

@@ -2,14 +2,14 @@
 // reading code. Each round REPLACES this content: the date, the frontend changes first (what you
 // will see and where), then everything that changed.
 export const LATEST = {
-  date: 'December 10, 2026 (security check, round 3 follow-up)',
-  frontend: [
-    'Nothing changes on screen. Run logs on GitHub now show phone numbers as 480-408-xxxx, and the Text bot no longer receives a phone number from the apps (it gets a one-time reference).',
-  ],
+  date: 'December 11, 2026 (security fixes after the round 4 grade)',
+  frontend: ['The promo box on the order form stops checking codes after 20 tries in ten minutes from one connection. Nothing else changes on screen.'],
   all: [
-    'Security: the public repo\'s run logs no longer print lead phone numbers, and the "text one number" button no longer puts a number in the workflow input (a one-time reference is stored in the database and deleted when the bot picks it up).',
-    'Security: separate database logins are now supported. app_web (the two websites) and app_jobs (GitHub jobs) can read and write rows but cannot create or drop tables; app_jobs cannot read sign-in sessions or password hashes; app_backup can only read. A new "Apply database schema" workflow creates tables with an owner login kept in one secret (MIGRATE_DATABASE_URL). Until you create those logins, everything keeps working on the single login as before.',
-    'Security: the nightly backup reads with the read-only login when BACKUP_DATABASE_URL is set.',
+    'The hourly order limit now refuses the order when the limit itself cannot be read, instead of letting it through.',
+    "The promo check is limited to 20 in ten minutes per address, so partners' codes cannot be guessed by trying thousands.",
+    "Pause everything: once the switch has been used, only a plain 'off' means running; a damaged value counts as paused.",
+    'Every Orders sign-in result (ok, wrong, locked) writes one line to the server log, without the password.',
+    'The site sends a Permissions-Policy header (no camera, microphone, location or payment API) and no longer sends X-Powered-By.',
   ],
 };
 

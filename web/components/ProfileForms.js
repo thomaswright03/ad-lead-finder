@@ -48,6 +48,11 @@ export function ProfileForm({ profile }) {
           <input name="handle" defaultValue={v.method === method ? v.handle || '' : ''} key={method} maxLength={80} placeholder={m.example} required {...bad('handle')} />
         </label>
       )}
+      <label>
+        Your current password
+        <input name="current" type="password" autoComplete="current-password" required maxLength={200} key={`c-${state?.saved || ''}`} {...bad('current')} />
+      </label>
+      <p className="muted small">Needed to save, so nobody else can change where your password resets or your pay goes.</p>
       <button className="btn primary" disabled={busy}>
         {busy ? 'Saving…' : 'Save profile'}
       </button>

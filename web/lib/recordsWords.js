@@ -52,7 +52,7 @@ export function reminderText(groups, url = appUrl()) {
       '',
       'WHAT TO DO',
       `1. Open ${url}/records and sign in.`,
-      '2. Each line above has a "Delete these" button there. Press it and type your 4-digit PIN.',
+      '2. Each line above has a "Delete these" button there. Press it and type your PIN.',
       '3. The page then shows 0 for that line. That is all.',
       '',
       'Deleting cannot be undone. If you need a record for a dispute or a tax question, save it first.',

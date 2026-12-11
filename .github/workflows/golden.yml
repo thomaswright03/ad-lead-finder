@@ -96,7 +96,7 @@ jobs:
         run: |
           pip install -q --require-hashes -r requirements.txt
           python -m playwright install --with-deps chromium
-          npm install -g --silent "@anthropic-ai/claude-code@$(python -m leadfinder.pins cli)"   # pinned in claude.json
+          env -u DATABASE_URL -u CLAUDE_CODE_OAUTH_TOKEN -u RESEND_API_KEY -u PEXELS_API_KEY npm install -g --silent "@anthropic-ai/claude-code@$(python -m leadfinder.pins cli)"   # pinned in claude.json
           python -m leadfinder.pins
           bash scripts/fetch-skills.sh   # the same design skill paid flyers use
       - name: Note the start time

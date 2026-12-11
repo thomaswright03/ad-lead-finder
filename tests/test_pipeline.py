@@ -1148,6 +1148,12 @@ def test_pause_everything_stops_every_job_and_resuming_starts_them_again():
         assert orders.make_from_db(db) == {}  # the flyer maker takes nothing while paused
         db.execute("update bot_settings set value = 'off' where key = 'pause_all'")
         assert pause.is_paused(db) is False
+        # Only a plain 'off' means running once the switch exists: a damaged value counts as paused.
+        for value in ("ON ", "paused", "", "0ff"):
+            db.execute("update bot_settings set value = %s where key = 'pause_all'", (value,))
+            assert pause.is_paused(db) is True, value
+        db.execute("update bot_settings set value = ' Off ' where key = 'pause_all'")
+        assert pause.is_paused(db) is False
     finally:
         db.execute("delete from bot_settings where key = 'pause_all'")
 

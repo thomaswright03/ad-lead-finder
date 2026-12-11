@@ -28,6 +28,18 @@ export function leadRefusal({ level, me, lead, now = new Date() }) {
 }
 
 /**
+ * May this person open a lead's picture or flyer? The owner and partners always. A salesperson may
+ * for a lead that is theirs, one they have called or texted, or one nobody owns yet (the shared
+ * pool they call from), never for a lead that is someone else's (security check round 4, issue 16).
+ * @param {{ level: string, me: string, lead: { owner?: string | null } | null | undefined, touched?: boolean }} a
+ */
+export function maySeeLead({ level, me, lead, touched = false }) {
+  if (level !== 'sales') return true;
+  if (!lead) return false;
+  return !lead.owner || key(lead.owner) === key(me) || touched;
+}
+
+/**
  * Why a salesperson may not text or email this lead by hand ('' when they may): only their own
  * lead, and only once the bot has handed it to a person (tag ai-needs-human, "Needs you").
  * @param {{ level: string, me: string, lead: { owner?: string | null } | null | undefined, tags?: string[] }} a

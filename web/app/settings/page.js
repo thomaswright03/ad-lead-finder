@@ -70,7 +70,7 @@ const SETUP = [
       : `The status page cannot ask the order site yet: add the same status token (at least ${MIN_TOKEN_LENGTH} characters) to both apps`,
     'ADMIN_STATUS_TOKEN',
   ],
-  [pinSet, 'Owner PIN', 'Clearing a conversation asks for your PIN.', 'Clearing a conversation is locked until you add a 4-digit PIN', 'PIN'],
+  [pinSet, 'Owner PIN', 'Clearing a conversation asks for your PIN.', 'Clearing a conversation is locked until you add a PIN (4 to 8 digits)', 'PIN'],
 ];
 
 /** @param {{ searchParams: Promise<{ usage?: string, meta?: string }> }} props */
