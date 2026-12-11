@@ -4,11 +4,11 @@ import { FIRST_TEXT, INTRO_PICTURES, INTRO_TEXT, introText } from '../lib/consen
 
 test('"I know them": Thomas\'s intro with the business name filled in, no LLC', () => {
   assert.equal(INTRO_TEXT, 'Hey COMPANY NAME I make flyers for businesses to post on social media. Which of these do you like best?');
-  assert.equal(introText(INTRO_TEXT, 'Ace Fence LLC'), 'Hey Ace Fence I make flyers for businesses to post on social media. Which of these do you like best?');
-  assert.equal(introText('Hi COMPANY NAME, COMPANY NAME!', 'Gila Landscaping'), 'Hi Gila Landscaping, Gila Landscaping!');
+  assert.equal(introText(INTRO_TEXT, 'Ace Fence LLC'), 'Hey ace fence I make flyers for businesses to post on social media. Which of these do you like best?');
+  assert.equal(introText('Hi COMPANY NAME, COMPANY NAME!', 'Gila Landscaping'), 'Hi gila landscaping, gila landscaping!');
   assert.equal(introText('', 'Gila Landscaping'), introText(INTRO_TEXT, 'Gila Landscaping'));
   assert.equal(INTRO_PICTURES.length, 3);
-  assert.equal(introText(FIRST_TEXT, 'Ace Fence LLC'), 'Is this Ace Fence?');
+  assert.equal(introText(FIRST_TEXT, 'Ace Fence LLC'), 'Is this ace fence?');
 });
 
 // Needs a throwaway Postgres (CI starts one): TEST_DATABASE_URL=postgresql://... npm test
@@ -50,7 +50,7 @@ test('"I know them" sends the intro with three videos, then any answer goes stra
     const res = await knowThem(ok, 'Thomas Wright', { now: NOON, send });
     assert.deepEqual(res, { ok: true, sent: true });
     assert.equal(sent.length, 1);
-    assert.equal(sent[0].body, 'Is this Pool Co 0?');
+    assert.equal(sent[0].body, 'Is this pool co 0?');
     assert.ok(!sent[0].pictures?.length);
     const [consent] = await sql`select intro, yes_at, asked_by from text_consents where phone = ${phones[0]}`;
     assert.equal(consent.intro, true);
@@ -67,7 +67,7 @@ test('"I know them" sends the intro with three videos, then any answer goes stra
     const [{ id: textId }] = await sql`insert into texts (lead_id, phone, direction, body) values (${ok}, ${phones[0]}, 'in', 'yes who is this') returning id`;
     assert.equal(await handleInbound({ lead, phone: phones[0], body: 'yes who is this', textId, send }), 'consent_recorded');
     assert.equal(sent.length, 2);
-    assert.equal(sent[1].body, 'Hey Pool Co 0 I make flyers for businesses to post on social media. Which of these do you like best?');
+    assert.equal(sent[1].body, 'Hey pool co 0 I make flyers for businesses to post on social media. Which of these do you like best?');
     assert.equal(sent[1].pictures.length, 3);
     assert.ok(sent[1].pictures.every((/** @type {string} */ p) => /\/examples\/intro-[123]\.mp4$/.test(p)));
     const [opened] = await sql`select yes_at from text_consents where phone = ${phones[0]}`;
@@ -93,7 +93,7 @@ test('"I know them" sends the intro with three videos, then any answer goes stra
     // His own wording from Settings.
     await saveFirstTemplate('Hey is this COMPANY NAME?');
     assert.equal((await knowThem(edited, 'Thomas Wright', { now: NOON, send })).ok, true);
-    assert.equal(sent.at(-1).body, 'Hey is this Pool Co 3?');
+    assert.equal(sent.at(-1).body, 'Hey is this pool co 3?');
   } finally {
     await sql`delete from bot_settings where key in ('intro_text', 'intro_first_text')`;
     await sql`delete from text_consents where phone in ${sql(phones)}`;

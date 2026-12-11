@@ -68,7 +68,7 @@ export const INTRO_MAX = 320;
 export const introText = (template, business) =>
   String(template || INTRO_TEXT)
     .trim()
-    .replace(/COMPANY NAME/g, shortName(business))
+    .replace(/COMPANY NAME/g, shortName(business).toLowerCase())
     .slice(0, INTRO_MAX + 60);
 
 /** The three Animated examples that go with the intro: short videos of the made-up Dunkwell Pool
