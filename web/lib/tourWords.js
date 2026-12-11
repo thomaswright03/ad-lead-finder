@@ -470,6 +470,14 @@ const GUIDE = [
         only: ['owner'],
       },
       {
+        id: 'bottleneck',
+        name: 'Bottleneck',
+        what: 'To see which number is holding your revenue back: leads a day, texts a day, texts per sale or price.',
+        how: ['Open Bottleneck in the menu.', 'Type in your numbers or drag the sliders.', 'Look for the red clamp on the hose: that number is the limit.'],
+        tip: 'Under each number is what one more of it adds to a month.',
+        only: ['owner', 'partner'],
+      },
+      {
         id: 'bot-report',
         name: 'Bot report',
         what: 'A daily summary of what the texting bot did.',
