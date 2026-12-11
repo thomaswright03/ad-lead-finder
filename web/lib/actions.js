@@ -117,7 +117,8 @@ export async function login(_prev, form) {
   await goodTry(account, EVERYONE);
   await logSignIn('app', 'ok', name);
   await signIn(person.name);
-  redirect('/');
+  // A partner lands on their jobs (Thomas, 2026-12-11: make a partner's objectives clear).
+  redirect(person.access === 'partner' ? '/work' : '/');
 }
 
 export async function logout() {
@@ -316,6 +317,57 @@ export async function buyNow(_prev, form) {
   // this lead so the caller can read out or copy the link. "Done" on the card logs the outcome
   // (buy_now, through logOutcome) and brings up the next lead.
   return result;
+}
+
+/**
+ * "New client" (Thomas, 2026-12-11): a partner who closed a business off the list types in its name
+ * and number with the order, and the pay link goes out at once, the same way as "Wants to buy now"
+ * on the call card (buyNow above). A number already in the app uses that lead (its owner stays);
+ * a new one becomes a lead under the person's name, so the sale is theirs. Owner and partners only.
+ * @param {unknown} _prev @param {FormData} form
+ */
+export async function newClient(_prev, form) {
+  await requireAuth();
+  const business = String(form.get('business') || '')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, 120);
+  const phone = String(form.get('phone') || '').trim();
+  const city = String(form.get('city') || '')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, 80);
+  const fields = ['package', 'email', 'service', 'priceInfo', 'deal', 'notes'].map((k) => [k, String(form.get(k) || '')]);
+  const values = { ...Object.fromEntries(fields), email_link: form.get('email_link') === 'yes' ? 'yes' : 'no', business, phone, city };
+  const no = await salesRefused();
+  if (no) return { error: no, values };
+  if (!business) return { error: 'Type the business name.', field: 'business', values };
+  const digits = tenDigits(phone);
+  if (!digits) return { error: 'Type their 10-digit cell number, like 480-555-0134.', field: 'phone', values };
+  const read = readCallOrder(form);
+  if (!read.order) return { error: read.error, field: read.field, values };
+  await botTables();
+  const by = await who();
+  const [old] = await sql`select id, owner from leads where right(regexp_replace(coalesce(phone, ''), '\\D', '', 'g'), 10) = ${digits}
+    order by id limit 1`;
+  let id = old ? Number(old.id) : 0;
+  if (!id) {
+    const shown = `(${digits.slice(0, 3)}) ${digits.slice(3, 6)}-${digits.slice(6)}`;
+    const [made] = await sql`insert into leads (page_id, business, kind, phone, phone_source, city, source)
+      values (${`client:${digits}`}, ${business}, 'call', ${shown}, 'typed', ${city || null}, 'new client')
+      on conflict (page_id) do update set updated_at = now() returning id`;
+    id = Number(made.id);
+    await worked(id, by, 'import');
+    await addNote(id, `Added as a new client by ${by}.`, { by });
+  }
+  const fd = new FormData();
+  for (const [k, v] of form.entries()) if (k !== 'lead_id') fd.append(k, v);
+  fd.set('lead_id', String(id));
+  const res = await buyNow(null, fd);
+  if (!res?.ok) return { ...res, values };
+  const owner = String(old?.owner || '').trim();
+  const theirs = old && owner && owner.toLowerCase() !== by.toLowerCase() ? owner : '';
+  return { ...res, leadId: id, business, existed: Boolean(old), otherOwner: theirs };
 }
 
 /**
@@ -1191,6 +1243,6 @@ export async function takeCloserLead(_prev, form) {
   const { s } = await acting();
   if (s.viewing) return { error: VIEWING_BLOCKED };
   const res = await takeLead(Number(form.get('lead_id')), await who());
-  revalidatePath('/closer');
+  revalidatePath('/', 'layout');
   return res;
 }

@@ -1,6 +1,6 @@
 import { sql } from './db';
 import { ensureSchema } from './schema';
-import { addNote, addTag } from './tags';
+import { addNote, addTag, NEEDS_PERSON } from './tags';
 import { reassign } from './people';
 import { TAKEN_TAG } from './closerRules.js';
 
@@ -83,17 +83,50 @@ export async function takeLead(id, by) {
   if (!id || !name) return { error: 'Nothing to take.' };
   await ensureSchema();
   const [lead] = await sql`select l.business, l.owner, public.closer_listed(l.id) as listed,
+      exists (select 1 from lead_tags g where g.lead_id = l.id and g.tag in ${sql(NEEDS_PERSON)}) as needs,
       (select g.added_by from lead_tags g where g.lead_id = l.id and g.tag = ${TAKEN_TAG}) as taken_by
     from leads l where l.id = ${id}`;
   if (!lead) return { error: 'That lead is gone.' };
   if (lead.taken_by) return { error: `${lead.taken_by} already took this lead.` };
-  if (!lead.listed) return { error: 'This lead is no longer on the list (they texted, bought or were closed). Reload the page.' };
+  // On the list, or handed to a person by the bot (Needs you): Thomas, 2026-12-11.
+  if (!lead.listed && !lead.needs) return { error: 'This lead is no longer on the list (they texted, bought or were closed). Reload the page.' };
   if (!(await addTag(id, TAKEN_TAG, { by: name }))) return { error: 'Someone took this lead a moment ago. Reload the page.' };
   await reassign(id, name);
   await addNote(
     id,
-    `${name} took this lead from Interested, never bought${lead.owner && lead.owner !== name ? ` (it was ${lead.owner}'s)` : ''}. It is ${name}'s now, and a sale counts for ${name}.`,
+    `${name} took this lead from ${lead.listed ? 'Interested, never bought' : 'Needs you'}${lead.owner && lead.owner !== name ? ` (it was ${lead.owner}'s)` : ''}. It is ${name}'s now, and a sale counts for ${name}.`,
     { by: name },
   );
   return { ok: true };
+}
+
+/**
+ * The numbers on a partner's "My work" page (Thomas, 2026-12-11: Drew's jobs, in order): past
+ * buyers to grow, Needs you, and the Interested, never bought list, plus what this person earned
+ * this month. One small read, only when the page opens (not refreshed by Live: Neon free plan).
+ * @param {string} name the person the page is for ('' for the owner: no own pay line)
+ */
+export async function workCounts(name) {
+  await ensureSchema();
+  const me = String(name || '').trim();
+  const [row] = await sql`
+    select
+      (select count(distinct o.data->>'leadId') from orders o where o.status = 'paid' and o.data->>'leadId' is not null)::int as customers,
+      (select count(distinct o.data->>'leadId') from orders o
+         where o.status = 'paid' and o.data->>'leadId' is not null
+           and coalesce((o.data->>'paidAt')::timestamptz, o.created_at) > now() - interval '30 days')::int as new_customers,
+      (select count(distinct g.lead_id) from lead_tags g join leads l on l.id = g.lead_id
+         where g.tag in ${sql(NEEDS_PERSON)} and l.status not in ('sold', 'do_not_call', 'not_interested', 'bad_number'))::int as needs,
+      (select count(*) from leads l where (l.text_ok or exists (select 1 from texts t where t.lead_id = l.id))
+         and public.closer_listed(l.id)
+         and not exists (select 1 from lead_tags g where g.lead_id = l.id and g.tag = ${TAKEN_TAG}))::int as ready,
+      (select count(*) from lead_tags g join leads l on l.id = g.lead_id
+         where g.tag = ${TAKEN_TAG} and lower(trim(g.added_by)) = lower(trim(${me})) and l.status <> 'sold')::int as mine_open,
+      (select coalesce(sum(p.cents), 0) from payouts p
+         where lower(trim(p.person)) = lower(trim(${me})) and p.removed_at is null
+           and p.paid_at >= date_trunc('month', now() at time zone 'America/Phoenix') at time zone 'America/Phoenix')::int as month_cents,
+      (select count(*) from payouts p
+         where lower(trim(p.person)) = lower(trim(${me})) and p.removed_at is null
+           and p.paid_at >= date_trunc('month', now() at time zone 'America/Phoenix') at time zone 'America/Phoenix')::int as month_sales`;
+  return row;
 }
