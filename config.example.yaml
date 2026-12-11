@@ -127,6 +127,11 @@ scrape:
   # GitHub Actions time limit. 70 since lead flyers stopped (the 25 minutes they took go to searching,
   # so the run uses about the same Actions minutes as before).
   search_minutes: 70
+  # Stop early once this many searches in a row bring no new company to look up (about 15 minutes of
+  # searching). The searches are ranked best first, so a long dry stretch means the rest is drier.
+  # 0 = never stop for this. On 2026-12-10 the afternoon run spent its full 70 minutes on 195
+  # searches, 148 of which showed no ads, and saved no lead to call.
+  stop_after_empty_searches: 40
   # Only fetch ads that started this many days ago (newest, oldest), so brand-new
   # ads never use up the per-search limit. Match filters.min/max_days_running.
   start_date_window_days: [7, 730]

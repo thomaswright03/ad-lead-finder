@@ -987,6 +987,45 @@ def test_only_leads_in_our_area_codes_count_towards_the_daily_target(monkeypatch
     assert '"page has > 4 ads" (9)' in line and "filters.max_active_ads_per_page" in line and "2 runs a video ad" in line
 
 
+def test_a_run_stops_after_a_dry_stretch_and_remembers_empty_searches(monkeypatch, caplog):
+    """On 2026-12-10 the afternoon run spent its full 70 minutes on 195 searches, 148 of which showed no
+    ads, and saved no lead to call. A run now stops after a set number of searches in a row that bring
+    no new company to look up, and a search that showed nothing is recorded so it can be rested."""
+    import logging
+    from types import SimpleNamespace
+
+    from leadfinder.__main__ import Run
+
+    class S:
+        def seen_page_ids(self, *_):
+            return {a.page_id for a in ads()}  # every company was already checked
+
+    run = Run({"scrape": {"stop_after_empty_searches": 3}}, SimpleNamespace(dry_run=True, limit=None), S())
+    for q in ("one", "two"):
+        run.note_search(q)
+        assert run._prefilter([]) == [] and not run._stop()
+    run.note_search("three")
+    assert run._prefilter(ads()) == [] and run._stop(), "three searches in a row with nothing new to look up"
+    assert set(run.by_query) >= {"one", "two", "three"}  # the empty ones are recorded too
+    never = Run({}, SimpleNamespace(dry_run=True, limit=None), S())
+    for _ in range(50):
+        never._prefilter([])
+    assert not never._stop(), "without the setting a dry stretch never stops a run"
+
+    # A public log (the lead search's own public repository) names no business and shows no link.
+    from leadfinder import publiclog
+
+    monkeypatch.setenv("PUBLIC_LOG", "1")
+    assert publiclog.name("Desert Sun Pools") == "a business" and publiclog.link("https://facebook.com/x") == "(link hidden)"
+    fresh = Run({}, SimpleNamespace(dry_run=True, limit=None), type("E", (), {"seen_page_ids": lambda self, *_: set()})())
+    ad = ads()[0]
+    with caplog.at_level(logging.INFO):
+        fresh._fail(ad, "no phone number", "no phone number found", remember=False)
+    assert ad.page_name not in caplog.text and "a business" in caplog.text
+    monkeypatch.delenv("PUBLIC_LOG")
+    assert publiclog.name("Desert Sun Pools") == "Desert Sun Pools"
+
+
 def test_prefilter_names_dropped_businesses():
     from leadfinder.filters import prefilter as pf
 

@@ -191,7 +191,9 @@ def test_scrape_all_hands_on_only_new_ads_and_stops_on_a_login_wall(monkeypatch)
         handed.append([a.ad_archive_id for a in new])
         return False
 
-    got = asyncio.run(scraper.scrape_all(["a", "b", "bad", "wall", "never"], pause_between_queries=(0, 0), on_ads=on_ads))
+    loaded: list[str] = []
+    got = asyncio.run(scraper.scrape_all(["a", "b", "bad", "wall", "never"], pause_between_queries=(0, 0), on_ads=on_ads, on_query=loaded.append))
+    assert loaded == ["a", "b"]  # only searches that loaded are remembered, never a failed or blocked one
     ids = [a.ad_archive_id for a in all_ads]
     assert handed == [ids[:3], ids[3:5]]  # each ad once; a bad search is skipped
     assert len(got) == 5 and browser.closed  # the login wall stopped the run before "never"

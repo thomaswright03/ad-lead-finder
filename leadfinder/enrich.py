@@ -9,6 +9,7 @@ import re
 import tempfile
 from dataclasses import dataclass
 
+from . import publiclog
 from .parse import Ad
 from .scorer import download_image, phone_from_text
 
@@ -375,7 +376,7 @@ def fetch_html(url: str, timeout: float = 15, max_bytes: int = 2_000_000) -> tup
     from .safeurl import is_public_url
 
     if not is_public_url(url):  # an address a stranger typed must not point at a private one
-        log.info("    website %s is not a public address, so it was not read", url[:80])
+        log.info("    website %s is not a public address, so it was not read", publiclog.link(url[:80]))
         return "", ""
     req = urllib.request.Request(url, headers={"User-Agent": _UA, "Accept": "text/html,application/xhtml+xml", "Accept-Language": "en-US,en;q=0.8"})
     try:
@@ -385,7 +386,7 @@ def fetch_html(url: str, timeout: float = 15, max_bytes: int = 2_000_000) -> tup
             data = r.read(max_bytes)
             return data.decode(r.headers.get_content_charset() or "utf-8", "replace"), r.geturl()
     except (OSError, ValueError) as e:  # network, HTTP error (URLError is an OSError), a bad address
-        log.info("    website %s could not be read: %s", url[:80], e)
+        log.info("    website %s could not be read: %s", publiclog.link(url[:80]), type(e).__name__ if publiclog.public() else e)
         return "", ""
 
 

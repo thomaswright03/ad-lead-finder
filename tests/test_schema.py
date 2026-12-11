@@ -117,6 +117,12 @@ def test_searches_that_keep_finding_nothing_go_last():
             "zz empty",
             "zz once empty",
         ]
+        # A search already run in the last 20 hours goes to the very end, so the afternoon run does not
+        # repeat the morning's; a search recorded with no ads counts as run (and rests after two).
+        store.record_searches({"zz this morning": {"ads": 30, "leads": 9}, "zz nothing": {}})
+        assert store.order_queries(["zz this morning", "zz nothing", "zz busy", "zz new"]) == ["zz new", "zz busy", "zz this morning", "zz nothing"]
+        store.record_searches({"zz nothing": {}})
+        assert "zz nothing" not in store.order_queries(["zz nothing", "zz busy"])
     finally:
         store.db.execute("delete from lead_searches where query like 'zz %%'")
         store.db.close()

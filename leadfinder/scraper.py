@@ -16,7 +16,7 @@ from urllib.parse import urlencode
 from playwright.async_api import Error as PlaywrightError
 from playwright.async_api import Page, Response, async_playwright
 
-from . import meta
+from . import meta, publiclog
 from .meta import MetaLimitReached, is_meta_request
 from .parse import Ad, extract_ads, loads_fb
 
@@ -194,7 +194,7 @@ async def fetch_page_contact(page: Page, page_url: str, *, pause: tuple[float, f
             await page.goto(url, wait_until="domcontentloaded", timeout=60000)
             await _wait(page, random.uniform(2.5, 4.0))
         except PlaywrightError as e:  # includes Playwright's TimeoutError
-            log.warning("Couldn't open %s: %s", url, e)
+            log.warning("Couldn't open %s: %s", publiclog.link(url), type(e).__name__ if publiclog.public() else e)
             return phone, email, "blocked"
         if "login" in page.url or "checkpoint" in page.url:
             return phone, email, "blocked"
@@ -216,12 +216,15 @@ async def scrape_all(
     scroll_delay: tuple[float, float] = (1.2, 2.5),
     start_window_days: tuple[int, int] | None = None,
     on_ads: Callable[[list[Ad], Page], Awaitable[bool]] | None = None,
+    on_query: Callable[[str], None] | None = None,
 ) -> list[Ad]:
     """Run searches in one browser session, pausing between them.
 
     After each search, ``on_ads`` gets the ads not seen earlier in this run, plus
     the browser page so it can look up a company's full ad list.
-    If it returns True (e.g. enough leads found), scraping stops."""
+    If it returns True (e.g. enough leads found), scraping stops.
+    ``on_query`` is told each search that loaded, even one that showed no ads, so a search that
+    finds nothing is remembered too (a failed or blocked search is not)."""
     all_ads: dict[str, Ad] = {}
     async with async_playwright() as p:
         browser = await p.chromium.launch(headless=headless, executable_path=chromium_path or None)
@@ -239,6 +242,8 @@ async def scrape_all(
                     if ad.ad_archive_id not in all_ads:
                         all_ads[ad.ad_archive_id] = ad
                         new.append(ad)
+                if on_query:
+                    on_query(q)
                 if on_ads and await on_ads(new, page):
                     break
                 if meta.BUDGET.hit:

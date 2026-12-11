@@ -1,4 +1,9 @@
-# Lead run, twice a day: make any paid-order flyers still waiting, then find new leads and save them to Neon.
+# Twice a day: make any paid-order flyers still waiting. BACKUP for the lead search.
+# Since 2026-12-11 (owner's decision) the lead search itself runs from its own public repository,
+# thomaswright03/ad-lead-search, which checks out this repository's code and runs `python -m leadfinder`
+# against the same database, so it uses none of this repository's GitHub minutes. Here the scheduled
+# runs no longer search: they only make flyers for paid orders that are still waiting (a few seconds
+# when there are none). "Run workflow" by hand still does a full lead search, as the backup.
 # Settings come from GitHub secrets only; there is no .env file and nothing to run on a laptop.
 # Every run is recorded in the database at the end (leadfinder/runs.py), and the owner is emailed
 # when it fails or when the day's two runs together save fewer leads than daily_target in
@@ -9,8 +14,8 @@
 name: Daily leads
 
 on:
-  # Twice a day. A company already checked is never looked at again, so the second run reaches new
-  # ones. These times are also in shared/statusCore.js and leadfinder/runs.py (a test checks they agree).
+  # Twice a day, the same times as the lead search in thomaswright03/ad-lead-search. These times are
+  # also in shared/statusCore.js and leadfinder/runs.py (a test checks they agree).
   schedule:
     - cron: "17 13 * * *"   # 6:17 AM Phoenix time, every day
     - cron: "17 21 * * *"   # 2:17 PM Phoenix time, every day
@@ -111,9 +116,12 @@ jobs:
         with:
           node-version: 22
       - name: Install
+        run: pip install -q --require-hashes -r requirements.txt
+      # The lead search's own tools: only for a run started by hand (the scheduled runs do not search).
+      - name: Install the lead search's tools
+        if: github.event_name != 'schedule'
         run: |
           sudo apt-get update -qq && sudo apt-get install -y -qq tesseract-ocr
-          pip install -q --require-hashes -r requirements.txt
           # Google Maps phone lookup (free gosom scraper, no key): pull its pinned image once, up front.
           docker pull -q "$(python -c 'from leadfinder.enrich import MAPS_IMAGE; print(MAPS_IMAGE)')" \
             || echo "::warning::Could not pull the Google Maps scraper; the Maps phone lookup will be skipped."
@@ -127,7 +135,8 @@ jobs:
       - name: Install the flyer maker
         if: steps.waiting.outputs.n != '' && steps.waiting.outputs.n != '0'
         run: |
-          sudo apt-get install -y -qq ffmpeg   # for animated flyers
+          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg   # for animated flyers
+          python -m playwright install --with-deps chromium   # draws the flyer (a no-op when the step above installed it)
           npm install -g --silent "@anthropic-ai/claude-code@$(python -m leadfinder.pins cli)"   # pinned in claude.json
           echo "Using $(python -m leadfinder.pins)"
           bash scripts/fetch-skills.sh   # design skill at the commit pinned in claude.json
@@ -144,20 +153,21 @@ jobs:
         run: python -m leadfinder.runs --job orders --result failure || { echo "::error::The run could not be recorded (the owner was emailed directly where Resend is set)."; exit 1; }
       # No flyers are made for leads: a lead never sees a flyer before paying, and a paid order
       # gets its own flyer (the orders step above). The whole run is spent finding leads.
-      - name: Find leads
+      - name: Find leads (only when started by hand; the scheduled search runs in ad-lead-search)
+        if: github.event_name != 'schedule'
         run: |
           cp config.example.yaml config.yaml
           args=""
           if [ -n "$LIMIT" ]; then args="--limit $LIMIT"; fi
           python -m leadfinder $args 2>&1 | tee run.log
       - name: Record the run (and email the owner if it failed or saved too few leads)
-        if: always()
+        if: always() && github.event_name != 'schedule'
         run: |
           if [ -z "$DATABASE_URL" ]; then exit 0; fi
           python -m leadfinder.runs --job daily-leads --result "${{ job.status }}" --summary output/run-summary.json \
             || { echo "::error::The run could not be recorded (the owner was emailed directly where Resend is set)."; exit 1; }
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
-        if: always()
+        if: always() && github.event_name != 'schedule'
         with:
           name: run-log
           path: run.log

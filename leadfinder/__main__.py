@@ -33,7 +33,7 @@ from pathlib import Path
 
 import yaml
 
-from . import meta
+from . import meta, publiclog
 from .enrich import DEFAULT_TEMPLATES, city_of, fill_message, find_phone, is_local, lazy_score, maps_phone, mask_phone, messenger_link, own_site, trade_of, valid_phone, website_phone
 from .filters import FilterConfig, check_page, prefilter, shortfall
 from .output import write_csv, write_hand_csv
@@ -95,6 +95,10 @@ class Run:
         # Leads expected from a normal run; fewer is reported (and emailed by leadfinder/runs.py).
         self.daily_target = int(cfg.get("daily_target") or 0)
         self.search_seconds = float(cfg.get("scrape", {}).get("search_minutes") or 0) * 60
+        # Stop once this many searches in a row brought no new company to look up (0 = never): the
+        # searches left are ranked lower still, so more of them is time and requests for nothing.
+        self.stop_after_empty = int(cfg.get("scrape", {}).get("stop_after_empty_searches") or 0)
+        self.empty_streak = 0
         self.started = time.monotonic()
         self.started_at = datetime.now(UTC)
         try:
@@ -110,6 +114,11 @@ class Run:
         self.judged = 0
         self.failed: Counter[str] = Counter()
         self.by_query: dict[str, Counter] = defaultdict(Counter)  # per search: ads, looked up, leads, hand
+
+    def note_search(self, query: str) -> None:
+        """A search loaded. Recorded even when it showed no ads, so the store can rest a search that
+        keeps finding nothing (before, those were never recorded and were tried first on every run)."""
+        self.by_query[query]  # noqa: B018 -- touching the defaultdict creates the entry
 
     def callable_leads(self) -> list:
         """This run's leads in the area codes we call (area-codes.json). Only these count towards
@@ -209,7 +218,7 @@ class Run:
         self._save_now(row, "message")
         self.by_query[ad.search_query]["message by hand"] += 1
         self._remember(ad, listed=True)
-        log.info("    HAND  %s: no phone found; message on %s", ad.page_name, messenger_link(ad.page_profile_uri, ad.page_id))
+        log.info("    HAND  %s: no phone found; message on %s", publiclog.name(ad.page_name), publiclog.link(messenger_link(ad.page_profile_uri, ad.page_id)))
 
     async def find_contact(self, page, ad: Ad, page_ads: list[Ad]) -> tuple[str, str, str]:
         """(phone, where it was found, email) for a company that passed the checks. Cheapest first:
@@ -249,6 +258,9 @@ class Run:
     def _stop(self) -> bool:
         if len(self.callable_leads()) >= self.target_leads:
             log.info("Reached %d leads; stopping.", self.target_leads)
+            return True
+        if self.stop_after_empty and self.empty_streak >= self.stop_after_empty:
+            log.info("%d searches in a row brought no new company to look up; stopping.", self.empty_streak)
             return True
         if self.search_seconds and time.monotonic() - self.started > self.search_seconds:
             log.info("Used the %d minutes of search time; stopping.", self.search_seconds // 60)
@@ -297,16 +309,17 @@ class Run:
         for ad, why in dropped:  # name each business dropped for its name or type, so the owner can check the rules
             if ad.page_id not in seen_drop:
                 seen_drop.add(ad.page_id)
-                log.info("    drop  %s [%s]: %s | %s", ad.page_name, ", ".join(ad.page_categories or []) or "no category", why, ad.ad_library_url)
+                log.info("    drop  %s [%s]: %s | %s", publiclog.name(ad.page_name), ", ".join(ad.page_categories or []) or "no category", why, publiclog.link(ad.ad_library_url))
         self.funnel.update(reasons)
         self.funnel["companies to look up"] += len(kept)
+        self.empty_streak = 0 if kept else self.empty_streak + 1
         return kept
 
     def _fail(self, ad: Ad, reason: str, detail: str, remember: bool = True) -> None:
         if remember:
             self._remember(ad, listed=False)
         self.failed[reason] += 1
-        log.info("    fail  %s: %s", ad.page_name, detail)
+        log.info("    fail  %s: %s", publiclog.name(ad.page_name), detail)
 
     async def _check_company(self, ad: Ad, page) -> ScoredLead | None:
         """Look up one company's full ad list and contact details: a lead, or None (counted as failed)."""
@@ -332,7 +345,7 @@ class Run:
             return None
         if same := self._same_phone(phone, ad.page_id):
             # Two pages of one business (same number) are one lead: it is never called twice.
-            self._fail(ad, "same phone as another lead", f"same phone number as {same}")
+            self._fail(ad, "same phone as another lead", f"same phone number as {publiclog.name(same)}")
             return None
         lead = plain_lead(ad, n_ads, phone, source, longest_days=longest)
         lead.local_number = is_local(phone, self.filter_cfg.local_area_codes)
@@ -341,14 +354,14 @@ class Run:
         lead.city = city_of(ad.search_query, self.cities)
         log.info(
             "    PASS  %s: %d ad(s), longest up %d days, phone %s (%s%s), lazy %d | %s",
-            ad.page_name,
+            publiclog.name(ad.page_name),
             n_ads,
             longest,
             mask_phone(phone) if phone else "none",
             source or "-",
             ", local" if lead.local_number else ", not local",
             lead.lazy_score,
-            ad.ad_library_url,
+            publiclog.link(ad.ad_library_url),
         )
         return lead
 
@@ -376,7 +389,7 @@ class Run:
             if not s.error:
                 self._remember(s.ad, listed=ok, score=s.score)
             verdict = "LEAD" if ok else ("error" if s.error else f"pass ({s.quality or 'n/a'})")
-            log.info("    %-14s %s | %s", verdict, s.ad.page_name, s.what_is_wrong or s.error)
+            log.info("    %-14s %s | %s", verdict, publiclog.name(s.ad.page_name), s.what_is_wrong or s.error)
             if ok:
                 new_leads.append(s)
             else:
@@ -457,6 +470,7 @@ def main() -> None:
             headless=not args.no_headless and sc.get("headless", True),
             chromium_path=sc.get("chromium_path"),
             on_ads=run.handle,
+            on_query=run.note_search,
             pause_between_queries=tuple(sc.get("pause_between_searches") or (6.0, 12.0)),
             scroll_delay=tuple(sc.get("scroll_delay") or (1.2, 2.5)),
             start_window_days=tuple(sc["start_date_window_days"]) if sc.get("start_date_window_days") else None,
@@ -525,13 +539,13 @@ def main() -> None:
             "  %s | lazy %d | %s | %s (%s) | %d ad(s) | %s days | %s | %s",
             "local" if lead.local_number else "not local",
             lead.lazy_score,
-            lead.ad.page_name,
-            lead.phone or "no phone",
+            publiclog.name(lead.ad.page_name),
+            mask_phone(lead.phone) if lead.phone else "no phone",
             lead.phone_source or "-",
             lead.page_active_ads,
             lead.days_up,
             ", ".join(lead.lazy_reasons) or "-",
-            lead.ad.ad_library_url,
+            publiclog.link(lead.ad.ad_library_url),
         )
 
 

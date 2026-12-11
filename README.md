@@ -4,7 +4,7 @@ The whole of Wright AI Solutions' flyer business, from finding a lead to emailin
 This is how it runs in production (nothing here runs on a laptop):
 
 ```
-GitHub Actions (daily-leads.yml, 6:17 AM and 2:17 PM Phoenix)
+GitHub Actions in the public repository thomaswright03/ad-lead-search (6:17 AM and 2:17 PM Phoenix)
   lead finder: Meta Ad Library search -> filters -> company check -> phone number
         |
         v
@@ -105,7 +105,11 @@ The score ranks leads. The gate is Claude's quality rating: an ad must be rated 
 3. Under Settings > Environment Variables, add `APP_PASSWORD` (the password for the site), then redeploy.
 4. In GitHub, open the repo's Settings > Secrets and variables > Actions and add a secret named `DATABASE_URL` with the same connection string, plus `CLAUDE_CODE_OAUTH_TOKEN` (from `claude setup-token`) for the flyers.
 
-That's all the setup: the app reads its settings from Vercel, and the lead run (`.github/workflows/daily-leads.yml`, at 6:17 AM and 2:17 PM Phoenix, or "Run workflow" in the Actions tab) reads its settings from GitHub secrets. There is no `.env` file to keep. If you ever want to run it by hand on a computer, set the same two names as environment variables first.
+That's all the setup: the app reads its settings from Vercel, and the lead run reads its settings from GitHub secrets.
+
+**Where the lead search runs.** Since 2026-12-11 the scheduled lead search (6:17 AM and 2:17 PM Phoenix) runs from its own small public repository, [thomaswright03/ad-lead-search](https://github.com/thomaswright03/ad-lead-search), so it uses none of this repository's GitHub minutes. That repository holds no code of its own: its one workflow checks out this repository and runs `python -m leadfinder` against the same database, with `PUBLIC_LOG=1` so the public run log shows no business name, link or full phone number (`leadfinder/publiclog.py`). It needs its own `DATABASE_URL` secret, and once this repository is private a `SOURCE_REPO_TOKEN` secret that can read it. `.github/workflows/daily-leads.yml` here is the backup: its scheduled runs only make flyers for paid orders that are still waiting, and "Run workflow" in the Actions tab still does a full lead search.
+
+**When a run stops.** At the day's target of leads to call, after `scrape.search_minutes` (70), or after `scrape.stop_after_empty_searches` (40) searches in a row that brought no new company to look up. Every search is remembered, including one that showed no ads, and a search made in the last 20 hours goes to the back of the line, so the afternoon run does not repeat the morning's. There is no `.env` file to keep. If you ever want to run it by hand on a computer, set the same two names as environment variables first.
 
 With `DATABASE_URL` set, every run saves its leads and its "never check twice" memory to Neon (the tables are created on the first run, from `db/schema.sql`) and they show up in the app. A lead that is already there is never overwritten, so call notes and statuses are safe. Without `DATABASE_URL` it works as before (local SQLite memory and the CSV). The CSV backup is always written.
 
@@ -171,7 +175,7 @@ Everything that runs costs one of these. Prices change; check the linked page be
 
 | What | Used for | What it costs |
 |---|---|---|
-| GitHub Actions minutes | lead runs (twice a day, up to 75 min each), paid-order flyers, text bot (hourly, 8 AM-7 PM), screenshots (every 3 hours, 7 AM-7 PM), nightly backup, CI on every pull request | The repository is private, so minutes are billed against the account's monthly allowance ([github.com/settings/billing](https://github.com/settings/billing)). The lead runs alone are about 4,200 minutes a month (2 runs a day, about 72 minutes each, from the 12-09 run list), so this setup is above Pro's 3,000 included minutes until the lead run's stop rule is tightened (see the open question about stopping at the day's 20 leads). Extra minutes are billed per minute only if the Actions spending budget is above $0; at $0 every job stops for the rest of the month once the minutes run out. The lead run installs the flyer maker only when a paid order is waiting, to save minutes. |
+| GitHub Actions minutes | paid-order flyers, text bot (hourly, 8 AM-7 PM), screenshots (every 3 hours, 7 AM-7 PM), nightly backup, CI on every pull request | While the repository is private, minutes are billed against the account's monthly allowance ([github.com/settings/billing](https://github.com/settings/billing)); Pro includes 3,000. The lead search, which was the largest user (about 4,200 minutes a month at 2 runs of about 72 minutes a day), now runs in the public repository thomaswright03/ad-lead-search, where minutes are free. The two scheduled runs left here take about a minute each unless a paid order is waiting. Extra minutes are billed per minute only if the Actions spending budget is above $0; at $0 every job stops for the rest of the month once the minutes run out. |
 | Claude plan (`CLAUDE_CODE_OAUTH_TOKEN`) | flyers, the text bot, screenshots, the golden set | Comes out of the owner's Claude subscription's usage limits, not per call. No API key is used. A run that hits the limit fails and emails the owner. |
 | Vercel (two projects, Hobby) | the calling app and the order site | Free; at most 100 deployments a day (previews are off). |
 | Neon | the database | Free plan (0.5 GB storage, a day of restore window). |
