@@ -573,7 +573,7 @@ def order_text(business: str, order: dict, order_id: str, code: str | None = Non
         )
     return (
         f"Got it. {name} for {short_name(business, 60)}: ${price} with your promo code {code or PROMO_CODE} "
-        f"(regular ${FULL[order['package']][1]}), plus {TAX_PERCENT}% Tempe sales tax. Pay here and I'll get started: "
+        f"(website price ${FULL[order['package']][1]}), plus {TAX_PERCENT}% Tempe sales tax. Pay here and I'll get started: "
         f"{pay_link(order_id)} {flyers} will be emailed to {order['email']}."
     )
 

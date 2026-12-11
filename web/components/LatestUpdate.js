@@ -2,8 +2,10 @@
 // reading code. Each round REPLACES this content: the date, the frontend changes first (what you
 // will see and where), then everything that changed.
 export const LATEST = {
-  date: 'December 11, 2026 (review round 17 fixes, and everything since December 10)',
+  date: 'December 11, 2026 (legal check quick wins and review round 17 fixes)',
   frontend: [
+    'The pay-link text and the pay-link email a caller sends after an order on a call now say "(website price ...)" where they said "(regular ...)". The bot\'s own pay-link text and email say the same.',
+    'Old records: the 5-year line is now "Texts, emails and permission records" and also counts and deletes emails older than 5 years.',
     'Results > Where leads stop: a lead that was never called and is on the Do Not Call list now counts under "Find leads", as the label says (before, it was counted as "Can be called").',
     'Results: the lower tile now says "leads called, all time" (it counts leads with a logged call). The boxes at the top keep "contacted", which means called or texted in the period.',
     'Call card: the hint about the Interested button now says it shows once you tap Answered, and that the first text goes out between 8 AM and 8 PM the lead\'s time (before, it said "right away" even at night).',
@@ -12,6 +14,12 @@ export const LATEST = {
     'Also since December 10: Get Started welcome, guided tour and /start page (PR 121). Each lead shows its local time and an "After hours" mark (PR 123). My profile has a calls and sales graph (PR 124). Title badges by every name and a Leadership page (PR 125). Salespeople see only their own part of the pipeline and can no longer import, edit leads or run the bot (PR 126, 127). Each lead has a timeline, and partners confirm deletes with their own password (PR 128).',
   ],
   all: [
+    'Legal check of December 10 (32 of 67 met): this round fixes the items that change no behaviour. Report: LEGAL-REPORT-ad-lead-finder-2026-12-10.md in the project files.',
+    'The bot is told "Website prices" instead of "Regular prices" (leadfinder/botprompts.py), so it never calls the website price a regular price.',
+    'lib/records.js: emails older than 5 years are in the "texts" group, so the privacy policy\'s 5 years for emails has a button behind it.',
+    "The Golden set now writes what the bot did with each case (its text, its order without the email address, or why it handed off) in the run log and on the run's summary page.",
+    "SECURITY.md has a breach plan: who decides, how to contain it, where the logs are, and Arizona's 45-day notice rule.",
+    'Not in this round: backups on the public repository, the picture list, and everything that changes how texting, calling or lead finding works.',
     'lib/results.js: the "furthest step" rule uses the same Do Not Call test as the call queue (listedSql in lib/dnc.js), with a test.',
     'The lead search runs from the public repository thomaswright03/ad-lead-search and stops after 40 searches in a row with nothing new; empty searches are remembered (PR 129). The Daily leads workflow here is the backup.',
     'Checkout adds 1.8% Tempe sales tax as its own line; commission and revenue stay on the pre-tax price (PR 122).',

@@ -10,7 +10,7 @@ export const CONTACT_EMAIL = 'admin@wright-ai-solutions.com';
 export const BUSINESS_PHONE = '(623) 263-2526';
 // Change this date whenever the terms or the privacy policy change: it is saved with each order
 // as the version the customer agreed to.
-export const TERMS_VERSION = '2026-12-11';
+export const TERMS_VERSION = '2026-12-12';
 
 // Prices come from the one price list, prices.json at the top of the repository (copied into
 // lib/prices.js): "full" is what anyone who finds the site pays; "promo" is the price with the promo
@@ -34,7 +34,7 @@ export const TIERS = [
     pack: listed('quality-3').full,
     popular: true,
     blurb: 'Rebuilt from scratch around the problem your customer feels, your price and one real deal.',
-    includes: ['Custom 9:16 flyer', 'Hook written for your customer', 'Real photo of the problem, never AI art', 'Caption with hashtags'],
+    includes: ['Custom 9:16 flyer', 'Hook written for your customer', 'A real photo, never AI art', 'Caption with hashtags'],
   },
   {
     id: 'animated',

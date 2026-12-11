@@ -23,9 +23,9 @@ export const GROUPS = [
   {
     id: 'texts',
     years: 5,
-    title: 'Texts and permission records',
+    title: 'Texts, emails and permission records',
     rule: '5 years',
-    note: 'Deletes texts older than 5 years with their pictures, and a permission record once the number has had no text for 5 years.',
+    note: 'Deletes texts and emails older than 5 years with their pictures, and a permission record once the number has had no text for 5 years.',
   },
   {
     id: 'stops',

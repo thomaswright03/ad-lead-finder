@@ -58,7 +58,7 @@ export default async function Pay({ params, searchParams }) {
     ['Deal to show', order.deal],
     ['Notes', order.notes],
     ['Emailed to', maskEmail(order.email)],
-    ['Promo code', order.promo && order.fullPrice ? `${order.promo}: ${money(order.fullPrice)} regular price, you pay ${money(order.price)}` : ''],
+    ['Promo code', order.promo && order.fullPrice ? `${order.promo}: ${money(order.fullPrice)} on our website, you pay ${money(order.price)}` : ''],
     ['Price', money(order.price)],
     [TAX_WORDS, money(taxOn(order.price))],
     ['Total', money(withTax(order.price))],
