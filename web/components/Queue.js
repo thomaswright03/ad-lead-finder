@@ -17,7 +17,7 @@ import Undo from './Undo';
 import { logged } from '@/lib/log';
 import { heldBy, holdFirst } from '@/lib/holds';
 import KeepHold from './KeepHold';
-import { lockedSql } from '@/lib/closer';
+import { knownSql, lockedSql } from '@/lib/closer';
 import { goingBackSoon, ownedByOtherSql, releaseStale, RELEASE_DAYS } from '@/lib/ownership';
 import Who from '@/components/Who';
 
@@ -45,7 +45,7 @@ export default async function Queue({ kind }) {
   if (isCallKind(kind)) await releaseStale().catch(logged('Queue: releaseStale()', 0));
   // The owner's own "I know them" leads never reach anyone else's queue, even back in the pool (lib/closer.js).
   const mine = (await seenLevel()) === 'owner' ? sql`` : sql`and not ${lockedSql()}`;
-  const held = isCallKind(kind) ? sql`and not ${listedSql()} and not ${ownedByOtherSql(as)} ${mine}` : mine;
+  const held = isCallKind(kind) ? sql`and not ${listedSql()} and not ${ownedByOtherSql(as)} and not ${knownSql()} ${mine}` : mine;
   const soon = isCallKind(kind) ? await goingBackSoon(as).catch(logged('Queue: goingBackSoon()', [])) : [];
   const cols = sql.unsafe(await leadCols());
   const leads = await safe(
@@ -97,11 +97,13 @@ export default async function Queue({ kind }) {
     ? []
     : await sql`
     select count(*)::int as n from leads l
-    where l.kind = 'call' and l.status in ${sql(OPEN)} and ${dncDueSql()} and not ${listedSql()}`.catch(logged('Queue: Do Not Call checks', []));
+    where l.kind = 'call' and l.status in ${sql(OPEN)} and ${dncDueSql()} and not ${listedSql()} and not ${knownSql()}`.catch(logged('Queue: Do Not Call checks', []));
   const [{ n: listed } = { n: 0 }] = !isCallKind(kind)
     ? []
     : await sql`
-    select count(*)::int as n from leads l where l.kind = 'call' and l.status in ${sql(OPEN)} and ${listedSql()}`.catch(logged('Queue: Do Not Call listed', []));
+    select count(*)::int as n from leads l where l.kind = 'call' and l.status in ${sql(OPEN)} and ${listedSql()} and not ${knownSql()}`.catch(
+        logged('Queue: Do Not Call listed', []),
+      );
   // The caller's own daily goal (set on My profile), shown under the ring.
   const goal = isCallKind(kind) && seen ? await goalOf(seen).catch(logged('Queue: goalOf()', null)) : null;
   const made = goal ? await callsToday(seen).catch(logged('Queue: callsToday()', 0)) : 0;

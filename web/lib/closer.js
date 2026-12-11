@@ -12,6 +12,9 @@ import { TAKEN_TAG } from './closerRules.js';
 
 /** SQL: true when this lead (alias l) is closed to anyone but the owner. */
 export const lockedSql = () => sql`public.closer_locked(l.id)`;
+/** SQL (alias l): an "I know them" lead. It never goes to the Call section, for anyone, the owner
+ *  included: the texts work it from here (Thomas, 2026-12-11). */
+export const knownSql = () => sql`public.closer_intro(l.id)`;
 
 /** Is this one lead closed to anyone but the owner? @param {number} id */
 export async function isLocked(id) {
