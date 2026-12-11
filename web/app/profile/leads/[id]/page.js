@@ -7,6 +7,8 @@ import { leadFor } from '@/lib/people';
 import { STAGES, stageOf } from '@/lib/myLeads';
 import { showPhone } from '@/lib/profileRules';
 import Who from '@/components/Who';
+import Timeline from '@/components/Timeline';
+import { safeTimeline } from '@/lib/timeline';
 
 export const dynamic = 'force-dynamic';
 export const metadata = { title: 'Lead (read only)' };
@@ -14,7 +16,7 @@ export const metadata = { title: 'Lead (read only)' };
 const at = (/** @type {any} */ d) => new Date(d).toLocaleString('en-US', { timeZone: TZ, month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
 
 // One of a person's leads, read only: where it is in the pipeline, its details, the whole text
-// conversation and the notes. Only their own leads (the owner may open any). Nothing can be changed here.
+// conversation and the lead's timeline. Only their own leads (the owner may open any). Nothing can be changed here.
 /** @param {{ params: Promise<{ id: string }> }} props */
 export default async function MyLead({ params }) {
   const me = await requireAuth();
@@ -31,7 +33,8 @@ export default async function MyLead({ params }) {
   const msgs = digits
     ? await sql`select id, direction, body, sent_by, created_at from texts where phone = ${digits} or lead_id = ${id} order by created_at, id`
     : await sql`select id, direction, body, sent_by, created_at from texts where lead_id = ${id} order by created_at, id`;
-  const notes = await sql`select outcome, notes, created_at from activities where lead_id = ${id} order by created_at desc limit 50`;
+  // The whole timeline for anyone the lead is tied to: good context for the next call (Thomas, 2026-12-11).
+  const events = await safeTimeline(lead);
   return (
     <>
       <Nav current="profile" />
@@ -89,18 +92,7 @@ export default async function MyLead({ params }) {
             </div>
           )}
         </section>
-        {notes.length > 0 && (
-          <section className="card">
-            <h2>Calls and notes</h2>
-            <ul className="notes">
-              {notes.map((/** @type {any} */ n, /** @type {number} */ i) => (
-                <li key={i}>
-                  <small className="muted">{at(n.created_at)}</small> {n.notes || n.outcome}
-                </li>
-              ))}
-            </ul>
-          </section>
-        )}
+        <Timeline events={events} />
       </main>
     </>
   );

@@ -122,7 +122,7 @@ export async function changeOwnPassword(key, current, next) {
 // ---- their leads ------------------------------------------------------------------------------
 
 const LEAD_FACTS = () => sql`
-  select l.id, l.ref, l.business, l.phone, l.status, l.trade, l.city, l.owner, l.text_ok, l.bot_hold, l.updated_at, l.found_at,
+  select l.id, l.ref, l.business, l.phone, l.status, l.trade, l.city, l.owner, l.text_ok, l.bot_hold, l.updated_at, l.found_at, l.page_id, l.source,
          coalesce((select array_agg(g.tag) from lead_tags g where g.lead_id = l.id), '{}') as tags,
          c.asked_at, c.yes_at,
          exists (select 1 from orders o where o.status = 'paid' and o.data->>'leadId' = l.id::text) as paid,

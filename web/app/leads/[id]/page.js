@@ -2,11 +2,13 @@ import { notFound, redirect } from 'next/navigation';
 import DeleteLead from '@/components/DeleteLead';
 import LeadCard from '@/components/LeadCard';
 import Nav from '@/components/Nav';
+import Timeline from '@/components/Timeline';
 import Undo from '@/components/Undo';
 import { requireAuth } from '@/lib/auth';
-import { seenLevel } from '@/lib/access';
+import { acting, seenLevel } from '@/lib/access';
 import { leadCols, sql } from '@/lib/db';
 import { logged } from '@/lib/log';
+import { safeTimeline } from '@/lib/timeline';
 
 export const dynamic = 'force-dynamic';
 
@@ -37,9 +39,11 @@ export default async function Lead({ params }) {
   if (!lead) notFound();
   const id = lead.id;
   const sales = (await seenLevel()) === 'sales'; // no PIN box for salespeople (Thomas, 2026-12-11)
+  const own = (await acting()).level === 'partner'; // a partner deletes with their own password, not the PIN
   // A paid flyer for this lead stuck on "needs a photo": link straight to its page.
   const [stuck] = await sql`select id from orders where data->>'leadId' = ${String(id)} and status = 'paid'
                             and flyer_status in ('needs_photo', 'failed') order by created_at desc limit 1`.catch(logged('lead page: stuck flyer', []));
+  const events = await safeTimeline(lead);
   return (
     <>
       <Nav current="leads" />
@@ -50,9 +54,10 @@ export default async function Lead({ params }) {
           </p>
         )}
         <LeadCard lead={lead} />
+        <Timeline events={events} />
         {!sales && (
           <section className="card">
-            <DeleteLead leadId={lead.id} name={lead.business} />
+            <DeleteLead leadId={lead.id} name={lead.business} own={own} />
           </section>
         )}
       </main>

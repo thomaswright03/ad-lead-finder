@@ -24,7 +24,7 @@ import { filled } from '@/lib/templates';
 import { codeOf } from '@/lib/people';
 import { tenDigits, twilioOn } from '@/lib/twilio';
 import Who from '@/components/Who';
-import { seenLevel } from '@/lib/access';
+import { acting, seenLevel } from '@/lib/access';
 import { needsYouRefusal } from '@/lib/accessRules';
 
 export const dynamic = 'force-dynamic';
@@ -61,6 +61,7 @@ export default async function TextsPage({ searchParams }) {
   // drafts, its tags, Answer now, or anything behind the PIN (Thomas, 2026-12-11; lib/accessRules.js).
   const level = await seenLevel();
   const sales = level === 'sales';
+  const own = (await acting()).level === 'partner'; // a partner deletes with their own password, not the PIN
   await botTables();
   const sp = await searchParams;
   const tab = TABS[sp.tab] ? sp.tab : 'all';
@@ -522,8 +523,8 @@ export default async function TextsPage({ searchParams }) {
                     Open the full lead
                   </Link>
                 )}
-                {msgs.length > 0 && !sales && <ClearConversation key={open} phone={open} name={name} />}
-                {lead && !sales && <DeleteLead key={`d${lead.id}`} leadId={lead.id} name={name} />}
+                {msgs.length > 0 && !sales && <ClearConversation key={open} phone={open} name={name} own={own} />}
+                {lead && !sales && <DeleteLead key={`d${lead.id}`} leadId={lead.id} name={name} own={own} />}
               </div>
             </>
           )}

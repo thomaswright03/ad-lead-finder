@@ -37,13 +37,16 @@ export async function holdFirst(db, ids, me) {
 
 /**
  * Renews `me`'s hold on a lead they still have open. Does nothing if someone else holds it now.
- * @param {import('postgres').Sql} db @param {number} id @param {string} me
+ * @param {import('postgres').Sql} db @param {number} id @param {string} me @param {{ anyLead?: boolean }} [opts]
  */
-export async function keepHold(db, id, me) {
+export async function keepHold(db, id, me, { anyLead = false } = {}) {
   if (!me) return false;
+  // Someone else's lead is never held (Thomas, 2026-12-11): a hold would lock its owner out of their
+  // own lead. Only the owner of the app (anyLead) may hold any lead.
   const [row] = await db`
     update leads set held_by = ${me}, held_until = now() + make_interval(mins => ${HOLD_MINUTES})
     where id = ${id} and (held_by = ${me} or held_until is null or held_until <= now())
+      and (${anyLead} or owner is null or lower(trim(owner)) = lower(trim(${me})))
     returning id`;
   return Boolean(row);
 }

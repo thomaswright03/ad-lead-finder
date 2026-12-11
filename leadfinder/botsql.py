@@ -37,8 +37,9 @@ TEST_PHONE = f"""right({DIGITS}, 10) = any(string_to_array(coalesce(
 
 # A number that needs no Do Not Call check (the same rule as web/lib/dnc.js, dncFor): outside our
 # area codes (our registry subscription does not cover it) or a business from the owner's own
-# screenshot (Thomas, 2026-12-08).
-NO_CHECK = f"(coalesce(l.source, '') = 'screenshot' or not {in_area_sql(f'right({DIGITS}, 10)')})"
+# screenshot (Thomas, 2026-12-08) with the number found for it then; a number typed in by hand later
+# is checked like any other (Thomas, 2026-12-11).
+NO_CHECK = f"((coalesce(l.source, '') = 'screenshot' and coalesce(l.phone_source, '') <> 'entered by hand') or not {in_area_sql(f'right({DIGITS}, 10)')})"
 
 # Tagged as having said yes on a call and never texted: they get text 1. Only after the number
 # passed the Do Not Call Registry check (the app's Do Not Call page) in the last 31 days, unless it

@@ -1,9 +1,11 @@
 'use client';
 import { useActionState } from 'react';
+import PinBox from './PinBox';
 import { deleteLead } from '@/lib/actions';
 
-// Deletes one lead for good. Asks for the owner's PIN every time.
-export default function DeleteLead({ leadId, name }) {
+// Deletes one lead for good. Asks for the owner's PIN every time (a partner: their own password).
+/** @param {{ leadId: number, name: string, own?: boolean }} props */
+export default function DeleteLead({ leadId, name, own = false }) {
   const [state, action, busy] = useActionState(deleteLead, null);
   return (
     <details className="clear">
@@ -14,7 +16,7 @@ export default function DeleteLead({ leadId, name }) {
           Deletes {name} for good, with its texts, notes and call history. It cannot be undone. If this lead is marked Do not contact, or asked to stop texts, the number stays on
           your no-call list: add it again later and it comes back as Do not contact. The lead finder will not add this business again.
         </p>
-        <input name="pin" type="password" inputMode="numeric" pattern="[0-9]{4}" maxLength={4} placeholder="4-digit PIN" autoComplete="off" required />
+        <PinBox own={own} />
         <button className="btn danger" disabled={busy}>
           {busy ? 'Deleting…' : 'Delete this lead'}
         </button>

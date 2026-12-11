@@ -49,6 +49,7 @@ import { recoverLostScreenshots } from './recoverShots';
 import { logged } from './log.js';
 import { PAUSED_WORDS, paused } from './settings';
 import { acting, leadGuard, needsYouGuard, salesRefused } from './access';
+import { quietHoursRefusal } from './leadTime';
 import { followUpRefusal, tagRefusal } from './accessRules';
 
 const SAID_YES_ON_IMPORT = 'Imported with the box ticked: they said yes on a call to being texted.';
@@ -407,8 +408,12 @@ export async function sendText(_prev, form) {
   // A conversation the bot is handling (nothing flagged it for a person) needs the PIN for every text
   // a person sends into it: "Step in?" on the Texts page.
   const mode = await botMode();
-  const [lead] = await sql`select id, business, text_ok, bot_hold, status,
+  const [lead] = await sql`select id, business, phone, text_ok, bot_hold, status,
       coalesce((select array_agg(g.tag) from lead_tags g where g.lead_id = leads.id), '{}') as tags from leads where id = ${id}`;
+  // Quiet hours for everyone, the owner too: a text typed by a person goes out 8 AM to 9 PM where the
+  // business is (Thomas, 2026-12-11). The owner's own test phones are exempt.
+  const late = lead && !(await isTestPhone(tenDigits(lead.phone) || '')) ? quietHoursRefusal(lead.phone) : '';
+  if (late) return { error: late };
   const stepIn = botHandles({ mode, lead, tags: lead?.tags });
   // A partner steps in with their own password; everyone else (the owner, a salesperson) needs the owner's PIN.
   const partner = stepIn && !me.viewing && (await isPartner());
@@ -463,9 +468,10 @@ export async function importLeads(_prev, form) {
     const [old] = await sql`select id from leads
       where regexp_replace(coalesce(phone, ''), '\\D', '', 'g') = ${r.digits} limit 1`;
     if (old) {
+      // A lead that is already here is left exactly as it is: "said yes" on an import marks only the
+      // leads that import adds (Thomas, 2026-12-11), so one wrong tick can't start texts to leads
+      // someone else is working. Their own "said yes" is marked on the lead itself.
       already += 1;
-      // "Said yes" can be added to a lead that is already here; it is never taken away by an import.
-      if (eligible && (await addTag(old.id, 'ai-outreach-eligible', { by }))) await addNote(old.id, SAID_YES_ON_IMPORT, { by });
       continue;
     }
     const [made] = await sql`insert into leads (page_id, business, kind, phone, phone_source, city, trade, source)
@@ -595,9 +601,28 @@ export async function recoverScreenshots() {
   }
 }
 
+/** Minutes between two presses of Run bot now or Answer now by a partner (Thomas, 2026-12-11). */
+const RUN_GAP_MINUTES = 5;
+/**
+ * True when a partner may start this kind of bot run now: each run costs GitHub minutes, Claude use
+ * and Neon transfer, so a partner's presses are spaced RUN_GAP_MINUTES apart (one row in bot_settings,
+ * claimed in one statement so two presses at once can't both pass). The owner is never held back.
+ * @param {'run_now' | 'answer_now'} what
+ */
+async function runAllowed(what) {
+  if ((await acting()).level === 'owner') return true;
+  const [row] = await sql`insert into bot_settings (key, value) values (${`pressed:${what}`}, ${new Date().toISOString()})
+    on conflict (key) do update set value = excluded.value
+      where bot_settings.value::timestamptz < now() - make_interval(mins => ${RUN_GAP_MINUTES})
+    returning key`;
+  return Boolean(row);
+}
+
 export async function runBotNow() {
   await requireAuth();
   if (await salesRefused()) return; // each run costs Actions minutes, Claude use and Neon transfer
+  await botTables();
+  if (!(await runAllowed('run_now'))) return;
   await startBotRun();
   revalidatePath('/bot');
 }
@@ -613,7 +638,21 @@ export async function toggleStar(form) {
   revalidatePath('/texts');
 }
 
-/** Deletes every text with one number, after the owner's PIN. Stop requests are kept. */
+/**
+ * The check before a delete (Delete lead, Clear conversation, Old records): the owner types the PIN,
+ * a partner types their own password (Thomas, 2026-12-11), so a partner never needs the owner's PIN
+ * and a partner's wrong try never locks the owner out. What a partner deletes goes in the partner log.
+ * @param {FormData} form
+ * @returns {Promise<{ ok?: boolean, error?: string, partner?: string }>}
+ */
+async function pinOrOwnPassword(form) {
+  const { s, level } = await acting();
+  if (level !== 'partner') return checkPin(form.get('pin'));
+  const res = await checkOwnPassword(s.name, form.get('pin'));
+  return 'error' in res ? { error: res.error } : { ok: true, partner: s.name };
+}
+
+/** Deletes every text with one number, after the owner's PIN (a partner: their own password). Stop requests are kept. */
 export async function clearConversation(_prev, form) {
   await requireAuth();
   // Salespeople never get a PIN box to try (Thomas, 2026-12-11).
@@ -621,7 +660,7 @@ export async function clearConversation(_prev, form) {
   if (no) return { error: no };
   const phone = tenDigits(form.get('phone'));
   if (!phone) return { error: 'No conversation picked.' };
-  const pin = await checkPin(form.get('pin'));
+  const pin = await pinOrOwnPassword(form);
   if (!pin.ok) return { error: pin.error };
   await botTables();
   const by = await who();
@@ -648,6 +687,7 @@ export async function clearConversation(_prev, form) {
     return gone.length;
   });
   console.log(`Conversation cleared by ${by}: ${count} texts`);
+  if (pin.partner) await logPartner(pin.partner, `Cleared the conversation with ${phone} (${count} texts deleted)`);
   revalidatePath('/', 'layout');
   redirect('/texts');
 }
@@ -699,7 +739,9 @@ export async function answerNow(form) {
   await requireAuth();
   if (await salesRefused()) return;
   const phone = tenDigits(form.get('phone'));
-  if (phone) await startBotRun({ phone });
+  if (!phone) return;
+  await botTables();
+  if (await runAllowed('answer_now')) await startBotRun({ phone });
   revalidatePath('/texts');
 }
 
@@ -750,7 +792,7 @@ export async function saveDetails(_prev, form) {
   return { saved: Date.now() };
 }
 
-/** Deletes one group of records that are past their keeping period, after the owner's PIN. */
+/** Deletes one group of records that are past their keeping period, after the owner's PIN (a partner: their own password). */
 export async function deleteOldRecords(_prev, form) {
   await requireAuth();
   // Salespeople never get a PIN box to try (Thomas, 2026-12-11).
@@ -758,16 +800,17 @@ export async function deleteOldRecords(_prev, form) {
   if (no) return { error: no };
   const group = GROUPS.find((g) => g.id === String(form.get('group') || ''));
   if (!group) return { error: 'Nothing picked.' };
-  const pin = await checkPin(form.get('pin'));
+  const pin = await pinOrOwnPassword(form);
   if (!pin.ok) return { error: pin.error };
   await botTables();
   const count = await deleteOld(group.id);
+  if (pin.partner) await logPartner(pin.partner, `Deleted old records: ${group.id} (${count})`);
   console.log(`Old records deleted by ${await who()}: ${group.id}, ${count}`);
   revalidatePath('/records');
   return { ok: `Deleted ${count}.` };
 }
 
-/** Deletes one lead with its texts, notes and tags, after the owner's PIN. A stop request is kept. */
+/** Deletes one lead with its texts, notes and tags, after the owner's PIN (a partner: their own password). A stop request is kept. */
 export async function deleteLead(_prev, form) {
   await requireAuth();
   // Salespeople never get a PIN box to try (Thomas, 2026-12-11).
@@ -775,7 +818,7 @@ export async function deleteLead(_prev, form) {
   if (no) return { error: no };
   const id = Number(form.get('lead_id'));
   if (!id) return { error: 'No lead picked.' };
-  const pin = await checkPin(form.get('pin'));
+  const pin = await pinOrOwnPassword(form);
   if (!pin.ok) return { error: pin.error };
   await botTables();
   // Activities and bot drafts go with the lead. The lead finder's own list of pages it has
@@ -788,6 +831,7 @@ export async function deleteLead(_prev, form) {
   // One of your own test numbers starts over completely: the first text can go out again.
   if (digits && (await isTestPhone(digits))) await sql`delete from text_consents where phone = ${digits}`;
   console.log(`Lead deleted by ${await who()}: ${lead.business}`);
+  if (pin.partner) await logPartner(pin.partner, `Deleted the lead ${lead.business}${lead.phone ? ` (${lead.phone})` : ''}`);
   revalidatePath('/', 'layout');
   redirect('/leads');
 }
@@ -975,7 +1019,7 @@ export async function keepHoldAction(/** @type {number} */ id) {
   const n = Number(id);
   if (!Number.isInteger(n) || n <= 0) return false;
   const { keepHold } = await import('./holds');
-  return keepHold(sql, n, await who());
+  return keepHold(sql, n, await who(), { anyLead: (await acting()).level === 'owner' });
 }
 
 export async function reassignLead(form) {

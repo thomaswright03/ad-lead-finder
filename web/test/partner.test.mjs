@@ -50,9 +50,17 @@ test('a partner can only pause, never resume, and it is logged', () => {
   assert.match(b, /logPartner\(/);
 });
 
-test('deleting a lead or old records still needs the owner PIN', () => {
+test("deleting needs the owner's PIN, or a partner's own password, and a partner's delete is logged (Thomas, 2026-12-11)", () => {
   const code = src('lib/actions.js');
-  for (const n of ['deleteLead', 'deleteOldRecords', 'clearConversation']) assert.match(body(code, n), /checkPin\(/, `${n} must check the PIN`);
+  for (const n of ['deleteLead', 'deleteOldRecords', 'clearConversation']) {
+    assert.match(body(code, n), /pinOrOwnPassword\(form\)/, `${n} must check the PIN or the partner's password`);
+    assert.match(body(code, n), /if \(pin\.partner\) await logPartner\(/, `${n} must log a partner's delete`);
+  }
+  const from = code.indexOf('async function pinOrOwnPassword(');
+  assert.ok(from >= 0, 'pinOrOwnPassword not found');
+  const check = code.slice(from, code.indexOf('\n}\n', from));
+  assert.match(check, /level !== 'partner'\) return checkPin\(/);
+  assert.match(check, /checkOwnPassword\(s\.name/);
 });
 
 test('a partner steps into bot texts with their own password and it is logged', () => {

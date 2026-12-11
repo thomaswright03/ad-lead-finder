@@ -68,3 +68,20 @@ test('a caller with the page still open keeps the lead; renewing never takes it 
     await sql.end();
   }
 });
+
+test("no one holds someone else's lead (it would lock its owner out); the app's owner may", { skip: !url && 'TEST_DATABASE_URL not set' }, async () => {
+  const sql = postgres(url, { max: 4, onnotice: () => {} });
+  try {
+    await applySchema(sql);
+    const [{ id }] = await sql`insert into leads (page_id, business, phone, owner) values (${`own-${Date.now()}`}, 'Owned Co', '602-555-0112', 'Sam') returning id`;
+    assert.equal(await keepHold(sql, id, 'Drew'), false);
+    const [l] = await sql`select held_by from leads where id = ${id}`;
+    assert.equal(l.held_by, null);
+    assert.equal(await keepHold(sql, id, 'sam'), true, 'its own owner may, whatever the case of the name');
+    await sql`update leads set held_by = null, held_until = null where id = ${id}`;
+    assert.equal(await keepHold(sql, id, 'Thomas', { anyLead: true }), true);
+    await sql`delete from leads where id = ${id}`;
+  } finally {
+    await sql.end();
+  }
+});

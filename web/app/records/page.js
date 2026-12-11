@@ -1,7 +1,7 @@
 import Nav from '@/components/Nav';
 import DeleteOld from '@/components/DeleteOld';
 import { requireAuth } from '@/lib/auth';
-import { seenLevel, salesAway } from '@/lib/access';
+import { acting, seenLevel, salesAway } from '@/lib/access';
 import { fmtDate } from '@/lib/db';
 import { pastDue } from '@/lib/records';
 
@@ -13,6 +13,7 @@ export default async function Records() {
   await salesAway(); // not a salesperson's page (Thomas, 2026-12-11)
   // Deleting needs the owner's PIN, so salespeople get no box to try it (Thomas, 2026-12-11).
   const sales = (await seenLevel()) === 'sales';
+  const own = (await acting()).level === 'partner'; // a partner types their own password, not the PIN
   const groups = await pastDue();
   const due = groups.filter((g) => g.count > 0);
   return (
@@ -47,7 +48,7 @@ export default async function Records() {
                   <td data-label="Kept">{g.rule}</td>
                   <td data-label="Past the period">{g.count}</td>
                   <td data-label="Oldest">{g.oldest ? fmtDate(g.oldest) : ''}</td>
-                  <td>{g.count > 0 && !sales && <DeleteOld group={g.id} count={g.count} />}</td>
+                  <td>{g.count > 0 && !sales && <DeleteOld group={g.id} count={g.count} own={own} />}</td>
                 </tr>
               ))}
             </tbody>
