@@ -262,7 +262,7 @@ export async function requestEmail(_prev, form) {
   if (!id) return { error: 'This lead could not be found. Reload the page.', values };
   if (!isEmail(email)) return { error: 'Type the email address they gave you, like owner@business.com.', field: 'email', values };
   const mx = await domainTakesMail(email);
-  if (!mx.ok) return { error: noMailWords(mx.domain), field: 'email', values };
+  if (!mx.ok) return { error: noMailWords(mx.domain), field: 'email', values, bad: true };
   await botTables();
   const [lead] = await sql`select * from leads where id = ${id}`;
   if (!lead) return { error: 'This lead could not be found. Reload the page.', values };
@@ -290,6 +290,29 @@ export async function requestEmail(_prev, form) {
       await settleIfWaiting(by, activityId).catch(logged('requestEmail: settleIfWaiting()', null));
     });
   return { ok: true, email };
+}
+
+/**
+ * "Bad email" on the email form: the address they gave cannot receive email, and the caller has
+ * checked it is exactly what they said. Nothing is saved as their email and nothing is sent; the
+ * call is logged (with the undo bar) and the lead comes back to Call today tomorrow, to ask again.
+ */
+/** @param {FormData} form */
+export async function badEmail(form) {
+  await requireAuth();
+  const id = Number(form.get('lead_id'));
+  const email = cleanEmail(form.get('email')).slice(0, 200);
+  if (!id) return { error: 'This lead could not be found. Reload the page.' };
+  await botTables();
+  const [lead] = await sql`select status from leads where id = ${id}`;
+  if (!lead) return { error: 'This lead could not be found. Reload the page.' };
+  if (lead.status === 'do_not_call') return { error: 'This business asked not to be contacted, so nothing was saved.' };
+  const fd = new FormData();
+  fd.set('lead_id', String(id));
+  fd.set('outcome', 'bad_email');
+  fd.set('notes', `Asked for an email, but ${email || 'the address they gave'} can't receive email. Call back for a working one.`);
+  await saveOutcome(fd);
+  return { ok: true };
 }
 
 /** Sends one email to one lead, from the Emails box. There is no way to email many leads at once. */

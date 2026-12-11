@@ -1322,3 +1322,8 @@ input[type="file"].sr-only { width: 1px; }
 .emails .composer .compose > summary { list-style: none; display: inline-flex; }
 .emails .composer .compose > summary::-webkit-details-marker { display: none; }
 .emails .composer .compose[open] > summary { display: none; }
+
+/* "Bad email" on the email form: the address can't receive email (components/EmailAsk.js). */
+.cc-bad-email { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; padding: 10px 12px; border: 1px solid var(--bad); border-radius: 10px; background: color-mix(in srgb, var(--bad) 8%, transparent); }
+.cc-bad-email p { margin: 0; flex: 1 1 260px; }
+.cc-bad-email .btn { flex: none; }

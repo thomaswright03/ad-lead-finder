@@ -282,6 +282,7 @@ test('Resend reports: delivered is shown, a bounce stops all email to the addres
   const t = Date.now();
   const address = `bounce-${t}@acefence.test`;
   const [{ id }] = await sql`insert into leads (page_id, business, kind, email) values (${`bounce-${t}`}, 'Ace Fence', 'call', ${address}) returning id`;
+  await sql`update leads set status = 'messaged' where id = ${id}`;
   try {
     await sql`insert into emails (lead_id, address, subject, body, status, resend_id) values
       (${id}, ${address}, 'Hi', 'x', 'sent', ${`re_a${t}`}), (${id}, ${address}, 'Hi again', 'x', 'sent', ${`re_b${t}`})`;
@@ -301,6 +302,12 @@ test('Resend reports: delivered is shown, a bounce stops all email to the addres
       ],
     );
     assert.equal(rows[1].error, 'No such user');
+    // A call lead waiting on its emails comes back to Call today tomorrow, to ask for a working address.
+    const [lead] = await sql`select status, next_follow_up::text as next from leads where id = ${id}`;
+    const { today } = await import('../lib/db.js');
+    assert.deepEqual([lead.status, lead.next], ['callback', today(1)]);
+    const [act] = await sql`select count(*)::int as n from activities where lead_id = ${id} and outcome = 'bad_email'`;
+    assert.equal(act.n, 1);
     assert.equal(await emailEvent({ type: 'email.delivered', data: { email_id: 're_someone_else' } }), 'not_ours');
   } finally {
     await sql`delete from email_optouts where address = ${address}`;

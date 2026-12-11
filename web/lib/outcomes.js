@@ -17,6 +17,10 @@ export const OUTCOMES = {
   // caller types the address on the call card, it is saved on the lead, and the first email can
   // go out at once (requestEmail in lib/actions.js). Then the Emails box (/emails) carries on.
   email_requested: { group: 'talk', label: 'Requested an email', status: 'messaged', follow: 7, kind: 'call', tone: 'plain' },
+  // The address they gave on the call cannot receive email (the domain check failed and the caller
+  // confirmed that is what they said): nothing is emailed, and the lead is called again tomorrow to
+  // get a working one (badEmail in lib/actions.js). Not a button of its own: the email form offers it.
+  bad_email: { label: 'Bad email', status: 'callback', follow: 1, kind: 'call', tone: 'plain' },
   not_interested: { group: 'end', label: 'Not Interested', status: 'not_interested', follow: null, kind: 'both', tone: 'bad' },
   wrong_number: { group: 'end', label: 'Wrong Number', status: 'bad_number', follow: null, kind: 'call', tone: 'bad' },
   // Puts the number on the company's own no-call list for good (the no_contact table).
