@@ -39,5 +39,12 @@ export const PRICE_LIST = {
       "full": 86.99,
       "promo": 52.19
     }
-  ]
+  ],
+  "tax": {
+    "_about": "Tempe sales tax (Transaction Privilege Tax, 'Advertising' class), added on top of every price at Stripe checkout (Thomas, Dec 10). The flyer price stays the price; commission and 'money taken in' never include tax.",
+    "name": "Tempe sales tax",
+    "stripe_name": "Tempe TPT",
+    "percent": 1.8,
+    "jurisdiction": "Tempe, AZ"
+  }
 };

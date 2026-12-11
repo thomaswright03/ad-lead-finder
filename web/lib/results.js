@@ -1,5 +1,6 @@
 import { sql, TZ, today } from './db';
 import { ensureSchema } from './schema';
+import { PRICE_LIST } from './prices.js';
 
 // Results: from a lead found to money in the bank, for today, 7 and 30 days, straight from the
 // leads, texts, tags and orders tables. Each number has a list of the records behind it.
@@ -109,7 +110,9 @@ function query(/** @type {string} */ what, /** @type {number} */ days) {
   }
 }
 
-/** { found, contacted, yes, replied, ordered, paid, other, otherPaid, revenue } for the last `days` days. */
+/** { found, contacted, yes, replied, ordered, paid, other, otherPaid, revenue, tax } for the last `days` days.
+ * revenue is the flyer prices only; tax is the Tempe sales tax charged on top (the city's money, to be paid
+ * to it, never counted as money taken in or paid as commission). Orders paid before the tax have none. */
 /** @param {number} days */
 export async function funnelFor(days) {
   await ensureSchema();
@@ -119,9 +122,12 @@ export async function funnelFor(days) {
     const [{ n }] = await sql`select count(*)::int as n from (${query(what, days)}) x`;
     out[what] = n;
   }
-  const [{ revenue }] = await sql`select coalesce(sum((data->>'price')::numeric), 0)::float as revenue from orders
+  const [{ revenue, tax }] = await sql`select coalesce(sum((data->>'price')::numeric), 0)::float as revenue,
+                                         coalesce(sum((data->>'tax')::numeric), 0)::float as tax from orders
                                   where id in (${query('paidAny', days)})`;
   out.revenue = revenue;
+  out.tax = tax;
+  out.taxName = `${PRICE_LIST.tax.percent}% ${PRICE_LIST.tax.name}`;
   return out;
 }
 

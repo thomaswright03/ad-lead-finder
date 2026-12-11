@@ -1,4 +1,5 @@
 import crypto from 'node:crypto';
+import { TAX } from './site.js';
 // Stripe Checkout over its REST API (no SDK). Only used when STRIPE_SECRET_KEY is set.
 // STRIPE_API_URL is only for tests (a server that never answers); it is never set in production.
 export const API = () => process.env.STRIPE_API_URL || 'https://api.stripe.com/v1';
@@ -29,8 +30,43 @@ async function call(method, path, params, timeoutMs = STRIPE_TIMEOUT_MS) {
 
 export const stripeOn = () => Boolean(process.env.STRIPE_SECRET_KEY);
 
+// Tempe sales tax on every checkout: one of Stripe's free manual tax rates (not paid Stripe Tax),
+// "exclusive", so Stripe adds it on top of the price and shows it as its own line. The rate is
+// found in the Stripe account by its name and percent, or made the first time it is needed, so
+// nothing has to be set up by hand. STRIPE_TAX_RATE_ID picks one made in the Stripe dashboard instead.
+let taxRateId = '';
+/** @param {any} r a Stripe tax rate */
+export const isOurTaxRate = (r) => r?.active && !r.inclusive && r.display_name === TAX.stripe_name && Number(r.percentage) === TAX.percent;
+/** @param {number} [timeoutMs] @returns {Promise<string>} the tax rate's id */
+export async function ensureTaxRate(timeoutMs) {
+  if (process.env.STRIPE_TAX_RATE_ID) return process.env.STRIPE_TAX_RATE_ID;
+  if (taxRateId) return taxRateId;
+  const list = await call('GET', '/tax_rates?active=true&inclusive=false&limit=100', null, timeoutMs);
+  const found = (list.data || []).find(isOurTaxRate);
+  const rate =
+    found ||
+    (await call(
+      'POST',
+      '/tax_rates',
+      {
+        display_name: TAX.stripe_name,
+        description: `${TAX.name} (${TAX.jurisdiction})`,
+        percentage: String(TAX.percent),
+        inclusive: 'false',
+        jurisdiction: TAX.jurisdiction,
+        country: 'US',
+        state: 'AZ',
+        tax_type: 'sales_tax',
+      },
+      timeoutMs,
+    ));
+  taxRateId = rate.id;
+  return taxRateId;
+}
+
 /** @param {{ order: any, pkg: any, origin: string, cancelUrl?: string, timeoutMs?: number }} args */
-export function createCheckout({ order, pkg, origin, cancelUrl, timeoutMs }) {
+export async function createCheckout({ order, pkg, origin, cancelUrl, timeoutMs }) {
+  const taxRate = await ensureTaxRate(timeoutMs);
   return call(
     'POST',
     '/checkout/sessions',
@@ -40,6 +76,7 @@ export function createCheckout({ order, pkg, origin, cancelUrl, timeoutMs }) {
       'line_items[0][price_data][currency]': 'usd',
       'line_items[0][price_data][unit_amount]': String(Math.round((order.price ?? pkg.price) * 100)),
       'line_items[0][price_data][product_data][name]': pkg.name,
+      'line_items[0][tax_rates][0]': taxRate,
       customer_email: order.email,
       client_reference_id: order.id,
       'metadata[order_id]': order.id,
@@ -52,6 +89,18 @@ export function createCheckout({ order, pkg, origin, cancelUrl, timeoutMs }) {
 
 /** True when this Stripe checkout was opened for this order (a pay link can be opened more than once). */
 export const isOrdersCheckout = (order, sessionId) => Boolean(sessionId) && (order.checkoutId === sessionId || (order.checkoutIds || []).includes(sessionId));
+
+/**
+ * What a paid checkout actually charged, saved on the order: `tax` (the Tempe sales tax, owed to
+ * the city, not ours) and `paidTotal` (price + tax), in dollars. Empty when Stripe did not say.
+ * @param {any} s a Stripe checkout session
+ */
+export function paidAmounts(s) {
+  const out = {};
+  if (typeof s?.total_details?.amount_tax === 'number') out.tax = s.total_details.amount_tax / 100;
+  if (typeof s?.amount_total === 'number') out.paidTotal = s.amount_total / 100;
+  return out;
+}
 
 export const getCheckout = (id) => call('GET', `/checkout/sessions/${encodeURIComponent(id)}`);
 

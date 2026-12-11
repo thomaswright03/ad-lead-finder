@@ -72,7 +72,7 @@ export default function Home() {
                 </figure>
                 <h3>{t.name} flyer</h3>
                 <div className="amt">
-                  <b>{money(t.single)}</b>
+                  <b>{money(t.single)}</b> <span className="muted small">+ tax</span>
                 </div>
                 <p>{t.blurb}</p>
                 <ul>

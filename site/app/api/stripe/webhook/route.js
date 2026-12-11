@@ -3,7 +3,7 @@ import { orderPaid } from '@/lib/paid';
 import { secondPayment } from '@/lib/paid';
 import { orderNo } from '@/lib/site';
 import { getOrder } from '@/lib/store';
-import { isOrdersCheckout, verifyWebhook } from '@/lib/stripe';
+import { isOrdersCheckout, paidAmounts, verifyWebhook } from '@/lib/stripe';
 
 export const dynamic = 'force-dynamic';
 
@@ -30,7 +30,7 @@ export async function POST(req) {
     const order = await getOrder(id);
     const amount = typeof s.amount_total === 'number' ? `$${(s.amount_total / 100).toFixed(2)}` : 'an amount';
     if (order && order.status !== 'paid' && (!order.checkoutId || isOrdersCheckout(order, s.id))) {
-      await orderPaid({ ...order, paidSession: s.id }, 'stripe');
+      await orderPaid({ ...order, paidSession: s.id, ...paidAmounts(s) }, 'stripe');
     } else if (order && order.status === 'paid' && secondPayment(order, s.id)) {
       // The order was already paid by another checkout (or by hand): this customer may have paid twice.
       const told = await alertOwner(

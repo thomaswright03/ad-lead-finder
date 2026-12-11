@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import { ADDRESS, BUSINESS_PHONE, CONTACT_EMAIL, LEGAL_NAME, TIERS, TURNAROUND, money } from '@/lib/site';
+import { ADDRESS, BUSINESS_PHONE, CONTACT_EMAIL, LEGAL_NAME, TAX_WORDS, TIERS, TURNAROUND, money } from '@/lib/site';
 
 export const metadata = { title: 'Terms of service · Wright AI Solutions' };
 
@@ -10,7 +10,7 @@ export default function Terms() {
     <main id="main" tabIndex={-1} className="wrap page legal">
       <div className="kicker">Terms of service</div>
       <h1 className="page-title">The agreement between you and us.</h1>
-      <p className="muted">Effective December 8, 2026</p>
+      <p className="muted">Effective December 11, 2026</p>
 
       <h3>1. Who this is between</h3>
       <p>
@@ -38,7 +38,7 @@ export default function Terms() {
       <h3>3. Price and payment</h3>
       <p>
         The price is the one shown when you order, in US dollars. If you have a promo code, enter it on the order form and the lower price is shown before you pay. It is a one-time
-        charge. There is no subscription and nothing renews. Payment is taken by Stripe, and any tax that applies is shown before you pay.
+        charge. There is no subscription and nothing renews. Payment is taken by Stripe. Prices are before tax: {TAX_WORDS} is added on top at checkout and shown before you pay.
       </p>
 
       <h3>4. Refunds</h3>

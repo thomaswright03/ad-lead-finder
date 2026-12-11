@@ -1,6 +1,6 @@
 'use client';
 import { startTransition, useActionState, useDeferredValue, useEffect, useRef, useState } from 'react';
-import { PACKAGES, TIERS, TURNAROUND, findPackage, money, priceOf } from '@/lib/site';
+import { PACKAGES, TAX_WORDS, TIERS, TURNAROUND, findPackage, money, priceOf, taxOn, withTax } from '@/lib/site';
 import { checkPromo, placeOrder } from './actions';
 import { LIMITS, MAX_TOTAL, showPhone } from '@/lib/orderCheck';
 import { shrink } from '@/lib/shrink';
@@ -450,9 +450,9 @@ export default function OrderForm({ initialPackage, promo, payOn }) {
         <FieldError errors={errors} name="signature" />
         <input type="hidden" name="agreed" value={total.toFixed(2)} />
         <small className="agreement-line">
-          Typing your name signs the order agreement: {pkg.name} for {money(total)}, charged once, emailed {TURNAROUND}. Phone on your flyer:{' '}
-          {flyerPhone ? showPhone(flyerPhone) : phoneOn === 'none' ? 'none' : 'the number you typed'}. Full refund on request before delivery; once your flyer is delivered the sale
-          is final. You get a copy by email.
+          Typing your name signs the order agreement: {pkg.name} for {money(total)} plus {money(taxOn(total))} {TAX_WORDS} ({money(withTax(total))} total), charged once, emailed{' '}
+          {TURNAROUND}. Phone on your flyer: {flyerPhone ? showPhone(flyerPhone) : phoneOn === 'none' ? 'none' : 'the number you typed'}. Full refund on request before delivery;
+          once your flyer is delivered the sale is final. You get a copy by email.
         </small>
       </div>
 
@@ -471,6 +471,9 @@ export default function OrderForm({ initialPackage, promo, payOn }) {
               <s className="muted">{money(pkg.price)}</s>
             </>
           )}
+          <div className="muted small tax-line">
+            + {money(taxOn(total))} {TAX_WORDS} = <b>{money(withTax(total))}</b> total
+          </div>
         </div>
         <Submit pending={pending} label={payOn ? `Continue to payment` : 'Place order'} />
       </div>
