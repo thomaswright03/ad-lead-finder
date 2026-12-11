@@ -4,7 +4,9 @@ import { ViewTransition } from 'react';
 import CountUp from './CountUp';
 import HowSteps from './HowSteps';
 import { callsToday, goalOf } from '@/lib/goal';
-import { requireAuth, seenAs, who } from '@/lib/auth';
+import { mayCallAfterHours, requireAuth, seenAs, who } from '@/lib/auth';
+import { AFTER_HOURS_LABEL, callableFirst, leadClock } from '@/lib/leadTime';
+import LeadTime from './LeadTime';
 import { TZ, fmtDate, leadCols, safe, sql, today } from '@/lib/db';
 import { dncDueSql, dncTable, listedSql } from '@/lib/dnc';
 import { OPEN, STATUSES } from '@/lib/outcomes';
@@ -46,6 +48,10 @@ export default async function Queue({ kind }) {
     limit 200`,
     [],
   );
+  // A salesperson cannot call a lead it is before 8 AM or after 8 PM for (lib/leadTime.js), so for
+  // them those leads go to the end, in the same order, and the lead held for them is one they can
+  // call now. The owner and partners may still call them: their order is unchanged.
+  if (isCallKind(kind) && !(await mayCallAfterHours().catch(logged('Queue: mayCallAfterHours()', false)))) leads.splice(0, leads.length, ...callableFirst(leads));
   // The lead shown first is held for this caller, so another caller is given a different one. Leads
   // someone else holds keep their place in Up next, marked "Taken by" (Thomas, 2026-12-10).
   let holding = null;
@@ -206,27 +212,36 @@ export default async function Queue({ kind }) {
           <>
             <h3 className="sub">Up next</h3>
             <ul className="list">
-              {rest.map((l) => (
-                <ViewTransition key={l.id} name={`lead-${l.id}`} share="morph">
-                  <li>
-                    <Link href={`/leads/${l.ref}`}>
-                      <span className="list-main">
-                        <b>
-                          {l.business}
-                          <SpanishMark lead={l} />
-                        </b>
-                        <small>{[l.trade, l.city].filter(Boolean).join(', ')}</small>
-                      </span>
-                      <span className="list-side">
-                        {heldBy(l, as) && <span className="pill busy">Taken by {heldBy(l, as)}</span>}
-                        {l.dnc_due && <span className="pill dnc-due">Needs a Do Not Call check</span>}
-                        {l.next_follow_up && <small>due {fmtDate(l.next_follow_up)}</small>}
-                        <span className={`pill s-${l.status}`}>{STATUSES[l.status]}</span>
-                      </span>
-                    </Link>
-                  </li>
-                </ViewTransition>
-              ))}
+              {rest.map((l) => {
+                const clock = isCall ? leadClock(l.phone) : null;
+                return (
+                  <ViewTransition key={l.id} name={`lead-${l.id}`} share="morph">
+                    <li className={clock?.afterHours ? 'after-hours' : undefined}>
+                      <Link href={`/leads/${l.ref}`}>
+                        <span className="list-main">
+                          <b>
+                            {l.business}
+                            <SpanishMark lead={l} />
+                            {clock?.afterHours && (
+                              <span className="after-hours-star" aria-label={AFTER_HOURS_LABEL}>
+                                *
+                              </span>
+                            )}
+                          </b>
+                          <small>{[l.trade, l.city].filter(Boolean).join(', ')}</small>
+                        </span>
+                        <span className="list-side">
+                          {clock && <LeadTime zone={clock.zone} first={`${clock.time} ${clock.abbr}`} late={clock.afterHours} why={clock.why} />}
+                          {heldBy(l, as) && <span className="pill busy">Taken by {heldBy(l, as)}</span>}
+                          {l.dnc_due && <span className="pill dnc-due">Needs a Do Not Call check</span>}
+                          {l.next_follow_up && <small>due {fmtDate(l.next_follow_up)}</small>}
+                          <span className={`pill s-${l.status}`}>{STATUSES[l.status]}</span>
+                        </span>
+                      </Link>
+                    </li>
+                  </ViewTransition>
+                );
+              })}
             </ul>
           </>
         )}
