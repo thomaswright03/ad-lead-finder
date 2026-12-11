@@ -18,6 +18,7 @@ import { logged } from '@/lib/log';
 import { MIN_TOKEN_LENGTH, tokenProblem } from '@/lib/statusCore';
 import { claudeUsage, githubMinutes, metaUsage } from '@/lib/usage';
 import { period } from '@/lib/usageRules';
+import Who from '@/components/Who';
 
 export const dynamic = 'force-dynamic';
 export const metadata = { title: 'Settings' };
@@ -235,7 +236,7 @@ export default async function Settings({ searchParams }) {
                     <tr key={i}>
                       <td className="day">{fmtTime(r.at)}</td>
                       <td>
-                        <b>{r.person}</b>
+                        <Who name={r.person} bold />
                       </td>
                       <td>
                         {r.lead_id ? (

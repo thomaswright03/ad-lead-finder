@@ -4,6 +4,8 @@ import { fmtTime } from '@/lib/db';
 import { listPeople, touchesFor } from '@/lib/people';
 import { EARNS, KINDS, nameKey } from '@/lib/payoutRules';
 import { logged } from '@/lib/log';
+import Who from './Who';
+import { TITLES } from '@/lib/leaderRules';
 
 // Who has their name on this lead, with the first thing each of them did. A sale paid after an
 // import, a call or a text counts for a person who earns a share (EARNS in lib/payoutRules.js). Only the owner can hand the lead to someone.
@@ -27,7 +29,7 @@ export default async function WorkedBy({ leadId }) {
             {[...first.values()].map((t, i) => (
               <span key={t.person}>
                 {i > 0 && '; '}
-                <b>{t.person}</b> ({KINDS[t.kind].toLowerCase()} {fmtTime(t.at)})
+                <Who name={t.person} bold /> ({KINDS[t.kind].toLowerCase()} {fmtTime(t.at)})
               </span>
             ))}
             .
@@ -43,7 +45,7 @@ export default async function WorkedBy({ leadId }) {
               <option value="">The shared pool (anyone may call it)</option>
               {people.map((p) => (
                 <option key={p.key} value={p.name}>
-                  {p.name}
+                  {p.name} ({p.access === 'partner' ? TITLES.partner : TITLES.sales})
                 </option>
               ))}
             </select>

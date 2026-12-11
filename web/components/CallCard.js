@@ -23,6 +23,7 @@ import EditDetails from './EditDetails';
 import LeadMore from './LeadMore';
 import TagsBox from './TagsBox';
 import WorkedBy from './WorkedBy';
+import Who from './Who';
 
 const button = (key) => ({ key, label: OUTCOMES[key].label, hint: CALL_HINTS[key] || '', tone: OUTCOMES[key].tone });
 
@@ -83,8 +84,17 @@ export default async function CallCard({ lead }) {
           <p className="muted">{[lead.trade, lead.city].filter(Boolean).join(' · ')}</p>
         </div>
         <span className="pills">
-          {busyWith && <span className="pill busy">Taken by {busyWith}</span>}
-          {!busyWith && ownedBy && <span className="pill busy">{ownedBy}&apos;s lead</span>}
+          {busyWith && (
+            <span className="pill busy">
+              Taken by <Who name={busyWith} />
+            </span>
+          )}
+          {!busyWith && ownedBy && (
+            <span className="pill busy">
+              <Who name={ownedBy} />
+              &apos;s lead
+            </span>
+          )}
           {outside && <span className="pill outside">{OUTSIDE_LABEL}</span>}
           {cantText && <span className="pill cant-text">Can&apos;t text</span>}
           <span className={`pill s-${lead.status}`}>{STATUSES[lead.status] || lead.status}</span>

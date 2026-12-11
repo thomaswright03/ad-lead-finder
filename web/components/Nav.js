@@ -9,7 +9,7 @@ import { dncTable } from '@/lib/dnc';
 import { OPEN } from '@/lib/outcomes';
 import { pipelineCounts } from '@/lib/pipeline';
 import { stops, WHO } from '@/lib/pipelineWords';
-import { HELP, placeOf, PROFILE, RESULTS, SETTINGS, TABS } from '@/lib/steps';
+import { HELP, LEADERSHIP, placeOf, PROFILE, RESULTS, SETTINGS, TABS } from '@/lib/steps';
 import { tourKey, tourState } from '@/lib/tour';
 import { tourFor, welcomeFor } from '@/lib/tourWords';
 import { watchNow } from '@/lib/watchdog';
@@ -17,6 +17,7 @@ import { after } from 'next/server';
 import SideShell from './SideShell';
 import ThemeToggle from './ThemeToggle';
 import Tour from './Tour';
+import Who from './Who';
 
 // The bar beside the step you are on, and the one under its tab. Each has one name on every page, so
 // on a page change it slides from the old place to the new one ("glide" in app/revamp.css).
@@ -76,7 +77,8 @@ export default async function Nav({ current, wide }) {
 
   const place = placeOf(current);
   const at = list.findIndex((s) => s.key === place);
-  const title = at >= 0 ? list[at].name : ({ [SETTINGS.key]: SETTINGS.name, [PROFILE.key]: PROFILE.name, [HELP.key]: HELP.name }[place] ?? RESULTS.name);
+  const title =
+    at >= 0 ? list[at].name : ({ [SETTINGS.key]: SETTINGS.name, [PROFILE.key]: PROFILE.name, [LEADERSHIP.key]: LEADERSHIP.name, [HELP.key]: HELP.name }[place] ?? RESULTS.name);
   // The Get Started welcome on a person's first visit (lib/tour.js), and the tour it offers.
   const tour = await tourState(seen);
   // The welcome and tour differ only for the owner (a partner's are a salesperson's), so no extra read here.
@@ -90,7 +92,7 @@ export default async function Nav({ current, wide }) {
           <span className="viewing-eye" aria-hidden="true" />
           <span>
             <span>
-              Viewing as <b>{name}</b>
+              Viewing as <Who name={name} bold />
             </span>
             <small>Saves go under your name, {seen.admin}</small>
           </span>
@@ -140,6 +142,20 @@ export default async function Nav({ current, wide }) {
             <span className="side-name">{PROFILE.name}</span>
           </Link>
         </div>
+        <div className={`side-rest${place === LEADERSHIP.key ? ' on' : ''}`}>
+          <Link
+            href={LEADERSHIP.href}
+            className="side-link"
+            title="Leadership: who leads the team and how to reach them"
+            aria-current={place === LEADERSHIP.key ? 'page' : undefined}
+          >
+            {place === LEADERSHIP.key && <Glide name="side-glide" className="side-glide" />}
+            <span className="side-dot star">
+              <i />
+            </span>
+            <span className="side-name">{LEADERSHIP.name}</span>
+          </Link>
+        </div>
         {owner && (
           <div className={`side-rest${place === SETTINGS.key ? ' on' : ''}`}>
             <Link href={SETTINGS.href} className="side-link" title="Settings: the latest update, switches and setup" aria-current={place === SETTINGS.key ? 'page' : undefined}>
@@ -163,7 +179,7 @@ export default async function Nav({ current, wide }) {
         <ThemeToggle />
         <form action={logout} className="side-me">
           <Link href="/profile" className="side-name" title="My profile">
-            {name}
+            <Who name={name} />
           </Link>
           <button>Sign out</button>
         </form>

@@ -15,6 +15,7 @@ import { logged } from '@/lib/log';
 import { heldBy, holdFirst } from '@/lib/holds';
 import KeepHold from './KeepHold';
 import { goingBackSoon, ownedByOtherSql, releaseStale, RELEASE_DAYS } from '@/lib/ownership';
+import Who from '@/components/Who';
 
 const isCallKind = (kind) => kind === 'call';
 
@@ -218,7 +219,11 @@ export default async function Queue({ kind }) {
                         <small>{[l.trade, l.city].filter(Boolean).join(', ')}</small>
                       </span>
                       <span className="list-side">
-                        {heldBy(l, as) && <span className="pill busy">Taken by {heldBy(l, as)}</span>}
+                        {heldBy(l, as) && (
+                          <span className="pill busy">
+                            Taken by <Who name={heldBy(l, as) || ''} />
+                          </span>
+                        )}
                         {l.dnc_due && <span className="pill dnc-due">Needs a Do Not Call check</span>}
                         {l.next_follow_up && <small>due {fmtDate(l.next_follow_up)}</small>}
                         <span className={`pill s-${l.status}`}>{STATUSES[l.status]}</span>

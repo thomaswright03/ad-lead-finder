@@ -164,8 +164,13 @@ export async function endSessions(name) {
   else await sql`delete from sessions where app = 'app'`;
 }
 
-/** Call at the top of every page and action. Without APP_PASSWORD nothing is shown at all. */
-export async function requireAuth() {
+/**
+ * Call at the top of every page and action. Without APP_PASSWORD nothing is shown at all.
+ * A partner who has not filled in their leadership profile is sent to fill it in first (Thomas,
+ * 2026-12-10); only the pages that fill it in pass { setup: true }.
+ * @param {{ setup?: boolean }} [opts]
+ */
+export async function requireAuth(opts = {}) {
   const s = await session();
   if (!s) redirect('/login');
   const { personByName } = await import('./people');
@@ -175,6 +180,11 @@ export async function requireAuth() {
   // The owner viewing as a person is let through as long as that person exists (session() checked).
   if (s.viewing) return s;
   if (s.role === 'owner' ? p : !p?.active || !p.pass_hash) redirect('/login');
+  if (s.role === 'person' && p.access === 'partner' && !opts.setup) {
+    const { leaderReady } = await import('./leaders');
+    // The database not answering here lets them through: the page itself will say what is wrong.
+    if (!(await leaderReady(p.key).catch(logged('auth: leaderReady()', true)))) redirect('/leadership/edit');
+  }
   return s;
 }
 
