@@ -416,8 +416,94 @@ export function isSpanishStop(messageBody) {
   return SPANISH_OPT_OUT_PHRASES.some((p) => p.test(text));
 }
 
-/** Why this text is a request to stop texting, or null if it isn't one. */
+// ---------------------------------------------------------------------------
+// The business's own texting system answering us
+//
+// Found 2026-12-11 (Gecko Service Pros): our "Is this Gecko Service Pros?" got
+// the BUSINESS's automatic welcome, "[Gecko Service Pros Inc.]: You are now
+// opted-in to receive SMS messages. For help, reply HELP. To opt-out, reply
+// STOP. Message and data rates may apply." The bot read "To opt-out, reply
+// STOP" as a stop request, sent "got it, you won't get any more texts" and
+// blocked the lead, and a person there answered "Yes it is" a minute later.
+// A sentence that TELLS US how to stop their texts ("reply STOP to opt out")
+// is their fine print, not a request to stop ours. Only such instruction
+// sentences are set aside: anything else in the same text is still read in
+// full, so "STOP. Reply STOP to opt out" or a person's "stop texting me" with
+// a footer under it is still a stop request.
+// ---------------------------------------------------------------------------
+
+const KEYWORD = String.raw`["'\u201C\u201D]?(?:stop|stopall|stop\s+all|end|cancel|unsubscribe|quit|opt[\s-]?out|help|info|start|unstop|yes|y)["'\u201C\u201D]?`;
+/** "reply STOP", "text STOP", "respond with STOP", "send HELP", "STOP to opt out" */
+const TELLS_A_KEYWORD = new RegExp(String.raw`\b(?:reply|text|txt|respond|send|msg|message)\s+(?:with\s+|back\s+)?(?:the\s+word\s+)?${KEYWORD}(?![\p{L}\p{N}])`, 'iu');
+/** what the keyword is for: stopping their texts, help, opting in or back in */
+const KEYWORD_PURPOSE =
+  /\b(?:to|2|for)\s+(?:opt[\s-]?(?:out|in)|unsubscribe|cancel|stop|end|quit|help|info|more\s+info|assistance|support|be\s+removed|no\s+longer\s+receive|stop\s+receiving|resubscribe|opt\s+back\s+in)\b|\bopt[\s-]?out\b|\bunsubscribe\b|\bfor\s+help\b/i;
+/** The rest of a carrier welcome: none of it says anything about our texts. */
+const WELCOME_FINE_PRINT = [
+  /\b(?:msg|message|messaging)\s*(?:&|and)\s*data\s+rates\s+(?:may|might|will)\s+apply\b/i,
+  /\b(?:msg|message|messaging)\s+freq(?:uency)?\.?\s+(?:varies|may\s+vary|varies\s+by\s+\w+)\b/i,
+  /\b(?:you\s+are|you'?re|you\s+have\s+been|you'?ve\s+been)\s+(?:now\s+)?(?:opted[\s-]?in|subscribed|signed\s+up|enrolled)\b/i,
+  /\bthis\s+is\s+an\s+automated\s+(?:message|reply|response|text)\b/i,
+  /\b(?:privacy\s+policy|terms\s+(?:of\s+service|&\s+conditions|and\s+conditions))\b/i,
+];
+
+/** The sentences of a text, split the way stopRequestReason splits them. Keeps "Inc." and "[Name]:" headers together.
+ * @param {string} messageBody */
+function sentencesOf(messageBody) {
+  return String(messageBody || '')
+    .split(/(?<=[.!?\n\r\u2026])\s+|[\n\r]+/)
+    .map((x) => x.trim())
+    .filter(Boolean);
+}
+
+/** A sentence of the other side's texting fine print ("To opt-out, reply STOP.", "Msg & data rates may apply."). */
+// Never one where the writer speaks for themselves or asks ("How do I opt out, reply stop?",
+// "I want to unsubscribe, reply STOP?"): that is a person, and their stop request counts.
+const SPEAKS_FOR_SELF = /\b(?:i|i'm|im|i've|ive|i'd|me|my|myself)\b|\?\s*$/i;
+
+/** @param {string} sentence */
+function isSenderFinePrint(sentence) {
+  if (SPEAKS_FOR_SELF.test(sentence.replace(/[\u2018\u2019]/g, "'"))) return false;
+  if (TELLS_A_KEYWORD.test(sentence) && KEYWORD_PURPOSE.test(sentence)) return true;
+  return WELCOME_FINE_PRINT.some((p) => p.test(sentence));
+}
+
+/**
+ * The text with the sender's own opt-out instructions taken out ("For help, reply HELP. To opt-out,
+ * reply STOP." and the like). Everything else is kept word for word.
+ * @param {string} messageBody
+ */
+export function withoutSenderFinePrint(messageBody) {
+  const all = sentencesOf(messageBody);
+  const kept = all.filter((s) => !isSenderFinePrint(s));
+  return kept.length === all.length ? String(messageBody || '') : kept.join(' ');
+}
+
+/** "[Gecko Service Pros Inc.]:", "Gecko Service Pros:" at the start of a texting system's message. */
+const SENDER_HEADER = /^\s*(?:\[[^\]]{1,80}\]|[A-Z][\w&'.,\- ]{1,60}(?:Inc|LLC|Co|Corp|Ltd)\.?)\s*:?\s*/;
+
+/**
+ * True when the text is nothing but the business's own automatic message: a carrier welcome or
+ * opt-in confirmation ("You are now opted-in ... reply STOP to opt out ... rates may apply"). No
+ * person has answered yet, so it is neither a stop request nor an answer to our first text.
+ * @param {string} messageBody
+ */
+export function isAutomatedWelcome(messageBody) {
+  const all = sentencesOf(messageBody);
+  if (!all.length) return false;
+  const finePrint = all.filter(isSenderFinePrint);
+  if (!finePrint.length) return false;
+  // Every sentence is fine print, once a "[Business]:" header is taken off the first.
+  return all.every((s, i) => isSenderFinePrint(i === 0 ? s.replace(SENDER_HEADER, '') : s) || bareMessage(normalizeForStop(i === 0 ? s.replace(SENDER_HEADER, '') : s)) === '');
+}
+
+/** Why this text is a request to stop texting, or null if it isn't one. The sender's own opt-out
+ * instructions ("To opt-out, reply STOP.") are not a request to stop ours: see withoutSenderFinePrint.
+ * @param {string} messageBody
+ * @returns {string | null} */
 export function stopRequestReason(messageBody) {
+  const rest = withoutSenderFinePrint(messageBody);
+  if (rest !== String(messageBody || '')) return rest.trim() ? stopRequestReason(rest) : null;
   const text = normalizeForStop(messageBody);
   const bare = bareMessage(text);
   if (!bare) return null;

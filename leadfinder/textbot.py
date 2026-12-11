@@ -286,8 +286,46 @@ def _plain(text: str) -> str:
     return "".join(c for c in unicodedata.normalize("NFD", (text or "").lower()) if not unicodedata.combining(c))
 
 
+# The other side's own texting fine print ("To opt-out, reply STOP.", "Msg & data rates may apply.") is
+# not a request to stop OUR texts (Gecko Service Pros, 2026-12-11). Same rules as withoutSenderFinePrint
+# in web/lib/safety.js: only such sentences are set aside, the rest of the text is still checked.
+_KEYWORD = r"[\"'\u201c\u201d]?(?:stop|stopall|stop\s+all|end|cancel|unsubscribe|quit|opt[\s-]?out|help|info|start|unstop|yes|y)[\"'\u201c\u201d]?"
+_TELLS_A_KEYWORD = re.compile(rf"\b(?:reply|text|txt|respond|send|msg|message)\s+(?:with\s+|back\s+)?(?:the\s+word\s+)?{_KEYWORD}(?![^\W_])", re.I)
+_KEYWORD_PURPOSE = re.compile(
+    r"\b(?:to|2|for)\s+(?:opt[\s-]?(?:out|in)|unsubscribe|cancel|stop|end|quit|help|info|more\s+info|assistance|support|be\s+removed|"
+    r"no\s+longer\s+receive|stop\s+receiving|resubscribe|opt\s+back\s+in)\b|\bopt[\s-]?out\b|\bunsubscribe\b|\bfor\s+help\b",
+    re.I,
+)
+_WELCOME_FINE_PRINT = [
+    re.compile(r"\b(?:msg|message|messaging)\s*(?:&|and)\s*data\s+rates\s+(?:may|might|will)\s+apply\b", re.I),
+    re.compile(r"\b(?:msg|message|messaging)\s+freq(?:uency)?\.?\s+(?:varies|may\s+vary|varies\s+by\s+\w+)\b", re.I),
+    re.compile(r"\b(?:you\s+are|you'?re|you\s+have\s+been|you'?ve\s+been)\s+(?:now\s+)?(?:opted[\s-]?in|subscribed|signed\s+up|enrolled)\b", re.I),
+    re.compile(r"\bthis\s+is\s+an\s+automated\s+(?:message|reply|response|text)\b", re.I),
+    re.compile(r"\b(?:privacy\s+policy|terms\s+(?:of\s+service|&\s+conditions|and\s+conditions))\b", re.I),
+]
+_SPEAKS_FOR_SELF = re.compile(r"\b(?:i|i'm|im|i've|ive|i'd|me|my|myself)\b|\?\s*$", re.I)
+
+
+def _sender_fine_print(sentence: str) -> bool:
+    if _SPEAKS_FOR_SELF.search(sentence.replace("\u2019", "'").replace("\u2018", "'")):
+        return False
+    if _TELLS_A_KEYWORD.search(sentence) and _KEYWORD_PURPOSE.search(sentence):
+        return True
+    return any(p.search(sentence) for p in _WELCOME_FINE_PRINT)
+
+
+def without_sender_fine_print(body: str) -> str:
+    """The text without the sender's own opt-out instructions; everything else word for word."""
+    parts = [x.strip() for x in re.split(r"(?<=[.!?\n\r\u2026])\s+|[\n\r]+", body or "") if x.strip()]
+    kept = [x for x in parts if not _sender_fine_print(x)]
+    return body or "" if len(kept) == len(parts) else " ".join(kept)
+
+
 def is_stop(body: str) -> bool:
     """A stop request. The app's fuller rules run first; when in doubt here, stop."""
+    body = without_sender_fine_print(body)
+    if not body.strip():
+        return False
     t = re.sub(r"[^a-z ]", "", (body or "").lower()).strip()
     if t in STOP_WORDS or STOP_PHRASES.search(body or ""):
         return True
