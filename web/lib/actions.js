@@ -27,6 +27,7 @@ import { callOrderMail, mailCustomer, mailOwner, mailPerson, payLinkMail } from 
 import { cleanEmail, isEmail } from './emailWords.js';
 import { domainTakesMail, noMailWords } from './emailCheck.js';
 import { emailLead } from './emails';
+import { handleInbound } from './inbound';
 import { OUTCOMES } from './outcomes';
 import { isOutsideArea } from './dnc';
 import { logOne } from './outcomeSave.js';
@@ -621,6 +622,29 @@ export async function approveEmailDraft(form) {
     const res = await emailLead({ leadId, subject: String(form.get('subject') || ''), body: String(form.get('body') || ''), by: `Bot, sent by ${by}`, draftId: id });
     if (res.ok) await worked(leadId, by, 'email');
   }
+  revalidatePath('/', 'layout');
+}
+
+/**
+ * The owner's "Have the bot read their last text again": their newest text goes through the reply
+ * rules once more, as if it had just come in. For a text the bot got wrong before a fix (Gecko
+ * Service Pros, 2026-12-11: their "Yes it is" was never answered because the bot had wrongly
+ * stopped texting them). Only when their text is the newest in the conversation, so nothing is
+ * answered twice; a number that asked to stop stays stopped (the rules check that first).
+ * @param {FormData} form
+ */
+export async function rereadLastText(form) {
+  await requireOwner();
+  const phone = tenDigits(form.get('phone'));
+  if (!phone || (await lockGuard({ phone }))) return;
+  const [last] = await sql`select id, lead_id, direction, body from texts where phone = ${phone} order by created_at desc, id desc limit 1`;
+  if (!last || last.direction !== 'in' || !last.lead_id) return;
+  const [lead] = await sql`select * from leads where id = ${last.lead_id}`;
+  if (!lead) return;
+  const by = await who();
+  await addNote(lead.id, `${by} had the bot read their last text again: "${String(last.body || '').slice(0, 300)}"`, { by });
+  const res = await handleInbound({ lead, phone, body: String(last.body || ''), textId: last.id });
+  console.log('reread last text:', res);
   revalidatePath('/', 'layout');
 }
 
