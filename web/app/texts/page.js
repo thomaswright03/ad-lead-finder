@@ -23,6 +23,7 @@ import { NEEDS_PERSON, tagsOf } from '@/lib/tags';
 import { filled } from '@/lib/templates';
 import { codeOf } from '@/lib/people';
 import { tenDigits, twilioOn } from '@/lib/twilio';
+import Who from '@/components/Who';
 import { seenLevel } from '@/lib/access';
 import { needsYouRefusal } from '@/lib/accessRules';
 
@@ -301,7 +302,7 @@ export default async function TextsPage({ searchParams }) {
                           )}
                           {m.body && <p className="bubble-text">{m.body}</p>}
                           <small>
-                            {m.direction === 'out' && <b className={/^Bot/.test(m.sent_by || '') ? 'by bot' : 'by'}>{m.sent_by || 'You'}</b>}
+                            {m.direction === 'out' && <b className={/^Bot/.test(m.sent_by || '') ? 'by bot' : 'by'}>{m.sent_by ? <Who name={m.sent_by} /> : 'You'}</b>}
                             {m.direction === 'out' ? ' · ' : ''}
                             {clock(m.created_at)}
                             {deliveryLabel(m) && (

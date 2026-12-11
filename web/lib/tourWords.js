@@ -464,6 +464,22 @@ const GUIDE = [
         only: ['owner'],
       },
       {
+        id: 'leadership',
+        name: 'Leadership',
+        what: 'Who leads the team, with a photo, a short bio, what each person handles and how to reach them. Everyone has a title next to their name: Owner, Partner or Salesperson.',
+        how: ['Open Leadership in the menu.', 'Tap Call, Text or Email on a card to reach that person.'],
+        tip: 'Only people signed in to the app see this page.',
+        only: ['person'],
+      },
+      {
+        id: 'leadership-edit',
+        name: 'Your Leadership card',
+        what: 'Your photo, bio, what you handle and how the team can reach you, on the Leadership page.',
+        how: ['Open Leadership in the menu.', 'Tap Edit my card under your card.', 'Change what you want and tap Save.'],
+        tip: 'A new partner is asked to fill this in before using anything else.',
+        only: ['owner', 'partner'],
+      },
+      {
         id: 'sign-in',
         name: 'Signing in and out',
         what: 'To keep your account safe.',

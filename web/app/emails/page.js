@@ -12,6 +12,7 @@ import { emailTemplates } from '@/lib/emailScripts';
 import { cannotEmail } from '@/lib/emails';
 import { STATUSES } from '@/lib/outcomes';
 import { codeOf } from '@/lib/people';
+import Who from '@/components/Who';
 import { seenLevel } from '@/lib/access';
 import { needsYouRefusal } from '@/lib/accessRules';
 import { tagsOf } from '@/lib/tags';
@@ -170,7 +171,7 @@ export default async function EmailsPage({ searchParams }) {
                     // The newest is open; older ones fold to one line each, so the whole thread fits.
                     <details key={m.id} className={`mail ${m.direction === 'in' ? 'in' : 'out'}${bot ? ' bot' : ''}`} open={back < 1}>
                       <summary>
-                        <b className="who">{who}</b>
+                        <b className="who">{m.direction === 'out' && !bot && m.sent_by ? <Who name={m.sent_by} /> : who}</b>
                         <span className="peek">{text.replace(/\s+/g, ' ').slice(0, 140)}</span>
                         <small>
                           {when(m.created_at)} {day(m.created_at) === today() ? '' : clock(m.created_at)}

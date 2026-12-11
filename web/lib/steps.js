@@ -32,12 +32,15 @@ export const TABS = {
     ['records', 'Old records', '/records'],
   ],
   profile: [['profile', 'My profile', '/profile']],
+  leadership: [['leadership', 'Leadership', '/leadership']],
   settings: [['settings', 'Settings', '/settings']],
   help: [['start', 'Get Started', '/start']],
 };
 export const RESULTS = { key: 'results', name: 'Results', href: '/report' };
 /** Each person's own place: their leads in the pipeline, contact, payout method and password. Below Results. */
 export const PROFILE = { key: 'profile', name: 'My profile', href: '/profile' };
+/** Who leads the team and how to reach them (Thomas, 2026-12-10). Below My profile, for everyone. */
+export const LEADERSHIP = { key: 'leadership', name: 'Leadership', href: '/leadership' };
 /** The owner's own place: the latest update, switches and setup (not a pipeline step). */
 export const SETTINGS = { key: 'settings', name: 'Settings', href: '/settings' };
 

@@ -30,6 +30,7 @@ export const GRANTS = {
     'revoke all on sessions from app_jobs',
     'revoke all on people from app_jobs',
     'grant select (key, code) on people to app_jobs',
+    'revoke all on leaders from app_jobs',
   ],
   app_backup: [
     'grant usage on schema public to app_backup',

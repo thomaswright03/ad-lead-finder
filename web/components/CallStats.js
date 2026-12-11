@@ -1,5 +1,6 @@
 import { callStats } from '@/lib/callStats';
 import { logged } from '@/lib/log';
+import Who from './Who';
 
 const money = (n) => `$${Number(n || 0).toFixed(2)}`;
 const R = 96;
@@ -27,7 +28,9 @@ function Board({ title, hint, rows, value, text, empty }) {
           {rows.slice(0, 8).map((p, i) => (
             <li key={p.name} title={`${p.name}: ${text(p)}`}>
               <span className="cs-rank">{i + 1}</span>
-              <span className="cs-name">{p.name}</span>
+              <span className="cs-name">
+                <Who name={p.name} />
+              </span>
               <span className="cs-bar">
                 <i style={{ width: `${Math.max(2, (value(p) / max) * 100)}%` }} />
               </span>
@@ -144,7 +147,9 @@ export default async function CallStats({ days }) {
             <ol>
               {s.people.map((p) => (
                 <li key={p.name} title={`${p.name}: ${p.closed} of ${p.warm} bought`}>
-                  <span className="cs-name">{p.name}</span>
+                  <span className="cs-name">
+                    <Who name={p.name} />
+                  </span>
                   <span className="cs-bar">
                     <i style={{ width: `${Math.max(2, p.closePct || 0)}%` }} />
                   </span>

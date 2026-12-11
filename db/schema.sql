@@ -356,6 +356,28 @@ create table if not exists partner_log (
   at     timestamptz not null default now()
 );
 create index if not exists partner_log_at_idx on partner_log (at desc);
+-- The Leadership page (web/app/leadership, Thomas 2026-12-10): the owner and each partner, with a
+-- photo, what they handle, a bio, how to reach them and since when they are with us. key is 'owner'
+-- for the owner (who signs in with the app's password and has no people row), else the person's key.
+-- The photo is made small in the browser before upload (about 30 KB) and is never read by the page's
+-- list query: it is served alone at /api/leaders/photo/<photo_token>, which browsers keep cached.
+create table if not exists leaders (
+  key         text primary key,
+  name        text not null,
+  handles     text not null,                            -- what they handle, one line
+  bio         text not null,
+  phone       text,                                     -- ten digits, shown with Call and Text buttons
+  email       text,
+  best_times  text,
+  linkedin    text,                                     -- profile links, each optional (full https addresses)
+  instagram   text,
+  facebook    text,
+  since       date not null,                            -- when they joined: "With us for ..."
+  photo       bytea,
+  photo_type  text,
+  photo_token text,
+  updated_at  timestamptz not null default now()
+);
 alter table leads add column if not exists owner text;
 alter table leads add column if not exists owner_since timestamptz;
 alter table leads add column if not exists owner_at timestamptz;

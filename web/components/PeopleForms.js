@@ -101,7 +101,8 @@ export function PersonTools({ person, others = [] }) {
         </p>
         <p className="muted">
           A partner also sees everyone&apos;s payouts (read only), can step into the bot&apos;s texts with their own password and can press Pause everything. A partner still cannot
-          change a share, record or remove a payout, credit or hand over a sale, add people, view as someone, delete leads or orders, or change settings.
+          change a share, record or remove a payout, credit or hand over a sale, add people, view as someone, delete leads or orders, or change settings. On their next page, a new
+          partner is asked to set up their Leadership card (photo, bio, how to reach them) before they can use anything else.
         </p>
         {state?.error && <p className="error">{state.error}</p>}
         {state?.saved && <p className="muted">Saved.</p>}

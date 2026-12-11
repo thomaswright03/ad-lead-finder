@@ -6,6 +6,7 @@ import { sql, TZ } from '@/lib/db';
 import { leadFor } from '@/lib/people';
 import { STAGES, stageOf } from '@/lib/myLeads';
 import { showPhone } from '@/lib/profileRules';
+import Who from '@/components/Who';
 
 export const dynamic = 'force-dynamic';
 export const metadata = { title: 'Lead (read only)' };
@@ -64,7 +65,7 @@ export default async function MyLead({ params }) {
               </>
             )}
             <dt>Name on it</dt>
-            <dd>{lead.owner || 'nobody yet'}</dd>
+            <dd>{lead.owner ? <Who name={lead.owner} /> : 'nobody yet'}</dd>
           </dl>
         </section>
         <section className="card">
@@ -78,7 +79,7 @@ export default async function MyLead({ params }) {
                   <div>
                     {m.body && <p className="bubble-text">{m.body}</p>}
                     <small>
-                      {m.direction === 'out' && <b className={/^Bot/.test(m.sent_by || '') ? 'by bot' : 'by'}>{m.sent_by || 'You'}</b>}
+                      {m.direction === 'out' && <b className={/^Bot/.test(m.sent_by || '') ? 'by bot' : 'by'}>{m.sent_by ? <Who name={m.sent_by} /> : 'You'}</b>}
                       {m.direction === 'out' ? ' · ' : ''}
                       {at(m.created_at)}
                     </small>

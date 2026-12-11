@@ -2,6 +2,7 @@ import Link from 'next/link';
 import CallGoal from '@/components/CallGoal';
 import MyLeads from '@/components/MyLeads';
 import Nav from '@/components/Nav';
+import RoleTag from '@/components/RoleTag';
 import ProfileGraph from '@/components/ProfileGraph';
 import { ChangePassword, ProfileForm } from '@/components/ProfileForms';
 import { requireAuth } from '@/lib/auth';
@@ -11,6 +12,7 @@ import { leadsOf, listPeople, MIN_PASSWORD, personByName } from '@/lib/people';
 import { STAGES } from '@/lib/myLeads';
 import { payWords, showPhone } from '@/lib/profileRules';
 import { startViewAction } from '@/lib/viewActions';
+import { TITLES } from '@/lib/leaderRules';
 
 export const dynamic = 'force-dynamic';
 export const metadata = { title: 'My profile' };
@@ -35,14 +37,15 @@ export default async function Profile({ searchParams }) {
           {!pick && <ProfileGraph {...await graphDays(null)} who="everyone" />}
           <div className="card">
             <p className="muted">
-              You sign in as the owner with the app&apos;s password (APP_PASSWORD in Vercel), so you have no profile of your own. Each person you add on{' '}
-              <Link href="/payouts">Payouts</Link> has one: pick a person to see their leads as they see them.
+              You sign in as the owner with the app&apos;s password (APP_PASSWORD in Vercel), so you have no profile of your own. Your photo, bio and contact for the team are on{' '}
+              <Link href="/leadership">Leadership</Link>. Each person you add on <Link href="/payouts">Payouts</Link> has a profile: pick a person to see their leads as they see
+              them.
             </p>
             <div className="row people-pick">
               {people.length === 0 && <span className="muted">Nobody added yet.</span>}
               {people.map((/** @type {any} */ p) => (
                 <Link key={p.key} href={`/profile?p=${encodeURIComponent(p.key)}`} className={`btn${pick?.key === p.key ? ' primary' : ''}`}>
-                  {p.name}
+                  {p.name} <RoleTag title={p.access === 'partner' ? TITLES.partner : TITLES.sales} />
                 </Link>
               ))}
             </div>
@@ -80,7 +83,9 @@ export default async function Profile({ searchParams }) {
               {p.name.charAt(0).toUpperCase()}
             </span>
             <div>
-              <h2>{p.name}</h2>
+              <h2>
+                {p.name} <RoleTag title={p.access === 'partner' ? TITLES.partner : TITLES.sales} />
+              </h2>
               <p className="muted">
                 {p.rate}% of each sale{p.code && p.access === 'partner' ? ` · your promo code ${p.code}` : ''}
               </p>

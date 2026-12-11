@@ -9,6 +9,8 @@ import { dollars, nameKey, PACKAGES } from '@/lib/payoutRules';
 import { logged } from '@/lib/log';
 import CopyButton from '@/components/CopyButton';
 import { PAY_METHODS, payWords, showPhone } from '@/lib/profileRules';
+import RoleTag from '@/components/RoleTag';
+import { TITLES } from '@/lib/leaderRules';
 
 export const dynamic = 'force-dynamic';
 export const metadata = { title: 'Payouts' };
@@ -165,7 +167,7 @@ export default async function Payouts({ searchParams }) {
                 </span>
                 <h2>
                   {p.name}
-                  {p.access === 'partner' && <span className="chip partner-chip">Partner</span>}
+                  <RoleTag title={p.access === 'partner' ? TITLES.partner : TITLES.sales} />
                   {!p.active && <span className="chip quiet">sign-in off</span>}
                 </h2>
                 <span className="pay-terms">

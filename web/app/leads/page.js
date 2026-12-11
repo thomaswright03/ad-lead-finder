@@ -13,6 +13,7 @@ import { STEP_NAMES } from '@/lib/pipelineWords';
 import { OUTSIDE_LABEL } from '@/lib/areas';
 import { dncDueSql, dncTable, listedSql, outsideAreaSql } from '@/lib/dnc';
 import { logged } from '@/lib/log';
+import Who from '@/components/Who';
 
 // An empty cell says so (read as "none"), instead of looking like a missing value.
 const DASH = <span aria-label="none">—</span>;
@@ -129,7 +130,11 @@ export default async function Leads({ searchParams }) {
                   <small>{[l.trade, l.city].filter(Boolean).join(', ') || ' '}</small>
                 </Link>
                 <span className="list-side">
-                  {takenFrom(l, me) && <span className="pill busy">Taken by {takenFrom(l, me)}</span>}
+                  {takenFrom(l, me) && (
+                    <span className="pill busy">
+                      Taken by <Who name={takenFrom(l, me)} />
+                    </span>
+                  )}
                   {l.outside ? <span className="pill outside">{OUTSIDE_LABEL}</span> : <span className={`pill s-${l.status}`}>{STATUSES[l.status] || l.status}</span>}
                   {l.next_follow_up && <small>follow up {fmtDate(l.next_follow_up)}</small>}
                 </span>
@@ -168,7 +173,11 @@ export default async function Leads({ searchParams }) {
                   <td className="nowrap">{clocks.get(l.id) ? <Clock l={l} /> : DASH}</td>
                   <td className="muted">{[l.trade, l.city].filter(Boolean).join(', ') || DASH}</td>
                   <td>
-                    {takenFrom(l, me) && <span className="pill busy">Taken by {takenFrom(l, me)}</span>}{' '}
+                    {takenFrom(l, me) && (
+                      <span className="pill busy">
+                        Taken by <Who name={takenFrom(l, me)} />
+                      </span>
+                    )}{' '}
                     {l.outside ? (
                       <span className="pill outside" title={OUTSIDE_LABEL}>
                         {OUTSIDE_LABEL}
