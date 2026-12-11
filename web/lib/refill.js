@@ -1,0 +1,85 @@
+import { sql } from './db';
+import { lookupLine } from './lineCheck.js';
+import { logged } from './log.js';
+import { paused } from './settings';
+
+// "Always keep 200 textable leads ready" (Thomas, 2026-12-11). The lead search in the public repo
+// thomaswright03/ad-lead-search asks this every 20 minutes (leadfinder/refill.py, through
+// /api/bot/refill with the scheduled jobs' one-time token) and searches only when the answer is at or
+// below the target.
+//
+// A lead counts as READY when nobody has worked it yet and a text could go to it:
+//   - status 'new' (never called, texted or marked), a call lead with a ten-digit number;
+//   - the number has had no text from us and sent us none;
+//   - not on Do Not Call (the registry check or our own no-contact list), not opted out, and not a
+//     number texts are known not to reach (text_bad_numbers);
+//   - Twilio Lookup says it is not a landline and is a real number (mobile, VoIP and the rest count,
+//     the same rule the line check before a first text uses, lib/lineCheck.js).
+//
+// New leads are looked up HERE, within about 20 minutes of being found, not at their first text:
+// a lead whose line is unknown cannot be counted as textable. $0.008 a number, once ever (the answer
+// is kept in line_checks, which the first text and the call card's line pill reuse, so a number that
+// is texted later costs nothing more). At most LOOKUPS_PER_CHECK numbers a check, so a big import
+// never runs up a surprise bill in one go; the rest are looked up on the next checks.
+// Cost on Neon: two small counting queries and one row per lookup. Nothing polls this from a browser.
+
+export const LOOKUPS_PER_CHECK = 60;
+const AT_ONCE = 5;
+
+// The numbers of untouched call leads that a text could still reach (line type not looked at yet).
+const READY = (/** @type {typeof sql} */ s) => s`
+  with n as (
+    select distinct right(regexp_replace(coalesce(l.phone, ''), '\\D', '', 'g'), 10) as d
+    from leads l where l.status = 'new' and l.kind = 'call' and l.phone is not null
+  )
+  select n.d, c.line_type from n
+  left join line_checks c on c.phone = n.d
+  where length(n.d) = 10
+    and not exists (select 1 from texts t where t.phone = n.d)
+    and not exists (select 1 from text_optouts o where o.phone = n.d)
+    and not exists (select 1 from text_bad_numbers b where b.phone = n.d)
+    and not exists (select 1 from no_contact x where x.phone = n.d)
+    and not exists (select 1 from dnc_checks k where k.phone = n.d and k.listed)`;
+
+/** { ready, unchecked, landlines } (landline and invalid: lib/lineCheck.js NOT_TEXTABLE): the counts, in one small read. */
+export async function readyCounts() {
+  const [r] = await sql`select
+      count(*) filter (where line_type is not null and line_type not in ('landline', 'invalid'))::int as ready,
+      count(*) filter (where line_type is null)::int as unchecked,
+      count(*) filter (where line_type in ('landline', 'invalid'))::int as landlines
+    from (${READY(sql)}) q`;
+  return { ready: r?.ready ?? 0, unchecked: r?.unchecked ?? 0, landlines: r?.landlines ?? 0 };
+}
+
+/**
+ * Looks up the line type of untouched leads not looked up yet (at most `max`), and keeps the answers.
+ * Returns how many were looked up. A failed lookup keeps nothing, so the next check asks again.
+ * @param {{ max?: number, lookup?: typeof lookupLine }} [opts]
+ */
+export async function lookUpNewLeads({ max = LOOKUPS_PER_CHECK, lookup = lookupLine } = {}) {
+  if (max <= 0) return 0;
+  const todo = await sql`select d from (${READY(sql)}) q where line_type is null order by d limit ${max}`;
+  let done = 0;
+  for (let i = 0; i < todo.length; i += AT_ONCE) {
+    const batch = todo.slice(i, i + AT_ONCE);
+    const found = await Promise.all(batch.map((/** @type {any} */ row) => lookup(row.d)));
+    for (const [j, f] of found.entries()) {
+      if (!f) continue;
+      await sql`insert into line_checks (phone, line_type, carrier) values (${batch[j].d}, ${f.type}, ${f.carrier})
+                on conflict (phone) do nothing`.catch(logged('refill: keep a line check', null));
+      done += 1;
+    }
+  }
+  return done;
+}
+
+/**
+ * The refill check: look up new leads, then count. While everything is paused nothing is looked up
+ * (it costs money) and the search is told so.
+ * @param {{ lookup?: typeof lookupLine, max?: number }} [opts]
+ */
+export async function refillCheck(opts = {}) {
+  if (await paused()) return { paused: true, ...(await readyCounts()), looked_up: 0 };
+  const looked_up = await lookUpNewLeads(opts);
+  return { paused: false, ...(await readyCounts()), looked_up };
+}
