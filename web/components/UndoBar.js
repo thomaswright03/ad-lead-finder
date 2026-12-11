@@ -66,7 +66,11 @@ export default function UndoBar({ tap, seconds }) {
         if (!res) return;
         setBad(!res.sent);
         const what = res.what === 'email' ? 'First email' : 'First text';
-        setNote(res.sent ? `${what} sent to ${res.business || 'the lead'}.` : `${what} NOT sent to ${res.business || 'the lead'}: ${res.error}. It is noted on the lead.`);
+        setNote(
+          res.sent
+            ? `${what} sent to ${res.business || 'the lead'}.`
+            : `${what} NOT sent to ${res.business || 'the lead'}: ${String(res.error || '').replace(/[.\s]+$/, '')}. It is noted on the lead.`,
+        );
       })
       .catch(() => {
         setBad(true);

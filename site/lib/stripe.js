@@ -36,9 +36,9 @@ export const stripeOn = () => Boolean(process.env.STRIPE_SECRET_KEY);
 // nothing has to be set up by hand. STRIPE_TAX_RATE_ID picks one made in the Stripe dashboard instead.
 let taxRateId = '';
 /** @param {any} r a Stripe tax rate */
-export const isOurTaxRate = (r) => r?.active && !r.inclusive && r.display_name === TAX.stripe_name && Number(r.percentage) === TAX.percent;
+const isOurTaxRate = (r) => r?.active && !r.inclusive && r.display_name === TAX.stripe_name && Number(r.percentage) === TAX.percent;
 /** @param {number} [timeoutMs] @returns {Promise<string>} the tax rate's id */
-export async function ensureTaxRate(timeoutMs) {
+async function ensureTaxRate(timeoutMs) {
   if (process.env.STRIPE_TAX_RATE_ID) return process.env.STRIPE_TAX_RATE_ID;
   if (taxRateId) return taxRateId;
   const list = await call('GET', '/tax_rates?active=true&inclusive=false&limit=100', null, timeoutMs);

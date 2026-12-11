@@ -6,7 +6,7 @@
 // reads who is signed in and the lead, then asks these.
 
 export const NOT_FOR_SALES = 'Only the owner or a partner can do this.';
-export const MAX_FOLLOW_DAYS = 30;
+const MAX_FOLLOW_DAYS = 30;
 
 const key = (/** @type {unknown} */ s) =>
   String(s || '')

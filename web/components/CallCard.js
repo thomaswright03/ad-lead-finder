@@ -222,7 +222,9 @@ export default async function CallCard({ lead }) {
               </li>
             ))}
           </ol>
-          <p className="muted">A yes to texting is the Interested button below: the bot sends the first text right away.</p>
+          <p className="muted">
+            A yes to texting is the Interested button, which shows once you tap Answered. The bot then sends the first text, between 8 AM and 8 PM their time.
+          </p>
         </div>
       )}
 

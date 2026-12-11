@@ -52,7 +52,7 @@ export const CLOSING = ['not_interested', 'wrong_number', 'do_not_call'];
 // One line under each button on the call card: what tapping it does.
 export const CALL_HINTS = {
   buy_now: 'Take the order now and get their pay link',
-  interested: 'OK to text. The bot sends the first text right away',
+  interested: 'OK to text. The bot sends the first text (between 8 AM and 8 PM their time)',
   email_requested: 'Type their email. The first email can go out at once',
   not_interested: 'Leaves the queue',
   wrong_number: 'Leaves the queue',

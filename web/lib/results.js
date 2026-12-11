@@ -1,6 +1,7 @@
 import { sql, TZ, today } from './db';
 import { ensureSchema } from './schema';
 import { PRICE_LIST } from './prices.js';
+import { listedSql } from './dnc.js';
 
 // Results: from a lead found to money in the bank, for today, 7 and 30 days, straight from the
 // leads, texts, tags and orders tables. Each number has a list of the records behind it.
@@ -43,7 +44,7 @@ const furthest = sql`case
   when exists (select 1 from text_consents c where c.phone = ${LD})
     or exists (select 1 from texts t where t.lead_id = l.id and t.direction = 'out') then 'text'
   when exists (select 1 from activities a where a.lead_id = l.id and a.outcome <> 'note')
-    or (length(${LD}) = 10 and l.status <> 'do_not_call') then 'call'
+    or (length(${LD}) = 10 and l.status <> 'do_not_call' and not ${listedSql()}) then 'call'
   else 'find' end`;
 
 /** @param {number} days */
