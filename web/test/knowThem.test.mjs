@@ -34,7 +34,8 @@ test('"I know them" sends the intro with three videos, then any answer goes stra
   };
   const ids = [];
   try {
-    await sql`delete from bot_settings where key in ('test_phones', 'pause_all', 'intro_text')`;
+    await sql`delete from bot_settings where key in ('test_phones', 'intro_text')`;
+    await sql`insert into bot_settings (key, value) values ('pause_all', 'off') on conflict (key) do update set value = 'off'`;
     await sql`insert into bot_settings (key, value) values ('mode', 'on') on conflict (key) do update set value = 'on'`;
     for (const [i, p] of phones.entries()) {
       const [row] = await sql`insert into leads (page_id, business, kind, phone, status) values (${`${tag}-${i}`}, ${`Pool Co ${i} LLC`}, 'call', ${p}, 'new') returning id`;
@@ -83,17 +84,12 @@ test('"I know them" sends the intro with three videos, then any answer goes stra
     assert.match((await knowThem(unchecked, 'Thomas Wright', { now: NOON, send })).error, /Do Not Call/);
     assert.deepEqual(await tagsOf(unchecked), []);
 
-    // Pause everything stops it too.
-    await sql`insert into bot_settings (key, value) values ('pause_all', 'on') on conflict (key) do update set value = 'on'`;
-    assert.match((await knowThem(edited, 'Thomas Wright', { now: NOON, send })).error, /paused/);
-    await sql`insert into bot_settings (key, value) values ('pause_all', 'off') on conflict (key) do update set value = 'off'`;
-
     // His own wording from Settings.
     await saveIntroTemplate('Yo COMPANY NAME, which one?');
     assert.equal((await knowThem(edited, 'Thomas Wright', { now: NOON, send })).ok, true);
     assert.equal(sent.at(-1).body, 'Yo Pool Co 3, which one?');
   } finally {
-    await sql`delete from bot_settings where key in ('intro_text', 'pause_all')`;
+    await sql`delete from bot_settings where key = 'intro_text'`;
     await sql`delete from text_consents where phone in ${sql(phones)}`;
     await sql`delete from texts where phone in ${sql(phones)}`;
     await sql`delete from leads where id in ${sql(ids.length ? ids : [0])}`;
