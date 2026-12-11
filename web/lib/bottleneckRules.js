@@ -65,6 +65,43 @@ export function flow(n) {
   };
 }
 
+/** The one-tap spans for "use your real numbers": [days, button label, words for the note]. @type {[number, string, string][]} */
+export const SPANS = [
+  [1, 'Last day', 'the last day'],
+  [7, 'Last week', 'the last 7 days'],
+  [30, 'Last month', 'the last 30 days'],
+  [365, 'Last year', 'the last 365 days'],
+];
+
+/**
+ * Real counts turned into the page's numbers. `days` is how many days the counts really cover (the
+ * span asked for, or fewer when the app has not had leads that long). A number with nothing behind
+ * it is left out of `fill`, so the box keeps what it had, and the note says so.
+ * @param {{ span: number, days: number, leads: number, intros: number, introSales: number, paid: number, revenue: number }} c
+ * @returns {{ fill: Record<string, string>, note: string }}
+ */
+export function fromCounts(c) {
+  const days = Math.max(1, Math.min(c.span, c.days || c.span));
+  const words = SPANS.find(([d]) => d === c.span)?.[2] || `the last ${c.span} days`;
+  const perDay = (/** @type {number} */ n) => String(Math.round((n / days) * 10) / 10);
+  const s = (/** @type {number} */ n, /** @type {string} */ one, many = `${one}s`) => `${count(n)} ${n === 1 ? one : many}`;
+  /** @type {Record<string, string>} */
+  const fill = {};
+  const missing = [];
+  if (c.leads > 0 && Number(perDay(c.leads)) > 0) fill.leads = perDay(c.leads);
+  else missing.push('new leads per day (no new leads)');
+  if (c.intros > 0 && Number(perDay(c.intros)) > 0) fill.texts = perDay(c.intros);
+  else missing.push('texts per day (no "I know them" texts)');
+  if (c.intros > 0 && c.introSales > 0) fill.perSale = String(Math.max(1, Math.round((c.intros / c.introSales) * 10) / 10));
+  else missing.push(c.intros > 0 ? 'texts per sale (no sale to a business that got one yet)' : 'texts per sale');
+  if (c.paid > 0 && c.revenue > 0) fill.price = (c.revenue / c.paid).toFixed(2);
+  else missing.push('average price (no paid orders)');
+  const over = days < c.span ? ` Your first lead came in ${s(days, 'day')} ago, so the per-day numbers are over ${s(days, 'day')}.` : '';
+  const found = `In ${words}: ${s(c.leads, 'new lead')}, ${s(c.intros, '"I know them" text')}, ${s(c.introSales, 'sale')} to businesses that got one, ${s(c.paid, 'paid order')}${c.paid ? ` for ${dollars(c.revenue)}` : ''}.`;
+  const kept = missing.length ? ` Left as they were: ${missing.join('; ')}.` : '';
+  return { fill, note: `${found}${over}${kept}` };
+}
+
 /** Dollars: cents under $100, whole dollars above. @param {number} x */
 export const dollars = (x) => `$${x.toLocaleString('en-US', { minimumFractionDigits: x < 100 ? 2 : 0, maximumFractionDigits: x < 100 ? 2 : 0 })}`;
 /** A count: one decimal under 100 when it has one. @param {number} x */

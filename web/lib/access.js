@@ -89,7 +89,8 @@ export async function salesAway(/** @type {string} */ to = '/') {
 export async function maySeeLeadId(leadId) {
   const s = await requireAuth();
   const level = await seenLevel();
-  if (level !== 'owner' && leadId && (await isLocked(Number(leadId)))) return false;
+  // A partner may see the pictures of the owner's locked conversations, which they read only (Thomas, 2026-12-11).
+  if (level === 'sales' && leadId && (await isLocked(Number(leadId)))) return false;
   if (level !== 'sales') return true;
   if (!leadId) return false;
   const me = s.name.trim().toLowerCase();

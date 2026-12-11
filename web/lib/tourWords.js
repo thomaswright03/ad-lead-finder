@@ -362,7 +362,21 @@ const GUIDE = [
           'Each row says why it is there and what they said last. Tap Take it to make the lead yours.',
           'Call them, or open the texts, and close the sale. A sale on a lead you took is yours, at your closer share.',
         ],
-        tip: 'A business shows up 3 quiet days after the bot’s last nudge. Leads that only got the owner’s “I know them” first text stay his until they answer with interest.',
+        tip: 'A business shows up 3 quiet days after the bot’s last nudge. Partners can read the owner’s “I know them” conversations (marked Read only) but can’t act on them until they answer with interest or the bot hands them to Needs you. A gold border marks the conversations that need you.',
+        only: ['owner', 'partner'],
+      },
+      {
+        id: 'work',
+        name: 'My work',
+        what: 'A partner’s home: the three jobs in order, and what a sale pays you.',
+        how: [
+          'Tap My work at the top of the menu. A partner lands here after signing in.',
+          'Job 1 is growing the customers who already bought a flyer: offer a 3-pack, Animated or a monthly flyer.',
+          'Job 2 is Needs you: tap Take this lead on the conversation, then answer it.',
+          'Job 3 is Interested, never bought: take a lead and call it.',
+          'Closed a business? Tap + New client, type their name, cell number and order, and their pay link is texted to them at once.',
+        ],
+        tip: 'Earned this month counts the sales credited to you since the 1st, before any are taken back.',
         only: ['owner', 'partner'],
       },
       {

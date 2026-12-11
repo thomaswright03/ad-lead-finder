@@ -1,0 +1,48 @@
+/* A partner's "My work" home (app/work/page.js, Thomas 2026-12-11): what a sale is worth, then the three jobs in order. */
+.work-pay { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 18px; }
+.work-eyebrow { margin: 0; font-size: 0.72rem; font-weight: 750; letter-spacing: 0.12em; text-transform: uppercase; color: var(--muted); }
+.work-big { margin: 4px 0; font-size: clamp(1.8rem, 4vw, 2.6rem); font-weight: 780; letter-spacing: -0.03em; color: var(--accent); }
+.work-big small { font-size: 1rem; font-weight: 500; letter-spacing: 0; color: var(--muted); }
+.work-month { display: flex; gap: 12px; margin: 0; }
+.work-month > div { padding: 10px 16px; border-radius: 14px; background: color-mix(in srgb, var(--accent) 8%, transparent); }
+.work-month dt { font-size: 0.8rem; color: var(--muted); }
+.work-month dd { margin: 0; font-size: 1.4rem; font-weight: 750; font-variant-numeric: tabular-nums; }
+.work-jobs { list-style: none; margin: 16px 0 0; padding: 0; display: grid; grid-template-columns: 1.3fr 1fr 1fr; gap: 16px; }
+.work-job { display: flex; flex-direction: column; gap: 6px; margin: 0; }
+.work-job h2 { margin: 4px 0 0; }
+.work-job p { margin: 0; line-height: 1.5; }
+.work-job .btn { align-self: flex-start; margin-top: auto; }
+.work-job.main { box-shadow: var(--glow); outline: 2px solid color-mix(in srgb, var(--accent) 45%, transparent); }
+.work-step { align-self: flex-start; font-size: 0.72rem; font-weight: 750; letter-spacing: 0.1em; text-transform: uppercase; padding: 3px 10px; border-radius: 999px; background: color-mix(in srgb, var(--accent) 12%, transparent); color: var(--accent); }
+.work-n { margin: 8px 0 10px !important; }
+.work-n b { font-size: 1.9rem; font-weight: 780; letter-spacing: -0.02em; margin-right: 4px; font-variant-numeric: tabular-nums; }
+.work-n small { color: var(--muted); }
+.side-dot.brief i { width: 11px; height: 9px; border-radius: 2px; background: var(--pl-dim, currentColor); }
+.side .on .side-dot.brief i { background: var(--pl-ink, currentColor); }
+@media (max-width: 900px) { .work-jobs { grid-template-columns: 1fr; } }
+.work-head { justify-content: space-between; align-items: center; }
+.client-page .card { max-width: 860px; }
+.side-work { margin-bottom: 12px; }
+/* What to offer (app/offers/page.js, Thomas 2026-12-11). */
+.offer-open blockquote { margin: 6px 0 0; font-size: 1.08rem; line-height: 1.6; }
+.offer-h { margin: 22px 0 10px; }
+.offer-packs { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
+.offer-pack { display: flex; flex-direction: column; gap: 6px; margin: 0; }
+.offer-pack h3, .offer-lead h3 { margin: 4px 0 0; font-size: 1.3rem; }
+.offer-pack.best { box-shadow: var(--glow); outline: 2px solid color-mix(in srgb, var(--accent) 45%, transparent); }
+.offer-price { margin: 0; font-size: 2rem; font-weight: 780; letter-spacing: -0.02em; color: var(--accent); }
+.offer-price small { font-size: 0.9rem; font-weight: 500; color: var(--muted); letter-spacing: 0; }
+.offer-gets { margin: 6px 0; padding-left: 0; list-style: none; display: grid; gap: 6px; }
+.offer-gets li { padding-left: 24px; position: relative; line-height: 1.4; }
+.offer-gets li::before { content: '✓'; position: absolute; left: 0; color: #0e9f72; font-weight: 800; }
+.offer-say { margin: auto 0 0 !important; padding: 10px 12px; border-radius: 12px; background: color-mix(in srgb, var(--accent) 7%, transparent); line-height: 1.5; }
+.offer-pack p, .offer-lead p { margin: 0; }
+.offer-lead-top { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; }
+.offer-lead-top > div:first-child { display: flex; flex-direction: column; gap: 8px; }
+.offer-lead .offer-say { margin: 0 !important; }
+.offer-quals ol { margin: 8px 0 0; padding-left: 22px; display: grid; gap: 8px; }
+.offer-quals li b { display: block; }
+.offer-quals li small { color: var(--muted); }
+@media (max-width: 900px) { .offer-packs, .offer-lead-top { grid-template-columns: 1fr; } }
+.work-offer { padding: 10px 12px; border-radius: 12px; background: color-mix(in srgb, var(--accent) 7%, transparent); }
+.work-job .row .btn { margin-top: 0; }

@@ -9,6 +9,7 @@ import Nav from '@/components/Nav';
 import ScrollEnd from '@/components/ScrollEnd';
 import TagsBox from '@/components/TagsBox';
 import TextBox from '@/components/TextBox';
+import TakeLead from '@/components/TakeLead';
 import { botHandles } from '@/lib/myLeads';
 import { addLeadNote, addLeadTag, answerNow, approveDraft, releaseHold, removeLeadTag, rereadLastText, toggleStar } from '@/lib/actions';
 import { isPartner, mayCallAfterHours, requireAuth, who } from '@/lib/auth';
@@ -91,7 +92,8 @@ export default async function TextsPage({ searchParams }) {
     select distinct on (t.phone) t.phone, t.direction, t.body, t.created_at, t.status, t.error_code,
            l.id as lead_id, l.business, l.bot_hold, l.starred, l.text_ok, l.status as lead_status, l.owner,
            coalesce((select array_agg(g.tag) from lead_tags g where g.lead_id = l.id), '{}') as tags,
-           (select count(*)::int from texts u where u.phone = t.phone and u.direction = 'in' and not u.seen) as unread
+           (select count(*)::int from texts u where u.phone = t.phone and u.direction = 'in' and not u.seen) as unread,
+           ${sales ? sql`false` : sql`coalesce(public.closer_listed(l.id), false)`} as listed
     from texts t
     left join lateral (select * from leads x where regexp_replace(coalesce(x.phone, ''), '\\D', '', 'g') = t.phone
                        order by x.id desc limit 1) l on true
@@ -105,17 +107,24 @@ export default async function TextsPage({ searchParams }) {
     String(me.name || '')
       .trim()
       .toLowerCase();
-  // The owner's own "I know them" conversations are his alone until they show interest (lib/closer.js).
+  // The owner's own "I know them" conversations (lib/closer.js): a partner reads them but cannot act
+  // on them until they need a person (Thomas, 2026-12-11); a salesperson does not see them.
   const locked = level === 'owner' ? new Set() : await lockedAmong(every.map((/** @type {any} */ r) => r.lead_id).filter(Boolean));
-  const visible = every.filter((/** @type {any} */ r) => !locked.has(Number(r.lead_id)));
+  const visible = sales ? every.filter((/** @type {any} */ r) => !locked.has(Number(r.lead_id))) : every;
   const all = sales ? visible.filter(mineOnly) : visible;
   all.sort((/** @type {any} */ a, /** @type {any} */ b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime());
-  const open = asked && (!sales || all.some((/** @type {any} */ r) => r.phone === asked)) && (level === 'owner' || !(await phoneLocked(asked))) ? asked : '';
+  const open = asked && (!sales || all.some((/** @type {any} */ r) => r.phone === asked)) && (!sales || !(await phoneLocked(asked))) ? asked : '';
+  // A partner on one of the owner's locked conversations: read only (every action also refuses it, lib/access.js lockGuard).
+  const viewOnly = level !== 'owner' && Boolean(open) && (await phoneLocked(open));
+  const ro = sales || viewOnly;
   // Opening a conversation marks its replies as read.
-  if (open) await sql`update texts set seen = true where phone = ${open} and direction = 'in' and not seen`;
+  if (open && !viewOnly) await sql`update texts set seen = true where phone = ${open} and direction = 'in' and not seen`;
   const mode = await botMode();
   for (const r of all) {
     r.needs = sales ? r.tags.includes('ai-needs-human') : r.tags.some((t) => NEEDS_PERSON.includes(t));
+    r.locked = locked.has(Number(r.lead_id));
+    // Gold border (Thomas, 2026-12-11): a partner is needed here, in Needs you or Interested, never bought.
+    r.gold = !sales && !r.locked && (r.needs || Boolean(r.listed));
     r.bot =
       Boolean(r.lead_id) && botHandles({ mode, lead: { text_ok: r.text_ok, bot_hold: r.bot_hold, status: r.lead_status }, tags: r.tags, blocked: r.tags.includes('ai-opted-out') });
   }
@@ -229,7 +238,7 @@ export default async function TextsPage({ searchParams }) {
             {!rows.length && <li className="none">{all.length ? 'Nothing here.' : 'No texts yet. Conversations show up here once you or the bot send one.'}</li>}
             {rows.map((r) => (
               <li key={r.phone}>
-                <Link href={href({ c: r.phone })} className={`convo${r.phone === open ? ' on' : ''}${r.unread ? ' unread' : ''}`}>
+                <Link href={href({ c: r.phone })} className={`convo${r.phone === open ? ' on' : ''}${r.unread ? ' unread' : ''}${r.gold ? ' gold' : ''}`}>
                   {/* The picture flies between the list and the open conversation (same view-transition name). */}
                   {r.phone === open ? (
                     <Avatar name={r.business} id={r.phone} />
@@ -255,6 +264,8 @@ export default async function TextsPage({ searchParams }) {
                         </span>
                       )}
                       {r.needs && <span className="tag warn">Needs you</span>}
+                      {!r.needs && r.gold && <span className="tag gold">Interested, never bought</span>}
+                      {r.locked && <span className="tag">Read only</span>}
                       {r.bot && (
                         <span className="tag bot-chip" title="The bot is handling this conversation">
                           <span className="bot-live-dot" aria-hidden="true" /> Bot
@@ -285,7 +296,7 @@ export default async function TextsPage({ searchParams }) {
                   <Avatar name={lead?.business} id={open} />
                 </ViewTransition>
                 <h2>{name}</h2>
-                {lead && !sales && (
+                {lead && !ro && (
                   <form action={toggleStar}>
                     <input type="hidden" name="lead_id" value={lead.id} />
                     <button className={`iconbtn star${lead.starred ? ' on' : ''}`} title={lead.starred ? 'Remove star' : 'Star this conversation'}>
@@ -293,13 +304,13 @@ export default async function TextsPage({ searchParams }) {
                     </button>
                   </form>
                 )}
-                {!blocked && !lateCall && (
+                {!blocked && !lateCall && !viewOnly && (
                   <a className="btn" href={`tel:+1${open}`}>
                     Call
                   </a>
                 )}
                 {theirClock && <LeadTime zone={theirClock.zone} first={`${theirClock.time} ${theirClock.abbr}`} late={theirClock.afterHours} why={theirClock.why} />}
-                {lead && (
+                {lead && !viewOnly && (
                   <Link className="btn details-link" href={`/leads/${lead.ref}`}>
                     Details
                   </Link>
@@ -371,7 +382,7 @@ export default async function TextsPage({ searchParams }) {
                   </p>
                 )}
                 {!blocked && !lead && <p className="muted">This number is not one of your leads, so you can read it but not reply from here.</p>}
-                {!blocked && lead?.bot_hold && !sales && (
+                {!blocked && lead?.bot_hold && !ro && (
                   <form action={releaseHold} className="notice row">
                     <input type="hidden" name="lead_id" value={lead.id} />
                     <span className="grow">
@@ -380,7 +391,22 @@ export default async function TextsPage({ searchParams }) {
                     <button className="btn">Give back to bot</button>
                   </form>
                 )}
-                {!blocked && draft && !lead.bot_hold && !sales && (
+                {/* Needs you is a partner's to take (Thomas, 2026-12-11): taking it makes the lead theirs (lib/closer.js). */}
+                {!blocked && lead && partner && (tags.some((t) => NEEDS_PERSON.includes(t)) || current?.listed) && (
+                  <div className="notice row">
+                    <span className="grow">
+                      {tags.includes('closer-taken') ? (
+                        <>This lead was taken from Needs you or Interested, never bought.</>
+                      ) : (
+                        <>
+                          <b>Take this lead</b> to make it yours: a sale on it is paid at your closer share.
+                        </>
+                      )}
+                    </span>
+                    {!tags.includes('closer-taken') && <TakeLead leadId={Number(lead.id)} />}
+                  </div>
+                )}
+                {!blocked && draft && !lead.bot_hold && !ro && (
                   <form action={approveDraft} className="botdraft">
                     <input type="hidden" name="draft_id" value={draft.id} />
                     <span className="group-title">The bot wrote this {KINDS[draft.kind] || 'text'}. Edit it if you like.</span>
@@ -395,8 +421,15 @@ export default async function TextsPage({ searchParams }) {
                     </div>
                   </form>
                 )}
-                {!blocked && !cantText && lead && textNo && <p className="muted">{textNo}</p>}
-                {!blocked &&
+                {viewOnly && (
+                  <p className="notice gold-note">
+                    <b>Read only.</b> Thomas started this conversation with his &ldquo;I know them&rdquo; text. It opens to you when it lands in Needs you or Interested, never
+                    bought.
+                  </p>
+                )}
+                {!viewOnly && !blocked && !cantText && lead && textNo && <p className="muted">{textNo}</p>}
+                {!viewOnly &&
+                  !blocked &&
                   !cantText &&
                   lead &&
                   !textNo &&
@@ -472,14 +505,14 @@ export default async function TextsPage({ searchParams }) {
                   <dt>Texts</dt>
                   <dd>{blocked ? 'Blocked (do not disturb)' : cantText ? "Can't reach this number" : 'Allowed'}</dd>
                 </dl>
-                {lead && !sales && <EditDetails key={`e${lead.id}`} lead={lead} />}
+                {lead && !ro && <EditDetails key={`e${lead.id}`} lead={lead} />}
 
                 {lead && (
                   <>
                     <h4>Tags</h4>
-                    <TagsBox leadId={lead.id} tags={tags} readOnly={sales} />
+                    <TagsBox leadId={lead.id} tags={tags} readOnly={ro} />
                     {/* Read only for a salesperson here (Thomas, 2026-12-11): they reply under Needs you, nothing else. */}
-                    {!sales && (
+                    {!ro && (
                       <div className="info-actions">
                         {!tags.includes('ai-outreach-eligible') && !blocked && !sales && (
                           <form action={addLeadTag}>
@@ -511,7 +544,7 @@ export default async function TextsPage({ searchParams }) {
                     )}
 
                     <h4>Notes</h4>
-                    {!sales && (
+                    {!ro && (
                       <form action={addLeadNote} className="addnote">
                         <input type="hidden" name="lead_id" value={lead.id} />
                         <textarea name="note" rows={2} placeholder="Add a note" required />
@@ -544,13 +577,13 @@ export default async function TextsPage({ searchParams }) {
                     </ul>
                   </>
                 )}
-                {lead && (
+                {lead && !viewOnly && (
                   <Link className="btn full" href={`/leads/${lead.ref}`}>
                     Open the full lead
                   </Link>
                 )}
-                {msgs.length > 0 && !sales && <ClearConversation key={open} phone={open} name={name} own={own} />}
-                {lead && !sales && <DeleteLead key={`d${lead.id}`} leadId={lead.id} name={name} own={own} />}
+                {msgs.length > 0 && !ro && <ClearConversation key={open} phone={open} name={name} own={own} />}
+                {lead && !ro && <DeleteLead key={`d${lead.id}`} leadId={lead.id} name={name} own={own} />}
               </div>
             </>
           )}

@@ -742,9 +742,12 @@ create or replace function closer_intro(lid bigint) returns boolean language sql
                    on c.phone = right(regexp_replace(coalesce(l.phone, ''), '\D', '', 'g'), 10)
                  where l.id = lid and c.intro)
 $$;
+-- A lead the bot handed to a person ("Needs you") is open to partners too (Thomas, 2026-12-11: Drew
+-- takes care of Needs you). The tags are NEEDS_PERSON in web/lib/tags.js.
 create or replace function closer_locked(lid bigint) returns boolean language sql stable as $$
   select public.closer_intro(lid)
-     and not exists (select 1 from public.lead_tags g where g.lead_id = lid and g.tag = 'closer-taken')
+     and not exists (select 1 from public.lead_tags g where g.lead_id = lid
+                       and g.tag in ('closer-taken', 'ai-needs-human', 'ai-follow-up-promised', 'ai-liability-flag', 'ai-dnd-review-needed'))
      and not public.closer_listed(lid)
 $$;
 -- A person's share of a sale on a lead they took from "Interested, never bought" (Thomas, 2026-12-11:
