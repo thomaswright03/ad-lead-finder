@@ -2,7 +2,8 @@ import Link from 'next/link';
 import EditDetails from '@/components/EditDetails';
 import EmailBox from '@/components/EmailBox';
 import Nav from '@/components/Nav';
-import { requireAuth, who } from '@/lib/auth';
+import { mayCallAfterHours, requireAuth, who } from '@/lib/auth';
+import { afterHoursFor } from '@/lib/leadTime';
 import { botMode, botTables } from '@/lib/bot';
 import { approveEmailDraft } from '@/lib/actions';
 import { leadCols, sql, TZ, today } from '@/lib/db';
@@ -41,6 +42,8 @@ const when = (/** @type {string | Date} */ d) => (day(d) === today() ? clock(d) 
 /** @param {{ searchParams: Promise<Record<string, string>> }} props */
 export default async function EmailsPage({ searchParams }) {
   await requireAuth();
+  // Before 8 AM or after 8 PM where the business is, a salesperson's phone link is plain text (lib/leadTime.js).
+  const mayLate = await mayCallAfterHours().catch(() => false);
   await botTables();
   const sp = await searchParams;
   const q = String(sp.q || '')
@@ -254,9 +257,7 @@ export default async function EmailsPage({ searchParams }) {
                   {lead.phone && (
                     <>
                       <dt>Phone</dt>
-                      <dd>
-                        <a href={`tel:+1${lead.phone.replace(/\D/g, '')}`}>{lead.phone}</a>
-                      </dd>
+                      <dd>{afterHoursFor(lead.phone) && !mayLate ? lead.phone : <a href={`tel:+1${lead.phone.replace(/\D/g, '')}`}>{lead.phone}</a>}</dd>
                     </>
                   )}
                   <dt>Bot</dt>

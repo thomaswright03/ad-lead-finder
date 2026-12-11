@@ -368,3 +368,18 @@ main > section.rs-funnel { padding: var(--space-6); border-radius: 22px; }
 .callbtn.taken::after { display: none; }
 .callbtn.taken:hover, .callbtn.taken:active { transform: none; }
 .pill.busy { background: color-mix(in srgb, var(--warn) 18%, transparent); color: var(--warn); }
+
+/* The lead's own clock and "After hours" (lib/leadTime.js, Thomas 2026-12-11): an orange border
+   around a lead it is before 8 AM or after 8 PM for, and an asterisk on its name. */
+.lead-time { display: inline-flex; align-items: baseline; gap: 2px; font-size: var(--fs-sm, .85rem); color: var(--muted); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.lead-time-k { color: var(--muted); }
+.lead-time.late { color: var(--warn-ink); }
+.lead-time-ah { color: var(--warn); font-weight: 700; }
+.pill.after-hours { background: color-mix(in srgb, var(--warn) 18%, transparent); color: var(--warn); }
+.after-hours-star { color: var(--warn); font-weight: 800; margin-left: 2px; }
+.card.lead.after-hours { outline: 2px dashed var(--warn); outline-offset: -2px; }
+.list li.after-hours > a, .list li.after-hours .lead-card-row, tr.after-hours > td:first-child { box-shadow: inset 4px 0 0 var(--warn); }
+tr.after-hours > td:first-child { padding-left: 12px; }
+.list li.after-hours { outline: 1.5px dashed color-mix(in srgb, var(--warn) 70%, transparent); outline-offset: -1.5px; border-radius: 12px; }
+.cc-clock { margin: var(--space-2, 8px) 0 0; }
+.lead-card-foot { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--space-1, 4px) var(--space-3, 12px); }

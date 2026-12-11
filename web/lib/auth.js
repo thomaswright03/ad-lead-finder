@@ -145,6 +145,16 @@ export async function isPartner() {
   return Boolean(p?.active && p.access === 'partner');
 }
 
+/**
+ * True when the person may call a lead after hours, that is outside 8 AM to 8 PM in the lead's
+ * time zone (lib/leadTime.js): the owner and partners, not salespeople (Thomas, 2026-12-11). While
+ * the owner views as a salesperson this is false, so the owner sees what they see.
+ */
+export async function mayCallAfterHours() {
+  if (await isOwner()) return true;
+  return isPartner();
+}
+
 export async function signOut() {
   const jar = await cookies();
   const id = jar.get(COOKIE)?.value;

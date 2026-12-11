@@ -11,7 +11,9 @@ import TagsBox from '@/components/TagsBox';
 import TextBox from '@/components/TextBox';
 import { botHandles } from '@/lib/myLeads';
 import { addLeadNote, addLeadTag, answerNow, approveDraft, releaseHold, removeLeadTag, toggleStar } from '@/lib/actions';
-import { isPartner, requireAuth, who } from '@/lib/auth';
+import { isPartner, mayCallAfterHours, requireAuth, who } from '@/lib/auth';
+import LeadTime from '@/components/LeadTime';
+import { leadClock } from '@/lib/leadTime';
 import { botMode, botTables, kickOn, KINDS } from '@/lib/bot';
 import { fmtDate, leadCols, sql, TZ, today } from '@/lib/db';
 import { OUTCOMES, STATUSES } from '@/lib/outcomes';
@@ -43,10 +45,10 @@ const Avatar = ({ name, id }) => (
 );
 const pretty = (d) => `(${d.slice(0, 3)}) ${d.slice(3, 6)}-${d.slice(6)}`;
 const day = (d) => new Intl.DateTimeFormat('en-CA', { timeZone: TZ }).format(new Date(d));
-const clock = (d) => new Date(d).toLocaleTimeString('en-US', { timeZone: TZ, hour: 'numeric', minute: '2-digit' });
+const clock = (/** @type {string | Date} */ d) => new Date(d).toLocaleTimeString('en-US', { timeZone: TZ, hour: 'numeric', minute: '2-digit' });
 const dayLabel = (d) =>
   d === today() ? 'Today' : d === today(-1) ? 'Yesterday' : new Date(`${d}T12:00:00Z`).toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' });
-const when = (d) => (day(d) === today() ? clock(d) : dayLabel(day(d)));
+const when = (/** @type {string | Date} */ d) => (day(d) === today() ? clock(d) : dayLabel(day(d)));
 
 // The texting inbox: every conversation on the left, the open one in the middle, the business on the right.
 export default async function TextsPage({ searchParams }) {
@@ -118,6 +120,9 @@ export default async function TextsPage({ searchParams }) {
   const [optout] = open ? await sql`select 1 from text_optouts where phone = ${open}` : [];
   const blocked = Boolean(optout) || lead?.status === 'do_not_call';
   const cantText = open && !blocked ? await badNumber(open) : null;
+  // Their own clock; before 8 AM or after 8 PM there a salesperson gets no Call button (lib/leadTime.js).
+  const theirClock = open && !blocked ? leadClock(open) : null;
+  const lateCall = Boolean(theirClock?.afterHours) && !(await mayCallAfterHours().catch(() => false));
   const [draft] =
     lead && mode !== 'off'
       ? await sql`select id, body, kind from bot_drafts
@@ -246,11 +251,12 @@ export default async function TextsPage({ searchParams }) {
                     </button>
                   </form>
                 )}
-                {!blocked && (
+                {!blocked && !lateCall && (
                   <a className="btn" href={`tel:+1${open}`}>
                     Call
                   </a>
                 )}
+                {theirClock && <LeadTime zone={theirClock.zone} first={`${theirClock.time} ${theirClock.abbr}`} late={theirClock.afterHours} why={theirClock.why} />}
                 {lead && (
                   <Link className="btn details-link" href={`/leads/${lead.ref}`}>
                     Details
@@ -388,9 +394,7 @@ export default async function TextsPage({ searchParams }) {
                 </div>
                 <dl>
                   <dt>Phone</dt>
-                  <dd>
-                    <a href={`tel:+1${open}`}>{pretty(open)}</a>
-                  </dd>
+                  <dd>{lateCall ? pretty(open) : <a href={`tel:+1${open}`}>{pretty(open)}</a>}</dd>
                   {lead?.email && (
                     <>
                       <dt>Email</dt>
