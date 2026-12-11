@@ -153,3 +153,21 @@ export const saysYes = (body) =>
       .replace(/\s+/g, ' ')
       .trim(),
   );
+
+/** A plain "yes, that's us" to "Is this <business>?": "Yes.", "Yes it is", "yep this is", "speaking",
+ *  "correct", "sí, soy yo". The whole message and nothing else, so it needs no AI reading and the intro
+ *  goes out the moment it arrives (Thomas, 2026-12-11: Niki waited 6 minutes for a bot run). Anything
+ *  more ("yes who is this?", "yes but we're closed") still goes to the AI.
+ * @param {string} body */
+export const confirmsItIsThem = (body) =>
+  /^(?:(?:yes|yess|yesss|yeah|yea|ya|yep|yup|yes sir|yes maam|yes mam|correct|thats right|that is right|si|claro)(?: (?:it is|this is|its|it is indeed|indeed|this is it|thats us|that is us|this is they|we are|it sure is|sir|maam|speaking|correct|thats correct|you got it|you got em|soy yo|es|somos nosotros|si))?|(?:this is|it is|its|speaking|this is she|this is he|thats us|that is us|thats me|this is me|you got it|you got em|correct|soy yo|si es|es correcto|somos nosotros))$/.test(
+    String(body || '')
+      .trim()
+      .toLowerCase()
+      .normalize('NFD')
+      .replace(/[̀-ͯ]/g, '')
+      .replace(/['’]/g, '')
+      .replace(/[^a-z ]/g, ' ')
+      .replace(/\s+/g, ' ')
+      .trim(),
+  );

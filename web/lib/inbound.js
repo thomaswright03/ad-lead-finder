@@ -1,5 +1,5 @@
 import { botMode, deliver, startBotRun } from './bot';
-import { afterHello, afterYes, consentFor, examplePictures, introMessage, isHello, isSpanish, recordYes, saysNo, saysYes } from './consent';
+import { afterHello, afterYes, confirmsItIsThem, consentFor, examplePictures, introMessage, isHello, isSpanish, recordYes, saysNo, saysYes } from './consent';
 import { isSpanishAsk } from './consentWords.js';
 import { introTemplate } from './knowThem';
 import { sql, today } from './db';
@@ -179,8 +179,9 @@ export async function handleInbound({ lead, phone, body, textId, send }) {
     const notThem = first && (saysNo(said) || /\b(wrong number|wrong person)\b/i.test(said));
     const forPerson = reasons.filter((r) => r !== 'possible wrong number');
     // "I know them" (Thomas, 2026-12-11): the bot's AI reads the answer first (a bot run picks a label,
-    // applyReadings below acts on it). A reply a person must read still goes straight to them.
-    if (intro && !forPerson.length && mode !== 'off' && !tags.includes('ai-needs-human') && !(await oldIntroSent(phone))) {
+    // applyReadings below acts on it). A reply a person must read still goes straight to them. A plain
+    // "Yes it is" needs no reading: the intro goes out now, not after a bot run (Niki waited 6 minutes).
+    if (intro && !confirmsItIsThem(said) && !forPerson.length && mode !== 'off' && !tags.includes('ai-needs-human') && !(await oldIntroSent(phone))) {
       await sql`update text_consents set reading = 'pending', reading_text_id = ${textId} where phone = ${phone} and yes_at is null`;
       await startBotRun({ phone }).catch(logged('inbound: startBotRun()', false));
       return 'reading_answer';
