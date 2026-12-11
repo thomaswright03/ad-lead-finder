@@ -41,7 +41,10 @@ Resend emails the finished flyer to the customer; the owner gets alerts
   GitHub Actions secrets for the workflows. There is no `.env` file.
 - **Secrets, by place** (every variable is explained in "Every setting" below and in `site/README.md`):
   - GitHub Actions secrets: `DATABASE_URL`, `CLAUDE_CODE_OAUTH_TOKEN`, and `BACKUP_PASSPHRASE` (required: the nightly backup fails without it rather than saving an unencrypted copy)
-    (encrypts the nightly database copy).
+    (encrypts the nightly database copy). Also set `RESEND_API_KEY`, `EMAIL_FROM` and `BOT_ALERT_TO` there
+    (the same values as in the calling app's Vercel project), in this repository and in
+    `ad-lead-search`: a job that cannot reach the database cannot record its failure, so these three
+    are the only way it can email the owner. Without them such a failure shows only in the Actions tab.
   - Vercel, calling app: `DATABASE_URL`, `APP_PASSWORD`, `ADMIN_USER`, `ADMIN_PASSWORD`,
     `ADMIN_STATUS_TOKEN`, `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, `TWILIO_FROM`, `RESEND_API_KEY`,
     `EMAIL_FROM`, `BOT_ALERT_TO`, `GITHUB_REPO`, `GITHUB_DISPATCH_TOKEN`, `PIN`.
@@ -242,7 +245,7 @@ production database). The browser tests (`e2e/`) start both built apps on a thro
 (`E2E_DATABASE_URL`) with every outside service unset, and check the home page's example flyers keep
 their 9:16 shape, the order form, the call queue, paging, and that `/admin` shows Down without a
 database. `npm run typecheck` checks `lib/`, `app/` and `components/` in both apps with strict null
-checks (JSDoc types, `tsconfig.check.json`). All of this runs on every pull request (`.github/workflows/ci.yml`, no secrets; CI starts
+checks (JSDoc types, `tsconfig.check.json`). All of this runs on every pull request, once (`.github/workflows/ci.yml`, no secrets; it does not run again on the push to `main`; CI starts
 its own Postgres). CI stops a merge only while the branch rule on `main` requires "Python tests", "web (lint, test, build)",
 "site (lint, test, build)" and "Browser tests (both apps)" (GitHub > Settings > Rules). If that rule
 is off, check all four are green before merging: a red build can ship if nobody looks.

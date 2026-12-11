@@ -320,3 +320,55 @@ test('the status JSON names the product and keeps the CAO format fields on every
   assert.ok(s.functions.some((f) => f.key === 'switches' && f.tier === 'basic'));
   assert.ok(s.functions.some((f) => f.key === 'emails' && f.tier === 'important'));
 });
+
+test(
+  'a row checked live and passing reports this moment as its last success; a failing one does not',
+  { skip: !process.env.TEST_DATABASE_URL && 'TEST_DATABASE_URL not set' },
+  async () => {
+    const { default: postgres } = await import('postgres');
+    const { databaseRows } = await import('../lib/statusCore.js');
+    const { applySchema } = await import('./applySchema.mjs');
+    const now = new Date('2026-12-11T09:00:00Z');
+    const sql = postgres(process.env.TEST_DATABASE_URL, { max: 2, onnotice: () => {} });
+    try {
+      await applySchema(sql);
+      const rows = await databaseRows(sql, now);
+      const db = rows.find((r) => r.key === 'database');
+      assert.equal(db.status, 'ok');
+      assert.equal(db.last_success, now.toISOString()); // before: null, shown as "Last success: never"
+      assert.ok(!('live' in db)); // the marker stays inside; the page's format is unchanged
+    } finally {
+      await sql.end();
+    }
+    const dead = postgres('postgresql://127.0.0.1:9/none', { max: 1, connect_timeout: 2, backoff: () => 0.1 });
+    try {
+      const rows = await databaseRows(dead, now);
+      const db = rows.find((r) => r.key === 'database');
+      assert.equal(db.status, 'down');
+      assert.equal(db.last_success, null);
+    } finally {
+      await dead.end({ timeout: 1 });
+    }
+  },
+);
+
+test('the database not answering is told apart from being signed out', async () => {
+  const { default: postgres } = await import('postgres');
+  const { dbAnswers, OUTAGE_WORDS } = await import('../lib/outage.js');
+  const dead = postgres('postgresql://127.0.0.1:9/none', { max: 1, connect_timeout: 2, backoff: () => 0.1 });
+  try {
+    assert.equal(await dbAnswers(dead), false);
+  } finally {
+    await dead.end({ timeout: 1 });
+  }
+  if (process.env.TEST_DATABASE_URL) {
+    const sql = postgres(process.env.TEST_DATABASE_URL, { max: 1, onnotice: () => {} });
+    try {
+      assert.equal(await dbAnswers(sql), true);
+    } finally {
+      await sql.end();
+    }
+  }
+  assert.match(OUTAGE_WORDS, /not saved/);
+  assert.match(OUTAGE_WORDS, /Try again/);
+});

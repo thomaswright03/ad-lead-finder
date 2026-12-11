@@ -13,11 +13,14 @@ import {
   payoutsUnlocked,
   requireAuth,
   requireOwner,
+  session,
+  signedOutByOutage,
   signIn,
   signOut,
   unlockPayouts,
   who,
 } from './auth';
+import { OUTAGE_WORDS } from './outage.js';
 import { runDaily } from './daily';
 import { sql, today } from './db';
 import { parseList } from './importLeads';
@@ -130,6 +133,9 @@ export async function logOutcome(form) {
 
 /** logOutcome that says why a tap was refused, for the call card. @param {FormData} form */
 export async function tryOutcome(form) {
+  // The database not answering would otherwise send the caller to the sign-in page and drop the tap:
+  // say so instead, and the card keeps the tap with a Try again button (review round 18).
+  if (!(await session().catch(() => null)) && (await signedOutByOutage())) return { error: OUTAGE_WORDS, retry: true };
   await requireAuth();
   const why = await outcomeRefusal(form);
   if (why) return { error: why };
