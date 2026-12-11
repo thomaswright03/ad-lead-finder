@@ -278,12 +278,11 @@ export async function databaseRows(sql, now = new Date()) {
   const runs = await sql`select job, started_at, finished_at, result, leads, target, counts, detail, url from job_runs
                          where finished_at > now() - interval '8 days' order by finished_at desc limit 400`.catch(logged('status page: recent job runs', []));
   const of = (job) => runs.filter((r) => r.job === job);
-  const settings = Object.fromEntries(
-    (await sql`select key, value from bot_settings where key in ('mode', 'flyer_email_hold', 'backup_restore_tested')`.catch(logged('status page: settings', []))).map((r) => [
-      r.key,
-      r.value,
-    ]),
+  // null when the settings could not be read: the switches row is then Down, never a guessed OK.
+  const settingRows = await sql`select key, value from bot_settings where key in ('mode', 'flyer_email_hold', 'backup_restore_tested', 'pause_all')`.catch(
+    logged('status page: settings', null),
   );
+  const settings = Object.fromEntries((settingRows || []).map((r) => [r.key, r.value]));
   const out = {};
 
   out.database = db;
@@ -474,12 +473,129 @@ export async function databaseRows(sql, now = new Date()) {
     return { ...base, status: 'ok', detail };
   });
 
-  out.switches = {
-    status: 'ok',
-    detail: `Texting bot: ${{ off: 'Off', drafts: 'Drafts only', on: 'On' }[settings.mode] || 'Off'}. Flyer emails to customers: ${settings.flyer_email_hold === 'on' ? 'ON HOLD (wait for you)' : 'sent as soon as a flyer is made'}.`,
-  };
+  out.switches = switchesState(settingRows);
+
+  // Key: the follow-up nudges (the drip), written by the hourly text bot run for texts and emails.
+  out.drip = await timed(async () => {
+    const [d] = await sql`select
+        (select count(*) from bot_drafts where kind like 'followup%' and created_at > now() - interval '7 days')::int as texts,
+        (select count(*) from emails where direction = 'out' and kind like 'nudge%' and created_at > now() - interval '7 days')::int as emails,
+        greatest((select max(sent_at) from bot_drafts where kind like 'followup%' and status = 'sent'),
+                 (select max(created_at) from emails where direction = 'out' and kind like 'nudge%' and status = 'sent')) as last`;
+    return dripState(jobState('text-bot', of('text-bot'), now), settings, d);
+  });
+
+  // Key: Twilio's delivery reports on the texts we send (/api/twilio/status). Reads counts only.
+  out.text_delivery = await timed(async () => {
+    const [d] = await sql`select count(*)::int as sent,
+        count(*) filter (where status in ('delivered', 'read', 'undelivered', 'failed', 'canceled'))::int as reported,
+        count(*) filter (where status in ('undelivered', 'failed', 'canceled'))::int as failed,
+        (select max(created_at) from texts where direction = 'out' and status in ('delivered', 'read')) as last
+      from texts where direction = 'out' and sid is not null
+        and created_at > now() - interval '3 days' and created_at < now() - interval '1 hour'`;
+    return deliveryState(d);
+  });
 
   return DB_ROWS.map(([key, tier, name]) => row(key, tier, name, out[key] || { status: 'unknown', detail: 'Not checked.' }, now));
+}
+
+/**
+ * The kill switch and the other owner switches, from the bot_settings rows (null when they could not
+ * be read). Paused everything is a Warning: on purpose, but nothing goes out while it is on.
+ */
+/** @param {{ key: string, value: string }[] | null} rows */
+export function switchesState(rows) {
+  if (!rows) return { status: 'down', detail: 'The settings could not be read from the database, so the switches are not known. Check the Database row.' };
+  const s = Object.fromEntries(rows.map((r) => [r.key, r.value]));
+  const rest = `Texting bot: ${{ off: 'Off', drafts: 'Drafts only', on: 'On' }[s.mode] || 'Off'}. Flyer emails to customers: ${s.flyer_email_hold === 'on' ? 'ON HOLD (wait for you)' : 'sent as soon as a flyer is made'}.`;
+  if (s.pause_all === 'on')
+    return {
+      status: 'warning',
+      detail: `Pause everything (the kill switch) is ON: no texts, emails, flyers or lead searches run. Turn it off in Settings when you are ready. ${rest}`,
+    };
+  return { status: 'ok', detail: `Pause everything (the kill switch) is off. ${rest}` };
+}
+
+/**
+ * The follow-up nudges row: the text bot run's state (s, from jobState), the settings and
+ * d = { texts, emails, last }: nudges written in the last 7 days and when the last one went out.
+ */
+/** @param {any} s @param {Record<string, string>} settings @param {any} d */
+export function dripState(s, settings, d) {
+  const base = { last_success: iso(d?.last), last_run: s.last_run, next_expected_run: s.next_expected_run };
+  const written = `${d?.texts || 0} text nudge${d?.texts === 1 ? '' : 's'} and ${d?.emails || 0} email nudge${d?.emails === 1 ? '' : 's'} written in the last 7 days.`;
+  if (settings.pause_all === 'on') return { ...base, status: 'warning', detail: `Everything is paused (Settings), so no nudges go out. ${written}` };
+  const mode = ['off', 'drafts', 'on'].includes(settings.mode) ? settings.mode : 'off';
+  if (mode === 'off') return { ...base, status: 'ok', detail: `The bot is switched Off on purpose, so no nudges are written. ${written}` };
+  if (s.status === 'down' || s.status === 'unknown') return { ...base, status: s.status, detail: `Nudges are written by the hourly texting bot run: ${s.detail} ${written}` };
+  return { ...base, status: 'ok', detail: written };
+}
+
+/** The text delivery reports row, from d = { sent, reported, failed, last } over the last 3 days. */
+/** @param {any} d */
+export function deliveryState(d) {
+  const base = { last_success: iso(d?.last) };
+  const sent = d?.sent || 0;
+  if (!sent) return { ...base, status: 'unknown', detail: 'No texts were sent in the last 3 days, so there is no delivery report to check.' };
+  if (!d.reported && sent >= 3)
+    return {
+      ...base,
+      status: 'warning',
+      detail: `None of the ${sent} texts sent in the last 3 days got a delivery report from Twilio, so texts that never arrive are not caught. Check TEXT_STATUS_URL in Vercel (it must end in /api/twilio/status).`,
+    };
+  if (sent >= 5 && d.failed / sent > 0.3)
+    return {
+      ...base,
+      status: 'warning',
+      detail: `${d.failed} of ${sent} texts sent in the last 3 days did not arrive (landlines, dead numbers or carrier filtering). See the Texts page for the reasons.`,
+    };
+  return { ...base, status: 'ok', detail: `${d.reported} of ${sent} texts sent in the last 3 days have Twilio's report; ${d.failed} did not arrive.` };
+}
+
+/**
+ * The calling app's "Emails to leads go out" row. env = { ready, postal, paused } and
+ * d = { stuck, last_sent, last_failed, failed_why, bounced } from the emails table.
+ */
+/** @param {{ ready: boolean, postal: boolean, paused: boolean }} env @param {any} d */
+export function leadEmailsState(env, d) {
+  const base = { last_success: iso(d?.last_sent) };
+  if (!env.ready) return { ...base, status: 'down', detail: 'RESEND_API_KEY or EMAIL_FROM is missing on the calling app, so no email can go to a lead.' };
+  if (!env.postal)
+    return { ...base, status: 'down', detail: 'EMAIL_POSTAL_ADDRESS is missing on the calling app; every email to a lead is refused until it is set (the law requires it).' };
+  if (env.paused) return { ...base, status: 'warning', detail: 'Everything is paused (Settings), so no email goes to a lead.' };
+  if (d.stuck)
+    return {
+      ...base,
+      status: 'down',
+      detail: `${d.stuck} bot email${d.stuck === 1 ? ' has' : 's have'} waited over 30 minutes to be sent. Check the Emails page and the Bot page.`,
+    };
+  if (d.last_failed && (!d.last_sent || new Date(d.last_failed) > new Date(d.last_sent)))
+    return {
+      ...base,
+      status: 'down',
+      detail: `The last email to a lead failed (${d.failed_why || 'Resend refused it'}) and none has gone out since. Check the Resend key and domain.`,
+    };
+  const bounced = d.bounced ? ` ${d.bounced} bounced in the last 7 days.` : '';
+  return { ...base, status: 'ok', detail: d.last_sent ? `Email is set up and the last email went out.${bounced}` : 'Email is set up. No email has been sent to a lead yet.' };
+}
+
+/**
+ * The Resend webhook row (replies, delivered and bounced reports). env = { secret } and
+ * d = { sent, reported, last_in } over the last 7 days.
+ */
+/** @param {{ secret: boolean }} env @param {any} d */
+export function emailWebhookState(env, d) {
+  const base = { last_success: iso(d?.last_in) };
+  if (!env.secret) return { ...base, status: 'down', detail: 'RESEND_WEBHOOK_SECRET is missing on the calling app, so every reply and bounce report Resend sends is refused.' };
+  if (d.sent >= 3 && !d.reported)
+    return {
+      ...base,
+      status: 'warning',
+      detail: `Resend has reported on none of the ${d.sent} emails sent in the last 7 days. Check that Resend's webhook points to /api/email/inbound with email.received, email.delivered and email.bounced.`,
+    };
+  if (!d.sent && !d.last_in)
+    return { ...base, status: 'unknown', detail: 'The webhook secret is set, but no email was sent or received in the last 7 days, so it could not be confirmed.' };
+  return { ...base, status: 'ok', detail: `${d.reported} of ${d.sent} emails sent in the last 7 days have Resend's report.` };
 }
 
 // [key, tier, name], in the order they are shown.
@@ -495,15 +611,19 @@ export const DB_ROWS = [
   ['job_orders', 'key', 'Flyer runs on GitHub'],
   ['golden', 'key', 'AI quality check (golden set)'],
   ['claude', 'key', 'Claude Code sign-in (flyers and bot texts)'],
+  ['drip', 'key', 'Follow-up nudges (texts and emails at 23 hours and 3 days)'],
+  ['text_delivery', 'key', 'Text delivery reports (Twilio)'],
   ['database', 'basic', 'Database (Neon)'],
   ['backup', 'basic', 'Database backup and restore'],
-  ['switches', 'basic', 'Bot switch and flyer-email hold'],
+  ['switches', 'basic', 'Pause everything (kill switch), bot switch and flyer-email hold'],
 ];
 // The rows each app checks itself, so the other can show them (or Unknown when it can't ask).
 export const APP_ROWS = {
   web: [
     ['calls', 'important', 'Calls can be logged (calling app)'],
     ['texting', 'important', 'Texts to leads go out'],
+    ['emails', 'important', 'Emails to leads go out'],
+    ['email_webhook', 'key', 'Email replies and bounce reports (Resend webhook)'],
     ['alerts_app', 'key', 'Owner alert emails (calling app)'],
     ['twilio', 'basic', 'Text messages (Twilio)'],
     ['signin_app', 'basic', 'Calling app sign-in'],
@@ -578,6 +698,7 @@ export const NEEDS = {
   flyers_made: ['github', 'claude', 'job_orders'],
   flyers_emailed: ['resend'],
   texting: ['twilio'],
+  text_delivery: ['twilio'],
 };
 
 /** Marks each row whose prerequisite is Down as Down itself, naming the prerequisite and what to fix. */

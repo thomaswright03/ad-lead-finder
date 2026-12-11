@@ -1,7 +1,8 @@
 import { sql } from './db';
 import { mailOn } from './mail';
 import { ensureSchema } from './schema';
-import { appRows, assemble, databaseRows, otherAppUrl, plainError, remoteRows } from './statusCore';
+import { appRows, assemble, databaseRows, emailWebhookState, leadEmailsState, otherAppUrl, plainError, remoteRows } from './statusCore';
+import { paused } from './settings';
 import { twilioOn } from './twilio';
 import { logged } from './log.js';
 
@@ -73,6 +74,34 @@ const CHECKS = {
     }
     return { ...base, status: 'ok', detail: ok ? 'Twilio is active and the last text went out.' : 'Twilio is active. No text has been sent yet.' };
   },
+  // Important: emails to leads (the "Requested an email" button, the email bot and its nudges).
+  // Reads the emails table and this app's settings; sends nothing.
+  emails: async () => {
+    await ensureSchema();
+    const [d] = await sql`select
+        count(*) filter (where status = 'queued' and created_at < now() - interval '30 minutes')::int as stuck,
+        max(created_at) filter (where status = 'sent') as last_sent,
+        max(created_at) filter (where status = 'failed') as last_failed,
+        (select error from emails where direction = 'out' and status = 'failed' order by created_at desc limit 1) as failed_why,
+        count(*) filter (where delivery = 'bounced' and created_at > now() - interval '7 days')::int as bounced
+      from emails where direction = 'out'`;
+    const env = {
+      ready: Boolean(process.env.RESEND_API_KEY && process.env.EMAIL_FROM),
+      postal: Boolean(String(process.env.EMAIL_POSTAL_ADDRESS || '').trim()),
+      paused: await paused(),
+    };
+    return leadEmailsState(env, d);
+  },
+  // Key: Resend's webhook (/api/email/inbound) brings replies and delivered/bounced reports.
+  email_webhook: async () => {
+    await ensureSchema();
+    const [d] = await sql`select
+        count(*) filter (where direction = 'out' and status = 'sent' and resend_id is not null and created_at < now() - interval '1 hour')::int as sent,
+        count(*) filter (where direction = 'out' and status = 'sent' and delivery is not null and created_at < now() - interval '1 hour')::int as reported,
+        max(created_at) filter (where direction = 'in') as last_in
+      from emails where created_at > now() - interval '7 days'`;
+    return emailWebhookState({ secret: Boolean(process.env.RESEND_WEBHOOK_SECRET) }, d);
+  },
   signin_app: async () =>
     process.env.APP_PASSWORD
       ? { status: 'ok', detail: 'The app password is set; people sign in with their own passwords.' }
@@ -87,11 +116,11 @@ const CHECKS = {
 };
 
 /** This app's own rows only (what the order site asks for). */
-export const localStatus = async (now = new Date()) => assemble('Lead calls (calling app)', await appRows('web', CHECKS, now), now);
+export const localStatus = async (now = new Date()) => assemble('Wright AI Flyer Service (calling app)', await appRows('web', CHECKS, now), now);
 
 /** Everything: the shared rows, this app's rows and the order site's rows. */
 export async function fullStatus(now = new Date()) {
   await ensureSchema().catch(logged('status: ensureSchema()', {}));
   const [shared, mine, site] = await Promise.all([databaseRows(sql, now), appRows('web', CHECKS, now), remoteRows('site', SITE(), now)]);
-  return assemble('Wright AI Solutions: lead calls, texting bot and order site', [...shared, ...mine, ...site], now);
+  return assemble('Wright AI Flyer Service', [...shared, ...mine, ...site], now);
 }
