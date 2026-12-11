@@ -4,6 +4,7 @@
 export const LATEST = {
   date: 'December 11, 2026 ("I know them" button; security round 5 and review round 18 fixes)',
   frontend: [
+    'New Bottleneck page in the side menu, under Results (owner and partners). Type in new leads a day, "I know them" texts a day, texts per sale, the average price and a monthly goal. A hose beside the numbers carries leads down to dollars and is clamped in red at the number that is holding revenue back, and each number shows what one more of it adds to a month. The numbers are kept in your browser; the page reads nothing from the database.',
     'Before the first text to a number, Twilio checks what kind of line it is (once per number, $0.008). A landline, or a number that does not exist, is not texted: the lead gets the red "Can\'t text" pill and comes back to Call today so you can ask for a cell number. After the check, the call card shows the line type in a small pill (Cell phone, Internet phone, ...).',
     'Every lead card with a phone number has an "I know them" button that only the owner sees. It shows the exact texts first, then sends only the first question ("Is this <business>?"). When they answer (anything but no or wrong number), the intro goes out with three Animated example videos, then the bot takes over. After 8 PM or before 8 AM their time the first text waits for the bot\'s first run after 8 AM.',
     'Settings has a new "Text scripts" box with both wordings, the first question and the intro. COMPANY NAME fills itself in (without LLC or Inc.).',

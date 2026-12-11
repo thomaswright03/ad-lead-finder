@@ -8,6 +8,7 @@ import './revamp.css';
 import './alive.css';
 import './start.css';
 import './leadership.css';
+import './bottleneck.css';
 
 export const metadata = { title: { default: 'Lead calls', template: '%s · Lead calls' }, robots: { index: false, follow: false } };
 export const viewport = {

@@ -9,7 +9,7 @@ import { dncTable } from '@/lib/dnc';
 import { OPEN } from '@/lib/outcomes';
 import { pipelineCounts } from '@/lib/pipeline';
 import { stops, WHO } from '@/lib/pipelineWords';
-import { HELP, LEADERSHIP, placeOf, PROFILE, RESULTS, SALES_HIDDEN_STEPS, SETTINGS, tabsFor } from '@/lib/steps';
+import { BOTTLENECK, HELP, LEADERSHIP, placeOf, PROFILE, RESULTS, SALES_HIDDEN_STEPS, SETTINGS, tabsFor } from '@/lib/steps';
 import { tourKey, tourState } from '@/lib/tour';
 import { tourFor, welcomeFor } from '@/lib/tourWords';
 import { watchNow } from '@/lib/watchdog';
@@ -99,7 +99,10 @@ export default async function Nav({ current, wide }) {
   const tabs = tabsFor(place, level);
   const at = list.findIndex((s) => s.key === place);
   const title =
-    at >= 0 ? list[at].name : ({ [SETTINGS.key]: SETTINGS.name, [PROFILE.key]: PROFILE.name, [LEADERSHIP.key]: LEADERSHIP.name, [HELP.key]: HELP.name }[place] ?? RESULTS.name);
+    at >= 0
+      ? list[at].name
+      : ({ [BOTTLENECK.key]: BOTTLENECK.name, [SETTINGS.key]: SETTINGS.name, [PROFILE.key]: PROFILE.name, [LEADERSHIP.key]: LEADERSHIP.name, [HELP.key]: HELP.name }[place] ??
+        RESULTS.name);
   // The Get Started welcome on a person's first visit (lib/tour.js), and the tour it offers.
   const tour = await tourState(seen);
   // The welcome and tour for the owner, a partner or a salesperson (who sees fewer steps).
@@ -154,6 +157,22 @@ export default async function Nav({ current, wide }) {
             <span className="side-name">{RESULTS.name}</span>
           </Link>
         </div>
+        {!sales && (
+          <div className={`side-rest${place === BOTTLENECK.key ? ' on' : ''}`}>
+            <Link
+              href={BOTTLENECK.href}
+              className="side-link"
+              title="Bottleneck: which number is holding the money back"
+              aria-current={place === BOTTLENECK.key ? 'page' : undefined}
+            >
+              {place === BOTTLENECK.key && <Glide name="side-glide" className="side-glide" />}
+              <span className="side-dot pinch">
+                <i />
+              </span>
+              <span className="side-name">{BOTTLENECK.name}</span>
+            </Link>
+          </div>
+        )}
         <div className={`side-rest${place === PROFILE.key ? ' on' : ''}`}>
           <Link href={PROFILE.href} className="side-link" title="My profile: my leads, contact and payout method" aria-current={place === PROFILE.key ? 'page' : undefined}>
             {place === PROFILE.key && <Glide name="side-glide" className="side-glide" />}
