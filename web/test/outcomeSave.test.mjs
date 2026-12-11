@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { applySchema } from './applySchema.mjs';
 import postgres from 'postgres';
 import { REPEAT_SECONDS, saveOutcome } from '../lib/outcomeSave.js';
 import { MAX_TRIES, OPEN } from '../lib/outcomes.js';
@@ -11,7 +11,7 @@ const url = process.env.TEST_DATABASE_URL;
 test('a double tap, two tabs or a retry log one outcome and one attempt', { skip: !url && 'TEST_DATABASE_URL not set' }, async () => {
   const sql = postgres(url, { max: 4, onnotice: () => {} });
   try {
-    await sql.unsafe(readFileSync(new URL('../../db/schema.sql', import.meta.url), 'utf8'));
+    await applySchema(sql);
     const [{ id }] = await sql`insert into leads (page_id, business, phone) values (${`outcome-test-${Date.now()}`}, 'Outcome Test Co', '602-555-0101') returning id`;
     const tap = () => saveOutcome(sql, { id, key: 'no_answer', status: 'attempted', follow: '2026-12-09', by: 'Tester' });
     const saved = await Promise.all([tap(), tap(), tap()]); // three at once, as a double tap plus a retry would

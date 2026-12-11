@@ -14,7 +14,7 @@ import {
   stopNeedsPersonReasons,
   stopRequestReason,
 } from './safety';
-import { addNote, addTag, funnel, tagsOf } from './tags';
+import { addNote, addTag, funnel, removeTag, tagsOf, TEXT_DRIP_ROUND } from './tags';
 import { twilioOn } from './twilio';
 import { logged } from './log.js';
 
@@ -93,7 +93,11 @@ export async function handleInbound({ lead, phone, body, textId, send }) {
     return stopReason ? 'opted_out_unknown_number' : 'unknown_number';
   }
   await funnel(lead.id, 'responded');
-  const tags = await tagsOf(lead.id);
+  // Any text from them starts the drip over: 2 new nudges if they go quiet again (Thomas, 2026-12-10).
+  /** @type {string[]} */
+  const had = await tagsOf(lead.id);
+  for (const t of had.filter((/** @type {string} */ x) => TEXT_DRIP_ROUND.includes(x))) await removeTag(lead.id, t);
+  const tags = had.filter((/** @type {string} */ x) => !TEXT_DRIP_ROUND.includes(x));
   const mode = await botMode().catch(logged('inbound: botMode()', 'off'));
   const usual = async () => {
     await sql`insert into activities (lead_id, outcome, notes) values (${lead.id}, 'text_reply', ${body.slice(0, 200) || '(a picture)'})`;

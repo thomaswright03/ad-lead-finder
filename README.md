@@ -259,9 +259,11 @@ The calling app has an **Import** page (paste a list or a CSV; tick the box only
 it said yes to texts) and a **Bot** page with a three-way switch: Off, Drafts only, On.
 
 - The bot works only on leads tagged `ai-outreach-eligible` (ticking "OK to text" adds the tag).
-  It sends one fixed opening text, answers their replies, nudges once after a day of silence and
-  once more a week later, then stops. It never touches anyone without the tag.
-- Replies and nudges are written by Claude Code on your Claude plan in the `Text bot` GitHub
+  It sends one fixed opening text and answers their replies. When they go quiet it sends nudge 1
+  after 23 hours and nudge 2 three days later (fixed wording, leadfinder/textbot.py NUDGES); any
+  text from them starts that over. Emails get the same drip (leadfinder/emailbot.py).
+  It never touches anyone without the tag.
+- Replies are written by Claude Code on your Claude plan in the `Text bot` GitHub
   Actions run (`leadfinder/textbot.py`, secrets `DATABASE_URL` and `CLAUDE_CODE_OAUTH_TOKEN`; no
   API key). The run only saves drafts. The calling app sends them: when you press Send (Drafts
   only), or by itself (On). Replies go out at any hour; first texts and nudges only 8 AM to 8 PM where the business is (by area code, see "Area codes we call").
@@ -327,7 +329,7 @@ lead, and removing one undoes what it stands for. Your own tags are allowed; the
 | --- | --- |
 | `ai-outreach-eligible` | They said yes to texts. The bot may text first and answers replies. |
 | `ai-outreach-sent` | The bot's first text went out. |
-| `ai-followup-1-sent`, `ai-followup-2-sent` | The first nudge (after a day) and the last (a week later) went out. |
+| `ai-followup-1-sent`, `ai-followup-2-sent` | Nudge 1 (after 23 hours) and nudge 2 (3 days later) went out. Removed when they text. |
 | `ai-followups-stopped` | No more nudges (they said no, or asked not to be followed up). The bot still answers. |
 | `ai-needs-human` | A person has the conversation. The bot writes nothing until the tag is removed. |
 | `ai-follow-up-promised` | The bot told them a person would do something. Do it, then remove the tag. |

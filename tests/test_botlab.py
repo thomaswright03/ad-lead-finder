@@ -87,10 +87,14 @@ def test_a_blocked_draft_shows_what_claude_wrote():
     assert l.status() == "waiting" and "I guarantee more calls" in l.items[-1]["detail"]
 
 
-def test_two_nudges_and_never_a_third():
+def test_two_nudges_then_a_text_from_them_starts_over():
     l = lab()
     l.quiet(), l.quiet(), l.quiet()
     assert outs(l)[2:] == ["nudge 1", "nudge 2"] and "ai-followup-2-sent" in l.tags
+    l.say("sorry, busy week")
+    assert "ai-followup-1-sent" not in l.tags and "ai-followup-2-sent" not in l.tags
+    l.quiet()
+    assert outs(l)[-1] == "nudge 1"
 
 
 def test_other_instructions_are_used_only_when_set():

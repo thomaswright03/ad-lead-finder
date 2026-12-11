@@ -61,3 +61,10 @@ def test_the_no_do_not_call_check_rule_matches():
     body = src[src.index("export async function dncFor") :].split("\n}\n")[0]
     assert "outsideArea(phone)" in body and "source = 'screenshot'" in body and "isTestPhone(phone)" in body
     assert botsql.NO_CHECK in botsql.NEED_HELLO and botsql.TEST_PHONE in botsql.NEED_HELLO
+
+
+def test_the_email_nudge_wording_matches():
+    from leadfinder import emailbot as eb
+
+    js = node("web", "import { EMAIL_NUDGES } from './web/lib/emailWords.js'; console.log(JSON.stringify(Object.fromEntries(EMAIL_NUDGES.map((t) => [t.id, t.text]))));")
+    assert js == eb.EMAIL_NUDGES

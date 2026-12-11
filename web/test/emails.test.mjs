@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { EMAIL_TEMPLATES, cleanEmail, emailBlock, filledEmails, footer, isEmail, mergeTemplates } from '../lib/emailWords.js';
+import { EMAIL_NUDGES, EMAIL_TEMPLATES, cleanEmail, emailBlock, filledEmails, footer, isEmail, mergeNudges, mergeTemplates } from '../lib/emailWords.js';
 import { CALL_FLOW, CALL_HINTS, OUTCOMES } from '../lib/outcomes.js';
 
 const lead = { id: 7, business: 'Ace Fence', email: 'owner@acefence.com', status: 'messaged', lazy_reasons: 'no offer' };
@@ -272,6 +272,44 @@ test('a typed address is checked for a mail server; DNS trouble never blocks a s
   );
 });
 
+test('an email nudge threads under our last email; their reply drops an unsent nudge', { skip: !url && 'TEST_DATABASE_URL not set' }, async () => {
+  process.env.DATABASE_URL = url;
+  const before = { ...process.env };
+  Object.assign(process.env, { RESEND_API_KEY: 're_test', EMAIL_FROM: 'Wright AI <hi@wrightaisolutions.org>', EMAIL_POSTAL_ADDRESS: '123 Main St', APP_URL: 'https://app.test' });
+  const { sql } = await import('../lib/db.js');
+  const { ensureSchema } = await import('../lib/schema.js');
+  const { emailLead } = await import('../lib/emails.js');
+  const { receiveEmail } = await import('../lib/emailInbound.js');
+  await ensureSchema();
+  await sql`insert into bot_settings (key, value) values ('mode', 'off') on conflict (key) do update set value = 'off'`;
+  const address = `nudge-${Date.now()}@acefence.test`;
+  const [{ id }] = await sql`insert into leads (page_id, business, kind, email) values (${`nudge-test-${Date.now()}`}, 'Ace Fence', 'call', ${address}) returning id`;
+  const calls = [];
+  const post = async (u, opts) => {
+    calls.push(JSON.parse(opts.body));
+    return { ok: true, json: async () => ({ id: 're_1' }) };
+  };
+  try {
+    await sql`insert into emails (lead_id, address, subject, body, status, message_id) values (${id}, ${address}, 'Hi', 'x', 'sent', '<ours-first@wrightaisolutions.org>')`;
+    const [d] =
+      await sql`insert into emails (lead_id, address, subject, body, status, sent_by, kind) values (${id}, ${address}, 'Re: Hi', 'Nudge', 'queued', 'Bot', 'nudge1') returning id`;
+    assert.ok((await emailLead({ leadId: id, subject: 'Re: Hi', body: 'Nudge', by: 'Bot', draftId: Number(d.id) }, post)).ok);
+    assert.equal(calls[0].headers['In-Reply-To'], '<ours-first@wrightaisolutions.org>');
+    // Nudge 2 is waiting when they write back: it is dropped.
+    await sql`insert into emails (lead_id, address, subject, body, status, sent_by, kind) values (${id}, ${address}, 'Re: Hi', 'Nudge 2', 'queued', 'Bot', 'nudge2')`;
+    assert.equal(await receiveEmail({ id: `nin-${Date.now()}`, from: address, subject: 'Re: Hi', text: 'Busy, later' }), 'bot_off');
+    const [{ status }] = await sql`select status from emails where lead_id = ${id} and kind = 'nudge2'`;
+    assert.equal(status, 'dismissed');
+  } finally {
+    await sql`delete from leads where id = ${id}`;
+    await sql`delete from emails where address = ${address}`;
+    for (const k of ['RESEND_API_KEY', 'EMAIL_FROM', 'EMAIL_POSTAL_ADDRESS', 'APP_URL']) {
+      if (before[k] === undefined) delete process.env[k];
+      else process.env[k] = before[k];
+    }
+  }
+});
+
 test('Resend reports: delivered is shown, a bounce stops all email to the address, a soft bounce does not', { skip: !url && 'TEST_DATABASE_URL not set' }, async () => {
   process.env.DATABASE_URL = url;
   const { sql } = await import('../lib/db.js');
@@ -314,4 +352,24 @@ test('Resend reports: delivered is shown, a bounce stops all email to the addres
     await sql`delete from leads where id = ${id}`;
     await sql.end();
   }
+});
+
+test("the bot's two email nudges: Thomas's wording unless the owner saved their own", () => {
+  assert.deepEqual(
+    EMAIL_NUDGES.map((t) => t.id),
+    ['nudge_1', 'nudge_2'],
+  );
+  assert.ok(EMAIL_NUDGES[0].text.includes("Just making sure my last email didn't get buried"));
+  assert.ok(EMAIL_NUDGES[1].text.includes("I'll stop filling up your inbox"));
+  const merged = mergeNudges(JSON.stringify({ nudge_2: { text: '  Mine  ' }, after_call: { subject: 's', text: 't' } }));
+  assert.deepEqual(
+    merged.map((t) => [t.text, t.changed]),
+    [
+      [EMAIL_NUDGES[0].text, false],
+      ['Mine', true],
+    ],
+  );
+  assert.equal(mergeNudges('not json')[0].text, EMAIL_NUDGES[0].text);
+  // Saving the scripts keeps the nudges (and the other way round): both live under one key.
+  assert.equal(mergeTemplates(JSON.stringify({ nudge_1: { text: 'x' } }))[0].changed, false);
 });

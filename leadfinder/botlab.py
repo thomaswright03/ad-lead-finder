@@ -82,7 +82,7 @@ class Lab:
 
     def __init__(self, *, ask=None, nudge=None, check=None, rules=app_rules):
         self._ask = ask or (lambda business, texts, system: tb.ask_claude(business, texts, system=system, model=MODEL))
-        self._nudge = nudge or (lambda business, texts, stage: tb.ask_nudge(business, texts, stage, model=MODEL))
+        self._nudge = nudge or (lambda business, texts, stage: tb.fixed_nudge(texts, stage))
         self._check = check or (lambda draft: tb.ask_handoff(draft, model=MODEL))
         self._rules = rules
         self.system: str | None = None  # other instructions to try, with {business} left in
@@ -163,6 +163,8 @@ class Lab:
             return
         body = tb.hide_card_numbers(body)  # as the app does when a text arrives
         self.items.append({"kind": "in", "body": body, "picture": picture})
+        # Any text from them starts the drip over: 2 new nudges (as in web/lib/inbound.js).
+        self.tags = [t for t in self.tags if t not in ("ai-followup-1-sent", "ai-followup-2-sent")]
         v = self._rules(body=body)
         self.simplified = v["simplified"]
         if "ai-opted-out" in self.tags:
@@ -284,31 +286,21 @@ class Lab:
             return
         done = [t for t in self.tags if t in tb.DRIP_DONE]
         if done:
-            self.event("No nudge: " + ("both nudges are already sent, and there is never a third." if "ai-followup-2-sent" in done else f"the {done[0]} tag switches nudges off."), "info")
+            self.event(f"No nudge: the {done[0]} tag switches nudges off.", "info")
+            return
+        if "ai-followup-2-sent" in self.tags:
+            self.event("No nudge: both nudges are already sent. A text from them starts the drip over.", "info")
             return
         texts = self.texts()
         if texts[-1][0] == "in":
             self.event("No nudge: their text is the last one, so the bot owes a reply instead.", "info")
             return
         stage = 2 if "ai-followup-1-sent" in self.tags else 1
-        self.event("A day goes by with no reply." if stage == 1 else "Another week goes by with no reply.", "time")
+        self.event("23 hours go by with no reply." if stage == 1 else "Another 3 days go by with no reply.", "time")
         began = time.monotonic()
         n = self._nudge(self.business, texts, stage)
-        if n.text:
-            if self.deliver(n.text, f"Nudge {stage} of 2, written by Claude", time.monotonic() - began):
-                self.tag(f"ai-followup-{stage}-sent")
-        elif n.skip == "STOP":
-            self.opt_out("opt-out phrase", n.why, "the follow-up writer")
-            self.event(f"No nudge: reading the conversation, the bot found a stop request ({n.why}). Opted out.", "stop")
-        elif n.skip:
-            self.tag("ai-followups-stopped")
-            self.note(f"AI stopped follow-ups: {tb.SKIP_MEANS[n.skip]}{f' ({n.why})' if n.why else ''}, so follow-up #{stage} wasn't sent.")
-            self.event(f"No nudge: {tb.SKIP_MEANS[n.skip]}{f' ({n.why})' if n.why else ''}. Nudges are now off.", "info")
-        elif n.why == tb.COULD_NOT_RUN:
-            self.could_not_run()
-        else:
-            self.note(f"AI did not send follow-up #{stage}: its draft could not be sent ({n.why}).")
-            self.event(f"No nudge: what the bot wrote could not be sent ({n.why}).", "warn")
+        if n.text and self.deliver(n.text, f"Nudge {stage} of 2 (fixed wording)", time.monotonic() - began):
+            self.tag(f"ai-followup-{stage}-sent")
 
     def pay(self) -> None:
         """They pay on the pay link: one fixed confirmation text, and the flyer gets made."""

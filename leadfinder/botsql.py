@@ -4,17 +4,18 @@ a "paid" text (leadfinder/textbot.py runs them)."""
 from .areas import in_area_sql
 
 DNC_MAX_AGE_DAYS = 31  # the Do Not Call Registry must be re-checked at least this often
-NUDGE_1_AFTER_HOURS = 24  # quiet for a day after our last text
-NUDGE_2_AFTER_HOURS = 24 * 7  # a week after the first nudge; there is never a third
-MAX_LEAD_AGE_DAYS = 30  # no nudges to someone first texted longer ago than this
+# The drip (Thomas, 2026-12-10): nudge 1 when our last message got no answer for 23 hours, nudge 2
+# three days after nudge 1. Any message from them starts it over, so they can get 2 new nudges.
+NUDGE_1_AFTER_HOURS = 23
+NUDGE_2_AFTER_HOURS = 24 * 3
 
 # ---- queries ----------------------------------------------------------------------------------
 
 # The tables come from db/schema.sql, the one schema, applied by connect().
 
 DIGITS = "regexp_replace(coalesce(l.phone, ''), '\\D', '', 'g')"
-# With any of these tags a lead gets no more nudges (the same list as web/lib/tags.js).
-DRIP_DONE = ("ai-followup-2-sent", "ai-opted-out", "ai-needs-human", "ai-followups-stopped", "ai-order-placed")
+# With any of these tags a lead gets no more nudges, by text or by email (the same list as web/lib/tags.js).
+DRIP_DONE = ("ai-opted-out", "ai-needs-human", "ai-followups-stopped", "ai-order-placed")
 HAS_TAG = "exists (select 1 from lead_tags g where g.lead_id = l.id and g.tag = '{}')"
 # The bot's own leads: tagged eligible, not stopped, not with a person. %(phone)s narrows a run to one lead.
 MINE = f"""{HAS_TAG.format("ai-outreach-eligible")} and l.status <> 'do_not_call' and l.bot_hold is null
@@ -67,14 +68,28 @@ where {MINE} and {SAID_YES} and last.direction = 'in'
   and not exists (select 1 from bot_drafts d where d.lead_id = l.id and d.reply_to = last.id)
 order by last.id limit %(limit)s"""
 
-# Quiet since our last text: a day for the first nudge, a week more for the second, never a third.
+# Our nudges since their last text: 0, 1 or 2. Their text starts the drip over.
+THEIR_LAST = "coalesce((select max(i.created_at) from texts i where i.lead_id = l.id and i.direction = 'in'), '-infinity')"
+NUDGES_SENT = f"""(select count(*) from bot_drafts d where d.lead_id = l.id and d.kind like 'followup%%'
+                    and d.status = 'sent' and d.sent_at > {THEIR_LAST})"""
+# Asked on the call and sent text 1 ("Hey is this ...?"), answered or not. Not the older written
+# request to a business that texted first: that one waits for their YES.
+TEXT_1_SENT = f"""exists (select 1 from text_consents c where c.phone = right({DIGITS}, 10)
+                   and (c.yes_at is not null or c.wording like 'Hey is this %%' or c.wording like 'Hola, ¿es usted %%'))"""
+# The first text never reached them (Twilio reported it failed or undelivered, PR 118): no nudges,
+# they would be a waste (Thomas, 2026-12-10). A number that is plainly dead is also on
+# text_bad_numbers, which MINE already leaves out; this catches every other failed first text.
+FIRST_TEXT_ARRIVED = """not exists (select 1 from (select t.status from texts t where t.lead_id = l.id and t.direction = 'out'
+                                order by t.created_at, t.id limit 1) f where f.status in ('failed', 'undelivered'))"""
+
+# Quiet since our last text: 23 hours for nudge 1, 3 more days for nudge 2, then nothing until they text.
 NEED_NUDGE = f"""
-select l.id, l.business, last.id, {HAS_TAG.format("ai-followup-1-sent")} as second from leads l {LAST}
-where {MINE} and {SAID_YES} and last.direction = 'out'
+select l.id, l.business, last.id, {NUDGES_SENT} + 1 as stage from leads l {LAST}
+where {MINE} and {TEXT_1_SENT} and last.direction = 'out' and {FIRST_TEXT_ARRIVED}
   and not exists (select 1 from lead_tags g where g.lead_id = l.id and g.tag in {DRIP_DONE})
-  and last.created_at < now() - make_interval(hours => case when {HAS_TAG.format("ai-followup-1-sent")}
+  and {NUDGES_SENT} < 2
+  and last.created_at < now() - make_interval(hours => case when {NUDGES_SENT} = 1
                                                          then {NUDGE_2_AFTER_HOURS} else {NUDGE_1_AFTER_HOURS} end)
-  and (select min(t.created_at) from texts t where t.lead_id = l.id and t.direction = 'out') > now() - interval '{MAX_LEAD_AGE_DAYS} days'
   and not exists (select 1 from bot_drafts d where d.lead_id = l.id and (d.status in ('draft', 'queued', 'sending') or d.reply_to = last.id))
 order by last.created_at limit %(limit)s"""
 

@@ -12,8 +12,11 @@ import json
 import logging
 import re
 from dataclasses import dataclass
+from datetime import datetime
+from zoneinfo import ZoneInfo
 
 from .botprompts import EMAIL_SYSTEM
+from .botsql import DRIP_DONE, NUDGE_1_AFTER_HOURS, NUDGE_2_AFTER_HOURS
 from .textbot import (
     COULD_NOT_RUN,
     FULL,
@@ -21,13 +24,16 @@ from .textbot import (
     HELP_EMAIL,
     PACKAGES,
     PROMO_CODE,
+    SAYS_NO,
     SENDER,
     SITE,
+    TZ,
     USUAL_WAIT,
     atomic,
     claude,
     code_for,
     escalation,
+    first_name,
     hide_card_numbers,
     hold,
     known,
@@ -65,6 +71,96 @@ where e.direction = 'in'
 order by e.created_at
 limit %(limit)s
 """
+
+# ---- the email drip (Thomas, 2026-12-10): the same timing as the texts -------------------------
+# Nudge 1 when our last email got no answer for 23 hours, nudge 2 three days after nudge 1, sent as
+# replies in the same email thread. An email from them starts it over.
+# The wording is the owner's (Settings > Email scripts, kept in bot_settings 'email_templates' under
+# nudge_1 and nudge_2); these defaults are EMAIL_NUDGES in web/lib/emailWords.js, word for word.
+EMAIL_NUDGES = {
+    "nudge_1": "Hi,\n\nJust making sure my last email didn't get buried. You can see the flyer examples here: https://{site}\n\n"
+    "Want me to make one for {business}? Just reply to this email.\n\n{name}\nWright AI Solutions",
+    "nudge_2": "Hi,\n\nI'll stop filling up your inbox. If a better-looking ad ever makes sense for {business}, just reply here and I'll take it from there.\n\n{name}\nWright AI Solutions",
+}
+
+EMAIL_THEIR_LAST = "coalesce((select max(i.created_at) from emails i where i.lead_id = l.id and i.direction = 'in'), '-infinity')"
+EMAIL_NUDGES_SENT = f"""(select count(*) from emails n where n.lead_id = l.id and n.direction = 'out' and n.kind like 'nudge%%'
+                          and n.status = 'sent' and n.created_at > {EMAIL_THEIR_LAST})"""
+# Our newest email that really went out or came in (not a draft, a failed send or a dismissed one).
+EMAIL_LAST = """join lateral (select x.direction, x.subject, x.created_at from emails x where x.lead_id = l.id and x.status in ('sent', 'received')
+                   order by x.created_at desc, x.id desc limit 1) e on true"""
+# The first email bounced (Resend's report, emails.delivery): no nudges (Thomas, 2026-12-10).
+FIRST_EMAIL_ARRIVED = """not exists (select 1 from (select f.delivery from emails f where f.lead_id = l.id and f.direction = 'out' and f.status = 'sent'
+                                 order by f.created_at, f.id limit 1) f where f.delivery in ('bounced', 'complained'))"""
+EMAIL_OK = f"""{FIRST_EMAIL_ARRIVED} and l.bot_hold is null and l.status <> 'do_not_call' and coalesce(l.email, '') <> ''
+  and not exists (select 1 from email_optouts u where u.address = lower(l.email))
+  and not exists (select 1 from lead_tags g where g.lead_id = l.id and g.tag in {DRIP_DONE})"""
+
+NEED_EMAIL_NUDGE = f"""
+select l.id, l.business, e.subject, {EMAIL_NUDGES_SENT} + 1 from leads l {EMAIL_LAST}
+where e.direction = 'out' and {EMAIL_OK} and {EMAIL_NUDGES_SENT} < 2
+  and e.created_at < now() - make_interval(hours => case when {EMAIL_NUDGES_SENT} = 1 then {NUDGE_2_AFTER_HOURS} else {NUDGE_1_AFTER_HOURS} end)
+  and not exists (select 1 from emails q where q.lead_id = l.id and q.direction = 'out'
+                  and (q.status in ('draft', 'queued', 'sending') or (q.status = 'dismissed' and q.kind is not null and q.created_at > e.created_at)))
+order by e.created_at limit %(limit)s"""
+
+
+def email_nudges(db) -> dict[str, str]:
+    """The nudge wording: the owner's from Settings, else the defaults above."""
+    row = db.execute("select value from bot_settings where key = 'email_templates'").fetchone()
+    try:
+        saved = json.loads(row[0]) if row else {}
+    except ValueError:
+        saved = {}
+    saved = saved if isinstance(saved, dict) else {}
+    out = {}
+    for key, text in EMAIL_NUDGES.items():
+        mine = saved.get(key)
+        mine = mine.get("text") if isinstance(mine, dict) else None
+        out[key] = mine.strip() if isinstance(mine, str) and mine.strip() else text
+    return out
+
+
+def email_name(db, lead_id: int) -> str:
+    """Who sent them the first email (a person, not the bot), else whose lead it is."""
+    row = db.execute(
+        """select (select x.sent_by from emails x where x.lead_id = l.id and x.direction = 'out' and x.status = 'sent'
+                   and coalesce(x.sent_by, '') !~* '^bot' order by x.created_at, x.id limit 1), l.owner
+           from leads l where l.id = %s""",
+        (lead_id,),
+    ).fetchone()
+    for who in row or ():
+        if first_name(who):
+            return str(who).strip()[:60]
+    return "The Wright AI Solutions team"
+
+
+def fill_nudge(text: str, business: str, name: str) -> str:
+    return text.replace("{business}", short_name(business, 60)).replace("{site}", SITE).replace("{name}", name)
+
+
+def email_hours(now: datetime | None = None) -> bool:
+    """Email nudges are written only from 8 AM to 8 PM Phoenix time (the text bot's hours)."""
+    hour = (now or datetime.now(ZoneInfo(TZ))).astimezone(ZoneInfo(TZ)).hour
+    return 8 <= hour < 20
+
+
+def email_drip(db, status: str, now: datetime | None = None) -> dict:
+    done = {"email_nudges": 0}
+    if email_hours(now):
+        words = None
+        for lead_id, business, subject, stage in db.execute(NEED_EMAIL_NUDGE, {"limit": MAX_EMAILS}).fetchall():
+            words = words or email_nudges(db)
+            stage = int(stage)
+            body = fill_nudge(words[f"nudge_{stage}"], business, email_name(db, lead_id))
+            db.execute(
+                """insert into emails (lead_id, address, direction, subject, body, sent_by, status, kind)
+                   select id, lower(email), 'out', %s, %s, 'Bot', %s, %s from leads where id = %s""",
+                (re_subject(subject), body, status, f"nudge{stage}", lead_id),
+            )
+            done["email_nudges"] += 1
+    return done
+
 
 FOOTER = re.compile(r"\n--\nWright AI Solutions,.*$", re.S)
 
@@ -193,7 +289,7 @@ def re_subject(subject: str | None) -> str:
 def work_emails(db, *, ask=ask_email) -> dict:
     """Writes an answer to every email reply that is waiting. Returns counts for the log."""
     m = mode(db)
-    done = {"emails": 0, "emails_handed_over": 0, "emails_stopped": 0, "emails_not_written": 0, "email_orders": 0, "email_paid": 0}
+    done = {"emails": 0, "emails_handed_over": 0, "emails_stopped": 0, "emails_not_written": 0, "email_orders": 0, "email_paid": 0, "email_nudges": 0}
     if m == "off":
         return done
     status = "queued" if m == "on" else "draft"
@@ -248,17 +344,21 @@ def work_emails(db, *, ask=ask_email) -> dict:
                 note(db, lead_id, f"AI took an order by email: {order_summary(r.order, oid, code)}. Waiting for payment.")
             done["email_orders"] += 1
             continue
+        if SAYS_NO.search(last):  # they may still write, but no more nudges
+            tag(db, lead_id, "ai-followups-stopped")
+            note(db, lead_id, f'AI stopped follow-ups: the lead said no by email ("{last[:300]}"). The bot still answers if they write.')
         db.execute(
             """insert into emails (lead_id, address, direction, subject, body, sent_by, status)
                select id, lower(email), 'out', %s, %s, 'Bot', %s from leads where id = %s""",
             (re_subject(subject), r.body, status, lead_id),
         )
         done["emails"] += 1
+    done.update(email_drip(db, status))
     return done
 
 
 def emails_waiting(db) -> int:
     if mode(db) == "off":
         return 0
-    n = len(db.execute(NEED_EMAIL_REPLY, {"limit": MAX_EMAILS}).fetchall()) + len(db.execute(NEED_EMAIL_PAID, {"limit": MAX_EMAILS}).fetchall())
+    n = sum(len(db.execute(q, {"limit": MAX_EMAILS}).fetchall()) for q in (NEED_EMAIL_REPLY, NEED_EMAIL_PAID) + ((NEED_EMAIL_NUDGE,) if email_hours() else ()))
     return n + db.execute("select count(*) from emails where direction = 'out' and status = 'queued'").fetchone()[0]

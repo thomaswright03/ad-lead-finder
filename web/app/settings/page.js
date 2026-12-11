@@ -12,8 +12,8 @@ import { pinSet } from '@/lib/pin';
 import { flyerHold, paused, restoreTested } from '@/lib/settings';
 import { emailScriptsAction, flyerHoldAction, pauseAllAction, restoreTestedAction, signOutEverywhereAction } from '@/lib/settingsActions';
 import { twilioOn } from '@/lib/twilio';
-import { emailTemplates } from '@/lib/emailScripts';
-import { EMAIL_TEMPLATES } from '@/lib/emailWords';
+import { emailNudges, emailTemplates } from '@/lib/emailScripts';
+import { EMAIL_NUDGES, EMAIL_TEMPLATES } from '@/lib/emailWords';
 import { logged } from '@/lib/log';
 import { MIN_TOKEN_LENGTH, tokenProblem } from '@/lib/statusCore';
 import { claudeUsage, githubMinutes, metaUsage } from '@/lib/usage';
@@ -91,6 +91,12 @@ export default async function Settings({ searchParams }) {
       EMAIL_TEMPLATES.map((t) => ({ ...t, changed: false })),
     ),
   );
+  const nudges = await emailNudges().catch(
+    logged(
+      'settings page: emailNudges()',
+      EMAIL_NUDGES.map((t) => ({ ...t, changed: false })),
+    ),
+  );
   /** @type {{ person: string, what: string, at: string, lead_id: number | null, lead_ref: string | null, business: string | null }[]} */
   const plog = /** @type {any} */ (await partnerLog(30));
   return (
@@ -158,6 +164,29 @@ export default async function Settings({ searchParams }) {
                 <label>
                   <span>Email</span>
                   <textarea name={`text_${t.id}`} defaultValue={t.text} rows={12} maxLength={8000} required />
+                </label>
+                {t.changed && (
+                  <button className="btn" name="reset" value={t.id} formNoValidate>
+                    Back to the original wording
+                  </button>
+                )}
+              </fieldset>
+            ))}
+            <h3>The bot&apos;s email nudges</h3>
+            <p className="muted">
+              When someone doesn&apos;t answer our last email, the bot sends nudge 1 after 23 hours and nudge 2 three days later, between 8 AM and 8 PM, as a reply in the same
+              email thread. Any email from them starts this over. These fill themselves in: <code>{'{business}'}</code>, <code>{'{site}'}</code> and <code>{'{name}'}</code>{' '}
+              (whoever sent the first email).
+            </p>
+            {nudges.map((/** @type {{ id: string, name: string, text: string, changed: boolean }} */ t) => (
+              <fieldset key={t.id} className="script">
+                <legend>
+                  {t.name}
+                  {t.changed && <span className="chip">Your wording</span>}
+                </legend>
+                <label>
+                  <span>Email</span>
+                  <textarea name={`text_${t.id}`} defaultValue={t.text} rows={9} maxLength={8000} required />
                 </label>
                 {t.changed && (
                   <button className="btn" name="reset" value={t.id} formNoValidate>

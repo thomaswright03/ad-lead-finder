@@ -98,6 +98,8 @@ export async function receiveEmail(mail) {
   if (!saved.length) return 'already_received';
   if (!leadId) return 'no_lead';
   await sql`update leads set updated_at = now() where id = ${leadId}`;
+  // Any email from them starts the email drip over: a nudge not sent yet is out of date, and 2 new nudges are allowed.
+  await sql`update emails set status = 'dismissed' where lead_id = ${leadId} and direction = 'out' and kind like 'nudge%' and status in ('draft', 'queued')`;
   if (asksToStop(body)) {
     await sql`insert into email_optouts (address) values (${address}) on conflict do nothing`;
     await sql`update emails set status = 'dismissed' where lead_id = ${leadId} and direction = 'out' and status in ('draft', 'queued')`;

@@ -77,7 +77,9 @@ export default async function EmailsPage({ searchParams }) {
         where lead_id = ${lead.id} and status in ('sent', 'failed', 'received') order by created_at, id`
     : [];
   // The bot's answer waiting for a person (Bot page set to Drafts, or it could not be sent by itself).
-  const [draft] = lead ? await sql`select id, subject, body, error from emails where lead_id = ${lead.id} and direction = 'out' and status = 'draft' order by id desc limit 1` : [];
+  const [draft] = lead
+    ? await sql`select id, subject, body, error, kind from emails where lead_id = ${lead.id} and direction = 'out' and status = 'draft' order by id desc limit 1`
+    : [];
   const mode = await botMode();
   const blocked = lead ? await cannotEmail(lead) : '';
   const me = await who();
@@ -195,7 +197,14 @@ export default async function EmailsPage({ searchParams }) {
                   <form action={approveEmailDraft} className="botdraft">
                     <input type="hidden" name="draft_id" value={draft.id} />
                     <input type="hidden" name="lead_id" value={lead.id} />
-                    <span className="group-title">The bot wrote this answer. Edit it if you like.{draft.error ? ` Last try: ${draft.error}` : ''}</span>
+                    <span className="group-title">
+                      {draft.kind === 'nudge1'
+                        ? 'The bot wrote this nudge: no answer to our last email for 23 hours. Edit it if you like.'
+                        : draft.kind === 'nudge2'
+                          ? 'The bot wrote this last nudge: no answer for 3 days after the first. Edit it if you like.'
+                          : 'The bot wrote this answer. Edit it if you like.'}
+                      {draft.error ? ` Last try: ${draft.error}` : ''}
+                    </span>
                     <input name="subject" defaultValue={draft.subject} maxLength={200} aria-label="Subject" />
                     <textarea name="body" rows={5} defaultValue={draft.body} aria-label="The bot's email" />
                     <div className="row">

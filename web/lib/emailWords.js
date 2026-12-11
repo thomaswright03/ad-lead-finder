@@ -39,6 +39,46 @@ export const EMAIL_TEMPLATES = [
   },
 ];
 
+// The drip (Thomas, 2026-12-10): the bot sends nudge 1 when our last email got no answer for 23
+// hours and nudge 2 three days later, as replies in the same email thread (leadfinder/emailbot.py).
+// Only {business}, {site} and {name} (whoever sent the first email) are filled in. The owner can
+// change the wording in Settings > Email scripts. EMAIL_NUDGES in leadfinder/emailbot.py is the same
+// text (a test checks).
+export const EMAIL_NUDGES = [
+  {
+    id: 'nudge_1',
+    name: 'Bot nudge 1: 23 hours with no reply',
+    text:
+      "Hi,\n\nJust making sure my last email didn't get buried. You can see the flyer examples here: https://{site}\n\n" +
+      'Want me to make one for {business}? Just reply to this email.\n\n{name}\nWright AI Solutions',
+  },
+  {
+    id: 'nudge_2',
+    name: 'Bot nudge 2: 3 days after nudge 1',
+    text: "Hi,\n\nI'll stop filling up your inbox. If a better-looking ad ever makes sense for {business}, just reply here and I'll take it from there.\n\n{name}\nWright AI Solutions",
+  },
+];
+
+/** The owner's saved nudge wording over the default, nudge by nudge (empty falls back to the default).
+ * @param {unknown} saved what is stored under 'email_templates', as JSON text or already parsed */
+export function mergeNudges(saved) {
+  /** @type {any} */
+  let got = saved;
+  if (typeof saved === 'string') {
+    try {
+      got = JSON.parse(saved);
+    } catch {
+      got = null;
+    }
+  }
+  const byId = got && typeof got === 'object' ? got : {};
+  return EMAIL_NUDGES.map((t) => {
+    const mine = byId[t.id] || {};
+    const text = typeof mine.text === 'string' && mine.text.trim() ? mine.text.replace(/\r\n/g, '\n').trim().slice(0, 8000) : t.text;
+    return { ...t, text, changed: text !== t.text };
+  });
+}
+
 /**
  * The owner's saved wording (Settings > Email scripts) over the default wording, script by script.
  * Anything missing, unknown or empty falls back to the default, so a bad save can never leave a

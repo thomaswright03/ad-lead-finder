@@ -576,6 +576,8 @@ alter table email_optouts add column if not exists reason text not null default 
 -- 'complained'. Empty until Resend reports. status stays 'sent' either way.
 alter table emails add column if not exists delivery text;
 create index if not exists emails_resend_idx on emails (resend_id) where resend_id is not null;
+-- What a bot email is: 'nudge1' or 'nudge2' for the drip (leadfinder/emailbot.py), null otherwise.
+alter table emails add column if not exists kind text;
 
 -- 2026-12-10: screenshot leads used to point at /api/texts/media/<row number>. Each one whose picture
 -- is still saved gets its own copy under a random token; one whose picture was already deleted (its

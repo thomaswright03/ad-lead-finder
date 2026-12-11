@@ -121,33 +121,27 @@ def test_claude_runs_with_no_tools():
     assert seen["cmd"][i + 1] == ""
 
 
-def test_reading_a_nudge():
-    assert tb.read_nudge("<text>Still happy to show you examples whenever you like.</text>").text
-    assert tb.read_nudge("SKIP: NO said they already have a guy").skip == "NO"
-    assert tb.read_nudge("SKIP: STOP asked to be left alone").skip == "STOP"
-    assert tb.read_nudge("SKIP they said stop texting me").skip == "STOP"  # no kind given: the safe reading
-    assert tb.read_nudge("skip: customer ordered yesterday").skip == "CUSTOMER"
-    bad = tb.read_nudge("I can't write this message because the lead opted out.")
-    assert bad.text is None and bad.skip is None and bad.why  # a note about the lead is never sent
-    assert tb.read_nudge("<text>Last chance, $5 today</text>").text is None  # breaks the price rule
+def test_the_fixed_nudges():
+    """Thomas's wording (2026-12-10): one pair for no answer to text 1, one for a stalled conversation."""
+    hello = [("out", "Hey is this Ace Fence or the owner of Ace Fence?")]
+    n1 = tb.fixed_nudge(hello, 1, "Dave")
+    assert n1.text == "Hey it's Dave, we spoke on the phone about your Facebook ads. Want me to send over a couple of flyer examples? (if you say STOP we'll leave you alone)"
+    assert tb.fixed_nudge(hello, 2, "Dave").text.startswith("Hey it's Dave again. No rush at all")
+    talked = hello + [("in", "yes"), ("out", "It's Dave ... Which style do you like best?")]
+    assert tb.fixed_nudge(talked, 1).text == "Hey just checking back on your flyer. Want to pick up where we left off?"
+    assert tb.fixed_nudge(talked, 2).text.startswith("No pressure at all.")
+    hola = [("out", "Hola, ¿es usted Ace Fence o el dueño de Ace Fence?")]
+    assert tb.fixed_nudge(hola, 1, "Dave").text.startswith("Hola, soy Dave, hablamos por teléfono")
+    assert tb.fixed_nudge(hello + [("in", "¿cuánto cuesta el volante?")], 1).text.startswith("Hola, solo quería saber")
+    for pair in tb.NUDGES.values():  # every nudge passes the bot's own wording check
+        for text in pair:
+            assert tb.problem(text.replace("{name}", "Dave")) is None, text
 
 
-def test_a_nudge_is_redrafted_once():
-    answers = iter(["Here is a message for them", "<text>No rush at all, I am around when you are ready.</text>"])
-    seen = []
-
-    class R:
-        returncode = 0
-        stderr = ""
-
-    def run(cmd, **kw):
-        seen.append(cmd[2])
-        r = R()
-        r.stdout = next(answers)
-        return r
-
-    n = tb.ask_nudge("Ace Fence", [("out", "hi")], 2, run=run)
-    assert n.text.startswith("No rush") and len(seen) == 2 and "COULD NOT BE SENT" in seen[1]
+def test_the_name_on_a_nudge():
+    assert tb.nudge_name("Dave Smith", "Thomas") == "Dave"
+    assert tb.nudge_name("Bot", "Maria Lopez") == "Maria"
+    assert tb.nudge_name(None, None) == tb.first_name(tb.SENDER)
 
 
 def test_handoff_check_answer():
@@ -631,3 +625,86 @@ def test_usage_is_recorded_per_feature_and_the_handoff_check_uses_the_small_mode
     monkeypatch.setattr(tb, "FAILURES", [])
     assert tb.claude("hi", "system", run=lambda cmd, **kw: Bad()) is None
     assert tb.FAILURES == ["usage limit reached"]
+
+
+def test_the_text_drip_nudges_twice_and_resets():
+    """23 hours, then 3 days, then nothing until a text from them starts it over.
+    Needs a throwaway Postgres: TEST_DATABASE_URL=postgresql://... pytest (CI starts one)."""
+    import os
+
+    url = os.environ.get("TEST_DATABASE_URL")
+    if not url:
+        pytest.skip("TEST_DATABASE_URL not set")
+    from leadfinder.pgstore import connect
+
+    db = connect(url)
+    phone = f"602555{os.getpid() % 10000:04d}"
+    lead = None
+    try:
+        db.execute("insert into bot_settings (key, value) values ('mode', 'drafts') on conflict (key) do update set value = 'drafts'")
+        lead = db.execute("insert into leads (page_id, business, phone, owner) values (%s, 'Drip Fence LLC', %s, 'Dave Smith') returning id", (f"drip-{os.getpid()}", phone)).fetchone()[0]
+        db.execute("insert into lead_tags (lead_id, tag) values (%s, 'ai-outreach-eligible')", (lead,))
+        db.execute("delete from text_consents where phone = %s", (phone,))
+        db.execute("insert into text_consents (phone, lead_id, wording, asked_by) values (%s, %s, 'Hey is this Drip Fence or the owner of Drip Fence?', 'Bot')", (phone, lead))
+
+        def text(direction, body="x"):
+            db.execute("insert into texts (lead_id, phone, direction, body) values (%s, %s, %s, %s)", (lead, phone, direction, body))
+
+        def age(hours):  # time passes: everything about this lead moves back
+            db.execute("update texts set created_at = created_at - make_interval(secs => %s * 3600) where lead_id = %s", (hours, lead))
+            db.execute(
+                "update bot_drafts set sent_at = sent_at - make_interval(secs => %s * 3600), created_at = created_at - make_interval(secs => %s * 3600) where lead_id = %s",
+                (hours, hours, lead),
+            )
+
+        def run():
+            return tb.work(db, ask=None, check=None, phone=phone)
+
+        def send_last_draft():
+            d = db.execute("select id, body from bot_drafts where lead_id = %s and status = 'draft' order by id desc limit 1", (lead,)).fetchone()
+            text("out", d[1])
+            db.execute("update bot_drafts set status = 'sent', sent_at = now() where id = %s", (d[0],))
+            return d[1]
+
+        text("out", "Hey is this Drip Fence or the owner of Drip Fence?")
+        # Twilio said the first text never arrived: no nudges at all.
+        db.execute("update texts set status = 'undelivered' where lead_id = %s", (lead,))
+        age(30)
+        assert run()["nudges"] == 0
+        db.execute("update texts set status = 'delivered', created_at = now() where lead_id = %s", (lead,))
+        age(22)
+        assert run()["nudges"] == 0  # 22 hours: not yet
+        age(1.5)
+        assert run()["nudges"] == 1
+        assert send_last_draft().startswith("Hey it's Dave, we spoke on the phone")  # the bot sent text 1, so the lead owner's name
+        age(71)
+        assert run()["nudges"] == 0  # 71 hours after nudge 1: not yet
+        age(1.5)
+        assert run()["nudges"] == 1
+        assert send_last_draft().startswith("Hey it's Dave again")
+        age(200)
+        assert run()["nudges"] == 0  # never a third without a text from them
+        # They answer, we answer, they go quiet: 2 new nudges, in the "stalled" wording.
+        db.execute("update text_consents set yes_at = now() where phone = %s", (phone,))
+        text("in", "yes")
+        text("out", "Which style do you like best?")
+        age(23.5)
+        assert run()["nudges"] == 1
+        assert send_last_draft().startswith("Hey just checking back")
+        age(72.5)
+        assert run()["nudges"] == 1
+        send_last_draft()
+        age(200)
+        assert run()["nudges"] == 0
+        # They said no: no more nudges even after a later quiet spell.
+        db.execute("insert into lead_tags (lead_id, tag) values (%s, 'ai-followups-stopped')", (lead,))
+        text("in", "hm")
+        text("out", "ok")
+        age(30)
+        assert run()["nudges"] == 0
+    finally:
+        if lead:
+            db.execute("delete from leads where id = %s", (lead,))
+        db.execute("delete from text_consents where phone = %s", (phone,))
+        db.execute("insert into bot_settings (key, value) values ('mode', 'off') on conflict (key) do update set value = 'off'")
+        db.close()
