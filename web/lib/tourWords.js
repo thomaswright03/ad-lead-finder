@@ -362,7 +362,7 @@ const GUIDE = [
           'Each row says why it is there and what they said last. Tap Take it to make the lead yours.',
           'Call them, or open the texts, and close the sale. A sale on a lead you took is yours, at your closer share.',
         ],
-        tip: 'A business shows up 3 quiet days after the bot’s last nudge. Leads that only got the owner’s “I know them” first text stay his until they answer with interest or the bot hands them to Needs you.',
+        tip: 'A business shows up 3 quiet days after the bot’s last nudge. Partners can read the owner’s “I know them” conversations (marked Read only) but can’t act on them until they answer with interest or the bot hands them to Needs you. A gold border marks the conversations that need you.',
         only: ['owner', 'partner'],
       },
       {
