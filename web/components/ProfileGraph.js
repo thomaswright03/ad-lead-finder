@@ -3,7 +3,7 @@ import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { changeOf, niceMax, pointsFor, smoothPath, VIEWS } from '@/lib/graphRules';
 import CountUp from './CountUp';
 
-const PAD = { top: 30, right: 18, bottom: 34, left: 40 };
+const PAD = { top: 30, right: 40, bottom: 34, left: 40 };
 const SERIES = /** @type {const} */ ([
   { key: 'calls', name: 'Calls made' },
   { key: 'sales', name: 'Sales made' },
@@ -63,29 +63,21 @@ export default function ProfileGraph({ days, today, who = 'you' }) {
     return () => clearTimeout(t);
   }, [ghost]);
 
-  const H = width < 520 ? 300 : 340;
+  const H = width < 520 ? 260 : 320;
   const shown = SERIES.filter((s) => !hidden[s.key]);
-  // Calls run in the tens a day and sales in ones, so each line gets its own lane with its own
-  // scale, one above the other on the same days (never two scales on one lane): sales would
-  // otherwise lie flat on the floor. A hidden line gives its lane to the other.
+  // One graph, both lines. Calls run in the tens a day and sales in ones, so each line has its own
+  // count: calls on the left edge, sales on the right (Thomas, 2026-12-10: "one graph with both
+  // lines"). Both scales share the same five gridlines, and each edge's numbers wear its line's key.
   const geo = (/** @type {typeof data} */ d) => {
     const iw = width - PAD.left - PAD.right;
     const ih = H - PAD.top - PAD.bottom;
     const n = d.points.length;
     const x = (/** @type {number} */ i) => PAD.left + (n === 1 ? iw / 2 : (i * iw) / (n - 1));
-    const gap = shown.length > 1 ? 40 : 0;
-    const callsH = shown.length > 1 ? Math.round((ih - gap) * 0.62) : ih;
-    /** @type {Record<string, { top: number, step: number, y0: number, h: number, y: (v: number) => number, grid: number[] }>} */
+    /** @type {Record<string, { top: number, step: number, y: (v: number) => number }>} */
     const lanes = {};
-    let at0 = PAD.top;
     for (const s of shown) {
-      const h = s.key === 'calls' ? callsH : ih - gap - (shown.length > 1 ? callsH : 0);
-      const max = Math.max(0, ...d.points.map((p) => p[s.key]));
-      const big = h > 150;
-      const { top, step } = niceMax(max, big ? 4 : 2);
-      const y0 = at0;
-      lanes[s.key] = { top, step, y0, h, y: (v) => y0 + h - (v / top) * h, grid: big ? [0, step, 2 * step, 3 * step, top] : [0, step, top] };
-      at0 += h + gap;
+      const { top, step } = niceMax(Math.max(0, ...d.points.map((p) => p[s.key])));
+      lanes[s.key] = { top, step, y: (v) => PAD.top + ih - (v / top) * ih };
     }
     return { x, iw, ih, n, lanes };
   };
@@ -229,25 +221,45 @@ export default function ProfileGraph({ days, today, who = 'you' }) {
             </clipPath>
           </defs>
 
-          {shown.map((s) => {
-            const lane = g.lanes[s.key];
-            return (
-              <g key={`grid${s.key}${lane.top}${shown.length}`} className="pg-grid">
-                <line x1={0} x2={14} y1={lane.y0 - 18} y2={lane.y0 - 18} className={`pg-lane-key ${s.key}`} />
-                <text x={20} y={lane.y0 - 18} dy="0.32em" className="pg-lane">
-                  {s.name}
-                </text>
-                {lane.grid.map((v) => (
-                  <g key={v}>
-                    <line x1={PAD.left} x2={width - PAD.right} y1={lane.y(v)} y2={lane.y(v)} className={v === 0 ? 'base' : ''} />
-                    <text x={PAD.left - 10} y={lane.y(v)} dy="0.32em" textAnchor="end">
-                      {v}
+          <g key={`grid${shown.map((s) => `${s.key}${g.lanes[s.key].top}`).join('')}`} className="pg-grid">
+            {[0, 1, 2, 3, 4].map((k) => {
+              const yy = PAD.top + g.ih - (k / 4) * g.ih;
+              return (
+                <g key={k}>
+                  <line x1={PAD.left} x2={width - PAD.right} y1={yy} y2={yy} className={k === 0 ? 'base' : ''} />
+                  {shown.map((s) => (
+                    <text
+                      key={s.key}
+                      x={s.key === 'calls' ? PAD.left - 10 : width - PAD.right + 10}
+                      y={yy}
+                      dy="0.32em"
+                      textAnchor={s.key === 'calls' ? 'end' : 'start'}
+                      className={`pg-num ${s.key}`}
+                    >
+                      {k * g.lanes[s.key].step}
                     </text>
-                  </g>
-                ))}
-              </g>
-            );
-          })}
+                  ))}
+                </g>
+              );
+            })}
+            {shown.map((s) =>
+              s.key === 'calls' ? (
+                <g key={s.key}>
+                  <line x1={0} x2={14} y1={PAD.top - 18} y2={PAD.top - 18} className="pg-lane-key calls" />
+                  <text x={20} y={PAD.top - 18} dy="0.32em" className="pg-lane">
+                    {s.name}
+                  </text>
+                </g>
+              ) : (
+                <g key={s.key}>
+                  <text x={width - 20} y={PAD.top - 18} dy="0.32em" textAnchor="end" className="pg-lane">
+                    {s.name}
+                  </text>
+                  <line x1={width - 14} x2={width} y1={PAD.top - 18} y2={PAD.top - 18} className="pg-lane-key sales" />
+                </g>
+              ),
+            )}
+          </g>
           <g key={`x${view}`} className="pg-x">
             {ticks.map((t) => (
               <text key={t.key} x={g.x(t.i)} y={H - 10} textAnchor={t.i === g.n - 1 ? 'end' : t.i === 0 ? 'start' : 'middle'} className={hover === t.i ? 'on' : ''}>

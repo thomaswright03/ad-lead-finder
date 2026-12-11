@@ -942,3 +942,4 @@ body:has(.viewing-bar)::after { content: ""; position: fixed; inset: 0; z-index:
 }
 .pg-grid text.pg-lane { fill: var(--ink); font-size: 11px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; }
 .pg-lane-key { stroke-width: 3; stroke-linecap: round; } .pg-lane-key.calls { stroke: var(--pg-calls); } .pg-lane-key.sales { stroke: var(--pg-sales); }
+.pg-grid text.pg-num.calls { fill: color-mix(in srgb, var(--pg-calls) 45%, var(--muted)); } .pg-grid text.pg-num.sales { fill: color-mix(in srgb, var(--pg-sales) 45%, var(--muted)); }
