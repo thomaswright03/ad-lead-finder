@@ -80,3 +80,10 @@
   font-variant-numeric: tabular-nums;
   opacity: 0.8;
 }
+/* Gold border (Thomas, 2026-12-11): a conversation that needs a partner (Needs you, or Interested, never bought). */
+.convo.gold { box-shadow: inset 0 0 0 2px #e0a526, 0 0 0 3px color-mix(in srgb, #f5c542 22%, transparent); background: color-mix(in srgb, #f5c542 8%, transparent); }
+.convo.gold.on { box-shadow: inset 0 0 0 2px #d4941a, 0 0 0 3px color-mix(in srgb, #f5c542 35%, transparent); }
+.tag.gold { background: color-mix(in srgb, #f5c542 22%, transparent); color: #8a5a00; }
+.notice.gold-note { border-color: #e0a526; }
+[data-theme='dark'] .tag.gold { color: #f5c542; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme='light']) .tag.gold { color: #f5c542; } }
