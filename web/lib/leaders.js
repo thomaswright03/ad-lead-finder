@@ -27,7 +27,7 @@ export const roleMap = cache(async () => {
 export async function listLeaders() {
   await ensureSchema();
   return sql`
-    select l.key, l.name, l.handles, l.bio, l.phone, l.email, l.best_times, l.since, l.photo_token
+    select l.key, l.name, l.handles, l.bio, l.phone, l.email, l.best_times, l.linkedin, l.instagram, l.facebook, l.since, l.photo_token
     from leaders l left join people p on p.key = l.key
     where l.key = 'owner' or (p.active and p.access = 'partner')
     order by (l.key = 'owner') desc, l.since, l.name`;
@@ -36,7 +36,7 @@ export async function listLeaders() {
 /** One leader's profile without the photo bytes, or null. @param {string} key */
 export async function leaderOf(key) {
   await ensureSchema();
-  const [row] = await sql`select key, name, handles, bio, phone, email, best_times, since, photo_token from leaders where key = ${key}`;
+  const [row] = await sql`select key, name, handles, bio, phone, email, best_times, linkedin, instagram, facebook, since, photo_token from leaders where key = ${key}`;
   return row || null;
 }
 
@@ -69,19 +69,21 @@ export function photoFrom(dataUrl) {
 /**
  * Saves a leader's profile. A new photo replaces the old one and gets a new address.
  * @param {string} key
- * @param {{ name: string, handles: string, bio: string, phone: string, email: string, best_times: string, since: string }} v
+ * @param {{ name: string, handles: string, bio: string, phone: string, email: string, best_times: string, linkedin: string, instagram: string, facebook: string, since: string }} v
  * @param {{ bytes: Buffer, type: string } | null} photo
  */
 export async function saveLeader(key, v, photo) {
   await ensureSchema();
   const token = photo ? randomBytes(16).toString('hex') : null;
   await sql`
-    insert into leaders (key, name, handles, bio, phone, email, best_times, since, photo, photo_type, photo_token, updated_at)
-    values (${key}, ${v.name}, ${v.handles}, ${v.bio}, ${v.phone || null}, ${v.email || null}, ${v.best_times || null}, ${v.since},
+    insert into leaders (key, name, handles, bio, phone, email, best_times, linkedin, instagram, facebook, since, photo, photo_type, photo_token, updated_at)
+    values (${key}, ${v.name}, ${v.handles}, ${v.bio}, ${v.phone || null}, ${v.email || null}, ${v.best_times || null},
+            ${v.linkedin || null}, ${v.instagram || null}, ${v.facebook || null}, ${v.since},
             ${photo?.bytes ?? null}, ${photo?.type ?? null}, ${token}, now())
     on conflict (key) do update set
       name = excluded.name, handles = excluded.handles, bio = excluded.bio, phone = excluded.phone, email = excluded.email,
-      best_times = excluded.best_times, since = excluded.since, updated_at = now(),
+      best_times = excluded.best_times, linkedin = excluded.linkedin, instagram = excluded.instagram, facebook = excluded.facebook,
+      since = excluded.since, updated_at = now(),
       photo = coalesce(excluded.photo, leaders.photo), photo_type = coalesce(excluded.photo_type, leaders.photo_type),
       photo_token = coalesce(excluded.photo_token, leaders.photo_token)`;
 }

@@ -57,3 +57,19 @@ test('how long they have been with us', () => {
   assert.equal(monthValue(new Date('2026-03-15T00:00:00Z')), '2026-03');
   assert.equal(monthValue(null), '');
 });
+
+test('LinkedIn, Instagram and Facebook links are optional and must point at that site', async () => {
+  const { cleanSocial } = await import('../lib/leaderRules.js');
+  assert.equal(cleanSocial('linkedin', ''), '');
+  assert.equal(cleanSocial('linkedin', 'linkedin.com/in/drew-smith'), 'https://linkedin.com/in/drew-smith');
+  assert.equal(cleanSocial('linkedin', 'https://www.linkedin.com/in/drew-smith/'), 'https://www.linkedin.com/in/drew-smith/');
+  assert.equal(cleanSocial('instagram', '@wrightai'), 'https://www.instagram.com/wrightai');
+  assert.equal(cleanSocial('facebook', 'https://m.facebook.com/drew.smith'), 'https://m.facebook.com/drew.smith');
+  assert.equal(cleanSocial('facebook', 'https://evil.com/facebook.com'), null);
+  assert.equal(cleanSocial('instagram', 'javascript:alert(1)'), null);
+  assert.equal(cleanSocial('linkedin', 'https://linkedin.com.evil.com/in/x'), null);
+  const r = checkLeader({ ...good, instagram: 'https://twitter.com/x' }, now);
+  assert.equal('field' in r && r.field, 'instagram');
+  const ok = checkLeader({ ...good, facebook: 'facebook.com/drew' }, now);
+  assert.ok('value' in ok && ok.value.facebook === 'https://facebook.com/drew' && ok.value.linkedin === '');
+});

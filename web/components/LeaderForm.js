@@ -1,7 +1,7 @@
 'use client';
 import { useActionState, useRef, useState } from 'react';
 import { saveLeaderAction } from '@/lib/leaderActions';
-import { LIMITS, PHOTO_SIZE } from '@/lib/leaderRules';
+import { LIMITS, PHOTO_SIZE, SOCIALS } from '@/lib/leaderRules';
 
 /**
  * Shrinks a picked photo to a PHOTO_SIZE square JPEG (cut from the middle) in the browser, so the
@@ -28,7 +28,7 @@ async function shrink(file) {
 /**
  * The leadership profile form: photo, name, what they handle, bio, how to reach them, best times and
  * the month they started.
- * @param {{ leader: { name: string, handles: string, bio: string, phone: string, email: string, best_times: string, since: string, photo: string }, nameLocked: boolean, first: boolean }} props
+ * @param {{ leader: { name: string, handles: string, bio: string, phone: string, email: string, best_times: string, linkedin: string, instagram: string, facebook: string, since: string, photo: string }, nameLocked: boolean, first: boolean }} props
  */
 export default function LeaderForm({ leader, nameLocked, first }) {
   const [state, action, busy] = useActionState(saveLeaderAction, /** @type {any} */ (null));
@@ -109,6 +109,14 @@ export default function LeaderForm({ leader, nameLocked, first }) {
         </label>
       </div>
       <p className="muted small">Shown on the Leadership page, with buttons to call, text or email you. Fill in at least one; leave one empty to keep it off the page.</p>
+      <div className="leader-three">
+        {SOCIALS.map((s) => (
+          <label key={s.key}>
+            {s.name} <span className="muted">(optional)</span>
+            <input name={s.key} defaultValue={v[s.key]} maxLength={200} inputMode="url" autoCapitalize="none" placeholder={s.example} {...bad(s.key)} />
+          </label>
+        ))}
+      </div>
       <div className="leader-two">
         <label>
           Best times to reach you <span className="muted">(optional)</span>

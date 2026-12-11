@@ -29,11 +29,41 @@ export const PHOTO_MAX_BYTES = 200 * 1024;
 /** The browser shrinks the photo to a square this many pixels wide before it is sent. */
 export const PHOTO_SIZE = 400;
 
+/** The social profiles a leader may link, each optional (Thomas, 2026-12-10). */
+export const SOCIALS = [
+  { key: 'linkedin', name: 'LinkedIn', hosts: ['linkedin.com'], example: 'linkedin.com/in/your-name' },
+  { key: 'instagram', name: 'Instagram', hosts: ['instagram.com'], example: '@yourname or instagram.com/yourname' },
+  { key: 'facebook', name: 'Facebook', hosts: ['facebook.com', 'fb.com'], example: 'facebook.com/yourname' },
+];
+
+/**
+ * A typed profile link as a full https address on that site, '' when empty, or null when it is not
+ * a link to that site. "@name" or a bare "name" becomes the site's address for that name.
+ * @param {string} key a SOCIALS key @param {unknown} typed
+ * @returns {string | null}
+ */
+export function cleanSocial(key, typed) {
+  const site = SOCIALS.find((s) => s.key === key);
+  const raw = String(typed || '').trim();
+  if (!site || !raw) return site ? '' : null;
+  const handle = raw.match(/^@?([A-Za-z0-9._-]{1,60})$/);
+  if (handle && !raw.includes('.com')) return key === 'linkedin' ? `https://www.linkedin.com/in/${handle[1]}` : `https://www.${site.hosts[0]}/${handle[1]}`;
+  let url;
+  try {
+    url = new URL(/^https?:\/\//i.test(raw) ? raw : `https://${raw}`);
+  } catch {
+    return null;
+  }
+  const host = url.hostname.toLowerCase().replace(/^(www|m|mobile)\./, '');
+  if (!site.hosts.includes(host) || url.username || url.password || url.pathname.length < 2) return null;
+  return `https://${url.hostname.toLowerCase()}${url.pathname}${url.search}`.slice(0, 200);
+}
+
 /**
  * Checks a leadership profile as typed and tidies it. A photo is checked apart (lib/leaders.js).
- * @param {Record<string, unknown>} f name, handles, bio, phone, email, best_times, since ("2026-12")
+ * @param {Record<string, unknown>} f name, handles, bio, phone, email, best_times, linkedin, instagram, facebook, since ("2026-12")
  * @param {Date} [now]
- * @returns {{ error: string, field: string } | { value: { name: string, handles: string, bio: string, phone: string, email: string, best_times: string, since: string } }}
+ * @returns {{ error: string, field: string } | { value: { name: string, handles: string, bio: string, phone: string, email: string, best_times: string, linkedin: string, instagram: string, facebook: string, since: string } }}
  */
 export function checkLeader(f, now = new Date()) {
   const text = (/** @type {string} */ k, /** @type {number} */ max) =>
@@ -61,6 +91,13 @@ export function checkLeader(f, now = new Date()) {
   if (rawPhone && !phone) return { error: 'Type a 10-digit US phone number.', field: 'phone' };
   if (rawEmail && !email) return { error: 'That email does not look right.', field: 'email' };
   if (!phone && !email) return { error: 'Add a phone number or an email, so the team can reach you.', field: 'phone' };
+  /** @type {Record<string, string>} */
+  const social = {};
+  for (const s of SOCIALS) {
+    const v = cleanSocial(s.key, f[s.key]);
+    if (v === null) return { error: `That does not look like a ${s.name} profile link. Paste the address of your profile, like ${s.example}.`, field: s.key };
+    social[s.key] = v;
+  }
   const m = String(f.since || '').match(/^(\d{4})-(\d{2})$/);
   const month = m ? Number(m[2]) : 0;
   if (!m || month < 1 || month > 12) return { error: 'Pick the month you started.', field: 'since' };
@@ -68,7 +105,7 @@ export function checkLeader(f, now = new Date()) {
   const startOfThisMonth = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1);
   if (Date.parse(`${since}T00:00:00Z`) > startOfThisMonth) return { error: 'The month you started cannot be in the future.', field: 'since' };
   if (Number(m[1]) < 2000) return { error: 'Pick the month you started.', field: 'since' };
-  return { value: { name, handles, bio, phone, email, best_times, since } };
+  return { value: { name, handles, bio, phone, email, best_times, linkedin: social.linkedin, instagram: social.instagram, facebook: social.facebook, since } };
 }
 
 /**

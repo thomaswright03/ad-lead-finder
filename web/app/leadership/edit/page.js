@@ -27,6 +27,9 @@ export default async function EditLeader() {
     phone: had ? (had.phone ? showPhone(had.phone) : '') : person?.phone ? showPhone(person.phone) : '',
     email: had ? had.email || '' : person?.email || '',
     best_times: had?.best_times || '',
+    linkedin: had?.linkedin || '',
+    instagram: had?.instagram || '',
+    facebook: had?.facebook || '',
     since: monthValue(had?.since || person?.created_at),
     photo: had?.photo_token ? `/api/leaders/photo/${had.photo_token}` : '',
   };

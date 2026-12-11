@@ -21,6 +21,9 @@ export async function saveLeaderAction(_prev, form) {
     phone: field('phone'),
     email: field('email'),
     best_times: field('best_times'),
+    linkedin: field('linkedin'),
+    instagram: field('instagram'),
+    facebook: field('facebook'),
     since: field('since'),
   };
   if (me.viewing) return { error: VIEWING_BLOCKED, values };

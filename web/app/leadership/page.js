@@ -3,7 +3,7 @@ import Nav from '@/components/Nav';
 import RoleTag from '@/components/RoleTag';
 import { requireAuth } from '@/lib/auth';
 import { leaderKey, listLeaders } from '@/lib/leaders';
-import { sinceWords, TITLES, withUsFor } from '@/lib/leaderRules';
+import { sinceWords, SOCIALS, TITLES, withUsFor } from '@/lib/leaderRules';
 import { logged } from '@/lib/log';
 import { personByName } from '@/lib/people';
 import { showPhone } from '@/lib/profileRules';
@@ -82,6 +82,15 @@ export default async function Leadership({ searchParams }) {
                   </a>
                 )}
               </div>
+              {SOCIALS.some((s) => l[s.key]) && (
+                <div className="leader-social">
+                  {SOCIALS.filter((s) => l[s.key]).map((s) => (
+                    <a key={s.key} className={`social social-${s.key}`} href={l[s.key]} target="_blank" rel="noopener noreferrer">
+                      {s.name}
+                    </a>
+                  ))}
+                </div>
+              )}
               {l.best_times && <p className="muted small leader-times">Best times: {l.best_times}</p>}
               {canEdit && l.key === mine && (
                 <Link href="/leadership/edit" className="leader-edit">

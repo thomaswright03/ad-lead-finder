@@ -369,6 +369,9 @@ create table if not exists leaders (
   phone       text,                                     -- ten digits, shown with Call and Text buttons
   email       text,
   best_times  text,
+  linkedin    text,                                     -- profile links, each optional (full https addresses)
+  instagram   text,
+  facebook    text,
   since       date not null,                            -- when they joined: "With us for ..."
   photo       bytea,
   photo_type  text,

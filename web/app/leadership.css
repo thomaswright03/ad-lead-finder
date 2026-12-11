@@ -44,3 +44,11 @@ h2 .role-tag { font-size: 0.75rem; margin-left: 4px; }
 .leader-setup { max-width: 720px; margin: 0 auto; padding: 32px 16px; }
 .leader-setup-out { display: flex; justify-content: flex-end; align-items: center; gap: 10px; }
 .leader-intro { color: var(--muted); line-height: 1.55; margin: 4px 0 16px; }
+.leader-three { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr)); gap: 12px; }
+.leader-social { display: flex; flex-wrap: wrap; gap: 8px; }
+.social { display: inline-flex; align-items: center; gap: 6px; padding: 5px 12px; border-radius: 999px; font-size: 0.85rem; font-weight: 600; text-decoration: none; color: #fff; }
+.social::before { content: ''; width: 8px; height: 8px; border-radius: 50%; background: rgba(255, 255, 255, 0.85); }
+.social-linkedin { background: #0a66c2; }
+.social-instagram { background: linear-gradient(45deg, #f58529, #dd2a7b 55%, #8134af); }
+.social-facebook { background: #1877f2; }
+.social:hover { filter: brightness(1.08); }
