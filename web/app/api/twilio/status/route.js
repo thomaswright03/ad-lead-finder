@@ -1,4 +1,5 @@
 import { sql } from '@/lib/db';
+import { textFailed } from '@/lib/textFail';
 import { DELIVERY_RANK } from '@/lib/textStatus';
 import { validSignature } from '@/lib/twilio';
 
@@ -20,8 +21,12 @@ export async function POST(req) {
   const rank = /** @type {Record<string, number>} */ (DELIVERY_RANK)[status];
   if (!sid || !rank) return new Response(null, { status: 204 });
   const code = params.ErrorCode ? String(params.ErrorCode).slice(0, 12) : null;
-  await sql`update texts set status = ${status}, error_code = coalesce(${code}, error_code)
+  const changed = await sql`update texts set status = ${status}, error_code = coalesce(${code}, error_code)
             where sid = ${sid} and direction = 'out'
-              and coalesce((${sql.json(DELIVERY_RANK)}::jsonb ->> coalesce(status, ''))::int, 0) <= ${rank}`;
+              and coalesce((${sql.json(DELIVERY_RANK)}::jsonb ->> coalesce(status, ''))::int, 0) <= ${rank}
+            returning id`;
+  // A text that never arrived: a landline or dead number is not texted again and its call lead comes
+  // back to Call today; anything else is noted on the lead (lib/textFail.js). Like a bounced email.
+  if (changed.length && (status === 'failed' || status === 'undelivered')) await textFailed({ sid, code });
   return new Response(null, { status: 204 });
 }

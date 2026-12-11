@@ -4,6 +4,7 @@ import { isOwner, seenAs, who } from '@/lib/auth';
 import { CALL_PACKAGES } from '@/lib/callOrder';
 import { consentFor } from '@/lib/consent';
 import { fmtDate, fmtTime, sql } from '@/lib/db';
+import { badNumber } from '@/lib/textFail';
 import { DNC_WHY, dncFor, isOutsideArea } from '@/lib/dnc';
 import { OUTSIDE_LABEL, outsideWhy } from '@/lib/areas';
 import { logged } from '@/lib/log';
@@ -50,6 +51,8 @@ export default async function CallCard({ lead }) {
     }
   }
   const held = dnc !== 'clear';
+  // Twilio said texts never reach this number (a landline, say): the bot cannot text it (lib/textFail.js).
+  const cantText = ten && !stopped ? await badNumber(ten).catch(logged('CallCard: badNumber()', null)) : null;
   // Another caller has this lead open in Call today right now (lib/holds.js): it is taken for
   // everyone else, the owner included, so the business is never phoned twice (Thomas, 2026-12-10).
   // While the owner views as someone, it is shown as that person would see it.
@@ -83,6 +86,7 @@ export default async function CallCard({ lead }) {
           {busyWith && <span className="pill busy">Taken by {busyWith}</span>}
           {!busyWith && ownedBy && <span className="pill busy">{ownedBy}&apos;s lead</span>}
           {outside && <span className="pill outside">{OUTSIDE_LABEL}</span>}
+          {cantText && <span className="pill cant-text">Can&apos;t text</span>}
           <span className={`pill s-${lead.status}`}>{STATUSES[lead.status] || lead.status}</span>
         </span>
       </header>
@@ -130,6 +134,11 @@ export default async function CallCard({ lead }) {
       )}
       {stopped && <p className="notice">This business asked not to be contacted. Do not call or text.</p>}
       {outside && <p className="muted">{outsideWhy()}</p>}
+      {cantText && (
+        <p className="notice">
+          <b>Texts can&apos;t reach {lead.phone}:</b> {cantText}. If they want texts, ask for a cell number and put it in the lead&apos;s details (More about this lead).
+        </p>
+      )}
       {held && (
         <p className="notice">
           <b>{dnc === 'listed' ? 'Do not call or text.' : 'Do not call or text yet.'}</b> {DNC_WHY[dnc]}{' '}

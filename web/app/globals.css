@@ -629,6 +629,7 @@ input[type="file"] { width: 100%; font-size: var(--fs-sm); }
 /* A lead whose number is outside our area codes: called like any other, with this note. */
 .pills { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: var(--space-1); }
 .pill.outside { color: var(--warn-ink); background: var(--warn-bg); white-space: normal; text-align: right; }
+.pill.cant-text { color: var(--bad); background: var(--warn-bg); }
 .pill.busy { color: var(--warn-ink); background: var(--warn-bg); }
 .area-table { margin: var(--space-3) 0; font-variant-numeric: tabular-nums; }
 .area-table th[scope="row"] { font-weight: 700; }

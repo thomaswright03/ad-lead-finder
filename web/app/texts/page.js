@@ -1,4 +1,5 @@
 import { deliveryLabel } from '@/lib/textStatus';
+import { badNumber } from '@/lib/textFail';
 import { ViewTransition } from 'react';
 import Link from 'next/link';
 import ClearConversation from '@/components/ClearConversation';
@@ -68,7 +69,7 @@ export default async function TextsPage({ searchParams }) {
   if (open) await sql`update texts set seen = true where phone = ${open} and direction = 'in' and not seen`;
 
   const all = await sql`
-    select distinct on (t.phone) t.phone, t.direction, t.body, t.created_at,
+    select distinct on (t.phone) t.phone, t.direction, t.body, t.created_at, t.status, t.error_code,
            l.id as lead_id, l.business, l.bot_hold, l.starred, l.text_ok, l.status as lead_status,
            coalesce((select array_agg(g.tag) from lead_tags g where g.lead_id = l.id), '{}') as tags,
            (select count(*)::int from texts u where u.phone = t.phone and u.direction = 'in' and not u.seen) as unread
@@ -116,6 +117,7 @@ export default async function TextsPage({ searchParams }) {
   const justIn = Boolean(newest && newest.direction === 'in' && Date.now() - new Date(newest.created_at).getTime() < 120_000);
   const [optout] = open ? await sql`select 1 from text_optouts where phone = ${open}` : [];
   const blocked = Boolean(optout) || lead?.status === 'do_not_call';
+  const cantText = open && !blocked ? await badNumber(open) : null;
   const [draft] =
     lead && mode !== 'off'
       ? await sql`select id, body, kind from bot_drafts
@@ -204,6 +206,7 @@ export default async function TextsPage({ searchParams }) {
                         {r.body.slice(0, 90) || 'Picture'}
                       </small>
                       {r.unread > 0 && <span className="badge">{r.unread}</span>}
+                      {deliveryLabel(r)?.bad && <span className="tag bad">Not delivered</span>}
                       {r.needs && <span className="tag warn">Needs you</span>}
                       {r.bot && (
                         <span className="tag bot-chip" title="The bot is handling this conversation">
@@ -291,7 +294,7 @@ export default async function TextsPage({ searchParams }) {
                             {deliveryLabel(m) && (
                               <>
                                 {' '}
-                                · <span className={deliveryLabel(m)?.bad ? 'delivery bad' : 'delivery'}>{deliveryLabel(m)?.text}</span>
+                                · <span className={`delivery ${deliveryLabel(m)?.bad ? 'bad' : deliveryLabel(m)?.text === 'Delivered' ? 'ok' : ''}`}>{deliveryLabel(m)?.text}</span>
                               </>
                             )}
                           </small>
@@ -314,6 +317,11 @@ export default async function TextsPage({ searchParams }) {
               </div>
               <div className="composer">
                 {blocked && <p className="notice">This number asked not to be contacted, so texting is off for it.</p>}
+                {cantText && (
+                  <p className="notice">
+                    <b>Texts can&apos;t reach this number:</b> {cantText}. Nothing more is sent to it. Call them and ask for a cell number, then put it in the lead&apos;s details.
+                  </p>
+                )}
                 {!blocked && !lead && <p className="muted">This number is not one of your leads, so you can read it but not reply from here.</p>}
                 {!blocked && lead?.bot_hold && (
                   <form action={releaseHold} className="notice row">
@@ -340,6 +348,7 @@ export default async function TextsPage({ searchParams }) {
                   </form>
                 )}
                 {!blocked &&
+                  !cantText &&
                   lead &&
                   (twilioOn() ? (
                     <TextBox
@@ -413,7 +422,7 @@ export default async function TextsPage({ searchParams }) {
                     </>
                   )}
                   <dt>Texts</dt>
-                  <dd>{blocked ? 'Blocked (do not disturb)' : 'Allowed'}</dd>
+                  <dd>{blocked ? 'Blocked (do not disturb)' : cantText ? "Can't reach this number" : 'Allowed'}</dd>
                 </dl>
                 {lead && <EditDetails key={`e${lead.id}`} lead={lead} />}
 
