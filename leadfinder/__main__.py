@@ -48,9 +48,13 @@ log = logging.getLogger("leadfinder")
 
 
 def build_queries(cfg: dict) -> list[str]:
-    queries = list(cfg.get("queries") or [])
+    # str(): YAML reads an unquoted 480. as the number 480.0; on 2026-12-11 that searched "480.0" and
+    # crashed each of those searches after its first companies.
+    queries = [str(q) for q in cfg.get("queries") or [] if q is not None and str(q).strip()]
+    # Each keyword is searched with the grid cities only (grid_cities, else every city): the small
+    # towns found no ads on almost every search, while costing about 11 seconds each.
     for kw in cfg.get("keywords") or []:
-        for city in cfg.get("cities") or [""]:
+        for city in cfg.get("grid_cities") or cfg.get("cities") or [""]:
             queries.append(f"{kw} {city}".strip())
     return list(dict.fromkeys(queries))  # de-dupe, keep order
 
@@ -451,6 +455,7 @@ def main() -> None:
     run = Run(cfg, args, store, scorer)
     if hasattr(store, "order_queries"):  # the searches run longest ago go first
         queries = store.order_queries(queries)
+    sc = cfg.get("scrape", {})
     log.info(
         "Up to %d searches (%s minutes of search time); %d accounts not to check again; target %d leads; AI judging %s",
         len(queries),
@@ -460,7 +465,6 @@ def main() -> None:
         "on" if scorer else "off",
     )
 
-    sc = cfg.get("scrape", {})
     started = time.monotonic()
     ads = asyncio.run(
         scrape_all(
@@ -474,6 +478,7 @@ def main() -> None:
             pause_between_queries=tuple(sc.get("pause_between_searches") or (6.0, 12.0)),
             scroll_delay=tuple(sc.get("scroll_delay") or (1.2, 2.5)),
             start_window_days=tuple(sc["start_date_window_days"]) if sc.get("start_date_window_days") else None,
+            slices=[tuple(w) for w in sc.get("date_slices") or []],
         )
     )
     run.write_leads()

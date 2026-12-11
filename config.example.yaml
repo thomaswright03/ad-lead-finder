@@ -68,6 +68,21 @@ cities:
   - East Valley
   - West Valley
 
+# The cities each keyword is searched with ("plumbing Phoenix"). The other cities above are kept for
+# naming a lead's city. Trimmed 2026-12-11: across 484 searches on 12-10 and 12-11, 64% showed no ads,
+# nearly all of them a keyword with a small town (Avondale, Buckeye, Yuma, Lake Havasu...), at about
+# 11 seconds each. These are the places whose searches showed ads.
+grid_cities:
+  - Arizona
+  - Phoenix
+  - Tucson
+  - Mesa
+  - Scottsdale
+  - Chandler
+  - Gilbert
+  - Surprise
+  - East Valley
+
 # Extra searches used exactly as written (area-code, weak-ad and Spanish phrases). Searches that found
 # no ads on two runs are skipped for a week; those that found the most leads per run go first.
 queries:
@@ -83,21 +98,21 @@ queries:
   - text 623
   - text 520
   - text 928
-  - (480)
-  - (602)
-  - (623)
-  - (520)
-  - (928)
-  - 480-
-  - 602-
-  - 623-
-  - 520-
-  - 928-
-  - 480.
-  - 602.
-  - 623.
-  - 520.
-  - 928.
+  - "(480)"
+  - "(602)"
+  - "(623)"
+  - "(520)"
+  - "(928)"
+  - "480-"
+  - "602-"
+  - "623-"
+  - "520-"
+  - "928-"
+  - "480."
+  - "602."
+  - "623."
+  - "520."
+  - "928."
   # Phrases weak ads use, with an Arizona number nearby.
   - text us 480
   - text us 602
@@ -115,7 +130,7 @@ queries:
 
 scrape:
   country: US
-  max_ads_per_query: 100
+  max_ads_per_query: 150         # with date_slices, a big search can bring 100+ ads
   headless: true
   # Seconds between searches and before each company lookup (random within the range).
   # Longer is gentler on Facebook; if it ever shows a login wall, raise these.
@@ -135,6 +150,12 @@ scrape:
   # Only fetch ads that started this many days ago (newest, oldest), so brand-new
   # ads never use up the per-search limit. Match filters.min/max_days_running.
   start_date_window_days: [7, 730]
+  # Facebook shows a logged-out visitor only the first ~30 ads of a search and refuses "load more"
+  # (Rate limit exceeded, seen 2026-12-11). So when a search matches more than it shows, it is run again
+  # with these date windows (days ago; "was running then"): each older window's first page holds
+  # different, often smaller advertisers. Stops at the first window whose results all fit on one page.
+  # Test 2026-12-11: "call or text Arizona" 15 -> 68 companies, "480-" 28 -> 46. [] = off.
+  date_slices: [[7, 14], [14, 21], [21, 30], [30, 45], [45, 60], [60, 90], [90, 120], [120, 180], [180, 270], [270, 400], [400, 730]]
   # Leave empty to use Playwright's own Chromium.
   chromium_path:
 
