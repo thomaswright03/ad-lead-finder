@@ -109,13 +109,14 @@ export default async function TextsPage({ searchParams }) {
     r.bot =
       Boolean(r.lead_id) && botHandles({ mode, lead: { text_ok: r.text_ok, bot_hold: r.bot_hold, status: r.lead_status }, tags: r.tags, blocked: r.tags.includes('ai-opted-out') });
   }
-  const counts = { unread: all.filter((r) => r.unread).length, needs: all.filter((r) => r.needs).length };
+  // The tab counts are for what the list can show: narrowed to the pipeline step when one is picked.
+  const inStep = atStep ? all.filter((r) => atStep.has(Number(r.lead_id))) : all;
+  const counts = { unread: inStep.filter((r) => r.unread).length, needs: inStep.filter((r) => r.needs).length };
   const usedTags = [...new Set(all.flatMap((r) => r.tags))].sort();
   const needle = q.toLowerCase();
-  const rows = all
+  const rows = inStep
     .filter((r) => (tab === 'unread' ? r.unread || r.phone === open : tab === 'starred' ? r.starred : tab === 'needs' ? r.needs : true))
     .filter((r) => !tagFilter || r.tags.includes(tagFilter))
-    .filter((r) => !atStep || atStep.has(Number(r.lead_id)))
     .filter((r) => !needle || `${r.business || ''} ${r.phone} ${r.body}`.toLowerCase().includes(needle));
   const href = (over) => {
     const p = new URLSearchParams({
@@ -237,7 +238,11 @@ export default async function TextsPage({ searchParams }) {
                         {r.body.slice(0, 90) || 'Picture'}
                       </small>
                       {r.unread > 0 && <span className="badge">{r.unread}</span>}
-                      {deliveryLabel(r)?.bad && <span className="tag bad">Not delivered</span>}
+                      {deliveryLabel(r)?.bad && (
+                        <span className="tag bad" title={deliveryLabel(r)?.text}>
+                          Not delivered
+                        </span>
+                      )}
                       {r.needs && <span className="tag warn">Needs you</span>}
                       {r.bot && (
                         <span className="tag bot-chip" title="The bot is handling this conversation">
