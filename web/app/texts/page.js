@@ -9,6 +9,7 @@ import Nav from '@/components/Nav';
 import ScrollEnd from '@/components/ScrollEnd';
 import TagsBox from '@/components/TagsBox';
 import TextBox from '@/components/TextBox';
+import TakeLead from '@/components/TakeLead';
 import { botHandles } from '@/lib/myLeads';
 import { addLeadNote, addLeadTag, answerNow, approveDraft, releaseHold, removeLeadTag, rereadLastText, toggleStar } from '@/lib/actions';
 import { isPartner, mayCallAfterHours, requireAuth, who } from '@/lib/auth';
@@ -379,6 +380,21 @@ export default async function TextsPage({ searchParams }) {
                     </span>
                     <button className="btn">Give back to bot</button>
                   </form>
+                )}
+                {/* Needs you is a partner's to take (Thomas, 2026-12-11): taking it makes the lead theirs (lib/closer.js). */}
+                {!blocked && lead && partner && tags.some((t) => NEEDS_PERSON.includes(t)) && (
+                  <div className="notice row">
+                    <span className="grow">
+                      {tags.includes('closer-taken') ? (
+                        <>This lead was taken from Needs you or Interested, never bought.</>
+                      ) : (
+                        <>
+                          <b>Take this lead</b> to make it yours: a sale on it is paid at your closer share.
+                        </>
+                      )}
+                    </span>
+                    {!tags.includes('closer-taken') && <TakeLead leadId={Number(lead.id)} />}
+                  </div>
                 )}
                 {!blocked && draft && !lead.bot_hold && !sales && (
                   <form action={approveDraft} className="botdraft">

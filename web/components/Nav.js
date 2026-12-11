@@ -9,7 +9,7 @@ import { dncTable } from '@/lib/dnc';
 import { OPEN } from '@/lib/outcomes';
 import { pipelineCounts } from '@/lib/pipeline';
 import { menuStops, stops, WHO } from '@/lib/pipelineWords';
-import { BOTTLENECK, HELP, LEADERSHIP, placeOf, PROFILE, RESULTS, SALES_HIDDEN_STEPS, SETTINGS, tabsFor } from '@/lib/steps';
+import { BOTTLENECK, HELP, LEADERSHIP, placeOf, PROFILE, RESULTS, SALES_HIDDEN_STEPS, SETTINGS, tabsFor, WORK } from '@/lib/steps';
 import { tourKey, tourState } from '@/lib/tour';
 import { tourFor, welcomeFor } from '@/lib/tourWords';
 import { watchNow } from '@/lib/watchdog';
@@ -103,8 +103,14 @@ export default async function Nav({ current, wide, stage = '' }) {
   const title =
     at >= 0
       ? list[at].name
-      : ({ [BOTTLENECK.key]: BOTTLENECK.name, [SETTINGS.key]: SETTINGS.name, [PROFILE.key]: PROFILE.name, [LEADERSHIP.key]: LEADERSHIP.name, [HELP.key]: HELP.name }[place] ??
-        RESULTS.name);
+      : ({
+          [WORK.key]: WORK.name,
+          [BOTTLENECK.key]: BOTTLENECK.name,
+          [SETTINGS.key]: SETTINGS.name,
+          [PROFILE.key]: PROFILE.name,
+          [LEADERSHIP.key]: LEADERSHIP.name,
+          [HELP.key]: HELP.name,
+        }[place] ?? RESULTS.name);
   // The Get Started welcome on a person's first visit (lib/tour.js), and the tour it offers.
   const tour = await tourState(seen);
   // The welcome and tour for the owner, a partner or a salesperson (who sees fewer steps).
@@ -126,6 +132,18 @@ export default async function Nav({ current, wide, stage = '' }) {
         </form>
       )}
       <SideShell startClosed={closed}>
+        {/* A partner's jobs in order (Thomas, 2026-12-11), above the pipeline. */}
+        {!sales && (
+          <div className={`side-rest side-work${place === WORK.key ? ' on' : ''}`}>
+            <Link href={WORK.href} className="side-link" title="My work: your jobs in order and what a sale pays you" aria-current={place === WORK.key ? 'page' : undefined}>
+              {place === WORK.key && <Glide name="side-glide" className="side-glide" />}
+              <span className="side-dot brief">
+                <i />
+              </span>
+              <span className="side-name">{WORK.name}</span>
+            </Link>
+          </div>
+        )}
         <p className="side-label">Pipeline</p>
         <ol className="side-steps">
           {list.map((s) => (

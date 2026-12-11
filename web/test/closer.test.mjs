@@ -111,7 +111,16 @@ test('the list, the lock, taking a lead and the closer share', { skip: !url && '
     await sql`insert into people (key, name, rate, closer_rate, access) values ('drew test', 'Drew Test', 45, 70, 'partner') on conflict (key) do update set closer_rate = 70`;
     assert.deepEqual(await takeLead(a.id, 'Drew Test'), { ok: true });
     assert.match((await takeLead(a.id, 'Someone')).error, /already took/);
-    assert.match((await takeLead(b.id, 'Drew Test')).error, /no longer on the list/);
+    assert.match((await takeLead(b.id, 'Drew Test')).error, /no longer on the list|not on the list/);
+    // Needs you unlocks an opener lead, and a partner may take it from there.
+    await tagIt(b.id, 'ai-needs-human');
+    assert.equal(await isLocked(b.id), false, 'handed to a person');
+    assert.deepEqual(await takeLead(b.id, 'Drew Test'), { ok: true });
+    const [needsNote] = await sql`select notes from activities where lead_id = ${b.id} and notes like '%took this lead%'`;
+    assert.match(needsNote.notes, /Needs you/);
+    const { workCounts } = await import('../lib/closer.js');
+    const counts = await workCounts('Drew Test');
+    assert.ok(counts.mine_open >= 2 && counts.needs >= 1, 'My work counts his taken leads and Needs you');
     const [owned] = await sql`select owner from leads where id = ${a.id}`;
     assert.equal(owned.owner, 'Drew Test');
     await at(a.phone, a.id, 'out', 'Hey, Drew here', 0);

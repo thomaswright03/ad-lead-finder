@@ -2,7 +2,7 @@
 
 import { useActionState, useEffect, useState } from 'react';
 import { useFormStatus } from 'react-dom';
-import { buyNow, logOutcome } from '@/lib/actions';
+import { buyNow, logOutcome, newClient } from '@/lib/actions';
 import CopyButton from './CopyButton';
 
 function Done() {
@@ -17,9 +17,12 @@ function Done() {
 // "Wants to buy now" on the call card: the order form, filled in while the customer is on the
 // phone, then their pay link. The customer pays on that link (Stripe's page); a card number is
 // never taken on the phone. The card stays on this lead until "Done" so the link can be copied.
-/** @param {{ leadId: number, packages: { id: string, name: string, price: string, qty: number }[], code: string, service: string, email: string, business: string, phone: string, onBack: () => void }} props */
-export default function BuyNow({ leadId, packages, code, service, email, business, phone, onBack }) {
-  const [state, action, pending] = useActionState(buyNow, null);
+// With `fresh` it is the New client page (Thomas, 2026-12-11): the business name and number are typed
+// in too, and the lead is made from them (lib/actions.js newClient).
+/** @param {{ leadId: number, packages: { id: string, name: string, price: string, qty: number }[], code: string, service: string, email: string, business: string, phone: string, onBack: () => void, fresh?: boolean }} props */
+export default function BuyNow({ leadId, packages, code, service, email, business, phone, onBack, fresh = false }) {
+  const [got, action, pending] = useActionState(/** @type {any} */ (fresh ? newClient : buyNow), null);
+  const state = /** @type {any} */ (got);
   // A box left empty is named here, under the button, instead of the browser's own bubble (which
   // could sit under the sticky top bar); the empty box is scrolled to and gets the focus.
   const [missing, setMissing] = useState('');
@@ -34,8 +37,11 @@ export default function BuyNow({ leadId, packages, code, service, email, busines
       <div className="cc-buy cc-done" role="status">
         <p className="cc-kicker">Order {state.order} saved</p>
         <h3>
-          {state.name} for {business}: ${state.price}
+          {state.name} for {state.business || business}: ${state.price}
         </h3>
+        {state.otherOwner && (
+          <p className="notice">This number was already a lead of {state.otherOwner}, so the sale is credited to them. Ask the owner to move it to you if you closed it.</p>
+        )}
         <p className="muted">With promo code {state.code}. Nothing is charged until they pay on the link.</p>
         <label htmlFor={`link-${leadId}`}>Their pay link</label>
         <div className="cc-link">
@@ -69,14 +75,14 @@ export default function BuyNow({ leadId, packages, code, service, email, busines
             onBack();
           }}
         >
-          <input type="hidden" name="lead_id" value={leadId} />
+          <input type="hidden" name="lead_id" value={state.leadId || leadId} />
           <input type="hidden" name="outcome" value="buy_now" />
           <Done />
         </form>
       </div>
     );
   }
-  const v = state?.values || { package: '', email, service, priceInfo: '', deal: '', notes: '', email_link: 'no' };
+  const v = state?.values || { package: '', email, service, priceInfo: '', deal: '', notes: '', email_link: 'no', business: '', phone: '', city: '' };
   return (
     <form
       action={action}
@@ -92,15 +98,36 @@ export default function BuyNow({ leadId, packages, code, service, email, busines
       onSubmit={() => setMissing('')}
     >
       <input type="hidden" name="lead_id" value={leadId} />
-      <div className="cc-buy-head">
-        <div>
-          <p className="cc-kicker">Wants to buy now</p>
-          <h3>Take the order</h3>
+      {fresh ? (
+        <div className="cc-fields">
+          <label>
+            <span>Business name</span>
+            <input name="business" required maxLength={120} autoComplete="off" defaultValue={v.business} placeholder="Desert Pool Pros" />
+          </label>
+          <label>
+            <span>
+              Their cell number <em className="muted">(the pay link is texted here)</em>
+            </span>
+            <input name="phone" type="tel" required autoComplete="off" defaultValue={v.phone} placeholder="480-555-0134" />
+          </label>
+          <label>
+            <span>
+              City <em className="muted">(optional)</em>
+            </span>
+            <input name="city" maxLength={80} autoComplete="off" defaultValue={v.city} placeholder="Mesa" />
+          </label>
         </div>
-        <button type="button" className="link" onClick={onBack} disabled={pending}>
-          Back
-        </button>
-      </div>
+      ) : (
+        <div className="cc-buy-head">
+          <div>
+            <p className="cc-kicker">Wants to buy now</p>
+            <h3>Take the order</h3>
+          </div>
+          <button type="button" className="link" onClick={onBack} disabled={pending}>
+            Back
+          </button>
+        </div>
+      )}
       <fieldset className="cc-pkgs">
         <legend>
           Which flyer? <span className="muted">Prices with promo code {code}</span>
@@ -148,7 +175,7 @@ export default function BuyNow({ leadId, packages, code, service, email, busines
       <label className="cc-tick">
         <input type="checkbox" name="email_link" value="yes" defaultChecked={v.email_link === 'yes'} />
         <span>
-          Send via email too <em className="muted">(the pay link is always texted to {phone})</em>
+          Send via email too <em className="muted">(the pay link is always texted to {fresh ? 'their cell' : phone})</em>
         </span>
       </label>
       {missing && (

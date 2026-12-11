@@ -53,7 +53,7 @@ test('every stop opens its own place, and the three texting stops each open thei
 
 test('the menu is the steps, with First text, Order by text and Pay as one Messages place, plus Results and the rest; every older page sits under one of them', () => {
   const menu = menuStops(stops({}));
-  assert.deepEqual(Object.keys(TABS), [...menu.map((x) => x.key), 'results', 'bottleneck', 'profile', 'leadership', 'settings', 'help']);
+  assert.deepEqual(Object.keys(TABS), [...menu.map((x) => x.key), 'results', 'bottleneck', 'work', 'profile', 'leadership', 'settings', 'help']);
   for (const x of menu)
     assert.ok(
       TABS[x.key].some(([, , href]) => href === x.href),
