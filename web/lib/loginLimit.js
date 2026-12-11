@@ -61,6 +61,8 @@ export const lockedWords = (minutes) => `Too many wrong tries. Try again in ${mi
 export const OWNER_DOOR = 'owner';
 export const EVERYONE = 'everyone';
 export const OWNER_MAX = 20;
+/** Wrong tries at one person's password, or at one other sign-in, from all addresses together, before it locks. */
+export const ACCOUNT_MAX = 20;
 
 /** Minutes left on the owner sign-in's lock, or 0 (and one try is reserved, as in lockedFor). */
 export const ownerLockedFor = () => lockedFor(OWNER_DOOR, EVERYONE, OWNER_MAX);
@@ -97,4 +99,26 @@ export async function alertIfLocked(door, { from, max = MAX_WRONG, mail } = {}) 
       `change the app password in Vercel and press "Sign out everywhere" on Settings.\n`,
   }).catch((e) => console.error('sign-in lock email not sent:', e?.message || e));
   return true;
+}
+
+// ---- one sign-in, counted per address and for everyone together ----------------------------------
+// For the doors with one password behind them (/admin here, and the owner's /owner has its own
+// version in lib/ownerActions.js): five wrong tries from one address lock that address, and
+// ACCOUNT_MAX from all addresses together lock the door, so guesses spread over many addresses stop
+// too (security check round 5, issue 5).
+
+/** Minutes left on either lock for this door, or 0 (one try is then reserved on both counts). @param {string} door */
+export async function doorLockedFor(door) {
+  return (await lockedFor(door)) || (await lockedFor(door, EVERYONE, ACCOUNT_MAX));
+}
+/** The password was right: give both reserved tries back. @param {string} door */
+export async function doorGoodTry(door) {
+  await goodTry(door);
+  await goodTry(door, EVERYONE);
+}
+/** After a wrong try: the owner is emailed once when either count just reached its lock. @param {string} door */
+export async function doorWrongTry(door) {
+  const say = (/** @type {any} */ e) => (console.error(`${door} lock alert:`, e?.message || e), false);
+  await alertIfLocked(door).catch(say);
+  await alertIfLocked(door, { from: EVERYONE, max: ACCOUNT_MAX }).catch(say);
 }

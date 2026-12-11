@@ -5,7 +5,7 @@ import { cleanSignature, signedNow } from '@/lib/agreement';
 import { orderedPackage, TERMS_VERSION } from '@/lib/site';
 import { getOrder, saveOrder } from '@/lib/store';
 import { orderPaid } from '@/lib/paid';
-import { createCheckout, getCheckout, paidAmounts, stripeOn } from '@/lib/stripe';
+import { checkoutOrigin, createCheckout, getCheckout, paidAmounts, stripeOn } from '@/lib/stripe';
 import { logged } from '@/lib/log';
 import { paused } from '@/lib/settings';
 
@@ -44,7 +44,7 @@ export async function payNow(fd) {
       url = open.url;
     } else {
       const h = await headers();
-      const origin = process.env.SITE_URL || `${h.get('x-forwarded-proto') || 'http'}://${h.get('host')}`;
+      const origin = checkoutOrigin(h);
       const session = await createCheckout({ order, pkg, origin, cancelUrl: `${origin}/pay/${order.id}` });
       await saveOrder({
         ...order,

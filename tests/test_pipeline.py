@@ -854,6 +854,28 @@ def test_the_site_is_told_when_an_order_flyer_is_finished(caplog):
     assert tell_site("20261207-ab12cd", "https://example.test/", seen.append) is True
     assert seen == ["https://example.test/api/alerts/flyer?id=20261207-ab12cd"]
     assert tell_site("x", "") is False  # no site set: nothing to call
+    # With a database, the call carries a one-time token whose hash was just stored (round 5, issue 14).
+    import hashlib
+    import urllib.request
+
+    stored, sent = [], []
+
+    class Db:
+        def execute(self, q, args=()):
+            stored.extend(args)
+
+    class Answer:
+        def read(self):
+            return b"{}"
+
+    real = urllib.request.urlopen
+    urllib.request.urlopen = lambda req, timeout=0: sent.append(req) or Answer()
+    try:
+        assert tell_site("x", "https://example.test", db=Db()) is True
+    finally:
+        urllib.request.urlopen = real
+    token = sent[0].get_header("Authorization").removeprefix("Bearer ")
+    assert len(token) >= 40 and stored == [hashlib.sha256(f"bot-token:{token}".encode()).hexdigest()]
     answer = lambda url: b'{"sent": true, "delivered": true, "said": "Flyer was emailed to a@b.co just now."}'
     with caplog.at_level("INFO", logger="leadfinder.orders"):
         assert tell_site("x", "https://example.test", answer) is True
@@ -1155,6 +1177,8 @@ def test_pause_everything_stops_every_job_and_resuming_starts_them_again():
     db = PgStore(url).db
     db.execute("delete from bot_settings where key = 'pause_all'")
     try:
+        assert pause.is_paused(db) is True  # a missing row is paused: deleting it never switches things back on
+        db.execute("insert into bot_settings (key, value) values ('pause_all', 'off') on conflict (key) do update set value = 'off'")
         assert pause.is_paused(db) is False
         assert pause.stop_if_paused(db, "a test job") is False
         db.execute("insert into bot_settings (key, value) values ('pause_all', 'on') on conflict (key) do update set value = 'on'")
@@ -1170,7 +1194,7 @@ def test_pause_everything_stops_every_job_and_resuming_starts_them_again():
         db.execute("update bot_settings set value = ' Off ' where key = 'pause_all'")
         assert pause.is_paused(db) is False
     finally:
-        db.execute("delete from bot_settings where key = 'pause_all'")
+        db.execute("insert into bot_settings (key, value) values ('pause_all', 'off') on conflict (key) do update set value = 'off'")
 
 
 def test_addresses_a_stranger_typed_cannot_aim_the_runner_at_private_places():
@@ -1224,3 +1248,39 @@ def test_each_look_gets_one_of_its_own_animations():
     # a flyer made before the looks existed still gets the first animation
     old = tiers.add_motion("<body><div id='flyer'></div></body>")
     assert "m-zoom" in old and "data-motion" not in old
+
+
+def test_a_host_that_changes_its_dns_answer_after_the_check_is_refused(monkeypatch):
+    """Round 5, issue 17: public when checked, private when fetched. The fetch resolves once more at
+    connection time, checks that answer, and connects only to a checked address."""
+    import socket
+    import urllib.error
+    import urllib.request
+
+    import pytest
+
+    from leadfinder import safeurl
+
+    for var in ("HTTP_PROXY", "HTTPS_PROXY", "http_proxy", "https_proxy", "ALL_PROXY", "all_proxy"):
+        monkeypatch.delenv(var, raising=False)
+    answers = iter(["93.184.216.34", "169.254.169.254"])
+    lookups, connects = [], []
+
+    def resolver(host, port, *a, **k):
+        lookups.append(host)
+        return [(socket.AF_INET, socket.SOCK_STREAM, 6, "", (next(answers), 0))]
+
+    def connect(address, *a, **k):
+        connects.append(address)
+        raise OSError("no network in this test")
+
+    monkeypatch.setattr(socket, "getaddrinfo", resolver)
+    monkeypatch.setattr(socket, "create_connection", connect)
+    with pytest.raises(urllib.error.URLError, match="non-public address refused"):
+        safeurl.urlopen(urllib.request.Request("http://rebind.example/page"), timeout=2)
+    assert lookups == ["rebind.example", "rebind.example"] and connects == []
+    # A host that stays public is connected to by the checked address, not by its name.
+    answers = iter(["93.184.216.34", "93.184.216.34"])
+    with pytest.raises(urllib.error.URLError, match="no network"):
+        safeurl.urlopen(urllib.request.Request("http://steady.example/page"), timeout=2)
+    assert connects == [("93.184.216.34", 80)]

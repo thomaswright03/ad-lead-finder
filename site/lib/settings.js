@@ -27,10 +27,10 @@ export async function paused() {
   if (!dbOn()) return false;
   await tables();
   const [row] = await sql`select value from bot_settings where key = 'pause_all'`;
-  // Once the switch has been used, only a plain 'off' means running: a damaged value counts as paused.
+  // Only a plain 'off' means running. A damaged value counts as paused, and so does a missing row
+  // (round 5, issue 2): the schema writes 'off' once, so a row that is gone was deleted.
   return (
-    Boolean(row) &&
-    String(row.value ?? '')
+    String(row?.value ?? '')
       .trim()
       .toLowerCase() !== 'off'
   );

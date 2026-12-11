@@ -97,6 +97,7 @@ def test_fetch_html_reads_a_real_page(monkeypatch):
         monkeypatch.delenv(var, raising=False)
     # The test server is on this machine, which the private-address block (safeurl.py) refuses on purpose.
     monkeypatch.setattr("leadfinder.safeurl.is_public_url", lambda url: True)
+    monkeypatch.setattr("leadfinder.safeurl.public_addresses", lambda host: [host])
     server = HTTPServer(("127.0.0.1", 0), Page)
     thread = threading.Thread(target=server.serve_forever, daemon=True)
     thread.start()

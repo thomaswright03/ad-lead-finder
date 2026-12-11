@@ -59,8 +59,17 @@ export const PACKAGES = TIERS.flatMap((t) => [
 // the same sum in cents, for showing it before they pay.
 export const TAX = PRICE_LIST.tax;
 export const TAX_WORDS = `${TAX.percent}% ${TAX.name}`;
-/** @param {number} dollars */
-const cents = (dollars) => Math.round(Number(dollars) * 100);
+/**
+ * A dollar price as whole cents, taken from its two-decimal form, so a binary fraction never moves a
+ * cent (round 5, issue 15). Prices are written out in prices.json, never computed. Every sum after
+ * this is in whole cents. Anything that is not an amount is refused.
+ * @param {unknown} dollars
+ */
+export function cents(dollars) {
+  const n = Number(dollars);
+  if (!Number.isFinite(n) || n < 0) throw new Error('not a price');
+  return Number(n.toFixed(2).replace('.', ''));
+}
 /** @param {number} price */
 const taxCents = (price) => Math.round((cents(price) * TAX.percent) / 100);
 /** @param {number} price dollars before tax @returns {number} the tax in dollars, rounded to the cent */

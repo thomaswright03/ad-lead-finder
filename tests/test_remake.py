@@ -9,6 +9,29 @@ def test_the_flyer_maker_is_told_not_to_read_the_job_environment():
     for root in ("mnt", "dev", "github", "__w", "home", "etc"):
         assert f"Read(//{root}/**)" in deny, root
     assert not any("//tmp" in rule for rule in deny)
+    # Writing is refused in the same folders as reading (round 5, issue 7).
+    for tool in ("Write", "Edit"):
+        assert f"{tool}(//home/**)" in deny and f"{tool}(//etc/**)" in deny, tool
+
+
+def test_the_screenshot_reader_runs_behind_the_same_fence_and_keeps_the_answer_out_of_the_log(caplog):
+    import json
+    import subprocess
+
+    from leadfinder import fence, shots
+
+    seen = {}
+
+    def run(cmd, **kw):
+        seen["cmd"] = cmd
+        return subprocess.CompletedProcess(cmd, 0, stdout=json.dumps({"result": "SECRET-WORDS not a list"}), stderr="")
+
+    with caplog.at_level("WARNING"):
+        assert shots.read_pictures([(b"x", "image/png")], run=run) is None
+    cmd = seen["cmd"]
+    assert cmd[cmd.index("--settings") + 1] == fence.deny_settings()
+    assert cmd[cmd.index("--allowedTools") + 1] == "Read"
+    assert "SECRET-WORDS" not in caplog.text
 
 
 def test_the_flyer_browser_loads_only_its_own_folder_and_hides_the_job_secrets(tmp_path, monkeypatch):

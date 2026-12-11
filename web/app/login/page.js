@@ -26,6 +26,9 @@ export default async function Login({ searchParams }) {
           <p className="muted small login-forgot">
             <Link href="/forgot">Forgot your password?</Link>
           </p>
+          <p className="muted small login-forgot">
+            <Link href="/owner">Owner sign-in</Link>
+          </p>
         </>
       ) : (
         <p className="notice">Sign-in is not set up yet, so the app stays closed. The owner finishes the setup (the README, &quot;Calling app&quot;, says how).</p>

@@ -17,12 +17,14 @@ test(
     const { paused, setPaused } = await import('../lib/settings.js');
     try {
       await sql`delete from bot_settings where key = 'pause_all'`;
-      assert.equal(await paused(), false, 'a missing setting reads as running');
+      assert.equal(await paused(), true, 'a missing row reads as paused: deleting it can never switch things back on');
+      await sql`insert into bot_settings (key, value) values ('pause_all', 'off') on conflict (key) do update set value = 'off'`;
+      assert.equal(await paused(), false, "only a plain 'off' means running");
       for (const v of ['ON ', 'paused', '']) {
         await sql`insert into bot_settings (key, value) values ('pause_all', ${v}) on conflict (key) do update set value = excluded.value`;
         assert.equal(await paused(), true, `a damaged value (${JSON.stringify(v)}) reads as paused`);
       }
-      await sql`delete from bot_settings where key = 'pause_all'`;
+      await sql`insert into bot_settings (key, value) values ('pause_all', 'off') on conflict (key) do update set value = 'off'`;
       await setMode('on');
       const [{ id: lead }] = await sql`insert into leads (page_id, business, phone) values (${`pause-${Date.now()}`}, 'Pause Co', '6025550112') returning id`;
       const [{ id: draft }] = await sql`insert into bot_drafts (lead_id, kind, body, status) values (${lead}, 'reply', 'Hi there', 'queued') returning id`;
@@ -41,7 +43,7 @@ test(
       await setPaused(false);
       assert.equal(await paused(), false);
     } finally {
-      await sql`delete from bot_settings where key = 'pause_all'`;
+      await sql`insert into bot_settings (key, value) values ('pause_all', 'off') on conflict (key) do update set value = 'off'`;
       await setMode('off');
     }
   },
@@ -77,7 +79,8 @@ test('pause everything also stops pay-link emails to customers, and 40 simultane
       'the rest are told it is locked',
     );
   } finally {
-    await sql`delete from bot_settings where key in ('pause_all', 'pin_wrong')`;
+    await sql`delete from bot_settings where key = 'pin_wrong'`;
+    await sql`insert into bot_settings (key, value) values ('pause_all', 'off') on conflict (key) do update set value = 'off'`;
     await sql.end({ timeout: 1 });
   }
 });

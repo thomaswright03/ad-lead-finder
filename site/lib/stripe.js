@@ -1,5 +1,6 @@
 import crypto from 'node:crypto';
-import { TAX } from './site.js';
+import { cents, TAX } from './site.js';
+import { siteUrl } from './urls.js';
 // Stripe Checkout over its REST API (no SDK). Only used when STRIPE_SECRET_KEY is set.
 // STRIPE_API_URL is only for tests (a server that never answers); it is never set in production.
 export const API = () => process.env.STRIPE_API_URL || 'https://api.stripe.com/v1';
@@ -64,6 +65,27 @@ async function ensureTaxRate(timeoutMs) {
   return taxRateId;
 }
 
+/**
+ * Where Stripe sends the customer back after paying. In production always the site's own set
+ * address (SITE_URL, or the live address), never the Host header of the request, which the sender
+ * chooses (round 5, issue 19). A local copy or a preview without SITE_URL links to itself.
+ * @param {{ get(name: string): string | null }} h request headers
+ * @param {Record<string, string | undefined>} [env]
+ */
+export function checkoutOrigin(h, env = process.env) {
+  if (env.SITE_URL || env.VERCEL_ENV === 'production') return siteUrl({ self: true, env });
+  return `${h.get('x-forwarded-proto') || 'http'}://${h.get('host')}`;
+}
+
+/** What Stripe is asked to charge before tax, in whole cents. Never zero or less. @param {unknown} price */
+export function chargeCents(price) {
+  const c = cents(price);
+  if (c <= 0) throw new Error('not a price');
+  return c;
+}
+
+export const CHECKOUT_MINUTES = 31; // one minute over Stripe's 30-minute floor, so clock drift never gets it refused
+
 /** @param {{ order: any, pkg: any, origin: string, cancelUrl?: string, timeoutMs?: number }} args */
 export async function createCheckout({ order, pkg, origin, cancelUrl, timeoutMs }) {
   const taxRate = await ensureTaxRate(timeoutMs);
@@ -74,7 +96,7 @@ export async function createCheckout({ order, pkg, origin, cancelUrl, timeoutMs 
       mode: 'payment',
       'line_items[0][quantity]': '1',
       'line_items[0][price_data][currency]': 'usd',
-      'line_items[0][price_data][unit_amount]': String(Math.round((order.price ?? pkg.price) * 100)),
+      'line_items[0][price_data][unit_amount]': String(chargeCents(order.price ?? pkg.price)),
       'line_items[0][price_data][product_data][name]': pkg.name,
       'line_items[0][tax_rates][0]': taxRate,
       customer_email: order.email,
@@ -82,6 +104,9 @@ export async function createCheckout({ order, pkg, origin, cancelUrl, timeoutMs 
       'metadata[order_id]': order.id,
       success_url: `${origin}/thanks?order=${order.id}&session={CHECKOUT_SESSION_ID}`,
       cancel_url: cancelUrl || `${origin}/order?package=${pkg.id}&canceled=1`,
+      // A payment page stays payable for 30 minutes (Stripe's shortest), not a day: one opened before
+      // "Pause everything" stops taking money within the half hour (round 5, issue 2).
+      expires_at: String(Math.floor(Date.now() / 1000) + CHECKOUT_MINUTES * 60),
     },
     timeoutMs,
   );

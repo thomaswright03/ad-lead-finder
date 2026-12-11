@@ -4,9 +4,7 @@ import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
 import { botMode, botTables, deliver, sendDraft, setMode, startBotRun } from './bot';
 import {
-  checkPassword,
   cleanName,
-  ownerNameFits,
   endSessions,
   isPartner,
   lockPayouts,
@@ -33,7 +31,7 @@ import { OUTCOMES } from './outcomes';
 import { isOutsideArea } from './dnc';
 import { logOne } from './outcomeSave.js';
 import { BACKSTOP_MS, markYes, rememberUndo, settleIfWaiting, settleUndo, undoLast } from './undo';
-import { alertIfLocked, EVERYONE, goodTry, lockedFor, lockedWords, logSignIn, OWNER_DOOR, OWNER_MAX, ownerGoodTry, ownerLockedFor } from './loginLimit';
+import { ACCOUNT_MAX, alertIfLocked, EVERYONE, goodTry, lockedFor, lockedWords, logSignIn } from './loginLimit';
 import { checkOwnPassword, logPartner } from './partner';
 import {
   addPerson,
@@ -94,30 +92,29 @@ export async function login(_prev, form) {
     return { error: 'Type your name so your texts show who sent them.', values };
   }
   const password = String(form.get('password') || '');
-  // Someone with a password of their own signs in with that one. The app's password never signs
-  // anyone in under their name, so what they did stays theirs.
+  // This door is for people with a password of their own. The app's password does nothing here: the
+  // owner signs in at /owner, with a cookie and a table of their own (security check round 5, issue 1).
   const person = await personByName(name).catch(logged('actions: personByName()', null));
-  // The owner's password is also counted for everyone together, so guesses from many addresses lock too.
-  if (!person) {
-    const ownerLocked = await ownerLockedFor();
-    if (ownerLocked) {
-      await logSignIn('app', 'locked', name);
-      return { error: "That name and password didn't work. Check them and try again.", field: 'password', values };
-    }
+  // Wrong tries are also counted per account, whatever address they come from, so guesses spread
+  // over many addresses lock that account for 15 minutes too (round 5, issue 5).
+  const account = person ? `person:${person.key}` : '';
+  if (account && (await lockedFor(account, EVERYONE, ACCOUNT_MAX))) {
+    await logSignIn('app', 'locked', name);
+    return { error: "That name and password didn't work. Check them and try again.", field: 'password', values };
   }
-  const right = person ? Boolean(person.active && person.pass_hash && passwordMatches(password, person.pass_hash)) : ownerNameFits(name) && checkPassword(password);
+  const right = Boolean(person?.active && person.pass_hash && passwordMatches(password, person.pass_hash));
   if (!right) {
     await new Promise((r) => setTimeout(r, 800)); // slow down guessing
     await logSignIn('app', 'wrong', name);
     await alertIfLocked('app').catch(logged('actions: alertIfLocked(app)', false));
-    if (!person) await alertIfLocked(OWNER_DOOR, { from: EVERYONE, max: OWNER_MAX }).catch(logged('actions: alertIfLocked(owner)', false));
+    if (account) await alertIfLocked(account, { from: EVERYONE, max: ACCOUNT_MAX }).catch(logged('actions: alertIfLocked(account)', false));
     // The same words whether or not the name is a registered caller, so nobody can learn who is one.
     return { error: "That name and password didn't work. Check them and try again.", field: 'password', values };
   }
   await goodTry('app');
-  if (!person) await ownerGoodTry();
+  await goodTry(account, EVERYONE);
   await logSignIn('app', 'ok', name);
-  await signIn(person ? person.name : name, person ? 'person' : 'owner');
+  await signIn(person.name);
   redirect('/');
 }
 
@@ -991,7 +988,7 @@ export async function saveProfileAction(_prev, form) {
       });
     }
     await endSessions(p.name);
-    await signIn(p.name, 'person');
+    await signIn(p.name);
   }
   revalidatePath('/profile');
   revalidatePath('/payouts');
@@ -1016,7 +1013,7 @@ export async function changePasswordAction(_prev, form) {
   }
   await goodTry('profile');
   await endSessions(p.name);
-  await signIn(p.name, 'person');
+  await signIn(p.name);
   return { saved: Date.now() };
 }
 
