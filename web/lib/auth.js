@@ -3,6 +3,7 @@ import { cookies } from 'next/headers';
 import { redirect } from 'next/navigation';
 import { sql } from './db';
 import { logged } from './log.js';
+import { dbAnswers } from './outage.js';
 import { viewOf } from './viewRules.js';
 import { ensureSchema } from './schema';
 
@@ -92,6 +93,15 @@ async function realSession() {
 
     .then((/** @type {any[]} */ r) => r[0], logged('auth: reading the session', null));
   return row?.name ? { role: /** @type {string} */ (row.role), name: /** @type {string} */ (row.name) } : null;
+}
+
+/**
+ * True when this browser carries a sign-in but the database is not answering, so nobody can be told
+ * apart right now. Only asked after session() came back empty, so a normal page costs no extra read.
+ */
+export async function signedOutByOutage() {
+  if (!passwordSet() || !validId((await cookies()).get(COOKIE)?.value)) return false;
+  return !(await dbAnswers(sql));
 }
 
 /**
@@ -192,7 +202,8 @@ export async function endSessions(name) {
  */
 export async function requireAuth(opts = {}) {
   const s = await session();
-  if (!s) redirect('/login');
+  // Signed out because the database is down, not because the sign-in ended: the login page says so.
+  if (!s) redirect((await signedOutByOutage()) ? '/login?down=1' : '/login');
   const { personByName } = await import('./people');
   const p = await personByName(s.name).catch(logged('auth: personByName()', null));
   // A person's name belongs to that person: the app's password cannot be used under it, and

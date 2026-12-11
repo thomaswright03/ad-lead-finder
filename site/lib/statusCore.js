@@ -248,13 +248,15 @@ async function timed(fn) {
 }
 
 const row = (key, tier, name, r, now) => ({
-  // last_success is only ever a real recorded success; null means it has never succeeded (shown as "never").
+  // last_success is a real success: a recorded one, or, for a check made live just now and passed
+  // (live: true: the database answering, a sign-in being set, the kill switch read), this moment.
+  // null means it has never succeeded (shown as "never").
   key,
   tier,
   name,
   status: r.status,
   last_checked: now.toISOString(),
-  last_success: r.last_success ?? null,
+  last_success: r.last_success ?? (r.status === 'ok' && r.live ? now.toISOString() : null),
   last_run: r.last_run ?? null,
   next_expected_run: r.next_expected_run ?? null,
   detail: r.status === 'ok' ? r.detail || '' : r.detail || 'Not working.',
@@ -269,7 +271,7 @@ export async function databaseRows(sql, now = new Date()) {
   const t0 = Date.now();
   const db = await timed(async () => {
     await sql`select 1`;
-    return { status: 'ok', detail: `Answered in ${Date.now() - t0} ms.` };
+    return { status: 'ok', live: true, detail: `Answered in ${Date.now() - t0} ms.` };
   });
   if (db.status !== 'ok') {
     const down = { status: 'down', detail: `The database did not answer (${db.detail}). Everything below depends on it.` };
@@ -513,7 +515,7 @@ export function switchesState(rows) {
       status: 'warning',
       detail: `Pause everything (the kill switch) is ON: no texts, emails, flyers or lead searches run. Turn it off in Settings when you are ready. ${rest}`,
     };
-  return { status: 'ok', detail: `Pause everything (the kill switch) is off. ${rest}` };
+  return { status: 'ok', live: true, detail: `Pause everything (the kill switch) is off. ${rest}` };
 }
 
 /**

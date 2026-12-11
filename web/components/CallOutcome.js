@@ -110,7 +110,7 @@ export default function CallOutcome({ leadId, flows, closing, buy, ask, firstDay
         // Refused by the server (someone else's lead, after hours, a follow-up day out of range, Do
         // not contact is final): say why, and do not offer Try again.
         if (res && 'error' in res && res.error) {
-          setFailed({ fd, why: res.error, final: true });
+          setFailed({ fd, why: res.error, final: !('retry' in res && res.retry) });
           return;
         }
         // A little life for the caller (components/Fx.js): the ring pulses for every call logged, a
