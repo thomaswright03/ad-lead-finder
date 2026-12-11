@@ -90,7 +90,10 @@ EMAIL_NUDGES_SENT = f"""(select count(*) from emails n where n.lead_id = l.id an
 # Our newest email that really went out or came in (not a draft, a failed send or a dismissed one).
 EMAIL_LAST = """join lateral (select x.direction, x.subject, x.created_at from emails x where x.lead_id = l.id and x.status in ('sent', 'received')
                    order by x.created_at desc, x.id desc limit 1) e on true"""
-EMAIL_OK = f"""l.bot_hold is null and l.status <> 'do_not_call' and coalesce(l.email, '') <> ''
+# The first email bounced (Resend's report, emails.delivery): no nudges (Thomas, 2026-12-10).
+FIRST_EMAIL_ARRIVED = """not exists (select 1 from (select f.delivery from emails f where f.lead_id = l.id and f.direction = 'out' and f.status = 'sent'
+                                 order by f.created_at, f.id limit 1) f where f.delivery in ('bounced', 'complained'))"""
+EMAIL_OK = f"""{FIRST_EMAIL_ARRIVED} and l.bot_hold is null and l.status <> 'do_not_call' and coalesce(l.email, '') <> ''
   and not exists (select 1 from email_optouts u where u.address = lower(l.email))
   and not exists (select 1 from lead_tags g where g.lead_id = l.id and g.tag in {DRIP_DONE})"""
 

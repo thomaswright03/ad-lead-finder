@@ -79,13 +79,18 @@ NUDGES_SENT = f"""(select count(*) from bot_drafts d where d.lead_id = l.id and 
 # request to a business that texted first: that one waits for their YES.
 TEXT_1_SENT = f"""exists (select 1 from text_consents c where c.phone = right({DIGITS}, 10)
                    and (c.yes_at is not null or c.wording like 'Hey is this %%' or c.wording like 'Hola, ¿es usted %%'))"""
+# The first text never reached them (Twilio reported it failed or undelivered, PR 118): no nudges,
+# they would be a waste (Thomas, 2026-12-10). A number that is plainly dead is also on
+# text_bad_numbers, which MINE already leaves out; this catches every other failed first text.
+FIRST_TEXT_ARRIVED = """not exists (select 1 from (select t.status from texts t where t.lead_id = l.id and t.direction = 'out'
+                                order by t.created_at, t.id limit 1) f where f.status in ('failed', 'undelivered'))"""
 # Any order, paid or not: someone who placed an order is not moved on to Messenger.
 NO_ORDER = "not exists (select 1 from orders o where o.data->>'leadId' = l.id::text)"
 
 # Quiet since our last text: 23 hours for nudge 1, 3 more days for nudge 2, then nothing until they text.
 NEED_NUDGE = f"""
 select l.id, l.business, last.id, {NUDGES_SENT} + 1 as stage from leads l {LAST}
-where {MINE} and {TEXT_1_SENT} and last.direction = 'out'
+where {MINE} and {TEXT_1_SENT} and last.direction = 'out' and {FIRST_TEXT_ARRIVED}
   and not exists (select 1 from lead_tags g where g.lead_id = l.id and g.tag in {DRIP_DONE})
   and {NUDGES_SENT} < 2
   and last.created_at < now() - make_interval(hours => case when {NUDGES_SENT} = 1

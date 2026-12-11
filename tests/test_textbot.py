@@ -667,6 +667,11 @@ def test_the_text_drip_resets_and_finishes():
             return d[1]
 
         text("out", "Hey is this Drip Fence or the owner of Drip Fence?")
+        # Twilio said the first text never arrived: no nudges at all.
+        db.execute("update texts set status = 'undelivered' where lead_id = %s", (lead,))
+        age(30)
+        assert run()["nudges"] == 0
+        db.execute("update texts set status = 'delivered', created_at = now() where lead_id = %s", (lead,))
         age(22)
         assert run()["nudges"] == 0  # 22 hours: not yet
         age(1.5)

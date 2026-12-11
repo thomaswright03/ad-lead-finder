@@ -173,6 +173,11 @@ def test_the_email_drip_nudges_twice_resets_and_finishes():
             return bool(db.execute("select 1 from lead_tags where lead_id = %s and tag = 'email-drip-finished'", (lead,)).fetchone())
 
         email("out")
+        # Resend said the first email bounced: no nudges at all.
+        db.execute("update emails set delivery = 'bounced' where lead_id = %s", (lead,))
+        age(30)
+        assert drip()["email_nudges"] == 0
+        db.execute("update emails set delivery = 'delivered', created_at = now() where lead_id = %s", (lead,))
         age(22)
         assert drip()["email_nudges"] == 0
         age(1.5)
