@@ -26,6 +26,7 @@ test('the proxy lets through only the public list without a sign-in cookie', () 
     '/api/watchdog',
     '/_next/static/x.js',
     '/icon.png',
+    '/examples/intro-1.mp4', // the videos texted to leads: Twilio fetches them with no sign-in
   ]) {
     assert.equal(gate(p, undefined), 'pass', p);
   }

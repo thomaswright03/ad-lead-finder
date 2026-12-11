@@ -68,8 +68,16 @@ export const INTRO_MAX = 320;
 export const introText = (template, business) =>
   String(template || INTRO_TEXT)
     .trim()
-    .replace(/COMPANY NAME/g, shortName(business))
+    .replace(/COMPANY NAME/g, shortName(business).toLowerCase())
     .slice(0, INTRO_MAX + 60);
+/**
+ * Text 2 of "I know them", the intro with the videos: it always ends with the stop line, unless the
+ * owner's own wording already says STOP. @param {string} template @param {string} business
+ */
+export const introMessage = (template, business) => {
+  const text = introText(template || INTRO_TEXT, business);
+  return /\bSTOP\b/.test(text) ? text : `${text} ${STOP_LINE}`;
+};
 
 /** The three Animated examples that go with the intro: short videos of the made-up Dunkwell Pool
  *  Care flyer, one per look, about 300 KB each (1 Poster "Word roll", 2 Card "Caught on camera",

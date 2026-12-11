@@ -12,7 +12,9 @@ import { pinSet } from '@/lib/pin';
 import { flyerHold, paused, restoreTested } from '@/lib/settings';
 import { emailScriptsAction, flyerHoldAction, introScriptAction, pauseAllAction, restoreTestedAction, signOutEverywhereAction } from '@/lib/settingsActions';
 import { firstTemplate, introTemplate } from '@/lib/knowThem';
-import { FIRST_TEXT, INTRO_MAX, INTRO_TEXT, introText } from '@/lib/consentWords';
+import { DEFAULT_CAP, firstTextCap, firstTextsToday, MAX_CAP } from '@/lib/firstCap';
+import { testPhones } from '@/lib/testNumbers';
+import { FIRST_TEXT, INTRO_MAX, INTRO_TEXT, introMessage, introText } from '@/lib/consentWords';
 import { twilioOn } from '@/lib/twilio';
 import { emailNudges, emailTemplates } from '@/lib/emailScripts';
 import { EMAIL_NUDGES, EMAIL_TEMPLATES } from '@/lib/emailWords';
@@ -102,6 +104,8 @@ export default async function Settings({ searchParams }) {
   );
   const intro = await introTemplate().catch(logged('settings page: introTemplate()', { text: INTRO_TEXT, changed: false }));
   const first = await firstTemplate().catch(logged('settings page: firstTemplate()', { text: FIRST_TEXT, changed: false }));
+  const cap = await firstTextCap().catch(logged('settings page: firstTextCap()', DEFAULT_CAP));
+  const sentToday = await testPhones().then(firstTextsToday).catch(logged('settings page: firstTextsToday()', null));
   /** @type {{ person: string, what: string, at: string, lead_id: number | null, lead_ref: string | null, business: string | null }[]} */
   const plog = /** @type {any} */ (await partnerLog(30));
   return (
@@ -152,7 +156,8 @@ export default async function Settings({ searchParams }) {
           <p className="muted">
             <b>&ldquo;I know them&rdquo;</b> is a button on every lead&apos;s card that only you see. It texts the business your first question. When they answer (anything but
             &ldquo;no&rdquo; or &ldquo;wrong number&rdquo;), the intro goes out with three Animated example videos, and the bot takes it from there, the same as for a lead marked
-            Interested. <code>COMPANY NAME</code> fills itself in with the business name.
+            Interested. <code>COMPANY NAME</code> fills itself in with the business name, all in lowercase. The intro always ends with &ldquo;(if you say STOP we&apos;ll leave you
+            alone)&rdquo; unless your wording already says STOP.
           </p>
           <form action={introScriptAction}>
             {[
@@ -169,7 +174,7 @@ export default async function Settings({ searchParams }) {
                   <textarea name={x.id} defaultValue={x.t.text} rows={x.rows} maxLength={INTRO_MAX} required />
                 </label>
                 <p className="muted">
-                  {x.when} For &ldquo;Dunkwell Pool Care LLC&rdquo; it reads: &ldquo;{introText(x.t.text, 'Dunkwell Pool Care LLC')}&rdquo;
+                  {x.when} For &ldquo;Dunkwell Pool Care LLC&rdquo; it reads: &ldquo;{(x.id === 'intro' ? introMessage : introText)(x.t.text, 'Dunkwell Pool Care LLC')}&rdquo;
                 </p>
                 {x.t.changed && (
                   <button className="btn" name="reset" value={x.id} formNoValidate>
@@ -178,6 +183,17 @@ export default async function Settings({ searchParams }) {
                 )}
               </fieldset>
             ))}
+            <fieldset className="script">
+              <legend>First texts per day</legend>
+              <label>
+                <span>Most first texts a day</span>
+                <input type="number" name="cap" defaultValue={cap} min={1} max={MAX_CAP} required />
+              </label>
+              <p className="muted">
+                Every business&apos;s first text counts: the bot&apos;s and &ldquo;I know them&rdquo;. Answers and later texts don&apos;t, and nor do your test phones. Past the
+                limit, first texts wait for the next day.{sentToday !== null && ` Sent today: ${sentToday} of ${cap}.`}
+              </p>
+            </fieldset>
             <button className="btn primary">Save text scripts</button>
             {q.intro === 'saved' && (
               <span className="muted" role="status">

@@ -1,4 +1,6 @@
+import { deliver } from '@/lib/bot';
 import { sql } from '@/lib/db';
+import { addNote } from '@/lib/tags';
 import { textFailed } from '@/lib/textFail';
 import { DELIVERY_RANK } from '@/lib/textStatus';
 import { validSignature } from '@/lib/twilio';
@@ -28,5 +30,26 @@ export async function POST(req) {
   // A text that never arrived: a landline or dead number is not texted again and its call lead comes
   // back to Call today; anything else is noted on the lead (lib/textFail.js). Like a bounced email.
   if (changed.length && (status === 'failed' || status === 'undelivered')) await textFailed({ sid, code });
+  // The phone company could not take the pictures or videos (Twilio could not load them, or they were
+  // too big): the whole text was lost, so its words go again on their own, once.
+  if (changed.length && (status === 'failed' || status === 'undelivered') && MEDIA_CODES.includes(String(code))) await wordsOnly(sid, code);
   return new Response(null, { status: 204 });
+}
+
+// 11200: Twilio could not fetch a picture; 12300: the picture's address did not answer with a picture
+// or video; 30019: too big for the phone company.
+const MEDIA_CODES = ['11200', '12300', '30019'];
+
+/** @param {string} sid @param {string | null} code */
+async function wordsOnly(sid, code) {
+  const [t] = await sql`select lead_id, body, sent_by from texts where sid = ${sid} and direction = 'out' and pictures is not null`;
+  if (!t?.lead_id || !t.body) return;
+  const res = await deliver(t.lead_id, t.body, { by: t.sent_by });
+  await addNote(
+    t.lead_id,
+    'ok' in res && res.ok
+      ? `The example videos could not be sent (error ${code}), so the words went again on their own.`
+      : `The example videos could not be sent (error ${code}), and sending the words again failed: ${'error' in res ? res.error : ''}`,
+    { by: 'Text check' },
+  );
 }

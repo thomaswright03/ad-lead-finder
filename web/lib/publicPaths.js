@@ -29,7 +29,8 @@ const PUBLIC_PREFIXES = [
   '/_next/', // the app's own scripts and styles
 ];
 // Plain files from public/ (pictures, fonts). No page or action has an address ending like this.
-const STATIC_FILE = /\.(?:png|jpe?g|webp|gif|svg|ico|woff2?|css|map|txt|webmanifest)$/i;
+// mp4: the example videos texted to leads (public/examples) must load for Twilio, which has no sign-in.
+const STATIC_FILE = /\.(?:png|jpe?g|webp|gif|svg|ico|woff2?|css|map|txt|webmanifest|mp4)$/i;
 
 /** @param {string} path the request's path, without the query */
 export function isPublicPath(path) {
