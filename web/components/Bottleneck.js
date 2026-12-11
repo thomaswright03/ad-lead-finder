@@ -29,7 +29,8 @@ const read = () => {
 const typed = (raw) => {
   try {
     const saved = JSON.parse(raw);
-    if (saved && typeof saved === 'object') return Object.fromEntries(Object.keys(START).map((k) => [k, typeof saved[k] === 'string' ? saved[k] : String(START[k])]));
+    if (saved && typeof saved === 'object')
+      return Object.fromEntries(Object.keys(START).map((k) => [k, typeof saved[k] === 'string' ? saved[k] : String(/** @type {Record<string, number>} */ (START)[k])]));
   } catch {
     // nothing saved yet, or not ours
   }
@@ -184,7 +185,7 @@ function Hose({ n, f }) {
  * @param {{ id: string, step: number, name: string, value: string, onChange: (v: string) => void, worth: import('react').ReactNode, pinch?: boolean, big: string, small: string, children?: import('react').ReactNode }} props
  */
 function Stat({ id, step, name, value, onChange, worth, pinch, big, small, children }) {
-  const [min, max, by] = LIMITS[id];
+  const [min, max, by] = /** @type {Record<string, number[]>} */ (LIMITS)[id];
   const shown = Math.min(Math.max(parseFloat(value) || min, min), max);
   return (
     <div className={`bn-row${pinch ? ' pinch' : ''}`}>
