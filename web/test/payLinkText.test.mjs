@@ -11,7 +11,7 @@ test('the pay link text: who it is, what, the price with the code, the link, the
   assert.equal(
     text,
     "It's Mike, we just spoke on the phone. Quality flyer for Ace Fence: $19.19 with your promo code FLYER40 (website price $31.99), plus 1.8% Tempe sales tax. " +
-      `Pay here and I'll get started: ${payLink('20261208-abc')} Your flyer will be emailed to owner@acefence.com. (if you say STOP we'll leave you alone)`,
+      `Pay here and I'll get started: ${payLink('20261208-abc')} Your flyer will be emailed to owner@acefence.com. (if you say "STOP" we'll leave you alone)`,
   );
   assert.doesNotMatch(text, /discount|percent|% off|sale\b/i);
   const three = payLinkText(callOrderData({ id: 'x', lead, order: { ...order, package: 'quality-3' }, code: 'mike10' }));

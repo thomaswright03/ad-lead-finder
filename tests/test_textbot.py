@@ -11,7 +11,7 @@ def test_first_text_asks_if_it_is_them_and_the_second_sends_the_examples():
     assert tb.hello("Ace Fence") == "Hey is this Ace Fence or the owner of Ace Fence?"
     assert tb.hello("Ace Fence LLC") == "Hey is this Ace Fence or the owner of Ace Fence?"
     after = tb.after_hello()
-    assert after == "It's Thomas, we spoke on the phone about your ads. Here are three examples of what we make. Which style do you like best? (if you say STOP we'll leave you alone)."
+    assert after == "It's Thomas, we spoke on the phone about your ads. Here are three examples of what we make. Which style do you like best? (if you say \"STOP\" we'll leave you alone)."
     assert tb.SITE not in after and tb.PROMO_CODE not in after and "$" not in after and tb.problem(after) is None
     assert tb.after_hello("Mike Jones").startswith("It's Mike, we spoke")
     for no in ("No", "nope.", "Wrong number", "not me", "you have the wrong number"):
@@ -125,7 +125,7 @@ def test_the_fixed_nudges():
     """Thomas's wording (2026-12-10): one pair for no answer to text 1, one for a stalled conversation."""
     hello = [("out", "Hey is this Ace Fence or the owner of Ace Fence?")]
     n1 = tb.fixed_nudge(hello, 1, "Dave")
-    assert n1.text == "Hey it's Dave, we spoke on the phone about your Facebook ads. Want me to send over a couple of flyer examples? (if you say STOP we'll leave you alone)"
+    assert n1.text == "Hey it's Dave, we spoke on the phone about your Facebook ads. Want me to send over a couple of flyer examples? (if you say \"STOP\" we'll leave you alone)"
     assert tb.fixed_nudge(hello, 2, "Dave").text.startswith("Hey it's Dave again. No rush at all")
     talked = hello + [("in", "yes"), ("out", "It's Dave ... Which style do you like best?")]
     assert tb.fixed_nudge(talked, 1).text == "Hey just checking back on your flyer. Want to pick up where we left off?"

@@ -132,7 +132,7 @@ def hello(business: str) -> str:
 
 
 # How every first text to a new number ends (STOP_LINE in web/lib/consentWords.js). Thomas's wording.
-STOP_LINE = "(if you say STOP we'll leave you alone)"
+STOP_LINE = "(if you say \"STOP\" we'll leave you alone)"
 # The three animations the bot offers (Thomas, 2026-12-11): the videos intro-1, intro-2 and intro-3,
 # sent with text 2 and with the "I know them" intro. The one a lead picks goes on their order as the
 # animation style the flyer maker uses (leadfinder/motions.py).
@@ -748,7 +748,7 @@ NUDGES = {
         "No rush at all. Whenever you want a flyer for your business, just reply here and I'll get one going.",
     ),
     ("es", False): (
-        "Hola, soy {name}, hablamos por teléfono sobre sus anuncios de Facebook. ¿Quiere que le mande un par de ejemplos de volantes? (si dice ALTO o STOP, no le escribimos más)",
+        "Hola, soy {name}, hablamos por teléfono sobre sus anuncios de Facebook. ¿Quiere que le mande un par de ejemplos de volantes? (si dice \"ALTO\" o \"STOP\", no le escribimos más)",
         "Hola, soy {name} otra vez. Sin prisa, cuando quiera ver los ejemplos de volantes, contésteme aquí y se los mando.",
     ),
     ("es", True): (
