@@ -47,3 +47,11 @@ def test_the_promo_price_is_the_full_price_less_the_promo_percent():
     off = 1 - LIST["promo"]["percent"] / 100
     for p in LIST["packages"]:
         assert p["promo"] == math.floor(round(p["full"] * off * 100, 6)) / 100, p["id"]
+
+
+def test_the_tempe_tax_is_one_rate_everywhere():
+    # Thomas, Dec 10: 1.8% Tempe sales tax on top of every price, at Stripe checkout.
+    tax = LIST["tax"]
+    assert tax["percent"] == 1.8 and tax["stripe_name"] == "Tempe TPT"
+    words = f"{tax['percent']:g}% Tempe sales tax"
+    assert words in (ROOT / "leadfinder" / "botprompts.py").read_text()

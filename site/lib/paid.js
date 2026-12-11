@@ -1,7 +1,7 @@
 import { agreementText } from './agreement';
 import { alertOwner, emailOn, sendEmail } from './email';
 import { startBotRun, startFlyerRun } from './kick';
-import { orderedPackage, money, orderNo, waitFor } from './site';
+import { orderedPackage, money, orderNo, taxOn, waitFor } from './site';
 import { showPhone } from './orderCheck';
 import { claimPaid } from './store';
 
@@ -41,7 +41,7 @@ export async function orderPaid(order, paidBy, deps = {}) {
   else if (order.source === 'email') await startBot(''); // a whole bot run: it emails them that the payment arrived
   await alert(
     `Paid order: ${order.business}`,
-    `${order.business} paid for order ${orderNo(order)}: ${orderedPackage(order.package)?.name || order.package} (${money(order.price)}).\n\n` +
+    `${order.business} paid for order ${orderNo(order)}: ${orderedPackage(order.package)?.name || order.package} (${money(order.price)} + ${money(order.tax ?? taxOn(order.price))} Tempe sales tax).\n\n` +
       `${[order.name, showPhone(order.phone), order.email].filter(Boolean).join(' · ')}${order.source === 'text' ? ' · ordered by text' : order.source === 'email' ? ' · ordered by email' : ''}\n` +
       `Sells: ${order.service}\n\n` +
       (started

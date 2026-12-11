@@ -10,7 +10,7 @@ export const CONTACT_EMAIL = 'admin@wright-ai-solutions.com';
 export const BUSINESS_PHONE = '(623) 263-2526';
 // Change this date whenever the terms or the privacy policy change: it is saved with each order
 // as the version the customer agreed to.
-export const TERMS_VERSION = '2026-12-08';
+export const TERMS_VERSION = '2026-12-11';
 
 // Prices come from the one price list, prices.json at the top of the repository (copied into
 // lib/prices.js): "full" is what anyone who finds the site pays; "promo" is the price with the promo
@@ -52,6 +52,21 @@ export const PACKAGES = TIERS.flatMap((t) => [
   { id: t.id, tier: t.id, qty: 1, name: listed(t.id).name, price: listed(t.id).full, promoPrice: listed(t.id).promo },
   { id: `${t.id}-3`, tier: t.id, qty: 3, name: listed(`${t.id}-3`).name, price: listed(`${t.id}-3`).full, promoPrice: listed(`${t.id}-3`).promo },
 ]);
+
+// Tempe sales tax (prices.json "tax"), added on top at Stripe checkout. Every price on the site is
+// before tax; the order keeps `price` as the flyer price (commission and "money taken in" use it)
+// and the tax beside it. Stripe works the tax out with its own tax rate (lib/stripe.js); taxOn is
+// the same sum in cents, for showing it before they pay.
+export const TAX = PRICE_LIST.tax;
+export const TAX_WORDS = `${TAX.percent}% ${TAX.name}`;
+/** @param {number} dollars */
+const cents = (dollars) => Math.round(Number(dollars) * 100);
+/** @param {number} price */
+const taxCents = (price) => Math.round((cents(price) * TAX.percent) / 100);
+/** @param {number} price dollars before tax @returns {number} the tax in dollars, rounded to the cent */
+export const taxOn = (price) => taxCents(price) / 100;
+/** @param {number} price @returns {number} what is charged: the price plus its tax */
+export const withTax = (price) => (cents(price) + taxCents(price)) / 100;
 
 /** What this package costs: the promo price with a good promo code, otherwise the full price. */
 export const priceOf = (pkg, promo) => (promo ? pkg.promoPrice : pkg.price);

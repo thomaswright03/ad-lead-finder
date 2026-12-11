@@ -241,6 +241,9 @@ def test_the_order_text_is_fixed_wording_with_our_price_and_our_link():
     assert tb.problem(tb.paid_text("bob@acefence.com")) is None
     # The price always comes from the list, whatever the bot was told.
     assert "$52.19" in tb.order_text("Ace", {**order, "package": "animated-3"}, "x")
+    # Tempe sales tax is added at checkout; the text says so (as a percent, never a worked-out amount).
+    assert "plus 1.8% Tempe sales tax" in text
+    assert "más 1.8% de impuesto de Tempe" in tb.order_text("Ace", order, "x", spanish=True)
 
 
 def test_an_email_address_is_not_a_link():

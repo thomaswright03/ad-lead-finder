@@ -1,4 +1,4 @@
-import { ADDRESS, BUSINESS_PHONE, CONTACT_EMAIL, LEGAL_NAME, TERMS_VERSION, TIERS, TURNAROUND, findPackage, money } from './site';
+import { ADDRESS, BUSINESS_PHONE, CONTACT_EMAIL, LEGAL_NAME, TERMS_VERSION, TIERS, TURNAROUND, TAX_WORDS, findPackage, money, taxOn, withTax } from './site';
 import { showPhone } from './orderCheck';
 
 // The written agreement for one order: who sells, what is sold, the price and the terms, signed
@@ -32,7 +32,7 @@ export function agreementRows(order) {
     ],
     [
       'Price',
-      `${money(order.price)}, charged once${order.promo && order.fullPrice ? ` (regular price ${money(order.fullPrice)}, promo code ${order.promo})` : ''}. No subscription.`,
+      `${money(order.price)}${order.promo && order.fullPrice ? ` (regular price ${money(order.fullPrice)}, promo code ${order.promo})` : ''}, plus ${money(taxOn(order.price))} ${TAX_WORDS}: ${money(withTax(order.price))} total, charged once. No subscription.`,
     ],
     ...('flyerPhone' in order
       ? [

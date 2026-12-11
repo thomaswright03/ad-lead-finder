@@ -507,3 +507,59 @@ test('a Facebook page link cannot smuggle in a javascript: string or a login', a
   assert.equal(socialPage('facebook.com/acefence'), true);
   assert.equal(socialPage('https://www.instagram.com/ace.fence/'), true);
 });
+
+test('Tempe sales tax: worked out to the cent on top of the price, never inside it', async () => {
+  const { TAX, taxOn, withTax } = await import('../lib/site.js');
+  assert.equal(TAX.percent, 1.8);
+  assert.equal(taxOn(19.19), 0.35);
+  assert.equal(withTax(19.19), 19.54);
+  assert.equal(withTax(86.99), 88.56);
+  for (const p of PRICE_LIST.packages)
+    for (const price of [p.full, p.promo]) {
+      // No list price lands on half a cent, so the tax shown before paying is the tax Stripe charges.
+      const exact = (Math.round(price * 100) * TAX.percent) / 100;
+      assert.notEqual(Math.abs((exact % 1) - 0.5) < 1e-9, true, `${price}`);
+      assert.equal(Math.round((price + taxOn(price)) * 100), Math.round(withTax(price) * 100));
+    }
+});
+
+test('every Stripe checkout carries the Tempe tax rate, found or made once', async () => {
+  const { createCheckout, paidAmounts } = await import('../lib/stripe.js');
+  const real = globalThis.fetch;
+  /** @type {any[]} */
+  const calls = [];
+  globalThis.fetch = /** @type {any} */ (
+    async (url, init) => {
+      const body = Object.fromEntries(new URLSearchParams(init.body || ''));
+      calls.push({ url: String(url), method: init.method, body });
+      const json = String(url).includes('/tax_rates?')
+        ? { data: [{ id: 'txr_other', active: true, inclusive: false, display_name: 'Phoenix', percentage: 2.3 }] }
+        : String(url).endsWith('/tax_rates')
+          ? { id: 'txr_tempe' }
+          : { id: 'cs_1', url: 'https://checkout.stripe.com/x' };
+      return { ok: true, json: async () => json };
+    }
+  );
+  process.env.STRIPE_SECRET_KEY = 'sk_test_not_real';
+  try {
+    const args = { order: { id: 'o1', price: 19.19, email: 'p@example.com' }, pkg: { id: 'quality', name: 'Quality flyer', price: 31.99 }, origin: 'https://x' };
+    await createCheckout(args);
+    await createCheckout(args);
+    assert.deepEqual(
+      calls.map((c) => `${c.method} ${c.url.replace(/^.*\/v1/, '')}`),
+      ['GET /tax_rates?active=true&inclusive=false&limit=100', 'POST /tax_rates', 'POST /checkout/sessions', 'POST /checkout/sessions'],
+    );
+    assert.equal(calls[1].body.percentage, '1.8');
+    assert.equal(calls[1].body.inclusive, 'false');
+    assert.equal(calls[1].body.display_name, 'Tempe TPT');
+    for (const c of calls.slice(2)) {
+      assert.equal(c.body['line_items[0][tax_rates][0]'], 'txr_tempe');
+      assert.equal(c.body['line_items[0][price_data][unit_amount]'], '1919'); // the flyer price; Stripe adds the tax
+    }
+    assert.deepEqual(paidAmounts({ amount_total: 1954, total_details: { amount_tax: 35 } }), { tax: 0.35, paidTotal: 19.54 });
+    assert.deepEqual(paidAmounts({}), {});
+  } finally {
+    globalThis.fetch = real;
+    delete process.env.STRIPE_SECRET_KEY;
+  }
+});

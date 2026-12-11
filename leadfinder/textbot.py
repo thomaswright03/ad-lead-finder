@@ -88,6 +88,10 @@ FULL = {p["id"]: (p["name"], f"{p['full']:.2f}") for p in PRICE_LIST["packages"]
 # promo code is already theirs. id -> (name, price with the code), written out in prices.json.
 PACKAGES = {p["id"]: (p["name"], f"{p['promo']:.2f}") for p in PRICE_LIST["packages"]}
 
+# Tempe sales tax, added on top at Stripe checkout (prices.json "tax"). The pay-link text says so,
+# so the total on the pay page is no surprise; the bot never works out a taxed amount itself.
+TAX_PERCENT = f"{PRICE_LIST['tax']['percent']:g}"
+
 # The only dollar amounts the bot may write: the full prices and the prices with the code.
 PRICES = {full for _, full in FULL.values()} | {price for _, price in PACKAGES.values()}
 
@@ -564,12 +568,12 @@ def order_text(business: str, order: dict, order_id: str, code: str | None = Non
         flyers_es = "Sus volantes llegarán" if order["package"].endswith("-3") else "Su volante llegará"
         return (
             f"Listo. {name} para {short_name(business, 60)}: ${price} con su código {code or PROMO_CODE} "
-            f"(precio normal ${FULL[order['package']][1]}). Pague aquí y empiezo: "
+            f"(precio normal ${FULL[order['package']][1]}), más {TAX_PERCENT}% de impuesto de Tempe. Pague aquí y empiezo: "
             f"{pay_link(order_id)} {flyers_es} por correo a {order['email']}."
         )
     return (
         f"Got it. {name} for {short_name(business, 60)}: ${price} with your promo code {code or PROMO_CODE} "
-        f"(regular ${FULL[order['package']][1]}). Pay here and I'll get started: "
+        f"(regular ${FULL[order['package']][1]}), plus {TAX_PERCENT}% Tempe sales tax. Pay here and I'll get started: "
         f"{pay_link(order_id)} {flyers} will be emailed to {order['email']}."
     )
 

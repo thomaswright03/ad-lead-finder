@@ -5,7 +5,7 @@ import { cleanSignature, signedNow } from '@/lib/agreement';
 import { orderedPackage, TERMS_VERSION } from '@/lib/site';
 import { getOrder, saveOrder } from '@/lib/store';
 import { orderPaid } from '@/lib/paid';
-import { createCheckout, getCheckout, stripeOn } from '@/lib/stripe';
+import { createCheckout, getCheckout, paidAmounts, stripeOn } from '@/lib/stripe';
 import { logged } from '@/lib/log';
 import { paused } from '@/lib/settings';
 
@@ -31,7 +31,7 @@ export async function payNow(fd) {
   // payment still clearing): say it is being processed.
   const last = order.checkoutId ? await getCheckout(order.checkoutId).catch(logged('pay link: getCheckout()', null)) : null;
   if (last?.status === 'complete') {
-    if (last.payment_status === 'paid') await orderPaid({ ...order, signed, paidSession: last.id || order.checkoutId }, 'stripe');
+    if (last.payment_status === 'paid') await orderPaid({ ...order, signed, paidSession: last.id || order.checkoutId, ...paidAmounts(last) }, 'stripe');
     redirect(`/pay/${order.id}${last.payment_status === 'paid' ? '' : '?processing=1'}`);
   }
 

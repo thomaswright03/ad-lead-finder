@@ -126,6 +126,7 @@ export default async function Report({ searchParams }) {
                 <b>{money(f.revenue)}</b>
                 <small>
                   {within} · {f.paid} paid {f.paid === 1 ? 'order' : 'orders'}
+                  {f.tax > 0 ? ` · plus ${money(f.tax)} ${f.taxName} collected, owed to Tempe` : ''}
                 </small>
               </Link>
               <div className="rs-kpi">

@@ -1,8 +1,8 @@
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
-import { CONTACT_EMAIL, orderedPackage, maskEmail, money, orderNo, TURNAROUND, waitFor } from '@/lib/site';
+import { CONTACT_EMAIL, orderedPackage, maskEmail, money, orderNo, TURNAROUND, waitFor, withTax } from '@/lib/site';
 import { getOrder } from '@/lib/store';
-import { getCheckout, isOrdersCheckout, stripeOn } from '@/lib/stripe';
+import { getCheckout, isOrdersCheckout, paidAmounts, stripeOn } from '@/lib/stripe';
 import { orderPaid } from '@/lib/paid';
 import ClearDraft from './ClearDraft';
 import { logged } from '@/lib/log';
@@ -19,7 +19,7 @@ export default async function Thanks({ searchParams }) {
     try {
       const s = await getCheckout(sp.session);
       if (s.payment_status === 'paid') {
-        Object.assign(order, await orderPaid({ ...order, paidSession: sp.session }, 'stripe'));
+        Object.assign(order, await orderPaid({ ...order, paidSession: sp.session, ...paidAmounts(s) }, 'stripe'));
       }
     } catch (e) {
       logged('thanks: checking the Stripe payment', null)(e); // the webhook still marks it paid
@@ -39,7 +39,8 @@ export default async function Thanks({ searchParams }) {
         </h1>
         <p className="notice saved-only" style={{ maxWidth: '36em' }}>
           Payments aren&apos;t connected on this site yet, so no card was charged and your flyer is not being made yet. We saved your order for <strong>{order.business}</strong> (
-          {pkg?.name}, {money(order.price)}). Your flyer is made once it is paid: to finish your order, email {CONTACT_EMAIL} with your order number ({orderNo(order)}).
+          {pkg?.name}, {money(withTax(order.price))} with tax). Your flyer is made once it is paid: to finish your order, email {CONTACT_EMAIL} with your order number (
+          {orderNo(order)}).
         </p>
         <p>
           <Link href="/" prefetch={false}>
@@ -57,7 +58,8 @@ export default async function Thanks({ searchParams }) {
         Got it. <em>Your new ad is on the way.</em>
       </h1>
       <p className="muted" style={{ maxWidth: '36em' }}>
-        We&apos;re remaking the ad for <strong>{order.business}</strong> ({pkg?.name}, {money(order.price)}). You&apos;ll get it by email at {maskEmail(order.email)} {TURNAROUND}.
+        We&apos;re remaking the ad for <strong>{order.business}</strong> ({pkg?.name}, {money(order.paidTotal ?? withTax(order.price))} with tax). You&apos;ll get it by email at{' '}
+        {maskEmail(order.email)} {TURNAROUND}.
       </p>
       <p className="muted" style={{ maxWidth: '36em' }}>
         {waitFor(order)}

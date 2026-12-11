@@ -1,7 +1,7 @@
 import Link from 'next/link';
 import { agreementRows } from '@/lib/agreement';
 import { notFound } from 'next/navigation';
-import { CONTACT_EMAIL, orderedPackage, maskEmail, money, orderNo, waitFor } from '@/lib/site';
+import { CONTACT_EMAIL, orderedPackage, maskEmail, money, orderNo, taxOn, TAX_WORDS, waitFor, withTax } from '@/lib/site';
 import { getOrder } from '@/lib/store';
 import { stripeOn } from '@/lib/stripe';
 import { payNow } from './actions';
@@ -59,6 +59,9 @@ export default async function Pay({ params, searchParams }) {
     ['Notes', order.notes],
     ['Emailed to', maskEmail(order.email)],
     ['Promo code', order.promo && order.fullPrice ? `${order.promo}: ${money(order.fullPrice)} regular price, you pay ${money(order.price)}` : ''],
+    ['Price', money(order.price)],
+    [TAX_WORDS, money(taxOn(order.price))],
+    ['Total', money(withTax(order.price))],
   ];
   return (
     <main id="main" tabIndex={-1} className="wrap page pay">
@@ -109,7 +112,7 @@ export default async function Pay({ params, searchParams }) {
             </div>
           )}
           <button className="btn">
-            {order.signed ? 'Pay' : 'Sign and pay'} {money(order.price)}
+            {order.signed ? 'Pay' : 'Sign and pay'} {money(withTax(order.price))}
           </button>
         </form>
       ) : (
