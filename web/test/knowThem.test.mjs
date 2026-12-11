@@ -107,6 +107,12 @@ test('"I know them" sends the intro with three videos, then any answer goes stra
     const [draft] = await sql`select kind, status from bot_drafts where lead_id = ${night}`;
     assert.deepEqual({ ...draft }, { kind: 'intro', status: 'queued' });
     assert.match((await knowThem(night, 'Thomas Wright', { now: NOON, send })).error, /already waiting/);
+    // Texted or waiting for 8 AM, an "I know them" lead leaves the Call section for everyone (Thomas, 12-11).
+    const known = await sql`select id, public.closer_intro(id) as known from leads where id in ${sql([ok, night, unchecked])} order by id`;
+    assert.deepEqual(
+      known.map((r) => r.known),
+      [true, true, false],
+    );
 
     // No Do Not Call check: refused, and nothing is marked on the lead.
     assert.match((await knowThem(unchecked, 'Thomas Wright', { now: NOON, send })).error, /Do Not Call/);
