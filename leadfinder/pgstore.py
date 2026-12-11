@@ -142,10 +142,13 @@ class PgStore:
 
     def order_queries(self, queries: list[str]) -> list[str]:
         """Searches never run first (so every new one gets tried), then the ones that found the most leads
-        per run, and among equals the ones run longest ago. A search that showed no ads at all on two or
-        more runs is left out for a week (about 1 search in 5 found none on 2026-12-08), then tried again."""
+        per run, and among equals the ones run longest ago. A search already run in the last 20 hours goes
+        to the very end, so the afternoon run works on searches the morning run did not reach instead of
+        repeating it. A search that showed no ads at all on two or more runs is left out for a week (about
+        1 search in 5 found none on 2026-12-08), then tried again."""
         known = {q: (last, leads, runs, ads) for q, last, leads, runs, ads in self.db.execute("select query, last_run, leads, runs, ads from lead_searches")}
-        week_ago = datetime.now(UTC).timestamp() - 7 * 86400
+        now = datetime.now(UTC).timestamp()
+        week_ago, recent = now - 7 * 86400, now - 20 * 3600
 
         def dead(q):
             if q not in known:
@@ -155,9 +158,9 @@ class PgStore:
 
         def key(q):
             if q not in known:
-                return (False, 0.0, 0.0)
+                return (False, False, 0.0, 0.0)
             last, leads, runs, _ = known[q]
-            return (True, -(leads or 0) / max(runs or 1, 1), last.timestamp())
+            return (last.timestamp() > recent, True, -(leads or 0) / max(runs or 1, 1), last.timestamp())
 
         return sorted((q for q in queries if not dead(q)), key=key)
 

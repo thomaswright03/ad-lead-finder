@@ -2,17 +2,13 @@
 // reading code. Each round REPLACES this content: the date, the frontend changes first (what you
 // will see and where), then everything that changed.
 export const LATEST = {
-  date: 'December 10, 2026 (no double calls)',
-  frontend: [
-    'Call today: the lead at the top of your Call today stays yours while the page is open (before, the hold ran out after 15 minutes and the next caller got the same business). Leads someone else has open now stay in their place in Up next, marked "Taken by" with no Call button, instead of being pushed to the bottom. While you View as someone, Call today shows what they would get.',
-    'A lead belongs to the first person who calls, texts or imports it: its callbacks and follow-ups come up only in their Call today, and other people see "Sam\'s lead" with no Call button.',
-    'Call today warns you about call-back leads that go back to the shared pool tomorrow: a call-back lead goes back by itself 3 days after its follow-up day if its owner has not acted.',
-    'Payouts > Sign-in, share and access: "Move all of Sam\'s open leads to" another person or the shared pool (needs your PIN). On a lead page, "Give this lead to someone" can now also send it to the shared pool.',
-  ],
+  date: 'December 11, 2026 (lead search moved, shorter runs)',
+  frontend: [],
   all: [
-    'New lib/ownership.js: releaseStale (run when Call today opens), goingBackSoon, moveAll and release. Each release or move writes a lead_touches row (kind released or given) and a note on the lead.',
-    'Commission goes to whoever owns the lead at the moment of sale: a lead that went back to the pool ends the earlier claim, so one sale is never paid twice (lib/payoutRules.js creditFor, with a test).',
-    'An imported lead that sits 3 days past its follow-up day also goes back to the pool (before, importing made it yours for good). Sold and closed leads never move by themselves.',
+    "The twice-a-day lead search now runs from its own public repository (thomaswright03/ad-lead-search), which checks out this code and saves leads to the same database, so it uses none of this repository's GitHub minutes. The Daily leads workflow here stays as the backup: its scheduled runs only make flyers for paid orders still waiting, and Run workflow by hand still does a full search.",
+    'A lead run now also stops after 40 searches in a row that bring no new company to look up (scrape.stop_after_empty_searches), instead of always using its 70 minutes.',
+    "Searches that show no ads are now remembered (before, they were tried first again on every run: 148 of the 195 searches on the afternoon of December 10 showed no ads). A search made in the last 20 hours goes to the back of the line, so the afternoon run does not repeat the morning's.",
+    "With PUBLIC_LOG=1 the run log shows no business name, link or full phone number (leadfinder/publiclog.py), because the other repository's logs are public. No run-log file is kept there.",
   ],
 };
 
