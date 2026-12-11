@@ -68,7 +68,7 @@ def test_a_stop_request_is_confirmed_once_and_then_nothing_is_sent():
 
 def test_the_confirmation_is_the_apps_own_sentence():
     app = (Path(bl.__file__).parent.parent / "web" / "lib" / "inbound.js").read_text()
-    assert "got it, you won't get any more texts from ${" in app and bl.STOP_CONFIRMATION.startswith("got it, you won't get any more texts from ")
+    assert f'STOP_CONFIRMATION = "{bl.STOP_CONFIRMATION}"' in app and bl.STOP_CONFIRMATION == "got it, you won't get any more texts from me. have a great day."
 
 
 def test_a_call_request_goes_to_a_person_and_can_be_given_back():

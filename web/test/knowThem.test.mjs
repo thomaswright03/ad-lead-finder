@@ -21,7 +21,7 @@ test('"I know them" in Spanish: the fixed Spanish question and intro, with the S
   assert.equal(introText(FIRST_TEXT_ES, 'Techos García LLC'), '¿Es usted techos garcía?');
   assert.equal(
     introMessage(INTRO_TEXT, 'Techos García LLC', { spanish: true }),
-    'Hola techos garcía, hago volantes para que los negocios publiquen en sus redes sociales. ¿Cuál de estos le gusta más? (si dice "ALTO" o "STOP", no le escribimos más)',
+    'Hola techos garcía, hago volantes para que los negocios publiquen en sus redes sociales. ¿Cuál de estos le gusta más? (si dice alto o stop, no le escribimos más)',
   );
 });
 
@@ -169,7 +169,7 @@ test('"I know them" sends the intro with three videos, then any answer goes stra
     assert.equal(await handleInbound({ lead: es, phone: esPhone, body: 'sí, ¿quién habla?', textId: si, send }), 'reading_answer');
     await sql`update text_consents set reading = 'them' where phone = ${esPhone}`;
     await applyReadings({ send, phone: esPhone });
-    assert.match(sent.at(-1).body, /^Hola techos garcía, hago volantes .* \(si dice "ALTO" o "STOP", no le escribimos más\)$/);
+    assert.match(sent.at(-1).body, /^Hola techos garcía, hago volantes .* \(si dice alto o stop, no le escribimos más\)$/);
     assert.equal(sent.at(-1).pictures.length, 3);
   } finally {
     await sql`delete from bot_settings where key in ('intro_text', 'intro_first_text')`;

@@ -34,7 +34,7 @@ EXAMPLES = ("intro-1.mp4", "intro-2.mp4", "intro-3.mp4")  # the same three, in t
 # The same sentence as STOP_CONFIRMATION in web/lib/inbound.js.
 # The same sentence as CRISIS_REPLY in web/lib/safety.js.
 CRISIS_REPLY = "I'm an automated assistant and can't help with this, but people can. Call or text 988 any time, or 911 in an emergency."
-STOP_CONFIRMATION = f"got it, you won't get any more texts from {os.environ.get('TEXT_COMPANY') or 'Wright AI Solutions'}."
+STOP_CONFIRMATION = "got it, you won't get any more texts from me. have a great day."
 MODEL = os.environ.get("TEXT_BOT_MODEL") or None
 
 
