@@ -8,7 +8,10 @@ const ids = (who) => guideFor(who).flatMap((g) => g.entries.map((e) => e.id));
 test('a salesperson never sees the owner-only pages in Get Started', () => {
   const mine = ids('person');
   for (const owner of ['settings', 'bot-mode', 'profiles-owner', 'payouts-owner', 'dnc-owner', 'screenshots', 'ask-ai', 'records']) assert.ok(!mine.includes(owner), owner);
-  for (const shared of ['call-today', 'what-happened', 'inbox', 'flyers', 'payouts', 'profile']) assert.ok(mine.includes(shared), shared);
+  // Pages a salesperson does not see (Thomas, 2026-12-11): lib/steps.js SALES_HIDDEN_TABS.
+  for (const hidden of ['find', 'import-list', 'no-phone', 'dnc', 'inbox', 'needs-you', 'flyers', 'bot-report']) assert.ok(!mine.includes(hidden), hidden);
+  for (const shared of ['call-today', 'what-happened', 'my-conversations', 'emails', 'payouts', 'profile', 'results']) assert.ok(mine.includes(shared), shared);
+  for (const both of ['inbox', 'needs-you', 'flyers', 'find']) assert.ok(ids('partner').includes(both), both);
 });
 
 test('the owner sees the owner pages, a partner sees Pause everything', () => {

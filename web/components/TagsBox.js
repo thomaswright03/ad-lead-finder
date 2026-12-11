@@ -6,11 +6,26 @@ import { tagRefusal } from '@/lib/accessRules';
 
 // A lead's tags, the way GoHighLevel shows them: each one can be removed, and any tag can be added.
 // The bot's own tags show in plain words ("OK to text") and explain themselves when you hover over them.
-/** @param {{ leadId: number, tags?: string[] }} props */
-export default async function TagsBox({ leadId, tags }) {
+/** @param {{ leadId: number, tags?: string[], readOnly?: boolean }} props */
+export default async function TagsBox({ leadId, tags, readOnly = false }) {
   const mine = tags || (await tagsOf(leadId).catch(logged('TagsBox: tagsOf()', [])));
   // A salesperson does not change the bot's own tags, except to block texts (lib/accessRules.js).
   const level = await seenLevel().catch(logged('TagsBox: seenLevel()', 'sales'));
+  /** @type {Record<string, { tone?: string, what?: string }>} */
+  const tagInfo = TAGS;
+  if (readOnly)
+    return (
+      <div className="tagsbox">
+        <div className="tags">
+          {!mine.length && <span className="muted">No tags yet.</span>}
+          {mine.map((/** @type {string} */ tag) => (
+            <span key={tag} className={`tag ${tagInfo[tag]?.tone || ''}`} title={tagInfo[tag]?.what || 'Your own tag'}>
+              {tagLabel(tag)}
+            </span>
+          ))}
+        </div>
+      </div>
+    );
   return (
     <div className="tagsbox">
       <div className="tags">

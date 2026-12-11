@@ -39,6 +39,14 @@ const STEPS = [
     side: true,
     title: 'Your pipeline',
     text: 'Every sale goes through these 7 steps, top to bottom. The number on each one is what is waiting there right now. Tap a step to open it.',
+    only: ['owner', 'partner'],
+  },
+  {
+    sel: '.side-steps',
+    side: true,
+    title: 'Your pipeline',
+    text: 'Your part of each sale, top to bottom: Call, First text, Order by text, Pay and Payout. The numbers count only your own leads. Tap a step to open it.',
+    only: ['person'],
   },
   { sel: '.pagehead .how', title: 'How calling works', text: 'Call the business, tap what happened, and the next one appears. That is the whole job on this page.' },
   {
@@ -68,12 +76,21 @@ const STEPS = [
     side: true,
     title: 'Texts',
     text: 'Once they say yes, the bot texts them and takes the order. Every reply lands in the inbox here, and “Needs you” means the bot wants a person.',
+    only: ['owner', 'partner'],
+  },
+  {
+    sel: '.side-steps a[href="/texts?step=waiting"]',
+    side: true,
+    title: 'Texts',
+    text: 'Once they say yes, the bot texts them and takes the order. You can read your own leads’ conversations here, and you answer the ones the bot marks “Needs you”.',
+    only: ['person'],
   },
   {
     sel: '.side-steps a[href="/flyers"]',
     side: true,
     title: 'Flyer made',
     text: 'After they pay, the flyer is made and emailed to them by itself, usually in 2 to 15 minutes.',
+    only: ['owner', 'partner'],
   },
   {
     sel: '.side-steps a[href="/payouts"]',
@@ -115,7 +132,7 @@ const GUIDE = [
         name: 'The menu and the pipeline',
         what: 'To see where every business is, from found to paid, and jump to any step.',
         how: [
-          'The menu on the left lists the 7 steps a sale goes through, in order: Find leads, Call, First text, Order by text, Pay, Flyer made and Payout.',
+          'The menu on the left lists the steps a sale goes through, in order: Find leads, Call, First text, Order by text, Pay, Flyer made and Payout. Salespeople see their own part: Call, First text, Order by text, Pay and Payout, counting only their own leads.',
           'The small line under each step says what is waiting there now. A red dot means something there needs you.',
           'Tap a step to open it. The tabs across the top are that step’s pages.',
           'On a phone, tap the ☰ button in the top left corner to open the menu.',
@@ -228,6 +245,7 @@ const GUIDE = [
         name: 'No phone',
         what: 'Businesses with no phone number found, to reach on their Facebook or Instagram page instead.',
         how: ['Open Call, then the No phone tab.', 'Open their page from the card and message them yourself.', 'Come back and tap what happened, for example Message sent.'],
+        only: ['owner', 'partner'],
       },
       {
         id: 'dnc',
@@ -239,6 +257,7 @@ const GUIDE = [
           'Open Call, then the Do Not Call tab, to see where your leads stand.',
         ],
         tip: 'Tapping DO NOT CONTACT AGAIN on a call puts that number on your own no-call list for good. Only the Undo right after the tap takes it back.',
+        only: ['owner', 'partner'],
       },
       {
         id: 'dnc-owner',
@@ -267,6 +286,7 @@ const GUIDE = [
           'Open Find leads in the menu. Found today shows what is new.',
           'All leads lets you search by business, phone or city, and filter by status.',
         ],
+        only: ['owner', 'partner'],
       },
       {
         id: 'import-list',
@@ -306,6 +326,19 @@ const GUIDE = [
           'Salespeople text only their own leads, once the bot has handed them over (Needs you).',
         ],
         tip: 'A green Bot chip means the bot is handling that conversation. The owner or a partner can text into it with Step in? Their text stops the bot there.',
+        only: ['owner', 'partner'],
+      },
+      {
+        id: 'my-conversations',
+        name: 'Your conversations and Needs you',
+        what: 'To follow your own leads’ texts with the bot, and answer the ones it hands to you.',
+        how: [
+          'Open First text, then My conversations, to read every conversation your leads are having with the bot.',
+          'Open Order by text, then Needs you, for the ones the bot marked for a person.',
+          'Only those have a text box: type your answer and tap Send text. Everything else is read only.',
+        ],
+        tip: 'Tap a business name anywhere to see your own lead’s page: its details, where it is, the conversation and the notes.',
+        only: ['person'],
       },
       {
         id: 'needs-you',
@@ -318,6 +351,7 @@ const GUIDE = [
           'If the bot wrote a text for a person to check, the owner or a partner edits it if they like, then taps Send the bot’s text or Dismiss.',
         ],
         tip: 'The bot only texts businesses tagged OK to text. When they go quiet it nudges them after 23 hours and once more 3 days later.',
+        only: ['owner', 'partner'],
       },
       {
         id: 'bot-mode',
@@ -364,6 +398,7 @@ const GUIDE = [
           'If an order needs a photo (none was found), the owner opens it and adds one. The page shows how to find a free one.',
         ],
         tip: 'A flyer is made and emailed by itself, usually 2 to 15 minutes after payment.',
+        only: ['owner', 'partner'],
       },
       {
         id: 'payouts',
@@ -427,6 +462,7 @@ const GUIDE = [
         name: 'Bot report',
         what: 'A daily summary of what the texting bot did.',
         how: ['Open Results, then the Bot report tab.', 'Read the day in brief, the numbers, who is waiting on you, and what to improve.'],
+        only: ['owner', 'partner'],
       },
       {
         id: 'records',

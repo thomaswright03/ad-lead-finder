@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { salesAway } from '@/lib/access';
 import Nav from '@/components/Nav';
 import { runDailyNow } from '@/lib/actions';
 import { requireAuth } from '@/lib/auth';
@@ -15,6 +16,7 @@ const convo = (phone) => (tenDigits(phone) ? `/texts?c=${tenDigits(phone)}` : '/
 // The daily report: the day's numbers, who is waiting on you, the safety checks, and the AI's read.
 export default async function Report({ searchParams }) {
   await requireAuth();
+  await salesAway(); // not a salesperson's page (Thomas, 2026-12-11)
   await botTables();
   const sp = await searchParams;
   const days = (await sql`select to_char(day, 'YYYY-MM-DD') as day from bot_reports order by day desc limit 14`).map((r) => r.day);

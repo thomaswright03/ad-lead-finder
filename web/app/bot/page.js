@@ -6,7 +6,7 @@ import { approveDraft, releaseHold, runBotNow, setBotMode } from '@/lib/actions'
 import { isOwner, isPartner, requireAuth } from '@/lib/auth';
 import { paused } from '@/lib/settings';
 import { partnerPauseAction } from '@/lib/settingsActions';
-import { seenLevel } from '@/lib/access';
+import { seenLevel, salesAway } from '@/lib/access';
 import { botMode, botTables, kickOn, kindLabel, MODES, textingHours } from '@/lib/bot';
 import { tagOrders } from '@/lib/daily';
 import { NEEDS_PERSON, TAGS, tagLabel } from '@/lib/tags';
@@ -27,6 +27,7 @@ const EXPLAIN = {
 
 export default async function Bot() {
   const me = await requireAuth();
+  await salesAway(); // not a salesperson's page (Thomas, 2026-12-11)
   await botTables();
   const mode = await botMode();
   const owner = await isOwner();

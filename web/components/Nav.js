@@ -9,7 +9,7 @@ import { dncTable } from '@/lib/dnc';
 import { OPEN } from '@/lib/outcomes';
 import { pipelineCounts } from '@/lib/pipeline';
 import { stops, WHO } from '@/lib/pipelineWords';
-import { HELP, LEADERSHIP, placeOf, PROFILE, RESULTS, SETTINGS, TABS } from '@/lib/steps';
+import { HELP, LEADERSHIP, placeOf, PROFILE, RESULTS, SALES_HIDDEN_STEPS, SETTINGS, tabsFor } from '@/lib/steps';
 import { tourKey, tourState } from '@/lib/tour';
 import { tourFor, welcomeFor } from '@/lib/tourWords';
 import { watchNow } from '@/lib/watchdog';
@@ -37,19 +37,29 @@ export default async function Nav({ current, wide }) {
   // Shown for the person being viewed, when the owner is looking at the app as one of their people.
   const seen = await session();
   const [owner, name] = [await isOwner(), seen?.name || ''];
-  // Salespeople do not import leads (Thomas, 2026-12-11), so they get no Import tab.
-  const sales = !owner && (await seenLevel()) === 'sales';
+  // A salesperson sees only their own part of the pipeline (Thomas, 2026-12-11): no Find leads or
+  // Flyer made, the counts of their own leads only, and fewer tabs (lib/steps.js tabsFor).
+  const level = owner ? 'owner' : await seenLevel();
+  const sales = level === 'sales';
+  const mine = sales ? name : '';
   await dncTable().catch((e) => console.error('Do Not Call table not ready:', e.message));
   // While the app is in use, check at most every 30 minutes for failed or missed scheduled runs.
   after(watchNow);
-  const list = stops(await pipelineCounts({ owner, name }), { owner });
+  const counts = await pipelineCounts({ owner, name, mine });
+  const list = stops(counts, { owner, sales }).filter((s) => !(sales && SALES_HIDDEN_STEPS.includes(s.key)));
   const [{ n: noPhone } = { n: 0 }] = await safe(
     sql`
     select count(*)::int as n from leads
     where kind = 'message' and status in ${sql(OPEN)} and (next_follow_up is null or next_follow_up <= ${today()})`,
     [],
   );
-  const [{ n: unread } = { n: 0 }] = await safe(sql`select count(*)::int as n from texts where direction = 'in' and not seen`, []);
+  const [{ n: unread } = { n: 0 }] = await safe(
+    mine
+      ? sql`select count(*)::int as n from texts t join leads l on l.id = t.lead_id
+            where t.direction = 'in' and not t.seen and lower(trim(l.owner)) = lower(trim(${mine}))`
+      : sql`select count(*)::int as n from texts where direction = 'in' and not seen`,
+    [],
+  );
   const [{ n: bot } = { n: 0 }] = await safe(
     sql`
     select (select count(*) from bot_drafts where status = 'draft')::int
@@ -62,7 +72,13 @@ export default async function Nav({ current, wide }) {
   // The Emails tab: businesses that asked on a call to be emailed and have not been emailed yet,
   // replies nobody opened, and bot answers waiting for a person.
   const [{ n: toEmail } = { n: 0 }] = await safe(
-    sql`select (select count(*) from lead_tags g where g.tag = 'email-requested'
+    mine
+      ? sql`select (select count(*) from lead_tags g join leads l on l.id = g.lead_id where g.tag = 'email-requested'
+              and lower(trim(l.owner)) = lower(trim(${mine}))
+              and not exists (select 1 from emails e where e.lead_id = g.lead_id and e.status = 'sent'))::int
+          + (select count(*) from emails e join leads l on l.id = e.lead_id where e.direction = 'in' and not e.seen
+              and lower(trim(l.owner)) = lower(trim(${mine})))::int as n`
+      : sql`select (select count(*) from lead_tags g where g.tag = 'email-requested'
           and not exists (select 1 from emails e where e.lead_id = g.lead_id and e.status = 'sent'))::int
         + (select count(*) from emails where direction = 'in' and not seen and lead_id is not null)::int
         + (select count(*) from emails where direction = 'out' and status = 'draft')::int as n`,
@@ -76,16 +92,18 @@ export default async function Nav({ current, wide }) {
     dnc: [call?.alert ? parseInt(call.alert.text, 10) : 0, true],
     texts: [unread, true],
     bot: [bot, true],
+    needs: [counts.needsYou, true],
   };
 
   const place = placeOf(current);
+  const tabs = tabsFor(place, level);
   const at = list.findIndex((s) => s.key === place);
   const title =
     at >= 0 ? list[at].name : ({ [SETTINGS.key]: SETTINGS.name, [PROFILE.key]: PROFILE.name, [LEADERSHIP.key]: LEADERSHIP.name, [HELP.key]: HELP.name }[place] ?? RESULTS.name);
   // The Get Started welcome on a person's first visit (lib/tour.js), and the tour it offers.
   const tour = await tourState(seen);
-  // The welcome and tour differ only for the owner (a partner's are a salesperson's), so no extra read here.
-  const helpFor = owner ? 'owner' : 'person';
+  // The welcome and tour for the owner, a partner or a salesperson (who sees fewer steps).
+  const helpFor = owner ? 'owner' : level === 'partner' ? 'partner' : 'person';
   const closed = (await cookies()).get('side')?.value === 'closed';
 
   return (
@@ -194,20 +212,18 @@ export default async function Nav({ current, wide }) {
             {title}
           </b>
           {/* One tab with the same name as the heading would only repeat it ("Settings / Settings"). */}
-          {!(TABS[place].length === 1 && TABS[place][0][1] === title) && (
+          {!(tabs.length === 1 && tabs[0][1] === title) && (
             <div className="tabs">
-              {TABS[place]
-                .filter(([key]) => !(sales && key === 'import'))
-                .map(([key, label, href]) => {
-                  const [count, hot] = badge[key] || [];
-                  return (
-                    <Link key={key} href={href} className={current === key ? 'on' : ''}>
-                      {label}
-                      {count ? <span className={`count${hot ? ' hot' : ''}`}>{count}</span> : null}
-                      {current === key && <Glide name="tab-ink" className="tab-ink" />}
-                    </Link>
-                  );
-                })}
+              {tabs.map(([key, label, href]) => {
+                const [count, hot] = badge[key] || [];
+                return (
+                  <Link key={key} href={href} className={current === key ? 'on' : ''}>
+                    {label}
+                    {count ? <span className={`count${hot ? ' hot' : ''}`}>{count}</span> : null}
+                    {current === key && <Glide name="tab-ink" className="tab-ink" />}
+                  </Link>
+                );
+              })}
             </div>
           )}
         </div>

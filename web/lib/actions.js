@@ -605,6 +605,7 @@ export async function runBotNow() {
 /** @param {FormData} form */
 export async function toggleStar(form) {
   await requireAuth();
+  if (await salesRefused()) return; // the inbox is read only for salespeople (Thomas, 2026-12-11)
   const id = Number(form.get('lead_id'));
   if (!id) return;
   await botTables();

@@ -58,7 +58,11 @@ export default async function EmailsPage({ searchParams }) {
     .trim()
     .slice(0, 60)
     .toLowerCase();
-  const open = Number(sp.l) || 0;
+  // A salesperson sees only their own leads' emails (Thomas, 2026-12-11).
+  const mine = sales ? viewer.name : '';
+  const ownSql = mine ? sql`and lower(trim(l.owner)) = lower(trim(${mine}))` : sql``;
+  const [allowed] = Number(sp.l) ? await sql`select l.id from leads l where l.id = ${Number(sp.l)} ${ownSql}` : [];
+  const open = allowed ? Number(allowed.id) : 0;
   // Opening a conversation marks their replies as read.
   if (open) await sql`update emails set seen = true where lead_id = ${open} and direction = 'in' and not seen`;
   const all = await sql`
@@ -72,8 +76,8 @@ export default async function EmailsPage({ searchParams }) {
     from leads l
     left join lateral (select subject, status, delivery, direction, created_at from emails x where x.lead_id = l.id and x.status in ('sent', 'failed', 'received')
                        order by created_at desc, id desc limit 1) e on true
-    where exists (select 1 from lead_tags g where g.lead_id = l.id and g.tag = 'email-requested')
-       or exists (select 1 from emails x where x.lead_id = l.id)`;
+    where (exists (select 1 from lead_tags g where g.lead_id = l.id and g.tag = 'email-requested')
+       or exists (select 1 from emails x where x.lead_id = l.id)) ${ownSql}`;
   for (const r of all) r.at = r.last_at || r.asked_at;
   all.sort((/** @type {any} */ a, /** @type {any} */ b) => new Date(b.at).getTime() - new Date(a.at).getTime());
   const rows = all.filter((/** @type {any} */ r) => !q || `${r.business} ${r.email || ''} ${r.subject || ''}`.toLowerCase().includes(q));

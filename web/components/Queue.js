@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { salesAway, seenLevel } from '@/lib/access';
 import SpanishMark from './SpanishMark';
 import { ViewTransition } from 'react';
 import CountUp from './CountUp';
@@ -24,6 +25,9 @@ const isCallKind = (kind) => kind === 'call';
 // Follow-ups that are due come first, then new leads: Arizona numbers, then the laziest ads.
 export default async function Queue({ kind }) {
   await requireAuth();
+  // No phone is the owner's and partners' (Thomas, 2026-12-11).
+  if (!isCallKind(kind)) await salesAway();
+  const sales = (await seenLevel()) === 'sales'; // Do Not Call is the owner's and partners' page
   const t = today();
   await dncTable().catch(logged('Queue: dncTable()', {}));
   // A number on the Do Not Call Registry never enters the call queue (it is on the Do Not Call
@@ -159,7 +163,7 @@ export default async function Queue({ kind }) {
             .
           </div>
         )}
-        {isCall && dncDue > 0 && (
+        {isCall && dncDue > 0 && !sales && (
           <Link href="/dnc" className="alert-chip">
             <span className="alert-chip-icon" aria-hidden="true">
               !
@@ -173,7 +177,7 @@ export default async function Queue({ kind }) {
             <em>Run the check</em>
           </Link>
         )}
-        {isCall && listed > 0 && (
+        {isCall && listed > 0 && !sales && (
           <Link href="/dnc" className="chip dnc-chip" title="These numbers are on the Do Not Call list, so they are left out of this queue">
             <svg viewBox="0 0 20 20" aria-hidden="true">
               <path d="M10 2 3.5 4.6v4.6c0 4 2.8 7.3 6.5 8.8 3.7-1.5 6.5-4.8 6.5-8.8V4.6z" />

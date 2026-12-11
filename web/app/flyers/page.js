@@ -1,4 +1,5 @@
 import Nav from '@/components/Nav';
+import { salesAway } from '@/lib/access';
 import { requireAuth } from '@/lib/auth';
 import { fmtTime, safe, sql } from '@/lib/db';
 import { PACKAGES } from '@/lib/payoutRules';
@@ -18,6 +19,7 @@ const STATE = {
 // (/flyers/<order id>), where the owner adds a photo he found and makes it again.
 export default async function Flyers() {
   await requireAuth();
+  await salesAway(); // not a salesperson's page (Thomas, 2026-12-11)
   const rows = await safe(
     sql`
     select id, created_at, flyer_status, flyer_made_at, sent_at, data->>'business' as business,

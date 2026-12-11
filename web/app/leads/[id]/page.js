@@ -1,4 +1,4 @@
-import { notFound } from 'next/navigation';
+import { notFound, redirect } from 'next/navigation';
 import DeleteLead from '@/components/DeleteLead';
 import LeadCard from '@/components/LeadCard';
 import Nav from '@/components/Nav';
@@ -30,6 +30,9 @@ export default async function Lead({ params }) {
   await requireAuth();
   const ref = await refOf(params);
   if (!ref) notFound();
+  // A salesperson opens a business from anywhere in the app on their own read-only lead page, which
+  // shows only their own leads (Thomas, 2026-12-11). Find leads is not theirs.
+  if ((await seenLevel()) === 'sales') redirect(`/profile/leads/${ref}`);
   const [lead] = await sql`select ${sql.unsafe(await leadCols())} from leads l where l.ref = ${ref}`;
   if (!lead) notFound();
   const id = lead.id;
