@@ -1,4 +1,4 @@
-import { sql } from './db';
+import { sql, today } from './db';
 import { addNote } from './tags';
 
 // What Resend heard back about an email we sent (the same webhook as replies, events
@@ -29,10 +29,17 @@ export async function emailEvent(event) {
       await sql`insert into email_optouts (address, reason) values (${mail.address}, 'bounced') on conflict (address) do update set reason = 'bounced'`;
       await sql`update emails set status = 'dismissed' where lead_id = ${mail.lead_id} and direction = 'out' and status in ('draft', 'queued')`;
     }
+    // A call lead that asked for emails is waiting on them: with the address dead, it comes back to
+    // Call today tomorrow, so someone asks for a working one (the same as "Bad email" on the call card).
+    const [back] = permanent
+      ? await sql`update leads set status = 'callback', next_follow_up = ${today(1)}, updated_at = now()
+          where id = ${mail.lead_id} and kind = 'call' and status = 'messaged' returning id`
+      : [];
+    if (back) await sql`insert into activities (lead_id, outcome, notes, by) values (${mail.lead_id}, 'bad_email', ${`Email to ${mail.address} bounced.`}, 'Email check')`;
     await addNote(
       mail.lead_id,
       permanent
-        ? `Email to ${mail.address} bounced: ${why}. That address is not emailed again; ask them for a working one.`
+        ? `Email to ${mail.address} bounced: ${why}. That address is not emailed again; ${back ? 'the lead is back in Call today tomorrow to ask for a working one.' : 'ask them for a working one.'}`
         : `Email to ${mail.address} could not be delivered for now: ${why}.`,
     );
     return permanent ? 'bounced' : 'soft_bounce';

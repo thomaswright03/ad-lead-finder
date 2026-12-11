@@ -119,6 +119,19 @@ test('call card: an address whose domain cannot take email is caught while still
   await form.locator('input[name=email]').fill('owner@gmail.invalid');
   await form.getByRole('button', { name: 'Save and send email' }).click();
   await expect(form.getByRole('alert')).toContainText("can't receive email");
+  // They confirm that is what was said: "Bad email" logs it and the lead is called again tomorrow.
+  const first = (await page.locator('article.lead h2').innerText()).trim();
+  await form.getByRole('button', { name: 'Bad email' }).click();
+  await expect(page.locator('article.lead h2')).not.toHaveText(first, { timeout: 15_000 });
+  const sql = db();
+  try {
+    const [lead] = await sql`select l.email, l.status, l.next_follow_up = (now() at time zone 'America/Phoenix')::date + 1 as tomorrow,
+      (select outcome from activities a where a.lead_id = l.id and a.outcome <> 'note' order by id desc limit 1) as last from leads l where business = ${first}`;
+    expect(lead.email).not.toBe('owner@gmail.invalid');
+    expect([lead.status, lead.tomorrow, lead.last]).toEqual(['callback', true, 'bad_email']);
+  } finally {
+    await sql.end();
+  }
 });
 
 test('call card: Undo after "Requested an email" takes the address back and no email goes', async ({ page }) => {

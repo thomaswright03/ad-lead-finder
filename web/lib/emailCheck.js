@@ -46,4 +46,4 @@ export async function domainTakesMail(address, resolver = dns, ms = 3000) {
 }
 
 /** The words the caller sees when the domain takes no email. @param {string} domain */
-export const noMailWords = (domain) => `${domain || 'That address'} can't receive email (the domain doesn't exist or has no mail server). Check the spelling with them.`;
+export const noMailWords = (domain) => `${domain || 'That address'} can't receive email.`;
