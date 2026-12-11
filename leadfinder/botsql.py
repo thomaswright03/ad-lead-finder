@@ -56,6 +56,13 @@ order by l.id limit %(limit)s"""
 
 # Tagged, but the business texted first and nothing was ever stored for the number: it is asked
 # once, in writing, to reply YES.
+# "I know them": their answer to "Is this ...?" waits for the AI to read it (web/lib/inbound.js).
+NEED_READING = """
+select c.phone, l.id, l.business, c.wording, t.body from text_consents c
+join leads l on l.id = c.lead_id join texts t on t.id = c.reading_text_id
+where c.reading = 'pending' and c.yes_at is null and (%(phone)s = '' or c.phone = %(phone)s)
+order by t.id limit %(limit)s"""
+
 NEED_OPENER = f"""
 select l.id, l.business from leads l
 where {MINE} and length({DIGITS}) >= 10 and {NOT_ASKED}

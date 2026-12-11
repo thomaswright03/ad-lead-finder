@@ -176,6 +176,13 @@ export async function handleInbound({ lead, phone, body, textId, send }) {
     const reasons = first ? escalationReasons(said) : [];
     const notThem = first && (saysNo(said) || /\b(wrong number|wrong person)\b/i.test(said));
     const forPerson = reasons.filter((r) => r !== 'possible wrong number');
+    // "I know them" (Thomas, 2026-12-11): the bot's AI reads the answer first (a bot run picks a label,
+    // applyReadings below acts on it). A reply a person must read still goes straight to them.
+    if (intro && !forPerson.length && mode !== 'off' && !tags.includes('ai-needs-human') && !(await oldIntroSent(phone))) {
+      await sql`update text_consents set reading = 'pending', reading_text_id = ${textId} where phone = ${phone} and yes_at is null`;
+      await startBotRun({ phone }).catch(logged('inbound: startBotRun()', false));
+      return 'reading_answer';
+    }
     if (notThem || forPerson.length) {
       const why = notThem ? 'answered the first text with a no or wrong number' : forPerson[0];
       await addTag(lead.id, 'ai-needs-human', { why });
@@ -183,6 +190,21 @@ export async function handleInbound({ lead, phone, body, textId, send }) {
       return notThem ? 'first_text_not_them' : 'escalated';
     }
     const opened = (first || saysYes(said)) && (await recordYes(phone, { body, textId }));
+    return openFirst({ lead, phone, consent, body, textId, tags, mode, send, opened, intro, first, eligible });
+  }
+  return afterFirst({ lead, phone, body, textId, tags, mode, eligible, consent });
+}
+
+/** An "I know them" text 1 sent before 10:45 AM on 2026-12-11 was the intro itself, videos included. @param {string} phone */
+const oldIntroSent = async (phone) => (await sql`select 1 from texts where phone = ${phone} and direction = 'out' and pictures is not null limit 1`).length > 0;
+
+/**
+ * Their answer opened texting (or did not): the note, then text 2 (the examples, or for "I know them"
+ * the owner's intro with the videos). An old intro's answer goes on to the bot like any later text.
+ * @param {any} a
+ */
+async function openFirst({ lead, phone, consent, body, textId, tags, mode, send, opened, intro, first, eligible }) {
+  {
     if (opened) {
       await addTag(lead.id, 'ai-outreach-eligible');
       await addNote(
@@ -195,7 +217,7 @@ export async function handleInbound({ lead, phone, body, textId, send }) {
     }
     // An "I know them" text 1 sent before 10:45 AM on 2026-12-11 was the intro itself, videos
     // included: its answer goes to the bot like any later text (below).
-    const [oldIntro] = opened && intro ? await sql`select 1 from texts where phone = ${phone} and direction = 'out' and pictures is not null limit 1` : [];
+    const oldIntro = opened && intro && (await oldIntroSent(phone));
     if (oldIntro) consent.yes_at = new Date();
     else if (opened) {
       // Text 2 carries the example flyers as pictures and is signed with a first name: whoever
@@ -215,6 +237,11 @@ export async function handleInbound({ lead, phone, body, textId, send }) {
       return 'consent_recorded';
     }
   }
+  return afterFirst({ lead, phone, body, textId, tags, mode, eligible, consent });
+}
+
+/** Every later text, once the first text is answered: nudge rules, escalations, then the bot. @param {any} a */
+async function afterFirst({ lead, body, tags, mode, eligible, consent }) {
   // Not the bot's lead: you answer it yourself.
   if (!eligible) return 'skipped_not_eligible';
   // No answer to a first text on file (they texted first, say): a person reads this one.
@@ -233,4 +260,67 @@ export async function handleInbound({ lead, phone, body, textId, send }) {
   }
   await startBotRun();
   return 'bot_started';
+}
+
+/** The one text a business that says "not us" or "wrong number" gets (Thomas, 2026-12-11). */
+export const NOT_THEM_TEXT = 'Sorry about that, have a good day!';
+
+/**
+ * Acts on the labels the bot run's AI gave answers to an "I know them" first question
+ * (text_consents.reading, leadfinder/textbot.py read_answers). Called by the bot run through
+ * /api/bot/send, whatever the bot's setting; each answer is claimed once ('done:<label>').
+ *   them      texting opens and his intro with the videos goes (or waits as a draft)
+ *   not_them  one fixed "Sorry about that" text, the lead becomes Wrong number, nothing more
+ *   auto      their texting system answered: a note, and the next real answer is read again
+ *   other     a person reads it (Needs you)
+ * @param {{ send?: any, phone?: string }} [o] `phone` limits it to one number (tests)
+ */
+export async function applyReadings({ send, phone = '' } = {}) {
+  const rows = await sql`select c.phone, c.reading, c.reading_text_id, l.id as lead_id from text_consents c join leads l on l.id = c.lead_id
+    where c.reading in ('them', 'not_them', 'auto', 'other') and c.yes_at is null and (${phone} = '' or c.phone = ${phone}) order by c.reading_text_id limit 30`;
+  const done = { them: 0, not_them: 0, auto: 0, other: 0 };
+  for (const r of rows) {
+    const [claimed] = await sql`update text_consents set reading = ${`done:${r.reading}`} where phone = ${r.phone} and reading = ${r.reading} returning *`;
+    if (!claimed) continue;
+    const [lead] = await sql`select * from leads where id = ${r.lead_id}`;
+    const [text] = await sql`select id, body from texts where id = ${r.reading_text_id}`;
+    if (!lead || !text) continue;
+    const body = String(text.body || '');
+    const label = /** @type {'them' | 'not_them' | 'auto' | 'other'} */ (r.reading);
+    done[label] += 1;
+    const tags = await tagsOf(lead.id);
+    const mode = await botMode().catch(logged('applyReadings: botMode()', 'off'));
+    if (label === 'them') {
+      const opened = await recordYes(r.phone, { body, textId: text.id });
+      await openFirst({
+        lead,
+        phone: r.phone,
+        consent: claimed,
+        body,
+        textId: text.id,
+        tags,
+        mode,
+        send,
+        opened,
+        intro: true,
+        first: true,
+        eligible: tags.includes('ai-outreach-eligible'),
+      });
+    } else if (label === 'not_them') {
+      let sent = false;
+      if (mode === 'on') sent = Boolean((await deliver(lead.id, NOT_THEM_TEXT, { by: 'Bot', apology: true, ...(send && { send }) })).ok);
+      await sql`update leads set status = 'bad_number', next_follow_up = null, updated_at = now() where id = ${lead.id} and status not in ('do_not_call', 'sold')`;
+      await sql`insert into activities (lead_id, outcome, notes, by) values (${lead.id}, 'wrong_number', ${`Answered the first text: ${body.slice(0, 180)}`}, 'Bot')`;
+      await addNote(
+        lead.id,
+        `The AI read their answer ${quote(body)} as "not them / wrong number". ${sent ? `It sent "${NOT_THEM_TEXT}" and` : 'No text was sent (the bot is not On), and'} the lead is now Wrong number. Nothing more goes to this number.`,
+      );
+    } else if (label === 'auto') {
+      await addNote(lead.id, `The AI read ${quote(body)} as an automatic message from their texting system, so nothing was sent. The bot waits for a person to answer.`);
+    } else {
+      await addTag(lead.id, 'ai-needs-human', { why: 'their answer to the first text needs a person' });
+      await addNote(lead.id, `The AI could not tell what their answer ${quote(body)} to "${claimed.wording}" means, so nothing was sent. Please read it.`);
+    }
+  }
+  return done;
 }

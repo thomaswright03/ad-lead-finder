@@ -259,3 +259,15 @@ OUTPUT, exactly one of these and nothing else:
 HANDOFF: one short reason
 STOP
 """
+
+
+# "I know them" (Thomas, 2026-12-11): the owner texted "Is this <business>?" and they answered. Claude
+# only picks a label; the app sends fixed texts (web/lib/inbound.js applyReadings). Strict on purpose.
+FIRST_ANSWER = """You read one text message. A small business owner texted a local business only to ask "Is this <business>?". Decide what their answer means and output exactly one label in tags, nothing else.
+
+<label>them</label> They confirm it is that business, or they answer as the business would: "yes", "yep", "speaking", "this is Mike", "yes how can I help", "what can we do for you", "who is this?", "yes who's asking", "what do you need".
+<label>not_them</label> It is not that business or it is a wrong number: "no", "wrong number", "you have the wrong person", "no this is Bob's Plumbing" (a different business), "never heard of them".
+<label>auto</label> An automatic message from their texting system, not a person: "Thanks for texting ABC Heating, we will reply soon", "Reply YES to receive updates", "This number does not accept texts", away messages and office hours.
+<label>other</label> Anything else: unclear or mixed answers, anger or threats, "how did you get my number", "what is this about" with no sign it is them, a price question, a request to call, anything about money, legal or safety, or a message in a language you cannot read with confidence.
+
+Rules: when unsure between two labels, pick other. Never pick them for an answer that says it is a different business. A request to stop texting is never them (pick other). Output only the label tags."""

@@ -203,6 +203,11 @@ create table if not exists text_consents (
 -- The owner's "I know them" intro (web/lib/knowThem.js): one text in place of text 1 and text 2,
 -- with the examples. Any answer opens the conversation and the bot answers it straight away.
 alter table text_consents add column if not exists intro boolean not null default false;
+-- "I know them" (Thomas, 2026-12-11): the bot's AI reads their answer to "Is this ...?" before the
+-- intro goes. 'pending' = waiting for a bot run; then them / not_them / auto / other, which the app
+-- acts on and marks 'done:<label>' (web/lib/inbound.js applyReadings).
+alter table text_consents add column if not exists reading text;
+alter table text_consents add column if not exists reading_text_id bigint;
 
 -- National Do Not Call Registry: what the last check said about each lead's number (web/lib/dnc.js).
 create table if not exists dnc_checks (

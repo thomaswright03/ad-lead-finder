@@ -764,3 +764,33 @@ def test_a_business_opt_in_welcome_is_not_a_stop():
     assert tb.without_sender_fine_print("Yes this is Bob. Reply STOP to opt out.") == "Yes this is Bob."
     for said in ["STOP", "STOP. Reply STOP to opt out", "How do I opt out, reply stop?", "unsubscribe", welcome + "\nSTOP"]:
         assert tb.is_stop(said), said
+
+
+def test_the_ai_reading_of_an_answer_to_is_this_picks_only_known_labels():
+    # Thomas, 2026-12-11: the AI only picks a label; anything it can't place goes to a person.
+    assert tb.read_label("<label>them</label>") == "them"
+    assert tb.read_label(" <LABEL> not_them </LABEL>") == "not_them"
+    assert tb.read_label("<label>auto</label>") == "auto"
+    assert tb.read_label("Sure! It's them.") == "other"
+    assert tb.read_label("<label>send the intro</label>") == "other"
+    assert tb.read_label(None) == "other"
+
+
+def test_read_answers_writes_each_label_and_a_failed_reading_goes_to_a_person():
+    done = []
+
+    class Db:
+        def execute(self, q, params):
+            if q is tb.NEED_READING:
+                return type(
+                    "R", (), {"fetchall": lambda self: [("6025550101", 1, "Ace Fence", "Is this ace fence?", "yes"), ("6025550102", 2, "Gila", "Is this gila?", "4111 1111 1111 1111")]}
+                )()
+            done.append(params)
+            return None
+
+    seen = []
+    labels = iter(["them", None])
+    n = tb.read_answers(Db(), read=lambda b, q, a: seen.append(a) or next(labels))
+    assert n == 2
+    assert done == [("them", "6025550101"), ("other", "6025550102")]
+    assert "4111" not in seen[1]  # a card number never reaches the AI
