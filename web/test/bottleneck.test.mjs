@@ -1,7 +1,7 @@
 // The Bottleneck page's sums (lib/bottleneckRules.js).
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { clean, flow, PRICES, START, verdict } from '../lib/bottleneckRules.js';
+import { clean, flow, fromCounts, PRICES, START, verdict } from '../lib/bottleneckRules.js';
 
 const near = (a, b) => assert.ok(Math.abs(a - b) < 0.01, `${a} is not ${b}`);
 
@@ -45,4 +45,22 @@ test('the price picker matches prices.json', async () => {
   const { readFile } = await import('node:fs/promises');
   const text = await readFile(new URL('../../prices.json', import.meta.url), 'utf8');
   for (const [, price] of PRICES) assert.ok(text.includes(String(price)), `${price} is in prices.json`);
+});
+
+test('real counts fill the boxes, and a number with nothing behind it is left alone and named', () => {
+  const week = fromCounts({ span: 7, days: 40, leads: 70, intros: 140, introSales: 4, paid: 5, revenue: 120 });
+  assert.deepEqual(week.fill, { leads: '10', texts: '20', perSale: '35', price: '24.00' });
+  assert.match(week.note, /In the last 7 days: 70 new leads, 140 "I know them" texts, 4 sales to businesses that got one, 5 paid orders for \$120/);
+  assert.doesNotMatch(week.note, /Left as they were/);
+
+  const quiet = fromCounts({ span: 1, days: 40, leads: 3, intros: 0, introSales: 0, paid: 0, revenue: 0 });
+  assert.deepEqual(quiet.fill, { leads: '3' });
+  assert.match(quiet.note, /Left as they were: texts per day \(no "I know them" texts\); texts per sale; average price \(no paid orders\)/);
+
+  // A year asked for, but the first lead is 10 days old: per-day numbers are over those 10 days.
+  const young = fromCounts({ span: 365, days: 10, leads: 50, intros: 20, introSales: 0, paid: 1, revenue: 19.19 });
+  assert.equal(young.fill.leads, '5');
+  assert.equal(young.fill.perSale, undefined);
+  assert.match(young.note, /over 10 days/);
+  assert.match(young.note, /no sale to a business that got one yet/);
 });
