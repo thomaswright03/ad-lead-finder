@@ -70,18 +70,25 @@ export default async function WorkPage() {
           <li className="card work-job main">
             <span className="work-step">1 · Main job</span>
             <h2>Grow our customers</h2>
-            <p>Call businesses that already bought a flyer. Offer the next one: a 3-pack, Animated, or a flyer every month.</p>
+            <p>Call businesses that already bought a flyer, and offer to run their social media for them.</p>
             <p className="work-n">
               <b>{n.customers}</b> {n.customers === 1 ? 'customer' : 'customers'}
               {n.new_customers > 0 && <small> · {n.new_customers} new in the last 30 days</small>}
             </p>
-            {n.customers === 0 ? (
-              <p className="muted">No paid flyers yet. This list fills with the first orders.</p>
-            ) : (
-              <Link href="/flyers" className="btn primary">
-                Open customers
+            <p className="work-offer">
+              Offer: <b>Flyer Plan</b> · <b>Social Starter</b> · <b>Social + AI Inbox</b>. If they say no, <b>Pay only for leads</b> (they must qualify).
+            </p>
+            {n.customers === 0 && <p className="muted">No paid flyers yet. This list fills with the first orders.</p>}
+            <div className="row">
+              <Link href="/offers" className="btn primary">
+                What to offer
               </Link>
-            )}
+              {n.customers > 0 && (
+                <Link href="/flyers" className="btn">
+                  Open customers
+                </Link>
+              )}
+            </div>
           </li>
           <li className="card work-job">
             <span className="work-step">2</span>

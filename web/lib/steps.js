@@ -36,6 +36,7 @@ export const TABS = {
   bottleneck: [['bottleneck', 'Bottleneck', '/bottleneck']],
   work: [
     ['work', 'My work', '/work'],
+    ['offers', 'What to offer', '/offers'],
     ['client', 'New client', '/new-client'],
   ],
   profile: [['profile', 'My profile', '/profile']],
@@ -61,7 +62,7 @@ export const HELP = { key: 'help', name: 'Get Started', href: '/start' };
 // What a salesperson sees (Thomas, 2026-12-11): they call, and answer the texts and emails the bot
 // hands to a person on their own leads. These pages are not theirs: the tabs are hidden and each
 // page sends them away (lib/access.js salesAway). Find leads and Flyer made go from their menu.
-export const SALES_HIDDEN_TABS = ['new', 'leads', 'import', 'messages', 'dnc', 'bot', 'closer', 'flyers', 'botreport', 'records', 'bottleneck', 'work', 'client'];
+export const SALES_HIDDEN_TABS = ['new', 'leads', 'import', 'messages', 'dnc', 'bot', 'closer', 'flyers', 'botreport', 'records', 'bottleneck', 'work', 'offers', 'client'];
 export const SALES_HIDDEN_STEPS = ['find', 'flyer'];
 /** Only salespeople get this tab: the owner and partners have Bot and Needs you. */
 const SALES_ONLY_TABS = ['needs'];

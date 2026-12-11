@@ -23,3 +23,26 @@
 .work-head { justify-content: space-between; align-items: center; }
 .client-page .card { max-width: 860px; }
 .side-work { margin-bottom: 12px; }
+/* What to offer (app/offers/page.js, Thomas 2026-12-11). */
+.offer-open blockquote { margin: 6px 0 0; font-size: 1.08rem; line-height: 1.6; }
+.offer-h { margin: 22px 0 10px; }
+.offer-packs { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
+.offer-pack { display: flex; flex-direction: column; gap: 6px; margin: 0; }
+.offer-pack h3, .offer-lead h3 { margin: 4px 0 0; font-size: 1.3rem; }
+.offer-pack.best { box-shadow: var(--glow); outline: 2px solid color-mix(in srgb, var(--accent) 45%, transparent); }
+.offer-price { margin: 0; font-size: 2rem; font-weight: 780; letter-spacing: -0.02em; color: var(--accent); }
+.offer-price small { font-size: 0.9rem; font-weight: 500; color: var(--muted); letter-spacing: 0; }
+.offer-gets { margin: 6px 0; padding-left: 0; list-style: none; display: grid; gap: 6px; }
+.offer-gets li { padding-left: 24px; position: relative; line-height: 1.4; }
+.offer-gets li::before { content: '✓'; position: absolute; left: 0; color: #0e9f72; font-weight: 800; }
+.offer-say { margin: auto 0 0 !important; padding: 10px 12px; border-radius: 12px; background: color-mix(in srgb, var(--accent) 7%, transparent); line-height: 1.5; }
+.offer-pack p, .offer-lead p { margin: 0; }
+.offer-lead-top { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; }
+.offer-lead-top > div:first-child { display: flex; flex-direction: column; gap: 8px; }
+.offer-lead .offer-say { margin: 0 !important; }
+.offer-quals ol { margin: 8px 0 0; padding-left: 22px; display: grid; gap: 8px; }
+.offer-quals li b { display: block; }
+.offer-quals li small { color: var(--muted); }
+@media (max-width: 900px) { .offer-packs, .offer-lead-top { grid-template-columns: 1fr; } }
+.work-offer { padding: 10px 12px; border-radius: 12px; background: color-mix(in srgb, var(--accent) 7%, transparent); }
+.work-job .row .btn { margin-top: 0; }
