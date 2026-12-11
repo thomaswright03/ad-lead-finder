@@ -71,7 +71,7 @@ jobs:
       - name: Write the texts
         if: steps.check.outputs.waiting != '0'
         run: |
-          npm install -g --silent "@anthropic-ai/claude-code@$(python -m leadfinder.pins cli)"   # pinned in claude.json
+          env -u DATABASE_URL -u CLAUDE_CODE_OAUTH_TOKEN -u RESEND_API_KEY -u PEXELS_API_KEY npm install -g --silent "@anthropic-ai/claude-code@$(python -m leadfinder.pins cli)"   # pinned in claude.json
           python -m leadfinder.textbot --phone "$ONE_PHONE" --ref "$ONE_REF"
       # Safety net for paid flyers: the site starts the flyer run the moment an order is paid, but if
       # that start failed (an expired token, GitHub down), an order paid 15+ minutes ago with no run

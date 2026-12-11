@@ -15,7 +15,7 @@ export default function ShotPhones({ phones }) {
           test picture orders with the bot from it. Leave the box empty to switch this off.
         </p>
         <input name="phones" defaultValue={shown.join(', ')} placeholder="(801) 555-0100" inputMode="tel" autoComplete="off" aria-label="Phones that can text screenshots" />
-        <input name="pin" type="password" inputMode="numeric" pattern="[0-9]{4}" maxLength={4} placeholder="4-digit PIN" autoComplete="off" required aria-label="4-digit PIN" />
+        <input name="pin" type="password" inputMode="numeric" pattern="[0-9]{4,8}" maxLength={8} placeholder="PIN" autoComplete="off" required aria-label="PIN" />
         <button className="btn" disabled={busy}>
           {busy ? 'Saving…' : 'Save'}
         </button>

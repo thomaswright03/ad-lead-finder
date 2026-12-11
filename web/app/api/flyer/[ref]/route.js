@@ -1,3 +1,4 @@
+import { maySeeLeadId } from '@/lib/access';
 import { requireAuth } from '@/lib/auth';
 import { sql } from '@/lib/db';
 
@@ -27,7 +28,8 @@ export async function GET(_req, { params }) {
   await requireAuth();
   const ref = String((await params).ref || '');
   if (!/^[0-9a-f]{32}$/.test(ref)) return new Response('Not found', { status: 404 });
-  const [lead] = await sql`select flyer_html from leads where ref = ${ref} and flyer_status = 'done'`;
-  if (!lead?.flyer_html) return new Response('This flyer is no longer saved.', { status: 404 });
+  const [lead] = await sql`select id, flyer_html from leads where ref = ${ref} and flyer_status = 'done'`;
+  // A salesperson gets the flyers of their own leads and of leads nobody owns yet, not of someone else's.
+  if (!lead?.flyer_html || !(await maySeeLeadId(lead.id))) return new Response('This flyer is no longer saved.', { status: 404 });
   return new Response(lead.flyer_html, { headers: HEADERS });
 }

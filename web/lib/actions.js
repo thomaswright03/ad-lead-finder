@@ -3,12 +3,26 @@
 import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
 import { botMode, botTables, deliver, sendDraft, setMode, startBotRun } from './bot';
-import { checkPassword, cleanName, endSessions, isPartner, lockPayouts, payoutsUnlocked, requireAuth, requireOwner, signIn, signOut, unlockPayouts, who } from './auth';
+import {
+  checkPassword,
+  cleanName,
+  ownerNameFits,
+  endSessions,
+  isPartner,
+  lockPayouts,
+  payoutsUnlocked,
+  requireAuth,
+  requireOwner,
+  signIn,
+  signOut,
+  unlockPayouts,
+  who,
+} from './auth';
 import { runDaily } from './daily';
 import { sql, today } from './db';
 import { parseList } from './importLeads';
 import { callOrderData, callOrderSummary, callPackage, newOrderId, orderNo, payLink, payLinkText, readCallOrder } from './callOrder';
-import { callOrderMail, mailCustomer, mailOwner, payLinkMail } from './mail';
+import { callOrderMail, mailCustomer, mailOwner, mailPerson, payLinkMail } from './mail';
 import { cleanEmail, isEmail } from './emailWords.js';
 import { domainTakesMail, noMailWords } from './emailCheck.js';
 import { emailLead } from './emails';
@@ -16,7 +30,7 @@ import { OUTCOMES } from './outcomes';
 import { isOutsideArea } from './dnc';
 import { logOne } from './outcomeSave.js';
 import { BACKSTOP_MS, markYes, rememberUndo, settleIfWaiting, settleUndo, undoLast } from './undo';
-import { goodTry, lockedFor, lockedWords } from './loginLimit';
+import { alertIfLocked, EVERYONE, goodTry, lockedFor, lockedWords, logSignIn, OWNER_DOOR, OWNER_MAX, ownerGoodTry, ownerLockedFor } from './loginLimit';
 import { checkOwnPassword, logPartner } from './partner';
 import {
   addPerson,
@@ -68,7 +82,10 @@ export async function login(_prev, form) {
       values,
     };
   }
-  if (locked) return { error: lockedWords(locked), values };
+  if (locked) {
+    await logSignIn('app', 'locked', name);
+    return { error: lockedWords(locked), values };
+  }
   if (!name) {
     await goodTry('app');
     return { error: 'Type your name so your texts show who sent them.', values };
@@ -77,13 +94,26 @@ export async function login(_prev, form) {
   // Someone with a password of their own signs in with that one. The app's password never signs
   // anyone in under their name, so what they did stays theirs.
   const person = await personByName(name).catch(logged('actions: personByName()', null));
-  const right = person ? Boolean(person.active && person.pass_hash && passwordMatches(password, person.pass_hash)) : checkPassword(password);
+  // The owner's password is also counted for everyone together, so guesses from many addresses lock too.
+  if (!person) {
+    const ownerLocked = await ownerLockedFor();
+    if (ownerLocked) {
+      await logSignIn('app', 'locked', name);
+      return { error: "That name and password didn't work. Check them and try again.", field: 'password', values };
+    }
+  }
+  const right = person ? Boolean(person.active && person.pass_hash && passwordMatches(password, person.pass_hash)) : ownerNameFits(name) && checkPassword(password);
   if (!right) {
     await new Promise((r) => setTimeout(r, 800)); // slow down guessing
+    await logSignIn('app', 'wrong', name);
+    await alertIfLocked('app').catch(logged('actions: alertIfLocked(app)', false));
+    if (!person) await alertIfLocked(OWNER_DOOR, { from: EVERYONE, max: OWNER_MAX }).catch(logged('actions: alertIfLocked(owner)', false));
     // The same words whether or not the name is a registered caller, so nobody can learn who is one.
     return { error: "That name and password didn't work. Check them and try again.", field: 'password', values };
   }
   await goodTry('app');
+  if (!person) await ownerGoodTry();
+  await logSignIn('app', 'ok', name);
   await signIn(person ? person.name : name, person ? 'person' : 'owner');
   redirect('/');
 }
@@ -928,8 +958,35 @@ export async function saveProfileAction(_prev, form) {
   if (me.role !== 'person') return { error: 'Only the people you add on Payouts have a profile.', values };
   const p = await personByName(me.name);
   if (!p) return { error: 'Your profile was not found. Sign out and in again.', values };
+  // Email and phone are where a forgotten password is reset, and the payout handle is where their
+  // money goes: changing any of them needs their password again, so a browser left open (or a
+  // stolen sign-in) cannot take the account over for good (security check round 4, issue 8).
+  const locked = await lockedFor('profile');
+  if (locked) return { error: lockedWords(locked), values };
+  if (!p.pass_hash || !passwordMatches(String(form.get('current') || ''), p.pass_hash)) {
+    await new Promise((r) => setTimeout(r, 800));
+    await alertIfLocked('profile').catch(logged('actions: alertIfLocked(profile)', false));
+    return { error: 'Type your current password to save these changes.', field: 'current', values };
+  }
+  await goodTry('profile');
   const res = await saveProfile(p.key, values);
   if (res.error) return { ...res, values };
+  const after_ = await personByName(me.name).catch(logged('actions: personByName()', null));
+  const reachChanged = after_ && ((p.email || '') !== (after_.email || '') || (p.phone || '') !== (after_.phone || ''));
+  if (reachChanged) {
+    // The old address is told, and their other browsers are signed out; this one stays in.
+    if (p.email && p.email !== after_.email) {
+      await mailPerson({
+        to: p.email,
+        subject: 'Your Lead calls profile was changed',
+        text:
+          `Hi ${p.name},\n\nThe email or phone on your Lead calls profile was just changed. Password resets now go to the new one.\n\n` +
+          `If you did this, nothing needs doing. If you did not, tell the owner right away so your sign-in can be reset.\n`,
+      });
+    }
+    await endSessions(p.name);
+    await signIn(p.name, 'person');
+  }
   revalidatePath('/profile');
   revalidatePath('/payouts');
   return { saved: Date.now() };

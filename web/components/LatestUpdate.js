@@ -2,8 +2,13 @@
 // reading code. Each round REPLACES this content: the date, the frontend changes first (what you
 // will see and where), then everything that changed.
 export const LATEST = {
-  date: 'December 11, 2026 (legal check quick wins and review round 17 fixes)',
+  date: 'December 11, 2026 (security fixes; legal quick wins and review round 17)',
   frontend: [
+    'My profile: saving your email, phone or how you are paid now asks for your current password. When the email or phone changes, the old email gets a notice and your other browsers are signed out.',
+    'PIN boxes now take 4 to 8 digits, so a longer PIN can be set in Vercel (six or more is better). Nothing changes until you set one.',
+    'Ask AI says so and does nothing while Pause everything is on.',
+    'A salesperson can no longer open the picture or flyer of a lead that belongs to someone else, even with its direct link.',
+    'Emails: a reply that cannot be confirmed as really coming from the lead (and does not answer one of our emails) is kept unread with a note on the lead, and the bot does not answer it. A request to stop emails is still honoured.',
     'The pay-link text and the pay-link email a caller sends after an order on a call now say "(website price ...)" where they said "(regular ...)". The bot\'s own pay-link text and email say the same.',
     'Old records: the 5-year line is now "Texts, emails and permission records" and also counts and deletes emails older than 5 years.',
     'Results > Where leads stop: a lead that was never called and is on the Do Not Call list now counts under "Find leads", as the label says (before, it was counted as "Can be called").',
@@ -14,6 +19,17 @@ export const LATEST = {
     'Also since December 10: Get Started welcome, guided tour and /start page (PR 121). Each lead shows its local time and an "After hours" mark (PR 123). My profile has a calls and sales graph (PR 124). Title badges by every name and a Leadership page (PR 125). Salespeople see only their own part of the pipeline and can no longer import, edit leads or run the bot (PR 126, 127). Each lead has a timeline, and partners confirm deletes with their own password (PR 128).',
   ],
   all: [
+    'Owner sign-in: wrong tries at the app password are now also counted for everyone together (20 in 15 minutes close the owner sign-in for 15 minutes; signed-in browsers keep working). With a new OWNER_NAME setting in Vercel, the app password only works under that one name.',
+    'Every sign-in result (ok, wrong, locked) writes one line to the server log, without the password. When a sign-in or the PIN locks, the owner gets one email.',
+    'Deny by default: a new proxy (web/proxy.js, list in lib/publicPaths.js) turns away any request without a sign-in cookie unless its address is on a short public list. A test (test/guards.test.mjs) fails when a page, route or action has no sign-in check of its own.',
+    "Incoming email: the sender is checked with Resend's SPF, DKIM and DMARC result (lib/emailInbound.js senderProven).",
+    "Pause everything: once the switch has been used, only a plain 'off' means running (a damaged value counts as paused), in both apps and the jobs. Ask AI checks the switch in the app and in its GitHub run.",
+    "One-time job tokens are stored as a hash (lib/botToken.js), and the daily check's secret is compared in constant time.",
+    "The flyer maker's read fence now names every top-level folder of the runner except its own work folder. It is still a block list: running it with no secrets nearby is a separate change that needs a real flyer run to prove.",
+    'Claude Code is installed in the GitHub jobs with the secrets taken out of that step.',
+    'Order site: the hourly order limit refuses when it cannot be read; the promo box allows 20 checks in ten minutes per address. Both apps send a Permissions-Policy header and no longer send X-Powered-By.',
+    "The flyer job no longer prints an order's id in its run log (the id opens that order's pay, thank-you and photo pages). Logs name an order by its customer number (WAS-1001) instead, and an id inside an error message is taken out.",
+    'Not changed here (needs you): separate database logins in Neon, branch protection for administrators, and the public backups and lead lists that come from the repository being public.',
     'Legal check of December 10 (32 of 67 met): this round fixes the items that change no behaviour. Report: LEGAL-REPORT-ad-lead-finder-2026-12-10.md in the project files.',
     'The bot is told "Website prices" instead of "Regular prices" (leadfinder/botprompts.py), so it never calls the website price a regular price.',
     'lib/records.js: emails older than 5 years are in the "texts" group, so the privacy policy\'s 5 years for emails has a button behind it.',

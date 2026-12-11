@@ -71,7 +71,7 @@ jobs:
           docker pull -q "$(python -c 'from leadfinder.enrich import MAPS_IMAGE; print(MAPS_IMAGE)')" \
             || echo "::warning::The Google Maps scraper image could not be pulled; screenshots without a phone go to No phone."
           python -m playwright install --with-deps chromium
-          npm install -g --silent "@anthropic-ai/claude-code@$(python -m leadfinder.pins cli)"   # pinned in claude.json
+          env -u DATABASE_URL -u CLAUDE_CODE_OAUTH_TOKEN -u RESEND_API_KEY -u PEXELS_API_KEY npm install -g --silent "@anthropic-ai/claude-code@$(python -m leadfinder.pins cli)"   # pinned in claude.json
       - name: Read the screenshots and add the leads
         if: steps.check.outputs.waiting != '0'
         run: python -m leadfinder.shots --summary output/shots-summary.json   # no flyers before payment (owner, 2026-12-08)

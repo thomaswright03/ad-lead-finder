@@ -18,6 +18,11 @@ test(
     try {
       await sql`delete from bot_settings where key = 'pause_all'`;
       assert.equal(await paused(), false, 'a missing setting reads as running');
+      for (const v of ['ON ', 'paused', '']) {
+        await sql`insert into bot_settings (key, value) values ('pause_all', ${v}) on conflict (key) do update set value = excluded.value`;
+        assert.equal(await paused(), true, `a damaged value (${JSON.stringify(v)}) reads as paused`);
+      }
+      await sql`delete from bot_settings where key = 'pause_all'`;
       await setMode('on');
       const [{ id: lead }] = await sql`insert into leads (page_id, business, phone) values (${`pause-${Date.now()}`}, 'Pause Co', '6025550112') returning id`;
       const [{ id: draft }] = await sql`insert into bot_drafts (lead_id, kind, body, status) values (${lead}, 'reply', 'Hi there', 'queued') returning id`;

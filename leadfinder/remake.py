@@ -289,7 +289,13 @@ def render(html: str | Path, png: str | Path, wait_ms: int = 2500) -> bool:
 # Places the flyer maker has no business reading. The job's own process holds the database address in its
 # startup environment (/proc/<pid>/environ), so reading /proc is the first thing an instruction hidden in an
 # order would try. A second fence on top of the filtered environment (pins.claude_env); security check round 2.
-DENY_READ = ["Read(//proc/**)", "Read(//sys/**)", "Read(//etc/**)", "Read(//root/**)", "Read(//home/**)", "Read(//run/**)", "Read(//var/**)", "Read(//opt/**)", "Read(//usr/**)"]
+# Every top-level folder of a GitHub runner except /tmp, where the flyer's own work folder is made. The
+# list used to name nine; anything it forgot (/mnt, /dev, /github, /__w, ...) was readable (round 4, issue 5).
+DENY_ROOTS = (
+    "proc", "sys", "etc", "root", "home", "run", "var", "opt", "usr", "mnt", "dev", "boot", "srv", "media", "snap",
+    "lib", "lib32", "lib64", "libx32", "bin", "sbin", "github", "__w", "__e", "__t", "data", "imagegeneration", "lost+found",
+)  # fmt: skip
+DENY_READ = [f"Read(//{root}/**)" for root in DENY_ROOTS]
 
 
 def deny_settings() -> str:

@@ -19,6 +19,7 @@ import subprocess
 import tempfile
 
 from . import usage
+from .pause import stop_if_paused
 from .pgstore import connect
 from .pins import CLI_VERSION, claude_env
 
@@ -109,7 +110,14 @@ def main() -> None:
     a = p.parse_args()
     log.info("Answering with %s on Claude Code %s.", MODEL, CLI_VERSION)
     with connect() as db:
-        ok = answer(db, a.ref.strip()[:64])
+        ref = a.ref.strip()[:64]
+        if stop_if_paused(db, "Ask AI"):  # the master switch covers this paid AI call too (round 4, issue 11)
+            db.execute(
+                "update ask_questions set status = 'failed', answer = %s, pack = null, answered_at = now() where ref = %s and status = 'queued'",
+                ("Everything is paused (Settings > Pause everything), so Ask AI did not run. Turn the pause off and ask again.", ref),
+            )
+            return
+        ok = answer(db, ref)
         usage.save(db, "ask")  # the tokens it used, for the Settings page
     raise SystemExit(0 if ok else 1)
 

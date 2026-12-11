@@ -49,7 +49,7 @@ jobs:
             echo "::warning::The DATABASE_URL secret is missing, so there is no report."; exit 0
           fi
           pip install -q --require-hashes -r requirements.txt
-          if [ -n "$CLAUDE_CODE_OAUTH_TOKEN" ]; then npm install -g --silent "@anthropic-ai/claude-code@$(python -m leadfinder.pins cli)"; fi
+          if [ -n "$CLAUDE_CODE_OAUTH_TOKEN" ]; then env -u DATABASE_URL -u CLAUDE_CODE_OAUTH_TOKEN -u RESEND_API_KEY -u PEXELS_API_KEY npm install -g --silent "@anthropic-ai/claude-code@$(python -m leadfinder.pins cli)"; fi
           python -m leadfinder.textbot --daily
       - name: Record the run (and email the owner if it failed)
         if: always()

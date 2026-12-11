@@ -103,7 +103,7 @@ The score ranks leads. The gate is Claude's quality rating: an ad must be rated 
 
 1. In Vercel, import this repo as a project and set its **Root Directory** to `web`.
 2. In the project's **Storage** tab, create a **Neon** database (free plan). Vercel adds `DATABASE_URL` to the project for you.
-3. Under Settings > Environment Variables, add `APP_PASSWORD` (the password for the site), then redeploy.
+3. Under Settings > Environment Variables, add `APP_PASSWORD` (the password for the site), then redeploy. Optional but recommended: also add `OWNER_NAME` (the one name you sign in under); the app password then works only with that name. `PIN` may be 4 to 8 digits; six or more is harder to guess.
 4. In GitHub, open the repo's Settings > Secrets and variables > Actions and add a secret named `DATABASE_URL` with the same connection string, plus `CLAUDE_CODE_OAUTH_TOKEN` (from `claude setup-token`) for the flyers.
 
 That's all the setup: the app reads its settings from Vercel, and the lead run reads its settings from GitHub secrets.

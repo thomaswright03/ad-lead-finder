@@ -75,7 +75,7 @@ jobs:
           sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg   # for animated flyers
           pip install -q --require-hashes -r requirements.txt
           python -m playwright install --with-deps chromium
-          npm install -g --silent "@anthropic-ai/claude-code@$(python -m leadfinder.pins cli)"   # pinned in claude.json
+          env -u DATABASE_URL -u CLAUDE_CODE_OAUTH_TOKEN -u RESEND_API_KEY -u PEXELS_API_KEY npm install -g --silent "@anthropic-ai/claude-code@$(python -m leadfinder.pins cli)"   # pinned in claude.json
           echo "Using $(python -m leadfinder.pins)"
           bash scripts/fetch-skills.sh   # design skill at the commit pinned in claude.json
       - name: Make flyers for paid website orders
@@ -137,7 +137,7 @@ jobs:
         run: |
           sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg   # for animated flyers
           python -m playwright install --with-deps chromium   # draws the flyer (a no-op when the step above installed it)
-          npm install -g --silent "@anthropic-ai/claude-code@$(python -m leadfinder.pins cli)"   # pinned in claude.json
+          env -u DATABASE_URL -u CLAUDE_CODE_OAUTH_TOKEN -u RESEND_API_KEY -u PEXELS_API_KEY npm install -g --silent "@anthropic-ai/claude-code@$(python -m leadfinder.pins cli)"   # pinned in claude.json
           echo "Using $(python -m leadfinder.pins)"
           bash scripts/fetch-skills.sh   # design skill at the commit pinned in claude.json
       # A paid order whose flyer fails must not stop the lead search, so this step may fail without

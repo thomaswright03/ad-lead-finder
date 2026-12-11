@@ -9,7 +9,7 @@ import { clearFiles, getOrder, newId, purgeStaleUnpaid, saveFiles, saveOrder, UN
 import { createCheckout, stripeOn } from '@/lib/stripe';
 import { logged } from '@/lib/log';
 import { PAUSED_WORDS, paused } from '@/lib/settings';
-import { orderLimitWords, orderTooMany } from '@/lib/loginLimit';
+import { orderLimitWords, orderTooMany, promoTooMany } from '@/lib/loginLimit';
 
 const text = (fd, k, max = 500) =>
   String(fd.get(k) || '')
@@ -18,6 +18,8 @@ const text = (fd, k, max = 500) =>
 
 /** The promo box's Apply button: is this code good, and for how much off? */
 export async function checkPromo(code) {
+  // A limit that cannot be read refuses: guessing must not get easier when something is broken.
+  if (await promoTooMany().catch(logged('order: the promo check limit', true))) return { ok: false, slow: true };
   const promo = await promoForAnyone(code);
   return promo ? { ok: true, code: promo.code, percent: promo.percent } : { ok: false };
 }
@@ -89,8 +91,9 @@ export async function placeOrder(_prev, fd) {
   }
 
   // The order is good and is about to be saved (pictures and a payment page cost something): more than
-  // 10 of these an hour from one address are refused. Forms with mistakes are not counted.
-  if (await orderTooMany().catch(logged('order: the hourly limit check', false))) return { error: orderLimitWords, errors: {}, values };
+  // 10 of these an hour from one address are refused. Forms with mistakes are not counted. When the
+  // count cannot be read the order is refused too (round 4, issue 12): the order could not be saved then anyway.
+  if (await orderTooMany().catch(logged('order: the hourly limit check', true))) return { error: orderLimitWords, errors: {}, values };
   await purgeStaleUnpaid().catch(logged('order: removing old unpaid orders', 0));
 
   // The master switch: no new order and no payment page while everything is paused (a switch that cannot be read counts as paused).

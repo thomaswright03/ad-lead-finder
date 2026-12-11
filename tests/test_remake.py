@@ -5,6 +5,10 @@ def test_the_flyer_maker_is_told_not_to_read_the_job_environment():
 
     deny = json.loads(remake.deny_settings())["permissions"]["deny"]
     assert "Read(//proc/**)" in deny and "Bash" in deny
+    # Every runner folder outside /tmp (where the work folder is), not only the nine first named (round 4, issue 5).
+    for root in ("mnt", "dev", "github", "__w", "home", "etc"):
+        assert f"Read(//{root}/**)" in deny, root
+    assert not any("//tmp" in rule for rule in deny)
 
 
 def test_the_flyer_browser_loads_only_its_own_folder_and_hides_the_job_secrets(tmp_path, monkeypatch):

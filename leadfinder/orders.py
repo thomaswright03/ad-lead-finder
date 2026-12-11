@@ -18,10 +18,12 @@ where the website's orders page shows it:
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import logging
 import os
 import re
+import traceback
 import urllib.parse
 import urllib.request
 from datetime import UTC, datetime
@@ -189,6 +191,21 @@ def with_check(notes: str | None, check: str | None) -> str | None:
     return f"{line}\n\n{notes}" if notes else line
 
 
+def label(oid: str, number: int | None = None) -> str:
+    """How a log names an order. Never the order's id: the id is the only key to that order's pay,
+    thank-you and photo pages, and run logs can be read by other people (security check round 4,
+    issue 1). The customer number (WAS-1001) when it is known, else a short fingerprint of the id
+    that opens nothing but still tells two orders apart."""
+    if number:
+        return f"WAS-{number}"
+    return "order #" + hashlib.sha256(f"order-label:{oid}".encode()).hexdigest()[:8]
+
+
+def _without(oid: str, text: str) -> str:
+    """``text`` with the order's id taken out, for an error message that may carry it."""
+    return text.replace(oid, "(order id)") if len(oid) >= 12 else text
+
+
 def pending(data_dir: Path, include_unpaid: bool = False, only: str | None = None) -> list[dict]:
     out = []
     for f in sorted((data_dir / "orders").glob("*.json")):
@@ -197,7 +214,7 @@ def pending(data_dir: Path, include_unpaid: bool = False, only: str | None = Non
         try:
             order = json.loads(f.read_text())
         except Exception:  # noqa: BLE001
-            log.warning("Skipping %s: not readable", f.name)
+            log.warning("Skipping %s: not readable", label(f.stem))
             continue
         if not isinstance(order, dict) or order.get("id") != f.stem:
             continue
@@ -270,7 +287,7 @@ def tell_site(oid: str, site: str | None = None, post=None) -> bool:
             )
         return True
     except Exception as e:  # noqa: BLE001
-        log.warning("  could not tell the site about %s: %s", oid, e)
+        log.warning("  could not tell the site about %s: %s", label(oid), _without(oid, str(e)))
         return False
 
 
@@ -287,12 +304,12 @@ def waiting(db, older: int = 0) -> int:
     return int(row[0])
 
 
-def _make_one(db, oid: str, order: dict, kw: dict) -> str:
+def _make_one(db, oid: str, order: dict, kw: dict, number: int | None = None) -> str:
     """Make and save one claimed order's flyer. Returns its status."""
     files = {
         kind: bytes(data) for kind, data in db.execute("select distinct on (kind) kind, data from order_files where order_id = %s order by kind, name", (oid,)) if _media_type(bytes(data))
     }
-    log.info("Order %s: %s", oid, order.get("business"))
+    log.info("Order %s: %s", label(oid, number), order.get("business"))
     d, photo = details(order, None, files.get("ad"), files.get("photo"))
     status, flyers = build_all(order, d, photo, **{"site_photos": own_photos(order, photo), **kw})
     done = status == "done"
@@ -325,15 +342,15 @@ def make_from_db(db, limit: int = 5, include_unpaid: bool = False, only: str | N
         return {}
     # A flyer whose run was killed (the 75-minute limit) keeps being picked up; after MAX_ATTEMPTS
     # it is marked failed instead, and the site emails the owner, rather than trying twice a day forever.
-    for (oid,) in db.execute(
+    for oid, number in db.execute(
         """update orders set flyer_status = 'failed', flyer_claimed_at = null,
              flyer_notes = concat_ws(E'\n\n', flyer_notes, %s::text)
            where flyer_status is null and status = 'paid' and flyer_attempts >= %s
              and (flyer_claimed_at is null or flyer_claimed_at < now() - make_interval(mins => %s))
-           returning id""",
+           returning id, number""",
         (f"Stopped after {MAX_ATTEMPTS} runs that never finished this flyer (each was cut off). Remake it from the Orders page to try again.", MAX_ATTEMPTS, CLAIM_MINUTES),
     ).fetchall():
-        log.warning("Order %s: gave up after %d unfinished runs", oid, MAX_ATTEMPTS)
+        log.warning("Order %s: gave up after %d unfinished runs", label(oid, number), MAX_ATTEMPTS)
         tell_site(oid)
     # Claimed in one statement (skip locked): two runs at the same moment never take the same order.
     rows = db.execute(
@@ -343,20 +360,22 @@ def make_from_db(db, limit: int = 5, include_unpaid: bool = False, only: str | N
              where ((%s::text is not null and id = %s) or (%s::text is null and flyer_status is null and (status = 'paid' or %s)))
                and (flyer_claimed_at is null or flyer_claimed_at < now() - make_interval(mins => %s))
              order by created_at limit %s for update skip locked)
-           returning id, data""",
+           returning id, data, number""",
         (only, only, only, include_unpaid, CLAIM_MINUTES, limit),
     ).fetchall()
     log.info("%d order(s) to make", len(rows))
     counts: dict[str, int] = {}
-    for oid, order in rows:
+    for oid, order, number in rows:
         # An attempt is counted when this order is really started, not when it is claimed, so an order
         # that was claimed but never reached (an earlier order crashed or ran out the clock) does not
         # use up one of its MAX_ATTEMPTS.
         db.execute("update orders set flyer_attempts = flyer_attempts + 1 where id = %s", (oid,))
         try:
-            status = _make_one(db, oid, order, kw)
-        except Exception:  # noqa: BLE001 - one order's crash must not stop or fail the others
-            log.exception("Order %s: the flyer run crashed; going on with the next order", oid)
+            status = _make_one(db, oid, order, kw, number)
+        except Exception as e:  # noqa: BLE001 - one order's crash must not stop or fail the others
+            # The error's own words are kept, with the order's id taken out in case a message carries it.
+            trace = _without(oid, "".join(traceback.format_exception(e)))
+            log.error("Order %s: the flyer run crashed; going on with the next order\n%s", label(oid, number), trace)
             db.execute("update orders set flyer_claimed_at = null where id = %s", (oid,))
             counts["crashed"] = counts.get("crashed", 0) + 1
             continue
@@ -393,7 +412,7 @@ def main() -> None:
     todo = pending(data_dir, args.include_unpaid, args.id)[: args.limit]
     log.info("%d order(s) to make", len(todo))
     for order in todo:
-        log.info("Order %s: %s", order["id"], order.get("business"))
+        log.info("Order %s: %s", label(order["id"], order.get("number")), order.get("business"))
         log.info("  %s", make(order, data_dir))
 
 

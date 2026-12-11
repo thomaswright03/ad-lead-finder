@@ -161,6 +161,17 @@ test('a received reply is kept with its lead, and "unsubscribe" stops all email 
     const [{ n }] = await sql`select count(*)::int as n from email_optouts where address = ${address}`;
     assert.equal(n, 1);
     assert.equal(await receiveEmail({ id: `in3-${Date.now()}`, from: 'stranger@nowhere.test', text: 'hello' }), 'no_lead');
+    // A lead's address in the From line with nothing proving it (round 4, issue 6): kept for a person, the bot is not started.
+    await sql`delete from email_optouts where address = ${address}`;
+    await sql`insert into bot_settings (key, value) values ('mode', 'on') on conflict (key) do update set value = 'on'`;
+    assert.equal(
+      await receiveEmail({ id: `in4-${Date.now()}`, from: address, text: 'Send me a pay link', authentication: { spf: 'pass', dmarc: 'fail' } }),
+      'held_unproven_sender',
+    );
+    assert.equal(await receiveEmail({ id: `in5-${Date.now()}`, from: address, text: 'Send me a pay link' }), 'held_unproven_sender');
+    const [{ held }] = await sql`select count(*)::int as held from emails where lead_id = ${id} and direction = 'in' and body = 'Send me a pay link' and not seen`;
+    assert.equal(held, 2);
+    await sql`insert into bot_settings (key, value) values ('mode', 'off') on conflict (key) do update set value = 'off'`;
   } finally {
     await sql`delete from emails where address in ('office@other.test', 'stranger@nowhere.test')`;
     await sql`delete from email_optouts where address = ${address}`;
@@ -297,7 +308,7 @@ test('an email nudge threads under our last email; their reply drops an unsent n
     assert.equal(calls[0].headers['In-Reply-To'], '<ours-first@wrightaisolutions.org>');
     // Nudge 2 is waiting when they write back: it is dropped.
     await sql`insert into emails (lead_id, address, subject, body, status, sent_by, kind) values (${id}, ${address}, 'Re: Hi', 'Nudge 2', 'queued', 'Bot', 'nudge2')`;
-    assert.equal(await receiveEmail({ id: `nin-${Date.now()}`, from: address, subject: 'Re: Hi', text: 'Busy, later' }), 'bot_off');
+    assert.equal(await receiveEmail({ id: `nin-${Date.now()}`, from: address, subject: 'Re: Hi', text: 'Busy, later', authentication: { dmarc: 'pass' } }), 'bot_off');
     const [{ status }] = await sql`select status from emails where lead_id = ${id} and kind = 'nudge2'`;
     assert.equal(status, 'dismissed');
   } finally {
@@ -372,4 +383,14 @@ test("the bot's two email nudges: Thomas's wording unless the owner saved their 
   assert.equal(mergeNudges('not json')[0].text, EMAIL_NUDGES[0].text);
   // Saving the scripts keeps the nudges (and the other way round): both live under one key.
   assert.equal(mergeTemplates(JSON.stringify({ nudge_1: { text: 'x' } }))[0].changed, false);
+});
+
+test('senderProven: DMARC, or SPF/DKIM for the From domain', async () => {
+  const { senderProven } = await import('../lib/emailInbound.js');
+  assert.equal(senderProven({}, 'a@shop.com', { dmarc: 'pass' }), true);
+  assert.equal(senderProven({}, 'a@shop.com', { spf: 'pass', dkim: 'pass', dmarc: 'none' }), false);
+  assert.equal(senderProven({ 'authentication-results': 'mx; dkim=pass header.d=shop.com; spf=fail' }, 'a@shop.com'), true);
+  assert.equal(senderProven({ 'authentication-results': 'mx; dkim=pass header.d=evil.com; spf=pass smtp.mailfrom=x@evil.com' }, 'a@shop.com'), false);
+  assert.equal(senderProven({ 'authentication-results': 'mx; spf=pass smtp.mailfrom=bounce@mail.shop.com' }, 'a@shop.com'), true);
+  assert.equal(senderProven({}, 'a@shop.com'), false);
 });

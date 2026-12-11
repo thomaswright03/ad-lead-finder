@@ -18,7 +18,7 @@ export default function PayoutsLock({ owner, month, minutes }) {
         name="pin"
         type="password"
         inputMode={owner ? 'numeric' : undefined}
-        maxLength={owner ? 4 : 200}
+        maxLength={owner ? 8 : 200}
         required
         autoFocus
         autoComplete={owner ? 'off' : 'current-password'}

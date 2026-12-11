@@ -28,6 +28,7 @@ saved; the lead is handed to you instead.
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import logging
 import os
@@ -989,7 +990,8 @@ def tell_app(db, url: str, path: str = "/api/bot/send") -> None:
     something that can write to the database can make one."""
     token = secrets.token_urlsafe(32)
     db.execute("delete from bot_tokens where created_at < now() - interval '15 minutes'")
-    db.execute("insert into bot_tokens (token) values (%s)", (token,))
+    # Only the token's hash is stored (web/lib/botToken.js checks it), so the table holds nothing that works as a token.
+    db.execute("insert into bot_tokens (token) values (%s)", (hashlib.sha256(f"bot-token:{token}".encode()).hexdigest(),))
     req = urllib.request.Request(url.rstrip("/") + path, method="POST", data=b"", headers={"authorization": f"Bearer {token}", "user-agent": "text-bot"})
     try:
         with urllib.request.urlopen(req, timeout=120) as res:

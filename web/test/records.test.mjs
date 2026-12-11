@@ -7,7 +7,7 @@ test('the monthly reminder says what is due and exactly what to do', () => {
   const text = reminderText(groups, 'https://app.example');
   assert.match(text, /Orders and the files customers uploaded: 3 \(kept 2 years after the order/);
   assert.match(text, /1\. Open https:\/\/app\.example\/records and sign in\./);
-  assert.match(text, /4-digit PIN/);
+  assert.match(text, /type your PIN/);
   assert.doesNotMatch(text, /Leads who never bought: 0/);
 });
 

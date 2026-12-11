@@ -8,9 +8,12 @@ const HEADERS = [
   { key: 'Content-Security-Policy', value: "object-src 'none'; base-uri 'self'; frame-ancestors 'none'" },
   { key: 'Referrer-Policy', value: 'strict-origin-when-cross-origin' },
   { key: 'Strict-Transport-Security', value: 'max-age=31536000; includeSubDomains' },
+  // The pages use no camera, microphone, location or payment API, so the browser is told to refuse them (round 4).
+  { key: 'Permissions-Policy', value: 'camera=(), microphone=(), geolocation=(), payment=(), usb=(), interest-cohort=()' },
 ];
 
 export default {
+  poweredByHeader: false, // no "X-Powered-By: Next.js" header: nobody needs to be told what runs here
   env: { BUILT_AT: new Date().toISOString() },
   // A photo for a stuck flyer is uploaded on /flyers/<order id> (shrunk in the browser first).
   experimental: { serverActions: { bodySizeLimit: '4mb' } },
