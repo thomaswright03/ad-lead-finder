@@ -1,12 +1,16 @@
 import { addLeadTag, removeLeadTag } from '@/lib/actions';
 import { TAGS, tagLabel, tagsOf } from '@/lib/tags';
 import { logged } from '@/lib/log';
+import { seenLevel } from '@/lib/access';
+import { tagRefusal } from '@/lib/accessRules';
 
 // A lead's tags, the way GoHighLevel shows them: each one can be removed, and any tag can be added.
 // The bot's own tags show in plain words ("OK to text") and explain themselves when you hover over them.
 /** @param {{ leadId: number, tags?: string[] }} props */
 export default async function TagsBox({ leadId, tags }) {
   const mine = tags || (await tagsOf(leadId).catch(logged('TagsBox: tagsOf()', [])));
+  // A salesperson does not change the bot's own tags, except to block texts (lib/accessRules.js).
+  const level = await seenLevel().catch(logged('TagsBox: seenLevel()', 'sales'));
   return (
     <div className="tagsbox">
       <div className="tags">
@@ -16,9 +20,11 @@ export default async function TagsBox({ leadId, tags }) {
             <input type="hidden" name="lead_id" value={leadId} />
             <input type="hidden" name="tag" value={tag} />
             {tagLabel(tag)}
-            <button aria-label={`Remove the ${tagLabel(tag)} tag`} title="Remove this tag">
-              ×
-            </button>
+            {!tagRefusal(level, tag, false) && (
+              <button aria-label={`Remove the ${tagLabel(tag)} tag`} title="Remove this tag">
+                ×
+              </button>
+            )}
           </form>
         ))}
       </div>
@@ -27,7 +33,7 @@ export default async function TagsBox({ leadId, tags }) {
         <input name="tag" list={`tags-${leadId}`} placeholder="Add a tag" maxLength={40} autoComplete="off" required />
         <datalist id={`tags-${leadId}`}>
           {Object.keys(TAGS)
-            .filter((t) => !mine.includes(t))
+            .filter((t) => !mine.includes(t) && !tagRefusal(level, t, true))
             .map((t) => (
               <option key={t} value={tagLabel(t)} />
             ))}

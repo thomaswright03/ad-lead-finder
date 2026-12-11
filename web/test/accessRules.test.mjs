@@ -1,0 +1,50 @@
+// What a salesperson may do (Thomas, 2026-12-11): lib/accessRules.js.
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { followUpRefusal, lastFollowDay, leadRefusal, needsYouRefusal, tagRefusal } from '../lib/accessRules.js';
+
+const now = new Date('2026-12-11T18:00:00Z');
+const later = new Date('2026-12-11T18:10:00Z');
+
+test('a salesperson works only their own leads and pool leads nobody else holds', () => {
+  assert.equal(leadRefusal({ level: 'sales', me: 'Drew', lead: { owner: null }, now }), '');
+  assert.equal(leadRefusal({ level: 'sales', me: 'Drew', lead: { owner: ' drew ' }, now }), '');
+  assert.match(leadRefusal({ level: 'sales', me: 'Drew', lead: { owner: 'Sam' }, now }), /Sam's lead/);
+  assert.match(leadRefusal({ level: 'sales', me: 'Drew', lead: { owner: null, held_by: 'Sam', held_until: later }, now }), /Sam has this lead open/);
+  assert.equal(leadRefusal({ level: 'sales', me: 'Drew', lead: { owner: null, held_by: 'Sam', held_until: now }, now: later }), '', 'an expired hold');
+  assert.equal(leadRefusal({ level: 'sales', me: 'Drew', lead: { owner: null, held_by: 'Drew', held_until: later }, now }), '');
+});
+
+test('the owner and partners are never refused a lead', () => {
+  for (const level of ['owner', 'partner']) assert.equal(leadRefusal({ level, me: 'Thomas', lead: { owner: 'Sam', held_by: 'Sam', held_until: later }, now }), '');
+});
+
+test('a salesperson texts or emails by hand only their own lead under Needs you', () => {
+  const mine = { owner: 'Drew' };
+  assert.equal(needsYouRefusal({ level: 'sales', me: 'Drew', lead: mine, tags: ['ai-needs-human'] }, 'text'), '');
+  assert.match(needsYouRefusal({ level: 'sales', me: 'Drew', lead: mine, tags: [] }, 'text'), /Needs you/);
+  assert.match(needsYouRefusal({ level: 'sales', me: 'Drew', lead: { owner: 'Sam' }, tags: ['ai-needs-human'] }, 'email'), /your own leads/);
+  assert.match(needsYouRefusal({ level: 'sales', me: 'Drew', lead: { owner: null }, tags: ['ai-needs-human'] }, 'text'), /your own leads/);
+  assert.equal(needsYouRefusal({ level: 'partner', me: 'Pat', lead: { owner: 'Sam' }, tags: [] }, 'text'), '');
+});
+
+test("a salesperson does not change the bot's tags, but may block texts", () => {
+  assert.equal(tagRefusal('sales', 'ai-opted-out', true), '');
+  assert.notEqual(tagRefusal('sales', 'ai-opted-out', false), '');
+  assert.notEqual(tagRefusal('sales', 'ai-outreach-eligible', true), '');
+  assert.notEqual(tagRefusal('sales', 'ai-needs-human', false), '');
+  assert.notEqual(tagRefusal('sales', 'ai-liability-flag', false), '');
+  assert.equal(tagRefusal('sales', 'hot', true), '');
+  assert.equal(tagRefusal('partner', 'ai-needs-human', false), '');
+});
+
+test('a follow-up day is from today to 30 days ahead', () => {
+  assert.equal(followUpRefusal('', '2026-12-11'), '');
+  assert.equal(followUpRefusal('2026-12-11', '2026-12-11'), '');
+  assert.equal(followUpRefusal('2027-01-10', '2026-12-11'), '');
+  assert.match(followUpRefusal('2026-12-07', '2026-12-11'), /past/);
+  assert.match(followUpRefusal('2027-01-11', '2026-12-11'), /30 days/);
+  assert.match(followUpRefusal('2099-01-01', '2026-12-11'), /30 days/);
+  assert.match(followUpRefusal('soon', '2026-12-11'), /not a date/);
+  assert.equal(lastFollowDay('2026-12-11'), '2027-01-10');
+});

@@ -6,6 +6,7 @@ import { approveDraft, releaseHold, runBotNow, setBotMode } from '@/lib/actions'
 import { isOwner, isPartner, requireAuth } from '@/lib/auth';
 import { paused } from '@/lib/settings';
 import { partnerPauseAction } from '@/lib/settingsActions';
+import { seenLevel } from '@/lib/access';
 import { botMode, botTables, kickOn, kindLabel, MODES, textingHours } from '@/lib/bot';
 import { tagOrders } from '@/lib/daily';
 import { NEEDS_PERSON, TAGS, tagLabel } from '@/lib/tags';
@@ -31,6 +32,8 @@ export default async function Bot() {
   const owner = await isOwner();
   // A partner's emergency stop (lib/partner.js): Pause everything, never Resume. The owner has both on Settings.
   const partner = !owner && !me.viewing && (await isPartner());
+  // Salespeople do not start bot runs, give leads back to the bot or send its drafts (Thomas, 2026-12-11).
+  const sales = (await seenLevel()) === 'sales';
   const stopped = partner ? await paused().catch(logged('bot page: paused()', false)) : false;
   const tests = owner ? await testPhones() : [];
   const drafts = await sql`
@@ -121,7 +124,7 @@ export default async function Bot() {
               <span className="muted">
                 {waiting} lead{waiting === 1 ? '' : 's'} waiting for a first text · {sentToday} sent in the last day
               </span>
-              {kickOn() && <button className="link">Check for work now</button>}
+              {kickOn() && !sales && <button className="link">Check for work now</button>}
             </form>
           )}
           {owner && <TestNumbers phones={tests} />}
@@ -164,7 +167,7 @@ export default async function Bot() {
                       {l.bot_hold ? `: ${l.bot_hold}` : ''}
                     </small>
                   </span>
-                  {l.tags.includes('ai-needs-human') && (
+                  {l.tags.includes('ai-needs-human') && !sales && (
                     <form action={releaseHold} className="list-side">
                       <input type="hidden" name="lead_id" value={l.id} />
                       <button className="btn">Give back to bot</button>
@@ -180,7 +183,8 @@ export default async function Bot() {
           {mode === 'on' ? 'Waiting to send' : 'Drafts waiting for you'} ({drafts.length})
         </h3>
         {!drafts.length && <p className="empty">No drafts. They appear here a minute or two after a lead replies or is imported.</p>}
-        {drafts.map((d) => (
+        {sales && drafts.length > 0 && <p className="muted">The owner or a partner sends or dismisses the bot&apos;s drafts.</p>}
+        {(sales ? [] : drafts).map((d) => (
           <form key={d.id} action={approveDraft} className="card draft">
             <input type="hidden" name="draft_id" value={d.id} />
             <div className="lead-head">

@@ -42,6 +42,9 @@ export async function logOne(
         and created_at > clock_timestamp() - make_interval(secs => ${REPEAT_SECONDS})
       limit 1`;
     if (repeat || !before) return { saved: false, activityId: null, before: null, since: null };
+    // Do not contact is final (Thomas, 2026-12-11): a later tap never changes it. Only the Undo right
+    // after the tap that set it takes it back (lib/undo.js, which does not come through here).
+    if (status && status !== 'do_not_call' && before.status === 'do_not_call') return { saved: false, activityId: null, before: null, since: null, final: true };
     const { since, ...was } = before;
     const [{ id: activityId }] = await tx`insert into activities (lead_id, outcome, notes, by) values (${id}, ${key}, ${notes}, ${by}) returning id`;
     if (status) {

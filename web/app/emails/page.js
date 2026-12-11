@@ -12,6 +12,9 @@ import { emailTemplates } from '@/lib/emailScripts';
 import { cannotEmail } from '@/lib/emails';
 import { STATUSES } from '@/lib/outcomes';
 import { codeOf } from '@/lib/people';
+import { seenLevel } from '@/lib/access';
+import { needsYouRefusal } from '@/lib/accessRules';
+import { tagsOf } from '@/lib/tags';
 
 export const dynamic = 'force-dynamic';
 export const metadata = { title: 'Emails' };
@@ -41,7 +44,11 @@ const when = (/** @type {string | Date} */ d) => (day(d) === today() ? clock(d) 
 // send the next; its details on the right. Laid out like the texting inbox (/texts).
 /** @param {{ searchParams: Promise<Record<string, string>> }} props */
 export default async function EmailsPage({ searchParams }) {
-  await requireAuth();
+  const viewer = await requireAuth();
+  // A salesperson emails by hand only their own lead once the bot hands it to a person, and does not
+  // use the bot's drafts or edit leads (Thomas, 2026-12-11; lib/accessRules.js).
+  const level = await seenLevel();
+  const sales = level === 'sales';
   // Before 8 AM or after 8 PM where the business is, a salesperson's phone link is plain text (lib/leadTime.js).
   const mayLate = await mayCallAfterHours().catch(() => false);
   await botTables();
@@ -85,6 +92,7 @@ export default async function EmailsPage({ searchParams }) {
     : [];
   const mode = await botMode();
   const blocked = lead ? await cannotEmail(lead) : '';
+  const emailNo = lead && sales ? needsYouRefusal({ level, me: viewer.name, lead, tags: await tagsOf(lead.id) }, 'email') : '';
   const me = await who();
   const templates = lead ? filledEmails(lead, await codeOf(me), me, await emailTemplates()) : [];
   const address = cleanEmail(lead?.email);
@@ -196,7 +204,7 @@ export default async function EmailsPage({ searchParams }) {
                 })}
               </div>
               <div className="composer">
-                {!blocked && draft && (
+                {!blocked && draft && !sales && (
                   <form action={approveEmailDraft} className="botdraft">
                     <input type="hidden" name="draft_id" value={draft.id} />
                     <input type="hidden" name="lead_id" value={lead.id} />
@@ -222,6 +230,8 @@ export default async function EmailsPage({ searchParams }) {
                 )}
                 {blocked ? (
                   <p className="notice">{blocked}</p>
+                ) : emailNo ? (
+                  <p className="muted">{emailNo}</p>
                 ) : (
                   // Folded until needed, so the thread above gets the room. Open when nothing was sent yet.
                   <details className="compose" open={!mails.some((/** @type {any} */ m) => m.direction === 'out')}>
@@ -253,7 +263,7 @@ export default async function EmailsPage({ searchParams }) {
                 </div>
                 <dl>
                   <dt>Email</dt>
-                  <dd>{lead.email || 'None yet: add it with Edit details'}</dd>
+                  <dd>{lead.email || (sales ? 'None yet' : 'None yet: add it with Edit details')}</dd>
                   {lead.phone && (
                     <>
                       <dt>Phone</dt>
@@ -265,7 +275,7 @@ export default async function EmailsPage({ searchParams }) {
                   <dt>Replies</dt>
                   <dd>{process.env.EMAIL_REPLY_TO ? `Come to ${process.env.EMAIL_REPLY_TO}` : 'Go to the sending address'}</dd>
                 </dl>
-                <EditDetails key={`e${lead.id}`} lead={lead} />
+                {!sales && <EditDetails key={`e${lead.id}`} lead={lead} />}
                 <Link className="btn full" href={`/leads/${lead.ref}`}>
                   Open the full lead
                 </Link>

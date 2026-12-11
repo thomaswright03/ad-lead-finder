@@ -20,7 +20,8 @@ export function usualWait(keys) {
 // The outcome buttons on a lead. While a tap is being saved every button on the card is disabled
 // and the tapped one reads "Saving…", so nobody taps twice. The server ignores a repeat anyway
 // (lib/outcomeSave.js).
-export default function OutcomeButtons({ groups }) {
+/** @param {{ groups: any[], firstDay?: string, lastDay?: string }} props */
+export default function OutcomeButtons({ groups, firstDay, lastDay }) {
   const { pending, data } = useFormStatus();
   const picked = pending ? String(data?.get('outcome') || '') : '';
   const label = (key, text) => (picked === key ? 'Saving…' : text);
@@ -44,7 +45,8 @@ export default function OutcomeButtons({ groups }) {
           {label('note', 'Save the note only')}
         </button>
         <label className="muted">
-          Follow up on <input type="date" name="follow_up" disabled={pending} /> <span>(blank = {wait ? `the usual wait: ${wait}` : 'no follow-up'})</span>
+          Follow up on <input type="date" name="follow_up" min={firstDay} max={lastDay} disabled={pending} />{' '}
+          <span>(blank = {wait ? `the usual wait: ${wait}` : 'no follow-up'})</span>
         </label>
       </div>
       <p className="sr" aria-live="polite">

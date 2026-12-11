@@ -12,6 +12,9 @@ import OutcomeButtons from './OutcomeButtons';
 import Step from './Step';
 import TagsBox from './TagsBox';
 import WorkedBy from './WorkedBy';
+import { seenLevel } from '@/lib/access';
+import { lastFollowDay } from '@/lib/accessRules';
+import { today } from '@/lib/db';
 
 // One lead. A lead with a phone number gets the call card (CallCard.js); this is the card for a
 // lead without one, which is messaged by hand.
@@ -27,6 +30,7 @@ export default async function LeadCard({ lead }) {
     lead.page_likes != null && `${lead.page_likes.toLocaleString('en-US')} page likes`,
   ].filter(Boolean);
   const choices = outcomesFor(lead.kind);
+  const level = await seenLevel();
 
   return (
     <article className="card lead">
@@ -41,7 +45,7 @@ export default async function LeadCard({ lead }) {
         <span className={`pill s-${lead.status}`}>{STATUSES[lead.status] || lead.status}</span>
       </header>
       <TagsBox leadId={lead.id} />
-      <EditDetails key={`e${lead.id}`} lead={lead} />
+      {level !== 'sales' && <EditDetails key={`e${lead.id}`} lead={lead} />}
       <WorkedBy leadId={lead.id} />
       {(lead.attempts > 0 || lead.next_follow_up) && (
         <p className="sofar">
@@ -112,14 +116,16 @@ export default async function LeadCard({ lead }) {
             </a>
           )}
         </div>
-        <details>
-          <summary>Found a phone number? Add it</summary>
-          <form action={savePhone} className="row">
-            <input type="hidden" name="lead_id" value={lead.id} />
-            <input name="phone" inputMode="tel" placeholder="602-555-0123" />
-            <button className="btn">Save number</button>
-          </form>
-        </details>
+        {level !== 'sales' && (
+          <details>
+            <summary>Found a phone number? Add it</summary>
+            <form action={savePhone} className="row">
+              <input type="hidden" name="lead_id" value={lead.id} />
+              <input name="phone" inputMode="tel" placeholder="602-555-0123" />
+              <button className="btn">Save number</button>
+            </form>
+          </details>
+        )}
       </Step>
 
       <Step n="3" title="What happened?" hint="Tap one. It saves and moves you to the next lead.">
@@ -127,6 +133,8 @@ export default async function LeadCard({ lead }) {
           <input type="hidden" name="lead_id" value={lead.id} />
           <textarea name="notes" rows={2} placeholder="Add a note first if you want (who you spoke to, what they said)" />
           <OutcomeButtons
+            lastDay={lastFollowDay(today())}
+            firstDay={today()}
             groups={GROUPS.map((g) => ({ id: g.id, title: g.title, items: choices.filter(([, o]) => o.group === g.id).map(([key, o]) => [key, o.label]) })).filter(
               (g) => g.items.length,
             )}
