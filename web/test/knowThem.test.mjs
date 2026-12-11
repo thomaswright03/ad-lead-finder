@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { FIRST_TEXT, INTRO_PICTURES, INTRO_TEXT, introText } from '../lib/consentWords.js';
+import { FIRST_TEXT, INTRO_PICTURES, INTRO_TEXT, introMessage, introText, STOP_LINE } from '../lib/consentWords.js';
+import { DEFAULT_CAP, readCap } from '../lib/firstCapRules.js';
 
 test('"I know them": Thomas\'s intro with the business name filled in, no LLC', () => {
   assert.equal(INTRO_TEXT, 'Hey COMPANY NAME I make flyers for businesses to post on social media. Which of these do you like best?');
@@ -9,6 +10,27 @@ test('"I know them": Thomas\'s intro with the business name filled in, no LLC', 
   assert.equal(introText('', 'Gila Landscaping'), introText(INTRO_TEXT, 'Gila Landscaping'));
   assert.equal(INTRO_PICTURES.length, 3);
   assert.equal(introText(FIRST_TEXT, 'Ace Fence LLC'), 'Is this ace fence?');
+});
+
+test('"I know them" intro always carries the stop line, unless his wording already says STOP', () => {
+  assert.equal(introMessage(INTRO_TEXT, 'Ace Fence LLC'), `Hey ace fence I make flyers for businesses to post on social media. Which of these do you like best? ${STOP_LINE}`);
+  assert.equal(introMessage('Hi COMPANY NAME, reply STOP to opt out.', 'Ace Fence'), 'Hi ace fence, reply STOP to opt out.');
+});
+
+test('first texts a day: 100 unless set, whole numbers 1 to 2000', () => {
+  assert.equal(DEFAULT_CAP, 100);
+  for (const [v, want] of [
+    [null, 100],
+    ['', 100],
+    ['abc', 100],
+    ['0', 100],
+    ['-5', 100],
+    ['40', 40],
+    ['40.9', 40],
+    [' 250 ', 250],
+    ['99999', 2000],
+  ])
+    assert.equal(readCap(v), want, String(v));
 });
 
 // Needs a throwaway Postgres (CI starts one): TEST_DATABASE_URL=postgresql://... npm test
@@ -67,7 +89,7 @@ test('"I know them" sends the intro with three videos, then any answer goes stra
     const [{ id: textId }] = await sql`insert into texts (lead_id, phone, direction, body) values (${ok}, ${phones[0]}, 'in', 'yes who is this') returning id`;
     assert.equal(await handleInbound({ lead, phone: phones[0], body: 'yes who is this', textId, send }), 'consent_recorded');
     assert.equal(sent.length, 2);
-    assert.equal(sent[1].body, 'Hey pool co 0 I make flyers for businesses to post on social media. Which of these do you like best?');
+    assert.equal(sent[1].body, `Hey pool co 0 I make flyers for businesses to post on social media. Which of these do you like best? ${STOP_LINE}`);
     assert.equal(sent[1].pictures.length, 3);
     assert.ok(sent[1].pictures.every((/** @type {string} */ p) => /\/examples\/intro-[123]\.mp4$/.test(p)));
     const [opened] = await sql`select yes_at from text_consents where phone = ${phones[0]}`;

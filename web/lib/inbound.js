@@ -1,5 +1,5 @@
 import { botMode, deliver, startBotRun } from './bot';
-import { afterHello, afterYes, consentFor, examplePictures, introText, isHello, isSpanish, recordYes, saysNo, saysYes } from './consent';
+import { afterHello, afterYes, consentFor, examplePictures, introMessage, isHello, isSpanish, recordYes, saysNo, saysYes } from './consent';
 import { introTemplate } from './knowThem';
 import { sql, today } from './db';
 import { mailOwner } from './mail';
@@ -190,7 +190,7 @@ export async function handleInbound({ lead, phone, body, textId, send }) {
       // Answer in the language they used (or the first text was in).
       const spanish = isSpanish(body) || /^Hola, ¿es usted /.test(String(consent.wording || ''));
       // "I know them": text 2 is the owner's intro (Settings > Text scripts), with the same videos.
-      const next = intro ? introText((await introTemplate()).text, lead.business) : first ? afterHello(consent.asked_by, own?.owner, { spanish }) : afterYes({ spanish });
+      const next = intro ? introMessage((await introTemplate()).text, lead.business) : first ? afterHello(consent.asked_by, own?.owner, { spanish }) : afterYes({ spanish });
       if (mode === 'on') {
         const res = await deliver(lead.id, next, { by: 'Bot', pictures: first ? examplePictures() : [], ...(send && { send }) });
         if (res.ok) await addTag(lead.id, 'ai-outreach-sent');

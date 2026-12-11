@@ -15,6 +15,7 @@ import { paused, PAUSED_WORDS } from './settings';
 import { sendSms, tenDigits, twilioOn } from './twilio';
 import { DNC_WHY, dncFor } from './dnc';
 import { testPhones } from './testNumbers';
+import { capWords, firstTextCap, firstTextsToday } from './firstCap';
 import { logged } from './log.js';
 import { kickOn, startWorkflow } from './dispatch';
 
@@ -215,6 +216,14 @@ export async function deliver(
       return { error: 'They asked to stop in an earlier text, so nothing was sent. It is recorded now.', stopped: true };
     }
   }
+  // The day's ceiling on first texts (lib/firstCap.js). Not `stopped`: it can go another day.
+  if (consentRequest || hello || intro) {
+    const tests = await testPhones();
+    if (!tests.includes(phone)) {
+      const cap = await firstTextCap();
+      if ((await firstTextsToday(tests)) >= cap) return { error: capWords(cap), capped: true };
+    }
+  }
   // Last, so nothing is paid for a number refused above: is this a landline? Checked once per
   // number, and only before its first text (lib/lineCheck.js).
   if (!confirmStop && !safety && lookup) {
@@ -294,8 +303,9 @@ export async function sendDraft(id, body, { by = /** @type {string | null} */ (n
   await botTables();
   if (await paused().catch(() => true)) return { error: PAUSED_WORDS }; // before claiming, so the draft stays as it was
   // Claimed first, so two requests can never send the same draft twice.
-  const [draft] = await sql`update bot_drafts set status = 'sending', sending_at = now()
-    where id = ${id} and status in ('draft', 'queued') returning *`;
+  const [draft] = await sql`update bot_drafts d set status = 'sending', sending_at = now()
+    from (select id, status as was from bot_drafts where id = ${id}) o
+    where d.id = o.id and d.status in ('draft', 'queued') returning d.*, o.was`;
   if (!draft) return { error: 'That draft was already sent or dismissed.' };
   const [lead] = await sql`select bot_hold, business, phone from leads where id = ${draft.lead_id}`;
   const tags = await tagsOf(draft.lead_id);
@@ -319,7 +329,9 @@ export async function sendDraft(id, body, { by = /** @type {string | null} */ (n
     pictures: draft.after?.pictures ? examplePictures() : [],
   });
   if (!res.ok) {
-    await sql`update bot_drafts set status = ${res.stopped ? 'dismissed' : 'draft'} where id = ${id}`;
+    // Over the day's first-text ceiling: it stays as it was, and a queued one goes on a later run.
+    const back = 'capped' in res && res.capped ? draft.was : res.stopped ? 'dismissed' : 'draft';
+    await sql`update bot_drafts set status = ${back} where id = ${id}`;
     return res;
   }
   await sql`update bot_drafts set status = 'sent', body = ${text}, sent_at = now() where id = ${id}`;
@@ -349,19 +361,26 @@ export async function sendQueued(send = sendSms, wait = 1200) {
   let sent = 0;
   let waiting = 0;
   const tests = queued.length ? await testPhones() : []; // your own phones do not wait for morning
+  let capped = false;
   for (const d of queued) {
     if (!ANSWERS.includes(d.kind) && !textingHours(now, d.phone) && !tests.includes(tenDigits(d.phone))) {
       waiting += 1;
       continue;
     }
+    // Today's first-text ceiling is reached: the other first texts wait for a later run.
+    if (capped && FIRSTS.includes(d.kind) && !tests.includes(tenDigits(d.phone))) continue;
     const res = await sendDraft(d.id, null, { send });
+    if ('capped' in res && res.capped) capped = true;
     if (res.ok) {
       sent += 1;
       if (wait) await new Promise((r) => setTimeout(r, wait));
     }
   }
-  return { sent, of: queued.length, ...(waiting && { waiting_for_8am: waiting }), ...(stuck && { stuck }) };
+  return { sent, of: queued.length, ...(waiting && { waiting_for_8am: waiting }), ...(capped && { first_text_limit: true }), ...(stuck && { stuck }) };
 }
+
+/** Draft kinds that are a business's first text (each counts toward the day's ceiling). */
+const FIRSTS = ['consent', 'hello', 'intro'];
 
 /** A send that started this long ago and never finished (the function was stopped mid-send). */
 const STUCK_MINUTES = 10;

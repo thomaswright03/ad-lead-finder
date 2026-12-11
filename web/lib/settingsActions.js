@@ -1,4 +1,5 @@
 'use server';
+import { saveFirstTextCap } from './firstCap';
 import { revalidatePath } from 'next/cache';
 import { endSessions, isPartner, requireAuth, requireOwner } from './auth';
 import { logPartner } from './partner';
@@ -107,6 +108,7 @@ export async function introScriptAction(form) {
   const reset = String(form.get('reset') || '');
   await saveFirstTemplate(reset === 'first' ? '' : String(form.get('first') || ''));
   await saveIntroTemplate(reset === 'intro' ? '' : String(form.get('intro') || ''));
+  await saveFirstTextCap(form.get('cap'));
   revalidatePath('/', 'layout');
   redirect('/settings?intro=saved#text-scripts');
 }

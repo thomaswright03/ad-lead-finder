@@ -27,7 +27,7 @@ import TagsBox from './TagsBox';
 import WorkedBy from './WorkedBy';
 import KnowThem from './KnowThem';
 import { firstTemplate, introTemplate } from '@/lib/knowThem';
-import { introText } from '@/lib/consentWords';
+import { introMessage, introText } from '@/lib/consentWords';
 import { textingHours } from '@/lib/hours';
 import Who from './Who';
 import { seenLevel } from '@/lib/access';
@@ -104,7 +104,7 @@ export default async function CallCard({ lead }) {
         firstTemplate().catch(logged('CallCard: firstTemplate()', { text: '' })),
         introTemplate().catch(logged('CallCard: introTemplate()', { text: '' })),
       ]);
-      intro = { first: introText(q1, lead.business), text: introText(q2, lead.business), late: !textingHours(new Date(), ten) };
+      intro = { first: introText(q1, lead.business), text: introMessage(q2, lead.business), late: !textingHours(new Date(), ten) };
     } else if (consent?.intro) {
       introSent = consent.yes_at
         ? 'They answered your "I know them" text. The bot has the conversation.'

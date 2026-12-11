@@ -7,7 +7,7 @@ import { textTables } from './texts';
 // to the number until they answer. A business that texted first and was never called is still asked
 // to reply YES. The same sentences are in leadfinder/textbot.py, so the bot and the app agree.
 
-export { afterHello, afterYes, examplePictures, hello, introPictures, introText, isHello, isSpanish, saysNo, saysYes } from './consentWords.js';
+export { afterHello, afterYes, examplePictures, hello, introMessage, introPictures, introText, isHello, isSpanish, saysNo, saysYes } from './consentWords.js';
 
 /** The record for these ten digits, or undefined. `yes_at` is set once they answered the first text (or said YES). */
 export async function consentFor(phone) {
