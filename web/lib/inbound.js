@@ -15,6 +15,7 @@ import {
   isResubscribeKeyword,
   isSpanishStop,
   stopNeedsPersonReasons,
+  wantsSomethingAfterStop,
   stopRequestReason,
   withoutSenderFinePrint,
 } from './safety';
@@ -71,6 +72,12 @@ async function handleOptedOutText(lead, tags, body, textId, stopReason, mode) {
     if (alsoNeeds.length) await addTag(lead.id, 'ai-needs-human', { why: `stop request that also needs you: ${alsoNeeds[0]}` });
     await addNote(lead.id, `Lead texted another stop request after opting out: ${quote(body)}. Nothing was sent.${alsoLine}`);
     if (!alsoNeeds.length && !tags.includes('ai-needs-human') && mode !== 'off') await markRead(textId);
+    return;
+  }
+  // Nothing to answer (an insult, "lol", "not interested"): texts stay off, the text is noted, no person.
+  if (!alsoNeeds.length && !isResubscribeKeyword(body) && !wantsSomethingAfterStop(body)) {
+    await addNote(lead.id, `Lead texted after opting out: ${quote(body)}. It asks for nothing, so nothing was sent and no one needs to read it. Texts stay off.`);
+    await markRead(textId);
     return;
   }
   await addTag(lead.id, 'ai-needs-human', { why: 'texted after opting out' });

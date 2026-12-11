@@ -63,6 +63,13 @@ test('"I know them": the business\'s automatic opt-in welcome is not a STOP; the
     // A real STOP afterwards is still a stop.
     assert.equal(await reply('STOP'), 'opted_out');
     assert.ok((await tagsOf(id)).includes('ai-opted-out'));
+    // Mogollon Chimney Sweeps, 12-11 4:51 PM: "Stop" then an insult. Clearly not interested: noted, no person.
+    assert.equal(await reply('You guys are jackasses 🖕🖕'), 'skipped_opted_out');
+    assert.ok(!(await tagsOf(id)).includes('ai-needs-human'));
+    assert.equal(sent.length, 2);
+    // A question after the stop still goes to a person.
+    assert.equal(await reply('wait how much was it?'), 'skipped_opted_out');
+    assert.ok((await tagsOf(id)).includes('ai-needs-human'));
 
     // Niki Loves Photography, 12-11 4:35 PM: a plain "Yes." needs no AI reading, so the intro goes out
     // the moment it arrives instead of after a bot run (she waited 6 minutes).
