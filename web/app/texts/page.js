@@ -10,7 +10,7 @@ import ScrollEnd from '@/components/ScrollEnd';
 import TagsBox from '@/components/TagsBox';
 import TextBox from '@/components/TextBox';
 import { botHandles } from '@/lib/myLeads';
-import { addLeadNote, addLeadTag, answerNow, approveDraft, releaseHold, removeLeadTag, toggleStar } from '@/lib/actions';
+import { addLeadNote, addLeadTag, answerNow, approveDraft, releaseHold, removeLeadTag, rereadLastText, toggleStar } from '@/lib/actions';
 import { isPartner, mayCallAfterHours, requireAuth, who } from '@/lib/auth';
 import LeadTime from '@/components/LeadTime';
 import { leadClock } from '@/lib/leadTime';
@@ -488,6 +488,12 @@ export default async function TextsPage({ searchParams }) {
                           <form action={answerNow}>
                             <input type="hidden" name="phone" value={open} />
                             <button className="link">Have the bot work on this lead now</button>
+                          </form>
+                        )}
+                        {level === 'owner' && mode !== 'off' && lead && !lead.bot_hold && !blocked && newest?.direction === 'in' && (
+                          <form action={rereadLastText}>
+                            <input type="hidden" name="phone" value={open} />
+                            <button className="link">Have the bot read their last text again</button>
                           </form>
                         )}
                       </div>
