@@ -6,6 +6,9 @@ import { funnelFor, rate, shares, STEPS, STOPS, stopsFor, WINDOWS } from '@/lib/
 import { isOwner, requireAuth } from '@/lib/auth';
 import { TZ, safe, sql, today } from '@/lib/db';
 import { STATUSES } from '@/lib/outcomes';
+import { seenLevel } from '@/lib/access';
+import { textSteps } from '@/lib/textSteps';
+import { share } from '@/lib/textStepsRules';
 
 export const dynamic = 'force-dynamic';
 export const metadata = { title: 'Results' };
@@ -65,6 +68,8 @@ export default async function Report({ searchParams }) {
     console.error('Where leads stop not counted:', e.message);
     return null;
   });
+  // Where text conversations stop: for the owner and partners (it quotes real messages).
+  const talk = owner || (await seenLevel()) !== 'sales' ? await textSteps(Number(span)) : null;
   const stopPct = stops ? shares(STOPS.map(([k]) => stops[k])) : [];
   const top = f ? Math.max(1, ...STEPS.map(([what]) => f[what])) : 1;
   const from = sql`(${t}::date - ${Number(span) - 1}::int)`;
@@ -201,6 +206,70 @@ export default async function Report({ searchParams }) {
                   <Link href={`/report/list?what=stop-${k}&days=${span}`} className="funnel-n" aria-label={`Stopped at ${label}: ${stops[k]}. See who.`}>
                     {stops[k]}
                   </Link>
+                </li>
+              ))}
+            </ol>
+          </section>
+        )}
+        {talk && (
+          <section className="rs-funnel rs-talk">
+            <h3>Where text conversations stop</h3>
+            <p className="muted">
+              The {talk.texted} {talk.texted === 1 ? 'lead' : 'leads'} first texted {within}. Our texts are numbered in the order each lead got them, nudges left out. Under each is
+              the newest message sent at that place. The red one is where the most conversations ended.
+            </p>
+            <ol>
+              {talk.rows.map((r, i) => (
+                <li key={r.key} className={talk.worst === r.key ? 'worst' : undefined}>
+                  <span className="rs-n">{i + 1}</span>
+                  <div className="rs-main">
+                    <b>{r.label}</b>
+                    {r.sample ? <q className="rs-said">{r.sample}</q> : <small className="muted">No text sent at this place yet</small>}
+                    <small className="muted">
+                      {r.reached} got it · {r.answered} answered it ({share(r.answered, r.reached)})
+                    </small>
+                  </div>
+                  <span className="rs-rate">
+                    {share(r.stopped, talk.texted)}
+                    <small>ended here</small>
+                  </span>
+                  <b className="funnel-n">{r.stopped}</b>
+                </li>
+              ))}
+              <li>
+                <span className="rs-n">$</span>
+                <div className="rs-main">
+                  <b>Pay link</b>
+                  <small className="muted">The text with the price and the link to pay</small>
+                  <small className="muted">
+                    {talk.pay.links} got it · {talk.pay.paid} paid ({share(talk.pay.paid, talk.pay.links)})
+                  </small>
+                </div>
+                <span className="rs-rate">
+                  {share(talk.pay.waiting, talk.texted)}
+                  <small>ended here</small>
+                </span>
+                <b className="funnel-n">{talk.pay.waiting}</b>
+              </li>
+            </ol>
+            <h3>Nudges</h3>
+            <p className="muted">The two follow-ups the bot sends by itself when a lead goes quiet. They are not counted as numbered texts above.</p>
+            <ol>
+              {talk.nudges.map((n, i) => (
+                <li key={n.kind}>
+                  <span className="rs-n">{i + 1}</span>
+                  <div className="rs-main">
+                    <b>{n.label}</b>
+                    {n.sample ? <q className="rs-said">{n.sample}</q> : <small className="muted">None sent to these leads yet</small>}
+                    <small className="muted">
+                      {n.when} · {n.sent} sent · {n.answered} answered after it
+                    </small>
+                  </div>
+                  <span className="rs-rate">
+                    {share(n.answered, n.sent)}
+                    <small>answered after it</small>
+                  </span>
+                  <b className="funnel-n">{n.sent}</b>
                 </li>
               ))}
             </ol>

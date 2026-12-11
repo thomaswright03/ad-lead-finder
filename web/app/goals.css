@@ -132,3 +132,14 @@
   .gl-val { font-size: 40px; }
   .gl-lab { font-size: 19px; }
 }
+
+/* Results, "Where text conversations stop" (Thomas, 2026-12-11): each numbered text with the message
+   the bot sent there; the row where the most conversations ended is marked red. */
+.rs-talk .rs-main { display: flex; flex-direction: column; gap: 3px; }
+.rs-talk .rs-main small { font-size: 0.82rem; }
+.rs-said { display: block; max-width: 70ch; padding: 6px 10px; border-radius: 10px 10px 10px 3px; background: var(--soft); color: var(--ink); font-size: 0.88rem; line-height: 1.4; quotes: none; overflow-wrap: anywhere; }
+.rs-talk li.worst .rs-n { background: var(--bad); color: #fff; }
+.rs-talk li.worst .rs-rate, .rs-talk li.worst .funnel-n { color: var(--bad); }
+.rs-talk b.funnel-n { cursor: default; }
+.rs-talk h3 + p { margin-top: 4px; }
+.rs-talk ol + h3 { margin-top: 22px; }
