@@ -3,6 +3,8 @@ import { isOwner, isPartner, requireAuth } from './auth';
 import { sql } from './db';
 import { afterHoursFor } from './leadTime';
 import { leadRefusal, maySeeLead, NOT_FOR_SALES, needsYouRefusal } from './accessRules';
+import { isLocked, phoneLocked } from './closer';
+import { LOCKED_WORDS } from './closerRules.js';
 
 // Who is acting, for the salesperson rules in lib/accessRules.js (Thomas, 2026-12-11).
 
@@ -44,6 +46,7 @@ async function leadFor(/** @type {number} */ id) {
  */
 export async function leadGuard(id, { call = false } = {}) {
   const { s, level } = await acting();
+  if (level !== 'owner' && (await isLocked(id))) return LOCKED_WORDS;
   if (level !== 'sales') return '';
   const lead = await leadFor(id);
   const why = leadRefusal({ level, me: s.name, lead });
@@ -55,9 +58,21 @@ export async function leadGuard(id, { call = false } = {}) {
 /** Why the person acting may not text or email this lead by hand ('' when they may). @param {number} id @param {'text' | 'email'} what */
 export async function needsYouGuard(id, what) {
   const { s, level } = await acting();
+  if (level !== 'owner' && (await isLocked(id))) return LOCKED_WORDS;
   if (level !== 'sales') return '';
   const lead = await leadFor(id);
   return needsYouRefusal({ level, me: s.name, lead, tags: lead?.tags || [] }, what);
+}
+
+/**
+ * The owner's own "I know them" leads (lib/closer.js): LOCKED_WORDS when someone else acts on one,
+ * else ''. Pass a lead id, or a ten-digit phone for the actions that name a conversation.
+ * @param {{ id?: number, phone?: string }} what
+ */
+export async function lockGuard({ id, phone }) {
+  if ((await acting()).level === 'owner') return '';
+  if (id ? await isLocked(id) : phone ? await phoneLocked(phone) : false) return LOCKED_WORDS;
+  return '';
 }
 
 /** For pages a salesperson does not see (lib/steps.js SALES_HIDDEN_TABS): sends them to `to`. */
@@ -74,6 +89,7 @@ export async function salesAway(/** @type {string} */ to = '/') {
 export async function maySeeLeadId(leadId) {
   const s = await requireAuth();
   const level = await seenLevel();
+  if (level !== 'owner' && leadId && (await isLocked(Number(leadId)))) return false;
   if (level !== 'sales') return true;
   if (!leadId) return false;
   const me = s.name.trim().toLowerCase();

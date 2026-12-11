@@ -69,6 +69,10 @@ export function PersonTools({ person, others = [] }) {
           <input name="rate" type="number" min="0" max="90" step="1" defaultValue={person.rate} />
         </label>
         <label>
+          Share on leads they take from Interested, never bought (empty = same)
+          <input name="closer_rate" type="number" min="0" max="90" step="1" defaultValue={person.closerRate ?? ''} />
+        </label>
+        <label>
           Your PIN
           <input name="pin" type="password" inputMode="numeric" maxLength={8} required autoComplete="off" />
         </label>

@@ -1,5 +1,6 @@
 import Link from 'next/link';
-import { salesAway } from '@/lib/access';
+import { salesAway, seenLevel } from '@/lib/access';
+import { lockedSql } from '@/lib/closer';
 import SpanishMark from '@/components/SpanishMark';
 import Nav from '@/components/Nav';
 import { mayCallAfterHours, requireAuth, who } from '@/lib/auth';
@@ -42,6 +43,7 @@ export default async function Leads({ searchParams }) {
   const where = sql`
     where ${outsideOnly ? outsideAreaSql() : status ? sql`l.status = ${status}` : sql`true`}
       and ${atStep ? sql`l.id in ${sql(atStep.length ? atStep : [0])}` : sql`true`}
+      and ${(await seenLevel()) === 'owner' ? sql`true` : sql`not ${lockedSql()}`}
       and ${q ? sql`(l.business ilike ${like} or l.phone ilike ${like} or l.city ilike ${like} or l.trade ilike ${like})` : sql`true`}`;
   const [{ n: total } = { n: 0 }] = await safe(sql`select count(*)::int as n from leads l ${where}`, []);
   const pages = Math.max(1, Math.ceil(total / PER_PAGE));
