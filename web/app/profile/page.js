@@ -3,9 +3,11 @@ import CallGoal from '@/components/CallGoal';
 import MyLeads from '@/components/MyLeads';
 import Nav from '@/components/Nav';
 import RoleTag from '@/components/RoleTag';
+import ProfileGraph from '@/components/ProfileGraph';
 import { ChangePassword, ProfileForm } from '@/components/ProfileForms';
 import { requireAuth } from '@/lib/auth';
 import { callsToday, goalOf } from '@/lib/goal';
+import { graphDays } from '@/lib/graph';
 import { leadsOf, listPeople, MIN_PASSWORD, personByName } from '@/lib/people';
 import { STAGES } from '@/lib/myLeads';
 import { payWords, showPhone } from '@/lib/profileRules';
@@ -32,6 +34,7 @@ export default async function Profile({ searchParams }) {
         <main id="main" tabIndex={-1}>
           <h1>Profiles</h1>
           <CallGoal made={await callsToday(me.name)} goal={await goalOf(me.name)} />
+          {!pick && <ProfileGraph {...await graphDays(null)} who="everyone" />}
           <div className="card">
             <p className="muted">
               You sign in as the owner with the app&apos;s password (APP_PASSWORD in Vercel), so you have no profile of your own. Your photo, bio and contact for the team are on{' '}
@@ -61,6 +64,7 @@ export default async function Profile({ searchParams }) {
             </form>
           )}
           {pick && <CallGoal key={pick.key} made={await callsToday(pick.name)} goal={await goalOf(pick.name)} who={pick.name} />}
+          {pick && <ProfileGraph key={`g${pick.key}`} {...await graphDays(pick.name)} who={pick.name} />}
           {pick && <MyLeads leads={await leadsOf(pick.name)} stage={stage} base={`/profile?p=${encodeURIComponent(pick.key)}`} who={pick.name} />}
         </main>
       </>
@@ -98,6 +102,7 @@ export default async function Profile({ searchParams }) {
           {!p.email && !p.phone && <p className="notice">Add an email or phone below, so you can reset your password if you forget it.</p>}
         </section>
         <CallGoal made={await callsToday(p.name)} goal={await goalOf(p.name)} />
+        <ProfileGraph {...await graphDays(p.name)} />
         <MyLeads leads={await leadsOf(p.name)} stage={stage} base="/profile" who="you" />
         <section className="card">
           <h2>Contact and payout</h2>

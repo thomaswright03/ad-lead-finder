@@ -214,6 +214,7 @@ const GUIDE = [
           'While you have a lead open on Call today, it is held for you and others see “Taken by” your name.',
           'Once you log a call on a lead, its callbacks and follow-ups are yours, and others see it as your lead.',
           'If you do not follow up for 3 days after the follow-up day, it goes back to the shared pool. Call today warns you before that happens.',
+          'Each lead shows “Lead’s time”, the time where the business is (by its area code). Before 8 AM or after 8 PM there it is marked After hours with a *, and salespeople get no Call button until 8 AM their time.',
         ],
       },
       {

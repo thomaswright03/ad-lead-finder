@@ -1,6 +1,6 @@
 import Link from 'next/link';
 import SpanishMark from './SpanishMark';
-import { isOwner, seenAs, who } from '@/lib/auth';
+import { isOwner, mayCallAfterHours, seenAs, who } from '@/lib/auth';
 import { CALL_PACKAGES } from '@/lib/callOrder';
 import { consentFor } from '@/lib/consent';
 import { fmtDate, fmtTime, sql } from '@/lib/db';
@@ -9,6 +9,7 @@ import { DNC_WHY, dncFor, isOutsideArea } from '@/lib/dnc';
 import { OUTSIDE_LABEL, outsideWhy } from '@/lib/areas';
 import { logged } from '@/lib/log';
 import { HOLD_MINUTES, heldBy } from '@/lib/holds';
+import { AFTER_HOURS_LABEL, CALL_FROM, CALL_UNTIL, leadClock } from '@/lib/leadTime';
 import { CALL_FLOW, CALL_HINTS, CLOSING, MAX_TRIES, MAX_TRIES_WHY, OPEN, OUTCOMES, STATUSES } from '@/lib/outcomes';
 import { RELEASE_DAYS } from '@/lib/ownership';
 import { nameKey } from '@/lib/payoutRules';
@@ -20,6 +21,7 @@ import { tenDigits } from '@/lib/twilio';
 import AdImage from './AdImage';
 import CallOutcome from './CallOutcome';
 import EditDetails from './EditDetails';
+import LeadTime from './LeadTime';
 import LeadMore from './LeadMore';
 import TagsBox from './TagsBox';
 import WorkedBy from './WorkedBy';
@@ -63,6 +65,13 @@ export default async function CallCard({ lead }) {
   const isOwnerView = await isOwner().catch(logged('CallCard: isOwner()', false));
   const ownedBy = lead.owner && OPEN.includes(lead.status) && nameKey(lead.owner) !== nameKey(me) ? lead.owner : null;
   const canCall = Boolean(tel && !stopped && !held && !busyWith && !ownedBy);
+  // The lead's own clock (lib/leadTime.js). Before 8 AM or after 8 PM their time the lead is marked
+  // After hours, and a salesperson gets no Call button; the owner and partners still do (Thomas,
+  // 2026-12-11). The buttons for what happened stay, so a call that ran past 8 PM can still be logged.
+  const clock = leadClock(lead.phone);
+  const late = Boolean(clock?.afterHours && !stopped);
+  const lateBlocked = late && !(await mayCallAfterHours().catch(logged('CallCard: mayCallAfterHours()', false)));
+  const canDial = canCall && !lateBlocked;
   const [{ n: emails } = { n: 0 }] = await sql`select count(*)::int as n from emails where lead_id = ${lead.id}`.catch(logged('CallCard: emails', []));
   const [{ n: texts } = { n: 0 }] = ten ? await sql`select count(*)::int as n from texts where lead_id = ${lead.id}`.catch(logged('CallCard: texts', [])) : [];
   const code = canCall ? (await codeOf(await who()).catch(logged('CallCard: codeOf()', null))) || CODE : CODE;
@@ -74,14 +83,24 @@ export default async function CallCard({ lead }) {
   ].filter(Boolean);
 
   return (
-    <article className="card lead callcard">
+    <article className={`card lead callcard${late ? ' after-hours' : ''}`}>
       <header className="cc-head">
         <div>
           <h2>
             <Link href={`/leads/${lead.ref}`}>{lead.business}</Link>
             <SpanishMark lead={lead} />
+            {late && (
+              <span className="after-hours-star" title={AFTER_HOURS_LABEL} aria-label={AFTER_HOURS_LABEL}>
+                *
+              </span>
+            )}
           </h2>
           <p className="muted">{[lead.trade, lead.city].filter(Boolean).join(' · ')}</p>
+          {clock && (
+            <p className="cc-clock">
+              <LeadTime zone={clock.zone} first={`${clock.time} ${clock.abbr}`} late={late} mark={false} why={clock.why} />
+            </p>
+          )}
         </div>
         <span className="pills">
           {busyWith && (
@@ -95,6 +114,7 @@ export default async function CallCard({ lead }) {
               &apos;s lead
             </span>
           )}
+          {late && <span className="pill after-hours">{AFTER_HOURS_LABEL}</span>}
           {outside && <span className="pill outside">{OUTSIDE_LABEL}</span>}
           {cantText && <span className="pill cant-text">Can&apos;t text</span>}
           <span className={`pill s-${lead.status}`}>{STATUSES[lead.status] || lead.status}</span>
@@ -102,7 +122,7 @@ export default async function CallCard({ lead }) {
       </header>
 
       <div className="cc-reach">
-        {canCall && tel ? (
+        {canDial && tel ? (
           <a className="callbtn" href={tel}>
             <span>Call</span>
             {lead.phone}
@@ -111,6 +131,11 @@ export default async function CallCard({ lead }) {
           <span className="callbtn taken" aria-disabled="true">
             <span>Taken</span>
             {busyWith ? `${busyWith} is calling` : `${ownedBy}'s lead`}
+          </span>
+        ) : canCall && lateBlocked ? (
+          <span className="callbtn taken" aria-disabled="true">
+            <span>{AFTER_HOURS_LABEL}</span>
+            {lead.phone}
           </span>
         ) : (
           lead.phone && <span className="cc-phone">{lead.phone}</span>
@@ -142,6 +167,17 @@ export default async function CallCard({ lead }) {
           pool by itself if {ownedBy} does not follow up for {RELEASE_DAYS} days{isOwnerView ? ', or move it below (On this lead > Give this lead to someone)' : ''}.
         </p>
       )}
+      {late && canCall && (
+        <p className="notice">
+          <b>
+            {AFTER_HOURS_LABEL}: it is {clock?.time} {clock?.abbr} for this business.
+          </b>{' '}
+          {lateBlocked
+            ? `Calls only go out from ${CALL_FROM} AM to ${CALL_UNTIL - 12} PM where the business is, so the Call button comes back at ${CALL_FROM} AM their time.`
+            : `Salespeople cannot call it until ${CALL_FROM} AM their time. You still can.`}{' '}
+          {clock?.why}
+        </p>
+      )}
       {stopped && <p className="notice">This business asked not to be contacted. Do not call or text.</p>}
       {outside && <p className="muted">{outsideWhy()}</p>}
       {cantText && (
@@ -168,7 +204,7 @@ export default async function CallCard({ lead }) {
         </p>
       )}
 
-      {canCall && (
+      {canDial && (
         <div className="say cc-say">
           <b>What to say</b>
           <ol className="script">

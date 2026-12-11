@@ -1,7 +1,9 @@
 import Link from 'next/link';
 import SpanishMark from '@/components/SpanishMark';
 import Nav from '@/components/Nav';
-import { requireAuth, who } from '@/lib/auth';
+import { mayCallAfterHours, requireAuth, who } from '@/lib/auth';
+import LeadTime from '@/components/LeadTime';
+import { AFTER_HOURS_LABEL, leadClock } from '@/lib/leadTime';
 import { heldBy } from '@/lib/holds';
 import { fmtDate, fmtTime, leadCols, safe, sql } from '@/lib/db';
 import { OPEN, STATUSES } from '@/lib/outcomes';
@@ -56,6 +58,21 @@ export default async function Leads({ searchParams }) {
   // Every link keeps the search, the status and the step, so paging never loses a filter.
   const href = (p) => `/leads?${new URLSearchParams(Object.entries({ q, status, step, page: p > 1 ? String(p) : '' }).filter(([, v]) => v))}`;
   const n = (x) => x.toLocaleString('en-US');
+  // Each lead's own clock and After hours mark (lib/leadTime.js). A salesperson's phone numbers for
+  // after-hours leads are not a tap to call; the owner's and partners' still are (Thomas, 2026-12-11).
+  const mayLate = await mayCallAfterHours().catch(logged('leads: mayCallAfterHours()', false));
+  const clocks = new Map(leads.map((l) => [l.id, l.status === 'do_not_call' ? null : leadClock(l.phone)]));
+  const late = (/** @type {any} */ l) => Boolean(clocks.get(l.id)?.afterHours);
+  const Star = (/** @type {{ l: any }} */ { l }) =>
+    late(l) ? (
+      <span className="after-hours-star" aria-label={AFTER_HOURS_LABEL}>
+        *
+      </span>
+    ) : null;
+  const Clock = (/** @type {{ l: any }} */ { l }) => {
+    const c = clocks.get(l.id);
+    return c ? <LeadTime zone={c.zone} first={`${c.time} ${c.abbr}`} late={c.afterHours} why={c.why} short /> : null;
+  };
 
   return (
     <>
@@ -107,12 +124,13 @@ export default async function Leads({ searchParams }) {
         {/* A phone gets a list of cards (one per lead); a wider screen gets the full table. */}
         <ul className="list lead-cards">
           {leads.map((l) => (
-            <li key={l.id}>
+            <li key={l.id} className={late(l) ? 'after-hours' : undefined}>
               <div className="lead-card-row">
                 <Link href={`/leads/${l.ref}`} className="list-main">
                   <b>
                     {l.business}
                     <SpanishMark lead={l} />
+                    <Star l={l} />
                   </b>
                   <small>{[l.trade, l.city].filter(Boolean).join(', ') || ' '}</small>
                 </Link>
@@ -127,7 +145,8 @@ export default async function Leads({ searchParams }) {
                 </span>
               </div>
               <div className="lead-card-foot">
-                <Phone lead={l} taken={takenFrom(l, me)} />
+                <Phone lead={l} taken={takenFrom(l, me)} late={late(l) && !mayLate} />
+                <Clock l={l} />
               </div>
             </li>
           ))}
@@ -138,6 +157,7 @@ export default async function Leads({ searchParams }) {
               <tr>
                 <th>Business</th>
                 <th>Phone</th>
+                <th>Lead&apos;s time</th>
                 <th>Trade, city</th>
                 <th>Status</th>
                 <th>Tries</th>
@@ -148,12 +168,14 @@ export default async function Leads({ searchParams }) {
             </thead>
             <tbody>
               {leads.map((l) => (
-                <tr key={l.id}>
+                <tr key={l.id} className={late(l) ? 'after-hours' : undefined}>
                   <td>
                     <Link href={`/leads/${l.ref}`}>{l.business}</Link>
                     <SpanishMark lead={l} />
+                    <Star l={l} />
                   </td>
                   <td className="nowrap">{l.phone || <span className="muted">no phone</span>}</td>
+                  <td className="nowrap">{clocks.get(l.id) ? <Clock l={l} /> : DASH}</td>
                   <td className="muted">{[l.trade, l.city].filter(Boolean).join(', ') || DASH}</td>
                   <td>
                     {takenFrom(l, me) && (
@@ -220,12 +242,13 @@ function takenFrom(lead, me) {
 /**
  * The phone number on one line: a tap to call when the lead may be called now (the same rules as
  * the lead card: not outside our area codes, checked against the Do Not Call list in the last 31
- * days and not on it, not marked Do not contact), plain text when it may not.
+ * days and not on it, not marked Do not contact, and for a salesperson not after hours where the
+ * business is), plain text when it may not.
  */
-/** @param {{ lead: any, taken: string | null }} props */
-function Phone({ lead, taken }) {
+/** @param {{ lead: any, taken: string | null, late?: boolean }} props */
+function Phone({ lead, taken, late = false }) {
   if (!lead.phone) return <span className="lead-card-phone muted">No phone number</span>;
-  return lead.callable && !taken ? (
+  return lead.callable && !taken && !late ? (
     <a className="lead-card-phone" href={`tel:+1${lead.phone.replace(/\D/g, '').slice(-10)}`}>
       {lead.phone}
     </a>
