@@ -1245,13 +1245,20 @@ main > section.rs-funnel {
   }
 }
 
-/* A Spanish ad: the asterisk after the business name tells the caller to call in Spanish. */
+/* A Spanish ad: the word after the business name tells the caller to call in Spanish. */
 .spanish-mark {
+  display: inline-block;
+  vertical-align: middle;
+  margin-left: 0.5em;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 0.72rem;
+  font-weight: 700;
+  line-height: 1.4;
+  letter-spacing: 0.02em;
+  white-space: nowrap;
   color: #ff6b5e;
-  font-weight: 800;
-  margin-left: 0.15em;
-  text-decoration: none;
-  cursor: help;
+  background: color-mix(in srgb, #ff6b5e 16%, transparent);
 }
 
 /* Results, "Where leads stop": one bar split by the step each lead stopped at, colored per step. */

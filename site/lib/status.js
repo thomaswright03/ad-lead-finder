@@ -28,7 +28,7 @@ async function checksOnce() {
     },
     signin_site: async () =>
       process.env.APP_PASSWORD && process.env.ADMIN_USER && process.env.ADMIN_PASSWORD
-        ? { status: 'ok', detail: 'The orders inbox and this status page each have their own sign-in.' }
+        ? { status: 'ok', live: true, detail: 'The orders inbox and this status page each have their own sign-in.' }
         : {
             status: 'down',
             detail: `Missing: ${[!process.env.APP_PASSWORD && 'the orders inbox password (APP_PASSWORD)', !(process.env.ADMIN_USER && process.env.ADMIN_PASSWORD) && 'the admin sign-in (ADMIN_USER, ADMIN_PASSWORD)'].filter(Boolean).join(' and ')}.`,

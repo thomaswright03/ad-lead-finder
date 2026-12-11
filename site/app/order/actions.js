@@ -9,6 +9,8 @@ import { clearFiles, getOrder, newId, purgeStaleUnpaid, saveFiles, saveOrder, UN
 import { checkoutOrigin, createCheckout, stripeOn } from '@/lib/stripe';
 import { logged } from '@/lib/log';
 import { PAUSED_WORDS, paused } from '@/lib/settings';
+
+const ORDER_DOWN_WORDS = "We couldn't save your order just now. That is a problem on our side, not yours. Please try again in a few minutes, or email us and we will help.";
 import { orderLimitWords, orderTooMany, promoTooMany } from '@/lib/loginLimit';
 
 const text = (fd, k, max = 500) =>
@@ -92,8 +94,11 @@ export async function placeOrder(_prev, fd) {
 
   // The order is good and is about to be saved (pictures and a payment page cost something): more than
   // 10 of these an hour from one address are refused. Forms with mistakes are not counted. When the
-  // count cannot be read the order is refused too (round 4, issue 12): the order could not be saved then anyway.
-  if (await orderTooMany().catch(logged('order: the hourly limit check', true))) return { error: orderLimitWords, errors: {}, values };
+  // count cannot be read the order is refused too (round 4, issue 12): the order could not be saved then
+  // anyway. That is our fault, not the customer's, so it gets its own words (review round 18).
+  const tooMany = await orderTooMany().catch(logged('order: the hourly limit check', null));
+  if (tooMany === null) return { error: ORDER_DOWN_WORDS, errors: {}, values };
+  if (tooMany) return { error: orderLimitWords, errors: {}, values };
   await purgeStaleUnpaid().catch(logged('order: removing old unpaid orders', 0));
 
   // The master switch: no new order and no payment page while everything is paused (a switch that cannot be read counts as paused).

@@ -27,7 +27,7 @@ async function twilioAccount() {
   const json = await res.json().catch(() => ({}));
   if (!res.ok) return { status: 'down', detail: `Twilio refused the account details (${json.message || res.status}). Check the Twilio settings.` };
   if (json.status !== 'active') return { status: 'down', detail: `The Twilio account is ${json.status}. Texts can't go out until it is active.` };
-  return { status: 'ok', detail: 'The Twilio account is active.' };
+  return { status: 'ok', live: true, detail: 'The Twilio account is active.' };
 }
 
 const CHECKS = {
@@ -104,7 +104,7 @@ const CHECKS = {
   },
   signin_app: async () =>
     process.env.APP_PASSWORD
-      ? { status: 'ok', detail: 'The app password is set; people sign in with their own passwords.' }
+      ? { status: 'ok', live: true, detail: 'The app password is set; people sign in with their own passwords.' }
       : { status: 'down', detail: 'APP_PASSWORD is missing, so nobody can sign in.' },
   version_app: async () => {
     const sha = (process.env.VERCEL_GIT_COMMIT_SHA || '').slice(0, 7);

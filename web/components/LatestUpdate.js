@@ -2,14 +2,17 @@
 // reading code. Each round REPLACES this content: the date, the frontend changes first (what you
 // will see and where), then everything that changed.
 export const LATEST = {
-  date: 'December 11, 2026 (security check round 5 fixes)',
+  date: 'December 11, 2026 (security check round 5 fixes; review round 18 fixes)',
   frontend: [
     'The owner now signs in on a page of their own: /owner (there is an "Owner sign-in" link under the form on /login). The app password no longer does anything on /login, which is only for people with their own password.',
     'The first time you sign in as owner on a browser, a six-digit code is emailed to you and you type it in. That browser is then remembered for 90 days. If email is not set up there is no code step, and OWNER_SIGNIN_CODE=off in Vercel turns it off.',
     'An owner sign-in lasts 12 hours, and ends by itself after 2 hours without use. People with their own password keep 30 days. Everyone who was signed in as owner is signed out once when this goes live.',
     "After 20 wrong tries at one person's password in 15 minutes, that person's sign-in closes for 15 minutes, whatever addresses the tries came from. The status page (/admin) sign-in closes the same way.",
     'Pause everything now also holds: the "it may take an hour or two" email to a customer, the agreement copy email, sending a flyer by hand from Orders, and any order the flyer job or text bot had not started when you pressed it. A payment page that was already open closes by itself after 30 minutes.',
-    'Nothing else changes on screen.',
+    'Review round 18, also on December 11:',
+    'Spanish leads: the business name is now followed by the word "Spanish" in a small red pill (Call today, Up next, All leads, the lead page). Before it was a bare asterisk explained only on hover, which a phone never shows.',
+    'When the database is not answering: a tapped call outcome is no longer lost. The card says "Not saved. The database is not answering right now..." and keeps the tap with a Try again button. Opening a page then shows the sign-in page with a notice saying why, and that you do not need to sign in again.',
+    'Status page (/admin): rows that are checked live and pass (Database, Sign-in, Texting account, Pause everything) now show the time of that check as their last success. Before they said "Last success: never".',
     'Earlier on December 11: My profile asks for your current password before saving contact or payout details; PIN boxes take 4 to 8 digits; Ask AI stops while paused; a salesperson cannot open another person\'s lead picture or flyer; unproven email replies wait for a person; "website price" wording; Results counts and tap sizes (PR 130, 131, 132).',
   ],
   all: [
@@ -27,6 +30,12 @@ export const LATEST = {
     'CI installs npm packages without running their install scripts; requirements-ai.txt is pinned with hashes.',
     'Database: new tables owner_sessions, owner_devices, owner_codes; owner_sessions.seen_at; a seeded pause_all row. No new cost: one short query per owner page load, one small write at most every five minutes.',
     'Not changed here (needs you or stays by your choice): backups and lead lists public with the repository; separate database logins in Neon; a required review on main; a live press of Pause everything with the result written down (SECURITY.md has the steps).',
+    'Review round 18, also on December 11:',
+    'New lib/outage.js (dbAnswers, the words shown) and signedOutByOutage in lib/auth.js; it is asked only after a sign-in could not be read, so a normal page makes no extra database read. tryOutcome in lib/actions.js returns a retry answer.',
+    'shared/statusCore.js: a check can mark itself live; row() then reports now as last_success when it passes. Two new tests.',
+    'CI runs once per change (on the pull request) and no longer again on the push to main, because the branch rule on main already requires the four checks. About half the CI minutes.',
+    'README: RESEND_API_KEY, EMAIL_FROM and BOT_ALERT_TO are listed as GitHub secrets, here and in ad-lead-search, so a job that cannot reach the database can still email the owner.',
+    'Not in this round: unit tests for the whole of lib/actions.js, and typing the 1,104 untyped parameters.',
     'Earlier on December 11 (PR 129 to 132): owner-wide sign-in lock, sign-in log lines and lock emails, deny-by-default proxy, sender check on incoming email, hashed job tokens, wider flyer fence, order ids out of logs, legal quick wins, review round 17 fixes, lead search moved to ad-lead-search.',
   ],
 };

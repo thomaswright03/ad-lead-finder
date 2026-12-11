@@ -1,13 +1,15 @@
 name: CI
 
-# Every pull request and every push to main: the Python tests and lint, lint, type check, tests and a
+# Every pull request: the Python tests and lint, lint, type check, tests and a
 # full build of both apps, and browser tests of both built apps. Uses no secrets. The database tests
 # use a throwaway Postgres started for the run (a service container), never a real database, and
 # every outside service (Twilio, Stripe, Resend, GitHub, Claude) is unset, so nothing is sent.
+# It no longer runs a second time on the push to main: the branch rule on main only lets a pull request
+# merge once these four checks are green on it, so the second run repeated the first and doubled the
+# minutes (review round 18). "Run workflow" checks main by hand when wanted.
 on:
   pull_request:
-  push:
-    branches: [main]
+  workflow_dispatch:
 
 permissions:
   contents: read
