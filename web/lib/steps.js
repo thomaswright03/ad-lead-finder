@@ -34,6 +34,7 @@ export const TABS = {
     ['records', 'Old records', '/records'],
   ],
   bottleneck: [['bottleneck', 'Bottleneck', '/bottleneck']],
+  goals: [['goals', 'Goals', '/goals']],
   work: [
     ['work', 'My work', '/work'],
     ['offers', 'What to offer', '/offers'],
@@ -49,6 +50,8 @@ export const WORK = { key: 'work', name: 'My work', href: '/work' };
 export const RESULTS = { key: 'results', name: 'Results', href: '/report' };
 /** Which number is holding the money back (Thomas, 2026-12-11). Below Results, for the owner and partners. */
 export const BOTTLENECK = { key: 'bottleneck', name: 'Bottleneck', href: '/bottleneck' };
+/** The flyer outreach goals and the pace for each week (Thomas, 2026-12-11). Below Bottleneck, for the owner and partners. */
+export const GOALS = { key: 'goals', name: 'Goals', href: '/goals' };
 /** Each person's own place: their leads in the pipeline, contact, payout method and password. Below Results. */
 export const PROFILE = { key: 'profile', name: 'My profile', href: '/profile' };
 /** Who leads the team and how to reach them (Thomas, 2026-12-10). Below My profile, for everyone. */
@@ -62,7 +65,23 @@ export const HELP = { key: 'help', name: 'Get Started', href: '/start' };
 // What a salesperson sees (Thomas, 2026-12-11): they call, and answer the texts and emails the bot
 // hands to a person on their own leads. These pages are not theirs: the tabs are hidden and each
 // page sends them away (lib/access.js salesAway). Find leads and Flyer made go from their menu.
-export const SALES_HIDDEN_TABS = ['new', 'leads', 'import', 'messages', 'dnc', 'bot', 'closer', 'flyers', 'botreport', 'records', 'bottleneck', 'work', 'offers', 'client'];
+export const SALES_HIDDEN_TABS = [
+  'new',
+  'leads',
+  'import',
+  'messages',
+  'dnc',
+  'bot',
+  'closer',
+  'flyers',
+  'botreport',
+  'records',
+  'bottleneck',
+  'goals',
+  'work',
+  'offers',
+  'client',
+];
 export const SALES_HIDDEN_STEPS = ['find', 'flyer'];
 /** Only salespeople get this tab: the owner and partners have Bot and Needs you. */
 const SALES_ONLY_TABS = ['needs'];

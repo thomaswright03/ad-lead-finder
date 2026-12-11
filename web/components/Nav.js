@@ -9,7 +9,7 @@ import { dncTable } from '@/lib/dnc';
 import { OPEN } from '@/lib/outcomes';
 import { pipelineCounts } from '@/lib/pipeline';
 import { menuStops, stops, WHO } from '@/lib/pipelineWords';
-import { BOTTLENECK, HELP, LEADERSHIP, placeOf, PROFILE, RESULTS, SALES_HIDDEN_STEPS, SETTINGS, tabsFor, WORK } from '@/lib/steps';
+import { BOTTLENECK, GOALS, HELP, LEADERSHIP, placeOf, PROFILE, RESULTS, SALES_HIDDEN_STEPS, SETTINGS, tabsFor, WORK } from '@/lib/steps';
 import { tourKey, tourState } from '@/lib/tour';
 import { tourFor, welcomeFor } from '@/lib/tourWords';
 import { watchNow } from '@/lib/watchdog';
@@ -106,6 +106,7 @@ export default async function Nav({ current, wide, stage = '' }) {
       : ({
           [WORK.key]: WORK.name,
           [BOTTLENECK.key]: BOTTLENECK.name,
+          [GOALS.key]: GOALS.name,
           [SETTINGS.key]: SETTINGS.name,
           [PROFILE.key]: PROFILE.name,
           [LEADERSHIP.key]: LEADERSHIP.name,
@@ -132,6 +133,9 @@ export default async function Nav({ current, wide, stage = '' }) {
         </form>
       )}
       <SideShell startClosed={closed}>
+        {/* Below the pipeline the menu is in groups (Thomas, 2026-12-11): Results, Bottleneck, Goals and
+            My profile together; Leadership; then Get Started, Settings and Theme together. A row with
+            side-join sits close under the row above it, with no line between (app/goals.css). */}
         {/* A partner's jobs in order (Thomas, 2026-12-11), above the pipeline. */}
         {!sales && (
           <div className={`side-rest side-work${place === WORK.key ? ' on' : ''}`}>
@@ -188,7 +192,7 @@ export default async function Nav({ current, wide, stage = '' }) {
           </Link>
         </div>
         {!sales && (
-          <div className={`side-rest${place === BOTTLENECK.key ? ' on' : ''}`}>
+          <div className={`side-rest side-join${place === BOTTLENECK.key ? ' on' : ''}`}>
             <Link
               href={BOTTLENECK.href}
               className="side-link"
@@ -203,7 +207,23 @@ export default async function Nav({ current, wide, stage = '' }) {
             </Link>
           </div>
         )}
-        <div className={`side-rest${place === PROFILE.key ? ' on' : ''}`}>
+        {!sales && (
+          <div className={`side-rest side-join${place === GOALS.key ? ' on' : ''}`}>
+            <Link
+              href={GOALS.href}
+              className="side-link"
+              title="Goals: the flyer outreach goals and the pace for each week"
+              aria-current={place === GOALS.key ? 'page' : undefined}
+            >
+              {place === GOALS.key && <Glide name="side-glide" className="side-glide" />}
+              <span className="side-dot flag">
+                <i />
+              </span>
+              <span className="side-name">{GOALS.name}</span>
+            </Link>
+          </div>
+        )}
+        <div className={`side-rest side-join${place === PROFILE.key ? ' on' : ''}`}>
           <Link href={PROFILE.href} className="side-link" title="My profile: my leads, contact and payout method" aria-current={place === PROFILE.key ? 'page' : undefined}>
             {place === PROFILE.key && <Glide name="side-glide" className="side-glide" />}
             <span className="side-dot person">
@@ -226,8 +246,17 @@ export default async function Nav({ current, wide, stage = '' }) {
             <span className="side-name">{LEADERSHIP.name}</span>
           </Link>
         </div>
+        <div className={`side-rest${place === HELP.key ? ' on' : ''}`}>
+          <Link href={HELP.href} className="side-link side-help" title="Get Started: how every part of the app works" aria-current={place === HELP.key ? 'page' : undefined}>
+            {place === HELP.key && <Glide name="side-glide" className="side-glide" />}
+            <span className="side-dot help" aria-hidden="true">
+              ?
+            </span>
+            <span className="side-name">{HELP.name}</span>
+          </Link>
+        </div>
         {owner && (
-          <div className={`side-rest${place === SETTINGS.key ? ' on' : ''}`}>
+          <div className={`side-rest side-join${place === SETTINGS.key ? ' on' : ''}`}>
             <Link href={SETTINGS.href} className="side-link" title="Settings: the latest update, switches and setup" aria-current={place === SETTINGS.key ? 'page' : undefined}>
               {place === SETTINGS.key && <Glide name="side-glide" className="side-glide" />}
               <span className="side-dot gear">
@@ -237,15 +266,6 @@ export default async function Nav({ current, wide, stage = '' }) {
             </Link>
           </div>
         )}
-        <div className={`side-rest side-help-row${place === HELP.key ? ' on' : ''}`}>
-          <Link href={HELP.href} className="side-link side-help" title="Get Started: how every part of the app works" aria-current={place === HELP.key ? 'page' : undefined}>
-            {place === HELP.key && <Glide name="side-glide" className="side-glide" />}
-            <span className="side-dot help" aria-hidden="true">
-              ?
-            </span>
-            <span className="side-name">{HELP.name}</span>
-          </Link>
-        </div>
         <ThemeToggle />
         <form action={logout} className="side-me">
           <Link href="/profile" className="side-name" title="My profile">

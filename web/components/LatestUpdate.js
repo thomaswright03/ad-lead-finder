@@ -4,6 +4,8 @@
 export const LATEST = {
   date: 'December 11, 2026 ("I know them" button; security round 5 and review round 18 fixes)',
   frontend: [
+    "New Goals page in the side menu (owner and partners): the flyer outreach goals for January 1 (2,000 leads total, 100 new flyer clients), a live countdown, and a chart of the three weeks with each week's leads target. Tap a week to bring it forward. The page reads nothing from the database.",
+    'The side menu below the pipeline is now in groups: Results, Bottleneck, Goals and My profile together; Leadership; then Get Started, Settings and Theme together.',
     'Bottleneck has four new buttons, "Use your real numbers": Last day, Last week, Last month, Last year. One tap fills new leads a day, "I know them" texts a day, texts per sale and the average price from what really happened, and a line says what it counted and which boxes it left alone for lack of data. The database is read once per tap, never by itself.',
     'Profiles (the owner\'s My profile) shows how many "I know them" texts were sent: today, the last 7 days, the last 30 days and all time.',
     'New Bottleneck page in the side menu, under Results (owner and partners). Type in new leads a day, "I know them" texts a day, texts per sale, the average price and a monthly goal. A hose beside the numbers carries leads down to dollars and is clamped in red at the number that is holding revenue back, and each number shows what one more of it adds to a month. The numbers are kept in your browser; the page reads nothing from the database.',
