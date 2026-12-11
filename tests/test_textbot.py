@@ -400,7 +400,9 @@ def test_the_bot_is_told_that_our_price_comes_last():
     told = tb.instructions("Ace Fence")
     assert "OUR PRICE COMES DEAD LAST" in told and "5. One flyer or the 3-pack" in told
     assert told.index("4. The email address") < told.index("5. One flyer or the 3-pack")
-    assert "Should the flyer\n    advertise your fence installs and repairs, or something else?" in told
+    assert "Are fence installs and repairs your main thing\n    right now, or something else? And is your company running any promos or specials?" in told
+    # Thomas, 2026-12-11: ask about the business, never announce the style.
+    assert "ASK ABOUT THEIR BUSINESS, NOT ABOUT THE FLYER" in told and '("Animated it is" is wrong)' in told
 
 
 def test_the_bot_guesses_the_service_and_asks_them_to_confirm():
@@ -428,7 +430,7 @@ def test_the_bot_takes_the_hint_and_the_text_limit_is_only_a_backstop():
     told = tb.instructions("Ace Fence")
     assert "TAKE THE HINT" in told and "never ask for the price or deal\nor the photo more than once" in told
     assert "that means none. Put it down as empty and never ask again" in told
-    assert '"ya" or "ok" to "one flyer or the 3-pack?" means one flyer' in told
+    assert '"ya" or "ok" to "just one, or a 3-pack?" means one flyer' in told
     assert tb.MAX_BOT_TEXTS >= 30
     order_long = [("out", "x")] * 12 + [("in", "one")]
     assert tb.decide("Ace Fence", order_long, ask=lambda b, t: tb.Reply(text="ok")).text == "ok"
@@ -442,7 +444,7 @@ def test_asking_where_to_email_the_flyer_is_not_called_a_promise():
 def test_the_last_question_has_no_price_and_names_the_promo_code():
     told = tb.instructions("Ace Fence")
     assert "OUR PRICE COMES DEAD LAST, AND NOT FROM YOU" in told
-    assert "Last thing: one Animated flyer or the 3-pack? And we'll be sure to use your\n    promo code FLYER40." in told
+    assert "Last thing: do you want just one, or a 3-pack with three different\n    ones? And we'll be sure to use your promo code FLYER40." in told
     assert "promo code MIKE40." in tb.instructions("Ace Fence", "MIKE40")
     assert "with both prices" not in told and "if they\nask what something costs, answer in one line" in told
 
