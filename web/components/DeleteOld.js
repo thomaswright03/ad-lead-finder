@@ -1,15 +1,17 @@
 'use client';
 import { useActionState } from 'react';
+import PinBox from './PinBox';
 import { deleteOldRecords } from '@/lib/actions';
 
-// Deletes one group of records that are past their keeping period. Asks for the owner's PIN every time.
-export default function DeleteOld({ group, count }) {
+// Deletes one group of records that are past their keeping period. Asks for the owner's PIN every time (a partner: their own password).
+/** @param {{ group: string, count: number, own?: boolean }} props */
+export default function DeleteOld({ group, count, own = false }) {
   const [state, action, busy] = useActionState(deleteOldRecords, null);
   if (state?.ok) return <p className="muted">{state.ok}</p>;
   return (
     <form action={action} className="row">
       <input type="hidden" name="group" value={group} />
-      <input name="pin" type="password" inputMode="numeric" pattern="[0-9]{4}" maxLength={4} placeholder="4-digit PIN" autoComplete="off" required aria-label="4-digit PIN" />
+      <PinBox own={own} />
       <button className="btn danger" disabled={busy}>
         {busy ? 'Deleting…' : `Delete these ${count}`}
       </button>

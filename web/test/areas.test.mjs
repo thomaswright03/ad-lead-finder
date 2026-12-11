@@ -93,6 +93,12 @@ test('outside leads are marked, need no Do Not Call check, and can be texted', {
     const [row] = await sql`select ${dncDueSql()} as due, ${listedSql()} as listed, not ${listedSql()} as callable from leads l where l.id = ${shot.id}`;
     assert.deepEqual([row.due, row.listed, row.callable], [false, false, true]);
     assert.equal(await dncFor('4805550191'), 'clear');
+
+    // Typing another number onto that lead by hand moves no pass to it: it is checked like any other (Thomas, 2026-12-11).
+    await sql`update leads set phone = '480-555-0191', phone_source = 'entered by hand' where id = ${shot.id}`;
+    const [moved] = await sql`select ${listedSql()} as listed from leads l where l.id = ${shot.id}`;
+    assert.equal(moved.listed, true);
+    assert.equal(await dncFor('4805550191'), 'listed');
   } finally {
     await sql`delete from dnc_checks where phone = '4805550191'`;
     await sql`delete from text_consents where phone = '8015550177'`;

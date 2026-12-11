@@ -27,6 +27,25 @@ export const outsideHours = (zone, now = new Date()) => {
   return h < CALL_FROM || h >= CALL_UNTIL;
 };
 
+/** Texts typed by a person go out only from 8 AM until 9 PM where the business is (Thomas, 2026-12-11). */
+export const TEXT_UNTIL = 21; // 9 PM
+
+/**
+ * Why a text typed by a person may not go to this number now ('' when it may): outside 8 AM to 9 PM
+ * in any of its area code's time zones (the quiet hours the texting law sets). The bot keeps its
+ * own, stricter hours (lib/hours.js).
+ * @param {string | null | undefined} phone
+ */
+export function quietHoursRefusal(phone, now = new Date()) {
+  const { zones } = zonesFor(phone);
+  const late = zones.find((z) => {
+    const h = hourIn(z, now);
+    return h < CALL_FROM || h >= TEXT_UNTIL;
+  });
+  if (!late) return '';
+  return `It's ${clockIn(late, now).time} where this business is. Texts can go out from 8 AM to 9 PM their time, so send it in the morning.`;
+}
+
 /**
  * The time zones of a phone number's area code, the main one first. `known` is false when the
  * area code is not one we have a zone for: then it is Phoenix time, like the rest of the app.

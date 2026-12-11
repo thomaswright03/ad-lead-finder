@@ -29,10 +29,18 @@ export const listedSql = () => sql`(exists (
     and not exists (select 1 from text_consents c where c.phone = d.phone and c.yes_at is not null)
     and not exists (select 1 from texts t where t.phone = d.phone and t.direction = 'in')
     and not exists (select 1 from bot_settings s where s.key = 'test_phones' and d.phone = any(string_to_array(s.value, ','))))
-    and coalesce(l.source, '') <> 'screenshot')`;
+    and not ${SCREENSHOT()})`;
 
-/** SQL: the lead `l` came from a screenshot the owner texted in (lib/adShots.js): he picked it, so no Do Not Call check. */
-const SCREENSHOT = () => sql`coalesce(l.source, '') = 'screenshot'`;
+/**
+ * SQL: the lead `l` came from a screenshot the owner texted in (lib/adShots.js) with the number found
+ * for it then: he picked it, so no Do Not Call check. A number typed in by hand later (Edit details,
+ * No phone) is checked like any other (Thomas, 2026-12-11), so the pass can't be moved to another number.
+ */
+function SCREENSHOT() {
+  return sql`(coalesce(l.source, '') = 'screenshot' and coalesce(l.phone_source, '') <> ${BY_HAND})`;
+}
+/** leads.phone_source for a number someone typed in (lib/actions.js savePhone and saveDetails). */
+export const BY_HAND = 'entered by hand';
 
 const TEST_PHONE = () => sql`exists (select 1 from bot_settings s where s.key = 'test_phones' and ${DIGITS} = any(string_to_array(s.value, ',')))`;
 
@@ -61,7 +69,7 @@ export const dncDueSql = () => sql`(length(${DIGITS}) = 10 and not ${outsideArea
 export async function dncFor(phone) {
   if (outsideArea(phone) || (await isTestPhone(phone))) return 'clear';
   await dncTable();
-  const [shot] = await sql`select 1 from leads where source = 'screenshot'
+  const [shot] = await sql`select 1 from leads where source = 'screenshot' and coalesce(phone_source, '') <> ${BY_HAND}
     and right(regexp_replace(coalesce(phone, ''), '\\D', '', 'g'), 10) = ${phone} limit 1`;
   if (shot) return 'clear';
   const [row] = await sql`select listed, checked_at from dnc_checks where phone = ${phone}`;

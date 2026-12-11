@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { afterHoursFor, callableFirst, leadClock, zonesFor } from '../lib/leadTime.js';
+import { afterHoursFor, callableFirst, leadClock, quietHoursRefusal, zonesFor } from '../lib/leadTime.js';
 
 // The lead's own clock by area code, and After hours (8 AM to 8 PM their time).
 // 2026-12-11 03:30 UTC = 8:30 PM Phoenix, 10:30 PM New York, 7:30 PM Los Angeles, 9:30 PM Chicago.
@@ -67,4 +67,14 @@ test('callable leads come first for salespeople, each group in its order', () =>
     callableFirst(leads, night).map((l) => l.id),
     [2, 3, 5, 1, 4],
   );
+});
+
+test('a text typed by a person goes out 8 AM to 9 PM where the business is (Thomas, 2026-12-11)', () => {
+  // 03:30 UTC = 8:30 PM in Phoenix: after hours for calls, still fine for a text.
+  assert.equal(quietHoursRefusal('602-555-0111', new Date('2026-12-11T03:30:00Z')), '');
+  // 04:30 UTC = 9:30 PM in Phoenix.
+  assert.match(quietHoursRefusal('602-555-0111', new Date('2026-12-11T04:30:00Z')), /9:30 PM/);
+  // 14:30 UTC = 7:30 AM in Phoenix, 9:30 AM in New York.
+  assert.match(quietHoursRefusal('480-555-0111', new Date('2026-12-11T14:30:00Z')), /7:30 AM/);
+  assert.equal(quietHoursRefusal('212-555-0111', new Date('2026-12-11T14:30:00Z')), '');
 });

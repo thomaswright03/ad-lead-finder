@@ -49,7 +49,7 @@ export default function ImportForm() {
       {state?.added !== undefined ? (
         <p className="notice ok">
           Added {state.added} new lead{state.added === 1 ? '' : 's'}
-          {state.ok ? ', marked OK to text' : ''}.{state.already ? ` ${state.already} were already here${state.ok ? ' and are now marked OK to text' : ''}.` : ''}
+          {state.ok ? ', marked OK to text' : ''}.{state.already ? ` ${state.already} were already here and were left as they are.` : ''}
           {state.outside ? ` ${state.outside} ${state.outside === 1 ? 'has a number' : 'have numbers'} outside our area codes (marked with a note).` : ''}{' '}
           <Link href="/leads">See all leads</Link>
         </p>

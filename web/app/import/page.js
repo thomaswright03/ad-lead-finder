@@ -97,7 +97,7 @@ export default async function Import() {
         <section className="card addlist">
           <p className="goal-kicker">Your own list</p>
           <h2>Add a list</h2>
-          <p className="muted">Each line needs a business name and a phone number. A number that is already here is not added twice.</p>
+          <p className="muted">Each line needs a business name and a phone number. A number that is already here is not added twice, and is left exactly as it is.</p>
           <ImportForm />
         </section>
       </main>
