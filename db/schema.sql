@@ -704,3 +704,44 @@ create index if not exists github_run_minutes_created_idx on github_run_minutes 
 -- so the addresses cannot be counted through. Existing leads get theirs when the column is added.
 alter table leads add column if not exists ref text not null default replace(gen_random_uuid()::text, '-', '');
 create unique index if not exists leads_ref_idx on leads (ref);
+
+-- "Interested, never bought" (Thomas, 2026-12-11; web/lib/closer.js, rules in web/lib/closerRules.js):
+-- a lead that texted back at least twice (more than the answer to text 1) or got the pay link by text,
+-- whose last text does not say no, and that has been quiet both ways for 3 days with nothing from the
+-- bot waiting, after the drip or the bot finished with it (or 7 days quiet). Never a lead that paid,
+-- asked to stop, or was closed. Drew works this list. The numbers and tags match closerRules.js.
+create index if not exists texts_phone_idx on texts (phone, created_at);
+create or replace function closer_listed(lid bigint) returns boolean language sql stable as $$
+  with l as (select id, status, right(regexp_replace(coalesce(phone, ''), '\D', '', 'g'), 10) as d from public.leads where id = lid),
+  g as (select coalesce(array_agg(tag), '{}') as tags from public.lead_tags where lead_id = lid),
+  s as (select count(*) filter (where t.direction = 'in')::int as replies, max(t.created_at) as last_at,
+               (array_agg(t.body order by t.created_at desc, t.id desc) filter (where t.direction = 'in'))[1] as last_in
+        from public.texts t join l on t.phone = l.d)
+  select coalesce((
+    select l.status not in ('sold', 'do_not_call', 'not_interested', 'bad_number')
+       and not (g.tags && array['ai-opted-out', 'ai-order-placed'])
+       and not exists (select 1 from public.text_optouts o where o.phone = l.d)
+       and not exists (select 1 from public.orders o where o.data->>'leadId' = lid::text and o.status = 'paid')
+       and not exists (select 1 from public.bot_drafts b where b.lead_id = lid and b.status in ('draft', 'queued', 'sending'))
+       and s.last_at < now() - interval '3 days'
+       and (s.replies >= 2 or 'ai-order-link-sent' = any(g.tags))
+       and coalesce(s.last_in, '') !~* '\y(not interested|no thanks?|no thank you|we''?re (all )?(good|set)|i''?m (all )?(good|set)|don''?t need (it|this|any)|no need to (follow up|reach out|check in)|already have (someone|somebody|a guy|one)|wrong number|unsubscribe|remove me|leave me alone)\y'
+       and (s.last_at < now() - interval '7 days'
+            or g.tags && array['ai-followup-2-sent', 'ai-followups-stopped', 'ai-needs-human', 'ai-follow-up-promised', 'ai-liability-flag', 'ai-order-link-sent'])
+    from l, g, s), false)
+$$;
+-- The owner's "I know them" leads (web/lib/knowThem.js): his alone until closer_listed or taken from the list.
+create or replace function closer_intro(lid bigint) returns boolean language sql stable as $$
+  select exists (select 1 from public.activities a where a.lead_id = lid and a.outcome = 'know_them')
+      or exists (select 1 from public.leads l join public.text_consents c
+                   on c.phone = right(regexp_replace(coalesce(l.phone, ''), '\D', '', 'g'), 10)
+                 where l.id = lid and c.intro)
+$$;
+create or replace function closer_locked(lid bigint) returns boolean language sql stable as $$
+  select public.closer_intro(lid)
+     and not exists (select 1 from public.lead_tags g where g.lead_id = lid and g.tag = 'closer-taken')
+     and not public.closer_listed(lid)
+$$;
+-- A person's share of a sale on a lead they took from "Interested, never bought" (Thomas, 2026-12-11:
+-- Drew owns what he takes, at a much higher share). Null = their usual rate.
+alter table people add column if not exists closer_rate int;

@@ -208,6 +208,20 @@ daily_target: 20
 # Stop a run once it has found this many leads (above the target, so a good run is not cut short).
 target_leads: 40
 
+# Extra searches to keep textable leads ready (Thomas, 2026-12-11; leadfinder/refill.py). Every 20 minutes
+# the public repo ad-lead-search asks the calling app how many untouched leads a text could reach (not
+# called or texted, not on Do Not Call, not a landline). At or below ready_target it starts a search, unless:
+# it is outside first_hour..last_hour (Phoenix), max_runs_per_day searches already ran today, or the last
+# search saved fewer than min_new_leads leads to call less than cooldown_hours ago (Facebook has little new
+# then, and searching again at once only repeats the same searches). The 6:17 AM and 2:17 PM runs always run.
+refill:
+  ready_target: 200
+  first_hour: 5
+  last_hour: 19
+  cooldown_hours: 3
+  min_new_leads: 3
+  max_runs_per_day: 10
+
 # Storage: if a DATABASE_URL is set in the environment, leads and the "never repeat"
 # memory go to that Postgres (Neon) database, which the calling app in web/ reads. Without
 # one (a local try-out), they go to the SQLite file below and to CSV files in output/.

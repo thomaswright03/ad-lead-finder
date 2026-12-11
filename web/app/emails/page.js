@@ -14,6 +14,7 @@ import { STATUSES } from '@/lib/outcomes';
 import { codeOf } from '@/lib/people';
 import Who from '@/components/Who';
 import { seenLevel } from '@/lib/access';
+import { lockedSql } from '@/lib/closer';
 import { needsYouRefusal } from '@/lib/accessRules';
 import { tagsOf } from '@/lib/tags';
 
@@ -60,7 +61,8 @@ export default async function EmailsPage({ searchParams }) {
     .toLowerCase();
   // A salesperson sees only their own leads' emails (Thomas, 2026-12-11).
   const mine = sales ? viewer.name : '';
-  const ownSql = mine ? sql`and lower(trim(l.owner)) = lower(trim(${mine}))` : sql``;
+  // The owner's own "I know them" leads are his alone (lib/closer.js).
+  const ownSql = sql`${mine ? sql`and lower(trim(l.owner)) = lower(trim(${mine}))` : sql``} ${level === 'owner' ? sql`` : sql`and not ${lockedSql()}`}`;
   const [allowed] = Number(sp.l) ? await sql`select l.id from leads l where l.id = ${Number(sp.l)} ${ownSql}` : [];
   const open = allowed ? Number(allowed.id) : 0;
   // Opening a conversation marks their replies as read.
