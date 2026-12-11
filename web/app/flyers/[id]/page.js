@@ -1,4 +1,5 @@
 import { notFound } from 'next/navigation';
+import { salesAway } from '@/lib/access';
 import Nav from '@/components/Nav';
 import { isOwner, requireAuth } from '@/lib/auth';
 import { fmtTime, sql } from '@/lib/db';
@@ -15,6 +16,7 @@ export const metadata = { title: 'Flyer needs a photo' };
 // good enough: the page shows why, links to the lead, and takes a photo the owner found by hand.
 export default async function FlyerOrder({ params }) {
   const me = await requireAuth();
+  await salesAway(); // not a salesperson's page (Thomas, 2026-12-11)
   const owner = await isOwner(); // only the owner replaces a customer's photos (Thomas, 2026-12-11)
   const id = String((await params).id || '');
   if (!/^[\w-]{6,64}$/.test(id)) notFound();

@@ -1,7 +1,7 @@
 import Nav from '@/components/Nav';
 import DeleteOld from '@/components/DeleteOld';
 import { requireAuth } from '@/lib/auth';
-import { seenLevel } from '@/lib/access';
+import { seenLevel, salesAway } from '@/lib/access';
 import { fmtDate } from '@/lib/db';
 import { pastDue } from '@/lib/records';
 
@@ -10,6 +10,7 @@ export const metadata = { title: 'Old records' };
 
 export default async function Records() {
   await requireAuth();
+  await salesAway(); // not a salesperson's page (Thomas, 2026-12-11)
   // Deleting needs the owner's PIN, so salespeople get no box to try it (Thomas, 2026-12-11).
   const sales = (await seenLevel()) === 'sales';
   const groups = await pastDue();

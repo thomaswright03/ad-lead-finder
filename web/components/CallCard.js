@@ -190,7 +190,13 @@ export default async function CallCard({ lead }) {
       {held && (
         <p className="notice">
           <b>{dnc === 'listed' ? 'Do not call or text.' : 'Do not call or text yet.'}</b> {DNC_WHY[dnc]}{' '}
-          {dnc === 'listed' ? 'It stays blocked unless they contact you first.' : <Link href="/dnc">Run the Do Not Call check</Link>}
+          {dnc === 'listed' ? (
+            'It stays blocked unless they contact you first.'
+          ) : sales ? (
+            'The owner runs the Do Not Call check.'
+          ) : (
+            <Link href="/dnc">Run the Do Not Call check</Link>
+          )}
         </p>
       )}
       {(lead.attempts > 0 || lead.next_follow_up) && (

@@ -70,26 +70,37 @@ export default async function TextsPage({ searchParams }) {
   const tagFilter = String(sp.tag || '')
     .trim()
     .slice(0, 40);
-  const open = tenDigits(sp.c);
+  const asked = tenDigits(sp.c);
   // A stop on the pipeline strip opens this page narrowed to the leads at that step.
   const step = STEP_NAMES[sp.step] && sp.step !== 'new' ? sp.step : '';
   const atStep = step ? new Set(await leadsAt(step)) : null;
-  // Opening a conversation marks its replies as read.
-  if (open) await sql`update texts set seen = true where phone = ${open} and direction = 'in' and not seen`;
 
-  const all = await sql`
+  const every = await sql`
     select distinct on (t.phone) t.phone, t.direction, t.body, t.created_at, t.status, t.error_code,
-           l.id as lead_id, l.business, l.bot_hold, l.starred, l.text_ok, l.status as lead_status,
+           l.id as lead_id, l.business, l.bot_hold, l.starred, l.text_ok, l.status as lead_status, l.owner,
            coalesce((select array_agg(g.tag) from lead_tags g where g.lead_id = l.id), '{}') as tags,
            (select count(*)::int from texts u where u.phone = t.phone and u.direction = 'in' and not u.seen) as unread
     from texts t
     left join lateral (select * from leads x where regexp_replace(coalesce(x.phone, ''), '\\D', '', 'g') = t.phone
                        order by x.id desc limit 1) l on true
     order by t.phone, t.created_at desc, t.id desc`;
-  all.sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime());
+  // A salesperson sees only the conversations of their own leads, read only except where the bot
+  // handed one to a person (Thomas, 2026-12-11).
+  const mineOnly = (/** @type {any} */ r) =>
+    String(r.owner || '')
+      .trim()
+      .toLowerCase() ===
+    String(me.name || '')
+      .trim()
+      .toLowerCase();
+  const all = sales ? every.filter(mineOnly) : every;
+  all.sort((/** @type {any} */ a, /** @type {any} */ b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime());
+  const open = asked && (!sales || all.some((/** @type {any} */ r) => r.phone === asked)) ? asked : '';
+  // Opening a conversation marks its replies as read.
+  if (open) await sql`update texts set seen = true where phone = ${open} and direction = 'in' and not seen`;
   const mode = await botMode();
   for (const r of all) {
-    r.needs = r.tags.some((t) => NEEDS_PERSON.includes(t));
+    r.needs = sales ? r.tags.includes('ai-needs-human') : r.tags.some((t) => NEEDS_PERSON.includes(t));
     r.bot =
       Boolean(r.lead_id) && botHandles({ mode, lead: { text_ok: r.text_ok, bot_hold: r.bot_hold, status: r.lead_status }, tags: r.tags, blocked: r.tags.includes('ai-opted-out') });
   }
@@ -144,19 +155,21 @@ export default async function TextsPage({ searchParams }) {
 
   return (
     <>
-      <Nav current={step || 'texts'} wide />
+      <Nav current={step || (sales && tab === 'needs' ? 'needs' : 'texts')} wide />
       <main id="main" tabIndex={-1} className={`inbox${open ? ' has-open' : ''}`}>
         <aside className="pane inbox-list">
           <div className="pane-head">
             <h1>Inbox</h1>
           </div>
           <div className="inbox-tabs">
-            {Object.entries(TABS).map(([key, label]) => (
-              <Link key={key} href={href({ tab: key === 'all' ? '' : key })} className={tab === key ? 'on' : ''}>
-                {label}
-                {counts[key] ? <span className="count hot">{counts[key]}</span> : null}
-              </Link>
-            ))}
+            {Object.entries(TABS)
+              .filter(([key]) => !(sales && key === 'starred'))
+              .map(([key, label]) => (
+                <Link key={key} href={href({ tab: key === 'all' ? '' : key })} className={tab === key ? 'on' : ''}>
+                  {label}
+                  {counts[key] ? <span className="count hot">{counts[key]}</span> : null}
+                </Link>
+              ))}
           </div>
           {step && (
             <p className="stepfilter">
@@ -251,7 +264,7 @@ export default async function TextsPage({ searchParams }) {
                   <Avatar name={lead?.business} id={open} />
                 </ViewTransition>
                 <h2>{name}</h2>
-                {lead && (
+                {lead && !sales && (
                   <form action={toggleStar}>
                     <input type="hidden" name="lead_id" value={lead.id} />
                     <button className={`iconbtn star${lead.starred ? ' on' : ''}`} title={lead.starred ? 'Remove star' : 'Star this conversation'}>
@@ -443,36 +456,41 @@ export default async function TextsPage({ searchParams }) {
                 {lead && (
                   <>
                     <h4>Tags</h4>
-                    <TagsBox leadId={lead.id} tags={tags} />
-                    <div className="info-actions">
-                      {!tags.includes('ai-outreach-eligible') && !blocked && !sales && (
-                        <form action={addLeadTag}>
-                          <input type="hidden" name="lead_id" value={lead.id} />
-                          <input type="hidden" name="tag" value="ai-outreach-eligible" />
-                          <button className="link">They said yes to texts: let the bot handle them</button>
-                        </form>
-                      )}
-                      {!(blocked && sales) && (
-                        <form action={blocked ? removeLeadTag : addLeadTag}>
-                          <input type="hidden" name="lead_id" value={lead.id} />
-                          <input type="hidden" name="tag" value="ai-opted-out" />
-                          <button className="link">{blocked ? 'Allow texts again (they asked to hear from you)' : 'Block texts to this number (do not disturb)'}</button>
-                        </form>
-                      )}
-                      {!sales && mode !== 'off' && kickOn() && tags.includes('ai-outreach-eligible') && !lead.bot_hold && !blocked && (
-                        <form action={answerNow}>
-                          <input type="hidden" name="phone" value={open} />
-                          <button className="link">Have the bot work on this lead now</button>
-                        </form>
-                      )}
-                    </div>
+                    <TagsBox leadId={lead.id} tags={tags} readOnly={sales} />
+                    {/* Read only for a salesperson here (Thomas, 2026-12-11): they reply under Needs you, nothing else. */}
+                    {!sales && (
+                      <div className="info-actions">
+                        {!tags.includes('ai-outreach-eligible') && !blocked && !sales && (
+                          <form action={addLeadTag}>
+                            <input type="hidden" name="lead_id" value={lead.id} />
+                            <input type="hidden" name="tag" value="ai-outreach-eligible" />
+                            <button className="link">They said yes to texts: let the bot handle them</button>
+                          </form>
+                        )}
+                        {!(blocked && sales) && (
+                          <form action={blocked ? removeLeadTag : addLeadTag}>
+                            <input type="hidden" name="lead_id" value={lead.id} />
+                            <input type="hidden" name="tag" value="ai-opted-out" />
+                            <button className="link">{blocked ? 'Allow texts again (they asked to hear from you)' : 'Block texts to this number (do not disturb)'}</button>
+                          </form>
+                        )}
+                        {!sales && mode !== 'off' && kickOn() && tags.includes('ai-outreach-eligible') && !lead.bot_hold && !blocked && (
+                          <form action={answerNow}>
+                            <input type="hidden" name="phone" value={open} />
+                            <button className="link">Have the bot work on this lead now</button>
+                          </form>
+                        )}
+                      </div>
+                    )}
 
                     <h4>Notes</h4>
-                    <form action={addLeadNote} className="addnote">
-                      <input type="hidden" name="lead_id" value={lead.id} />
-                      <textarea name="note" rows={2} placeholder="Add a note" required />
-                      <button className="btn">Save note</button>
-                    </form>
+                    {!sales && (
+                      <form action={addLeadNote} className="addnote">
+                        <input type="hidden" name="lead_id" value={lead.id} />
+                        <textarea name="note" rows={2} placeholder="Add a note" required />
+                        <button className="btn">Save note</button>
+                      </form>
+                    )}
                     <ul className="notes">
                       {!notes.length && <li className="muted">No notes yet. The bot leaves one whenever it stops, tags or flags something.</li>}
                       {notes.map((n, i) => (

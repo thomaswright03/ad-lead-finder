@@ -171,14 +171,18 @@ export function shares(counts) {
 }
 
 /** The records behind one number: leads, or orders for "ordered" and "paid". */
+// mine: a salesperson's name. They see the totals on Results, but the lists behind them show only
+// their own leads (and orders from their own leads), so the team's whole lead book isn't on show.
 /**
  * @param {string} what
  * @param {number} days
+ * @param {string} [mine]
  */
-export async function listFor(what, days) {
+export async function listFor(what, days, mine = '') {
   await ensureSchema();
   const q = query(what, days);
   if (!q) return { kind: 'none', rows: [] };
+  const own = mine ? sql`and lower(trim(l2.owner)) = lower(trim(${mine}))` : sql``;
   if (['ordered', 'paid', 'other', 'otherPaid'].includes(what)) {
     const rows = await sql`
       select o.id, o.status, o.created_at, coalesce((o.data->>'paidAt')::timestamptz, o.created_at) as paid_at,
@@ -186,10 +190,13 @@ export async function listFor(what, days) {
              (o.data->>'price')::float as price, o.data->>'source' as source,
              ${orderLead} as lead_id,
              (select x.ref from leads x where x.id = (${orderLead})) as lead_ref
-      from orders o where o.id in (${q}) order by o.created_at desc limit 300`;
+      from orders o where o.id in (${q})
+        ${mine ? sql`and exists (select 1 from leads l2 where l2.id = (${orderLead}) ${own})` : sql``}
+      order by o.created_at desc limit 300`;
     return { kind: 'orders', rows };
   }
-  const rows = await sql`select id, ref, business, city, phone, status, found_at from leads where id in (${q}) order by found_at desc limit 300`;
+  const rows = await sql`select l2.id, l2.ref, l2.business, l2.city, l2.phone, l2.status, l2.found_at from leads l2
+    where l2.id in (${q}) ${own} order by l2.found_at desc limit 300`;
   return { kind: 'leads', rows };
 }
 

@@ -43,17 +43,24 @@ export async function leadsAt(step) {
 const TO_CALL = () => sql`from leads l where l.kind = 'call' and l.status in ${sql(OPEN)} and (l.next_follow_up is null or l.next_follow_up <= ${today()}) and not ${listedSql()}`;
 const DNC_DUE = () => sql`from leads l where l.kind = 'call' and l.status in ${sql(OPEN)} and ${dncDueSql()} and not ${listedSql()}`;
 
+/** SQL: only `mine`'s leads (alias l), or every lead when `mine` is ''. A salesperson's menu counts
+ *  only their own leads (Thomas, 2026-12-11). */
+const ownedBy = (/** @type {string} */ mine) => (mine ? sql`and lower(trim(l.owner)) = lower(trim(${mine}))` : sql``);
+
 // Counted once for a page, however many parts of it (the menu, the strip) ask.
-const counted = cache(async (owner, name) => {
+const counted = cache(async (/** @type {boolean} */ owner, /** @type {string} */ name, /** @type {string} */ mine) => {
   const person = owner ? null : await personByName(name).catch(logged('pipeline: personByName()', null));
   const [newToday, toCall, dncDue, waiting, talking, payLink, needsYou, making, stuck, sent, owedCents] = await Promise.all([
     one(sql`select count(*)::int as n ${AT.new()}`),
     one(sql`select count(*)::int as n ${TO_CALL()}`),
     one(sql`select count(*)::int as n ${DNC_DUE()}`),
-    one(sql`select count(*)::int as n ${AT.waiting()}`),
-    one(sql`select count(*)::int as n ${AT.talking()}`),
-    one(sql`select count(*)::int as n ${AT.pay()}`),
-    one(sql`select count(distinct g.lead_id)::int as n from lead_tags g where g.tag in ${sql(NEEDS_PERSON)}`),
+    one(sql`select count(*)::int as n ${AT.waiting()} ${ownedBy(mine)}`),
+    one(sql`select count(*)::int as n ${AT.talking()} ${ownedBy(mine)}`),
+    one(sql`select count(*)::int as n ${AT.pay()} ${ownedBy(mine)}`),
+    mine
+      ? one(sql`select count(distinct g.lead_id)::int as n from lead_tags g join leads l on l.id = g.lead_id
+                where g.tag = 'ai-needs-human' ${ownedBy(mine)}`)
+      : one(sql`select count(distinct g.lead_id)::int as n from lead_tags g where g.tag in ${sql(NEEDS_PERSON)}`),
     one(sql`select count(*)::int as n from orders where status = 'paid' and flyer_status is null`),
     one(sql`select count(*)::int as n from orders where status = 'paid' and flyer_status in ('needs_photo', 'failed')`),
     one(sql`select count(*)::int as n from orders where flyer_status = 'done' and flyer_made_at > now() - interval '30 days'`),
@@ -66,4 +73,5 @@ const counted = cache(async (owner, name) => {
   return { newToday, toCall, dncDue, waiting, talking, needsYou, payLink, making, stuck, sent, owedCents };
 });
 
-export const pipelineCounts = ({ owner = true, name = '' } = {}) => counted(Boolean(owner), String(name || ''));
+/** `mine`: a salesperson's name, to count only their own leads at First text, Order by text, Pay and Needs you. */
+export const pipelineCounts = ({ owner = true, name = '', mine = '' } = {}) => counted(Boolean(owner), String(name || ''), String(mine || ''));

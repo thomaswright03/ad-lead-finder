@@ -12,7 +12,7 @@ const at = (value, unit) => ({ value: String(value), unit, line: `${value} ${uni
  * value + unit (line is both together): what is at that stop right now.
  * alert: something there that needs you, or null.
  */
-export function stops(c = {}, { owner = true } = {}) {
+export function stops(c = {}, { owner = true, sales = false } = {}) {
   const z = (k) => Number(c[k]) || 0;
   return [
     { key: 'find', name: 'Find leads', who: 'auto', href: '/leads?step=new', ...at(z('newToday'), 'new today'), alert: null },
@@ -31,7 +31,7 @@ export function stops(c = {}, { owner = true } = {}) {
       who: 'auto',
       href: '/texts?step=talking',
       ...at(z('talking'), 'talking with the bot'),
-      alert: z('needsYou') ? { text: n(z('needsYou'), 'needs you', 'need you'), href: '/bot' } : null,
+      alert: z('needsYou') ? { text: n(z('needsYou'), 'needs you', 'need you'), href: sales ? '/texts?tab=needs' : '/bot' } : null,
     },
     { key: 'pay', name: 'Pay', who: 'them', href: '/texts?step=pay', ...at(z('payLink'), z('payLink') === 1 ? 'has the pay link' : 'have the pay link'), alert: null },
     {

@@ -21,6 +21,7 @@ export const TABS = {
   ],
   order: [
     ['talking', 'Talking with the bot', '/texts?step=talking'],
+    ['needs', 'Needs you', '/texts?tab=needs'],
     ['bot', 'Bot and Needs you', '/bot'],
   ],
   pay: [['pay', 'Has the pay link', '/texts?step=pay']],
@@ -46,6 +47,27 @@ export const SETTINGS = { key: 'settings', name: 'Settings', href: '/settings' }
 
 /** Everyone's help: what each feature is for and how to use it, and the tour again. Last in the menu. */
 export const HELP = { key: 'help', name: 'Get Started', href: '/start' };
+
+// What a salesperson sees (Thomas, 2026-12-11): they call, and answer the texts and emails the bot
+// hands to a person on their own leads. These pages are not theirs: the tabs are hidden and each
+// page sends them away (lib/access.js salesAway). Find leads and Flyer made go from their menu.
+export const SALES_HIDDEN_TABS = ['new', 'leads', 'import', 'messages', 'dnc', 'bot', 'flyers', 'botreport', 'records'];
+export const SALES_HIDDEN_STEPS = ['find', 'flyer'];
+/** Only salespeople get this tab: the owner and partners have Bot and Needs you. */
+export const SALES_ONLY_TABS = ['needs'];
+/** A salesperson's own names for shared tabs: they see only their own conversations. */
+export const SALES_LABELS = { texts: 'My conversations' };
+
+/** The tabs of a place as this level sees them. @param {string} place @param {string} level @returns {string[][]} */
+export const tabsFor = (place, level) => {
+  /** @type {Record<string, string[][]>} */
+  const all = TABS;
+  /** @type {Record<string, string>} */
+  const names = SALES_LABELS;
+  return (all[place] || [])
+    .filter((/** @type {string[]} */ [key]) => (level === 'sales' ? !SALES_HIDDEN_TABS.includes(key) : !SALES_ONLY_TABS.includes(key)))
+    .map((/** @type {string[]} */ [key, label, href]) => [key, level === 'sales' ? names[key] || label : label, href]);
+};
 
 /** Which of the eight places a page key belongs to; Call when the key is unknown. */
 export const placeOf = (current) => Object.keys(TABS).find((k) => TABS[k].some(([key]) => key === current)) || 'call';

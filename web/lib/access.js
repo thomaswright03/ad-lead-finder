@@ -1,3 +1,4 @@
+import { redirect } from 'next/navigation';
 import { isOwner, isPartner, requireAuth } from './auth';
 import { sql } from './db';
 import { afterHoursFor } from './leadTime';
@@ -57,4 +58,9 @@ export async function needsYouGuard(id, what) {
   if (level !== 'sales') return '';
   const lead = await leadFor(id);
   return needsYouRefusal({ level, me: s.name, lead, tags: lead?.tags || [] }, what);
+}
+
+/** For pages a salesperson does not see (lib/steps.js SALES_HIDDEN_TABS): sends them to `to`. */
+export async function salesAway(/** @type {string} */ to = '/') {
+  if ((await seenLevel()) === 'sales') redirect(to);
 }
