@@ -12,7 +12,8 @@ The automated tests press the switch against a test database on every pull reque
 3. Press the button again to resume, and check the order form takes an order again.
 4. Add a line below with the date, who did it and what you saw.
 
-Live tests on record: none yet.
+Live tests on record:
+- **December 11, 2026, about 2:33 to 2:37 AM Phoenix, by the owner (Thomas), on the live apps.** Pressed Pause everything on Settings in the calling app: the page showed "Paused." with the Resume everything button. On wrightaisolutions.org/order, a filled-in order was refused with "Orders are paused for a short while. Please try again later, or email us and we will help." and no payment page opened. Pressed Resume everything: the same order form then went through to the Stripe checkout page. Screenshots of the paused Settings page and the refused order are in the project thread. Not checked by hand in this test: the text bot and the flyer job (the automated tests cover them).
 
 ## Who can sign in, and how
 - **The owner** signs in at `/owner` in the calling app with `APP_PASSWORD` (under `OWNER_NAME` when that is set). On a browser not seen before, a six-digit code is emailed to the owner's alert address (`BOT_ALERT_TO`) and must be typed; the browser is then remembered for 90 days. An owner sign-in lasts 12 hours and ends after 2 hours without use. `OWNER_SIGNIN_CODE=off` turns the code step off (only if that mailbox is ever unreachable; turn it back on afterwards). Without email set up there is no code step.
