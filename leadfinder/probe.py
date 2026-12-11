@@ -38,6 +38,35 @@ async def probe(query: str, page) -> None:
         if "ad_archive_id" in body:
             stats["gql_with_ads"] += 1
             payloads.extend(loads_fb(body))
+        elif stats["gql_resp"] <= 4 and "Pagination" in (resp.request.headers.get("x-fb-friendly-name") or ""):
+            import json as _j
+            shape = []
+            for obj in loads_fb(body):
+                def walk(o, d=0, path=""):
+                    if d > 4:
+                        return
+                    if isinstance(o, dict):
+                        for k, v in list(o.items())[:12]:
+                            if isinstance(v, (dict, list)):
+                                walk(v, d + 1, path + "." + k)
+                            else:
+                                val = v if isinstance(v, (bool, int)) or k in ("message", "summary", "description", "code", "severity", "is_silent", "api_error_code") else type(v).__name__
+                                shape.append(f"{path}.{k}={str(val)[:120]}")
+                    elif isinstance(o, list):
+                        shape.append(f"{path}[len {len(o)}]")
+                        if o:
+                            walk(o[0], d + 1, path + "[0]")
+                walk(obj)
+            post = resp.request.post_data or ""
+            from urllib.parse import parse_qs
+            pv = parse_qs(post).get("variables", [""])[0]
+            try:
+                pv = {k: (v if k in ("first", "count", "searchType", "activeStatus", "adType", "mediaType", "countries", "isTargetedCountry") else type(v).__name__) for k, v in _j.loads(pv).items()}
+            except Exception:
+                pv = pv[:80]
+            print(f"    pagination reply {stats['gql_resp']}: status {resp.status}, {len(body)} bytes, vars {pv}")
+            for line in shape[:25]:
+                print(f"      {line}")
 
     page.on("request", on_request)
     page.on("response", on_response)
