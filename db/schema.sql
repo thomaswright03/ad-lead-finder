@@ -124,6 +124,15 @@ create table if not exists text_optouts (
   phone      text primary key,
   created_at timestamptz not null default now()
 );
+-- Numbers texts cannot reach (a landline, a number that does not exist), from Twilio's report on a
+-- text we sent (web/lib/textFail.js). Not texted again, by a person or the bot, until the number
+-- texts us itself. Not a stop request: calling it is fine.
+create table if not exists text_bad_numbers (
+  phone   text primary key,                             -- ten digits
+  code    text,                                         -- Twilio's error code, such as 30006 (landline)
+  lead_id bigint,
+  at      timestamptz not null default now()
+);
 
 -- Leads added on the calling app's Import page: who agreed to be texted, and where the lead came from.
 alter table leads add column if not exists text_ok boolean not null default false;

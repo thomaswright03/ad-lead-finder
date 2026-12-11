@@ -75,7 +75,7 @@ export default async function Queue({ kind }) {
   const [{ n: done } = { n: 0 }] = await safe(
     sql`
     select count(distinct a.lead_id)::int as n from activities a join leads l on l.id = a.lead_id
-    where l.kind = ${kind} and a.outcome not in ('note', 'text_reply')
+    where l.kind = ${kind} and a.outcome not in ('note', 'text_reply', 'cant_text')
       and (a.created_at at time zone ${TZ})::date = ${t}`,
     [],
   );
