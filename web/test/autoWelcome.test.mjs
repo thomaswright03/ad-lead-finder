@@ -1,0 +1,68 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { INTRO_TEXT, introMessage } from '../lib/consentWords.js';
+
+// Needs a throwaway Postgres (CI starts one): TEST_DATABASE_URL=postgresql://... npm test
+const url = process.env.TEST_DATABASE_URL;
+const NOON = new Date('2026-12-11T19:00:00Z'); // noon in Phoenix
+
+// Gecko Service Pros, 2026-12-11 (Thomas's screenshot): text 1 "Is this Gecko Service Pros?" got their
+// texting system's opt-in welcome, and the bot answered it as a STOP and blocked the lead. Then Noel P.
+// answered "Yes it is". Now the welcome changes nothing and Noel's answer gets the intro.
+test('"I know them": the business\'s automatic opt-in welcome is not a STOP; the person\'s answer gets the intro', { skip: !url && 'TEST_DATABASE_URL not set' }, async () => {
+  process.env.DATABASE_URL = url;
+  for (const k of ['TWILIO_ACCOUNT_SID', 'TWILIO_AUTH_TOKEN', 'TWILIO_FROM']) process.env[k] = 'test-not-real';
+  const { sql } = await import('../lib/db.js');
+  const { ensureSchema } = await import('../lib/schema.js');
+  const { knowThem } = await import('../lib/knowThem.js');
+  const { handleInbound } = await import('../lib/inbound.js');
+  const { tagsOf } = await import('../lib/tags.js');
+  await ensureSchema();
+  const tag = `gecko-${Date.now()}`;
+  const phone = `480805${String(Date.now()).slice(-4)}`;
+  const sent = [];
+  const send = async (to, body, _post, pictures) => {
+    sent.push({ to, body, pictures });
+    return { sid: `SM${tag}${sent.length}`, status: 'queued' };
+  };
+  let id = 0;
+  try {
+    await sql`delete from bot_settings where key in ('test_phones', 'intro_text', 'intro_first_text')`;
+    await sql`insert into bot_settings (key, value) values ('pause_all', 'off') on conflict (key) do update set value = 'off'`;
+    await sql`insert into bot_settings (key, value) values ('mode', 'on') on conflict (key) do update set value = 'on'`;
+    [{ id }] =
+      await sql`insert into leads (page_id, business, kind, phone, status, trade) values (${tag}, 'Gecko Service Pros', 'call', ${phone}, 'new', 'garage door repair') returning id`;
+    await sql`insert into dnc_checks (phone, listed) values (${phone}, false) on conflict (phone) do update set listed = false, checked_at = now()`;
+    assert.deepEqual(await knowThem(id, 'Thomas Wright', { now: NOON, send }), { ok: true, sent: true });
+    assert.equal(sent[0].body, 'Is this gecko service pros?');
+    const [lead] = await sql`select * from leads where id = ${id}`;
+    const reply = async (body) => {
+      const [{ id: textId }] = await sql`insert into texts (lead_id, phone, direction, body) values (${id}, ${phone}, 'in', ${body}) returning id`;
+      return handleInbound({ lead, phone, body, textId, send });
+    };
+
+    const welcome =
+      '[Gecko Service Pros Inc.]: You are now opted-in to receive SMS messages. For help, reply HELP. To opt-out, reply STOP. Message and data rates may apply. Message frequency varies.';
+    assert.equal(await reply(welcome), 'automated_welcome');
+    assert.equal(sent.length, 1, 'no "got it, you won\'t get any more texts" and no intro yet');
+    assert.ok(!(await tagsOf(id)).includes('ai-opted-out'));
+    assert.equal((await sql`select 1 from text_optouts where phone = ${phone}`).length, 0);
+    const [waiting] = await sql`select yes_at from text_consents where phone = ${phone}`;
+    assert.equal(waiting.yes_at, null);
+
+    assert.equal(await reply('Noel P. from Gecko Service Pros Inc.:\n\nYes it is, what can we help you with today?'), 'consent_recorded');
+    assert.equal(sent.length, 2);
+    assert.equal(sent[1].body, introMessage(INTRO_TEXT, 'Gecko Service Pros'));
+    assert.equal(sent[1].pictures.length, 3);
+
+    // A real STOP afterwards is still a stop.
+    assert.equal(await reply('STOP'), 'opted_out');
+    assert.ok((await tagsOf(id)).includes('ai-opted-out'));
+  } finally {
+    await sql`delete from text_consents where phone = ${phone}`;
+    await sql`delete from text_optouts where phone = ${phone}`;
+    await sql`delete from texts where phone = ${phone}`;
+    await sql`delete from leads where id = ${id}`;
+    await sql.end();
+  }
+});

@@ -10,6 +10,8 @@ import {
   liabilityFlags,
   stopNeedsPersonReasons,
   stopRequestReason,
+  isAutomatedWelcome,
+  withoutSenderFinePrint,
   CRISIS_REASON,
 } from '../lib/safety.js';
 
@@ -182,4 +184,43 @@ test('wording rules give the same verdict as the bot (tests/bot-wording.json)', 
 test('"sale" about our price is flagged, their own sale may be repeated back', () => {
   assert.ok(liabilityFlags('All our flyers are on sale this week.').some((f) => f.code === 'discount_not_approved'));
   assert.equal(liabilityFlags('Got it, your holiday sale goes on the flyer.', { leadTexts: ['we are running a holiday sale, 20% off'] }).length, 0);
+});
+
+// Gecko Service Pros, 2026-12-11: our "Is this Gecko Service Pros?" got their texting system's welcome,
+// and the bot took its "To opt-out, reply STOP" as a stop request.
+const GECKO_WELCOME =
+  '[Gecko Service Pros Inc.]: You are now opted-in to receive SMS messages. For help, reply HELP. To opt-out, reply STOP. Message and data rates may apply. Message frequency varies.';
+
+test("a business's own opt-in welcome is not a stop request, and is an automatic message", () => {
+  assert.equal(stopRequestReason(GECKO_WELCOME), null);
+  assert.equal(isAutomatedWelcome(GECKO_WELCOME), true);
+  for (const t of ['Txt STOP to end, HELP for help. Msg&data rates may apply.', 'You have been subscribed to Ace Fence alerts. Reply STOP to unsubscribe.']) {
+    assert.equal(stopRequestReason(t), null, t);
+    assert.equal(isAutomatedWelcome(t), true, t);
+  }
+  // The person who answered a minute later.
+  const noel = 'Noel P. from Gecko Service Pros Inc.:\n\nYes it is, what can we help you with today?';
+  assert.equal(stopRequestReason(noel), null);
+  assert.equal(isAutomatedWelcome(noel), false);
+  // A real answer with their footer under it: an answer, not a stop, not automatic.
+  assert.equal(stopRequestReason('Yes this is Bob. Reply STOP to opt out.'), null);
+  assert.equal(isAutomatedWelcome('Yes this is Bob. Reply STOP to opt out.'), false);
+  assert.equal(withoutSenderFinePrint('Yes this is Bob. Reply STOP to opt out.'), 'Yes this is Bob.');
+});
+
+test('a real stop request still counts with fine print around it, or when a person asks how', () => {
+  for (const t of [
+    'STOP. Reply STOP to opt out',
+    'Stop texting me\nReply STOP to unsubscribe',
+    'please remove me. Msg & data rates may apply.',
+    'How do I opt out, reply stop?',
+    'I want to unsubscribe, reply STOP',
+    'Reply STOP',
+    'STOP',
+    'opt out',
+    `${GECKO_WELCOME}\nSTOP`,
+  ]) {
+    assert.ok(stopRequestReason(t), t);
+    assert.equal(isAutomatedWelcome(t), false, t);
+  }
 });

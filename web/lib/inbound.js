@@ -9,11 +9,13 @@ import {
   CRISIS_REASON,
   CRISIS_REPLY,
   escalationReasons,
+  isAutomatedWelcome,
   isCarrierOptOutKeyword,
   isResubscribeKeyword,
   isSpanishStop,
   stopNeedsPersonReasons,
   stopRequestReason,
+  withoutSenderFinePrint,
 } from './safety';
 import { addNote, addTag, funnel, removeTag, tagsOf, TEXT_DRIP_ROUND } from './tags';
 import { twilioOn } from './twilio';
@@ -93,6 +95,18 @@ export async function handleInbound({ lead, phone, body, textId, send }) {
     else if (isResubscribeKeyword(body)) await sql`delete from text_optouts where phone = ${phone}`;
     return stopReason ? 'opted_out_unknown_number' : 'unknown_number';
   }
+  // The business's own texting system answered (Gecko Service Pros, 2026-12-11: "You are now
+  // opted-in ... To opt-out, reply STOP ..."). Not a stop request, not an answer to text 1 and not
+  // a reply to the bot: nothing is sent and nothing changes until a person there writes back.
+  if (isAutomatedWelcome(body)) {
+    await addNote(
+      lead.id,
+      `Their texting system sent an automatic message: ${quote(body)}. It is not a stop request and not an answer, so nothing was sent. The bot waits for a person to write back.`,
+    );
+    return 'automated_welcome';
+  }
+  // Their own fine print under a real answer ("Yes it is. Reply STOP to opt out.") is left out of the checks below.
+  const said = withoutSenderFinePrint(body);
   await funnel(lead.id, 'responded');
   // Any text from them starts the drip over: 2 new nudges if they go quiet again (Thomas, 2026-12-10).
   /** @type {string[]} */
@@ -159,8 +173,8 @@ export async function handleInbound({ lead, phone, body, textId, send }) {
     // The owner's "I know them" first question (lib/knowThem.js): their answer gets his intro.
     const intro = Boolean(consent.intro);
     const first = intro || isHello(consent.wording);
-    const reasons = first ? escalationReasons(body) : [];
-    const notThem = first && (saysNo(body) || /\b(wrong number|wrong person)\b/i.test(body));
+    const reasons = first ? escalationReasons(said) : [];
+    const notThem = first && (saysNo(said) || /\b(wrong number|wrong person)\b/i.test(said));
     const forPerson = reasons.filter((r) => r !== 'possible wrong number');
     if (notThem || forPerson.length) {
       const why = notThem ? 'answered the first text with a no or wrong number' : forPerson[0];
@@ -168,7 +182,7 @@ export async function handleInbound({ lead, phone, body, textId, send }) {
       await addNote(lead.id, `They answered the first text with ${quote(body)} (${why}). Nothing more was sent. Please read it.`);
       return notThem ? 'first_text_not_them' : 'escalated';
     }
-    const opened = (first || saysYes(body)) && (await recordYes(phone, { body, textId }));
+    const opened = (first || saysYes(said)) && (await recordYes(phone, { body, textId }));
     if (opened) {
       await addTag(lead.id, 'ai-outreach-eligible');
       await addNote(

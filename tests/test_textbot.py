@@ -752,3 +752,15 @@ def test_the_i_know_them_intro():
     told = tb.instructions("Ace Fence", intro=True)
     assert "never say you spoke on the" in told and "knows this business personally" not in tb.instructions("Ace Fence")
     assert "The second text they got came with three examples" in tb.instructions("Ace Fence") and "second text they got" not in told
+
+
+def test_a_business_opt_in_welcome_is_not_a_stop():
+    # Gecko Service Pros, 2026-12-11: their texting system answered our first text with its welcome.
+    welcome = (
+        "[Gecko Service Pros Inc.]: You are now opted-in to receive SMS messages. For help, reply HELP. To opt-out, reply STOP. Message and data rates may apply. Message frequency varies."
+    )
+    assert not tb.is_stop(welcome)
+    assert not tb.is_stop("Yes this is Bob. Reply STOP to opt out.")
+    assert tb.without_sender_fine_print("Yes this is Bob. Reply STOP to opt out.") == "Yes this is Bob."
+    for said in ["STOP", "STOP. Reply STOP to opt out", "How do I opt out, reply stop?", "unsubscribe", welcome + "\nSTOP"]:
+        assert tb.is_stop(said), said
