@@ -7,6 +7,7 @@ import { isOwner, requireAuth } from '@/lib/auth';
 import { TZ, safe, sql, today } from '@/lib/db';
 import { STATUSES } from '@/lib/outcomes';
 import { seenLevel } from '@/lib/access';
+import TextPipe from '@/components/TextPipe';
 import { textSteps } from '@/lib/textSteps';
 import { share } from '@/lib/textStepsRules';
 
@@ -216,8 +217,9 @@ export default async function Report({ searchParams }) {
             <h3>Where text conversations stop</h3>
             <p className="muted">
               The {talk.texted} {talk.texted === 1 ? 'lead' : 'leads'} first texted {within}. Our texts are numbered in the order each lead got them, nudges left out. Under each is
-              the newest message sent at that place. The red one is where the most conversations ended.
+              the newest message sent at that place. The pipe is as tall as the leads still in the conversation, and the red clamp is where the most conversations ended.
             </p>
+            {talk.texted > 0 && <TextPipe talk={talk} />}
             <ol>
               {talk.rows.map((r, i) => (
                 <li key={r.key} className={talk.worst === r.key ? 'worst' : undefined}>
