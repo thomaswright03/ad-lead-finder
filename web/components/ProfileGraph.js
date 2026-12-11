@@ -5,8 +5,8 @@ import CountUp from './CountUp';
 
 const PAD = { top: 30, right: 40, bottom: 34, left: 40 };
 const SERIES = /** @type {const} */ ([
-  { key: 'calls', name: 'Calls made' },
-  { key: 'sales', name: 'Sales made' },
+  { key: 'calls', name: 'Calls made', avg: 'avgCalls' },
+  { key: 'sales', name: 'Sales made', avg: 'avgSales' },
 ]);
 const SPAN_WORDS = { day: 'last 30 days', week: 'last 12 weeks', month: 'last 12 months', year: 'by year' };
 const STORE = 'profile-graph-view';
@@ -17,9 +17,10 @@ const still = () => typeof window === 'undefined' || window.matchMedia('(prefers
  * the browser from the days the page read once (lib/graph.js), so switching costs no database read.
  * Each switch slides the pill, lets the old lines sink away and draws the new ones in; hover, touch
  * or the arrow keys walk a crosshair along the points. Reduced motion turns every movement off.
- * @param {{ days: { d: string, calls: number, sales: number }[], today: string, who?: string }} props
+ * The dashed lines are the company average per person (lib/graphRules.js pointsFor), on the same scales.
+ * @param {{ days: { d: string, calls: number, sales: number }[], team?: { d: string, who: string | null, calls?: number, sales?: number }[], today: string, who?: string }} props
  */
-export default function ProfileGraph({ days, today, who = 'you' }) {
+export default function ProfileGraph({ days, team = [], today, who = 'you' }) {
   const [view, setView] = useState('day');
   const [hidden, setHidden] = useState(/** @type {Record<string, boolean>} */ ({}));
   const [hover, setHover] = useState(/** @type {number | null} */ (null));
@@ -42,8 +43,8 @@ export default function ProfileGraph({ days, today, who = 'you' }) {
     return () => ro.disconnect();
   }, []);
 
-  const data = useMemo(() => pointsFor(days, view, today), [days, view, today]);
-  const ghostData = useMemo(() => (ghost ? pointsFor(days, ghost.view, today) : null), [days, ghost, today]);
+  const data = useMemo(() => pointsFor(days, view, today, team), [days, view, today, team]);
+  const ghostData = useMemo(() => (ghost ? pointsFor(days, ghost.view, today, team) : null), [days, ghost, today, team]);
 
   const pick = (/** @type {string} */ key) => {
     if (key === view) return;
@@ -65,6 +66,7 @@ export default function ProfileGraph({ days, today, who = 'you' }) {
 
   const H = width < 520 ? 260 : 320;
   const shown = SERIES.filter((s) => !hidden[s.key]);
+  const showAvg = team.length > 0 && !hidden.avg;
   // One graph, both lines. Calls run in the tens a day and sales in ones, so each line has its own
   // count: calls on the left edge, sales on the right (Thomas, 2026-12-10: "one graph with both
   // lines"). Both scales share the same five gridlines, and each edge's numbers wear its line's key.
@@ -76,7 +78,7 @@ export default function ProfileGraph({ days, today, who = 'you' }) {
     /** @type {Record<string, { top: number, step: number, y: (v: number) => number }>} */
     const lanes = {};
     for (const s of shown) {
-      const { top, step } = niceMax(Math.max(0, ...d.points.map((p) => p[s.key])));
+      const { top, step } = niceMax(Math.max(0, ...d.points.map((p) => Math.max(p[s.key], showAvg ? p[s.avg] : 0))));
       lanes[s.key] = { top, step, y: (v) => PAD.top + ih - (v / top) * ih };
     }
     return { x, iw, ih, n, lanes };
@@ -88,7 +90,8 @@ export default function ProfileGraph({ days, today, who = 'you' }) {
       const pts = /** @type {[number, number][]} */ (d.points.map((p, i) => [gg.x(i), lane.y(p[s.key])]));
       const line = smoothPath(pts);
       const area = pts.length ? `${line}L${pts.at(-1)?.[0]},${lane.y(0)}L${pts[0][0]},${lane.y(0)}Z` : '';
-      return { ...s, pts, line, area };
+      const avgPts = /** @type {[number, number][]} */ (d.points.map((p, i) => [gg.x(i), lane.y(p[s.avg])]));
+      return { ...s, pts, line, area, avgLine: showAvg ? smoothPath(avgPts) : '' };
     });
   const now = lines(data, g);
   const old = ghostData ? lines(ghostData, geo(ghostData)) : null;
@@ -153,6 +156,7 @@ export default function ProfileGraph({ days, today, who = 'you' }) {
           <div>
             <CountUp value={data.calls} />
             <span>calls made</span>
+            {team.length > 0 && <small className="pg-avg">company avg {data.avgCalls}</small>}
           </div>
           {callsChange && (
             <em key={`c${run}`} className={`pg-chg ${callsChange.dir}`} title={`Against ${ago}: ${data.before.calls}`}>
@@ -165,6 +169,7 @@ export default function ProfileGraph({ days, today, who = 'you' }) {
           <div>
             <CountUp value={data.sales} />
             <span>sales made</span>
+            {team.length > 0 && <small className="pg-avg">company avg {data.avgSales}</small>}
           </div>
           {salesChange && (
             <em key={`s${run}`} className={`pg-chg ${salesChange.dir}`} title={`Against ${ago}: ${data.before.sales}`}>
@@ -194,6 +199,18 @@ export default function ProfileGraph({ days, today, who = 'you' }) {
             {s.name}
           </button>
         ))}
+        {team.length > 0 && (
+          <button
+            type="button"
+            className={`pg-leg avg${hidden.avg ? ' off' : ''}`}
+            aria-pressed={!hidden.avg}
+            onClick={() => setHidden((h) => ({ ...h, avg: !h.avg }))}
+            title="The company's calls and sales divided by the people who made calls in each point"
+          >
+            <i aria-hidden="true" />
+            Company average
+          </button>
+        )}
       </div>
 
       <div
@@ -273,6 +290,7 @@ export default function ProfileGraph({ days, today, who = 'you' }) {
               {old.map((s) => (
                 <path key={s.key} d={s.line} className={`pg-line ${s.key}`} />
               ))}
+              {old.map((s) => s.avgLine && <path key={`a${s.key}`} d={s.avgLine} className={`pg-line avg ${s.key}`} />)}
             </g>
           )}
 
@@ -281,6 +299,7 @@ export default function ProfileGraph({ days, today, who = 'you' }) {
               {now.map((s) => (
                 <path key={s.key} d={s.area} fill={`url(#${uid}-${s.key})`} className={`pg-area ${s.key}`} />
               ))}
+              {now.map((s) => s.avgLine && <path key={`a${s.key}`} d={s.avgLine} className={`pg-line avg ${s.key}`} />)}
             </g>
             {now.map((s) => (
               <g key={s.key}>
@@ -312,6 +331,7 @@ export default function ProfileGraph({ days, today, who = 'you' }) {
           <g className="pg-cross" style={{ transform: `translateX(${hx}px)`, opacity: hover == null ? 0 : 1 }}>
             <line x1="0" x2="0" y1={PAD.top} y2={H - PAD.bottom} />
           </g>
+          {hp && showAvg && shown.map((s) => <circle key={`a${s.key}`} cx={hx} cy={g.lanes[s.key].y(hp[s.avg])} r="4" className={`pg-dot avg ${s.key}`} />)}
           {hp && shown.map((s) => <circle key={s.key} cx={hx} cy={g.lanes[s.key].y(hp[s.key])} r="6" className={`pg-dot ${s.key}`} />)}
         </svg>
 
@@ -324,6 +344,7 @@ export default function ProfileGraph({ days, today, who = 'you' }) {
                   <i />
                   <b>{hp[s.key]}</b>
                   <span>{s.key === 'calls' ? (hp.calls === 1 ? 'call' : 'calls') : hp.sales === 1 ? 'sale' : 'sales'}</span>
+                  {showAvg && <small>avg {hp[s.avg]}</small>}
                 </div>
               ))}
             </>
@@ -339,6 +360,8 @@ export default function ProfileGraph({ days, today, who = 'you' }) {
               <th scope="col">{VIEWS[viewIndex].name}</th>
               <th scope="col">Calls</th>
               <th scope="col">Sales</th>
+              {team.length > 0 && <th scope="col">Company avg calls</th>}
+              {team.length > 0 && <th scope="col">Company avg sales</th>}
             </tr>
           </thead>
           <tbody>
@@ -347,6 +370,8 @@ export default function ProfileGraph({ days, today, who = 'you' }) {
                 <th scope="row">{p.long}</th>
                 <td>{p.calls}</td>
                 <td>{p.sales}</td>
+                {team.length > 0 && <td>{p.avgCalls}</td>}
+                {team.length > 0 && <td>{p.avgSales}</td>}
               </tr>
             ))}
           </tbody>

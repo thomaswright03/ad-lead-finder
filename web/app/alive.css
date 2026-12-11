@@ -943,3 +943,10 @@ body:has(.viewing-bar)::after { content: ""; position: fixed; inset: 0; z-index:
 .pg-grid text.pg-lane { fill: var(--ink); font-size: 11px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; }
 .pg-lane-key { stroke-width: 3; stroke-linecap: round; } .pg-lane-key.calls { stroke: var(--pg-calls); } .pg-lane-key.sales { stroke: var(--pg-sales); }
 .pg-grid text.pg-num.calls { fill: color-mix(in srgb, var(--pg-calls) 45%, var(--muted)); } .pg-grid text.pg-num.sales { fill: color-mix(in srgb, var(--pg-sales) 45%, var(--muted)); }
+/* Company average: the same colour, dashed and lighter, drawn under the person's own line */
+.pg-line.avg { stroke-width: 1.75; stroke-dasharray: 5 5; opacity: .75; filter: none; }
+.pg-dot.avg { stroke-width: 2; opacity: .85; }
+.pg-leg.avg i { width: 18px; height: 0; border-top: 2px dashed var(--muted); background: none; }
+.pg-leg.avg[aria-pressed="true"] { border-color: color-mix(in srgb, var(--ink) 25%, var(--line)); }
+.pg-avg { font-size: var(--fs-xs); color: var(--muted); font-weight: 600; margin-top: 2px; }
+.pg-row small { margin-left: auto; color: var(--muted); font-size: var(--fs-xs); font-weight: 600; white-space: nowrap; }

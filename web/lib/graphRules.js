@@ -67,11 +67,21 @@ export function labelOf(/** @type {string} */ key, /** @type {string} */ view) {
  * The points of one view.
  *  days:  [{ d: 'YYYY-MM-DD', calls, sales }] in any order (days with nothing may be left out)
  *  today: 'YYYY-MM-DD' in the app's time zone
+ *  team:  the whole company, for the company average: [{ d, who, calls }] for each person's calls
+ *         on a day, and [{ d, who: null, sales }] for the company's sales on a day
  * The year view reaches back to the first year with anything in it (at least 3 years shown).
- * Returns { points: [{ key, tick, long, calls, sales }], calls, sales, before: { calls, sales } }
- * where calls and sales are the window's totals and `before` the same for the window just before it.
+ * The company average of a point is the company's calls (and sales) in it divided by the number of
+ * people who logged a call in it, so a day off for half the team does not halve the average.
+ * Returns { points: [{ key, tick, long, calls, sales, avgCalls, avgSales }], calls, sales,
+ * avgCalls, avgSales, before: { calls, sales } } where calls and sales are the window's totals,
+ * avgCalls and avgSales the window's company average per person, and `before` the window just before.
  */
-export function pointsFor(/** @type {{ d: string, calls: number, sales: number }[]} */ days, /** @type {string} */ view, /** @type {string} */ today) {
+export function pointsFor(
+  /** @type {{ d: string, calls: number, sales: number }[]} */ days,
+  /** @type {string} */ view,
+  /** @type {string} */ today,
+  /** @type {{ d: string, who: string | null, calls?: number, sales?: number }[]} */ team = [],
+) {
   const v = VIEWS.find((x) => x.key === view) || VIEWS[0];
   let span = v.span;
   if (v.key === 'year') {
@@ -87,10 +97,45 @@ export function pointsFor(/** @type {{ d: string, calls: number, sales: number }
     s.sales += Number(r.sales) || 0;
     sums.set(k, s);
   }
-  const points = keysFor(v.key, today, span).map((key) => ({ key, ...labelOf(key, v.key), ...(sums.get(key) || { calls: 0, sales: 0 }) }));
+  /** @type {Map<string, { calls: number, sales: number, people: Set<string> }>} */
+  const co = new Map();
+  const coOf = (/** @type {string} */ k) => {
+    if (!co.has(k)) co.set(k, { calls: 0, sales: 0, people: new Set() });
+    return /** @type {{ calls: number, sales: number, people: Set<string> }} */ (co.get(k));
+  };
+  for (const r of team || []) {
+    const c = coOf(bucketOf(String(r.d).slice(0, 10), v.key));
+    c.sales += Number(r.sales) || 0;
+    if (r.who && Number(r.calls) > 0) {
+      c.calls += Number(r.calls);
+      c.people.add(r.who);
+    }
+  }
+  const avg = (/** @type {number} */ n, /** @type {number} */ people) => (people ? Math.round((n / people) * 10) / 10 : 0);
+  const keys = keysFor(v.key, today, span);
+  const points = keys.map((key) => {
+    const c = co.get(key);
+    return {
+      key,
+      ...labelOf(key, v.key),
+      ...(sums.get(key) || { calls: 0, sales: 0 }),
+      avgCalls: avg(c?.calls || 0, c?.people.size || 0),
+      avgSales: avg(c?.sales || 0, c?.people.size || 0),
+    };
+  });
   const total = (/** @type {{ calls: number, sales: number }[]} */ list) => list.reduce((a, p) => ({ calls: a.calls + p.calls, sales: a.sales + p.sales }), { calls: 0, sales: 0 });
   const before = total(keysFor(v.key, today, span, 1).map((k) => sums.get(k) || { calls: 0, sales: 0 }));
-  return { points, ...total(points), before };
+  const people = new Set();
+  let coCalls = 0;
+  let coSales = 0;
+  for (const k of keys) {
+    const c = co.get(k);
+    if (!c) continue;
+    coCalls += c.calls;
+    coSales += c.sales;
+    for (const p of c.people) people.add(p);
+  }
+  return { points, ...total(points), avgCalls: avg(coCalls, people.size), avgSales: avg(coSales, people.size), before };
 }
 
 /** A round top for the axis and its gridlines: `steps` even steps of 1, 2, 2.5 or 5 times a power of ten. */

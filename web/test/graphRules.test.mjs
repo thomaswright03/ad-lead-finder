@@ -80,3 +80,21 @@ test('the smooth line never goes below the lowest point', () => {
   const ys = [...d.matchAll(/,(-?[\d.]+)/g)].map((m) => Number(m[1]));
   assert.ok(Math.min(...ys) >= 0 && Math.max(...ys) <= 100, d);
 });
+
+test('company average is per person who called in that point', () => {
+  const team = [
+    { d: '2026-12-10', who: 'ann', calls: 10 },
+    { d: '2026-12-10', who: 'bo', calls: 20 },
+    { d: '2026-12-10', who: null, sales: 3 },
+    { d: '2026-12-09', who: 'ann', calls: 5 },
+    { d: '2026-12-09', who: null, sales: 1 },
+  ];
+  const day = pointsFor([], 'day', '2026-12-10', team);
+  assert.deepEqual([day.points.at(-1).avgCalls, day.points.at(-1).avgSales], [15, 1.5]);
+  assert.deepEqual([day.points.at(-2).avgCalls, day.points.at(-2).avgSales], [5, 1]);
+  assert.equal(day.points[0].avgCalls, 0);
+  // Over the window: 35 calls and 4 sales between the 2 people who called.
+  assert.deepEqual([day.avgCalls, day.avgSales], [17.5, 2]);
+  const week = pointsFor([], 'week', '2026-12-10', team);
+  assert.deepEqual([week.points.at(-1).avgCalls, week.points.at(-1).avgSales], [17.5, 2]);
+});
