@@ -33,12 +33,16 @@ export const TABS = {
   ],
   profile: [['profile', 'My profile', '/profile']],
   settings: [['settings', 'Settings', '/settings']],
+  help: [['start', 'Get Started', '/start']],
 };
 export const RESULTS = { key: 'results', name: 'Results', href: '/report' };
 /** Each person's own place: their leads in the pipeline, contact, payout method and password. Below Results. */
 export const PROFILE = { key: 'profile', name: 'My profile', href: '/profile' };
 /** The owner's own place: the latest update, switches and setup (not a pipeline step). */
 export const SETTINGS = { key: 'settings', name: 'Settings', href: '/settings' };
+
+/** Everyone's help: what each feature is for and how to use it, and the tour again. Last in the menu. */
+export const HELP = { key: 'help', name: 'Get Started', href: '/start' };
 
 /** Which of the eight places a page key belongs to; Call when the key is unknown. */
 export const placeOf = (current) => Object.keys(TABS).find((k) => TABS[k].some(([key]) => key === current)) || 'call';

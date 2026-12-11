@@ -6,6 +6,8 @@ export default async function setup() {
   const sql = postgres(process.env.E2E_DATABASE_URL || 'postgresql://postgres:postgres@127.0.0.1:5432/e2e', { onnotice: () => {} });
   try {
     await sql.unsafe(readFileSync(new URL('../db/schema.sql', import.meta.url), 'utf8'));
+    // The Get Started welcome is seen already, so it does not cover the page in the other tests (its own test clears this).
+    await sql`insert into bot_settings (key, value) values ('tour_seen:owner', 'e2e') on conflict (key) do nothing`;
     await sql`truncate leads, activities, orders, dnc_checks, login_tries, lead_touches restart identity cascade`;
     // 30 leads to call, numbered so the oldest is first in the queue. 2 and 3 are on the Do Not Call list.
     await sql`insert into leads (page_id, business, kind, phone, trade, city, found_at)

@@ -22,6 +22,17 @@ export default function SideShell({ startClosed, children }) {
     document.addEventListener('keydown', onKey);
     return () => document.removeEventListener('keydown', onKey);
   }, [open]);
+  // The Get Started tour (components/Tour.js) opens and closes the menu on a phone, to show what is in it.
+  useEffect(() => {
+    const show = () => setOpen(true);
+    const hide = () => setOpen(false);
+    window.addEventListener('side:open', show);
+    window.addEventListener('side:close', hide);
+    return () => {
+      window.removeEventListener('side:open', show);
+      window.removeEventListener('side:close', hide);
+    };
+  }, []);
   const fold = () => {
     document.cookie = `side=${closed ? 'open' : 'closed'}; path=/; max-age=31536000; samesite=lax`;
     setClosed(!closed);
