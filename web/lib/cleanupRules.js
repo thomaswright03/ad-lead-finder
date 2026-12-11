@@ -7,6 +7,8 @@ import { isAutomatedWelcome } from './safety.js';
 import { NEEDS_PERSON } from './tags.js';
 
 /** Twilio codes that mean the text never reached the phone (a landline, a dead number, blocked). */
+/** Twilio codes for a picture or video it could not fetch: the words may still have arrived. Not a dead number. */
+const MEDIA_ONLY = ['12300', '11200', '30019'];
 const NEVER_ARRIVED = ['30003', '30005', '30006', '30007', '30008', '21211', '21614', 'lookup_landline', 'lookup_invalid'];
 
 /**
@@ -24,7 +26,9 @@ export function cleanupAdvice(c) {
   const people = ins.filter((t) => !isAutomatedWelcome(String(t.body || '')));
   const codes = [...new Set(outs.map((t) => String(t.error_code || '')).filter(Boolean))];
   const videoFailed = codes.includes('12300');
-  const failed = (/** @type {any} */ t) => ['failed', 'undelivered'].includes(String(t.status || '')) || Boolean(t.error_code);
+  // A video the phone could not load (12300, the first batch's intro) is not a number we can't reach.
+  const failed = (/** @type {any} */ t) =>
+    !MEDIA_ONLY.includes(String(t.error_code || '')) && (['failed', 'undelivered'].includes(String(t.status || '')) || Boolean(t.error_code));
   const neverArrived = Boolean(c.cantText) || codes.some((x) => NEVER_ARRIVED.includes(x)) || (outs.length > 0 && outs.every(failed));
   const read = unread > 0;
   if (c.optedOut || tags.includes('ai-opted-out')) {

@@ -49,3 +49,11 @@ test('no answer yet with a stray Needs you flag: the flag comes off', () => {
   assert.equal(a.kind, 'waiting');
   assert.equal(a.dismiss, true);
 });
+
+test('a failed intro video (12300) is not a dead number: never pre-ticked as junk', () => {
+  const replied = cleanupAdvice({ tags: ['ai-needs-human'], texts: [out({ status: 'undelivered', error_code: '12300' }), inn('Yes this is SAC')] });
+  assert.equal(replied.kind, 'real');
+  assert.equal(replied.dismiss, false);
+  const quiet = cleanupAdvice({ tags: [], texts: [out({ status: 'undelivered', error_code: '12300' })] });
+  assert.notEqual(quiet.kind, 'junk');
+});
