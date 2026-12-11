@@ -13,7 +13,7 @@ export const WINDOWS = [
 ];
 export const STEPS = [
   ['found', 'Leads found'],
-  ['contacted', 'Contacted (call or text)'],
+  ['contacted', 'Contacted'],
   ['yes', 'Said yes to texts'],
   ['replied', 'Replied to a text'],
   ['ordered', 'Ordered'],
@@ -21,10 +21,11 @@ export const STEPS = [
 ];
 
 // Where leads stop: every lead found in the period, counted once at the furthest pipeline step it
-// has reached so far (the same step names as the side menu; Payout is about money, not leads).
+// has reached so far (the side menu's steps, worded for texting: Thomas, 2026-12-11, wants no call
+// words on Results; Payout is about money, not leads).
 export const STOPS = [
-  ['find', 'Find leads', 'No phone number we can call (or on the Do Not Call list), never called'],
-  ['call', 'Call', 'Can be called or was called, never got the first text'],
+  ['find', 'Find leads', 'No phone number we can use, or on the Do Not Call list'],
+  ['call', 'Ready to text', 'Has a number we can use, has not got the first text yet'],
   ['text', 'First text', 'Got the first text, never answered it'],
   ['order', 'Order by text', 'Answered and talked with the bot, never got a pay link'],
   ['pay', 'Pay', 'Got the pay link or ordered, has not paid'],

@@ -1,12 +1,11 @@
 import AskAI from '@/components/AskAI';
-import CallStats from '@/components/CallStats';
 import CountUp from '@/components/CountUp';
 import Link from 'next/link';
 import Nav from '@/components/Nav';
 import { funnelFor, rate, shares, STEPS, STOPS, stopsFor, WINDOWS } from '@/lib/results';
 import { isOwner, requireAuth } from '@/lib/auth';
 import { TZ, safe, sql, today } from '@/lib/db';
-import { OUTCOMES, STATUSES } from '@/lib/outcomes';
+import { STATUSES } from '@/lib/outcomes';
 
 export const dynamic = 'force-dynamic';
 export const metadata = { title: 'Results' };
@@ -42,38 +41,8 @@ export default async function Report({ searchParams }) {
   await requireAuth();
   const owner = await isOwner();
   const t = today();
-  const day = sql`(created_at at time zone ${TZ})::date`;
-  const [tot = {}] = await safe(
-    sql`
-    select count(*) filter (where ${day} = ${t})::int as today,
-           count(*) filter (where ${day} > ${t}::date - 7)::int as week,
-           count(*)::int as all_time
-    from activities where outcome <> 'note'`,
-    [],
-  );
-  const [lead = {}] = await safe(
-    sql`
-    select count(*)::int as total,
-           count(*) filter (where attempts > 0)::int as contacted,
-           count(*) filter (where status in ('interested', 'mockup_sent', 'sold'))::int as interested,
-           count(*) filter (where status = 'sold')::int as sold
-    from leads`,
-    [],
-  );
-  const outcomes = await safe(
-    sql`
-    select outcome as k, count(*)::int as n from activities
-    where outcome <> 'note' and ${day} > ${t}::date - 30 group by 1 order by 2 desc`,
-    [],
-  );
+  // Results is about texts only (Thomas, 2026-12-11): the calling numbers and their four reads are gone.
   const statuses = await safe(sql`select status as k, count(*)::int as n from leads group by 1 order by 2 desc`, []);
-  const days = await safe(
-    sql`
-    select to_char(d, 'Dy Mon DD') as k, count(*)::int as n
-    from (select ${day} as d from activities where outcome <> 'note') x
-    where d > ${t}::date - 14 group by d order by d desc`,
-    [],
-  );
   const pct = (a, b) => (b ? `${Math.round((a / b) * 100)}%` : '–');
   // Texting comes first (Thomas, 2026-12-11: texts, not calls, are the main way leads are worked).
   // A handful of counts, each on an indexed column, once per page load.
@@ -111,7 +80,8 @@ export default async function Report({ searchParams }) {
            (select count(*) from lead_tags g where g.tag = 'ai-order-link-sent' and (g.created_at at time zone ${TZ})::date >= ${from})::int as links`,
     [],
   );
-  const labels = Object.fromEntries(Object.entries(OUTCOMES).map(([k, o]) => [k, o.label]));
+  // The same statuses as everywhere else, without the calling word.
+  const standing = { ...STATUSES, callback: 'Follow up' };
 
   return (
     <>
@@ -275,45 +245,9 @@ export default async function Report({ searchParams }) {
             <Bars rows={textDays.map((/** @type {{ k: string, r: number }} */ d) => ({ k: d.k, n: d.r }))} />
           </section>
         </div>
-        <h3 className="sub">Calling</h3>
-        <CallStats days={Number(span)} />
-        <div className="tiles">
-          <div>
-            <CountUp value={tot.today || 0} />
-            <span>calls today</span>
-          </div>
-          <div>
-            <CountUp value={tot.week || 0} />
-            <span>in the last 7 days</span>
-          </div>
-          <div>
-            <b>
-              {lead.contacted || 0} of {lead.total || 0}
-            </b>
-            <span>leads called, all time</span>
-          </div>
-          <div>
-            <CountUp value={lead.interested || 0} />
-            <span>interested{lead.contacted ? ` (${pct(lead.interested, lead.contacted)} of called)` : ''}</span>
-          </div>
-          <div>
-            <CountUp value={lead.sold || 0} />
-            <span>marked Sold on a call{lead.contacted ? ` (${pct(lead.sold, lead.contacted)} of called)` : ''}</span>
-          </div>
-        </div>
-        <div className="cols">
-          <section>
-            <h3>Call outcomes, last 30 days</h3>
-            <Bars rows={outcomes} labels={labels} />
-          </section>
-          <section>
-            <h3>Where every lead stands</h3>
-            <Bars rows={statuses} labels={STATUSES} />
-          </section>
-        </div>
         <section>
-          <h3>Calls per day, last 14 days</h3>
-          <Bars rows={days} />
+          <h3>Where every lead stands</h3>
+          <Bars rows={statuses} labels={standing} />
         </section>
       </main>
     </>

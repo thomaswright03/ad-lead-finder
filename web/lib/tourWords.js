@@ -472,7 +472,7 @@ const GUIDE = [
       {
         id: 'results',
         name: 'Results',
-        what: 'To see how many leads turn into calls, texts and paid orders.',
+        what: 'To see how many leads turn into texts, replies and paid orders.',
         how: ['Open Results in the menu.', 'Pick a time span at the top.', 'Tap a number to see which businesses it counts.'],
         tip: '“Where leads stop” shows the step where most businesses drop off.',
       },

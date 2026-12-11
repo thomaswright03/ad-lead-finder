@@ -4,6 +4,7 @@
 export const LATEST = {
   date: 'December 11, 2026 ("I know them" button; security round 5 and review round 18 fixes)',
   frontend: [
+    'Results is now only about texts. The Calling section is gone (the call tiles, call outcomes and calls per day), "Contacted (call or text)" reads "Contacted", and the "Call" step in Where leads stop reads "Ready to text". The page also makes four fewer database reads.',
     "Goals now tracks the real numbers. The weekly targets are leads TEXTED (a lead counts the day its first text goes out). A new line at the top says whether this week is on track or behind and how many to text a day to hit it; each week shows how many were texted and its state; the two big goals show how far along they are. It also warns when the daily limit on first texts (Settings, Text scripts) is too low for a week's target. The counts are read at most once every five minutes.",
     "New Goals page in the side menu (owner and partners): the flyer outreach goals for January 1 (2,000 leads total, 100 new flyer clients), a live countdown, and a chart of the three weeks with each week's leads target. Tap a week to bring it forward. The page reads nothing from the database.",
     'The side menu below the pipeline is now in groups: Results, Bottleneck, Goals and My profile together; Leadership; then Get Started, Settings and Theme together.',
