@@ -2,8 +2,11 @@
 // reading code. Each round REPLACES this content: the date, the frontend changes first (what you
 // will see and where), then everything that changed.
 export const LATEST = {
-  date: 'December 11, 2026 (security check round 5 fixes; review round 18 fixes)',
+  date: 'December 11, 2026 ("I know them" button; security round 5 and review round 18 fixes)',
   frontend: [
+    'Every lead card with a phone number has an "I know them" button that only the owner sees. It shows the exact text first ("Text <business> this?"), then sends the intro with three Animated example videos. After 8 PM or before 8 AM their time it waits for the bot\'s first run after 8 AM. The card then says the intro went out or is queued.',
+    'Settings has a new "Text scripts" box with the intro wording. COMPANY NAME fills itself in (without LLC or Inc.).',
+    'The lead\'s history shows "I know them: intro text" with who pressed it.',
     'The owner now signs in on a page of their own: /owner (there is an "Owner sign-in" link under the form on /login). The app password no longer does anything on /login, which is only for people with their own password.',
     'The first time you sign in as owner on a browser, a six-digit code is emailed to you and you type it in. That browser is then remembered for 90 days. If email is not set up there is no code step, and OWNER_SIGNIN_CODE=off in Vercel turns it off.',
     'An owner sign-in lasts 12 hours, and ends by itself after 2 hours without use. People with their own password keep 30 days. Everyone who was signed in as owner is signed out once when this goes live.',
@@ -16,6 +19,11 @@ export const LATEST = {
     'Earlier on December 11: My profile asks for your current password before saving contact or payout details; PIN boxes take 4 to 8 digits; Ask AI stops while paused; a salesperson cannot open another person\'s lead picture or flyer; unproven email replies wait for a person; "website price" wording; Results counts and tap sizes (PR 130, 131, 132).',
   ],
   all: [
+    'New lib/knowThem.js (the checks, the send or the queue, the stored wording) and components/KnowThem.js. The server refuses anyone but the owner, and the owner while viewing as someone.',
+    'The intro is a first text (deliver() option intro): Pause everything, Do Not Call, stop requests, numbers texts cannot reach and one first text per number all apply. text_consents.intro marks it, so any answer except no or wrong number goes straight to the bot, with no second text.',
+    'The bot knows the lead got the intro: no "we spoke on the phone", the three videos all mean Animated, and which one they liked goes in the order notes. Its two nudges for an unanswered intro are new wording.',
+    'Fixed: the text bot run passed what it knows about a lead (promo code, trade, ad) to a function that did not accept it, which would have stopped any real reply from being written.',
+    'The three videos are web/public/examples/intro-1.mp4 to intro-3.mp4, added by the new flyer looks pull request.',
     'Separate owner sign-in (lib/auth.js, lib/ownerActions.js, app/owner): its own cookie (crm_owner) and table (owner_sessions). Nothing in the people\'s cookie or sessions table can make anyone the owner; a row there that says "owner" is ignored. Tested in the browser tests.',
     'Emailed code for the owner (owner_codes, owner_devices): six digits, 10 minutes, 5 tries, tied to the browser that asked. With the code step on, the owner-wide password lock is not needed and no longer applies, so nobody can keep the owner out by guessing wrong passwords.',
     'Pause everything: a missing setting now counts as paused in both apps and the jobs (the schema writes "off" once, so a new database starts running). The text bot and flyer job check the switch again before each send and each order.',

@@ -191,6 +191,9 @@ create table if not exists text_consents (
   yes_body    text,
   yes_text_id bigint
 );
+-- The owner's "I know them" intro (web/lib/knowThem.js): one text in place of text 1 and text 2,
+-- with the examples. Any answer opens the conversation and the bot answers it straight away.
+alter table text_consents add column if not exists intro boolean not null default false;
 
 -- National Do Not Call Registry: what the last check said about each lead's number (web/lib/dnc.js).
 create table if not exists dnc_checks (

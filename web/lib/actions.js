@@ -61,6 +61,7 @@ import { tenDigits } from './twilio';
 import { isTestPhone, MAX_TEST_PHONES, readTestPhones, saveTestPhones } from './testNumbers';
 import { MAX_SHOT_PHONES, deleteOldScreenshots, readShotPhones, saveShotPhones } from './adShots';
 import { recoverLostScreenshots } from './recoverShots';
+import { knowThem } from './knowThem';
 import { logged } from './log.js';
 import { PAUSED_WORDS, paused } from './settings';
 import { acting, leadGuard, needsYouGuard, salesRefused } from './access';
@@ -1144,4 +1145,21 @@ export async function giveOrderAction(form) {
   const person = String(form.get('person') || '');
   if (id && person) await giveOrder(id, person, await who());
   revalidatePath('/payouts');
+}
+
+/**
+ * "I know them" on a lead's card (Thomas, 2026-12-11): the owner's intro text with three Animated
+ * examples, then the bot as for a lead marked Interested (lib/knowThem.js). The owner only, also
+ * refused while he views as someone else.
+ * @param {unknown} _prev @param {FormData} form
+ */
+export async function knowThemAction(_prev, form) {
+  const s = await requireAuth();
+  if (s.role !== 'owner' || s.viewing) return { error: s.viewing ? VIEWING_BLOCKED : 'Only the owner can use "I know them".' };
+  const id = Number(form.get('lead_id'));
+  if (!id) return { error: 'No lead.' };
+  await botTables();
+  const res = await knowThem(id, await who());
+  revalidatePath('/', 'layout');
+  return res;
 }

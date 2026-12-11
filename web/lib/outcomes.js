@@ -36,6 +36,8 @@ export const OUTCOMES = {
   callback: { label: 'Call back later', status: 'callback', follow: 1, kind: 'auto', tone: 'plain' },
   // Logged by the app itself when a text goes out or comes in; never shown as a button.
   text_sent: { label: 'Text sent', status: 'messaged', follow: 3, kind: 'auto', tone: 'plain' },
+  // The owner's "I know them" button: his intro text to a business he knows (lib/knowThem.js). Never a call button.
+  know_them: { label: 'I know them: intro text', status: null, follow: null, kind: 'auto', tone: 'good' },
   text_reply: { label: 'They texted back', status: null, follow: null, kind: 'auto', tone: 'good' },
   note: { group: 'note', label: 'Save note only', status: null, follow: null, kind: 'both', tone: 'quiet' },
 };

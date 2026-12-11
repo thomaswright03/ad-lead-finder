@@ -10,7 +10,9 @@ import { fmtTime, today } from '@/lib/db';
 import { mailOn } from '@/lib/mail';
 import { pinSet } from '@/lib/pin';
 import { flyerHold, paused, restoreTested } from '@/lib/settings';
-import { emailScriptsAction, flyerHoldAction, pauseAllAction, restoreTestedAction, signOutEverywhereAction } from '@/lib/settingsActions';
+import { emailScriptsAction, flyerHoldAction, introScriptAction, pauseAllAction, restoreTestedAction, signOutEverywhereAction } from '@/lib/settingsActions';
+import { introTemplate } from '@/lib/knowThem';
+import { INTRO_MAX, INTRO_TEXT, introText } from '@/lib/consentWords';
 import { twilioOn } from '@/lib/twilio';
 import { emailNudges, emailTemplates } from '@/lib/emailScripts';
 import { EMAIL_NUDGES, EMAIL_TEMPLATES } from '@/lib/emailWords';
@@ -73,7 +75,7 @@ const SETUP = [
   [pinSet, 'Owner PIN', 'Clearing a conversation asks for your PIN.', 'Clearing a conversation is locked until you add a PIN (4 to 8 digits)', 'PIN'],
 ];
 
-/** @param {{ searchParams: Promise<{ usage?: string, meta?: string }> }} props */
+/** @param {{ searchParams: Promise<{ usage?: string, meta?: string, intro?: string }> }} props */
 export default async function Settings({ searchParams }) {
   await requireOwner();
   const q = await searchParams;
@@ -98,6 +100,7 @@ export default async function Settings({ searchParams }) {
       EMAIL_NUDGES.map((t) => ({ ...t, changed: false })),
     ),
   );
+  const intro = await introTemplate().catch(logged('settings page: introTemplate()', { text: INTRO_TEXT, changed: false }));
   /** @type {{ person: string, what: string, at: string, lead_id: number | null, lead_ref: string | null, business: string | null }[]} */
   const plog = /** @type {any} */ (await partnerLog(30));
   return (
@@ -142,6 +145,39 @@ export default async function Settings({ searchParams }) {
           <MetaRequests meta={meta} saved={String(q.meta || '')} />
           <GithubMinutes gh={gh} />
         </div>
+
+        <section className="card email-scripts" id="text-scripts">
+          <h2>Text scripts</h2>
+          <p className="muted">
+            <b>&ldquo;I know them&rdquo;</b> is a button on every lead&apos;s card that only you see. It texts the business this intro with three Animated example videos, and the
+            bot takes it from there, the same as for a lead marked Interested. <code>COMPANY NAME</code> fills itself in with the business name.
+          </p>
+          <form action={introScriptAction}>
+            <fieldset className="script">
+              <legend>
+                &ldquo;I know them&rdquo; intro
+                {intro.changed && <span className="chip">Your wording</span>}
+              </legend>
+              <label>
+                <span>Text</span>
+                <textarea name="intro" defaultValue={intro.text} rows={3} maxLength={INTRO_MAX} required />
+              </label>
+              <p className="muted">For &ldquo;Dunkwell Pool Care LLC&rdquo; it reads: &ldquo;{introText(intro.text, 'Dunkwell Pool Care LLC')}&rdquo;</p>
+              {intro.changed && (
+                <button className="btn" name="reset" value="1" formNoValidate>
+                  Back to the original wording
+                </button>
+              )}
+            </fieldset>
+            <button className="btn primary">Save text script</button>
+            {q.intro === 'saved' && (
+              <span className="muted" role="status">
+                {' '}
+                Saved.
+              </span>
+            )}
+          </form>
+        </section>
 
         <section className="card email-scripts" id="email-scripts">
           <h2>Email scripts</h2>

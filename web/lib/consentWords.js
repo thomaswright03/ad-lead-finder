@@ -65,6 +65,30 @@ export const examplePictures = () => {
   return ['quality.jpg', 'animated.mp4'].map((n) => `${app}/examples/${n}`);
 };
 
+/** "I know them" (Thomas, 2026-12-11): the owner's own intro to a business he knows, sent from the
+ *  lead's card in place of text 1 and text 2. His wording; he can change it on Settings, where it is
+ *  kept in bot_settings under INTRO_KEY. COMPANY NAME is filled in with the business name. */
+export const INTRO_TEXT = 'Hey COMPANY NAME I make flyers for businesses to post on social media. Which of these do you like best?';
+export const INTRO_KEY = 'intro_text';
+export const INTRO_MAX = 320;
+/** The intro with the business name filled in. @param {string} template @param {string} business */
+export const introText = (template, business) =>
+  String(template || INTRO_TEXT)
+    .trim()
+    .replace(/COMPANY NAME/g, shortName(business))
+    .slice(0, INTRO_MAX + 60);
+
+/** The three Animated examples that go with the intro: short videos of the made-up Dunkwell Pool
+ *  Care flyer, one per look, about 300 KB each (1 Poster "Word roll", 2 Card "Caught on camera",
+ *  3 Tape "Handheld drop and stamp"). The files come with the new flyer looks (Make higher quality
+ *  flyers). Same addresses as examplePictures. */
+export const INTRO_PICTURES = ['intro-1.mp4', 'intro-2.mp4', 'intro-3.mp4'];
+export const introPictures = () => {
+  const own = appUrl({ self: true });
+  const app = own.startsWith('https://') ? own : LIVE.app;
+  return INTRO_PICTURES.map((n) => `${app}/examples/${n}`);
+};
+
 /** Text 2, sent when they answer text 1, with the two examples. Thomas's wording (2026-12-07):
  *  a first name, no company, no link, no price. The price comes last, when the order is taken.
  *  from: whoever sent text 1. owner: whose lead it is, used when the bot sent text 1 itself.
