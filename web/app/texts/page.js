@@ -26,6 +26,7 @@ import { tenDigits, twilioOn } from '@/lib/twilio';
 import Who from '@/components/Who';
 import { acting, seenLevel } from '@/lib/access';
 import { needsYouRefusal } from '@/lib/accessRules';
+import { lockedAmong, phoneLocked } from '@/lib/closer';
 
 export const dynamic = 'force-dynamic';
 export const metadata = { title: 'All conversations' }; // the same words as its tab
@@ -94,9 +95,12 @@ export default async function TextsPage({ searchParams }) {
     String(me.name || '')
       .trim()
       .toLowerCase();
-  const all = sales ? every.filter(mineOnly) : every;
+  // The owner's own "I know them" conversations are his alone until they show interest (lib/closer.js).
+  const locked = level === 'owner' ? new Set() : await lockedAmong(every.map((/** @type {any} */ r) => r.lead_id).filter(Boolean));
+  const visible = every.filter((/** @type {any} */ r) => !locked.has(Number(r.lead_id)));
+  const all = sales ? visible.filter(mineOnly) : visible;
   all.sort((/** @type {any} */ a, /** @type {any} */ b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime());
-  const open = asked && (!sales || all.some((/** @type {any} */ r) => r.phone === asked)) ? asked : '';
+  const open = asked && (!sales || all.some((/** @type {any} */ r) => r.phone === asked)) && (level === 'owner' || !(await phoneLocked(asked))) ? asked : '';
   // Opening a conversation marks its replies as read.
   if (open) await sql`update texts set seen = true where phone = ${open} and direction = 'in' and not seen`;
   const mode = await botMode();

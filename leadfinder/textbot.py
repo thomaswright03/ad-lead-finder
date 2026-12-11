@@ -1047,17 +1047,22 @@ def waiting(db, phone: str = "") -> int:
     return n + db.execute("select count(*) from bot_drafts where status = 'queued'").fetchone()[0] + emails_waiting(db)
 
 
-def tell_app(db, url: str, path: str = "/api/bot/send") -> None:
-    """Asks the calling app to do its part. The one-time token proves the request is ours: only
-    something that can write to the database can make one."""
+def ask_app(db, url: str, path: str, timeout: int = 120) -> str:
+    """POSTs to the calling app with a one-time token and returns its answer (raises when it can't).
+    The token proves the request is ours: only something that can write to the database can make one."""
     token = secrets.token_urlsafe(32)
     db.execute("delete from bot_tokens where created_at < now() - interval '15 minutes'")
     # Only the token's hash is stored (web/lib/botToken.js checks it), so the table holds nothing that works as a token.
     db.execute("insert into bot_tokens (token) values (%s)", (hashlib.sha256(f"bot-token:{token}".encode()).hexdigest(),))
     req = urllib.request.Request(url.rstrip("/") + path, method="POST", data=b"", headers={"authorization": f"Bearer {token}", "user-agent": "text-bot"})
+    with urllib.request.urlopen(req, timeout=timeout) as res:
+        return res.read(2000).decode("utf-8", "replace")
+
+
+def tell_app(db, url: str, path: str = "/api/bot/send") -> None:
+    """Asks the calling app to do its part (ask_app), and only logs what it answered."""
     try:
-        with urllib.request.urlopen(req, timeout=120) as res:
-            log.info("app answered: %s", res.read(300).decode("utf-8", "replace"))
+        log.info("app answered: %s", ask_app(db, url, path)[:300])
     except Exception as e:  # noqa: BLE001  queued texts stay queued and go out on the next run
         log.warning("could not reach the calling app: %s", e)
 
