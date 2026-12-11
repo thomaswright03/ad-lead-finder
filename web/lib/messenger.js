@@ -7,7 +7,8 @@
 //   * no phone number was found (the lead finder saves these straight here, kind 'message');
 //   * the phone number turned out wrong or dead ('Wrong or dead number');
 //   * nobody ever picked up ('Stopped after 5 tries');
-//   * the texting drip ended (both follow-ups sent) and 3 more days went by with no reply and no order.
+//   * the text or email drip ended (tag ai-drip-finished or email-drip-finished: both follow-ups sent,
+//     3 more days with no reply and no order).
 // Never: anyone who said STOP or unsubscribed, said not interested, is Do not contact, ordered, is
 // waiting on a person ("Needs you"), or has no Facebook Page to message.
 
@@ -20,15 +21,18 @@ export const MESSENGER_DAILY_CAP = 8;
 export const COLD_OUTCOMES = ['message_sent'];
 /** Statuses of a Messenger lead that has not been sent a first message yet: they wait for the cap. */
 export const COLD_STATUSES = ['new', 'attempted', 'callback', 'unreached', 'bad_number'];
-/** Days of silence after the last follow-up text before a lead moves to Messenger. */
+/** Days of silence after the last follow-up before a lead moves to Messenger (set by the drip). */
 export const DRIP_DONE_DAYS = 3;
+/** Tags the drip adds 3 days after its last follow-up with no answer and no order (texts, emails).
+ * An answer takes the tag off again (leadfinder/botsql.py, PR 119). */
+export const DRIP_FINISHED = ['ai-drip-finished', 'email-drip-finished'];
 /** How often the move is worked out, at most (it runs when a queue page opens). */
 const EVERY_MINUTES = 10;
 
 export const WHY = {
   bad_number: 'its phone number was wrong or dead',
   unreached: 'nobody picked up after 5 calls',
-  drip: `both follow-up texts went out and ${DRIP_DONE_DAYS} more days passed with no reply and no order`,
+  drip: `the text or email follow-ups ended and ${DRIP_DONE_DAYS} more days passed with no reply and no order`,
 };
 
 /** The first Messenger message for a lead we already texted. Thomas's wording, 2026-12-10. It goes
@@ -95,13 +99,10 @@ export async function moveToMessenger(sql, { force = false } = {}) {
     returning 1 as go`;
   if (!due) return 0;
   const moved = await sql`
-    with last as (
-      select distinct on (t.lead_id) t.lead_id, t.direction, t.created_at from texts t
-      where t.lead_id is not null order by t.lead_id, t.created_at desc, t.id desc
-    ), due as (
+    with due as (
       select l.id,
         case when l.status in ('bad_number', 'unreached') then l.status else 'drip' end as why
-      from leads l left join last on last.lead_id = l.id
+      from leads l
       where l.kind = 'call' and coalesce(l.messenger_url, l.page_url, '') <> ''
         and l.bot_hold is null and l.status not in ('sold', 'not_interested', 'do_not_call')
         and not exists (select 1 from lead_tags g where g.lead_id = l.id
@@ -112,8 +113,7 @@ export async function moveToMessenger(sql, { force = false } = {}) {
         and not exists (select 1 from orders o where o.data->>'leadId' = l.id::text and o.status = 'paid')
         and (
           l.status in ('bad_number', 'unreached')
-          or (exists (select 1 from lead_tags g where g.lead_id = l.id and g.tag = 'ai-followup-2-sent')
-              and last.direction = 'out' and last.created_at < now() - make_interval(days => ${DRIP_DONE_DAYS}))
+          or exists (select 1 from lead_tags g where g.lead_id = l.id and g.tag in ${sql(DRIP_FINISHED)})
         )
       limit 200
     ), moved as (

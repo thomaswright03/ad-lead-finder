@@ -49,15 +49,12 @@ test('who moves to Messenger, and who never does', { skip: !url && 'TEST_DATABAS
     const dead = await lead({ status: 'bad_number' });
     const unreached = await lead({ status: 'unreached', trade: 'fence', city: 'Mesa' });
     const dripDone = await lead({ status: 'messaged', owner: 'Drew Smith' });
-    await addTag(dripDone, 'ai-followup-2-sent');
-    await text(dripDone, 'out', 4);
-    const dripRecent = await lead({ status: 'messaged' }); // the last follow-up went out only 2 days ago
+    await addTag(dripDone, 'ai-drip-finished');
+    const emailDone = await lead({ status: 'messaged', owner: 'Drew Smith' });
+    await addTag(emailDone, 'email-drip-finished');
+    const dripRecent = await lead({ status: 'messaged' }); // follow-ups sent, but the drip has not finished
     await addTag(dripRecent, 'ai-followup-2-sent');
     await text(dripRecent, 'out', 2);
-    const answered = await lead({ status: 'messaged' }); // they replied after the last follow-up
-    await addTag(answered, 'ai-followup-2-sent');
-    await text(answered, 'out', 6);
-    await text(answered, 'in', 5);
     const stopped = await lead({ status: 'unreached' });
     await addTag(stopped, 'ai-opted-out');
     const noPage = await lead({ status: 'unreached', messenger_url: null });
@@ -66,20 +63,20 @@ test('who moves to Messenger, and who never does', { skip: !url && 'TEST_DATABAS
     await sql`insert into orders (id, status, data) values (${`${tag}-o`}, 'paid', ${sql.json({ leadId: String(paid) })})`;
     const stillCalling = await lead({ status: 'attempted' });
 
-    assert.equal(await moveToMessenger(sql, { force: true }), 3);
+    assert.equal(await moveToMessenger(sql, { force: true }), 4);
     const rows = await sql`select id, kind, status, message from leads where page_id like ${`${tag}-%`} order by id`;
     const kind = Object.fromEntries(rows.map((r) => [r.id, r.kind]));
     assert.deepEqual(
-      [dead, unreached, dripDone].map((id) => kind[id]),
-      ['message', 'message', 'message'],
+      [dead, unreached, dripDone, emailDone].map((id) => kind[id]),
+      ['message', 'message', 'message', 'message'],
     );
-    for (const id of [dripRecent, answered, stopped, noPage, notInterested, paid, stillCalling]) assert.equal(kind[id], 'call', `lead ${id} should stay`);
+    for (const id of [dripRecent, stopped, noPage, notInterested, paid, stillCalling]) assert.equal(kind[id], 'call', `lead ${id} should stay`);
     const byId = Object.fromEntries(rows.map((r) => [r.id, r]));
     assert.equal(byId[dripDone].status, 'new');
     assert.match(byId[dripDone].message, /it's Drew\. We talked a little while back/);
     assert.match(byId[unreached].message, /fence ad running in Mesa/);
-    const [{ c }] = await sql`select count(*)::int as c from lead_tags where tag = 'messenger-queue' and lead_id in ${sql([dead, unreached, dripDone])}`;
-    assert.equal(c, 3);
+    const [{ c }] = await sql`select count(*)::int as c from lead_tags where tag = 'messenger-queue' and lead_id in ${sql([dead, unreached, dripDone, emailDone])}`;
+    assert.equal(c, 4);
 
     // Not again within 10 minutes, and a moved lead never moves twice.
     await sql`update leads set status = 'unreached' where id = ${stillCalling}`;
