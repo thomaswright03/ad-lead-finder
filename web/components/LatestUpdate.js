@@ -20,7 +20,7 @@ export const LATEST = {
     "The flyer maker's read fence now names every top-level folder of the runner except its own work folder. It is still a block list: running it with no secrets nearby is a separate change that needs a real flyer run to prove.",
     'Claude Code is installed in the GitHub jobs with the secrets taken out of that step.',
     'Order site: the hourly order limit refuses when it cannot be read; the promo box allows 20 checks in ten minutes per address. Both apps send a Permissions-Policy header and no longer send X-Powered-By.',
-    'The flyer job no longer prints an order\'s id in its run log (the id opens that order\'s pay, thank-you and photo pages). Logs name an order by its customer number (WAS-1001) instead, and an id inside an error message is taken out.',
+    "The flyer job no longer prints an order's id in its run log (the id opens that order's pay, thank-you and photo pages). Logs name an order by its customer number (WAS-1001) instead, and an id inside an error message is taken out.",
     'Not changed here (needs you): separate database logins in Neon, branch protection for administrators, and the public backups and lead lists that come from the repository being public.',
   ],
 };
