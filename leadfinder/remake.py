@@ -408,6 +408,23 @@ def choose_photo(tmp: str, *, command: str, env: dict, model: str | None, timeou
     return None, "; ".join(notes)
 
 
+# An animated order where the customer ticked the animation styles they like (orders.build).
+STYLE = """
+- THE CUSTOMER CHOSE HOW THEIR ANIMATED FLYER MOVES, and that needs {which}. Build the flyer in
+  that look. This wins over any look named for a version above.{roll}
+"""
+ROLL = " One style they chose rolls the punch word through two wrong guesses, so if you use the Poster look you MUST give the punch word its data-roll (see looks.md)."
+
+
+def style_line(looks: Collection[str], roll: bool = False) -> str:
+    """The prompt line that holds a flyer to the looks the customer's animation styles need."""
+    names = [x.upper() for x in looks if x in ("poster", "card", "tape")]
+    if not names:
+        return ""
+    which = f"the {names[0]} look" if len(names) == 1 else "one of these looks, whichever suits the photo best: " + " or ".join(names)
+    return STYLE.format(which=which, roll=ROLL if roll else "")
+
+
 def remake(
     d: dict,
     *,
@@ -448,6 +465,7 @@ def remake(
             prompt += ORDER.format(facts=order_facts(d["order"]), ad="" if d.get("ad_image") else NO_AD)
         if d.get("version") in VARIATIONS:
             prompt += VARIATION.format(n=d["version"], lead=VARIATIONS[d["version"]])
+        prompt += style_line(d.get("looks") or (), bool(d.get("roll")))
         if customer_photo:
             if not photos.save_customer_photo(customer_photo, Path(tmp) / "photo.jpg"):
                 log.warning("  remake skipped for %s: the customer's photo isn't a readable image", d.get("business"))

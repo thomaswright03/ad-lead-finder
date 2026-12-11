@@ -5,6 +5,7 @@ import { cleanSignature, signedNow } from '@/lib/agreement';
 import { promoForAnyone } from '@/lib/promo';
 import { CONTACT_EMAIL, findPackage, priceOf, TERMS_VERSION } from '@/lib/site';
 import { checkOrder, flyerPhoneFrom, LIMITS, notPictures } from '@/lib/orderCheck';
+import { cleanStyles } from '@/lib/styles';
 import { clearFiles, getOrder, newId, purgeStaleUnpaid, saveFiles, saveOrder, UNPAID_BYTES_MAX, unpaidBytes } from '@/lib/store';
 import { checkoutOrigin, createCheckout, stripeOn } from '@/lib/stripe';
 import { logged } from '@/lib/log';
@@ -60,6 +61,8 @@ export async function placeOrder(_prev, fd) {
     priceInfo: text(fd, 'priceInfo', LIMITS.priceInfo),
     deal: text(fd, 'deal', LIMITS.deal),
     website: text(fd, 'website', LIMITS.website),
+    // The animation styles they ticked (animated orders only): the flyer maker uses one of them.
+    styles: pkg?.tier === 'animated' ? cleanStyles(text(fd, 'styles', 200)) : [],
     flyerPhone: flyerPhoneFrom(text(fd, 'phoneOn', 10), text(fd, 'phone', LIMITS.phone), text(fd, 'flyerPhoneOther', LIMITS.flyerPhoneOther)),
     notes: text(fd, 'notes', LIMITS.notes),
     promo: promo?.code || '',

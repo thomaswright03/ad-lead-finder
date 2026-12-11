@@ -115,9 +115,23 @@ def build(order: dict, d: dict, photo: bytes | None, version: int = 1, **kw):
     which = tier(order)
     if which == "basic":
         return tiers.basic({**order, "phone": d.get("phone")}, version)
-    flyer = remake({**d, "version": version}, customer_photo=photo, **kw)
+    # An animated order may name the animation styles the customer ticked on the form. Each style
+    # belongs to a look, so the flyer is built in a look they ticked; in a 3-pack each version takes
+    # the next ticked style in turn.
+    from . import motions
+
+    styles = motions.wanted(order.get("styles")) if which == "animated" else []
+    target = styles[(version - 1) % len(styles)] if styles and versions(order) > 1 else None
+    looks = [motions.MOTIONS[target][0]] if target else motions.looks_for(styles)
+    asked = {"looks": looks, "roll": (target or "a3") == "a3" and "a3" in styles} if looks else {}
+    flyer = remake({**d, "version": version, **asked}, customer_photo=photo, **kw)
     if which == "animated" and flyer is not None and _status(flyer) == "done":
-        flyer.video = tiers.animate(flyer.html) or tiers.animate(flyer.html)  # one more try before giving up
+        if styles:
+            fits = target and motions.MOTIONS[target][0] == motions.look_of(flyer.html) and motions.fits(target, flyer.html)
+            pick = target if fits else motions.choose(flyer.html, allowed=styles)
+            flyer.video = tiers.animate(flyer.html, motion=pick) or tiers.animate(flyer.html, motion=pick)
+        else:
+            flyer.video = tiers.animate(flyer.html) or tiers.animate(flyer.html)  # one more try before giving up
         if not flyer.video:
             flyer.notes += "\n\nThe animation could not be made (tried twice), so the flyer was held: it was NOT emailed as a still. Remake this order to try again."
     return flyer

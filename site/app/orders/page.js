@@ -1,4 +1,5 @@
 import { kickOn } from '@/lib/kick';
+import { styleNames } from '@/lib/styles';
 import { requireAuth } from '@/lib/auth';
 import { draftMessage, emailOn } from '@/lib/email';
 import { factProblems } from '@/lib/flyerDone';
@@ -75,7 +76,14 @@ export default async function Orders({ searchParams }) {
                   <span className={`status ${verdict === 'passed' ? 'paid' : 'unpaid'}`}>{verdict}</span>
                   <br />
                   <small className="muted">
-                    {dots(o.area, o.priceInfo && `Price: ${o.priceInfo}`, o.deal && `Deal: ${o.deal}`, o.website, o.flyerPhone === '' ? 'no phone' : o.flyerPhone || o.phone)}
+                    {dots(
+                      o.area,
+                      o.priceInfo && `Price: ${o.priceInfo}`,
+                      o.deal && `Deal: ${o.deal}`,
+                      o.website,
+                      o.flyerPhone === '' ? 'no phone' : o.flyerPhone || o.phone,
+                      styleNames(o.styles) && `Animations: ${styleNames(o.styles)}`,
+                    )}
                   </small>
                   {problems.length > 0 && (
                     <ul>

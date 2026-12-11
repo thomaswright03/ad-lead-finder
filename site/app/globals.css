@@ -727,6 +727,53 @@ td {
   font-size: var(--fs-sm);
   text-align: center;
 }
+/* Order form, animated flyers: the animation styles to tick, each a small clip. */
+.style-pick {
+  margin-top: var(--space-5);
+}
+.style-pick p {
+  margin: 0 0 var(--space-2);
+}
+.style-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(132px, 1fr));
+  gap: var(--space-3);
+  margin-top: var(--space-3);
+}
+.style-grid label {
+  border: 2px solid var(--line);
+  border-radius: 14px;
+  padding: var(--space-2);
+  cursor: pointer;
+  display: grid;
+  gap: var(--space-1);
+  align-content: start;
+}
+.style-grid label.on {
+  border-color: var(--red);
+  background: rgba(255, 45, 61, 0.07);
+}
+.style-grid video {
+  width: 100%;
+  height: auto;
+  aspect-ratio: 9/16;
+  object-fit: contain;
+  border-radius: 9px;
+  display: block;
+  background: var(--black);
+}
+.style-name {
+  display: flex;
+  gap: var(--space-2);
+  align-items: center;
+}
+.style-name input {
+  margin: 0;
+  accent-color: var(--red);
+  width: 18px;
+  height: 18px;
+  flex: none;
+}
 /* The strip of animated styles under the price cards: three across, a sideways swipe on a phone. */
 .styles {
   display: grid;
