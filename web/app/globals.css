@@ -3095,6 +3095,10 @@ a.cc-ads:hover {
   font-size: var(--fs-md);
   max-width: 46ch;
 }
+/* The intro waits for their answer: shown lighter. */
+.know-text.later {
+  opacity: 0.72;
+}
 .know-actions {
   display: flex;
   flex-wrap: wrap;

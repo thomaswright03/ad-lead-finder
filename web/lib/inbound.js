@@ -1,5 +1,6 @@
 import { botMode, deliver, startBotRun } from './bot';
-import { afterHello, afterYes, consentFor, examplePictures, isHello, isSpanish, recordYes, saysNo, saysYes } from './consent';
+import { afterHello, afterYes, consentFor, examplePictures, introText, isHello, isSpanish, recordYes, saysNo, saysYes } from './consent';
+import { introTemplate } from './knowThem';
 import { sql, today } from './db';
 import { mailOwner } from './mail';
 import { recordOptOut } from './optout';
@@ -155,7 +156,7 @@ export async function handleInbound({ lead, phone, body, textId, send }) {
   // (The older "reply YES" request still needs a YES.) Until then the bot writes nothing here.
   const consent = await consentFor(phone);
   if (consent && !consent.yes_at) {
-    // The owner's "I know them" intro counts as text 1 and text 2 together (lib/knowThem.js).
+    // The owner's "I know them" first question (lib/knowThem.js): their answer gets his intro.
     const intro = Boolean(consent.intro);
     const first = intro || isHello(consent.wording);
     const reasons = first ? escalationReasons(body) : [];
@@ -178,16 +179,18 @@ export async function handleInbound({ lead, phone, body, textId, send }) {
       );
       if (tags.includes('ai-needs-human') || mode === 'off') return 'consent_recorded';
     }
-    // The intro already carried the examples and asked which one they like, so their answer goes
-    // to the bot like any later text (below). Text 2 is only for text 1.
-    if (opened && intro) consent.yes_at = new Date();
+    // An "I know them" text 1 sent before 10:45 AM on 2026-12-11 was the intro itself, videos
+    // included: its answer goes to the bot like any later text (below).
+    const [oldIntro] = opened && intro ? await sql`select 1 from texts where phone = ${phone} and direction = 'out' and pictures is not null limit 1` : [];
+    if (oldIntro) consent.yes_at = new Date();
     else if (opened) {
       // Text 2 carries the example flyers as pictures and is signed with a first name: whoever
       // sent text 1, or whose lead it is when the bot sent it.
       const [own] = first ? await sql`select owner from leads where id = ${lead.id}`.catch(logged('inbound: database read', [])) : [];
       // Answer in the language they used (or the first text was in).
       const spanish = isSpanish(body) || /^Hola, ¿es usted /.test(String(consent.wording || ''));
-      const next = first ? afterHello(consent.asked_by, own?.owner, { spanish }) : afterYes({ spanish });
+      // "I know them": text 2 is the owner's intro (Settings > Text scripts), with the same videos.
+      const next = intro ? introText((await introTemplate()).text, lead.business) : first ? afterHello(consent.asked_by, own?.owner, { spanish }) : afterYes({ spanish });
       if (mode === 'on') {
         const res = await deliver(lead.id, next, { by: 'Bot', pictures: first ? examplePictures() : [], ...(send && { send }) });
         if (res.ok) await addTag(lead.id, 'ai-outreach-sent');

@@ -1,6 +1,6 @@
 import { botMode, deliver } from './bot';
-import { consentFor, introPictures, introText } from './consent';
-import { INTRO_KEY, INTRO_MAX, INTRO_TEXT } from './consentWords.js';
+import { consentFor, introText } from './consent';
+import { FIRST_KEY, FIRST_TEXT, INTRO_KEY, INTRO_MAX, INTRO_TEXT } from './consentWords.js';
 import { sql } from './db';
 import { DNC_WHY, dncFor } from './dnc';
 import { textingHours } from './hours.js';
@@ -14,32 +14,40 @@ import { optedOut } from './texts';
 import { tenDigits, twilioOn } from './twilio';
 
 // "I know them" (Thomas, 2026-12-11): on any lead's card the owner, and only the owner, can say he
-// knows the business personally. One text goes out, his intro (Settings > Text scripts, COMPANY NAME
-// filled in) with three Animated examples. It stands in for text 1 and text 2 of a call lead, so
-// any answer except "no" or "wrong number" opens the conversation and the bot answers it straight
-// away (lib/inbound.js); from then on everything is the same as for a lead marked Interested.
+// knows the business personally. Text 1 is his first question ("Is this COMPANY NAME?", Settings >
+// Text scripts). When they answer anything but "no" or "wrong number", text 2 is his intro with the
+// three Animated videos (lib/inbound.js); from then on everything is the same as for a lead marked
+// Interested. (Until 10:45 AM that day the intro and videos went as text 1, with no question first.)
 // The same checks as any first text: Pause everything, Do Not Call, stop requests, numbers texts
 // can't reach, one first text per number, and 8 AM to 8 PM where the business is (outside those
 // hours it waits for the bot's first run after 8 AM).
 
-/** The owner's intro wording, or his original one. @returns {Promise<{ text: string, changed: boolean }>} */
-export async function introTemplate() {
+/** @param {string} key @param {string} original */
+async function stored(key, original) {
   await ensureSchema();
-  const [row] = await sql`select value from bot_settings where key = ${INTRO_KEY}`;
+  const [row] = await sql`select value from bot_settings where key = ${key}`;
   const text = String(row?.value || '').trim();
-  return text ? { text, changed: text !== INTRO_TEXT } : { text: INTRO_TEXT, changed: false };
+  return text ? { text, changed: text !== original } : { text: original, changed: false };
 }
-
-/** Saves the intro wording; empty or the original wording goes back to the original. @param {string} text */
-export async function saveIntroTemplate(text) {
+/** @param {string} key @param {string} original @param {string} text */
+async function store(key, original, text) {
   await ensureSchema();
   const t = String(text || '')
     .replace(/\s+/g, ' ')
     .trim()
     .slice(0, INTRO_MAX);
-  if (!t || t === INTRO_TEXT) await sql`delete from bot_settings where key = ${INTRO_KEY}`;
-  else await sql`insert into bot_settings (key, value) values (${INTRO_KEY}, ${t}) on conflict (key) do update set value = excluded.value`;
+  if (!t || t === original) await sql`delete from bot_settings where key = ${key}`;
+  else await sql`insert into bot_settings (key, value) values (${key}, ${t}) on conflict (key) do update set value = excluded.value`;
 }
+
+/** The owner's intro wording (text 2, with the videos), or his original one. @returns {Promise<{ text: string, changed: boolean }>} */
+export const introTemplate = () => stored(INTRO_KEY, INTRO_TEXT);
+/** Saves the intro wording; empty or the original wording goes back to the original. @param {string} text */
+export const saveIntroTemplate = (text) => store(INTRO_KEY, INTRO_TEXT, text);
+/** The owner's first question (text 1), or "Is this COMPANY NAME?". @returns {Promise<{ text: string, changed: boolean }>} */
+export const firstTemplate = () => stored(FIRST_KEY, FIRST_TEXT);
+/** @param {string} text */
+export const saveFirstTemplate = (text) => store(FIRST_KEY, FIRST_TEXT, text);
 
 /**
  * Why the intro can't go to this lead ('' when it can). Checked before anything is saved, so a
@@ -80,14 +88,18 @@ export async function knowThem(leadId, by, { now = new Date(), send } = {}) {
   if (!lead) return { error: 'That lead is gone.' };
   const why = await introRefusal(lead);
   if (why) return { error: why };
-  const { text: template } = await introTemplate();
+  const { text: template } = await firstTemplate();
   const body = introText(template, lead.business);
   const phone = tenDigits(lead.phone) || '';
   const now8 = textingHours(now, phone) || (await isTestPhone(phone));
   const mark = async () => {
     await addTag(leadId, 'ai-outreach-eligible', { by });
     await sql`insert into activities (lead_id, outcome, notes, by) values (${leadId}, 'know_them', ${body.slice(0, 200)}, ${by})`;
-    await addNote(leadId, `Marked "I know them": ${by} knows this business personally, so the bot texts them the intro with three Animated examples.`, { by });
+    await addNote(
+      leadId,
+      `Marked "I know them": ${by} knows this business personally, so the bot asks if it is them, then sends the intro with three Animated examples when they answer.`,
+      { by },
+    );
     await worked(leadId, by, 'text');
   };
   if (!now8) {
@@ -96,7 +108,7 @@ export async function knowThem(leadId, by, { now = new Date(), send } = {}) {
     await mark();
     return { ok: true, sent: false, botOn: (await botMode()) === 'on' };
   }
-  const res = /** @type {{ ok?: boolean, error?: string }} */ (await deliver(leadId, body, { by, intro: true, pictures: introPictures(), ...(send && { send }) }));
+  const res = /** @type {{ ok?: boolean, error?: string }} */ (await deliver(leadId, body, { by, intro: true, ...(send && { send }) }));
   if (!res.ok) return { error: res.error || 'The text did not go out.' };
   await mark();
   return { ok: true, sent: true };

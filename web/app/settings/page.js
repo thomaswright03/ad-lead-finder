@@ -11,8 +11,8 @@ import { mailOn } from '@/lib/mail';
 import { pinSet } from '@/lib/pin';
 import { flyerHold, paused, restoreTested } from '@/lib/settings';
 import { emailScriptsAction, flyerHoldAction, introScriptAction, pauseAllAction, restoreTestedAction, signOutEverywhereAction } from '@/lib/settingsActions';
-import { introTemplate } from '@/lib/knowThem';
-import { INTRO_MAX, INTRO_TEXT, introText } from '@/lib/consentWords';
+import { firstTemplate, introTemplate } from '@/lib/knowThem';
+import { FIRST_TEXT, INTRO_MAX, INTRO_TEXT, introText } from '@/lib/consentWords';
 import { twilioOn } from '@/lib/twilio';
 import { emailNudges, emailTemplates } from '@/lib/emailScripts';
 import { EMAIL_NUDGES, EMAIL_TEMPLATES } from '@/lib/emailWords';
@@ -101,6 +101,7 @@ export default async function Settings({ searchParams }) {
     ),
   );
   const intro = await introTemplate().catch(logged('settings page: introTemplate()', { text: INTRO_TEXT, changed: false }));
+  const first = await firstTemplate().catch(logged('settings page: firstTemplate()', { text: FIRST_TEXT, changed: false }));
   /** @type {{ person: string, what: string, at: string, lead_id: number | null, lead_ref: string | null, business: string | null }[]} */
   const plog = /** @type {any} */ (await partnerLog(30));
   return (
@@ -149,27 +150,35 @@ export default async function Settings({ searchParams }) {
         <section className="card email-scripts" id="text-scripts">
           <h2>Text scripts</h2>
           <p className="muted">
-            <b>&ldquo;I know them&rdquo;</b> is a button on every lead&apos;s card that only you see. It texts the business this intro with three Animated example videos, and the
-            bot takes it from there, the same as for a lead marked Interested. <code>COMPANY NAME</code> fills itself in with the business name.
+            <b>&ldquo;I know them&rdquo;</b> is a button on every lead&apos;s card that only you see. It texts the business your first question. When they answer (anything but
+            &ldquo;no&rdquo; or &ldquo;wrong number&rdquo;), the intro goes out with three Animated example videos, and the bot takes it from there, the same as for a lead marked
+            Interested. <code>COMPANY NAME</code> fills itself in with the business name.
           </p>
           <form action={introScriptAction}>
-            <fieldset className="script">
-              <legend>
-                &ldquo;I know them&rdquo; intro
-                {intro.changed && <span className="chip">Your wording</span>}
-              </legend>
-              <label>
-                <span>Text</span>
-                <textarea name="intro" defaultValue={intro.text} rows={3} maxLength={INTRO_MAX} required />
-              </label>
-              <p className="muted">For &ldquo;Dunkwell Pool Care LLC&rdquo; it reads: &ldquo;{introText(intro.text, 'Dunkwell Pool Care LLC')}&rdquo;</p>
-              {intro.changed && (
-                <button className="btn" name="reset" value="1" formNoValidate>
-                  Back to the original wording
-                </button>
-              )}
-            </fieldset>
-            <button className="btn primary">Save text script</button>
+            {[
+              { id: 'first', name: '1. First question', t: first, rows: 2, when: 'Sent when you tap the button.' },
+              { id: 'intro', name: '2. Intro, with the three videos', t: intro, rows: 3, when: 'Sent when they answer the first question.' },
+            ].map((x) => (
+              <fieldset key={x.id} className="script">
+                <legend>
+                  {x.name}
+                  {x.t.changed && <span className="chip">Your wording</span>}
+                </legend>
+                <label>
+                  <span>Text</span>
+                  <textarea name={x.id} defaultValue={x.t.text} rows={x.rows} maxLength={INTRO_MAX} required />
+                </label>
+                <p className="muted">
+                  {x.when} For &ldquo;Dunkwell Pool Care LLC&rdquo; it reads: &ldquo;{introText(x.t.text, 'Dunkwell Pool Care LLC')}&rdquo;
+                </p>
+                {x.t.changed && (
+                  <button className="btn" name="reset" value={x.id} formNoValidate>
+                    Back to the original wording
+                  </button>
+                )}
+              </fieldset>
+            ))}
+            <button className="btn primary">Save text scripts</button>
             {q.intro === 'saved' && (
               <span className="muted" role="status">
                 {' '}

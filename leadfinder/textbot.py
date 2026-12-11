@@ -697,8 +697,13 @@ NUDGES = {
         "Hey just checking back on your flyer. Want to pick up where we left off?",
         "No pressure at all. Whenever you're ready for your flyer, just reply here and we'll finish it up.",
     ),
-    # The owner's "I know them" intro, not answered yet: the examples already went with it (Thomas
-    # wrote the intro; these two are mine, 2026-12-11, in the same tone).
+    # The owner's "I know them" first question ("Is this ...?"), not answered yet: no examples went
+    # yet, so the nudge offers them (mine, 2026-12-11, in the same tone as his intro).
+    ("en", "ask"): (
+        "Hey it's {name}. I make flyers for businesses to post on social media. Want me to send over a few examples?",
+        "No rush at all. Whenever you want to see the flyer examples just reply here and I'll send them over.",
+    ),
+    # An "I know them" intro sent with its videos as the first text (before 10:45 AM 2026-12-11), not answered.
     ("en", "intro"): (
         "Hey just checking back, did any of those flyer styles catch your eye?",
         "No rush at all. Whenever you want a flyer for your business, just reply here and I'll get one going.",
@@ -738,7 +743,8 @@ def fixed_nudge(texts: list[tuple[str, str]], stage: int, name: str | None = Non
     language it is in decide the wording."""
     replied = any(d == "in" for d, _ in texts)
     spanish = (bool(texts) and texts[0][0] == "out" and texts[0][1].startswith("Hola, ¿es usted ")) or is_spanish(" ".join(b for d, b in texts if d == "in"))
-    pair = NUDGES[("en", "intro")] if intro and not replied and not spanish else NUDGES[("es" if spanish else "en", replied)]
+    videos = any(INTRO_PICTURES_SENT in b or PICTURES_SENT in b for d, b in texts if d == "out")
+    pair = NUDGES[("en", "intro" if videos else "ask")] if intro and not replied and not spanish else NUDGES[("es" if spanish else "en", replied)]
     return Nudge(text=pair[min(max(stage, 1), 2) - 1].replace("{name}", name or nudge_name(None, None)))
 
 

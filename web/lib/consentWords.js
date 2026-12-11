@@ -55,10 +55,14 @@ export const STOP_LINE = "(if you say STOP we'll leave you alone)";
 const STOP_LINE_ES = '(si dice ALTO o STOP, no le escribimos más)';
 
 /** "I know them" (Thomas, 2026-12-11): the owner's own intro to a business he knows, sent from the
- *  lead's card in place of text 1 and text 2. His wording; he can change it on Settings, where it is
+ *  lead's card. It is the second text, sent with the three videos when they answer FIRST_TEXT. His wording; he can change it on Settings, where it is
  *  kept in bot_settings under INTRO_KEY. COMPANY NAME is filled in with the business name. */
 export const INTRO_TEXT = 'Hey COMPANY NAME I make flyers for businesses to post on social media. Which of these do you like best?';
 export const INTRO_KEY = 'intro_text';
+/** The first text of "I know them" (Thomas, 2026-12-11 10:45 AM): only asks if it is them. The intro
+ *  above and its three videos go only once they answer (lib/inbound.js). Kept under FIRST_KEY. */
+export const FIRST_TEXT = 'Is this COMPANY NAME?';
+export const FIRST_KEY = 'intro_first_text';
 export const INTRO_MAX = 320;
 /** The intro with the business name filled in. @param {string} template @param {string} business */
 export const introText = (template, business) =>
