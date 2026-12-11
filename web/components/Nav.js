@@ -14,6 +14,7 @@ import { tourKey, tourState } from '@/lib/tour';
 import { tourFor, welcomeFor } from '@/lib/tourWords';
 import { watchNow } from '@/lib/watchdog';
 import { after } from 'next/server';
+import { seenLevel } from '@/lib/access';
 import SideShell from './SideShell';
 import ThemeToggle from './ThemeToggle';
 import Tour from './Tour';
@@ -35,6 +36,8 @@ export default async function Nav({ current, wide }) {
   // Shown for the person being viewed, when the owner is looking at the app as one of their people.
   const seen = await session();
   const [owner, name] = [await isOwner(), seen?.name || ''];
+  // Salespeople do not import leads (Thomas, 2026-12-11), so they get no Import tab.
+  const sales = !owner && (await seenLevel()) === 'sales';
   await dncTable().catch((e) => console.error('Do Not Call table not ready:', e.message));
   // While the app is in use, check at most every 30 minutes for failed or missed scheduled runs.
   after(watchNow);
@@ -177,16 +180,18 @@ export default async function Nav({ current, wide }) {
           {/* One tab with the same name as the heading would only repeat it ("Settings / Settings"). */}
           {!(TABS[place].length === 1 && TABS[place][0][1] === title) && (
             <div className="tabs">
-              {TABS[place].map(([key, label, href]) => {
-                const [count, hot] = badge[key] || [];
-                return (
-                  <Link key={key} href={href} className={current === key ? 'on' : ''}>
-                    {label}
-                    {count ? <span className={`count${hot ? ' hot' : ''}`}>{count}</span> : null}
-                    {current === key && <Glide name="tab-ink" className="tab-ink" />}
-                  </Link>
-                );
-              })}
+              {TABS[place]
+                .filter(([key]) => !(sales && key === 'import'))
+                .map(([key, label, href]) => {
+                  const [count, hot] = badge[key] || [];
+                  return (
+                    <Link key={key} href={href} className={current === key ? 'on' : ''}>
+                      {label}
+                      {count ? <span className={`count${hot ? ' hot' : ''}`}>{count}</span> : null}
+                      {current === key && <Glide name="tab-ink" className="tab-ink" />}
+                    </Link>
+                  );
+                })}
             </div>
           )}
         </div>

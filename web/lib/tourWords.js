@@ -57,7 +57,7 @@ const STEPS = [
     title: 'Tap what happened',
     text: 'After the call, tap Answered or Didn’t Answer, then what happened. Interested hands them to the texting bot. A wrong tap can be undone for 10 seconds.',
   },
-  { sel: '.lead-in .cc-more', title: 'More about this lead', text: 'Their ad, what is weak about it, tags, and Edit details if a name or number is wrong.' },
+  { sel: '.lead-in .cc-more', title: 'More about this lead', text: 'Their ad, what is weak about it, and its tags. If a name or number is wrong, the owner or a partner fixes it.' },
   { sel: 'main .list', title: 'Up next', text: 'The businesses after this one. Follow-ups that are due come first. Tap one to open its page.' },
   {
     sel: '.side-steps a[href="/texts?step=waiting"]',
@@ -202,7 +202,7 @@ const GUIDE = [
         how: [
           'Tap a business name anywhere in the app.',
           'Open “More about this lead” for their ad, what is weak about it, and their tags.',
-          'Use Edit details to fix a wrong name, phone number or email.',
+          'The owner or a partner fixes a wrong name, phone number or email with Edit details.',
           'History lists every call, text and note so far.',
         ],
       },
@@ -214,7 +214,9 @@ const GUIDE = [
           'While you have a lead open on Call today, it is held for you and others see “Taken by” your name.',
           'Once you log a call on a lead, its callbacks and follow-ups are yours, and others see it as your lead.',
           'If you do not follow up for 3 days after the follow-up day, it goes back to the shared pool. Call today warns you before that happens.',
-          'Each lead shows “Lead’s time”, the time where the business is (by its area code). Before 8 AM or after 8 PM there it is marked After hours with a *, and salespeople get no Call button until 8 AM their time.',
+          'A follow-up day you pick can be from today up to 30 days ahead.',
+          'Salespeople can’t log calls, notes or tags on someone else’s lead.',
+          'Each lead shows “Lead’s time”, the time where the business is (by its area code). Before 8 AM or after 8 PM there it is marked After hours with a *, and salespeople get no Call button and can’t log a call until 8 AM their time.',
         ],
       },
       {
@@ -232,7 +234,7 @@ const GUIDE = [
           'A lead marked “Needs a Do Not Call check” has its Call button hidden until it is checked.',
           'Open Call, then the Do Not Call tab, to see where your leads stand.',
         ],
-        tip: 'Tapping DO NOT CONTACT AGAIN on a call puts that number on your own no-call list for good.',
+        tip: 'Tapping DO NOT CONTACT AGAIN on a call puts that number on your own no-call list for good. Only the Undo right after the tap takes it back.',
       },
       {
         id: 'dnc-owner',
@@ -268,6 +270,7 @@ const GUIDE = [
         what: 'To add leads of your own.',
         how: ['Open Find leads, then Import.', 'Under “Add a list”, put one business per line, each with a name and a phone number.', 'Add them. They join Call today.'],
         tip: 'A number that is already in the app is not added twice.',
+        only: ['owner', 'partner'],
       },
       {
         id: 'screenshots',
@@ -296,8 +299,9 @@ const GUIDE = [
           'Use the tabs Unread, All, Starred and Needs you, the search box, or “Filter by tag” to find one.',
           'Tap a conversation. The Details panel on the right shows the business and its tags.',
           'Type in the box at the bottom and tap Send text, or start from “Use one of your scripts”.',
+          'Salespeople text only their own leads, once the bot has handed them over (Needs you).',
         ],
-        tip: 'A green Bot chip means the bot is handling that conversation. To text into it yourself, tap Step in? Your text stops the bot there.',
+        tip: 'A green Bot chip means the bot is handling that conversation. The owner or a partner can text into it with Step in? Their text stops the bot there.',
       },
       {
         id: 'needs-you',
@@ -306,8 +310,8 @@ const GUIDE = [
         how: [
           'Open Order by text, then Bot and Needs you.',
           '“Needs you” lists conversations the bot handed over. Open one and answer it.',
-          'When you are done, tap Give back to bot.',
-          'If the bot wrote a text for a person to check, edit it if you like, then tap Send the bot’s text or Dismiss.',
+          'When it is dealt with, the owner or a partner taps Give back to bot.',
+          'If the bot wrote a text for a person to check, the owner or a partner edits it if they like, then taps Send the bot’s text or Dismiss.',
         ],
         tip: 'The bot only texts businesses tagged OK to text. When they go quiet it nudges them after 23 hours and once more 3 days later.',
       },
@@ -330,6 +334,7 @@ const GUIDE = [
           'Open First text, then the Emails tab.',
           '“To email” marks a business that asked for an email but has not been sent one yet.',
           'Tap a business, write your email or pick one of your email scripts, and send it. Their replies show here too.',
+          'Salespeople email only their own leads, once the bot has handed them over (Needs you).',
         ],
         tip: 'Every email gets your business name, mailing address and an unsubscribe link at the bottom by itself.',
       },
@@ -352,7 +357,7 @@ const GUIDE = [
         how: [
           'Open Flyer made in the menu.',
           'Each row shows the business, what they bought, when they paid, the flyer, and when it was emailed to them.',
-          'If an order needs you (for example, no photo was found), open it and add a photo. The page shows how to find a free one.',
+          'If an order needs a photo (none was found), the owner opens it and adds one. The page shows how to find a free one.',
         ],
         tip: 'A flyer is made and emailed by itself, usually 2 to 15 minutes after payment.',
       },
@@ -365,7 +370,7 @@ const GUIDE = [
           'Use the arrows to pick a month.',
           'Tap Lock Payouts when you are done.',
         ],
-        tip: 'A sale is yours when you imported the lead, logged a call on it or texted it before they paid. A sale also counts when they used your promo code.',
+        tip: 'A sale is yours when the lead is yours (you logged a call on it or texted it) at the moment they pay.',
         only: ['person'],
       },
       {
@@ -386,7 +391,7 @@ const GUIDE = [
         what: 'To add your callers and pay them their share.',
         how: [
           'Open Payout in the menu and type your PIN. It stays open for 10 minutes.',
-          'Under “Add a person”, add a caller with their share and, if you like, their own promo code.',
+          'Under “Add a person”, add a caller with their share. A promo code of their own works only once you make them a partner.',
           'Each month, see what each person sold and record a payout when you pay them.',
           'Orders under “Not credited to anyone” can be given to the right person.',
         ],

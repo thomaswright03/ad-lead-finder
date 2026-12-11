@@ -1,6 +1,6 @@
 import { notFound } from 'next/navigation';
 import Nav from '@/components/Nav';
-import { requireAuth } from '@/lib/auth';
+import { isOwner, requireAuth } from '@/lib/auth';
 import { fmtTime, sql } from '@/lib/db';
 import { GOOGLE_STEPS, STUCK, googleLink } from '@/lib/flyerPhoto';
 import { PACKAGES } from '@/lib/payoutRules';
@@ -15,6 +15,7 @@ export const metadata = { title: 'Flyer needs a photo' };
 // good enough: the page shows why, links to the lead, and takes a photo the owner found by hand.
 export default async function FlyerOrder({ params }) {
   const me = await requireAuth();
+  const owner = await isOwner(); // only the owner replaces a customer's photos (Thomas, 2026-12-11)
   const id = String((await params).id || '');
   if (!/^[\w-]{6,64}$/.test(id)) notFound();
   const [o] = await sql`select id, status, flyer_status, flyer_notes, flyer_made_at, sent_at, created_at, data from orders where id = ${id}`;
@@ -84,7 +85,7 @@ export default async function FlyerOrder({ params }) {
                 <li key={s}>{s}</li>
               ))}
             </ol>
-            <PhotoForm id={o.id} />
+            {owner ? <PhotoForm id={o.id} /> : <p className="muted">Only the owner adds the photo.</p>}
           </section>
         )}
         {!stuck && o.flyer_status === 'done' && (

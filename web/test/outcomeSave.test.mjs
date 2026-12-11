@@ -64,3 +64,23 @@ test('a lead tried five times and never reached leaves the queue', { skip: !url 
     await sql.end();
   }
 });
+
+test('Do not contact is final: a later tap does not change it (Thomas, 2026-12-11)', { skip: !url && 'TEST_DATABASE_URL not set' }, async () => {
+  const sql = postgres(url, { max: 2, onnotice: () => {} });
+  try {
+    await applySchema(sql);
+    const [{ id }] = await sql`insert into leads (page_id, business, phone) values (${`dnc-final-${Date.now()}`}, 'Leave Us Alone Co', '602-555-0109') returning id`;
+    assert.equal(await saveOutcome(sql, { id, key: 'do_not_call', status: 'do_not_call', by: 'Tester' }), true);
+    await sql`update activities set created_at = created_at - interval '1 minute' where lead_id = ${id}`;
+    assert.equal(await saveOutcome(sql, { id, key: 'interested', status: 'interested', by: 'Tester' }), false);
+    assert.equal(await saveOutcome(sql, { id, key: 'note', notes: 'they called back angry', by: 'Tester' }), true, 'a note still saves');
+    const [lead] = await sql`select status from leads where id = ${id}`;
+    assert.equal(lead.status, 'do_not_call');
+    const [kept] = await sql`select 1 from no_contact where phone = '6025550109'`;
+    assert.ok(kept, 'the number stays on the no-call list');
+    await sql`delete from leads where id = ${id}`;
+    await sql`delete from no_contact where phone = '6025550109'`;
+  } finally {
+    await sql.end();
+  }
+});

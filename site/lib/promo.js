@@ -23,7 +23,8 @@ function promoFor(typed, now = new Date()) {
 /**
  * The same check, plus the personal codes of the people who work leads (set on the calling app's
  * Payouts page, table people). A personal code gives the same price as the general one; it only
- * marks whose sale it is. The same end date applies to both.
+ * marks whose sale it is. The same end date applies to both. Only partners' codes work: salespeople do
+ * not get promo codes (Thomas, 2026-12-11).
  */
 export async function promoForAnyone(typed, now = new Date()) {
   const general = promoFor(typed, now);
@@ -35,6 +36,6 @@ export async function promoForAnyone(typed, now = new Date()) {
   const ends = process.env.PROMO_ENDS;
   if (ends && now > new Date(`${ends}T23:59:59-07:00`)) return null;
   // No people table yet means no personal codes.
-  const [person] = await sql`select code from people where upper(code) = ${code} and active limit 1`.catch(logged('promo: database read', []));
+  const [person] = await sql`select code from people where upper(code) = ${code} and active and access = 'partner' limit 1`.catch(logged('promo: database read', []));
   return person ? { code, percent: PROMO_PERCENT } : null;
 }

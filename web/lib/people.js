@@ -266,11 +266,12 @@ export async function addPerson({ name, rate, code }) {
   return { ok: true, key, token: await newSetupToken(key) };
 }
 
-/** The promo code of whoever is signed in, when they have one of their own. Their scripts hand out
+/** The promo code of whoever is signed in, when they have one of their own. Only partners' codes
+ *  count: salespeople do not get promo codes (Thomas, 2026-12-11). Their scripts hand out
  *  that code instead of the general one, so a sale from it counts for them. */
 export async function codeOf(name) {
   const p = await personByName(name).catch(logged('people: personByName()', null));
-  return p?.active && p.code ? p.code : null;
+  return p?.active && p.access === 'partner' && p.code ? p.code : null;
 }
 
 // ---- whose lead is it -------------------------------------------------------------------------
@@ -321,7 +322,8 @@ const cents = (price) => Math.round(Number(price) * 100) || 0;
  *  is the same whenever it runs. A credit, once written, keeps its percentage. */
 export async function creditPaidOrders() {
   await peopleTables();
-  const people = await sql`select key, name, rate, code, active from people`;
+  // Only a partner's own code earns (Thomas, 2026-12-11: salespeople do not get promo codes).
+  const people = await sql`select key, name, rate, case when access = 'partner' then code end as code, active from people`;
   if (!people.length) return 0;
   const orders = await sql`
     select o.id, o.data from orders o left join payouts p on p.order_id = o.id

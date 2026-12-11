@@ -1,7 +1,7 @@
 'use server';
 import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
-import { requireAuth, requireOwner, who } from '@/lib/auth';
+import { requireOwner, who } from '@/lib/auth';
 import { kickOn, startWorkflow } from '@/lib/bot';
 import { sql } from '@/lib/db';
 import { photoProblem, refused } from '@/lib/flyerPhoto';
@@ -9,14 +9,14 @@ import { sniffType } from '@/lib/pictureBytes';
 import { checkPin } from '@/lib/pin';
 
 /**
- * The owner adds a photo he found to a paid order stuck on "needs a photo": it replaces the order's
+ * The owner (only the owner) adds a photo he found to a paid order stuck on "needs a photo": it replaces the order's
  * photos, the unfinished flyer is forgotten, and the flyer maker is started now. It uses the photo
  * as the background, and the finished flyer is emailed to the customer by itself.
  */
 const EXT = { 'image/jpeg': '.jpg', 'image/png': '.png', 'image/gif': '.gif', 'image/webp': '.webp', 'image/heic': '.heic', 'image/avif': '.avif' };
 
 export async function addPhoto(_prev, form) {
-  await requireAuth();
+  await requireOwner(); // the owner only (Thomas, 2026-12-11): it replaces a paying customer's photos
   const id = String(form.get('id') || '');
   const [order] = /^[\w-]{6,64}$/.test(id) ? await sql`select id, status, flyer_status from orders where id = ${id}` : [];
   const why = refused(order);

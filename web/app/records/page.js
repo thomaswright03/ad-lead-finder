@@ -1,6 +1,7 @@
 import Nav from '@/components/Nav';
 import DeleteOld from '@/components/DeleteOld';
 import { requireAuth } from '@/lib/auth';
+import { seenLevel } from '@/lib/access';
 import { fmtDate } from '@/lib/db';
 import { pastDue } from '@/lib/records';
 
@@ -9,6 +10,8 @@ export const metadata = { title: 'Old records' };
 
 export default async function Records() {
   await requireAuth();
+  // Deleting needs the owner's PIN, so salespeople get no box to try it (Thomas, 2026-12-11).
+  const sales = (await seenLevel()) === 'sales';
   const groups = await pastDue();
   const due = groups.filter((g) => g.count > 0);
   return (
@@ -43,7 +46,7 @@ export default async function Records() {
                   <td data-label="Kept">{g.rule}</td>
                   <td data-label="Past the period">{g.count}</td>
                   <td data-label="Oldest">{g.oldest ? fmtDate(g.oldest) : ''}</td>
-                  <td>{g.count > 0 && <DeleteOld group={g.id} count={g.count} />}</td>
+                  <td>{g.count > 0 && !sales && <DeleteOld group={g.id} count={g.count} />}</td>
                 </tr>
               ))}
             </tbody>

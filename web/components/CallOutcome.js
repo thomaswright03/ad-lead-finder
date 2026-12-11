@@ -2,7 +2,7 @@
 
 import { startTransition, useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { logOutcome } from '@/lib/actions';
+import { logOutcome, tryOutcome } from '@/lib/actions';
 import BuyNow from './BuyNow';
 import EmailAsk from './EmailAsk';
 
@@ -57,15 +57,15 @@ function Choices({ items, onBuy, onEmail = () => {}, saving, lost }) {
 
 // "What happened?" on the call card: Answered or Didn't Answer first, then the few things that
 // can have happened. A lead that may not be called (flows is empty) can only be closed.
-/** @param {{ leadId: number, flows: Flow[], closing: Choice[], buy: any, ask: { email: string, business: string, subject: string } }} props */
-export default function CallOutcome({ leadId, flows, closing, buy, ask }) {
+/** @param {{ leadId: number, flows: Flow[], closing: Choice[], buy: any, ask: { email: string, business: string, subject: string }, firstDay?: string, lastDay?: string }} props */
+export default function CallOutcome({ leadId, flows, closing, buy, ask, firstDay, lastDay }) {
   const [open, setOpen] = useState(/** @type {string | null} */ (null));
   const [buying, setBuying] = useState(false);
   const [asking, setAsking] = useState(false);
   const [note, setNote] = useState(false);
   const [saving, setSaving] = useState('');
   // A tap that did not save: what was sent (to send again) and why, in plain words.
-  const [failed, setFailed] = useState(/** @type {{ fd: FormData, why: string } | null} */ (null));
+  const [failed, setFailed] = useState(/** @type {{ fd: FormData, why: string, final?: boolean } | null} */ (null));
   const router = useRouter();
   const form = useRef(/** @type {HTMLFormElement | null} */ (null));
   const flow = flows.find((f) => f.id === open);
@@ -106,7 +106,13 @@ export default function CallOutcome({ leadId, flows, closing, buy, ask }) {
     setSaving(key);
     startTransition(async () => {
       try {
-        await logOutcome(fd);
+        const res = await tryOutcome(fd);
+        // Refused by the server (someone else's lead, after hours, a follow-up day out of range, Do
+        // not contact is final): say why, and do not offer Try again.
+        if (res && 'error' in res && res.error) {
+          setFailed({ fd, why: res.error, final: true });
+          return;
+        }
         // A little life for the caller (components/Fx.js): the ring pulses for every call logged, a
         // yes gets a burst of colour, and in the queue the card is dealt away before the next comes up.
         const at = form.current?.querySelector(`button[value="${key}"]`)?.getBoundingClientRect();
@@ -147,9 +153,11 @@ export default function CallOutcome({ leadId, flows, closing, buy, ask }) {
       <p>
         <b>Not saved.</b> {failed.why}
       </p>
-      <button type="button" className="btn small" onClick={() => save(failed.fd)} disabled={Boolean(saving)}>
-        Try again
-      </button>
+      {!failed.final && (
+        <button type="button" className="btn small" onClick={() => save(failed.fd)} disabled={Boolean(saving)}>
+          Try again
+        </button>
+      )}
     </div>
   );
   if (buying) return <BuyNow leadId={leadId} {...buy} onBack={() => setBuying(false)} />;
@@ -197,7 +205,7 @@ export default function CallOutcome({ leadId, flows, closing, buy, ask }) {
               Save the note only
             </button>
             <label className="muted">
-              Follow up on <input type="date" name="follow_up" /> <span>(blank = the usual wait)</span>
+              Follow up on <input type="date" name="follow_up" min={firstDay} max={lastDay} /> <span>(blank = the usual wait)</span>
             </label>
           </div>
         </div>

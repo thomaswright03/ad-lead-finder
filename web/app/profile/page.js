@@ -78,7 +78,7 @@ export default async function Profile({ searchParams }) {
             <div>
               <h2>{p.name}</h2>
               <p className="muted">
-                {p.rate}% of each sale{p.code ? ` · your promo code ${p.code}` : ''}
+                {p.rate}% of each sale{p.code && p.access === 'partner' ? ` · your promo code ${p.code}` : ''}
               </p>
             </div>
           </div>
