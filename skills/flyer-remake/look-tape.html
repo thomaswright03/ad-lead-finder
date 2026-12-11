@@ -1,0 +1,33 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8">
+<title>Example flyer: tape look</title>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@1,800;1,900&family=Barlow:wght@500;700;800&display=swap" rel="stylesheet">
+<style>
+:root{--accent:#B8FF3C;--deal:#FFD91A;--grade:contrast(1.1) saturate(1.2)}
+*{box-sizing:border-box;margin:0;padding:0}body{background:#111}
+#flyer{position:relative;width:1080px;height:1920px;overflow:hidden;color:#fff;font-family:"Barlow Condensed","Arial Narrow",Impact,sans-serif;font-style:italic;font-weight:900}
+#bg{position:absolute;inset:0;background:url("photo.jpg") 50% 50%/cover;filter:var(--grade)}
+#shade{position:absolute;inset:0;background:linear-gradient(to bottom,rgba(0,0,0,.2) 0,rgba(0,0,0,0) 20%,rgba(0,0,0,.12) 45%,rgba(0,0,0,.72) 68%,rgba(0,0,0,.9) 100%)}
+#text{position:absolute;left:64px;right:64px;bottom:340px}
+.hook{transform:rotate(-3deg);transform-origin:left bottom}
+.hook div{width:max-content;line-height:1;text-transform:uppercase;padding:6px 26px 12px 20px;background:#fff;color:#0b0b0b;margin-bottom:10px;box-shadow:8px 8px 0 rgba(0,0,0,.5)}
+.hook div.y{background:var(--deal)}
+.sub{margin-top:40px;font:normal 500 38px/1.28 Barlow,sans-serif;color:#f3f3f3;max-width:900px}
+.deal{margin-top:36px;display:flex;align-items:flex-end;gap:30px}
+.price{font-size:200px;line-height:.82;color:var(--deal);letter-spacing:-2px;white-space:nowrap;text-shadow:6px 6px 0 #000}
+.label{font-size:50px;line-height:1;text-transform:uppercase}
+.dead{margin-top:10px;font:normal 700 31px Barlow,sans-serif;color:#eee}
+.footer{margin-top:50px;background:var(--deal);color:#0b0b0b;margin-left:-64px;margin-right:-64px;padding:26px 64px;display:flex;justify-content:space-between;align-items:center}
+.biz{font-size:52px;line-height:1;text-transform:uppercase}.biz span{display:block;margin-top:6px;font:normal 700 27px Barlow,sans-serif;text-transform:none}
+.cta{text-align:right;font-size:46px;text-transform:uppercase;white-space:nowrap}.cta span{display:block;font:normal 800 28px Barlow,sans-serif}
+</style></head><body><div id="flyer" data-look="tape"><div id="bg"></div><div id="shade"></div>
+<div id="text">
+<div class="hook"><div data-fit="900" data-max="200">That's not a pool.</div><div class="y" data-fit="900" data-max="200">That's a pond.</div></div>
+<div class="sub">Green water means the algae won. We get it swim-ready in 72 hours.</div>
+<div class="deal"><div class="price">$75 OFF</div><div><div class="label">Green-to-clean<br>pool rescue</div><div class="dead">Book by Sat, Dec 19</div></div></div>
+<div class="footer"><div class="biz">Dunkwell Pool Care<span>Phoenix, AZ · dunkwellpools.com</span></div><div class="cta">Tap Call now ›<span>602-555-0142</span></div></div>
+</div></div><script>
+/* Sizes every [data-fit] line so it exactly fills that many pixels of width. Keep this script as it is. */
+function fit(){document.querySelectorAll('[data-fit]').forEach(function(el){var w=+el.dataset.fit,lo=40,hi=420;el.style.whiteSpace='nowrap';el.style.display='inline-block';
+for(var i=0;i<14;i++){var m=(lo+hi)/2;el.style.fontSize=m+'px';if(el.offsetWidth<=w)lo=m;else hi=m}el.style.fontSize=Math.min(Math.floor(lo),+(el.dataset.max||400))+'px';el.style.display='block'})}
+fit();document.fonts.ready.then(function(){fit();document.body.dataset.ready=1});
+</script></body></html>

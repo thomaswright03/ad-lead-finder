@@ -727,6 +727,45 @@ td {
   font-size: var(--fs-sm);
   text-align: center;
 }
+/* The strip of animated styles under the price cards: three across, a sideways swipe on a phone. */
+.styles {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-5);
+  margin: var(--space-5) 0;
+}
+.style-ex {
+  margin: 0;
+}
+.style-ex video {
+  width: 100%;
+  height: auto;
+  aspect-ratio: 9/16;
+  object-fit: contain;
+  border-radius: 14px;
+  border: 1px solid var(--line);
+  display: block;
+  background: var(--black);
+}
+.style-ex figcaption {
+  margin-top: var(--space-2);
+  font-size: var(--fs-sm);
+  display: grid;
+  gap: 2px;
+}
+@media (max-width: 720px) {
+  .styles {
+    grid-auto-flow: column;
+    grid-template-columns: none;
+    grid-auto-columns: 68%;
+    overflow-x: auto;
+    scroll-snap-type: x mandatory;
+    padding-bottom: var(--space-2);
+  }
+  .style-ex {
+    scroll-snap-align: start;
+  }
+}
 .qty {
   display: flex;
   gap: var(--space-3);

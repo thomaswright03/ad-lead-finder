@@ -54,4 +54,4 @@ Tests: `npm test` (prices, the order form checks, the Stripe signature, paying o
 
 ## Before going public
 
-- Homepage examples are for Dunkwell Pool Care, a made-up business, kept in public/examples/. Replace those files if the examples are re-rendered.
+- Homepage examples are for Dunkwell Pool Care, a made-up business, kept in public/examples/ (quality.webp, animated.mp4 and the style-*.mp4 clips with their .webp posters in the "Animated styles" section). They are rendered from skills/flyer-remake/look-*.html with tiers.animate; replace those files if the examples are re-rendered.

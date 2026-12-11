@@ -1198,3 +1198,29 @@ def test_addresses_a_stranger_typed_cannot_aim_the_runner_at_private_places():
     assert not is_public_host("")
     assert enrich.fetch_html("http://169.254.169.254/") == ("", "")
     assert download_image("http://10.0.0.5/a.jpg") is None
+
+
+def test_each_look_gets_one_of_its_own_animations():
+    # Thomas chose the looks and animations from videos on Dec 11; "Spotlight" (b3) was dropped.
+    from leadfinder import motions, tiers
+
+    skill = Path(__file__).resolve().parent.parent / "skills" / "flyer-remake"
+    assert "b3" not in motions.MOTIONS
+    for look in ("poster", "card", "tape"):
+        page = (skill / f"look-{look}.html").read_text()
+        assert motions.look_of(page) == look
+        assert 'url("photo.jpg")' in page and "data-fit" in page and "fit()" in page  # the photo is embedded by name; headlines fill the width
+        pick = motions.choose(page)
+        assert motions.MOTIONS[pick][0] == look and motions.choose(page) == pick  # the same flyer always moves the same way
+        moving = tiers.add_motion(page)
+        assert f'data-motion="{pick}"' in moving and moving.count('id="motion"') == 1
+        assert 'data-motion="c4"' in tiers.add_motion(page, "c4")  # a named animation wins
+        # across many flyers of one look every animation that fits turns up
+        seen = {motions.choose(page, seed=str(i)) for i in range(200)}
+        assert seen == {k for k, m in motions.MOTIONS.items() if m[0] == look and motions.fits(k, page)}
+    poster = (skill / "look-poster.html").read_text()
+    assert motions.fits("a3", poster) and not motions.fits("a3", poster.replace("data-roll", "data-x"))  # word roll needs its wrong guesses
+    assert not motions.fits("b4", poster) and motions.fits("b4", '<div id="flyer" data-look="card" data-spot="540,960,400,200">')
+    # a flyer made before the looks existed still gets the first animation
+    old = tiers.add_motion("<body><div id='flyer'></div></body>")
+    assert "m-zoom" in old and "data-motion" not in old

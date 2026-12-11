@@ -6,8 +6,18 @@ import { CONTACT_EMAIL, TIERS, TURNAROUND, USUAL_TIME, money } from '@/lib/site'
 /** @type {Record<string, string>} */
 const EXAMPLE_NOTE = {
   quality: 'Example: a hook about the problem, a real photo and a dated deal.',
-  animated: 'Example: the same flyer, moving. The hook types out and the deal lands.',
+  animated: 'Example: the same flyer, moving. The last word rolls through wrong guesses before it lands.',
 };
+
+// More animated styles, each the same made-up flyer in one of our three looks.
+const STYLES = [
+  { id: 'focus', name: 'Focus pull', says: 'The photo snaps from blurry to sharp, then the punch word lights up.' },
+  { id: 'camera', name: 'Caught on camera', says: 'A viewfinder closes in on the problem, a flash goes off, the deal flips in.' },
+  { id: 'glitch', name: 'Glitch', says: 'The photo and headline glitch in with a color split.' },
+  { id: 'drop', name: 'Drop and stamp', says: 'The photo sways like a held phone, the headline drops in, the price stamps.' },
+  { id: 'coupon', name: 'Coupon flip', says: 'The deal flips down like a coupon and the button presses itself.' },
+  { id: 'slap', name: 'Tape slap', says: 'Tape strips fly in from each side and the price pops in letter by letter.' },
+];
 
 const QUALITY = money(TIERS.find((t) => t.id === 'quality')?.single ?? 0);
 
@@ -58,7 +68,11 @@ export default function Home() {
                 {t.popular && <span className="tag">Recommended</span>}
                 <figure className="price-ex">
                   {t.id === 'animated' ? (
-                    <LazyVideo src="/examples/animated.mp4" poster="/examples/quality.webp" label="Animated example: the hook types itself out, then the deal appears" />
+                    <LazyVideo
+                      src="/examples/animated.mp4"
+                      poster="/examples/quality.webp"
+                      label="Animated example: the last word of the hook rolls through two wrong guesses, then the deal swings in"
+                    />
                   ) : (
                     <img
                       src="/examples/quality.webp"
@@ -96,6 +110,30 @@ export default function Home() {
                 </div>
               </div>
             ))}
+          </div>
+        </div>
+      </section>
+
+      <section id="styles">
+        <div className="wrap reveal">
+          <div className="kicker">Animated styles</div>
+          <h2>No two flyers move alike.</h2>
+          <p className="muted">Every animated flyer gets a look and a motion picked to fit its photo and headline. A few of them, on the same made-up example:</p>
+          <div className="styles">
+            {STYLES.map((x) => (
+              <figure key={x.id} className="style-ex">
+                <LazyVideo src={`/examples/style-${x.id}.mp4`} poster={`/examples/style-${x.id}.webp`} label={`Animated style, ${x.name}: ${x.says}`} />
+                <figcaption>
+                  <strong>{x.name}</strong>
+                  <span className="muted">{x.says}</span>
+                </figcaption>
+              </figure>
+            ))}
+          </div>
+          <div className="cta">
+            <Link href="/order?package=animated" className="btn">
+              Order an animated flyer
+            </Link>
           </div>
         </div>
       </section>
