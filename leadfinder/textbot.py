@@ -132,7 +132,7 @@ def hello(business: str) -> str:
 
 
 # How every first text to a new number ends (STOP_LINE in web/lib/consentWords.js). Thomas's wording.
-STOP_LINE = "(if you say \"STOP\" we'll leave you alone)"
+STOP_LINE = '(if you say "STOP" we\'ll leave you alone)'
 # The three animations the bot offers (Thomas, 2026-12-11): the videos intro-1, intro-2 and intro-3,
 # sent with text 2 and with the "I know them" intro. The one a lead picks goes on their order as the
 # animation style the flyer maker uses (leadfinder/motions.py).
@@ -188,6 +188,7 @@ def facts(code: str | None = None, intro: bool = False, two: bool = False) -> st
     return FACTS.format(
         site=SITE,
         code=code or PROMO_CODE,
+        percent=PROMO_PERCENT,
         help=HELP_EMAIL,
         examples=(INTRO_EXAMPLES if intro else TWO_EXAMPLES if two else TEXT_2_EXAMPLES).format(sender=SENDER, site=SITE),
         **{key(k): price for k, (_, price) in PACKAGES.items()},
@@ -351,6 +352,10 @@ PARAPHRASE = (
     r"you(?:'ll| will)? save|saves? you|save \$?\d|reduced (?:from|to|price)|marked? ?down|markdown|on special"
     r"|special (?:price|offer|deal)|knock(?:ed)? (?:\$?\d+ )?off|\d+ ?% (?:less|cheaper)|cheaper"
 )
+# Our own promo, said as a percent (Thomas, 2026-12-11: "we're doing 40% off" in place of naming the
+# code): exactly the promo's percent off, nothing else, in English or Spanish. The same in web/lib/safety.js.
+PROMO_PERCENT = f"{PRICE_LIST['promo']['percent']:g}"
+OUR_PERCENT_OFF = re.compile(rf"\b{PROMO_PERCENT} ?(?:%|percent) (?:off|de descuento)\b", re.I)
 PROMISE = re.compile(rf"\b(guarantee|guaranteed|promise|refund|free\b|discount|sale\b|% ?off|percent off|today only|within \d+ (hours?|days?)|{PARAPHRASE})", re.I)
 # "I can't guarantee more customers" is the honest answer, not a promise: these words are fine when a
 # negation comes just before them (the same rule as web/lib/safety.js, which checks sent texts). The
@@ -392,7 +397,7 @@ def _amount(a: str) -> float:
 def problem(text: str, lead_texts=(), most: int = MAX_LEN) -> str | None:
     """Why this draft must not be sent, or None when it is fine. `lead_texts` are the lead's own
     texts: a dollar amount or a deal they stated (for their flyer) may be repeated back to them."""
-    t = straight(text).strip()
+    t = OUR_PERCENT_OFF.sub("our promo", straight(text).strip())
     theirs = {_amount(a) for said in lead_texts for a in NUMBER.findall(said or "")}
     stated = " ".join(said.lower() for said in lead_texts if said and "?" not in said)
     if not t:
@@ -478,6 +483,7 @@ def read_order(raw: str) -> tuple[dict | None, str]:
         "email": text("email", 160),
         "website": website(text("website", 200)),
         "flyerPhone": text("flyerPhone", 40),
+        "businessName": text("businessName", 80),
         "notes": text("notes", 1000),
     }
     # Which of the three example videos they liked: that animation style goes on an Animated order.
@@ -569,9 +575,13 @@ def claude(prompt: str, system: str, *, command: str = "claude", model: str | No
     return str(data["result"])
 
 
-def known(trade: str | None = None, ad: str | None = None) -> str:
-    """What we already know about what the business does, for the bot to guess the service from."""
+def known(trade: str | None = None, ad: str | None = None, phone: str | None = None) -> str:
+    """What we already know about what the business does, for the bot to guess the service from,
+    and the number they text from (the bot reads it back for the flyer)."""
     lines = []
+    digits = re.sub(r"\D", "", phone or "")[-10:]
+    if len(digits) == 10:
+        lines.append(f"- The number they text from (it goes on the flyer unless they say otherwise): ({digits[:3]}) {digits[3:6]}-{digits[6:]}")
     if (trade or "").strip():
         lines.append(f"- Their line of work, from our list: {' '.join((trade or '').split())[:80]}")
     if (ad or "").strip():
@@ -579,18 +589,29 @@ def known(trade: str | None = None, ad: str | None = None) -> str:
     return ("WHAT WE KNOW ABOUT THEM (use it to guess what the flyer should advertise, then ask them to confirm):\n" + "\n".join(lines) + "\n") if lines else ""
 
 
-def instructions(business: str = "{business}", code: str | None = None, trade: str | None = None, ad: str | None = None, intro: bool = False, two: bool = False) -> str:
+def instructions(
+    business: str = "{business}", code: str | None = None, trade: str | None = None, ad: str | None = None, intro: bool = False, two: bool = False, phone: str | None = None
+) -> str:
     """Everything the bot is told before it writes a reply. intro: the lead got the owner's "I know them" intro.
     two: the lead got the older two examples."""
-    return SYSTEM.format(sender=SENDER, business=business, site=SITE, facts=facts(code, intro=intro, two=two), known=known(trade, ad), code=code or PROMO_CODE)
+    return SYSTEM.format(sender=SENDER, business=business, site=SITE, facts=facts(code, intro=intro, two=two), known=known(trade, ad, phone), code=code or PROMO_CODE, percent=PROMO_PERCENT)
 
 
 def ask_claude(
-    business: str, texts: list[tuple[str, str]], *, system: str | None = None, code: str | None = None, trade: str | None = None, ad: str | None = None, intro: bool = False, **kw
+    business: str,
+    texts: list[tuple[str, str]],
+    *,
+    system: str | None = None,
+    code: str | None = None,
+    trade: str | None = None,
+    ad: str | None = None,
+    intro: bool = False,
+    phone: str | None = None,
+    **kw,
 ) -> Reply:
     """The reply to a lead's latest text. `system` swaps in other instructions (the test page uses it)."""
     prompt = f"Conversation so far:\n{transcript(texts)}\n\nWrite the output now for their most recent message."
-    system = system or instructions(business, code, trade, ad, intro, two=got_two(texts))
+    system = system or instructions(business, code, trade, ad, intro, two=got_two(texts), phone=phone)
     theirs = [b for d, b in texts if d == "in"]
     out = claude(prompt, system, **kw)
     if out is None:
@@ -627,20 +648,19 @@ def pay_link(order_id: str) -> str:
 
 
 def order_text(business: str, order: dict, order_id: str, code: str | None = None, spanish: bool = False) -> str:
-    """The text that goes out once an order is taken: what, how much, and where to pay."""
+    """The text that goes out once an order is taken: what, how much, and where to pay. Short, with no
+    code and no tax (Thomas, 2026-12-11): the pay page shows the tax before they pay, and the promo
+    (the person's own code too, ``code``) is already on the order. Thomas's wording."""
     name, price = PACKAGES[order["package"]]
-    flyers = "Your flyers" if order["package"].endswith("-3") else "Your flyer"
+    three = order["package"].endswith("-3")
     if spanish:
-        flyers_es = "Sus volantes llegarán" if order["package"].endswith("-3") else "Su volante llegará"
         return (
-            f"Listo. {name} para {short_name(business, 60)}: ${price} con su código {code or PROMO_CODE} "
-            f"(precio normal ${FULL[order['package']][1]}), más {TAX_PERCENT}% de impuesto de Tempe. Pague aquí y empiezo: "
-            f"{pay_link(order_id)} {flyers_es} por correo a {order['email']}."
+            f"{'Sus volantes están hechos y listos' if three else 'Su volante está hecho y listo'}: {name} para {short_name(business, 60)}, "
+            f"${price} ({PROMO_PERCENT}% de descuento). Pague aquí y {'se los enviamos' if three else 'se lo enviamos'} a {order['email']} enseguida: {pay_link(order_id)}"
         )
     return (
-        f"Got it. {name} for {short_name(business, 60)}: ${price} with your promo code {code or PROMO_CODE} "
-        f"(website price ${FULL[order['package']][1]}), plus {TAX_PERCENT}% Tempe sales tax. Pay here and I'll get started: "
-        f"{pay_link(order_id)} {flyers} will be emailed to {order['email']}."
+        f"{'Your flyers are' if three else 'Your flyer is'} made and ready to go: {name} for {short_name(business, 60)}, ${price} ({PROMO_PERCENT}% off). "
+        f"Pay here and we'll email {'them' if three else 'it'} to {order['email']} right away: {pay_link(order_id)}"
     )
 
 
@@ -748,7 +768,7 @@ NUDGES = {
         "No rush at all. Whenever you want a flyer for your business, just reply here and I'll get one going.",
     ),
     ("es", False): (
-        "Hola, soy {name}, hablamos por teléfono sobre sus anuncios de Facebook. ¿Quiere que le mande un par de ejemplos de volantes? (si dice \"ALTO\" o \"STOP\", no le escribimos más)",
+        'Hola, soy {name}, hablamos por teléfono sobre sus anuncios de Facebook. ¿Quiere que le mande un par de ejemplos de volantes? (si dice "ALTO" o "STOP", no le escribimos más)',
         "Hola, soy {name} otra vez. Sin prisa, cuando quiera ver los ejemplos de volantes, contésteme aquí y se los mando.",
     ),
     # "I know them" in Spanish (FIRST_TEXT_ES / INTRO_TEXT_ES in web/lib/consentWords.js), mine, 2026-12-11.
@@ -917,6 +937,15 @@ def known_for(db, lead_id: int) -> dict:
     return {k: v for k, v in zip(("trade", "ad"), row or (), strict=False) if isinstance(v, str) and v.strip()}
 
 
+def phone_for(db, lead_id: int) -> dict:
+    """{"phone": the lead's number} for the bot to read back for the flyer, or {} when there is none."""
+    try:
+        row = db.execute("select phone from leads where id = %s", (lead_id,)).fetchone()
+    except Exception:  # noqa: BLE001  a test stand-in without a leads table
+        return {}
+    return {"phone": row[0]} if row and isinstance(row[0], str) and row[0].strip() else {}
+
+
 def intro_for(db, lead_id: int) -> bool:
     """True when this lead's first text was the owner's "I know them" intro (text_consents.intro)."""
     try:
@@ -941,7 +970,8 @@ def make_order(db, lead_id: int, order: dict, *, download=None, code: str | None
         "package": order["package"],
         "price": float(price),
         "fullPrice": float(FULL[order["package"]][1]),
-        "business": business or "",
+        # The name on the flyer: the one they gave when the bot checked it, else the lead's.
+        "business": order.get("businessName") or business or "",
         "name": "",
         "phone": phone or "",
         "email": order["email"],
@@ -1061,7 +1091,7 @@ def work(db, *, ask=ask_claude, nudge=None, check=ask_handoff, phone: str = "", 
         texts = thread(db, lead_id)
         last = texts[-1][1]
         code = code_for(db, lead_id)
-        about = {**({"code": code} if code else {}), **known_for(db, lead_id), **({"intro": True} if intro_for(db, lead_id) else {})}
+        about = {**({"code": code} if code else {}), **known_for(db, lead_id), **({"intro": True} if intro_for(db, lead_id) else {}), **phone_for(db, lead_id)}
         r = decide(business, texts, ask=(lambda b, t, about=about: ask(b, t, **about)) if about else ask)
         if r.handoff == COULD_NOT_RUN and float(waited or 0) < GIVE_UP_AFTER_HOURS:
             # Our own breakdown, not something the lead said: the next run tries again.

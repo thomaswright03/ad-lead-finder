@@ -717,6 +717,9 @@ export function disallowedLinks(text) {
 /** The service's real prices. The bot may write these dollar amounts and no others. */
 // Full prices (the site) and the prices with the promo code, which is what leads are quoted. Both come
 // from the one price list (prices.json, copied into lib/prices.js).
+/** Our own promo said as a percent ("we're doing 40% off", Thomas 2026-12-11): exactly the promo's
+ *  percent off, nothing else, in English or Spanish. The same in leadfinder/textbot.py. */
+const OUR_PERCENT_OFF = new RegExp(`\\b${PRICE_LIST.promo.percent} ?(?:%|percent) (?:off|de descuento)\\b`, 'gi');
 export const APPROVED_PRICES = PRICE_LIST.packages.flatMap((p) => [p.full, p.promo]);
 
 const NEGATION_BEFORE = /\b(?:no|not|never|can'?t|cannot|won'?t|don'?t|doesn'?t|isn'?t|aren'?t|unable\s+to|without)\s+(?:\w+\s+){0,4}$/i;
@@ -857,7 +860,7 @@ const aboutTheirDeal = (text, match, leadTexts) => {
  * `leadTexts` are the lead's own texts: a dollar amount they brought up first may be repeated back.
  */
 export function liabilityFlags(rawText, { leadTexts = [] } = {}) {
-  const text = straight(rawText);
+  const text = straight(rawText).replace(OUR_PERCENT_OFF, 'our promo');
   if (!text.trim()) return [];
   const flags = [];
   for (const rule of RULES) {

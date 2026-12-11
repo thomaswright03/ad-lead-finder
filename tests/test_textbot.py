@@ -241,14 +241,15 @@ def test_reading_an_order():
 def test_the_order_text_is_fixed_wording_with_our_price_and_our_link():
     order = tb.read_reply(f"<order>{GOOD_ORDER}</order>").order
     text = tb.order_text("Ace Fence", order, "20261207-ab12cd34")
-    assert "$19.19 with your promo code FLYER40 (website price $31.99)" in text and f"{tb.SITE}/pay/20261207-ab12cd34" in text and "bob@acefence.com" in text
+    assert "Your flyer is made and ready to go: Quality flyer for Ace Fence, $19.19 (40% off). Pay here and we'll email it to" in text
+    assert f"{tb.SITE}/pay/20261207-ab12cd34" in text and "bob@acefence.com" in text
     assert len(text) <= tb.MAX_LEN and tb.problem(text) is None
     assert tb.problem(tb.paid_text("bob@acefence.com")) is None
     # The price always comes from the list, whatever the bot was told.
     assert "$52.19" in tb.order_text("Ace", {**order, "package": "animated-3"}, "x")
-    # Tempe sales tax is added at checkout; the text says so (as a percent, never a worked-out amount).
-    assert "plus 1.8% Tempe sales tax" in text
-    assert "más 1.8% de impuesto de Tempe" in tb.order_text("Ace", order, "x", spanish=True)
+    # No code and no tax in the text (Thomas, 2026-12-11): the pay page shows the tax before they pay.
+    assert "promo code" not in text and "tax" not in text and "FLYER40" not in text
+    assert "(40% de descuento). Pague aquí" in tb.order_text("Ace", order, "x", spanish=True)
 
 
 def test_an_email_address_is_not_a_link():
@@ -355,7 +356,7 @@ def test_the_bot_may_talk_about_the_deal_on_their_flyer():
 
 def test_a_three_pack_is_called_flyers_and_a_hand_off_reason_has_one_full_stop():
     three = tb.read_reply('<order>{"package": "animated-3", "service": "pool cleaning", "email": "a@b.co"}</order>').order
-    assert "Your flyers will be emailed to a@b.co." in tb.order_text("Ace Fence", three, "20261208-aaaaaaaa")
+    assert "we'll email them to a@b.co right away" in tb.order_text("Ace Fence", three, "20261208-aaaaaaaa")
     assert "Your flyers are being made" in tb.paid_text("a@b.co", "animated-3")
     assert "Your flyer is being made" in tb.paid_text("a@b.co", "quality") and "Your flyer is being made" in tb.paid_text("a@b.co")
     assert tb.read_reply("HANDOFF: They asked for a discount, which needs Thomas to answer.").handoff.endswith("answer")
@@ -363,11 +364,10 @@ def test_a_three_pack_is_called_flyers_and_a_hand_off_reason_has_one_full_stop()
 
 def test_a_persons_own_promo_code_replaces_the_usual_one_everywhere_the_bot_uses_it():
     order = {"package": "quality", "service": "fence repair", "priceInfo": "", "deal": "", "notes": "", "email": "a@b.co"}
-    assert "with your promo code MIKE40 " in tb.order_text("Ace Fence", order, "x", "MIKE40")
     assert "with promo code MIKE40" in tb.order_summary(order, "x", "MIKE40")
     told = tb.instructions("Ace Fence", "MIKE40")
     assert "MIKE40" in told and tb.PROMO_CODE not in told
-    assert tb.PROMO_CODE in tb.instructions("Ace Fence") and tb.PROMO_CODE in tb.order_text("Ace Fence", order, "x")
+    assert tb.PROMO_CODE in tb.instructions("Ace Fence")
 
 
 def test_the_bot_is_told_which_pictures_went_out():
@@ -399,7 +399,7 @@ def test_the_animation_they_picked_goes_on_the_order():
 def test_the_bot_is_told_that_our_price_comes_last():
     told = tb.instructions("Ace Fence")
     assert "OUR PRICE COMES DEAD LAST" in told and "5. One flyer or the 3-pack" in told
-    assert told.index("4. The email address") < told.index("5. One flyer or the 3-pack")
+    assert told.index("4. A good email for them") < told.index("5. One flyer or the 3-pack")
     assert "Are fence installs and repairs your main thing\n    right now, or something else? And is your company running any promos or specials?" in told
     # Thomas, 2026-12-11: ask about the business, never announce the style.
     assert "ASK ABOUT THEIR BUSINESS, NOT ABOUT THE FLYER" in told and '("Animated it is" is wrong)' in told
@@ -444,8 +444,9 @@ def test_asking_where_to_email_the_flyer_is_not_called_a_promise():
 def test_the_last_question_has_no_price_and_names_the_promo_code():
     told = tb.instructions("Ace Fence")
     assert "OUR PRICE COMES DEAD LAST, AND NOT FROM YOU" in told
-    assert "Last thing: do you want just one, or a 3-pack with three different\n    ones? And we'll be sure to use your promo code FLYER40." in told
-    assert "promo code MIKE40." in tb.instructions("Ace Fence", "MIKE40")
+    # Thomas, 2026-12-11: no code by name, "40% off" instead, and an easy yes for the one they picked.
+    assert "are you good with the 1 animated flyer, or do you want 3 different ones?" in told and "we're doing 40% off right now" in told
+    assert "give the code MIKE40 to type" in tb.instructions("Ace Fence", "MIKE40")
     assert "with both prices" not in told and "if they\nask what something costs, answer in one line" in told
 
 
@@ -518,7 +519,11 @@ def test_an_honest_no_guarantee_answer_can_be_sent():
 
 def test_the_bot_asks_for_a_website_and_whether_this_number_goes_on_the_flyer():
     told = tb.instructions("Ace Fence")
-    assert "website" in told and "number they are texting from should go on the flyer" in told
+    assert "website" in told and "What's a good email for\n     you? And just making sure, is Ace Fence a good name to put on it" in told
+    # Thomas, 2026-12-11: the bot reads their number back, and a different name goes on the flyer.
+    assert "(480) 555-0100" in tb.instructions("Ace Fence", phone="4805550100") and "(480) 555-0100" not in told
+    named = tb.read_reply('<order>{"package": "quality", "service": "fence repair", "email": "a@b.co", "businessName": "Ace Fence & Gates"}</order>')
+    assert named.order["businessName"] == "Ace Fence & Gates"
     r = tb.read_reply('<order>{"package": "quality", "service": "fence repair", "email": "a@b.co", "website": "yes, www.AceFence.com/", "flyerPhone": "no"}</order>')
     assert r.order["website"] == "acefence.com" and r.order["flyerPhone"] == "no"
     assert tb.website("we don't have one") == "" and tb.website("none") == ""
@@ -542,7 +547,7 @@ def test_a_text_order_keeps_the_website_and_the_phone_choice():
 def test_the_bot_never_calls_our_price_a_sale_but_may_repeat_their_own():
     assert tb.problem("All our flyers are on sale this week.")
     assert tb.problem("Got it, your holiday sale goes on the flyer.", ["we are running a holiday sale, 20% off"]) is None
-    assert "promo code" in tb.PRICE and "promo code" in tb.order_text("Ace", {"package": "quality", "email": "a@b.co"}, "x")
+    assert "promo code" in tb.PRICE and "40% off" in tb.order_text("Ace", {"package": "quality", "email": "a@b.co"}, "x")
 
 
 def test_kill_switch_off_writes_no_drafts(monkeypatch):

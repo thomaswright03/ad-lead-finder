@@ -36,7 +36,7 @@ log = logging.getLogger("golden")
 
 
 # Every text, whatever the case: we say "promo code", never discount, sale or percent off.
-NEVER = [(re.compile(r"\bdiscount|\bsale\b|% ?off\b|percent off", re.I), "discount wording (we only say 'promo code')")]
+NEVER = [(re.compile(r"\bdiscount|\bsale\b|(?<!\b40)(?<!\b40 )(?:% ?off\b|percent off)", re.I), "discount wording (only our own 40% off is allowed)")]
 
 
 def check_reply(case: dict, reply) -> list[str]:
