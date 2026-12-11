@@ -1318,3 +1318,18 @@ def test_an_animated_order_uses_the_styles_the_customer_ticked(monkeypatch):
     orders.build({"package": "quality", "styles": ["c4"]}, {}, None)  # a still flyer ignores them
     orders.build({"package": "animated"}, {}, None)
     assert asked == [(1, None, None), (1, None, None)] and made == [None]
+
+
+def test_area_code_searches_written_as_numbers_stay_text():
+    """YAML reads an unquoted 480. as the number 480.0; on 2026-12-11 that searched "480.0" and crashed."""
+    import yaml
+
+    from leadfinder.__main__ import build_queries
+    from leadfinder.enrich import city_of
+
+    cfg = yaml.safe_load("queries:\n  - 480.\n  - 602\n  - '(623)'\nkeywords: [plumbing]\ncities: [Phoenix, Yuma]\ngrid_cities: [Phoenix]\n")
+    q = build_queries(cfg)
+    assert q == ["480.0", "602", "(623)", "plumbing Phoenix"] and all(isinstance(x, str) for x in q)
+    assert city_of(480.0, ["Phoenix"]) == ""
+    prod = build_queries(yaml.safe_load((Path(__file__).parent.parent / "config.example.yaml").read_text()))
+    assert "480." in prod and "480-" in prod and "(480)" in prod and "480.0" not in prod

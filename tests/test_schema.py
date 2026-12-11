@@ -106,9 +106,9 @@ def test_searches_that_keep_finding_nothing_go_last():
         store.db.execute("delete from lead_searches where query like 'zz %%'")
         store.db.execute(
             """insert into lead_searches (query, last_run, runs, ads, leads) values
-               ('zz empty', now() - interval '9 days', 3, 0, 0), ('zz busy', now() - interval '2 days', 3, 40, 1),
+               ('zz empty', now() - interval '9 days', 3, 0, 0), ('zz busy', now() - interval '4 days', 3, 40, 1),
                ('zz once empty', now() - interval '5 days', 1, 0, 0),
-               ('zz recent empty', now() - interval '2 days', 3, 0, 0), ('zz winner', now() - interval '1 day', 4, 60, 8)"""
+               ('zz recent empty', now() - interval '4 days', 3, 0, 0), ('zz winner', now() - interval '5 days', 4, 60, 8)"""
         )
         assert store.order_queries(["zz empty", "zz busy", "zz new", "zz once empty", "zz recent empty", "zz winner"]) == [
             "zz new",
@@ -117,8 +117,8 @@ def test_searches_that_keep_finding_nothing_go_last():
             "zz empty",
             "zz once empty",
         ]
-        # A search already run in the last 20 hours goes to the very end, so the afternoon run does not
-        # repeat the morning's; a search recorded with no ads counts as run (and rests after two).
+        # A search already run in the last 3 days goes to the very end, so later runs do not repeat
+        # the same first page of results; a search recorded with no ads counts as run (and rests after two).
         store.record_searches({"zz this morning": {"ads": 30, "leads": 9}, "zz nothing": {}})
         assert store.order_queries(["zz this morning", "zz nothing", "zz busy", "zz new"]) == ["zz new", "zz busy", "zz this morning", "zz nothing"]
         store.record_searches({"zz nothing": {}})

@@ -10,6 +10,7 @@ from __future__ import annotations
 import asyncio
 import logging
 import random
+import re
 from collections.abc import Awaitable, Callable
 from urllib.parse import urlencode
 
@@ -60,6 +61,13 @@ def page_ads_url(page_id: str, country: str = "US") -> str:
 
 # Seconds spent deliberately waiting (pauses, page settle time), for the run summary.
 waited = [0.0]
+
+# What the last search showed: Facebook's own result count ("~350 results"; None if not shown) and
+# whether it refused to load more ("Rate limit exceeded"). Logged-out visitors get only the first page
+# (about 30 ads) of any search: every "load more" request was refused on 2026-12-11.
+last_search: dict = {"shown": None, "paging_refused": False}
+
+RESULT_COUNT = re.compile(r"~?\s?([\d,]+)\s+results?\b")
 
 
 async def _wait(page: Page, seconds: float) -> None:
@@ -113,7 +121,10 @@ async def scrape_query(
             return
         if "ad_archive_id" in body:
             payloads.extend(loads_fb(body))
+        elif "Rate limit exceeded" in body:  # "load more" refused: scrolling further only wastes time
+            last_search["paging_refused"] = True
 
+    last_search.update(shown=None, paging_refused=False)
     page.on("response", on_response)
     try:
         url = search_url(query, country, start_window_days=start_window_days)
@@ -128,8 +139,13 @@ async def scrape_query(
 
         payloads.extend(await _ssr_payloads(page))
         ads = extract_ads(payloads, query)
+        try:
+            m = RESULT_COUNT.search(await page.inner_text("body"))
+            last_search["shown"] = int(m.group(1).replace(",", "")) if m else None
+        except (PlaywrightError, ValueError) as e:
+            log.debug("result count not read: %s", e)
         idle = 0
-        while len(ads) < max_ads and idle < max_idle_scrolls:
+        while len(ads) < max_ads and idle < max_idle_scrolls and not last_search["paging_refused"]:
             if meta.BUDGET.left() == 0:  # the Meta limit: keep this search's ads, then the run stops
                 meta.BUDGET.hit = True
                 break
@@ -205,6 +221,50 @@ async def fetch_page_contact(page: Page, page_url: str, *, pause: tuple[float, f
     return phone, email, "none"
 
 
+def _more_than_shown(ads: list[Ad]) -> bool:
+    """The last search matched clearly more ads than it showed (Facebook shows only its first page)."""
+    shown = last_search["shown"]
+    return shown is not None and shown > len(ads) + 5
+
+
+async def search_slices(
+    page: Page,
+    query: str,
+    ads: list[Ad],
+    slices: list[tuple[int, int]],
+    *,
+    country: str = "US",
+    max_ads: int = 150,
+    scroll_delay: tuple[float, float] = (1.2, 2.5),
+    pause: tuple[float, float] = (2.0, 4.0),
+) -> list[Ad]:
+    """Reach past the first page of a big search by repeating it with date windows.
+
+    Facebook gives a logged-out visitor only the first ~30 ads of a search and refuses "load more"
+    (Rate limit exceeded). Its date filter means "was running during these days", so each older
+    window matches fewer ads and its first page holds different ones: on 2026-12-11, 11 windows took
+    "call or text Arizona" from 15 companies to 68, and "480-" from 28 to 46. A window whose results
+    all fit on its first page ends the slicing, since every older window matches fewer still.
+    Up to ``max_ads`` ads in all."""
+    if not _more_than_shown(ads):
+        return ads
+    seen = {a.ad_archive_id: a for a in ads}
+    for window in slices:
+        if len(seen) >= max_ads:
+            break
+        await _wait(page, random.uniform(*pause))
+        got = await scrape_query(page, query, country=country, max_ads=max_ads, max_idle_scrolls=1, scroll_delay=scroll_delay, start_window_days=window)
+        added = 0
+        for a in got:
+            if a.ad_archive_id not in seen:
+                seen[a.ad_archive_id] = a
+                added += 1
+        log.info("    window %s-%s days: %d ads, %d new", window[0], window[1], len(got), added)
+        if not _more_than_shown(got):
+            break
+    return list(seen.values())[:max_ads]
+
+
 async def scrape_all(
     queries: list[str],
     *,
@@ -215,6 +275,7 @@ async def scrape_all(
     pause_between_queries: tuple[float, float] = (6.0, 12.0),
     scroll_delay: tuple[float, float] = (1.2, 2.5),
     start_window_days: tuple[int, int] | None = None,
+    slices: list[tuple[int, int]] | None = None,
     on_ads: Callable[[list[Ad], Page], Awaitable[bool]] | None = None,
     on_query: Callable[[str], None] | None = None,
 ) -> list[Ad]:
@@ -223,6 +284,8 @@ async def scrape_all(
     After each search, ``on_ads`` gets the ads not seen earlier in this run, plus
     the browser page so it can look up a company's full ad list.
     If it returns True (e.g. enough leads found), scraping stops.
+    ``slices``: date windows to search again when a search has more results than its first page (see
+    search_slices).
     ``on_query`` is told each search that loaded, even one that showed no ads, so a search that
     finds nothing is remembered too (a failed or blocked search is not)."""
     all_ads: dict[str, Ad] = {}
@@ -238,7 +301,10 @@ async def scrape_all(
         for i, q in enumerate(queries):
             try:
                 new = []
-                for ad in await scrape_query(page, q, country=country, max_ads=max_ads_per_query, scroll_delay=scroll_delay, start_window_days=start_window_days):
+                found = await scrape_query(page, q, country=country, max_ads=max_ads_per_query, scroll_delay=scroll_delay, start_window_days=start_window_days)
+                if slices:
+                    found = await search_slices(page, q, found, slices, country=country, max_ads=max_ads_per_query, scroll_delay=scroll_delay)
+                for ad in found:
                     if ad.ad_archive_id not in all_ads:
                         all_ads[ad.ad_archive_id] = ad
                         new.append(ad)

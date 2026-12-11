@@ -288,3 +288,43 @@ def test_a_search_stops_scrolling_at_the_meta_maximum(monkeypatch):
     page = Counted(ssr=[FIXTURE], on_scroll=[Resp("https://www.facebook.com/api/graphql/", FIXTURE)] * 3)
     ads = asyncio.run(scraper.scrape_query(page, "q", scroll_delay=(0, 0)))
     assert page.visited and ads and budget.hit and len(page.on_scroll) == 3  # loaded, kept its ads, never scrolled
+
+
+def test_refused_load_more_stops_scrolling_and_the_result_count_is_read():
+    """Facebook answers a logged-out "load more" with Rate limit exceeded: stop scrolling at once."""
+    refused = Resp("https://www.facebook.com/api/graphql/", '{"errors":[{"message":"Rate limit exceeded","code":1675004}]}')
+    page = Page(ssr=[FIXTURE], on_scroll=[refused, Resp("https://www.facebook.com/api/graphql/", FIXTURE)], body="~350 results")
+    ads = asyncio.run(scraper.scrape_query(page, "q", max_ads=150, max_idle_scrolls=4, scroll_delay=(0, 0)))
+    assert ads and scraper.last_search == {"shown": 350, "paging_refused": True}
+    assert len(page.on_scroll) == 1, "no second scroll after the refusal"
+
+
+def test_a_big_search_is_repeated_with_date_windows_until_one_fits_on_a_page(monkeypatch):
+    from leadfinder.parse import extract_ads, loads_fb
+
+    all_ads = extract_ads(loads_fb(FIXTURE), "q")
+    assert len(all_ads) >= 5
+    # window -> (ads on its first page, results Facebook says it has)
+    answers = {(7, 14): (all_ads[0:3], 300), (14, 21): (all_ads[2:5], 40), (21, 30): (all_ads[4:5], 1), (30, 45): (all_ads, 1)}
+    asked = []
+
+    async def fake_query(page, q, *, start_window_days=None, **kw):
+        asked.append(start_window_days)
+        got, shown = answers[start_window_days]
+        scraper.last_search.update(shown=shown)
+        return got
+
+    async def no_wait(page, s):
+        return None
+
+    monkeypatch.setattr(scraper, "scrape_query", fake_query)
+    monkeypatch.setattr(scraper, "_wait", no_wait)
+    first = all_ads[:2]
+    scraper.last_search.update(shown=500)
+    got = asyncio.run(scraper.search_slices(None, "q", first, list(answers), max_ads=150))
+    assert asked == [(7, 14), (14, 21), (21, 30)], "stops at the first window whose results fit on one page"
+    assert [a.ad_archive_id for a in got] == [a.ad_archive_id for a in all_ads[:5]], "each ad once"
+
+    asked.clear()
+    scraper.last_search.update(shown=4)
+    assert asyncio.run(scraper.search_slices(None, "q", first, list(answers))) == first and asked == [], "a search that showed everything is not repeated"

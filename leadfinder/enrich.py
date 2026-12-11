@@ -591,7 +591,7 @@ def trade_of(categories: list[str]) -> str:
 
 
 def city_of(search_query: str, cities: list[str]) -> str:
-    q = (search_query or "").lower()
+    q = str(search_query or "").lower()
     return next((c for c in cities if c and c.lower() in q), "")
 
 
