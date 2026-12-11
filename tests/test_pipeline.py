@@ -864,6 +864,21 @@ def test_the_site_is_told_when_an_order_flyer_is_finished(caplog):
 
     assert tell_site("x", "https://example.test", boom) is False  # never fails the run
 
+    # A log never names an order by its id (the id opens the order's pages): the customer number or a fingerprint.
+    from leadfinder.orders import label
+
+    oid = "20261212-0123456789abcdef0123456789abcdef"
+    assert label(oid, 1007) == "WAS-1007"
+    assert label(oid).startswith("order #") and oid[:8] not in label(oid) and oid[-8:] not in label(oid)
+    assert label(oid) == label(oid) != label(oid[:-1] + "0")
+
+    def boom_with_id(url):
+        raise OSError(f"could not open {url}")
+
+    with caplog.at_level("INFO", logger="leadfinder.orders"):
+        assert tell_site(oid, "https://example.test", boom_with_id) is False
+    assert oid not in caplog.text and label(oid) in caplog.text
+
 
 def test_basic_flyer_shows_only_what_the_customer_typed():
     from leadfinder import tiers

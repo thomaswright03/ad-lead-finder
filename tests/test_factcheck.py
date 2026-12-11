@@ -231,7 +231,7 @@ def test_a_spanish_flyer_is_held_when_it_invents_a_promise():
     assert "Language:" not in order_facts(ORDER)
 
 
-def test_one_order_crashing_does_not_stop_or_fail_the_others():
+def test_one_order_crashing_does_not_stop_or_fail_the_others(caplog):
     import json
     import os
 
@@ -257,9 +257,21 @@ def test_one_order_crashing_does_not_stop_or_fail_the_others():
                 raise RuntimeError("this order's flyer run crashed")
             return "failed", [None]
 
+        def build(order, *a, **k):  # noqa: F811 - the crash now carries the order's id in its message
+            if order["id"] == bad:
+                raise RuntimeError(f"this order's flyer run crashed ({bad})")
+            return "failed", [None]
+
         orders.build_all, orders.tell_site, orders.own_photos = build, (lambda *a, **k: True), (lambda *a, **k: [])
-        counts = orders.make_from_db(db, only=None, site_photos=[], limit=50)
+        with caplog.at_level("INFO", logger="leadfinder.orders"):
+            counts = orders.make_from_db(db, only=None, site_photos=[], limit=50)
         assert counts.get("crashed") == 1
+        # The id is the key to the order's pay, thank-you and photo pages: no log line may carry it,
+        # not even inside an error's own words (security check round 4, issue 1).
+        assert bad not in caplog.text and good not in caplog.text
+        assert "the flyer run crashed" in caplog.text and "(order id)" in caplog.text
+        numbers = [n for (n,) in db.execute("select number from orders where id in (%s, %s)", (bad, good)).fetchall()]
+        assert all(f"Order WAS-{n}:" in caplog.text for n in numbers)
         row = lambda oid: db.execute("select flyer_status, flyer_attempts, flyer_claimed_at from orders where id = %s", (oid,)).fetchone()  # noqa: E731
         assert row(bad) == (None, 1, None)  # tried once, claim released, still waiting
         assert row(good)[0] == "failed" and row(good)[1] == 1
