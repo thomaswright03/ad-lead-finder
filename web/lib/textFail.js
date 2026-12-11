@@ -11,8 +11,9 @@ import { failWhy } from './textStatus';
 //     for a cell number while the call is fresh;
 //   - anything else (the phone was off, carrier filtering) is only noted on the lead.
 
-/** Error codes that mean this number will never get a text. */
-export const NEVER_TEXTABLE = ['30005', '30006', '21211', '21614'];
+/** Error codes that mean this number will never get a text. The lookup_ ones come from the line
+ *  check before a first text (lib/lineCheck.js), not from Twilio's report on a text. */
+export const NEVER_TEXTABLE = ['30005', '30006', '21211', '21614', 'lookup_landline', 'lookup_invalid'];
 /** "Phone off or out of service": a number is given up on after this many in a row. */
 const UNREACHABLE = '30003';
 const UNREACHABLE_IN_A_ROW = 2;

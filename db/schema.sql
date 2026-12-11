@@ -133,6 +133,15 @@ create table if not exists text_bad_numbers (
   lead_id bigint,
   at      timestamptz not null default now()
 );
+-- Twilio Lookup's line check of a number before its first text (web/lib/lineCheck.js): mobile,
+-- landline, VoIP and so on. Each number is checked once ($0.008 a check) and kept here for good.
+-- A landline or a number that does not exist also goes on text_bad_numbers.
+create table if not exists line_checks (
+  phone      text primary key,                          -- ten digits
+  line_type  text not null,                             -- Twilio's type (mobile, landline, fixedVoip, ...), 'unknown' or 'invalid'
+  carrier    text,
+  checked_at timestamptz not null default now()
+);
 
 -- Leads added on the calling app's Import page: who agreed to be texted, and where the lead came from.
 alter table leads add column if not exists text_ok boolean not null default false;

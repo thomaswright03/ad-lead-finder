@@ -13,6 +13,9 @@ const CODES = {
   21211: 'it is not a real phone number',
   21614: 'it is not a cell phone',
   21610: 'they replied STOP',
+  // From the line check before a first text (lib/lineCheck.js), not from a text that bounced.
+  lookup_landline: "Twilio's line check says it is a landline",
+  lookup_invalid: "Twilio's line check says it is not a real phone number",
 };
 
 /** The plain-words reason for a Twilio error code, or '' when it has none. @param {unknown} code */

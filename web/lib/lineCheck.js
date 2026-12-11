@@ -1,0 +1,116 @@
+import { sql } from './db';
+import { textFailed } from './textFail';
+import { logged } from './log.js';
+import { failWhy } from './textStatus';
+
+// "Can this number get texts?" asked before the first text, not learned from a failed one
+// (Thomas, 2026-12-11). Twilio Lookup's Line Type Intelligence says whether a number is a cell
+// phone, a landline, an internet (VoIP) line and so on. It costs $0.008 a number, so:
+//   - a number is checked once, ever: the answer is kept in line_checks;
+//   - only right before the first text to it, after every other check has passed, so nothing is
+//     paid for a number we would not have texted anyway;
+//   - never for a number that has already had a text from us or sent us one (it is proven).
+// A landline, or a number Twilio says does not exist, goes the same way as a text that bounced
+// (lib/textFail.js): it is put on text_bad_numbers, nothing is sent, and a call lead comes back to
+// Call today to ask for a cell number. Every other answer (VoIP included: many business lines take
+// texts) lets the text go. If the check itself fails, the text goes too: it is a saving, not a gate.
+// Uses the same Twilio settings as texting (TWILIO_ACCOUNT_SID, TWILIO_AUTH_TOKEN); no new ones.
+
+/** Line types texts cannot reach, with the code text_bad_numbers keeps (words in lib/textStatus.js). */
+export const NOT_TEXTABLE = { landline: 'lookup_landline', invalid: 'lookup_invalid' };
+
+/** What a line type is called on screen. @param {string | null | undefined} type */
+export function lineLabel(type) {
+  if (!type) return '';
+  return (
+    /** @type {Record<string, string>} */ ({
+      mobile: 'Cell phone',
+      landline: 'Landline',
+      fixedVoip: 'Internet phone',
+      nonFixedVoip: 'Internet phone',
+      tollFree: 'Toll-free',
+      voicemail: 'Voicemail line',
+      pager: 'Pager',
+      invalid: 'Not a real number',
+      unknown: 'Line type unknown',
+    })[type] || 'Other line'
+  );
+}
+
+const LOOKUP_TIMEOUT_MS = 6_000;
+
+/**
+ * Asks Twilio Lookup about one ten-digit number. Returns { type, carrier } or null when Twilio
+ * could not be asked or did not answer (nothing is kept then, so the next first text asks again).
+ * @param {string} phone
+ * @param {typeof fetch} [get]
+ */
+export async function lookupLine(phone, get = fetch) {
+  const sid = process.env.TWILIO_ACCOUNT_SID;
+  const token = process.env.TWILIO_AUTH_TOKEN;
+  if (!sid || !token) return null;
+  try {
+    const res = await get(`https://lookups.twilio.com/v2/PhoneNumbers/%2B1${phone}?Fields=line_type_intelligence`, {
+      headers: { authorization: `Basic ${Buffer.from(`${sid}:${token}`).toString('base64')}` },
+      signal: AbortSignal.timeout(LOOKUP_TIMEOUT_MS),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      console.error(`Twilio Lookup refused the line check (${res.status}): ${data.message || ''}`);
+      return null;
+    }
+    if (data.valid === false) return { type: 'invalid', carrier: null };
+    const lti = data.line_type_intelligence || {};
+    return { type: String(lti.type || 'unknown'), carrier: lti.carrier_name ? String(lti.carrier_name).slice(0, 200) : null };
+  } catch (e) {
+    console.error(`Twilio Lookup: the line check failed: ${e.name === 'TimeoutError' ? `no answer in ${LOOKUP_TIMEOUT_MS / 1000} seconds` : e.message}`);
+    return null;
+  }
+}
+
+/** The kept line type of a number, or null when it has not been checked. @param {string | null | undefined} phone */
+export async function lineTypeOf(phone) {
+  if (!phone) return null;
+  const [row] = await sql`select line_type from line_checks where phone = ${phone}`;
+  return row?.line_type || null;
+}
+
+/**
+ * Right before the first text to `phone`: checks its line once. Returns why texts cannot reach it
+ * (and has put it on the Can't text path), or null when the text may go.
+ * @param {string} phone ten digits
+ * @param {{ leadId?: number | null, lookup?: typeof lookupLine }} [opts]
+ */
+export async function checkLineBeforeText(phone, { leadId = null, lookup = lookupLine } = {}) {
+  // Already texted by us, or texted us: the number is proven, nothing to pay for.
+  const [known] = await sql`select 1 from texts where phone = ${phone} limit 1`;
+  if (known) return null;
+  let type = await lineTypeOf(phone);
+  if (!type) {
+    const found = await lookup(phone);
+    if (!found) return null;
+    type = found.type;
+    await sql`insert into line_checks (phone, line_type, carrier) values (${phone}, ${type}, ${found.carrier})
+              on conflict (phone) do update set line_type = excluded.line_type, carrier = excluded.carrier, checked_at = now()`.catch(
+      logged('checkLineBeforeText: keep the answer', null),
+    );
+  }
+  const code = /** @type {Record<string, string>} */ (NOT_TEXTABLE)[type];
+  if (!code) return null;
+  await textFailed({ phone, leadId, code });
+  return type === 'landline' ? 'it is a landline' : 'it is not a real phone number';
+}
+
+/**
+ * For the call card, in one small read: why texts cannot reach this number (as badNumber() in
+ * lib/textFail.js says it) and its checked line type.
+ * @param {string | null | undefined} phone
+ * @returns {Promise<{ cant: string | null, line: string | null }>}
+ */
+export async function numberFacts(phone) {
+  if (!phone) return { cant: null, line: null };
+  const [r] = await sql`select exists (select 1 from text_bad_numbers where phone = ${phone}) as bad,
+    (select code from text_bad_numbers where phone = ${phone}) as code,
+    (select line_type from line_checks where phone = ${phone}) as line`;
+  return { cant: r?.bad ? failWhy(r.code) || 'texts to it are not delivered' : null, line: r?.line || null };
+}
