@@ -2,7 +2,7 @@ import { randomBytes } from 'node:crypto';
 import { sql, today } from './db';
 import { mailOwner, orderAgreedMail } from './mail';
 import { optOutAlreadyRecorded, recordOptOut } from './optout';
-import { consentFor, examplePictures, introPictures } from './consent';
+import { consentFor, examplePictures } from './consent';
 import { textingHours } from './hours.js';
 import { OUTCOMES } from './outcomes';
 import { describeFlags, disallowedLinks, latestStopRequest, liabilityFlags } from './safety';
@@ -130,8 +130,8 @@ async function noteSendFailure(e, by) {
  * that said yes on a call; `consentRequest` is the older "reply YES" wording, also once (history and
  * the bot's 'consent' drafts for a business that texted first, written by leadfinder/textbot.py). And a
  * person (never the bot) may answer a business that texted this number first.
- * `intro` is the owner's "I know them" text (lib/knowThem.js): a first text like `hello`, with the
- * same checks, that also carries the examples, so their answer goes straight to the bot.
+ * `intro` is the owner's "I know them" first question (lib/knowThem.js): a first text like `hello`,
+ * with the same checks. Their answer gets his intro with the examples (lib/inbound.js).
  * `payLink` is the third: the pay link for an order a business just placed on a call, sent by the
  * caller because they asked for it (buyNow in lib/actions.js). Never the bot's, and it needs the
  * same Do Not Call check as a first text. It opens nothing else: later texts still wait for the
@@ -306,7 +306,7 @@ export async function sendDraft(id, body, { by = /** @type {string | null} */ (n
     consentRequest: draft.kind === 'consent',
     hello: draft.kind === 'hello',
     intro: draft.kind === 'intro',
-    pictures: draft.kind === 'intro' ? introPictures() : draft.after?.pictures ? examplePictures() : [],
+    pictures: draft.after?.pictures ? examplePictures() : [],
   });
   if (!res.ok) {
     await sql`update bot_drafts set status = ${res.stopped ? 'dismissed' : 'draft'} where id = ${id}`;
