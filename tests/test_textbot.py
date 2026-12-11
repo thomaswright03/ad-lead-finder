@@ -236,7 +236,7 @@ def test_reading_an_order():
 def test_the_order_text_is_fixed_wording_with_our_price_and_our_link():
     order = tb.read_reply(f"<order>{GOOD_ORDER}</order>").order
     text = tb.order_text("Ace Fence", order, "20261207-ab12cd34")
-    assert "$19.19 with your promo code FLYER40 (regular $31.99)" in text and f"{tb.SITE}/pay/20261207-ab12cd34" in text and "bob@acefence.com" in text
+    assert "$19.19 with your promo code FLYER40 (website price $31.99)" in text and f"{tb.SITE}/pay/20261207-ab12cd34" in text and "bob@acefence.com" in text
     assert len(text) <= tb.MAX_LEN and tb.problem(text) is None
     assert tb.problem(tb.paid_text("bob@acefence.com")) is None
     # The price always comes from the list, whatever the bot was told.

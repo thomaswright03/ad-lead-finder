@@ -10,7 +10,7 @@ export default function Terms() {
     <main id="main" tabIndex={-1} className="wrap page legal">
       <div className="kicker">Terms of service</div>
       <h1 className="page-title">The agreement between you and us.</h1>
-      <p className="muted">Effective December 11, 2026</p>
+      <p className="muted">Effective December 12, 2026</p>
 
       <h3>1. Who this is between</h3>
       <p>
@@ -72,8 +72,9 @@ export default function Terms() {
 
       <h3>8. Text messages</h3>
       <p>
-        We send marketing texts only to numbers whose owner agreed to them, on a call with us or in writing. Some texts are written by an AI assistant. Message and data rates may
-        apply. Reply STOP at any time to stop them. Never send a card number by text: payment is only ever taken on our Stripe pay page.
+        We send marketing texts only to numbers whose owner agreed to them, on a call with us or in writing. Some texts are written by an AI assistant. Message frequency varies
+        with the conversation. Message and data rates may apply. Reply STOP at any time to stop them, or HELP for help (you can also email {mail}). We do not share mobile numbers
+        or texting permission with third parties for their marketing. Never send a card number by text: payment is only ever taken on our Stripe pay page.
       </p>
 
       <h3>9. Our website and examples</h3>

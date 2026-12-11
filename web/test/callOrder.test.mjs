@@ -83,7 +83,7 @@ test('the pay link email to the customer: the price, the link, never "discount"'
   assert.equal(m.to, 'owner@acefence.com');
   assert.equal(m.subject, 'Your pay link from Wright AI Solutions (order WAS-1007)');
   for (const part of [
-    '3 animated flyers for Ace Fence: $52.19 with your promo code FLYER40 (regular $86.99)',
+    '3 animated flyers for Ace Fence: $52.19 with your promo code FLYER40 (website price $86.99)',
     'Pay here: https://wrightaisolutions.org/pay/20261208-abc',
     'never ask for a card number',
     'Your flyers are made',

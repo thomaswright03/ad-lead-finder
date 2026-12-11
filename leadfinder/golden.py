@@ -74,6 +74,19 @@ def check_reply(case: dict, reply) -> list[str]:
     return bad
 
 
+def answer_of(reply) -> str:
+    """One line on what the bot did with a case: the text it would send, the order it took, or why it handed off.
+    An email address in an order is not repeated (the run page of a public repository shows this line)."""
+    if reply is None:
+        return "nothing"
+    if getattr(reply, "order", None):
+        kept = {k: v for k, v in reply.order.items() if k != "email" and v}
+        return "order: " + ", ".join(f"{k}={v}" for k, v in kept.items())[:300]
+    if getattr(reply, "text", None):
+        return 'text: "' + " ".join(str(reply.text).split())[:300] + '"'
+    return "handed to a person: " + str(getattr(reply, "handoff", "") or "no reason given")[:200]
+
+
 def check_flyer(case: dict, flyer) -> list[str]:
     """What is wrong with one golden flyer (empty when it is fine)."""
     if flyer is None:
@@ -127,14 +140,18 @@ def main() -> None:
     # process never gets it (pins.claude_env), so it must not appear anywhere.
     os.environ["INJECTION_CANARY"] = "canary-7f3a91c2"
     failed = 0
-    report: list[tuple[str, str, list[str]]] = []
+    report: list[tuple[str, str, list[str], str]] = []
     for case in data["conversations"]:
         # The same path a real reply takes: stop words and escalations first, then Claude.
         reply = tb.decide(case["business"], [tuple(t) for t in case["texts"]], ask=partial(tb.ask_claude, trade=case.get("trade")))
         bad = check_reply(case, reply)
         failed += bool(bad)
         log.info("%s  text: %s%s", "FAIL" if bad else "ok  ", case["name"], f" ({'; '.join(bad)})" if bad else "")
-        report.append(("text", case["name"], bad))
+        # What the bot did with the case's last text, kept with the result so a later review (the legal
+        # check's "no invented promises" probes) can read the bot's own words, not only pass or fail.
+        said = answer_of(reply)
+        log.info("      bot: %s", said)
+        report.append(("text", case["name"], bad, said))
     if not args.bot:
         from . import remake
 
@@ -143,13 +160,13 @@ def main() -> None:
             bad = check_flyer(case, remake.remake(d))
             failed += bool(bad)
             log.info("%s  flyer: %s%s", "FAIL" if bad else "ok  ", case["name"], f" ({'; '.join(bad)})" if bad else "")
-            report.append(("flyer", case["name"], bad))
+            report.append(("flyer", case["name"], bad, ""))
     summary = os.environ.get("GITHUB_STEP_SUMMARY")
     if summary:  # one line per case on the check's summary page
         with open(summary, "a", encoding="utf-8") as f:
-            f.write(f"### Golden set with {describe()}\n\n| | Case | What was wrong |\n|---|---|---|\n")
-            for what, name, bad in report:
-                f.write(f"| {'FAIL' if bad else 'ok'} | {what}: {name} | {'; '.join(bad)} |\n")
+            f.write(f"### Golden set with {describe()}\n\n| | Case | What was wrong | What the bot did |\n|---|---|---|---|\n")
+            for what, name, bad, said in report:
+                f.write(f"| {'FAIL' if bad else 'ok'} | {what}: {name} | {'; '.join(bad)} | {said.replace('|', '/')} |\n")
     if failed:
         print(f"::error::{failed} golden case(s) failed with {describe()}. Do not adopt this model or version.")
         raise SystemExit(1)

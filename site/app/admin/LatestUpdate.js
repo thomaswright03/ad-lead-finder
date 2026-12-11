@@ -2,14 +2,19 @@
 // reading code. Each round REPLACES this content: the date, the frontend changes first (what you
 // will see and where), then everything that changed.
 export const LATEST = {
-  date: 'December 10, 2026 (security check, round 3 follow-up)',
+  date: 'December 11, 2026 (legal check quick wins)',
   frontend: [
-    'Nothing changes on screen. Run logs on GitHub now show phone numbers as 480-408-xxxx, and the Text bot no longer receives a phone number from the apps (it gets a one-time reference).',
+    'Privacy policy (/privacy), new date December 12, 2026: now also covers phone numbers and websites from Google Maps and business websites, emails, ad screenshots, photos from a customer\'s website, the people who work with us, the address kept to limit sign-in and order attempts, encrypted backups, who sees what, and how long emails and backups are kept. "We delete it then" now says a person deletes it after a monthly reminder.',
+    'Privacy policy and Terms section 8: the texting lines phone carriers expect (numbers and texting permission are not shared for marketing, message frequency varies, reply HELP for help).',
+    'Home page wording: "a flyer built to make people stop" (was "people actually stop for"), "a hook made to stop the scroll" (was "they can\'t scroll past"), "Give your next boost a better ad." (was "Your next boost should bring calls."), "A real photo, never AI art" in the Quality list, and a softer answer under "Why only real photos?".',
+    'Pay page and order agreement for an order with a promo code: "website price" where they said "regular price".',
+    'Terms: new date December 12, 2026; orders save that version.',
+    'Since the last note here, 1.8% Tempe sales tax at checkout also went live (its own pull request).',
   ],
   all: [
-    'Security: the public repo\'s run logs no longer print lead phone numbers, and the "text one number" button no longer puts a number in the workflow input (a one-time reference is stored in the database and deleted when the bot picks it up).',
-    'Security: separate database logins are now supported. app_web (the two websites) and app_jobs (GitHub jobs) can read and write rows but cannot create or drop tables; app_jobs cannot read sign-in sessions or password hashes; app_backup can only read. A new "Apply database schema" workflow creates tables with an owner login kept in one secret (MIGRATE_DATABASE_URL). Until you create those logins, everything keeps working on the single login as before.',
-    'Security: the nightly backup reads with the read-only login when BACKUP_DATABASE_URL is set.',
+    'Legal check of December 10 (32 of 67 met): this round fixes the items that change no behaviour. No change to ordering, paying or flyer making.',
+    'TERMS_VERSION is 2026-12-12 (site/lib/site.js).',
+    'Left as it was: "usually in 2 to 15 minutes" (it is also in the bot\'s texts; it needs real order times behind it).',
   ],
 };
 

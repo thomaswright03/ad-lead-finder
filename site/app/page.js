@@ -21,7 +21,7 @@ export default function Home() {
             Your ad is a phone number on a screenshot. <em>Nobody calls a screenshot.</em>
           </h1>
           <p className="lead">
-            We remake your boosted Facebook and Instagram post into a flyer people actually stop for: your customer&apos;s problem, your price and one real deal, on a real photo.
+            We remake your boosted Facebook and Instagram post into a flyer built to make people stop: your customer&apos;s problem, your price and one real deal, on a real photo.
           </p>
           <div className="cta">
             <Link href="/order?package=quality" className="btn">
@@ -111,7 +111,7 @@ export default function Home() {
             </div>
             <div className="step">
               <h3>We rebuild it</h3>
-              <p>We find the problem your customer feels, a real photo of it, and write a hook they can&apos;t scroll past.</p>
+              <p>We find the problem your customer feels, a real photo of it, and write a hook made to stop the scroll.</p>
             </div>
             <div className="step">
               <h3>You post it</h3>
@@ -167,7 +167,7 @@ export default function Home() {
             </details>
             <details>
               <summary>Why only real photos?</summary>
-              <p>People can spot AI art in a second, and it makes a real business look fake. A real photo of the problem looks like their life, so they stop.</p>
+              <p>AI art is easy to spot and can make a real business look fake. A real photo looks like your customer&apos;s life, which gives them a reason to stop.</p>
             </details>
           </div>
         </div>
@@ -175,7 +175,7 @@ export default function Home() {
 
       <section className="final">
         <div className="wrap">
-          <h2>Your next boost should bring calls.</h2>
+          <h2>Give your next boost a better ad.</h2>
           <p>Send us your ad today. We start on the new one the moment you pay.</p>
           <Link href="/order?package=quality" className="btn">
             Fix my ad for {QUALITY}
