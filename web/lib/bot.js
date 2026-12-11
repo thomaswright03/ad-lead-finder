@@ -10,6 +10,7 @@ import { addNote, addTag, DRIP_DONE, funnel, tagsOf } from './tags';
 import { ensureSchema } from './schema';
 import { optedOut } from './texts';
 import { badNumber, NEVER_TEXTABLE, textFailed } from './textFail';
+import { checkLineBeforeText, lookupLine } from './lineCheck';
 import { paused, PAUSED_WORDS } from './settings';
 import { sendSms, tenDigits, twilioOn } from './twilio';
 import { DNC_WHY, dncFor } from './dnc';
@@ -150,6 +151,9 @@ export async function deliver(
     payLink = false,
     safety = false,
     pictures = /** @type {string[]} */ ([]),
+    // The paid line check before a first text (lib/lineCheck.js). A test that passes its own `send`
+    // gets no real Twilio Lookup unless it passes a `lookup` too.
+    lookup = /** @type {typeof lookupLine | null} */ (send === sendSms ? lookupLine : null),
   } = {},
 ) {
   if (!twilioOn()) return { error: 'Texting is not set up yet (the Twilio settings are missing).' };
@@ -210,6 +214,12 @@ export async function deliver(
       });
       return { error: 'They asked to stop in an earlier text, so nothing was sent. It is recorded now.', stopped: true };
     }
+  }
+  // Last, so nothing is paid for a number refused above: is this a landline? Checked once per
+  // number, and only before its first text (lib/lineCheck.js).
+  if (!confirmStop && !safety && lookup) {
+    const line = await checkLineBeforeText(phone, { leadId, lookup }).catch(logged('deliver: line check', null));
+    if (line) return { error: `Not sent: texts can't reach this number (${line}). Ask them for a cell number and put it in the lead's details.`, stopped: true, badNumber: true };
   }
   let sent;
   let withPictures = (pictures || []).filter(Boolean);
