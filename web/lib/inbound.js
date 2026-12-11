@@ -308,7 +308,10 @@ export async function applyReadings({ send, phone = '' } = {}) {
       });
     } else if (label === 'not_them') {
       let sent = false;
-      if (mode === 'on') sent = Boolean((await deliver(lead.id, NOT_THEM_TEXT, { by: 'Bot', apology: true, ...(send && { send }) })).ok);
+      if (mode === 'on') {
+        const res = await deliver(lead.id, NOT_THEM_TEXT, { by: 'Bot', apology: true, ...(send && { send }) });
+        sent = 'ok' in res && Boolean(res.ok);
+      }
       await sql`update leads set status = 'bad_number', next_follow_up = null, updated_at = now() where id = ${lead.id} and status not in ('do_not_call', 'sold')`;
       await sql`insert into activities (lead_id, outcome, notes, by) values (${lead.id}, 'wrong_number', ${`Answered the first text: ${body.slice(0, 180)}`}, 'Bot')`;
       await addNote(
