@@ -751,6 +751,15 @@ NUDGES = {
         "Hola, soy {name}, hablamos por teléfono sobre sus anuncios de Facebook. ¿Quiere que le mande un par de ejemplos de volantes? (si dice \"ALTO\" o \"STOP\", no le escribimos más)",
         "Hola, soy {name} otra vez. Sin prisa, cuando quiera ver los ejemplos de volantes, contésteme aquí y se los mando.",
     ),
+    # "I know them" in Spanish (FIRST_TEXT_ES / INTRO_TEXT_ES in web/lib/consentWords.js), mine, 2026-12-11.
+    ("es", "ask"): (
+        "Hola, soy {name}. Hago volantes para que los negocios publiquen en sus redes sociales. ¿Quiere que le mande unos ejemplos?",
+        "Sin prisa. Cuando quiera ver los ejemplos de volantes, contésteme aquí y se los mando.",
+    ),
+    ("es", "intro"): (
+        "Hola, solo quería saber si alguno de esos estilos de volante le gustó.",
+        "Sin prisa. Cuando quiera un volante para su negocio, contésteme aquí y lo empiezo.",
+    ),
     ("es", True): (
         "Hola, solo quería saber cómo va lo de su volante. ¿Seguimos donde nos quedamos?",
         "Sin ninguna presión. Cuando esté listo para su volante, contésteme aquí y lo terminamos.",
@@ -781,9 +790,10 @@ def fixed_nudge(texts: list[tuple[str, str]], stage: int, name: str | None = Non
     """Nudge 1 or 2. ``texts`` is the conversation (thread()): whether they ever answered and which
     language it is in decide the wording."""
     replied = any(d == "in" for d, _ in texts)
-    spanish = (bool(texts) and texts[0][0] == "out" and texts[0][1].startswith("Hola, ¿es usted ")) or is_spanish(" ".join(b for d, b in texts if d == "in"))
+    spanish = (bool(texts) and texts[0][0] == "out" and texts[0][1].startswith(("Hola, ¿es usted ", "¿Es usted "))) or is_spanish(" ".join(b for d, b in texts if d == "in"))
     videos = any(INTRO_PICTURES_SENT in b or PICTURES_SENT in b for d, b in texts if d == "out")
-    pair = NUDGES[("en", "intro" if videos else "ask")] if intro and not replied and not spanish else NUDGES[("es" if spanish else "en", replied)]
+    lang = "es" if spanish else "en"
+    pair = NUDGES[(lang, "intro" if videos else "ask")] if intro and not replied else NUDGES[(lang, replied)]
     return Nudge(text=pair[min(max(stage, 1), 2) - 1].replace("{name}", name or nudge_name(None, None)))
 
 

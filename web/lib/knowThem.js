@@ -1,9 +1,10 @@
 import { botMode, deliver } from './bot';
 import { consentFor, introText } from './consent';
-import { FIRST_KEY, FIRST_TEXT, INTRO_KEY, INTRO_MAX, INTRO_TEXT } from './consentWords.js';
+import { FIRST_KEY, FIRST_TEXT, FIRST_TEXT_ES, INTRO_KEY, INTRO_MAX, INTRO_TEXT } from './consentWords.js';
 import { sql } from './db';
 import { DNC_WHY, dncFor } from './dnc';
 import { textingHours } from './hours.js';
+import { isSpanish } from './lang.js';
 import { worked } from './people';
 import { ensureSchema } from './schema';
 import { paused, PAUSED_WORDS } from './settings';
@@ -84,12 +85,12 @@ export async function introRefusal(lead) {
  * @param {{ now?: Date, send?: any }} [opts]
  */
 export async function knowThem(leadId, by, { now = new Date(), send } = {}) {
-  const [lead] = await sql`select id, business, phone, status from leads where id = ${leadId}`;
+  const [lead] = await sql`select id, business, phone, status, post_text from leads where id = ${leadId}`;
   if (!lead) return { error: 'That lead is gone.' };
   const why = await introRefusal(lead);
   if (why) return { error: why };
-  const { text: template } = await firstTemplate();
-  const body = introText(template, lead.business);
+  // A Spanish ad gets the Spanish question (and, when they answer, the Spanish intro: lib/inbound.js).
+  const body = isSpanish(lead.post_text) ? introText(FIRST_TEXT_ES, lead.business) : introText((await firstTemplate()).text, lead.business);
   const phone = tenDigits(lead.phone) || '';
   const now8 = textingHours(now, phone) || (await isTestPhone(phone));
   const mark = async () => {

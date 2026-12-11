@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { FIRST_TEXT, INTRO_PICTURES, INTRO_TEXT, introMessage, introText, STOP_LINE } from '../lib/consentWords.js';
+import { FIRST_TEXT, FIRST_TEXT_ES, INTRO_PICTURES, INTRO_TEXT, introMessage, introText, STOP_LINE } from '../lib/consentWords.js';
 import { DEFAULT_CAP, readCap } from '../lib/firstCapRules.js';
 
 test('"I know them": Thomas\'s intro with the business name filled in, no LLC', () => {
@@ -15,6 +15,14 @@ test('"I know them": Thomas\'s intro with the business name filled in, no LLC', 
 test('"I know them" intro always carries the stop line, unless his wording already says STOP', () => {
   assert.equal(introMessage(INTRO_TEXT, 'Ace Fence LLC'), `Hey ace fence I make flyers for businesses to post on social media. Which of these do you like best? ${STOP_LINE}`);
   assert.equal(introMessage('Hi COMPANY NAME, reply STOP to opt out.', 'Ace Fence'), 'Hi ace fence, reply STOP to opt out.');
+});
+
+test('"I know them" in Spanish: the fixed Spanish question and intro, with the Spanish stop line', () => {
+  assert.equal(introText(FIRST_TEXT_ES, 'Techos García LLC'), '¿Es usted techos garcía?');
+  assert.equal(
+    introMessage(INTRO_TEXT, 'Techos García LLC', { spanish: true }),
+    'Hola techos garcía, hago volantes para que los negocios publiquen en sus redes sociales. ¿Cuál de estos le gusta más? (si dice "ALTO" o "STOP", no le escribimos más)',
+  );
 });
 
 test('first texts a day: 100 unless set, whole numbers 1 to 2000', () => {
@@ -147,6 +155,22 @@ test('"I know them" sends the intro with three videos, then any answer goes stra
     await applyReadings({ send, phone: phones[3] });
     assert.equal(sent.length, n);
     assert.ok((await tagsOf(edited)).includes('ai-needs-human'));
+
+    // A Spanish ad (Thomas, 12-11): the Spanish question, then the Spanish intro with the same videos.
+    const esPhone = `602555${end}5`;
+    phones.push(esPhone);
+    const [es] = await sql`insert into leads (page_id, business, kind, phone, status, post_text)
+      values (${`${tag}-es`}, 'Techos García LLC', 'call', ${esPhone}, 'new', 'Reparación de techos, llame hoy para su cotización gratis') returning *`;
+    ids.push(es.id);
+    await sql`insert into dnc_checks (phone, listed) values (${esPhone}, false) on conflict (phone) do update set listed = false, checked_at = now()`;
+    assert.equal((await knowThem(es.id, 'Thomas Wright', { now: NOON, send })).ok, true);
+    assert.equal(sent.at(-1).body, '¿Es usted techos garcía?');
+    const [{ id: si }] = await sql`insert into texts (lead_id, phone, direction, body) values (${es.id}, ${esPhone}, 'in', 'sí, ¿quién habla?') returning id`;
+    assert.equal(await handleInbound({ lead: es, phone: esPhone, body: 'sí, ¿quién habla?', textId: si, send }), 'reading_answer');
+    await sql`update text_consents set reading = 'them' where phone = ${esPhone}`;
+    await applyReadings({ send, phone: esPhone });
+    assert.match(sent.at(-1).body, /^Hola techos garcía, hago volantes .* \(si dice "ALTO" o "STOP", no le escribimos más\)$/);
+    assert.equal(sent.at(-1).pictures.length, 3);
   } finally {
     await sql`delete from bot_settings where key in ('intro_text', 'intro_first_text')`;
     await sql`delete from text_consents where phone in ${sql(phones)}`;

@@ -133,6 +133,11 @@ def test_the_fixed_nudges():
     hola = [("out", "Hola, ¿es usted Ace Fence o el dueño de Ace Fence?")]
     assert tb.fixed_nudge(hola, 1, "Dave").text.startswith("Hola, soy Dave, hablamos por teléfono")
     assert tb.fixed_nudge(hello + [("in", "¿cuánto cuesta el volante?")], 1).text.startswith("Hola, solo quería saber")
+    # "I know them" in Spanish: the Spanish pair for an unanswered "¿Es usted ...?" (Thomas, 2026-12-11).
+    es_ask = [("out", "¿Es usted techos garcía?")]
+    assert tb.fixed_nudge(es_ask, 1, "Thomas", intro=True).text.startswith("Hola, soy Thomas. Hago volantes")
+    assert tb.fixed_nudge(es_ask, 2, "Thomas", intro=True).text.startswith("Sin prisa. Cuando quiera ver")
+    assert tb.fixed_nudge([("out", "Is this ace fence?")], 1, "Thomas", intro=True).text.startswith("Hey it's Thomas. I make flyers")
     for pair in tb.NUDGES.values():  # every nudge passes the bot's own wording check
         for text in pair:
             assert tb.problem(text.replace("{name}", "Dave")) is None, text

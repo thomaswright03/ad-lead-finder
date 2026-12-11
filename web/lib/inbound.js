@@ -1,5 +1,6 @@
 import { botMode, deliver, startBotRun } from './bot';
 import { afterHello, afterYes, consentFor, examplePictures, introMessage, isHello, isSpanish, recordYes, saysNo, saysYes } from './consent';
+import { isSpanishAsk } from './consentWords.js';
 import { introTemplate } from './knowThem';
 import { sql, today } from './db';
 import { mailOwner } from './mail';
@@ -224,9 +225,13 @@ async function openFirst({ lead, phone, consent, body, textId, tags, mode, send,
       // sent text 1, or whose lead it is when the bot sent it.
       const [own] = first ? await sql`select owner from leads where id = ${lead.id}`.catch(logged('inbound: database read', [])) : [];
       // Answer in the language they used (or the first text was in).
-      const spanish = isSpanish(body) || /^Hola, ¿es usted /.test(String(consent.wording || ''));
+      const spanish = isSpanish(body) || /^Hola, ¿es usted /.test(String(consent.wording || '')) || isSpanishAsk(consent.wording);
       // "I know them": text 2 is the owner's intro (Settings > Text scripts), with the same videos.
-      const next = intro ? introMessage((await introTemplate()).text, lead.business) : first ? afterHello(consent.asked_by, own?.owner, { spanish }) : afterYes({ spanish });
+      const next = intro
+        ? introMessage((await introTemplate()).text, lead.business, { spanish })
+        : first
+          ? afterHello(consent.asked_by, own?.owner, { spanish })
+          : afterYes({ spanish });
       if (mode === 'on') {
         const res = await deliver(lead.id, next, { by: 'Bot', pictures: first ? examplePictures() : [], ...(send && { send }) });
         if (res.ok) await addTag(lead.id, 'ai-outreach-sent');
@@ -264,6 +269,7 @@ async function afterFirst({ lead, body, tags, mode, eligible, consent }) {
 
 /** The one text a business that says "not us" or "wrong number" gets (Thomas, 2026-12-11). */
 export const NOT_THEM_TEXT = 'Sorry about that, have a good day!';
+export const NOT_THEM_TEXT_ES = 'Disculpe la molestia, ¡que tenga buen día!';
 
 /**
  * Acts on the labels the bot run's AI gave answers to an "I know them" first question
@@ -308,15 +314,16 @@ export async function applyReadings({ send, phone = '' } = {}) {
       });
     } else if (label === 'not_them') {
       let sent = false;
+      const sorry = isSpanish(body) || isSpanishAsk(claimed.wording) ? NOT_THEM_TEXT_ES : NOT_THEM_TEXT;
       if (mode === 'on') {
-        const res = await deliver(lead.id, NOT_THEM_TEXT, { by: 'Bot', apology: true, ...(send && { send }) });
+        const res = await deliver(lead.id, sorry, { by: 'Bot', apology: true, ...(send && { send }) });
         sent = 'ok' in res && Boolean(res.ok);
       }
       await sql`update leads set status = 'bad_number', next_follow_up = null, updated_at = now() where id = ${lead.id} and status not in ('do_not_call', 'sold')`;
       await sql`insert into activities (lead_id, outcome, notes, by) values (${lead.id}, 'wrong_number', ${`Answered the first text: ${body.slice(0, 180)}`}, 'Bot')`;
       await addNote(
         lead.id,
-        `The AI read their answer ${quote(body)} as "not them / wrong number". ${sent ? `It sent "${NOT_THEM_TEXT}" and` : 'No text was sent (the bot is not On), and'} the lead is now Wrong number. Nothing more goes to this number.`,
+        `The AI read their answer ${quote(body)} as "not them / wrong number". ${sent ? `It sent "${sorry}" and` : 'No text was sent (the bot is not On), and'} the lead is now Wrong number. Nothing more goes to this number.`,
       );
     } else if (label === 'auto') {
       await addNote(lead.id, `The AI read ${quote(body)} as an automatic message from their texting system, so nothing was sent. The bot waits for a person to answer.`);
