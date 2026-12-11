@@ -45,13 +45,14 @@ from pathlib import Path
 from typing import Any
 
 from . import usage
-from .botprompts import FACTS, HANDOFF_CHECK, INTRO_EXAMPLES, REVIEW, SYSTEM, TEXT_2_EXAMPLES, TWO_EXAMPLES
+from .botprompts import FACTS, FIRST_ANSWER, HANDOFF_CHECK, INTRO_EXAMPLES, REVIEW, SYSTEM, TEXT_2_EXAMPLES, TWO_EXAMPLES
 from .botsql import (
     DIGITS,
     NEED_HELLO,
     NEED_NUDGE,
     NEED_OPENER,
     NEED_PAID,
+    NEED_READING,
     NEED_REPLY,
 )
 from .botsql import DRIP_DONE as DRIP_DONE  # re-exported: botlab and the contract test read it here
@@ -976,7 +977,35 @@ def make_order(db, lead_id: int, order: dict, *, download=None, code: str | None
     return oid
 
 
-def work(db, *, ask=ask_claude, nudge=None, check=ask_handoff, phone: str = "") -> dict:
+READINGS = ("them", "not_them", "auto", "other")
+
+
+def read_label(raw: str | None) -> str:
+    """The one label in Claude's answer (<label>them</label>); anything else is "other", for a person."""
+    m = re.findall(r"<label>\s*([a-z_]+)\s*</label>", str(raw or "").lower())
+    return m[-1] if m and m[-1] in READINGS else "other"
+
+
+def ask_reading(business: str, question: str, answer: str, **kw) -> str | None:
+    """Claude reads their answer to the owner's "Is this ...?" and picks a label. None when it could not run."""
+    prompt = f"Business we texted: {business}\nOur text: {question}\nTheir answer: {answer}\n\nPick the label now."
+    out = claude(prompt, FIRST_ANSWER, feature="first answer", **kw)
+    return None if out is None else read_label(out)
+
+
+def read_answers(db, *, read=ask_reading, phone: str = "") -> int:
+    """Labels every answer to an "I know them" first question that is waiting (NEED_READING). The app
+    acts on the label (web/lib/inbound.js applyReadings). Claude not running: "other", so a person reads it."""
+    n = 0
+    for ten, lead_id, business, question, answer in db.execute(NEED_READING, {"phone": phone, "limit": MAX_REPLIES}).fetchall():
+        label = read(business or "", question or "", hide_card_numbers(answer or "")) or "other"
+        db.execute("update text_consents set reading = %s where phone = %s and reading = 'pending'", (label, ten))
+        log.info("first answer for lead %s read as %s", lead_id, label)
+        n += 1
+    return n
+
+
+def work(db, *, ask=ask_claude, nudge=None, check=ask_handoff, phone: str = "", read=None) -> dict:
     """Writes every draft that is due. Returns counts for the log. `phone` (ten digits) limits it to one lead."""
     m = mode(db)
     done: dict[str, Any] = {
@@ -993,6 +1022,8 @@ def work(db, *, ask=ask_claude, nudge=None, check=ask_handoff, phone: str = "") 
     }
     if m == "off":
         return done
+    if read:
+        done["first_answers"] = read_answers(db, read=read, phone=phone)
     status = "queued" if m == "on" else "draft"
     for lead_id, business in db.execute(NEED_HELLO, {"phone": phone, "limit": MAX_OPENERS}).fetchall():
         save_draft(db, lead_id, "hello", hello(business), status)
@@ -1078,7 +1109,7 @@ def waiting(db, phone: str = "") -> int:
         return 0
     n = sum(
         len(db.execute(q, {"phone": phone, "limit": cap}).fetchall())
-        for q, cap in ((NEED_HELLO, MAX_OPENERS), (NEED_OPENER, MAX_OPENERS), (NEED_REPLY, MAX_REPLIES), (NEED_NUDGE, MAX_NUDGES), (NEED_PAID, MAX_REPLIES))
+        for q, cap in ((NEED_READING, MAX_REPLIES), (NEED_HELLO, MAX_OPENERS), (NEED_OPENER, MAX_OPENERS), (NEED_REPLY, MAX_REPLIES), (NEED_NUDGE, MAX_NUDGES), (NEED_PAID, MAX_REPLIES))
     )
     from .emailbot import emails_waiting  # here, not at the top: emailbot imports this module
 
@@ -1184,7 +1215,13 @@ def main() -> None:
     if ref:
         db.execute("delete from bot_settings where key = %s", (f"kick:{ref}",))
     # What we know about the lead (code, trade, ad, intro) is passed on to ask_claude with the model.
-    done = work(db, phone=phone, ask=lambda b, t, **about: ask_claude(b, t, **about, **kw), check=lambda d: ask_handoff(d, **kw))
+    done = work(
+        db,
+        phone=phone,
+        ask=lambda b, t, **about: ask_claude(b, t, **about, **kw),
+        check=lambda d: ask_handoff(d, **kw),
+        read=lambda b, q, a: ask_reading(b, q, a, **kw),
+    )
     from .emailbot import ask_email, work_emails  # here, not at the top: emailbot imports this module
 
     done.update(work_emails(db, ask=lambda b, e, **about: ask_email(b, e, **about, **kw)) if not phone else {})
@@ -1193,7 +1230,11 @@ def main() -> None:
     queued_email = db.execute("select 1 from emails where direction = 'out' and status = 'queued' limit 1").fetchone()
     # Checked again here: the run may have taken a while, and the switch may have been pressed meanwhile.
     # What was written stays queued; the app sends nothing while paused either (web/lib/bot.js).
-    if app and (queued_email or db.execute("select 1 from bot_drafts where status = 'queued' limit 1").fetchone()) and not stop_if_paused(db, "sending the bot's texts"):
+    if (
+        app
+        and (done.get("first_answers") or queued_email or db.execute("select 1 from bot_drafts where status = 'queued' limit 1").fetchone())
+        and not stop_if_paused(db, "sending the bot's texts")
+    ):
         tell_app(db, app)
     if FAILURES:
         # Shown in red on the run's page in GitHub, and GitHub emails you about a failed run.

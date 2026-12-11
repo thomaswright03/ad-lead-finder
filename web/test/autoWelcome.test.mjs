@@ -15,7 +15,7 @@ test('"I know them": the business\'s automatic opt-in welcome is not a STOP; the
   const { sql } = await import('../lib/db.js');
   const { ensureSchema } = await import('../lib/schema.js');
   const { knowThem } = await import('../lib/knowThem.js');
-  const { handleInbound } = await import('../lib/inbound.js');
+  const { applyReadings, handleInbound } = await import('../lib/inbound.js');
   const { tagsOf } = await import('../lib/tags.js');
   await ensureSchema();
   const tag = `gecko-${Date.now()}`;
@@ -50,7 +50,10 @@ test('"I know them": the business\'s automatic opt-in welcome is not a STOP; the
     const [waiting] = await sql`select yes_at from text_consents where phone = ${phone}`;
     assert.equal(waiting.yes_at, null);
 
-    assert.equal(await reply('Noel P. from Gecko Service Pros Inc.:\n\nYes it is, what can we help you with today?'), 'consent_recorded');
+    assert.equal(await reply('Noel P. from Gecko Service Pros Inc.:\n\nYes it is, what can we help you with today?'), 'reading_answer');
+    // The bot run's AI reads it as them (Thomas, 12-11), then the intro goes.
+    await sql`update text_consents set reading = 'them' where phone = ${phone}`;
+    await applyReadings({ send, phone });
     assert.equal(sent.length, 2);
     assert.equal(sent[1].body, introMessage(INTRO_TEXT, 'Gecko Service Pros'));
     assert.equal(sent[1].pictures.length, 3);

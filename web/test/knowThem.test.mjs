@@ -44,7 +44,7 @@ test('"I know them" sends the intro with three videos, then any answer goes stra
   const { sql } = await import('../lib/db.js');
   const { ensureSchema } = await import('../lib/schema.js');
   const { knowThem, saveFirstTemplate } = await import('../lib/knowThem.js');
-  const { handleInbound } = await import('../lib/inbound.js');
+  const { applyReadings, handleInbound, NOT_THEM_TEXT } = await import('../lib/inbound.js');
   const { tagsOf } = await import('../lib/tags.js');
   await ensureSchema();
   const tag = `knowthem-${Date.now()}`;
@@ -87,7 +87,15 @@ test('"I know them" sends the intro with three videos, then any answer goes stra
     // Their answer opens texting and gets his intro with the three videos (not the call lead's text 2).
     const [lead] = await sql`select * from leads where id = ${ok}`;
     const [{ id: textId }] = await sql`insert into texts (lead_id, phone, direction, body) values (${ok}, ${phones[0]}, 'in', 'yes who is this') returning id`;
-    assert.equal(await handleInbound({ lead, phone: phones[0], body: 'yes who is this', textId, send }), 'consent_recorded');
+    // The AI reads it first (Thomas, 12-11): nothing is sent until a bot run labels it.
+    assert.equal(await handleInbound({ lead, phone: phones[0], body: 'yes who is this', textId, send }), 'reading_answer');
+    assert.equal(sent.length, 1);
+    const [pending] = await sql`select reading, reading_text_id, yes_at from text_consents where phone = ${phones[0]}`;
+    assert.deepEqual({ ...pending, reading_text_id: Number(pending.reading_text_id) }, { reading: 'pending', reading_text_id: Number(textId), yes_at: null });
+    // The bot run's AI says it is them (leadfinder/textbot.py read_answers), then the app acts on it, once.
+    await sql`update text_consents set reading = 'them' where phone = ${phones[0]}`;
+    assert.equal((await applyReadings({ send, phone: phones[0] })).them, 1);
+    await applyReadings({ send, phone: phones[0] });
     assert.equal(sent.length, 2);
     assert.equal(sent[1].body, `Hey pool co 0 I make flyers for businesses to post on social media. Which of these do you like best? ${STOP_LINE}`);
     assert.equal(sent[1].pictures.length, 3);
@@ -122,6 +130,23 @@ test('"I know them" sends the intro with three videos, then any answer goes stra
     await saveFirstTemplate('Hey is this COMPANY NAME?');
     assert.equal((await knowThem(edited, 'Thomas Wright', { now: NOON, send })).ok, true);
     assert.equal(sent.at(-1).body, 'Hey is this pool co 3?');
+
+    // "No, this is Bob's Plumbing": read as not them, one sorry text, the lead becomes Wrong number.
+    const [lead3] = await sql`select * from leads where id = ${edited}`;
+    const [{ id: no }] = await sql`insert into texts (lead_id, phone, direction, body) values (${edited}, ${phones[3]}, 'in', 'No this is Bobs Plumbing') returning id`;
+    assert.equal(await handleInbound({ lead: lead3, phone: phones[3], body: 'No this is Bobs Plumbing', textId: no, send }), 'reading_answer');
+    await sql`update text_consents set reading = 'not_them' where phone = ${phones[3]}`;
+    await applyReadings({ send, phone: phones[3] });
+    assert.equal(sent.at(-1).body, NOT_THEM_TEXT);
+    assert.equal(sent.at(-1).to, phones[3]);
+    const [gone] = await sql`select status from leads where id = ${edited}`;
+    assert.equal(gone.status, 'bad_number');
+    const n = sent.length;
+    // Anything the AI can't place goes to a person, with nothing sent.
+    await sql`update text_consents set reading = 'other' where phone = ${phones[3]}`;
+    await applyReadings({ send, phone: phones[3] });
+    assert.equal(sent.length, n);
+    assert.ok((await tagsOf(edited)).includes('ai-needs-human'));
   } finally {
     await sql`delete from bot_settings where key in ('intro_text', 'intro_first_text')`;
     await sql`delete from text_consents where phone in ${sql(phones)}`;

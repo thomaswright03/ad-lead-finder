@@ -150,6 +150,9 @@ export async function deliver(
     hello = false,
     intro = false,
     payLink = false,
+    // The one fixed "Sorry about that" answer to someone who said text 1 reached the wrong business
+    // (lib/inbound.js applyReadings): it answers their text, so it needs no answer to the first text.
+    apology = false,
     safety = false,
     pictures = /** @type {string[]} */ ([]),
     // The paid line check before a first text (lib/lineCheck.js). A test that passes its own `send`
@@ -186,7 +189,7 @@ export async function deliver(
       }
       if (consent && !payLink)
         return { error: consent.yes_at ? 'Texting is already open for this number.' : 'They already got a first text. Nothing more is sent until they answer it.', stopped: true };
-    } else if (!consent?.yes_at) {
+    } else if (!consent?.yes_at && !apology) {
       const [theyTexted] = fromBot ? [] : await sql`select 1 from texts where phone = ${phone} and direction = 'in' limit 1`;
       if (!theyTexted) {
         return {
