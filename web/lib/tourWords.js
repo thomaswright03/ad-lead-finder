@@ -57,7 +57,11 @@ const STEPS = [
     title: 'Tap what happened',
     text: 'After the call, tap Answered or Didn’t Answer, then what happened. Interested hands them to the texting bot. A wrong tap can be undone for 10 seconds.',
   },
-  { sel: '.lead-in .cc-more', title: 'More about this lead', text: 'Their ad, what is weak about it, and its tags. If a name or number is wrong, the owner or a partner fixes it.' },
+  {
+    sel: '.lead-in .cc-more',
+    title: 'More about this lead',
+    text: 'Their ad, what is weak about it, and its tags. If a name or number is wrong, the owner or a partner fixes it.',
+  },
   { sel: 'main .list', title: 'Up next', text: 'The businesses after this one. Follow-ups that are due come first. Tap one to open its page.' },
   {
     sel: '.side-steps a[href="/texts?step=waiting"]',
