@@ -26,10 +26,11 @@ import { logged } from './log.js';
 // handler: do-not-contact, not the bot's lead, already opted out, a stop request, a person
 // already has it, bot switched off, a reply a person must read, and only then the bot.
 
-export const STOP_CONFIRMATION = `got it, you won't get any more texts from ${process.env.TEXT_COMPANY || 'Wright AI Solutions'}.`;
+// Thomas's wording, 2026-12-11 4:10 PM.
+export const STOP_CONFIRMATION = "got it, you won't get any more texts from me. have a great day.";
 
 /** The same confirmation for a Spanish stop request (ALTO, PARAR, BAJA, ...). */
-export const STOP_CONFIRMATION_ES = `Entendido, no recibirá más mensajes de ${process.env.TEXT_COMPANY || 'Wright AI Solutions'}.`;
+export const STOP_CONFIRMATION_ES = 'Entendido, no recibirá más mensajes míos. Que tenga un buen día.';
 
 const markRead = (textId) => sql`update texts set seen = true where id = ${textId}`;
 const quote = (body) => `"${String(body).slice(0, 500)}"`;

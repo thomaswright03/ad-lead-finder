@@ -5,7 +5,7 @@ name: Golden set
 # page). Never sends anything, and its only database write is the run record below. Needs CLAUDE_CODE_OAUTH_TOKEN.
 # Runs by itself on every pull request that changes what customers get from Claude: the pinned
 # model or version (claude.json), the flyer prompt and skills (prompts/, skills/, the pinned design
-# skill), the flyer code (remake, photos, sitephotos, tiers, orders, factcheck) or the bot (textbot.py). The flyers are only made when the flyer side changed (they take a while
+# skill), the flyer code (remake, photos, sitephotos, tiers, orders, factcheck) or the bot (textbot.py, botprompts.py). The flyers are only made when the flyer side changed (they take a while
 # and use more of the Claude plan). Also runs every Monday on main, and can be started by hand
 # (Actions > Golden set > Run workflow). Runs on main (scheduled or by hand) are recorded in job_runs:
 # the /admin "AI quality check" row shows the latest, and a failure emails the owner.
@@ -17,6 +17,7 @@ on:
       - skills/**
       - scripts/fetch-skills.sh
       - leadfinder/textbot.py
+      - leadfinder/botprompts.py
       - leadfinder/remake.py
       - leadfinder/photos.py
       - leadfinder/sitephotos.py

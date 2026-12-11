@@ -75,6 +75,16 @@ export default async function Report({ searchParams }) {
     [],
   );
   const pct = (a, b) => (b ? `${Math.round((a / b) * 100)}%` : '–');
+  // Texting comes first (Thomas, 2026-12-11: texts, not calls, are the main way leads are worked).
+  // A handful of counts, each on an indexed column, once per page load.
+  const tday = sql`(t.created_at at time zone ${TZ})::date`;
+  const textDays = await safe(
+    sql`
+    select to_char(d, 'Dy Mon DD') as k, count(*) filter (where dir = 'out')::int as n, count(*) filter (where dir = 'in')::int as r
+    from (select ${tday} as d, t.direction as dir from texts t where t.created_at > now() - interval '15 days') x
+    where d > ${t}::date - 14 group by d order by d desc`,
+    [],
+  );
   // One stretch of time at a time (30 days unless picked): the money, three headline numbers, then the six steps as bars.
   const [span, name] = WINDOWS.find(([d]) => String(d) === sp?.days) || WINDOWS[2];
   const within = String(name).toLowerCase();
@@ -88,6 +98,19 @@ export default async function Report({ searchParams }) {
   });
   const stopPct = stops ? shares(STOPS.map(([k]) => stops[k])) : [];
   const top = f ? Math.max(1, ...STEPS.map(([what]) => f[what])) : 1;
+  const from = sql`(${t}::date - ${Number(span) - 1}::int)`;
+  const [tx = {}] = await safe(
+    sql`
+    select (select count(*) from texts t where t.direction = 'out' and ${tday} >= ${from})::int as sent,
+           (select count(*) from texts t where t.direction = 'in' and ${tday} >= ${from})::int as received,
+           (select count(*) from text_consents c where (c.asked_at at time zone ${TZ})::date >= ${from})::int as first,
+           (select count(*) from text_consents c where (c.asked_at at time zone ${TZ})::date >= ${from}
+              and (c.yes_at is not null or exists (select 1 from texts t where t.phone = c.phone and t.direction = 'in' and t.created_at > c.asked_at)))::int as answered,
+           (select count(distinct t.lead_id) from texts t where t.direction = 'in' and t.lead_id is not null and ${tday} >= ${from})::int as talking,
+           (select count(*) from text_optouts o where (o.created_at at time zone ${TZ})::date >= ${from})::int as stopped,
+           (select count(*) from lead_tags g where g.tag = 'ai-order-link-sent' and (g.created_at at time zone ${TZ})::date >= ${from})::int as links`,
+    [],
+  );
   const labels = Object.fromEntries(Object.entries(OUTCOMES).map(([k, o]) => [k, o.label]));
 
   return (
@@ -213,12 +236,51 @@ export default async function Report({ searchParams }) {
             </ol>
           </section>
         )}
+        <h3 className="sub">Texting</h3>
+        <div className="tiles">
+          <div>
+            <CountUp value={tx.first || 0} />
+            <span>first texts sent, {within}</span>
+          </div>
+          <div>
+            <CountUp value={tx.answered || 0} />
+            <span>answered{tx.first ? ` (${pct(tx.answered, tx.first)} of first texts)` : ''}</span>
+          </div>
+          <div>
+            <CountUp value={tx.talking || 0} />
+            <span>businesses texting back, {within}</span>
+          </div>
+          <div>
+            <CountUp value={tx.links || 0} />
+            <span>pay links sent{tx.answered ? ` (${pct(tx.links, tx.answered)} of answered)` : ''}</span>
+          </div>
+          <div>
+            <CountUp value={tx.stopped || 0} />
+            <span>asked to stop{tx.first ? ` (${pct(tx.stopped, tx.first)} of first texts)` : ''}</span>
+          </div>
+          <div>
+            <b>
+              {tx.sent || 0} / {tx.received || 0}
+            </b>
+            <span>texts sent / received, {within}</span>
+          </div>
+        </div>
+        <div className="cols">
+          <section>
+            <h3>Texts sent per day, last 14 days</h3>
+            <Bars rows={textDays} />
+          </section>
+          <section>
+            <h3>Replies per day, last 14 days</h3>
+            <Bars rows={textDays.map((/** @type {{ k: string, r: number }} */ d) => ({ k: d.k, n: d.r }))} />
+          </section>
+        </div>
         <h3 className="sub">Calling</h3>
         <CallStats days={Number(span)} />
         <div className="tiles">
           <div>
             <CountUp value={tot.today || 0} />
-            <span>calls and messages today</span>
+            <span>calls today</span>
           </div>
           <div>
             <CountUp value={tot.week || 0} />
@@ -241,7 +303,7 @@ export default async function Report({ searchParams }) {
         </div>
         <div className="cols">
           <section>
-            <h3>What happened, last 30 days</h3>
+            <h3>Call outcomes, last 30 days</h3>
             <Bars rows={outcomes} labels={labels} />
           </section>
           <section>
@@ -250,7 +312,7 @@ export default async function Report({ searchParams }) {
           </section>
         </div>
         <section>
-          <h3>Calls and messages per day, last 14 days</h3>
+          <h3>Calls per day, last 14 days</h3>
           <Bars rows={days} />
         </section>
       </main>

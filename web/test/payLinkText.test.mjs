@@ -11,7 +11,7 @@ test('the pay link text: who it is, what, the price with the code, the link, the
   assert.equal(
     text,
     "It's Mike, we just spoke on the phone. Your flyer is made and ready to go: Quality flyer for Ace Fence, $19.19 (40% off). " +
-      `Pay here and we'll email it to owner@acefence.com right away: ${payLink('20261208-abc')} (if you say "STOP" we'll leave you alone)`,
+      `Pay here and we'll email it to owner@acefence.com right away: ${payLink('20261208-abc')} (if you say stop, we'll leave you alone)`,
   );
   assert.doesNotMatch(text, /discount|percent|promo code|tax|sale\b/i);
   const three = payLinkText(callOrderData({ id: 'x', lead, order: { ...order, package: 'quality-3' }, code: 'mike10' }));

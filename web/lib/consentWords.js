@@ -49,10 +49,10 @@ export const hello = (business, { spanish = false } = {}) => {
 /** True for a stored first text (as against the written permission request). */
 export const isHello = (wording) => /^(?:Hey is this |Hola, ¿es usted )/.test(String(wording || ''));
 
-/** How every first text to a new number ends. Thomas's wording, 2026-12-07; STOP in quotes since 2026-12-11. */
-export const STOP_LINE = '(if you say "STOP" we\'ll leave you alone)';
+/** How every first text to a new number ends. Thomas's wording, 2026-12-07; lowercase "stop," since 2026-12-11. */
+export const STOP_LINE = "(if you say stop, we'll leave you alone)";
 /** The same line in Spanish. STOP still works, and so do ALTO, PARAR and BAJA (stopRequestReason). */
-const STOP_LINE_ES = '(si dice "ALTO" o "STOP", no le escribimos más)';
+const STOP_LINE_ES = '(si dice alto o stop, no le escribimos más)';
 
 /** "I know them" (Thomas, 2026-12-11): the owner's own intro to a business he knows, sent from the
  *  lead's card. It is the second text, sent with the three videos when they answer FIRST_TEXT. His wording; he can change it on Settings, where it is
@@ -83,9 +83,9 @@ export const introText = (template, business) =>
  */
 export const introMessage = (template, business, { spanish = false } = {}) => {
   if (spanish) return `${introText(INTRO_TEXT_ES, business)} ${STOP_LINE_ES}`;
-  // A wording saved before STOP was put in quotes (Thomas, 2026-12-11) gets the quoted line.
-  const text = introText(template || INTRO_TEXT, business).replace(/\(if you say STOP we'll leave you alone\)/gi, STOP_LINE);
-  return /\bSTOP\b/.test(text) ? text : `${text} ${STOP_LINE}`;
+  // A wording saved with an older stop line gets today's (Thomas, 2026-12-11 4:09 PM: lowercase, no quotes).
+  const text = introText(template || INTRO_TEXT, business).replace(/\(if you say "?STOP"?,? we'll leave you alone\)/gi, STOP_LINE);
+  return text.includes(STOP_LINE) || /\bSTOP\b/.test(text) ? text : `${text} ${STOP_LINE}`;
 };
 
 /** The three Animated examples that go with the intro: short videos of the made-up Dunkwell Pool

@@ -31,8 +31,7 @@ test('only a whole-message yes counts as written permission', () => {
 
 test('the message after their YES carries the site, the promo code and the stop line', () => {
   const after = afterYes();
-  for (const part of ['wrightaisolutions.org', 'FLYER40', '$19.19', 'which style you like best', '(if you say "STOP" we\'ll leave you alone)'])
-    assert.ok(after.includes(part), part);
+  for (const part of ['wrightaisolutions.org', 'FLYER40', '$19.19', 'which style you like best', "(if you say stop, we'll leave you alone)"]) assert.ok(after.includes(part), part);
   assert.ok(after.length <= 320, `too long: ${after.length}`);
   assert.ok(FINE_PRINT.includes('STOP to opt out'));
 });
@@ -64,9 +63,9 @@ test('text 1 asks if it is them, and text 2 says who we are and sends the exampl
   const two = afterHello('Thomas Wright');
   assert.equal(
     two,
-    'It\'s Thomas, we spoke on the phone about your ads. Here are three examples of what we make. Which style do you like best? (if you say "STOP" we\'ll leave you alone).',
+    "It's Thomas, we spoke on the phone about your ads. Here are three examples of what we make. Which style do you like best? (if you say stop, we'll leave you alone).",
   );
-  assert.equal(STOP_LINE, '(if you say "STOP" we\'ll leave you alone)');
+  assert.equal(STOP_LINE, "(if you say stop, we'll leave you alone)");
   for (const not of ['wrightaisolutions.org', 'FLYER40', '$']) assert.ok(!two.includes(not), not);
   assert.ok(afterHello('Bot', 'Mike Jones').startsWith("It's Mike, we spoke"));
   assert.ok(two.length <= 320, String(two.length));
@@ -106,17 +105,17 @@ test('test numbers are read as ten digits, without doubles or junk', async () =>
   assert.deepEqual(readTestPhones(''), []);
 });
 
-test('a Spanish speaker gets the fixed texts in Spanish, with ALTO named as a way to stop', () => {
+test('a Spanish speaker gets the fixed texts in Spanish, with alto named as a way to stop', () => {
   assert.equal(isSpanish('Hola, sí soy yo'), true);
   assert.equal(isSpanish('¿Quién es?'), true);
   assert.equal(isSpanish('yes sounds good'), false);
   assert.equal(isSpanish('ok'), false);
   const text = afterHello('Thomas', '', { spanish: true });
   assert.match(text, /Soy Thomas/);
-  assert.match(text, /ALTO/);
+  assert.match(text, /\balto\b/);
   assert.ok(isHello(hello('Ace Fence LLC', { spanish: true })));
   assert.match(afterYes({ spanish: true }), /Perfecto/);
-  assert.match(afterYes({ spanish: true }), /ALTO/);
+  assert.match(afterYes({ spanish: true }), /\balto\b/);
   assert.equal(saysYes('Sí'), true);
   assert.equal(saysYes('Sí, por favor'), true);
   assert.equal(saysYes('claro'), true);
@@ -131,8 +130,11 @@ test('a Spanish ad is spotted from its post text', () => {
   assert.equal(isSpanish(null), false);
 });
 
-test('an intro saved with the old unquoted stop line sends the quoted one', async () => {
+test("an intro saved with an older stop line sends today's, once", async () => {
   const { introMessage, STOP_LINE } = await import('../lib/consentWords.js');
   const out = introMessage("Hey COMPANY NAME, take a look (if you say STOP we'll leave you alone)", 'Ace Fence');
-  assert.ok(out.endsWith(STOP_LINE) && !out.includes('say STOP'), out);
+  assert.ok(out.endsWith(STOP_LINE) && !out.includes('say STOP') && out.indexOf(STOP_LINE) === out.lastIndexOf(STOP_LINE), out);
+  const quoted = introMessage('Hey COMPANY NAME, take a look (if you say "STOP" we\'ll leave you alone)', 'Ace Fence');
+  assert.equal(quoted, `Hey ace fence, take a look ${STOP_LINE}`);
+  assert.equal(STOP_LINE, "(if you say stop, we'll leave you alone)");
 });
