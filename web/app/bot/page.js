@@ -15,6 +15,7 @@ import { testPhones } from '@/lib/testNumbers';
 import { fmtTime, sql } from '@/lib/db';
 import { twilioOn } from '@/lib/twilio';
 import { logged } from '@/lib/log';
+import { lockedSql } from '@/lib/closer';
 
 export const dynamic = 'force-dynamic';
 export const metadata = { title: 'Bot and Needs you' };
@@ -37,17 +38,19 @@ export default async function Bot() {
   const sales = (await seenLevel()) === 'sales';
   const stopped = partner ? await paused().catch(logged('bot page: paused()', false)) : false;
   const tests = owner ? await testPhones() : [];
+  // A partner does not see the owner's own "I know them" leads (lib/closer.js).
+  const hide = (await seenLevel()) === 'owner' ? sql`` : sql`and not ${lockedSql()}`;
   const drafts = await sql`
     select d.id, d.kind, d.body, d.status, d.created_at, l.id as lead_id, l.ref, l.business,
            (select t.body from texts t where t.id = d.reply_to) as answers,
            (select t.direction from texts t where t.id = d.reply_to) as answers_dir
     from bot_drafts d join leads l on l.id = d.lead_id
-    where d.status in ('draft', 'queued') order by d.id`;
+    where d.status in ('draft', 'queued') ${hide} order by d.id`;
   await tagOrders().catch(logged('bot page: tagOrders()', 0));
   const held = await sql`
     select l.id, l.ref, l.business, l.phone, l.bot_hold, array_agg(g.tag order by g.created_at) as tags
     from lead_tags g join leads l on l.id = g.lead_id
-    where g.tag in ${sql(NEEDS_PERSON)} group by l.id order by max(g.created_at) desc limit 100`;
+    where g.tag in ${sql(NEEDS_PERSON)} ${hide} group by l.id order by max(g.created_at) desc limit 100`;
   const [funnel] = await sql`select
     count(*) filter (where event = 'reached')::int as reached,
     count(*) filter (where event = 'responded')::int as responded,

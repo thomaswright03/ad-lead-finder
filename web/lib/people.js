@@ -48,7 +48,7 @@ export async function personByName(name) {
 
 export async function listPeople() {
   await peopleTables();
-  return sql`select key, name, rate, code, active, access, email, phone, pay_method, pay_handle, pass_hash is not null as has_password,
+  return sql`select key, name, rate, closer_rate, code, active, access, email, phone, pay_method, pay_handle, pass_hash is not null as has_password,
                     setup_expires > now() and setup_hash is not null as link_open from people order by created_at`;
 }
 
@@ -323,7 +323,7 @@ const cents = (price) => Math.round(Number(price) * 100) || 0;
 export async function creditPaidOrders() {
   await peopleTables();
   // Only a partner's own code earns (Thomas, 2026-12-11: salespeople do not get promo codes).
-  const people = await sql`select key, name, rate, case when access = 'partner' then code end as code, active from people`;
+  const people = await sql`select key, name, rate, closer_rate, case when access = 'partner' then code end as code, active from people`;
   if (!people.length) return 0;
   const orders = await sql`
     select o.id, o.data from orders o left join payouts p on p.order_id = o.id
@@ -371,14 +371,30 @@ export async function creditPaidOrders() {
     const credit = creditFor({ order: data, touches: await touchesFor(lead?.id), people, repeat: Boolean(earlier) });
     const amount = cents(data.price);
     if (!credit || amount <= 0) continue;
-    const why = credit.basis === 'code' ? `Used the code ${credit.person.code}` : `${KINDS[credit.kind]} ${dayTime(credit.at)}`;
+    // A lead this person took from "Interested, never bought" before the sale earns their closer
+    // share, when the owner set one (lib/closer.js, Thomas 2026-12-11).
+    const closer = credit.basis === 'lead' && lead ? await closerShare(lead.id, credit.person, data.paidAt) : null;
+    const rate = closer ?? credit.person.rate;
+    const why = credit.basis === 'code' ? `Used the code ${credit.person.code}` : `${KINDS[credit.kind]} ${dayTime(credit.at)}${closer == null ? '' : ', closer share'}`;
     await sql`insert into payouts (order_id, person, lead_id, basis, amount_cents, rate, cents, paid_at, why)
-              values (${id}, ${credit.person.key}, ${lead?.id ?? null}, ${credit.basis}, ${amount}, ${credit.person.rate},
-                      ${Math.round((amount * credit.person.rate) / 100)}, ${data.paidAt}, ${why})
+              values (${id}, ${credit.person.key}, ${lead?.id ?? null}, ${credit.basis}, ${amount}, ${rate},
+                      ${Math.round((amount * rate) / 100)}, ${data.paidAt}, ${why})
               on conflict (order_id) do nothing`;
     made += 1;
   }
   return made;
+}
+
+/**
+ * The closer share for this sale, or null: the person took this lead from "Interested, never bought"
+ * (tag closer-taken, added_by them) before it was paid, and has a closer_rate.
+ * @param {number} leadId @param {{ key: string, closer_rate?: number | null }} person @param {string} paidAt
+ */
+async function closerShare(leadId, person, paidAt) {
+  if (person.closer_rate == null) return null;
+  const [took] = await sql`select 1 from lead_tags where lead_id = ${leadId} and tag = 'closer-taken'
+                             and lower(trim(added_by)) = ${person.key} and created_at <= ${paidAt}::timestamptz`;
+  return took ? Number(person.closer_rate) : null;
 }
 
 /** The owner credits an order to a person by hand (or moves it to someone else). */

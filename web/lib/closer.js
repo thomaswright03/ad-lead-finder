@@ -1,0 +1,96 @@
+import { sql } from './db';
+import { ensureSchema } from './schema';
+import { addNote, addTag } from './tags';
+import { reassign } from './people';
+import { TAKEN_TAG } from './closerRules.js';
+
+// "Interested, never bought" (Thomas, 2026-12-11): the list under Order by text that Drew works.
+// Which leads are on it is the database function closer_listed() (db/schema.sql), with the rules in
+// lib/closerRules.js. The owner's own "I know them" leads are closed to everyone else until they are
+// on it (closer_locked()). Everything here is read only when a page opens: no polling, and only the
+// few columns each row shows, so it costs little Neon transfer.
+
+/** SQL: true when this lead (alias l) is closed to anyone but the owner. */
+export const lockedSql = () => sql`public.closer_locked(l.id)`;
+
+/** Is this one lead closed to anyone but the owner? @param {number} id */
+export async function isLocked(id) {
+  if (!id) return false;
+  await ensureSchema();
+  const [r] = await sql`select public.closer_locked(${id}) as locked`;
+  return Boolean(r?.locked);
+}
+
+/** Is the lead with this phone number closed to anyone but the owner? @param {string} phone ten digits */
+export async function phoneLocked(phone) {
+  if (!phone) return false;
+  await ensureSchema();
+  const [r] = await sql`select bool_or(public.closer_locked(l.id)) as locked from leads l
+                        where right(regexp_replace(coalesce(l.phone, ''), '\\D', '', 'g'), 10) = ${phone}`;
+  return Boolean(r?.locked);
+}
+
+/** The ids of every lead closed to anyone but the owner, among these ids. @param {number[]} ids */
+export async function lockedAmong(ids) {
+  const list = [...new Set(ids.map(Number).filter(Boolean))];
+  if (!list.length) return new Set();
+  await ensureSchema();
+  const rows = await sql`select l.id from leads l where l.id in ${sql(list)} and ${lockedSql()}`;
+  return new Set(rows.map((/** @type {any} */ r) => Number(r.id)));
+}
+
+/**
+ * The list: leads on it nobody took yet, and leads already taken from it that are still open.
+ * Only the columns a row shows.
+ */
+export async function closerLeads() {
+  await ensureSchema();
+  return sql`
+    with c as (
+      select l.id, l.ref, l.business, l.phone, l.owner, l.trade, l.city, l.status,
+             right(regexp_replace(coalesce(l.phone, ''), '\\D', '', 'g'), 10) as d,
+             (select g.added_by from lead_tags g where g.lead_id = l.id and g.tag = ${TAKEN_TAG}) as taken_by,
+             (select g.created_at from lead_tags g where g.lead_id = l.id and g.tag = ${TAKEN_TAG}) as taken_at
+      from leads l
+      where (l.text_ok or exists (select 1 from texts t where t.lead_id = l.id))
+        and (exists (select 1 from lead_tags g where g.lead_id = l.id and g.tag = ${TAKEN_TAG})
+             or public.closer_listed(l.id))
+    )
+    select c.*, coalesce((select array_agg(g.tag) from lead_tags g where g.lead_id = c.id), '{}') as tags,
+           s.replies, s.last_at, left(s.last_in, 160) as last_in, public.closer_intro(c.id) as intro,
+           exists (select 1 from orders o where o.data->>'leadId' = c.id::text and o.status = 'paid') as paid
+    from c
+    left join lateral (
+      select count(*) filter (where t.direction = 'in')::int as replies, max(t.created_at) as last_at,
+             (array_agg(t.body order by t.created_at desc, t.id desc) filter (where t.direction = 'in'))[1] as last_in
+      from texts t where t.phone = c.d) s on true
+    order by c.taken_at is not null, s.last_at desc
+    limit 200`;
+}
+
+/**
+ * Someone takes a lead from the list: it is theirs from now on (Thomas, 2026-12-11: "Drew owns it on
+ * take"), so a sale is credited to them at their closer share (lib/people.js). Only a lead that is
+ * on the list and not taken yet.
+ * @param {number} id @param {string} by
+ * @returns {Promise<{ ok?: boolean, error?: string }>}
+ */
+export async function takeLead(id, by) {
+  const name = String(by || '').trim();
+  if (!id || !name) return { error: 'Nothing to take.' };
+  await ensureSchema();
+  const [lead] = await sql`select l.business, l.owner, public.closer_listed(l.id) as listed,
+      (select g.added_by from lead_tags g where g.lead_id = l.id and g.tag = ${TAKEN_TAG}) as taken_by
+    from leads l where l.id = ${id}`;
+  if (!lead) return { error: 'That lead is gone.' };
+  if (lead.taken_by) return { error: `${lead.taken_by} already took this lead.` };
+  if (!lead.listed) return { error: 'This lead is no longer on the list (they texted, bought or were closed). Reload the page.' };
+  if (!(await addTag(id, TAKEN_TAG, { by: name }))) return { error: 'Someone took this lead a moment ago. Reload the page.' };
+  await reassign(id, name);
+  await addNote(
+    id,
+    `${name} took this lead from Interested, never bought${lead.owner && lead.owner !== name ? ` (it was ${lead.owner}'s)` : ''}. It is ${name}'s now, and a sale counts for ${name}.`,
+    { by: name },
+  );
+  return { ok: true };
+}

@@ -172,6 +172,7 @@ export default async function Payouts({ searchParams }) {
                 </h2>
                 <span className="pay-terms">
                   <span className="pill">{p.rate}% of each sale</span>
+                  {p.closer_rate != null && <span className="pill">{p.closer_rate}% on leads taken from Interested, never bought</span>}
                   {p.code && p.access === 'partner' ? <span className="pill code">code {p.code}</span> : null}
                 </span>
               </div>
@@ -315,7 +316,16 @@ export default async function Payouts({ searchParams }) {
               )}
               {owner && (
                 <PersonTools
-                  person={{ key: p.key, name: p.name, rate: p.rate, active: p.active, access: p.access, hasPassword: p.has_password, linkOpen: p.link_open }}
+                  person={{
+                    key: p.key,
+                    name: p.name,
+                    rate: p.rate,
+                    closerRate: p.closer_rate,
+                    active: p.active,
+                    access: p.access,
+                    hasPassword: p.has_password,
+                    linkOpen: p.link_open,
+                  }}
                   others={everyone.filter((/** @type {any} */ o) => o.key !== p.key && o.active).map((/** @type {any} */ o) => o.name)}
                 />
               )}

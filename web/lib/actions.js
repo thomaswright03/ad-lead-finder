@@ -64,7 +64,8 @@ import { recoverLostScreenshots } from './recoverShots';
 import { knowThem } from './knowThem';
 import { logged } from './log.js';
 import { PAUSED_WORDS, paused } from './settings';
-import { acting, leadGuard, needsYouGuard, salesRefused } from './access';
+import { acting, leadGuard, lockGuard, needsYouGuard, salesRefused } from './access';
+import { takeLead } from './closer';
 import { quietHoursRefusal } from './leadTime';
 import { followUpRefusal, tagRefusal } from './accessRules';
 
@@ -415,6 +416,7 @@ export async function savePhone(form) {
   await requireAuth();
   if (await salesRefused()) return; // salespeople do not edit leads (Thomas, 2026-12-11)
   const id = Number(form.get('lead_id'));
+  if (await lockGuard({ id })) return; // the owner's own "I know them" lead (lib/closer.js)
   const m = String(form.get('phone') || '')
     .replace(/\D/g, '')
     .match(/^1?(\d{3})(\d{3})(\d{4})$/);
@@ -540,9 +542,12 @@ export async function approveDraft(form) {
   if (!id) return;
   if (form.get('do') === 'dismiss') {
     await botTables();
+    const [mine] = await sql`select lead_id from bot_drafts where id = ${id}`;
+    if (mine && (await lockGuard({ id: mine.lead_id }))) return;
     await sql`update bot_drafts set status = 'dismissed' where id = ${id} and status in ('draft', 'queued')`;
   } else {
     const [draft] = await sql`select lead_id from bot_drafts where id = ${id}`;
+    if (draft && (await lockGuard({ id: draft.lead_id }))) return;
     const res = await sendDraft(id, String(form.get('body') || ''), { by: await who() });
     if (draft && !res?.error) await worked(draft.lead_id, await who(), 'text');
   }
@@ -555,7 +560,7 @@ export async function approveEmailDraft(form) {
   if (await salesRefused()) return;
   const id = Number(form.get('draft_id'));
   const leadId = Number(form.get('lead_id'));
-  if (!id || !leadId) return;
+  if (!id || !leadId || (await lockGuard({ id: leadId }))) return;
   await botTables();
   if (form.get('do') === 'dismiss') {
     await sql`update emails set status = 'dismissed' where id = ${id} and direction = 'out' and status in ('draft', 'queued')`;
@@ -572,7 +577,7 @@ export async function releaseHold(form) {
   await requireAuth();
   if (await salesRefused()) return; // taking ai-needs-human off is the owner's and partners' (Thomas, 2026-12-11)
   const id = Number(form.get('lead_id'));
-  if (!id) return;
+  if (!id || (await lockGuard({ id }))) return;
   await removeTag(id, 'ai-needs-human');
   await addNote(id, 'Given back to the bot.', { by: await who() });
   await worked(id, await who(), 'takeover');
@@ -666,7 +671,7 @@ export async function toggleStar(form) {
   await requireAuth();
   if (await salesRefused()) return; // the inbox is read only for salespeople (Thomas, 2026-12-11)
   const id = Number(form.get('lead_id'));
-  if (!id) return;
+  if (!id || (await lockGuard({ id }))) return;
   await botTables();
   await sql`update leads set starred = not starred where id = ${id}`;
   revalidatePath('/texts');
@@ -694,6 +699,8 @@ export async function clearConversation(_prev, form) {
   if (no) return { error: no };
   const phone = tenDigits(form.get('phone'));
   if (!phone) return { error: 'No conversation picked.' };
+  const locked = await lockGuard({ phone });
+  if (locked) return { error: locked };
   const pin = await pinOrOwnPassword(form);
   if (!pin.ok) return { error: pin.error };
   await botTables();
@@ -773,7 +780,7 @@ export async function answerNow(form) {
   await requireAuth();
   if (await salesRefused()) return;
   const phone = tenDigits(form.get('phone'));
-  if (!phone) return;
+  if (!phone || (await lockGuard({ phone }))) return;
   await botTables();
   if (await runAllowed('answer_now')) await startBotRun({ phone });
   revalidatePath('/texts');
@@ -788,6 +795,8 @@ export async function saveDetails(_prev, form) {
   const no = await salesRefused();
   if (no) return { error: no };
   const id = Number(form.get('lead_id'));
+  const locked = await lockGuard({ id });
+  if (locked) return { error: locked };
   const business = String(form.get('business') || '')
     .trim()
     .slice(0, 120);
@@ -852,6 +861,8 @@ export async function deleteLead(_prev, form) {
   if (no) return { error: no };
   const id = Number(form.get('lead_id'));
   if (!id) return { error: 'No lead picked.' };
+  const locked = await lockGuard({ id });
+  if (locked) return { error: locked };
   const pin = await pinOrOwnPassword(form);
   if (!pin.ok) return { error: pin.error };
   await botTables();
@@ -921,7 +932,11 @@ export async function changePerson(_prev, form) {
   } else {
     const rate = Number(form.get('rate'));
     if (!Number.isInteger(rate) || rate < 0 || rate > 90) return { error: 'The share is a whole number from 0 to 90.' };
-    await sql`update people set rate = ${rate} where key = ${person.key}`;
+    // The share on leads taken from "Interested, never bought" (lib/closer.js); empty = their usual share.
+    const typed = String(form.get('closer_rate') ?? '').trim();
+    const closer = typed === '' ? null : Number(typed);
+    if (closer !== null && (!Number.isInteger(closer) || closer < 0 || closer > 90)) return { error: 'The closer share is a whole number from 0 to 90, or empty.' };
+    await sql`update people set rate = ${rate}, closer_rate = ${closer} where key = ${person.key}`;
   }
   revalidatePath('/payouts');
   return { saved: Date.now() };
@@ -1078,7 +1093,7 @@ export async function lockPayoutsAction() {
 export async function keepHoldAction(/** @type {number} */ id) {
   await requireAuth();
   const n = Number(id);
-  if (!Number.isInteger(n) || n <= 0) return false;
+  if (!Number.isInteger(n) || n <= 0 || (await lockGuard({ id: n }))) return false;
   const { keepHold } = await import('./holds');
   return keepHold(sql, n, await who(), { anyLead: (await acting()).level === 'owner' });
 }
@@ -1161,5 +1176,21 @@ export async function knowThemAction(_prev, form) {
   await botTables();
   const res = await knowThem(id, await who());
   revalidatePath('/', 'layout');
+  return res;
+}
+
+/**
+ * "Take it" on Interested, never bought (lib/closer.js): the lead becomes the taker's, and a sale on
+ * it earns their closer share. The owner and partners; not salespeople.
+ * @param {unknown} _prev @param {FormData} form
+ */
+export async function takeCloserLead(_prev, form) {
+  await requireAuth();
+  const no = await salesRefused();
+  if (no) return { error: no };
+  const { s } = await acting();
+  if (s.viewing) return { error: VIEWING_BLOCKED };
+  const res = await takeLead(Number(form.get('lead_id')), await who());
+  revalidatePath('/closer');
   return res;
 }

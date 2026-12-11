@@ -354,6 +354,18 @@ const GUIDE = [
         only: ['owner', 'partner'],
       },
       {
+        id: 'closer',
+        name: 'Interested, never bought',
+        what: 'To close businesses that texted back with interest, then went quiet without buying.',
+        how: [
+          'Open Order by text, then Interested, never bought.',
+          'Each row says why it is there and what they said last. Tap Take it to make the lead yours.',
+          'Call them, or open the texts, and close the sale. A sale on a lead you took is yours, at your closer share.',
+        ],
+        tip: 'A business shows up 3 quiet days after the bot’s last nudge. Leads that only got the owner’s “I know them” first text stay his until they answer with interest.',
+        only: ['owner', 'partner'],
+      },
+      {
         id: 'bot-mode',
         name: 'Turning the bot on or off',
         what: 'To choose how much the texting bot does by itself.',

@@ -6,6 +6,7 @@ import Timeline from '@/components/Timeline';
 import Undo from '@/components/Undo';
 import { requireAuth } from '@/lib/auth';
 import { acting, seenLevel } from '@/lib/access';
+import { isLocked } from '@/lib/closer';
 import { leadCols, sql } from '@/lib/db';
 import { logged } from '@/lib/log';
 import { safeTimeline } from '@/lib/timeline';
@@ -38,6 +39,8 @@ export default async function Lead({ params }) {
   const [lead] = await sql`select ${sql.unsafe(await leadCols())} from leads l where l.ref = ${ref}`;
   if (!lead) notFound();
   const id = lead.id;
+  // The owner's own "I know them" lead is not anyone else's to open (lib/closer.js).
+  if ((await seenLevel()) !== 'owner' && (await isLocked(id))) notFound();
   const sales = (await seenLevel()) === 'sales'; // no PIN box for salespeople (Thomas, 2026-12-11)
   const own = (await acting()).level === 'partner'; // a partner deletes with their own password, not the PIN
   // A paid flyer for this lead stuck on "needs a photo": link straight to its page.
