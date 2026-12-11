@@ -10,7 +10,7 @@ export default function Privacy() {
     <main id="main" tabIndex={-1} className="wrap page legal">
       <div className="kicker">Privacy policy</div>
       <h1 className="page-title">What we collect and what we do with it.</h1>
-      <p className="muted">Effective December 8, 2026</p>
+      <p className="muted">Effective December 12, 2026</p>
 
       <h3>Who we are</h3>
       <p>
@@ -21,7 +21,8 @@ export default function Privacy() {
       <ul>
         <li>
           <strong>When you order:</strong> your name, mobile number, email, business name, the area you serve, what you sell, your prices and deal, any notes, your Facebook page
-          link, and the ad screenshots and photos you upload.
+          link, your website, and the ad screenshots and photos you upload. If you give us your website, we may also use photos of your work from it as the background of your
+          flyer.
         </li>
         <li>
           <strong>When you pay:</strong> you pay on Stripe&apos;s page. We never receive your card number. Stripe tells us whether the payment went through.
@@ -31,19 +32,31 @@ export default function Privacy() {
           permission to be texted or your request to stop.
         </li>
         <li>
-          <strong>From public ads:</strong> to find businesses we may be able to help, we read ads that businesses run publicly on Facebook and Instagram. From those we keep the
-          business name, the phone number shown in the ad, the city, the type of business, and the ad&apos;s text and picture.
+          <strong>From public sources:</strong> to find businesses we may be able to help, we read ads that businesses run publicly on Facebook and Instagram, including screenshots
+          of such ads. From those we keep the business name, the city, the type of business, and the ad&apos;s text and picture. We keep the business&apos;s phone number and
+          website from the ad, from the business&apos;s own website or from its public Google Maps listing.
         </li>
         <li>
-          <strong>Automatically:</strong> our hosting provider logs your IP address and browser type when you load a page. This site uses no advertising or analytics trackers. The
-          only cookies are the ones that keep our own staff signed in.
+          <strong>When we email:</strong> your email address if you give it to us, the emails you send us and the emails we send you, and whether you unsubscribed.
+        </li>
+        <li>
+          <strong>People who work with us:</strong> for our salespeople and partners we keep their name, email, phone number, sign-in details, a photo if they add one, the calls
+          and sales they made, and how they want to be paid.
+        </li>
+        <li>
+          <strong>Automatically:</strong> our hosting provider logs your IP address and browser type when you load a page. For a short time we also keep the address a sign-in or
+          order attempt came from, to limit repeated attempts. This site uses no advertising or analytics trackers. The only cookies are the ones that keep our own staff signed in.
         </li>
       </ul>
 
       <h3>Why we use it</h3>
       <ul>
         <li>To make and deliver the flyer you ordered, take payment and answer your questions.</li>
-        <li>To contact businesses about our service. We send marketing texts only to a number whose owner agreed to them, on a call with us or in writing.</li>
+        <li>
+          To contact businesses about our service by phone, text and email, and to prepare for that: we may draft an example flyer from a business&apos;s public ad before we call.
+          We send marketing texts only to a number whose owner agreed to them, on a call with us or in writing.
+        </li>
+        <li>To credit and pay the people who work with us for the sales they make.</li>
         <li>To keep records of orders, and of who has asked us not to contact them.</li>
         <li>To keep the site working and stop misuse.</li>
       </ul>
@@ -62,15 +75,22 @@ export default function Privacy() {
       </p>
 
       <h3>Who receives it</h3>
-      <p>We do not sell personal information, and we do not share it for targeted advertising. We pass it only to the companies that run parts of this service for us:</p>
+      <p>
+        We do not sell personal information, and we do not share it for targeted advertising. We do not share mobile numbers, or anyone&apos;s permission to be texted, with third
+        parties or affiliates for their marketing. We pass information only to the companies that run parts of this service for us:
+      </p>
       <ul>
         <li>Vercel (website hosting) and Neon (database)</li>
         <li>Stripe (payments)</li>
         <li>Resend (email delivery)</li>
         <li>Twilio (text messages)</li>
-        <li>GitHub (runs the automated jobs that make flyers and prepare messages)</li>
+        <li>GitHub (runs the automated jobs that make flyers and prepare messages, and holds encrypted backup copies of our database)</li>
         <li>Anthropic (AI writing, as described above)</li>
       </ul>
+      <p>
+        The salespeople and partners who make calls for us see the contact details and conversations of the businesses they work with. When we look for a background photo or a
+        phone number, free photo libraries and Google receive only search words, such as a type of work, a business name and a city.
+      </p>
       <p>We may also disclose information if the law requires it, or to a buyer if the business is sold.</p>
 
       <h3>How long we keep it</h3>
@@ -82,15 +102,22 @@ export default function Privacy() {
           <strong>Businesses we contacted that never ordered:</strong> 1 year after our last contact.
         </li>
         <li>
-          <strong>Text messages and the record of your permission to be texted:</strong> 5 years.
+          <strong>Text messages, emails and the record of your permission to be texted:</strong> 5 years.
         </li>
         <li>
-          <strong>The list of numbers that asked us to stop contacting them:</strong> 10 years, so that choice keeps being honored.
+          <strong>The list of numbers that asked us to stop contacting them:</strong> 10 years, so that choice keeps being honored. Email addresses that unsubscribed are kept for
+          the same reason.
+        </li>
+        <li>
+          <strong>Backup copies of our database:</strong> up to 35 days.
+        </li>
+        <li>
+          <strong>Details of people who work with us:</strong> while they work with us, and afterwards for as long as we need our sales and payment records.
         </li>
       </ul>
       <p>
-        We review what is past these periods once a month and delete it then, so a record can remain for a few weeks beyond its period. You can ask us to delete your information
-        sooner (see Your choices). Stripe keeps its own record of your payment under its own policy.
+        Once a month we are reminded of what is past these periods and a person deletes it, so a record can remain for a few weeks beyond its period. You can ask us to delete your
+        information sooner (see Your choices). Stripe keeps its own record of your payment under its own policy.
       </p>
 
       <h3>Your choices</h3>
@@ -113,8 +140,8 @@ export default function Privacy() {
 
       <h3>Security</h3>
       <p>
-        Access to orders and messages is limited to our staff and protected by sign-in. No system is perfectly secure, so we cannot promise that information will never be accessed
-        without permission.
+        Access to orders and messages is limited to the people who work with us and protected by sign-in, and backup copies are encrypted. No system is perfectly secure, so we
+        cannot promise that information will never be accessed without permission.
       </p>
 
       <h3>Children</h3>

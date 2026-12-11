@@ -27,6 +27,7 @@ export async function pastDue() {
   const orders = await one(sql`select count(*)::int as n, min(created_at) as oldest from orders where created_at < ${ago(2)}`);
   const leads = await one(sql`select count(*)::int as n, min(l.found_at) as oldest from leads l where ${OLD_LEADS}`);
   const texts = await one(sql`select count(*)::int as n, min(created_at) as oldest from texts where created_at < ${ago(5)}`);
+  const emails = await one(sql`select count(*)::int as n, min(created_at) as oldest from emails where created_at < ${ago(5)}`);
   const consents = await one(sql`select count(*)::int as n, min(c.asked_at) as oldest from text_consents c where ${OLD_CONSENTS}`);
   const optouts = await one(sql`select count(*)::int as n, min(created_at) as oldest from text_optouts where created_at < ${ago(10)}`);
   const kept = await one(sql`select count(*)::int as n, min(added_at) as oldest from no_contact where added_at < ${ago(10)}`);
@@ -35,7 +36,7 @@ export async function pastDue() {
   const counts = {
     orders: { count: orders.n, oldest: orders.oldest },
     leads: { count: leads.n, oldest: leads.oldest },
-    texts: { count: texts.n + consents.n, oldest: oldest(texts.oldest, consents.oldest) },
+    texts: { count: texts.n + emails.n + consents.n, oldest: oldest(texts.oldest, emails.oldest, consents.oldest) },
     stops: { count: optouts.n + dnc.n + kept.n, oldest: oldest(optouts.oldest, dnc.oldest, kept.oldest) },
   };
   return GROUPS.map((g) => ({ ...g, ...counts[g.id] }));
@@ -47,7 +48,11 @@ export async function deleteOld(id) {
   if (id === 'orders') return n(await sql`delete from orders where created_at < ${ago(2)} returning id`);
   if (id === 'leads') return n(await sql`delete from leads l where ${OLD_LEADS} returning l.id`);
   if (id === 'texts') {
-    return n(await sql`delete from texts where created_at < ${ago(5)} returning id`) + n(await sql`delete from text_consents c where ${OLD_CONSENTS} returning c.phone`);
+    return (
+      n(await sql`delete from texts where created_at < ${ago(5)} returning id`) +
+      n(await sql`delete from emails where created_at < ${ago(5)} returning id`.catch(logged('records: old emails', []))) +
+      n(await sql`delete from text_consents c where ${OLD_CONSENTS} returning c.phone`)
+    );
   }
   if (id === 'stops') {
     return (

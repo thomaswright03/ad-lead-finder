@@ -113,6 +113,6 @@ export function payLinkText(data, { from = '' } = {}) {
   const flyers = pkg.qty > 1 ? 'Your flyers' : 'Your flyer';
   return (
     `${first ? `It's ${first}, we` : 'We'} just spoke on the phone. ${pkg.name} for ${shortName(data.business, 60)}: $${pkg.price} with your promo code ${data.promo} ` +
-    `(regular $${pkg.full}), plus ${PRICE_LIST.tax.percent}% Tempe sales tax. Pay here and I'll get started: ${payLink(data.id)} ${flyers} will be emailed to ${data.email}. ${STOP_LINE}`
+    `(website price $${pkg.full}), plus ${PRICE_LIST.tax.percent}% Tempe sales tax. Pay here and I'll get started: ${payLink(data.id)} ${flyers} will be emailed to ${data.email}. ${STOP_LINE}`
   );
 }

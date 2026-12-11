@@ -186,7 +186,7 @@ def order_email(business: str, order: dict, order_id: str, code: str | None = No
     flyers = "your flyers" if order["package"].endswith("-3") else "your flyer"
     return (
         f"Got it, thank you. Here is your order: {name} for {short_name(business, 60)}, advertising {order['service']}.\n\n"
-        f"Total: ${price} with your promo code {code or PROMO_CODE} (regular ${FULL[order['package']][1]}).\n\n"
+        f"Total: ${price} with your promo code {code or PROMO_CODE} (website price ${FULL[order['package']][1]}).\n\n"
         f"Pay securely by card here, and I'll get started: https://{pay_link(order_id)}\n\n"
         f"Once it is paid, {flyers} will be emailed to {order['email']}. {USUAL_WAIT}\n\n{SENDER}"
     )

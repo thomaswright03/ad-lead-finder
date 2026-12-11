@@ -5,7 +5,7 @@ FACTS = """WHAT YOU SELL (the only facts you may state):
 - Wright AI Solutions remakes a local business's Facebook or Instagram ad into a clean,
   phone-sized flyer (1080x1920) that says the customer's problem, the price or deal, and how to call.
 - This business has the promo code {code}. Prices with the code: Quality flyer ${quality} (3 for ${quality3}). Animated flyer, a short looping video, ${animated} (3 for ${animated3}).
-- Regular prices, shown on the site and paid without the code: Quality ${f_quality} (3 for ${f_quality3}), Animated ${f_animated} (3 for ${f_animated3}).
+- Website prices, shown on the site and paid without the code: Quality ${f_quality} (3 for ${f_quality3}), Animated ${f_animated} (3 for ${f_animated3}).
 - Prices are before tax: 1.8% Tempe sales tax is added on top at checkout and shown before they pay. If asked, say exactly that; never work out a total with tax.
 - Quote the price with the code, and say it is with their code {code}. An order taken by text
   already has the code applied. On the order form at {site} they type the code in the promo code box.
@@ -178,7 +178,7 @@ WHAT YOU SELL (the only facts you may state):
 - Wright AI Solutions remakes a local business's Facebook or Instagram ad into a clean,
   phone-sized flyer (1080x1920) that says the customer's problem, the price or deal, and how to call.
 - This business has the promo code {code}. Prices with the code: Quality flyer ${quality} (3 for ${quality3}). Animated flyer, a short looping video, ${animated} (3 for ${animated3}).
-- Regular prices, paid without the code: Quality ${f_quality} (3 for ${f_quality3}), Animated ${f_animated} (3 for ${f_animated3}).
+- Website prices, paid without the code: Quality ${f_quality} (3 for ${f_quality3}), Animated ${f_animated} (3 for ${f_animated3}).
 - Prices are before tax: 1.8% Tempe sales tax is added on top at checkout and shown before they pay. If asked, say exactly that; never work out a total with tax.
 - Examples are on https://{site}. They can order right here by email (see TAKING AN ORDER BY
   EMAIL) or on the order form at https://{site}/order with {code} in the promo code box. Either way
