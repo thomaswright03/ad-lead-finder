@@ -78,8 +78,10 @@ export async function flyerDone(id, deps = {}) {
   // anything), and send the owner an URGENT email that links straight to the order in the calling app.
   if (status === 'needs_photo' && order.status === 'paid') {
     let told;
-    // At most one "it may take an hour or two" email per order, however many tries it takes.
-    if (order.email && mailOn() && !(await claimDelay(order.id))) {
+    // Paused (or the switch cannot be read): no email to a customer, not even this one (round 5, issue 2).
+    if (order.email && mailOn() && (await held().catch(logged('flyerDone: held()', true)))) {
+      told = `Everything is paused (or flyer emails are on hold), so ${order.email} was NOT told about the delay. Tell them yourself if it matters.`;
+    } else if (order.email && mailOn() && !(await claimDelay(order.id))) {
       told = `${order.email} was already told about the delay earlier, so they were not emailed again.`;
     } else if (order.email && mailOn()) {
       try {
@@ -109,7 +111,7 @@ export async function flyerDone(id, deps = {}) {
           .map((p) => `- ${p}`)
           .join('\n') +
         `\n\nLook it over on the orders page. Send it as it is if it's right, or press "Make it again".`;
-    } else if (await held().catch(logged('flyerDone: held()', false))) {
+    } else if (await held().catch(logged('flyerDone: held()', true))) {
       subject = `Flyer for ${order.business} is waiting for you`;
       text = `${about} is made. Flyer emails are on hold (Settings on the status page), so it was not emailed to the customer. Look it over and press Send on the orders page.`;
     } else {

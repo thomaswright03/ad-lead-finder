@@ -271,7 +271,8 @@ def test_one_order_crashing_does_not_stop_or_fail_the_others(caplog):
         assert bad not in caplog.text and good not in caplog.text
         assert "the flyer run crashed" in caplog.text and "(order id)" in caplog.text
         numbers = [n for (n,) in db.execute("select number from orders where id in (%s, %s)", (bad, good)).fetchall()]
-        assert all(f"Order WAS-{n}:" in caplog.text for n in numbers)
+        assert all(f"Order WAS-{n}" in caplog.text for n in numbers)
+        assert ORDER["business"] not in caplog.text  # the public log names no customer (round 5, issue 13)
         row = lambda oid: db.execute("select flyer_status, flyer_attempts, flyer_claimed_at from orders where id = %s", (oid,)).fetchone()  # noqa: E731
         assert row(bad) == (None, 1, None)  # tried once, claim released, still waiting
         assert row(good)[0] == "failed" and row(good)[1] == 1

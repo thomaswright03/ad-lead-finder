@@ -210,5 +210,22 @@ test('order site: every page carries the browser safety headers', async ({ reque
     expect(h['x-content-type-options'], path).toBe('nosniff');
     expect(h['referrer-policy'], path).toBe('strict-origin-when-cross-origin');
     expect(h['strict-transport-security'], path).toContain('max-age=');
+    // Scripts only from the site itself: none from another address, and no eval (round 5, issue 8).
+    expect(h['content-security-policy'], path).toContain("default-src 'self'; script-src 'self' 'unsafe-inline';");
   }
+});
+
+test('order site: its own pages work under the content policy, and a script from elsewhere is refused', async ({ page }) => {
+  const refused = [];
+  page.on('console', (m) => {
+    if (/Content Security Policy/i.test(m.text())) refused.push(m.text());
+  });
+  for (const path of ['/', '/order', '/privacy', '/terms', '/login']) await page.goto(`${SITE}${path}`);
+  expect(refused).toEqual([]);
+  await page.evaluate(() => {
+    const s = document.createElement('script');
+    s.src = 'https://elsewhere.example/x.js';
+    document.head.appendChild(s);
+  });
+  await expect.poll(() => refused.length).toBeGreaterThan(0);
 });

@@ -7,6 +7,7 @@
 // Paths anyone may open without the calling app's sign-in. Each has its own check, named beside it.
 const PUBLIC_EXACT = [
   '/login', // the sign-in page itself
+  '/owner', // the owner's own sign-in page (password, then an emailed code)
   '/forgot', // forgot password (rate limited, same answer for everyone)
   '/admin', // the status page: its own login and cookie (lib/adminAuth.js)
   '/admins', // old address of /admin (redirect)
@@ -44,10 +45,10 @@ export const looksSignedIn = (value) => /^[\w-]{43}$/.test(String(value || ''));
 /**
  * What the proxy does with a request: 'pass', 'login' (send the browser to sign in) or 'refuse'
  * (an /api address: a plain 401).
- * @param {string} path @param {unknown} cookie the crm_auth cookie's value
+ * @param {string} path @param {unknown} cookie the crm_auth cookie's value @param {unknown} [ownerCookie] the crm_owner cookie's value
  * @returns {'pass' | 'login' | 'refuse'}
  */
-export function gate(path, cookie) {
-  if (isPublicPath(path) || looksSignedIn(cookie)) return 'pass';
+export function gate(path, cookie, ownerCookie) {
+  if (isPublicPath(path) || looksSignedIn(cookie) || looksSignedIn(ownerCookie)) return 'pass';
   return String(path).startsWith('/api/') ? 'refuse' : 'login';
 }

@@ -54,6 +54,7 @@ test('app_web, app_jobs and app_backup get only their own rights', { skip: !url 
       await jobs`select count(*) from texts`;
       await jobs`select key, code from people where key = 'roles-test'`;
       await refused(jobs`select * from sessions`);
+      for (const t of ['owner_sessions', 'owner_devices', 'owner_codes']) await refused(jobs.unsafe(`select * from ${t}`));
       await refused(jobs`select pass_hash from people`);
       await refused(jobs.unsafe('create table roles_probe (x int)'));
       // The backup only reads.

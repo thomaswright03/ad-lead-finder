@@ -5,14 +5,17 @@ import { checkPassword, requireAuth, signIn, signOut } from '@/lib/auth';
 import { emailFlyer } from '@/lib/deliver';
 import { emailOn } from '@/lib/email';
 import { orderPaid } from '@/lib/paid';
-import { goodTry, lockedFor, lockedWords, logSignIn } from '@/lib/loginLimit';
+import { doorGoodTry, doorJustLocked, doorLockedFor, lockedWords, logSignIn } from '@/lib/loginLimit';
+import { alertOwner } from '@/lib/email';
+import { logged } from '@/lib/log';
 import { kickOn } from '@/lib/kick';
 import { getOrder } from '@/lib/store';
+import { paused } from '@/lib/settings';
 import { photoProblem, photosFrom, remakeRefused, remakeWith } from '@/lib/remake';
 
 /** @param {unknown} _prev @param {FormData} form */
 export async function login(_prev, form) {
-  const locked = await lockedFor('orders');
+  const locked = await doorLockedFor('orders');
   if (locked) {
     await logSignIn('orders', 'locked');
     return { error: lockedWords(locked) };
@@ -20,9 +23,15 @@ export async function login(_prev, form) {
   if (!checkPassword(String(form.get('password') || ''))) {
     await new Promise((r) => setTimeout(r, 800)); // slow down guessing
     await logSignIn('orders', 'wrong');
+    if (await doorJustLocked('orders').catch(logged('orders: doorJustLocked()', false))) {
+      await alertOwner(
+        'Order site: the Orders sign-in was locked after wrong tries',
+        'Wrong tries locked the Orders sign-in for 15 minutes. If that was you mistyping, nothing needs doing. If not, someone may be guessing the password: change APP_PASSWORD in Vercel.',
+      );
+    }
     return { error: 'Wrong password.' };
   }
-  await goodTry('orders');
+  await doorGoodTry('orders');
   await logSignIn('orders', 'ok');
   await signIn();
   redirect('/orders');
@@ -58,6 +67,9 @@ export async function sendFlyer(_prev, form) {
     .slice(0, 5000);
   if (!order || order.flyer?.status !== 'done') return { error: 'That order has no finished flyer.' };
   if (!emailOn()) return { error: 'Email is not set up yet (RESEND_API_KEY and EMAIL_FROM).' };
+  // The master switch stops every email to a customer, also one sent by hand (round 5, issue 2).
+  if (await paused().catch(() => true))
+    return { error: 'Everything is paused, so nothing was sent. Turn the pause off (the status page, or Settings in the calling app) and send again.' };
   if (!message) return { error: 'Write a message first.' };
   try {
     await emailFlyer(order, message);

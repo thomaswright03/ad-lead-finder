@@ -4,7 +4,8 @@
 const HEADERS = [
   { key: 'X-Frame-Options', value: 'DENY' },
   { key: 'X-Content-Type-Options', value: 'nosniff' },
-  // The part of a content policy that cannot break a page: no plug-ins, no changed base address, never framed (round 2).
+  // The part of the content policy that holds for every answer. Pages get the full policy, with the
+  // script rule and its per-request nonce, from proxy.js (lib/csp.js; round 5, issue 8).
   { key: 'Content-Security-Policy', value: "object-src 'none'; base-uri 'self'; frame-ancestors 'none'" },
   { key: 'Referrer-Policy', value: 'strict-origin-when-cross-origin' },
   { key: 'Strict-Transport-Security', value: 'max-age=31536000; includeSubDomains' },

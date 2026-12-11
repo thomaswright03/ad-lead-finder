@@ -563,3 +563,29 @@ test('every Stripe checkout carries the Tempe tax rate, found or made once', asy
     delete process.env.STRIPE_SECRET_KEY;
   }
 });
+
+test('every price is charged as the same whole cents the agreement shows (round 5, issue 15)', async () => {
+  const { cents } = await import('../lib/site.js');
+  const { chargeCents } = await import('../lib/stripe.js');
+  for (const pkg of PACKAGES) {
+    for (const price of [pkg.price, pkg.promoPrice]) {
+      assert.equal(chargeCents(price), Number(price.toFixed(2).replace('.', '')), `${pkg.id} ${price}`);
+      assert.equal(String(chargeCents(price) / 100), String(price), `${pkg.id} ${price}`);
+    }
+  }
+  // Amounts a naive "times 100" gets wrong in binary still land on the right cent.
+  assert.equal(cents(19.99), 1999);
+  assert.equal(cents(1.15), 115);
+  assert.equal(cents(0.29), 29);
+  assert.equal(cents(4.35), 435);
+  for (const bad of [0, -1, NaN, 'abc', undefined]) assert.throws(() => chargeCents(bad), /not a price/, String(bad));
+});
+
+test('the address Stripe sends a customer back to never comes from the request in production (round 5, issue 19)', async () => {
+  const { checkoutOrigin } = await import('../lib/stripe.js');
+  const forged = { get: (/** @type {string} */ k) => (k === 'host' ? 'evil.example' : 'https') };
+  assert.equal(checkoutOrigin(forged, { VERCEL_ENV: 'production' }), 'https://wrightaisolutions.org');
+  assert.equal(checkoutOrigin(forged, { VERCEL_ENV: 'production', SITE_URL: 'https://wrightaisolutions.org/' }), 'https://wrightaisolutions.org');
+  assert.equal(checkoutOrigin(forged, { SITE_URL: 'https://set.example' }), 'https://set.example');
+  assert.equal(checkoutOrigin({ get: (/** @type {string} */ k) => (k === 'host' ? 'localhost:3001' : null) }, {}), 'http://localhost:3001');
+});
