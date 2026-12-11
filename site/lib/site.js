@@ -41,7 +41,7 @@ export const TIERS = [
     name: 'Animated',
     single: listed('animated').full,
     pack: listed('animated-3').full,
-    blurb: 'A quality flyer with motion, like the hook typing out or the price stamping in, to stop the scroll in Reels and Stories.',
+    blurb: 'A quality flyer with motion picked to fit it, like the headline slamming in or the price stamping down, to stop the scroll in Reels and Stories.',
     includes: ['Custom 9:16 flyer', 'Short looping animation (video file)', 'Still version included', 'Caption with hashtags'],
   },
 ];

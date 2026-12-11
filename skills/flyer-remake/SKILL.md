@@ -9,7 +9,8 @@ The prompt you were given has the rules. This skill adds what good looks like. R
 before writing `flyer.html`:
 
 - `hooks.md`: hooks that worked, by trade. Borrow the rhythm, never the exact words.
-- `example-flyer.html`: a finished flyer. Copy its structure, spacing and type scale.
+- `looks.md`: the three looks (Poster, Card, Tape) and when to use each. Pick one and start
+  from its example file (`look-poster.html`, `look-card.html`, `look-tape.html`).
 - `checklist.md`: what the finished flyer is checked against. Meet it the first time.
 - `photos.md`: what makes a background photo pass or fail.
 
@@ -17,8 +18,10 @@ Use no other design skill: this one holds the type and color choices, inside the
 
 ## Limits that always win
 
-- One flyer, the element `<div id="flyer">`, exactly 1080x1920px. Nothing else on the page
-  except a dark body background.
+- One flyer, the element `<div id="flyer" data-look="...">`, exactly 1080x1920px. Nothing else
+  on the page except a dark body background.
+- One of the three looks in `looks.md`, built from its example file with the same ids and class
+  names.
 - Real photo as the full background. Never AI art, illustration, icons or emoji.
 - Two colors plus white and black. One type family.
 - No text in the top 250px or the bottom 340px.
@@ -36,9 +39,12 @@ weight or `system-ui`.
 ## Photo
 
 Read `photos.md` before you look for photos. The flyer always uses the local file `photo.jpg`
-as its background (`background: url("photo.jpg") center 30% / cover`). The candidates you list
+as the background of `#bg` (`background: url("photo.jpg") 50% 50% / cover`; move the two
+percentages, or zoom with `auto 125%` in place of `cover`, so the problem sits where the look
+leaves the photo clear). The candidates you list
 are downloaded, looked at and graded in a separate step, and the winner is saved as `photo.jpg`.
-Darken with a gradient only as much as the text needs. The problem must stay visible.
+Darken with a gradient only as much as the text needs. The problem must stay visible, and the
+photo must still be seen at the very bottom of the flyer.
 
 ## The hook
 

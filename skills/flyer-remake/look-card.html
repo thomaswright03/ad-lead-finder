@@ -1,0 +1,34 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8">
+<title>Example flyer: card look</title>
+<link href="https://fonts.googleapis.com/css2?family=Archivo+Black&family=Archivo:wght@500;700;800&display=swap" rel="stylesheet">
+<style>
+:root{--accent:#B8FF3C;--deal:#FFD91A;--grade:contrast(1.1) saturate(1.2)}
+*{box-sizing:border-box;margin:0;padding:0}body{background:#111}
+#flyer{position:relative;width:1080px;height:1920px;overflow:hidden;color:#fff;font-family:"Archivo Black","Arial Black",sans-serif}
+#bg{position:absolute;inset:0;background:url("photo.jpg") 50% 50%/cover;filter:var(--grade)}
+#shade{position:absolute;inset:0;background:linear-gradient(to bottom,rgba(2,10,4,.9) 0,rgba(2,10,4,.78) 30%,rgba(0,0,0,0) 47%,rgba(0,0,0,0) 62%,rgba(2,10,4,.55) 80%,rgba(2,8,4,.9) 100%)}
+#top{position:absolute;left:64px;right:64px;top:268px}
+.hook div{line-height:.98;letter-spacing:-4px}
+.hook .p{color:var(--accent)}
+.sub{margin-top:26px;font:500 38px/1.28 Archivo,sans-serif;color:#f1f1f1;max-width:880px}
+#card{position:absolute;left:64px;right:64px;bottom:340px;background:#fff;color:#0c0c0c;border-radius:28px;overflow:hidden;box-shadow:0 24px 60px rgba(0,0,0,.5)}
+.deal{display:flex;align-items:center;gap:30px;padding:38px 40px 34px}
+.price{font-size:118px;line-height:.9;letter-spacing:-4px;white-space:nowrap;color:#0c0c0c}
+.terms{border-left:6px solid #1fae4b;padding-left:26px}
+.label{font-size:36px;line-height:1.1}
+.dead{margin-top:8px;font:700 29px Archivo,sans-serif;color:#444}
+.footer{background:#0f2a17;color:#fff;display:flex;justify-content:space-between;align-items:center;padding:28px 40px}
+.biz{font-size:36px;line-height:1.1}.biz span{display:block;margin-top:6px;font:500 27px Archivo,sans-serif;color:#cfe3d4}
+.cta{text-align:right}.cta b{display:inline-block;background:var(--accent);color:#000;font-size:32px;padding:16px 26px;border-radius:999px;white-space:nowrap}
+.cta span{display:block;margin-top:8px;font:700 26px Archivo,sans-serif;color:#cfe3d4}
+</style></head><body><div id="flyer" data-look="card"><div id="bg"></div><div id="shade"></div>
+<div id="top"><div class="hook"><div data-fit="952" data-max="230">That's not a pool.</div><div data-fit="952" data-max="230">That's a <span class="p">pond.</span></div></div>
+<div class="sub">Green water means the algae won. We get it swim-ready in 72 hours.</div></div>
+<div id="card"><div class="deal"><div class="price">$75 OFF</div><div class="terms"><div class="label">Green-to-clean<br>pool rescue</div><div class="dead">Book by Sat, Dec 19</div></div></div>
+<div class="footer"><div class="biz">Dunkwell Pool Care<span>Phoenix, AZ · dunkwellpools.com</span></div><div class="cta"><b>Tap Call now</b><span>602-555-0142</span></div></div></div>
+</div><script>
+/* Sizes every [data-fit] line so it exactly fills that many pixels of width. Keep this script as it is. */
+function fit(){document.querySelectorAll('[data-fit]').forEach(function(el){var w=+el.dataset.fit,lo=40,hi=420;el.style.whiteSpace='nowrap';el.style.display='inline-block';
+for(var i=0;i<14;i++){var m=(lo+hi)/2;el.style.fontSize=m+'px';if(el.offsetWidth<=w)lo=m;else hi=m}el.style.fontSize=Math.min(Math.floor(lo),+(el.dataset.max||400))+'px';el.style.display='block'})}
+fit();document.fonts.ready.then(function(){fit();document.body.dataset.ready=1});
+</script></body></html>

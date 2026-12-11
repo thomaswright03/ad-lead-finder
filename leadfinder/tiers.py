@@ -1,8 +1,8 @@
 """The two tiers around the Quality flyer.
 
 Basic: the customer's own words on one plain template. No AI, no photo, nothing invented.
-Animated: a finished Quality flyer with motion added (photo drifts in, the headline types out,
-the price stamps in, the rest slides up), saved as a short looping video.
+Animated: a finished Quality flyer with motion added (one of the animations in motions.py that
+suits the flyer's look), saved as a short looping video.
 
 Both need the same browser the still flyers are rendered with; Animated also needs ffmpeg.
 """
@@ -172,14 +172,22 @@ def basic(order: dict, version: int = 1) -> Flyer | None:
     return Flyer(page_html, "Basic template, filled in from the order form. Nothing was written or added by AI.", png=png, review="basic template", caption=basic_caption(order))
 
 
-def add_motion(flyer_html: str) -> str:
-    """The same flyer with the motion styles and script added before </body>."""
+def add_motion(flyer_html: str, motion: str | None = None) -> str:
+    """The same flyer with the motion styles and script added before </body>.
+
+    A flyer built from one of the three looks (Poster, Card, Tape) gets one of that look's
+    animations (motions.py): ``motion`` names it, otherwise one is picked for the flyer. An older
+    flyer with no look gets the first animation we made (the headline types out)."""
+    from . import motions
+
+    pick = motion if motion in motions.MOTIONS else motions.choose(flyer_html)
+    extra = motions.block(pick) if pick else MOTION
     if "</body>" in flyer_html:
-        return flyer_html.replace("</body>", MOTION + "</body>", 1)
-    return flyer_html + MOTION
+        return flyer_html.replace("</body>", extra + "</body>", 1)
+    return flyer_html + extra
 
 
-def animate(flyer_html: str, *, seconds: int = SECONDS, fps: int = FPS) -> bytes | None:
+def animate(flyer_html: str, *, seconds: int = SECONDS, fps: int = FPS, motion: str | None = None) -> bytes | None:
     """Turn a finished flyer into a short looping MP4 (1080x1920). None if it can't be made; the
     still flyer is unaffected either way."""
     ffmpeg = shutil.which("ffmpeg")
@@ -191,7 +199,7 @@ def animate(flyer_html: str, *, seconds: int = SECONDS, fps: int = FPS) -> bytes
 
         with tempfile.TemporaryDirectory(prefix="motion-") as tmp, sync_playwright() as pw:
             src = Path(tmp) / "flyer.html"
-            src.write_text(add_motion(flyer_html))
+            src.write_text(add_motion(flyer_html, motion))
             browser = _launch(pw, tmp)
             page = guarded_page(browser, tmp)
             page.goto(src.as_uri(), wait_until="load", timeout=30000)
