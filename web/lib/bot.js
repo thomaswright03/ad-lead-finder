@@ -10,7 +10,7 @@ import { addNote, addTag, DRIP_DONE, funnel, tagsOf } from './tags';
 import { ensureSchema } from './schema';
 import { optedOut } from './texts';
 import { badNumber, NEVER_TEXTABLE, textFailed } from './textFail';
-import { checkLineBeforeText, lookupLine } from './lineCheck';
+import { LINE_CHECK_HELD, checkLineBeforeText, lookupLine } from './lineCheck';
 import { paused, PAUSED_WORDS } from './settings';
 import { sendSms, tenDigits, twilioOn } from './twilio';
 import { DNC_WHY, dncFor } from './dnc';
@@ -230,8 +230,11 @@ export async function deliver(
   // Last, so nothing is paid for a number refused above: is this a landline? Checked once per
   // number, and only before its first text (lib/lineCheck.js).
   if (!confirmStop && !safety && lookup) {
-    const line = await checkLineBeforeText(phone, { leadId, lookup }).catch(logged('deliver: line check', null));
-    if (line) return { error: `Not sent: texts can't reach this number (${line}). Ask them for a cell number and put it in the lead's details.`, stopped: true, badNumber: true };
+    // A check that breaks holds the text: nothing goes to a number not confirmed a cell phone.
+    const line = await checkLineBeforeText(phone, { leadId, lookup }).catch(logged('deliver: line check', { held: LINE_CHECK_HELD }));
+    if (line && 'held' in line) return { error: line.held, held: true };
+    if (line)
+      return { error: `Not sent: texts can't reach this number (${line.cant}). Ask them for a cell number and put it in the lead's details.`, stopped: true, badNumber: true };
   }
   let sent;
   let withPictures = (pictures || []).filter(Boolean);
@@ -333,7 +336,8 @@ export async function sendDraft(id, body, { by = /** @type {string | null} */ (n
   });
   if (!res.ok) {
     // Over the day's first-text ceiling: it stays as it was, and a queued one goes on a later run.
-    const back = 'capped' in res && res.capped ? draft.was : res.stopped ? 'dismissed' : 'draft';
+    // A line check that did not answer: the same, it is asked again on the next try.
+    const back = ('capped' in res && res.capped) || ('held' in res && res.held) ? draft.was : res.stopped ? 'dismissed' : 'draft';
     await sql`update bot_drafts set status = ${back} where id = ${id}`;
     return res;
   }
