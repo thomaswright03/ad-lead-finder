@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
-import { clockParts, leadsPerClient, PLAN, weekAt } from '@/lib/goalsPlan';
+import { clockParts, leadsPerClient, PLAN, progress, weekAt } from '@/lib/goalsPlan';
 
 const still = () => typeof window === 'undefined' || window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 const words = (/** @type {number} */ n) => Math.round(n).toLocaleString('en-US');
@@ -36,7 +36,12 @@ function Climb({ to }) {
   return <b>{words(shown)}</b>;
 }
 
-export default function Goals() {
+const STATE = { hit: 'Hit', missed: 'Missed', on: 'On track', behind: 'Behind', next: 'Not started' };
+const pct = (/** @type {number} */ done, /** @type {number} */ target) => `${Math.min(100, Math.round((100 * done) / target))}%`;
+
+/** @param {{ real: { day: string, texted: number[], total: number, clients: number, cap: number } | null }} props What really happened, or null when it could not be read. */
+export default function Goals({ real }) {
+  const track = real ? progress(real) : null;
   // The viewer's own clock, read once a second after the page opens (null in the first paint, so
   // the server and the browser draw the same thing).
   const [now, setNow] = useState(/** @type {number | null} */ (null));
@@ -53,7 +58,8 @@ export default function Goals() {
 
   const d = now === null ? null : new Date(now);
   const day = d ? `${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())}` : '';
-  const at = day ? weekAt(day) : { now: -1, show: -1 };
+  // The week comes from the server's Phoenix day when the real counts are there, so the mark and the numbers agree.
+  const at = real ? weekAt(real.day) : day ? weekAt(day) : { now: -1, show: -1 };
   const show = picked ?? at.show;
   const [y, m, dd] = PLAN.due;
   const left = now === null ? null : clockParts(new Date(y, m - 1, dd).getTime() - now);
@@ -94,12 +100,24 @@ export default function Goals() {
         <div className="gl-goal">
           <small>By {PLAN.dueWords}</small>
           <Climb to={PLAN.leads} />
-          <span>leads total</span>
+          <span>leads texted in total</span>
+          {track && (
+            <span className="gl-sofar">
+              <i style={/** @type {any} */ ({ '--w': pct(track.total.done, track.total.target) })} />
+              <em>{words(track.total.done)} so far</em>
+            </span>
+          )}
         </div>
         <div className="gl-goal">
           <small>By {PLAN.dueWords}</small>
           <Climb to={PLAN.clients} />
           <span>new flyer clients</span>
+          {track && (
+            <span className="gl-sofar">
+              <i style={/** @type {any} */ ({ '--w': pct(track.clients.done, track.clients.target) })} />
+              <em>{words(track.clients.done)} so far</em>
+            </span>
+          )}
         </div>
         <p className="gl-ratio">
           <span className="gl-dots" aria-hidden="true">
@@ -108,10 +126,29 @@ export default function Goals() {
             ))}
           </span>
           <span>
-            <b>1 new client for every {per} leads.</b> That is {Math.round(100 / per)} in every 100.
+            <b>1 new client for every {per} leads texted.</b> That is {Math.round(100 / per)} in every 100.
           </span>
         </p>
       </section>
+
+      {track ? (
+        <section className={`gl-track ${track.head.tone}`} aria-live="polite">
+          <span className="gl-light" aria-hidden="true" />
+          <div>
+            <h2>{track.head.title}</h2>
+            <p>{track.head.line}</p>
+            {track.capNote && <p className="gl-cap">{track.capNote}</p>}
+          </div>
+        </section>
+      ) : (
+        <section className="gl-track wait">
+          <span className="gl-light" aria-hidden="true" />
+          <div>
+            <h2>The real numbers could not be read</h2>
+            <p>The targets below are still right. Open the page again in a minute to see where you stand.</p>
+          </div>
+        </section>
+      )}
 
       <section className="gl-count" aria-label={`Time left until ${PLAN.dueWords}`}>
         <h2>{over ? `${PLAN.dueWords} is here` : `Time left until ${PLAN.dueWords}`}</h2>
@@ -134,10 +171,10 @@ export default function Goals() {
       <section className="gl-climb">
         <div className="gl-sec">
           <h2>The climb</h2>
-          <p className="muted">Leads a week. Tap a week to bring it forward.</p>
+          <p className="muted">Leads texted a week. Tap a week to bring it forward.</p>
         </div>
         <div className="gl-chart" data-pick={show >= 0 ? show : undefined}>
-          <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label={`Leads a week: ${PLAN.weeks.map((w) => `${w.when}, ${words(w.leads)}`).join('; ')}`}>
+          <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label={`Leads texted a week: ${PLAN.weeks.map((w) => `${w.when}, ${words(w.leads)}`).join('; ')}`}>
             <defs>
               <linearGradient id="gl-fill" x1="0" y1="0" x2="0" y2="1">
                 <stop offset="0" className="gl-stop-a" />
@@ -182,15 +219,25 @@ export default function Goals() {
               className="gl-week"
               aria-pressed={show === i}
               onClick={() => setPicked(i)}
-              style={/** @type {any} */ ({ '--n': i, '--w': `${Math.round((100 * w.leads) / MOST)}%` })}
+              style={/** @type {any} */ ({ '--n': i, '--w': track ? pct(track.weeks[i].done, w.leads) : `${Math.round((100 * w.leads) / MOST)}%` })}
             >
               <span className="gl-when">
                 {w.when}
                 {at.now === i && <em>This week</em>}
+                {track && <em className={`gl-state ${track.weeks[i].state}`}>{/** @type {Record<string, string>} */ (STATE)[track.weeks[i].state]}</em>}
               </span>
               <b>{words(w.leads)}</b>
-              <strong>leads a week</strong>
-              <span className="gl-note">{w.note}</span>
+              <strong>leads texted a week</strong>
+              {track ? (
+                <span className="gl-note">
+                  <b>{words(track.weeks[i].done)}</b> texted so far.
+                  {['on', 'behind'].includes(track.weeks[i].state) &&
+                    ` Needs ${words(track.weeks[i].perDay)} a day for the ${track.weeks[i].daysLeft} ${track.weeks[i].daysLeft === 1 ? 'day' : 'days'} left.`}
+                  {track.weeks[i].state === 'next' && ` ${w.note}`}
+                </span>
+              ) : (
+                <span className="gl-note">{w.note}</span>
+              )}
               <span className="gl-meter">
                 <i />
               </span>
@@ -205,7 +252,7 @@ export default function Goals() {
           <small>The finish line</small>
           <b>{PLAN.dueWords}</b>
           <p>
-            {words(PLAN.leads)} leads total and {words(PLAN.clients)} new flyer clients.
+            {words(PLAN.leads)} leads texted in total and {words(PLAN.clients)} new flyer clients.
           </p>
         </div>
         <div className="gl-start">

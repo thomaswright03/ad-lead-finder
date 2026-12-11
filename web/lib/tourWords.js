@@ -494,8 +494,12 @@ const GUIDE = [
       {
         id: 'goals',
         name: 'Goals',
-        what: 'To see the flyer outreach goals for January 1 and the leads target for each week on the way.',
-        how: ['Open Goals in the menu.', 'Read the two goals at the top and the time left.', 'Tap a week on the chart, or its card, to bring that week forward.'],
+        what: 'To see the flyer outreach goals for January 1, how many leads to text each week, and whether you are on track.',
+        how: [
+          'Open Goals in the menu.',
+          'Read the line that says On track or Behind, and how many to text a day.',
+          'Tap a week on the chart, or its card, to bring that week forward.',
+        ],
         only: ['owner', 'partner'],
       },
       {
