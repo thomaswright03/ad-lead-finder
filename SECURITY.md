@@ -5,6 +5,33 @@ This is a private project. If you find a security problem (a way to see or chang
 ## In an emergency
 Use **Settings > Pause everything** in the calling app (or the same button on the order site's /admin page). It stops every text, new order, payment page and scheduled job at once, with no redeploy. The README's "Emergency" section lists the other switches.
 
+### Proving the switch works (do this once after each change to it, and write the result here)
+The automated tests press the switch against a test database on every pull request. A live proof needs a person, because it stops the real business for a minute:
+1. Pick a quiet minute. On Settings in the calling app, press **Pause everything**.
+2. Check: the order form on the website says orders are paused; a pay link says the same; `/admin` on both apps shows the kill switch row as paused; "Run bot now" on the Bot page reports that it is paused.
+3. Press the button again to resume, and check the order form takes an order again.
+4. Add a line below with the date, who did it and what you saw.
+
+Live tests on record: none yet.
+
+## Who can sign in, and how
+- **The owner** signs in at `/owner` in the calling app with `APP_PASSWORD` (under `OWNER_NAME` when that is set). On a browser not seen before, a six-digit code is emailed to the owner's alert address (`BOT_ALERT_TO`) and must be typed; the browser is then remembered for 90 days. An owner sign-in lasts 12 hours and ends after 2 hours without use. `OWNER_SIGNIN_CODE=off` turns the code step off (only if that mailbox is ever unreachable; turn it back on afterwards). Without email set up there is no code step.
+- **People** (salespeople, partners) sign in at `/login` with their own name and password. The app password does nothing there, and nothing in their cookie or their table of sessions can make anyone the owner.
+- **The status pages** (`/admin` on both apps) and the **Orders** page of the order site each have their own sign-in.
+- Wrong tries close a sign-in for 15 minutes: 5 from one address, or 20 at one account or door from anywhere. The owner gets one email each time that happens.
+
+## How long things are kept, and what deleting reaches
+- **Leads, orders, texts, emails:** until deleted on the lead or order, or by the Old records buttons (Settings), which the monthly reminder asks for.
+- **Database backups:** 7 days (35 for the first of each month), as GitHub artifacts, encrypted with `BACKUP_PASSPHRASE`. Something deleted today is still inside those files until they expire; nothing removes it sooner except deleting the artifacts by hand.
+- **Outside services keep their own copies** and deleting here does not reach them: Twilio (texts), Resend (emails), Stripe (payments and receipts), Vercel and GitHub (logs). To erase a person completely, also delete their messages in the Twilio and Resend dashboards. Stripe's payment records are kept as the law requires.
+- **Sign-in tries and one-time tokens:** minutes to days, cleared by the apps themselves.
+
+## Known gaps (what is not solved)
+- **The flyer maker and the screenshot reader** read text and pictures from strangers and run on a machine whose job holds the database address. They are fenced by a block list of folders (`leadfinder/fence.py`), a filtered environment and no shell. A block list allows whatever it does not name, and the flyer maker can fetch web pages. Running them where no secret exists at all is the real fix and is not built.
+- **The order site's content policy** allows inline scripts, because its public pages are static files. The calling app's pages use a per-request nonce.
+- **While the repository is public**, each night's encrypted backup and the job logs can be downloaded by anyone signed in to GitHub.
+- **One database login** is shared by everything until the limited logins below are set up.
+
 ## If customer or lead information may have been seen by someone it should not (breach plan)
 Not legal advice: this is the order of work, and step 4 is where a lawyer comes in.
 1. **Who decides.** The owner (Thomas Wright) decides whether there was a breach and what to tell people. Anyone who notices something tells him the same day, by phone.

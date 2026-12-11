@@ -25,6 +25,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from . import photos, usage
+from .fence import DENY_READ, DENY_ROOTS, deny_settings  # noqa: F401
 from .flyerbrowser import browser_env, guarded_page
 from .lang import is_spanish
 from .pins import claude_env
@@ -286,23 +287,8 @@ def render(html: str | Path, png: str | Path, wait_ms: int = 2500) -> bool:
         return False
 
 
-# Places the flyer maker has no business reading. The job's own process holds the database address in its
-# startup environment (/proc/<pid>/environ), so reading /proc is the first thing an instruction hidden in an
-# order would try. A second fence on top of the filtered environment (pins.claude_env); security check round 2.
-# Every top-level folder of a GitHub runner except /tmp, where the flyer's own work folder is made. The
-# list used to name nine; anything it forgot (/mnt, /dev, /github, /__w, ...) was readable (round 4, issue 5).
-DENY_ROOTS = (
-    "proc", "sys", "etc", "root", "home", "run", "var", "opt", "usr", "mnt", "dev", "boot", "srv", "media", "snap",
-    "lib", "lib32", "lib64", "libx32", "bin", "sbin", "github", "__w", "__e", "__t", "data", "imagegeneration", "lost+found",
-)  # fmt: skip
-DENY_READ = [f"Read(//{root}/**)" for root in DENY_ROOTS]
-
-
-def deny_settings() -> str:
-    """The --settings JSON that refuses those reads (and any shell)."""
-    return json.dumps({"permissions": {"deny": [*DENY_READ, "Bash"]}})
-
-
+# The read, write and shell fence around a Claude process lives in leadfinder/fence.py (the screenshot
+# reader uses it too). Kept importable from here for the tests and older callers.
 def _claude(command: str, prompt: str, tmp: str, env: dict, model: str | None, timeout: int, feature: str = "flyer"):
     from .pins import FLYER_MODEL
 
@@ -384,7 +370,6 @@ def choose_photo(tmp: str, *, command: str, env: dict, model: str | None, timeou
     and copy the winner to photo.jpg. Up to ``rounds`` sets of candidates. ``proven`` are search
     phrases known to find the trade's problem (photos.trade_searches); a few run first each round.
     Returns (Candidate or None, a short log)."""
-    import json
 
     folder, offered, notes, seen, start = Path(tmp), [], [], {photos.photo_key(u) for u in used}, 1
     per = photos.TRADE_SEARCHES_PER_ROUND

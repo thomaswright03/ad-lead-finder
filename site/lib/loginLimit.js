@@ -33,12 +33,13 @@ const table = () => tables();
  * when the password turns out right, to give the try back.
  * @param {string} door
  * @param {string} [from] the address, for tests; otherwise read from the request
+ * @param {number} [max] wrong tries allowed before the lock
  */
-export async function lockedFor(door, from) {
+export async function lockedFor(door, from, max = MAX_WRONG) {
   const ip = from || (await address());
   if (!dbOn()) {
     const t = recent(`${door}:${ip}`);
-    if (t.length >= MAX_WRONG) return Math.max(1, Math.ceil((t[0] + LOCK_MINUTES * 60000 - Date.now()) / 60000));
+    if (t.length >= max) return Math.max(1, Math.ceil((t[0] + LOCK_MINUTES * 60000 - Date.now()) / 60000));
     mem.set(`${door}:${ip}`, [...t, Date.now()]);
     return 0;
   }
@@ -47,7 +48,7 @@ export async function lockedFor(door, from) {
     await tx`select pg_advisory_xact_lock(hashtext(${`login:${door}:${ip}`}))`;
     const [r] = await tx`select count(*)::int as n, min(at) as first from login_tries
                          where door = ${door} and address = ${ip} and at > now() - make_interval(mins => ${LOCK_MINUTES})`;
-    if (r.n >= MAX_WRONG) return Math.max(1, Math.ceil((new Date(r.first).getTime() + LOCK_MINUTES * 60000 - Date.now()) / 60000));
+    if (r.n >= max) return Math.max(1, Math.ceil((new Date(r.first).getTime() + LOCK_MINUTES * 60000 - Date.now()) / 60000));
     await tx`insert into login_tries (door, address) values (${door}, ${ip})`;
     await tx`delete from login_tries where at < now() - interval '1 day'`;
     return 0;
@@ -57,9 +58,10 @@ export async function lockedFor(door, from) {
 /**
  * The password was right: give back the try lockedFor reserved.
  * @param {string} door
+ * @param {string} [from]
  */
-export async function goodTry(door) {
-  const ip = await address();
+export async function goodTry(door, from) {
+  const ip = from || (await address());
   if (!dbOn()) {
     const t = recent(`${door}:${ip}`);
     mem.set(`${door}:${ip}`, t.slice(0, -1));
@@ -139,4 +141,32 @@ export async function promoTooMany(from) {
 export async function logSignIn(door, result) {
   const ip = await address().catch(() => 'unknown');
   console.log(`sign-in door=${door} result=${result} from=${ip}`);
+}
+
+// ---- one sign-in, counted per address and for everyone together ----------------------------------
+// Five wrong tries from one address lock that address; DOOR_MAX from all addresses together lock the
+// door for 15 minutes, so guesses spread over many addresses stop too (security check round 5, issue 5).
+export const DOOR_MAX = 20;
+const EVERYONE = 'everyone';
+
+/** Minutes left on either lock for this door, or 0 (one try is then reserved on both counts). @param {string} door */
+export async function doorLockedFor(door) {
+  return (await lockedFor(door)) || (await lockedFor(door, EVERYONE, DOOR_MAX));
+}
+/** The password was right: give both reserved tries back. @param {string} door */
+export async function doorGoodTry(door) {
+  await goodTry(door);
+  await goodTry(door, EVERYONE);
+}
+/**
+ * After a wrong try: true when that try was the one that locked the door (for an address or for
+ * everyone), so the caller can tell the owner once.
+ * @param {string} door
+ */
+export async function doorJustLocked(door) {
+  if (!dbOn()) return false;
+  const ip = await address();
+  const [r] = await sql`select count(*) filter (where address = ${ip})::int as mine, count(*) filter (where address = ${EVERYONE})::int as everyone
+                        from login_tries where door = ${door} and at > now() - make_interval(mins => ${LOCK_MINUTES})`;
+  return r.mine === MAX_WRONG || r.everyone === DOOR_MAX;
 }

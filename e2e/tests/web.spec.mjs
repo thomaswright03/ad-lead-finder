@@ -3,8 +3,10 @@ import { expect, test } from '@playwright/test';
 import { PASSWORDS } from '../playwright.config.mjs';
 import { db, SITE, WEB, WEB_NO_DB } from './helpers.mjs';
 
+// The owner signs in at /owner (its own page, cookie and table). No email is set up in these tests, so
+// there is no emailed-code step.
 async function signIn(page) {
-  await page.goto(`${WEB}/login`);
+  await page.goto(`${WEB}/owner`);
   await page.fill('input[name=name]', 'Tester');
   await page.fill('input[name=password]', PASSWORDS.app);
   await page.locator('form button').click();
@@ -322,7 +324,7 @@ test('/admin has an Important "Texts to leads go out" row, Down without Twilio',
 
 test('signing out ends the session: a copied cookie stops working, and so does the old password-hash cookie', async ({ page, context }) => {
   await signIn(page);
-  const mine = (await context.cookies()).find((c) => c.name === 'crm_auth');
+  const mine = (await context.cookies()).find((c) => c.name === 'crm_owner');
   expect(mine.value).not.toBe(createHash('sha256').update(`lead-crm:${PASSWORDS.app}`).digest('hex'));
   await page.goto(`${WEB}/settings`);
   await expect(page.locator('h1')).not.toHaveCount(0);
@@ -330,7 +332,7 @@ test('signing out ends the session: a copied cookie stops working, and so does t
   await page.waitForURL(`${WEB}/login`);
   // Put the copied cookie back, as someone who had seen it would.
   await context.addCookies([
-    { name: 'crm_auth', value: mine.value, url: WEB },
+    { name: 'crm_owner', value: mine.value, url: WEB },
     { name: 'crm_name', value: 'Tester', url: WEB },
   ]);
   await page.goto(`${WEB}/settings`);
@@ -342,11 +344,51 @@ test('signing out ends the session: a copied cookie stops working, and so does t
   await page.waitForURL(`${WEB}/login`);
 });
 
+// Security check round 5, issue 1: nothing in the people's cookie or table can make anyone the owner.
+test('the app password does nothing at /login, and a sessions row that says "owner" opens no owner page', async ({ page, context }) => {
+  await page.goto(`${WEB}/login`);
+  await page.fill('input[name=name]', 'Tester');
+  await page.fill('input[name=password]', PASSWORDS.app);
+  await page.locator('form button').click();
+  await expect(page.locator('#login-err')).toContainText("didn't work");
+  await expect(page).toHaveURL(`${WEB}/login`);
+  // A forged row in the people's table, with its cookie: as if a bug had let someone write one.
+  const id = 'f'.repeat(43);
+  const sql = db();
+  try {
+    await sql`insert into sessions (id_hash, app, role, name, expires_at)
+              values (${createHash('sha256').update(`session:${id}`).digest('hex')}, 'app', 'owner', 'Forged', now() + interval '1 hour')`;
+    await context.addCookies([{ name: 'crm_auth', value: id, url: WEB }]);
+    for (const path of ['/settings', '/payouts', '/bot', '/']) {
+      await page.goto(`${WEB}${path}`);
+      await page.waitForURL(`${WEB}/login`);
+    }
+  } finally {
+    await sql`delete from sessions where name = 'Forged'`;
+    await sql.end();
+  }
+});
+
+test('an owner sign-in left unused for two hours ends by itself', async ({ page }) => {
+  await signIn(page);
+  await page.goto(`${WEB}/settings`);
+  await expect(page).toHaveURL(`${WEB}/settings`);
+  const sql = db();
+  try {
+    await sql`update owner_sessions set seen_at = now() - interval '121 minutes'`;
+    await page.goto(`${WEB}/settings`);
+    await page.waitForURL(`${WEB}/login`);
+  } finally {
+    await sql`delete from owner_sessions`;
+    await sql.end();
+  }
+});
+
 test('"Sign out everywhere" signs every browser out', async ({ page, browser }) => {
   await signIn(page);
   const other = await browser.newContext();
   const second = await other.newPage();
-  await second.goto(`${WEB}/login`);
+  await second.goto(`${WEB}/owner`);
   await second.fill('input[name=name]', 'Second');
   await second.fill('input[name=password]', PASSWORDS.app);
   await second.locator('form button').click();
@@ -368,6 +410,31 @@ test('calling app: every page carries the browser safety headers', async ({ requ
     expect(h['referrer-policy'], path).toBe('strict-origin-when-cross-origin');
     expect(h['strict-transport-security'], path).toContain('max-age=');
   }
+});
+
+test('calling app: scripts run only with the page nonce, and an injected script is refused', async ({ page }) => {
+  const refused = [];
+  page.on('console', (m) => {
+    if (/Content Security Policy/i.test(m.text())) refused.push(m.text());
+  });
+  const res = await page.goto(`${WEB}/login`);
+  const policy = res.headers()['content-security-policy'];
+  expect(policy).toMatch(/script-src 'self' 'nonce-[A-Za-z0-9+/=]+' 'strict-dynamic'(;|$)/);
+  expect(policy).toContain("default-src 'self'");
+  // A second load gets a different nonce.
+  const again = (await page.request.get(`${WEB}/login`)).headers()['content-security-policy'];
+  expect(again.match(/nonce-[^']+/)[0]).not.toBe(policy.match(/nonce-[^']+/)[0]);
+  // The app's own scripts ran (the form works) and nothing of its own was refused.
+  await expect(page.locator('form button')).toBeEnabled();
+  expect(refused).toEqual([]);
+  // Markup slipped into the page, as an injection would be: its script does not run.
+  await page.evaluate(() => {
+    const div = document.createElement('div');
+    div.innerHTML = '<img src="data:image/gif;base64,AAAA" onerror="window.__injected = true" onload="window.__injected = true">';
+    document.body.appendChild(div);
+  });
+  await expect.poll(() => refused.length).toBeGreaterThan(0);
+  expect(await page.evaluate(() => /** @type {any} */ (window).__injected)).toBeUndefined();
 });
 
 test('Settings: "Pause everything" pauses and resumes, and the order site shows it on /admin', async ({ page }) => {

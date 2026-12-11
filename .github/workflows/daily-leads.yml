@@ -155,6 +155,8 @@ jobs:
       # gets its own flyer (the orders step above). The whole run is spent finding leads.
       - name: Find leads (only when started by hand; the scheduled search runs in ad-lead-search)
         if: github.event_name != 'schedule'
+        env:
+          PUBLIC_LOG: "1"   # this repository's run logs are public: no business name, link or full phone number (leadfinder/publiclog.py)
         run: |
           cp config.example.yaml config.yaml
           args=""
@@ -166,9 +168,4 @@ jobs:
           if [ -z "$DATABASE_URL" ]; then exit 0; fi
           python -m leadfinder.runs --job daily-leads --result "${{ job.status }}" --summary output/run-summary.json \
             || { echo "::error::The run could not be recorded (the owner was emailed directly where Resend is set)."; exit 1; }
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
-        if: always() && github.event_name != 'schedule'
-        with:
-          name: run-log
-          path: run.log
-          retention-days: 14
+      # The run log is not kept as a download: anyone could fetch it from a public repository (round 5, issue 13).

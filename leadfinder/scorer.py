@@ -140,14 +140,14 @@ def _media_type(data: bytes) -> str | None:
 
 
 def download_image(url: str, max_bytes: int = 5_000_000) -> tuple[bytes, str] | None:
-    from .safeurl import is_public_url
+    from . import safeurl
 
-    if not is_public_url(url):
+    if not safeurl.is_public_url(url):
         log.warning("Image download refused (not a public address): %s", str(url)[:100])
         return None
     req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
     try:
-        with urllib.request.urlopen(req, timeout=20) as r:
+        with safeurl.urlopen(req, timeout=20) as r:
             data = r.read(max_bytes + 1)
     except (OSError, ValueError) as e:  # network, HTTP error (URLError is an OSError) or a bad address
         log.warning("Image download failed: %s", e)

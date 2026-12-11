@@ -281,6 +281,33 @@ create table if not exists sessions (
 create index if not exists sessions_expires_idx on sessions (expires_at);
 alter table sessions add column if not exists payouts_until timestamptz;  -- Payouts opened with the PIN (or the person's password) until then
 
+-- The owner's sign-in is kept apart from everyone else's (security check round 5, issue 1): its own
+-- page (/owner), its own cookie and these tables. No row in `sessions`, whatever its role says, makes
+-- anyone the owner (web/lib/auth.js). Only hashes are stored.
+create table if not exists owner_sessions (
+  id_hash       text primary key,
+  name          text not null,
+  created_at    timestamptz not null default now(),
+  expires_at    timestamptz not null,
+  payouts_until timestamptz,
+  seen_at       timestamptz not null default now()
+);
+alter table owner_sessions add column if not exists seen_at timestamptz not null default now();
+-- A browser the owner has already proved with an emailed code: it is not asked for a code again until this ends.
+create table if not exists owner_devices (
+  id_hash    text primary key,
+  created_at timestamptz not null default now(),
+  expires_at timestamptz not null
+);
+-- A code emailed to the owner after a right password from a browser not seen before. One per try, 10 minutes, 5 guesses.
+create table if not exists owner_codes (
+  id_hash    text primary key,
+  code_hash  text not null,
+  name       text not null,
+  tries      int not null default 0,
+  expires_at timestamptz not null
+);
+
 -- Versions 2 and 3 of a 3-pack order. Version 1 is on the order's own row.
 create table if not exists order_flyers (
   order_id text not null references orders(id) on delete cascade,
@@ -415,6 +442,9 @@ create table if not exists payouts (
 
 -- The texting bot (leadfinder/textbot.py writes drafts; web/lib/bot.js sends them).
 create table if not exists bot_settings (key text primary key, value text not null);   -- bot mode, test phones, flyer-email hold, ...
+-- The "Pause everything" switch starts as 'off', written once here. Everything that reads it treats a
+-- missing row as PAUSED, so deleting the row can never switch the product back on.
+insert into bot_settings (key, value) values ('pause_all', 'off') on conflict (key) do nothing;
 create table if not exists bot_drafts (
   id bigserial primary key, lead_id bigint not null references leads(id) on delete cascade,
   kind text not null, body text not null, status text not null default 'draft',

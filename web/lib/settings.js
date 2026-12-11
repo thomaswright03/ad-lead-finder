@@ -19,9 +19,13 @@ async function write(key, value) {
 // pause_all  'on': the master switch. The text bot, the flyer maker, the lead finder and the screenshot
 //            reader do nothing (leadfinder/pause.py), and the apps send no text, take no new order and open no
 //            payment page until it is turned off. It is read before each of those, so it works at once.
-//            Once the switch has been used, only a plain 'off' means running: a damaged value counts as paused.
-/** @param {unknown} value the stored value, or null when the switch was never set */
-export const pausedValue = (value) => value != null && String(value).trim().toLowerCase() !== 'off';
+//            Only a plain 'off' means running: a damaged value counts as paused, and so does a missing row
+//            (round 5, issue 2). The schema writes 'off' once, so a row that is gone was deleted.
+/** @param {unknown} value the stored value, or null when the row is missing */
+export const pausedValue = (value) =>
+  String(value ?? '')
+    .trim()
+    .toLowerCase() !== 'off';
 export const paused = async () => pausedValue(await read('pause_all'));
 /** @param {boolean} on */
 export const setPaused = (on) => write('pause_all', on ? 'on' : 'off');

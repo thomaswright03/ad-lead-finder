@@ -1124,7 +1124,9 @@ def main() -> None:
     log.info("%s", done)
     log.info("Claude use: %s", usage_line())
     queued_email = db.execute("select 1 from emails where direction = 'out' and status = 'queued' limit 1").fetchone()
-    if app and (queued_email or db.execute("select 1 from bot_drafts where status = 'queued' limit 1").fetchone()):
+    # Checked again here: the run may have taken a while, and the switch may have been pressed meanwhile.
+    # What was written stays queued; the app sends nothing while paused either (web/lib/bot.js).
+    if app and (queued_email or db.execute("select 1 from bot_drafts where status = 'queued' limit 1").fetchone()) and not stop_if_paused(db, "sending the bot's texts"):
         tell_app(db, app)
     if FAILURES:
         # Shown in red on the run's page in GitHub, and GitHub emails you about a failed run.
