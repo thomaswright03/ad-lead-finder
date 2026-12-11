@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { EXAMPLE_PICTURE, needsExample } from '@/lib/messenger';
 import SpanishMark from './SpanishMark';
 import { logOutcome, savePhone } from '@/lib/actions';
 import { fmtDate, fmtTime, sql } from '@/lib/db';
@@ -102,6 +103,19 @@ export default async function LeadCard({ lead }) {
           <div className="say">
             <b>Message to send</b>
             <p>{lead.message}</p>
+          </div>
+        )}
+        {needsExample(lead.message) && (
+          <div className="say">
+            <b>Attach this picture</b>
+            <p>
+              <a href={EXAMPLE_PICTURE} target="_blank" rel="noreferrer">
+                <img src={EXAMPLE_PICTURE} alt="Example flyer to attach" width={120} style={{ borderRadius: 8, display: 'block' }} />
+              </a>
+              <a href={EXAMPLE_PICTURE} download="example-flyer.jpg">
+                Save the picture
+              </a>
+            </p>
           </div>
         )}
         <div className="row">

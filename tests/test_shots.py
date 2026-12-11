@@ -159,3 +159,52 @@ def test_no_workflow_or_lead_page_remakes_lead_flyers():
     assert not (root / "web/components/RemakeFlyer.js").exists()
     assert "remakeFlyer" not in (root / "web/lib/actions.js").read_text()
     assert "RemakeFlyer" not in (root / "web/components/LeadMore.js").read_text()
+
+
+def test_a_facebook_page_name_matches_the_business():
+    assert shots.same_business("Ace Fence & Gate", "ace fence and gate") is False  # "and" vs "&" differ: not guessed
+    assert shots.same_business("Ace Fence", "Ace Fence LLC") is True
+    assert shots.same_business("Desert Fence Co.", "desert fence co") is True
+    assert shots.same_business("Ace", "Ace Plumbing") is False  # too short to match inside another name
+    assert shots.same_business("", "Ace Fence") is False
+
+
+def test_screenshot_leads_get_their_facebook_page_from_the_ad_library(db):
+    from leadfinder.parse import Ad
+
+    def ad(**kw):
+        base = dict(
+            is_active=True,
+            start_date=None,
+            body_text="",
+            title="",
+            link_url="",
+            cta_type="",
+            cta_text="",
+            page_like_count=None,
+            page_categories=[],
+            image_urls=[],
+            platforms=[],
+            display_format="IMAGE",
+        )
+        return Ad(**{**base, **kw})
+
+    _shot(db)
+    found = [Found("Sunny Pools", phone="480.555.0199"), Found("Hidden Gem Roofing", phone="480.555.0198")]
+    shots.work(db, read=lambda p: found, lookup=lambda b, c: "")
+    asked = []
+
+    def search(names):
+        asked.append(names)
+        return [
+            ad(ad_archive_id="1", page_id="111", page_name="Sunny Pools LLC", page_profile_uri="https://www.facebook.com/sunnypoolsaz/", search_query="Sunny Pools"),
+            ad(ad_archive_id="2", page_id="222", page_name="Some Other Roofer", page_profile_uri="", search_query="Hidden Gem Roofing"),
+        ]
+
+    assert shots.find_pages(db, search=search) == 1
+    assert asked == [["Hidden Gem Roofing", "Sunny Pools"]]
+    got = dict((r[0], r[1:]) for r in db.execute("select business, page_url, messenger_url from leads where source = 'screenshot'").fetchall())
+    assert got["Sunny Pools"] == ("https://www.facebook.com/sunnypoolsaz/", "https://m.me/sunnypoolsaz")
+    assert got["Hidden Gem Roofing"] == (None, None)
+    # Each lead is looked up once: the note says how it went, and a second run asks nothing.
+    assert shots.find_pages(db, search=search) == 0 and len(asked) == 1

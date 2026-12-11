@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import postgres from 'postgres';
-import { capToday, coldIntro, dripIntro, moveToMessenger, underCap } from '../lib/messenger.js';
+import { capToday, coldIntro, dripIntro, moveToMessenger, needsExample, underCap } from '../lib/messenger.js';
 
 test('the daily cap holds back first messages but never a lead that already answered', () => {
   const leads = [{ status: 'new' }, { status: 'mockup_sent' }, { status: 'messaged' }, { status: 'new' }, { status: 'interested' }];
@@ -18,8 +18,10 @@ test('the daily cap holds back first messages but never a lead that already answ
 test('first message wording', () => {
   assert.equal(
     dripIntro('Ace Fence', 'Drew Smith'),
-    "Hi Ace Fence, it's Drew from Wright AI Solutions. We texted a little while back about flyers for your Facebook ads. Is Messenger easier for you? Happy to send a couple of examples here.",
+    "Hi Ace Fence, it's Drew. We talked a little while back about ready to post flyers for your Facebook ads. Here's an example of one. Mind if I send you an animated version?",
   );
+  assert.equal(needsExample(dripIntro('Ace Fence', 'Drew')), true);
+  assert.equal(needsExample(coldIntro('fence', 'Mesa')), false);
   assert.match(dripIntro('Ace Fence', null), /^Hi Ace Fence, it's Wright AI Solutions\./);
   assert.match(coldIntro('', ''), /home service ad running in your area/);
 });
@@ -74,7 +76,7 @@ test('who moves to Messenger, and who never does', { skip: !url && 'TEST_DATABAS
     for (const id of [dripRecent, answered, stopped, noPage, notInterested, paid, stillCalling]) assert.equal(kind[id], 'call', `lead ${id} should stay`);
     const byId = Object.fromEntries(rows.map((r) => [r.id, r]));
     assert.equal(byId[dripDone].status, 'new');
-    assert.match(byId[dripDone].message, /it's Drew from Wright AI Solutions\. We texted/);
+    assert.match(byId[dripDone].message, /it's Drew\. We talked a little while back/);
     assert.match(byId[unreached].message, /fence ad running in Mesa/);
     const [{ c }] = await sql`select count(*)::int as c from lead_tags where tag = 'messenger-queue' and lead_id in ${sql([dead, unreached, dripDone])}`;
     assert.equal(c, 3);

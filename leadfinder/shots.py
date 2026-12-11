@@ -271,6 +271,79 @@ def _work(db, shots, read, lookup, stats, added, seen) -> None:
         finish(db, shot_id, "done", " ".join(lines), ids)
 
 
+def _key(name: str) -> str:
+    return re.sub(r"[^a-z0-9]", "", (name or "").lower())
+
+
+def same_business(a: str, b: str) -> bool:
+    """Whether a Facebook Page name is the business from the screenshot: the same letters and digits,
+    or one name inside the other when the shorter has at least 6 of them ("Ace Fence" and "Ace Fence LLC")."""
+    x, y = _key(a), _key(b)
+    if not x or not y:
+        return False
+    short, long_ = sorted((x, y), key=len)
+    return x == y or (len(short) >= 6 and short in long_)
+
+
+def pick_page(business: str, ads) -> tuple[str, str] | None:
+    """The (Facebook Page link, Messenger link) of the ad whose Page is this business, else None."""
+    from .enrich import messenger_link
+
+    for ad in ads:
+        if ad.page_id and same_business(ad.page_name, business):
+            return ad.page_url, messenger_link(ad.page_profile_uri, ad.page_id)
+    return None
+
+
+def find_pages(db, *, search=None) -> int:
+    """Screenshot leads with no Facebook Page get it from the Ad Library: one search for the
+    business name each, so the Messenger page can message the right account (Thomas, 2026-12-10).
+    Only leads added in the last day, each tried once (a note says so). Returns how many were found."""
+    rows = db.execute(
+        """select l.id, l.business from leads l
+           where l.source = 'screenshot' and l.messenger_url is null and l.found_at > now() - interval '1 day'
+             and not exists (select 1 from activities a where a.lead_id = l.id and a.notes like 'Facebook Page%%')
+           order by l.id limit 20"""
+    ).fetchall()
+    if not rows:
+        return 0
+    if search is None:
+        import asyncio
+
+        from . import meta
+        from .scraper import scrape_all
+
+        meta.BUDGET = meta.Budget.load(db, job="ad-shots")
+        if meta.BUDGET.left() == 0:
+            log.warning("No Facebook Page lookup: the Meta limit is reached (Settings).")
+            return 0
+
+        def search(names: list[str]):
+            return asyncio.run(scrape_all(names, max_ads_per_query=30, pause_between_queries=(4.0, 8.0)))
+
+    try:
+        ads = search(sorted({b for _, b in rows}))
+    except Exception as e:  # noqa: BLE001  the leads stay; only the Page link is missing
+        log.warning("Facebook Page lookup failed: %s", e)
+        return 0
+    by_query: dict[str, list] = {}
+    for ad in ads:
+        by_query.setdefault(ad.search_query, []).append(ad)
+    found = 0
+    for lead_id, business in rows:
+        hit = pick_page(business, by_query.get(business, []) or ads)
+        if hit:
+            page, messenger = hit
+            db.execute(
+                "update leads set page_url = case when coalesce(page_url, '') like '%%facebook.com%%' then page_url else %s end, messenger_url = %s, updated_at = now() where id = %s",
+                (page, messenger, lead_id),
+            )
+            found += 1
+        note = f"Facebook Page {'found in the Ad Library: ' + hit[0] if hit else 'not found in the Ad Library under this name'}."
+        db.execute("insert into activities (lead_id, outcome, notes, by) values (%s, 'note', %s, 'Screenshot')", (lead_id, note))
+    return found
+
+
 def finish(db, shot_id: int, status: str, result: str, lead_ids: list[int]) -> None:
     db.execute(
         "update ad_shots set status = %s, result = %s, lead_ids = %s, done_at = now() where id = %s",
@@ -305,7 +378,8 @@ def main() -> None:
         return
     stats: dict = {}
     added = work(store.db, stats=stats)
-    log.info("Done: %d lead(s) added", len(added))
+    stats["pages_found"] = find_pages(store.db)
+    log.info("Done: %d lead(s) added, %d Facebook Page(s) found", len(added), stats["pages_found"])
     write_summary(args.summary, stats)
     if stats["unreadable"]:
         raise SystemExit(f"Claude could not read {stats['unreadable']} screenshot text(s). Check the CLAUDE_CODE_OAUTH_TOKEN secret.")

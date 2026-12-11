@@ -31,14 +31,21 @@ export const WHY = {
   drip: `both follow-up texts went out and ${DRIP_DONE_DAYS} more days passed with no reply and no order`,
 };
 
-/** The first Messenger message for a lead we already texted (Thomas approves the wording).
- * @param {string} business @param {string | null | undefined} sender first name of whoever texted them */
+/** The first Messenger message for a lead we already texted. Thomas's wording, 2026-12-10. It goes
+ * with the Quality example picture (EXAMPLE_PICTURE), attached by hand.
+ * @param {string} business @param {string | null | undefined} sender first name of whoever worked the lead */
 export function dripIntro(business, sender) {
-  const who = String(sender || '')
-    .trim()
-    .split(/\s+/)[0];
-  return `Hi ${String(business || '').trim() || 'there'}, it's ${who ? `${who} from ` : ''}Wright AI Solutions. We texted a little while back about flyers for your Facebook ads. Is Messenger easier for you? Happy to send a couple of examples here.`;
+  const who =
+    String(sender || '')
+      .trim()
+      .split(/\s+/)[0] || 'Wright AI Solutions';
+  return `Hi ${String(business || '').trim() || 'there'}, it's ${who}. We talked a little while back about ready to post flyers for your Facebook ads. Here's an example of one. Mind if I send you an animated version?`;
 }
+
+/** The picture to attach to that message: the Quality example the texting bot sends (public/examples). */
+export const EXAMPLE_PICTURE = '/examples/quality.jpg';
+/** Whether a lead's first message is the one that needs EXAMPLE_PICTURE attached. @param {string | null | undefined} message */
+export const needsExample = (message) => /Here's an example of one\./.test(String(message || ''));
 
 /** The first message for a lead we never reached (same wording as the lead finder's first template).
  * @param {string | null | undefined} trade @param {string | null | undefined} city */
