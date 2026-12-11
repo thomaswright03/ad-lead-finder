@@ -194,20 +194,19 @@ test('call card: Undo puts the lead back as it was', async ({ page }) => {
   await expect(page.locator('article.lead h2')).toHaveText(first);
 });
 
-test('Results shows the calling pie, the rates and the leaderboards', async ({ page }) => {
+// Thomas, 2026-12-11: Results is strictly about texts. The calling pie, rates and leaderboards are gone.
+test('Results is about texts only, with one period control', async ({ page }) => {
   await signIn(page);
   await page.goto(`${WEB}/report`);
-  const stats = page.locator('.callstats');
-  await expect(stats).toContainText('How every called lead ended');
-  // One period control at the top of Results sets every number, the call stats included.
+  const main = page.locator('main');
+  await expect(main).toContainText('first texts sent');
+  await expect(main).toContainText('Ready to text');
+  await expect(page.locator('.callstats')).toHaveCount(0);
+  for (const gone of ['Calling', 'calls today', 'Call outcomes', 'Calls per day', 'call or text']) await expect(main).not.toContainText(gone);
   await page.locator('.rs-range').getByRole('link', { name: 'Last 7 days', exact: true }).click();
   await expect(page).toHaveURL(/days=7/);
   await expect(page.locator('.rs-range a.on')).toHaveText('Last 7 days');
-  await expect(stats).toContainText('How every called lead ended');
-  await expect(stats.locator('.cs-pie path, .cs-pie circle').first()).toBeVisible();
-  await expect(stats).toContainText('People who answer');
-  await expect(stats).toContainText('Closing rate by salesperson');
-  for (const title of ['Most calls', 'Best close rate', 'Most sales']) await expect(stats.locator('.cs-board h3', { hasText: title })).toBeVisible();
+  await expect(main).toContainText('first texts sent');
 });
 
 test('all leads shows the true total and pages through', async ({ page }) => {
