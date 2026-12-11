@@ -8,7 +8,7 @@ const now = new Date('2026-12-11T19:00:00Z');
 const ago = (days) => new Date(now.getTime() - days * 86_400_000);
 
 test('a "no" in their last text keeps them off the list', () => {
-  for (const no of ["Not interested", "we're good thanks", 'No thank you', 'wrong number', 'Already have a guy']) assert.ok(saysNo(no), no);
+  for (const no of ['Not interested', "we're good thanks", 'No thank you', 'wrong number', 'Already have a guy']) assert.ok(saysNo(no), no);
   for (const yes of ['I like the second one', 'How much for 3?', 'Yes this is Ace Fence', 'no rush, next week']) assert.ok(!saysNo(yes), yes);
 });
 
@@ -19,7 +19,7 @@ test('why a lead is on the list', () => {
   assert.equal(whyListed({ tags: [], lastAt: ago(1) }, now), 'Went quiet, quiet 1 day');
 });
 
-test("the owner's own \"I know them\" leads are closed to everyone else until listed or taken", () => {
+test('the owner\'s own "I know them" leads are closed to everyone else until listed or taken', () => {
   assert.equal(introLocked({ level: 'owner', intro: true, listed: false, taken: false }), false);
   assert.equal(introLocked({ level: 'partner', intro: true, listed: false, taken: false }), true);
   assert.equal(introLocked({ level: 'sales', intro: true, listed: false, taken: false }), true);
@@ -52,7 +52,8 @@ test('the list, the lock, taking a lead and the closer share', { skip: !url && '
   const listed = async (id) => (await sql`select public.closer_listed(${id}) as x`)[0].x;
   try {
     // Real clock in the database: write the texts relative to now().
-    const at = (phone, id, dir, body, days) => sql`insert into texts (lead_id, phone, direction, body, created_at) values (${id}, ${phone}, ${dir}, ${body}, now() - make_interval(days => ${days}))`;
+    const at = (phone, id, dir, body, days) =>
+      sql`insert into texts (lead_id, phone, direction, body, created_at) values (${id}, ${phone}, ${dir}, ${body}, now() - make_interval(days => ${days}))`;
     // 1. Interested (2 replies), drip finished, quiet 4 days: listed.
     const a = await lead(1);
     await at(a.phone, a.id, 'out', 'Hey is this Biz 1?', 9);
