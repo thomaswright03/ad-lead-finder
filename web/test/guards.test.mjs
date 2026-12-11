@@ -29,10 +29,12 @@ test('the proxy lets through only the public list without a sign-in cookie', () 
   ]) {
     assert.equal(gate(p, undefined), 'pass', p);
   }
-  for (const p of ['/', '/leads', '/leads/abc', '/settings', '/payouts', '/texts', '/a-page-added-tomorrow', '/loginx', '/administrator']) {
+  for (const p of ['/', '/leads', '/leads/abc', '/settings', '/payouts', '/texts', '/a-page-added-tomorrow', '/loginx', '/administrator', '/owner/x', '/ownerx']) {
     assert.equal(gate(p, undefined), 'login', p);
     assert.equal(gate(p, 'not-a-session'), 'login', p);
     assert.equal(gate(p, cookie), 'pass', p);
+    assert.equal(gate(p, undefined, cookie), 'pass', `${p} with the owner's cookie`);
+    assert.equal(gate(p, 'x', 'y'), 'login', p);
   }
   for (const p of ['/api/ask', '/api/pictures/abc', '/api/flyer/abc', '/api/leaders/photo/abc', '/api/new-tomorrow', '/api/pictures/x.png']) {
     assert.equal(gate(p, undefined), 'refuse', p);
@@ -66,7 +68,7 @@ test('every page and route that is not public checks the sign-in itself', () => 
 });
 const DELEGATES = { '/': 'components/Queue.js', '/messages': 'components/Queue.js' };
 // Public pages that only show a form: the action behind each form does the checking.
-const OPEN_PAGES = ['/login', '/forgot', '/admin/login'];
+const OPEN_PAGES = ['/login', '/owner', '/forgot', '/admin/login'];
 
 test('every server action checks who is calling before it does anything', () => {
   const files = [...walk(join(root, 'app')), ...walk(join(root, 'lib'))].filter((f) => f.endsWith('.js') && /^\s*'use server';/.test(readFileSync(f, 'utf8')));
@@ -91,7 +93,9 @@ test('every server action checks who is calling before it does anything', () => 
 });
 // Actions anyone may call, and what protects each instead.
 const OPEN_ACTIONS = {
-  login: 'the sign-in itself: per-address and owner-wide limits',
+  login: 'the sign-in itself: per-address and per-account limits',
+  ownerLogin: 'the owner sign-in itself: per-address and owner-wide limits, then an emailed code',
+  ownerCode: 'needs the code emailed to the owner and the browser that asked for it; five tries',
   logout: "ends only the caller's own session",
   forgotAction: 'rate limited; the same answer for everyone',
   resetAction: 'needs the one-time reset token',

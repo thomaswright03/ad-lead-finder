@@ -12,12 +12,12 @@ log = logging.getLogger(__name__)
 
 
 def is_paused(db) -> bool:
-    """True when the owner has paused everything. Once the switch has been used, only a plain 'off'
-    means running: a value that was mistyped or damaged counts as paused (security check round 4,
-    issue 11). A database that has never had the switch set is running, and one that cannot be
+    """True when the owner has paused everything. Only a plain 'off' means running: a value that was
+    mistyped or damaged counts as paused, and so does a missing row (db/schema.sql writes 'off' once,
+    so a row that is gone was deleted; security check round 5, issue 2). A database that cannot be
     reached stops the job anyway (every job needs it first)."""
     row = db.execute("select value from bot_settings where key = 'pause_all'").fetchone()
-    return bool(row) and str(row[0] or "").strip().lower() != "off"
+    return not row or str(row[0] or "").strip().lower() != "off"
 
 
 def stop_if_paused(db, job: str) -> bool:

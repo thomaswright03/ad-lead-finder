@@ -107,7 +107,7 @@ jobs:
           node-version: 22
           cache: npm
           cache-dependency-path: ${{ matrix.app }}/package-lock.json
-      - run: npm ci
+      - run: npm ci --ignore-scripts
       - run: npm run lint
       - name: Format check (Prettier, settings in .prettierrc.json at the top)
         run: npm run format:check
@@ -151,13 +151,13 @@ jobs:
             e2e/package-lock.json
       - name: Build the calling app
         working-directory: web
-        run: npm ci && npm run build
+        run: npm ci --ignore-scripts && npm run build
       - name: Build the order site
         working-directory: site
-        run: npm ci && npm run build
+        run: npm ci --ignore-scripts && npm run build
       - name: Install the test runner (browsers come with the image)
         working-directory: e2e
-        run: npm ci
+        run: npm ci --ignore-scripts
       - name: Browser tests
         working-directory: e2e
         run: npx playwright test

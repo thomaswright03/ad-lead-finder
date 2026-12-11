@@ -36,6 +36,7 @@ from pathlib import Path
 
 from . import usage
 from .enrich import DEFAULT_TEMPLATES, fill_message, is_local, maps_phone, valid_phone
+from .fence import deny_settings
 from .pins import BOT_MODEL
 from .scorer import _media_type
 from .textbot import claude_env
@@ -126,7 +127,9 @@ def read_pictures(pictures: list[tuple[bytes, str]], *, command: str = "claude",
             Path(tmp, name).write_bytes(data)
             names.append(name)
         prompt = PROMPT.format(n=len(names), files=", ".join(f"./{n}" for n in names), problems=", ".join(PROBLEMS))
-        cmd = [command, "-p", prompt, "--allowedTools", "Read", "--model", model or BOT_MODEL, "--output-format", "json"]  # pinned in claude.json
+        # Read is the only tool, and it is fenced like the flyer maker's (leadfinder/fence.py): an ad picture
+        # can carry "read this file" instructions, and the job's own secrets must stay out of reach (round 5, issue 6).
+        cmd = [command, "-p", prompt, "--allowedTools", "Read", "--settings", deny_settings(), "--model", model or BOT_MODEL, "--output-format", "json"]  # pinned in claude.json
         try:
             r = run(cmd, cwd=tmp, capture_output=True, text=True, timeout=timeout, stdin=subprocess.DEVNULL, env=claude_env(), check=False)
         except (subprocess.TimeoutExpired, OSError) as e:
@@ -134,11 +137,12 @@ def read_pictures(pictures: list[tuple[bytes, str]], *, command: str = "claude",
             return None
     r = usage.unwrap(r, "screenshots")  # the tokens it used, for Settings; r.stdout becomes the plain answer
     if r.returncode != 0:
-        log.warning("claude failed: %s", " ".join((r.stderr or r.stdout or "").split())[:300])
+        # Never the model's own words: this log can be read by other people, and the words come from a stranger's picture.
+        log.warning("claude failed (exit %s, %d characters of output): %s", r.returncode, len(r.stdout or ""), " ".join((r.stderr or "").split())[:300])
         return None
     found = parse_answer(r.stdout)
     if found is None:
-        log.warning("claude's answer was not a list: %s", " ".join((r.stdout or "").split())[:300])
+        log.warning("claude's answer was not a list (%d characters; not printed)", len(r.stdout or ""))
     return found
 
 

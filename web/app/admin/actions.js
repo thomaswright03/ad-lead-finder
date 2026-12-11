@@ -1,13 +1,13 @@
 'use server';
 import { redirect } from 'next/navigation';
 import { adminSignIn, adminSignOut, checkAdmin } from '@/lib/adminAuth';
-import { alertIfLocked, goodTry, lockedFor, lockedWords, logSignIn } from '@/lib/loginLimit';
+import { doorGoodTry, doorLockedFor, doorWrongTry, lockedWords, logSignIn } from '@/lib/loginLimit';
 
 /** @param {unknown} _prev @param {FormData} form */
 export async function adminLogin(_prev, form) {
   const user = String(form.get('user') || '').trim();
   const values = { user };
-  const locked = await lockedFor('admin');
+  const locked = await doorLockedFor('admin');
   if (locked) {
     await logSignIn('admin', 'locked', user);
     return { error: lockedWords(locked), values };
@@ -15,10 +15,10 @@ export async function adminLogin(_prev, form) {
   if (!checkAdmin(user, String(form.get('password') || ''))) {
     await new Promise((r) => setTimeout(r, 800));
     await logSignIn('admin', 'wrong', user);
-    await alertIfLocked('admin').catch((/** @type {any} */ e) => (console.error('admin lock alert:', e?.message || e), false));
+    await doorWrongTry('admin');
     return { error: 'Wrong admin name or password.', values };
   }
-  await goodTry('admin');
+  await doorGoodTry('admin');
   await logSignIn('admin', 'ok', user);
   try {
     await adminSignIn();

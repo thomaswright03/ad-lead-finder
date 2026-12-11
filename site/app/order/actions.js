@@ -6,7 +6,7 @@ import { promoForAnyone } from '@/lib/promo';
 import { CONTACT_EMAIL, findPackage, priceOf, TERMS_VERSION } from '@/lib/site';
 import { checkOrder, flyerPhoneFrom, LIMITS, notPictures } from '@/lib/orderCheck';
 import { clearFiles, getOrder, newId, purgeStaleUnpaid, saveFiles, saveOrder, UNPAID_BYTES_MAX, unpaidBytes } from '@/lib/store';
-import { createCheckout, stripeOn } from '@/lib/stripe';
+import { checkoutOrigin, createCheckout, stripeOn } from '@/lib/stripe';
 import { logged } from '@/lib/log';
 import { PAUSED_WORDS, paused } from '@/lib/settings';
 
@@ -130,7 +130,7 @@ export async function placeOrder(_prev, fd) {
   if (!stripeOn()) redirect(`/thanks?order=${order.id}`);
 
   const h = await headers();
-  const origin = process.env.SITE_URL || `${h.get('x-forwarded-proto') || 'http'}://${h.get('host')}`;
+  const origin = checkoutOrigin(h);
   let url;
   try {
     const session = await createCheckout({ order, pkg, origin });

@@ -1,3 +1,4 @@
+import { headers } from 'next/headers';
 import { Suspense } from 'react';
 import Live from '@/components/Live';
 import RouteFx from '@/components/RouteFx';
@@ -23,11 +24,13 @@ export const viewport = {
 // before the page paints so it never flashes the other colours. No pick: the device's own setting.
 const THEME = 'try{var m=document.cookie.match(/(?:^|; )theme=(light|dark)/);if(m)document.documentElement.dataset.theme=m[1]}catch(e){}';
 
-export default function RootLayout({ children }) {
+export default async function RootLayout({ children }) {
+  // The nonce the proxy made for this page load (lib/csp.js): without it the browser refuses the script.
+  const nonce = (await headers()).get('x-nonce') || undefined;
   return (
     <html lang="en" suppressHydrationWarning>
       <head>
-        <script dangerouslySetInnerHTML={{ __html: THEME }} />
+        <script nonce={nonce} dangerouslySetInnerHTML={{ __html: THEME }} />
       </head>
       <body>
         {/* First thing a keyboard reaches: straight past the menu to the page (every page's <main id="main">). */}

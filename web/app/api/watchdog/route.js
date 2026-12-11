@@ -20,10 +20,10 @@ export async function POST(req) {
 
 /** @param {Request} req */
 export async function GET(req) {
-  // The secret is required in production: Vercel's cron sends it as a Bearer token. Without it nothing can call this by GET
-  // (a User-Agent header is not proof of anything). Outside production (tests, local) it stays open.
+  // The secret is always required: Vercel's cron sends it as a Bearer token. Without CRON_SECRET set, nothing
+  // can call this by GET anywhere, preview deployments included (round 5, issue 18).
   const secret = process.env.CRON_SECRET;
-  const ok = secret ? sameSecret(req.headers.get('authorization'), `Bearer ${secret}`) : process.env.VERCEL_ENV !== 'production';
+  const ok = Boolean(secret) && sameSecret(req.headers.get('authorization'), `Bearer ${secret}`);
   if (!ok) return new Response('No', { status: 401 });
   try {
     // Once a day: screenshots of closed leads, and texted copies, older than 10 days (lib/adShots.js).

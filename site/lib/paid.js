@@ -4,6 +4,7 @@ import { startBotRun, startFlyerRun } from './kick';
 import { orderedPackage, money, orderNo, taxOn, waitFor } from './site';
 import { showPhone } from './orderCheck';
 import { claimPaid } from './store';
+import { paused as isPaused } from './settings';
 
 const site = () => process.env.SITE_URL || '';
 
@@ -23,13 +24,15 @@ export function secondPayment(order, sessionId) {
  * starts the flyer and sends the emails.
  */
 export async function orderPaid(order, paidBy, deps = {}) {
-  const { claim = claimPaid, startFlyer = startFlyerRun, startBot = startBotRun, send = sendEmail, alert = alertOwner, mailOn = emailOn } = deps;
+  const { claim = claimPaid, startFlyer = startFlyerRun, startBot = startBotRun, send = sendEmail, alert = alertOwner, mailOn = emailOn, paused = isPaused } = deps;
   if (order.status === 'paid') return order;
   const paid = await claim(order, paidBy);
   if (!paid) return { ...order, status: 'paid' }; // the other call got there first and does the rest
   const started = await startFlyer();
   // Their copy of the signed agreement. A failed email must not undo a paid order.
-  if (paid.signed && paid.email && mailOn()) {
+  // Not while everything is paused, or when the switch cannot be read (round 5, issue 2): the payment is
+  // recorded either way, and the agreement is on the order for the owner to send afterwards.
+  if (paid.signed && paid.email && mailOn() && !(await paused().catch(() => true))) {
     await send({
       to: paid.email,
       subject: `Your order with Wright AI Solutions (${orderNo(paid)})`,

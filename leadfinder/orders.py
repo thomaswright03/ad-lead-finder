@@ -23,6 +23,7 @@ import json
 import logging
 import os
 import re
+import secrets
 import traceback
 import urllib.parse
 import urllib.request
@@ -131,7 +132,7 @@ def own_photos(order: dict, photo: bytes | None, find=None) -> list[tuple[bytes,
 
     site = sitephotos.website_for(order)
     if not site:
-        log.info("  no website found for %s", order.get("business"))
+        log.info("  no website found for this order")
         return []
     about = " ".join(str(order.get(k) or "") for k in ("service", "trade"))
     return (find or sitephotos.site_photos)(site, about=about)
@@ -261,9 +262,19 @@ def make(order: dict, data_dir: Path, **kw) -> str:
     return status
 
 
-def tell_site(oid: str, site: str | None = None, post=None) -> bool:
+def job_token(db) -> str:
+    """A one-time token the site accepts as proof the call is ours: only something that can write to
+    the database can make one, and only its hash is stored (site/lib/jobToken.js checks it)."""
+    token = secrets.token_urlsafe(32)
+    db.execute("delete from bot_tokens where created_at < now() - interval '15 minutes'")
+    db.execute("insert into bot_tokens (token) values (%s)", (hashlib.sha256(f"bot-token:{token}".encode()).hexdigest(),))
+    return token
+
+
+def tell_site(oid: str, site: str | None = None, post=None, db=None) -> bool:
     """Ask the website (SITE_URL) to email the owner that this order's flyer is finished. The site
-    decides what to say from the saved result; a failure here never fails the run."""
+    decides what to say from the saved result; a failure here never fails the run. The site answers
+    only a call that carries a one-time token made through the database (round 5, issue 14)."""
     site = (site if site is not None else os.environ.get("SITE_URL", "")).rstrip("/")
     if not site:
         return False
@@ -272,7 +283,10 @@ def tell_site(oid: str, site: str | None = None, post=None) -> bool:
         if post:
             raw = post(url)
         else:
-            raw = urllib.request.urlopen(urllib.request.Request(url, method="POST", headers={"User-Agent": "flyer-maker"}), timeout=20).read()
+            headers = {"User-Agent": "flyer-maker"}
+            if db is not None:
+                headers["Authorization"] = f"Bearer {job_token(db)}"
+            raw = urllib.request.urlopen(urllib.request.Request(url, method="POST", headers=headers), timeout=20).read()
         # The site's answer says whether the customer was emailed: logged, so the run shows it.
         try:
             said = json.loads(raw or b"{}")
@@ -309,7 +323,7 @@ def _make_one(db, oid: str, order: dict, kw: dict, number: int | None = None) ->
     files = {
         kind: bytes(data) for kind, data in db.execute("select distinct on (kind) kind, data from order_files where order_id = %s order by kind, name", (oid,)) if _media_type(bytes(data))
     }
-    log.info("Order %s: %s", label(oid, number), order.get("business"))
+    log.info("Order %s", label(oid, number))  # never the business name: this log is public
     d, photo = details(order, None, files.get("ad"), files.get("photo"))
     status, flyers = build_all(order, d, photo, **{"site_photos": own_photos(order, photo), **kw})
     done = status == "done"
@@ -351,7 +365,7 @@ def make_from_db(db, limit: int = 5, include_unpaid: bool = False, only: str | N
         (f"Stopped after {MAX_ATTEMPTS} runs that never finished this flyer (each was cut off). Remake it from the Orders page to try again.", MAX_ATTEMPTS, CLAIM_MINUTES),
     ).fetchall():
         log.warning("Order %s: gave up after %d unfinished runs", label(oid, number), MAX_ATTEMPTS)
-        tell_site(oid)
+        tell_site(oid, db=db)
     # Claimed in one statement (skip locked): two runs at the same moment never take the same order.
     rows = db.execute(
         """update orders set flyer_claimed_at = now()
@@ -365,7 +379,13 @@ def make_from_db(db, limit: int = 5, include_unpaid: bool = False, only: str | N
     ).fetchall()
     log.info("%d order(s) to make", len(rows))
     counts: dict[str, int] = {}
-    for oid, order, number in rows:
+    for i, (oid, order, number) in enumerate(rows):
+        # The switch is read again before every order, not only at the start: a flyer takes minutes,
+        # and one pressed meanwhile must stop the rest (security check round 5, issue 2). Their claims
+        # are given back, so they are made on the first run after the pause ends.
+        if i and stop_if_paused(db, "the rest of the flyer run"):
+            db.execute("update orders set flyer_claimed_at = null where id = any(%s)", ([r[0] for r in rows[i:]],))
+            break
         # An attempt is counted when this order is really started, not when it is claimed, so an order
         # that was claimed but never reached (an earlier order crashed or ran out the clock) does not
         # use up one of its MAX_ATTEMPTS.
@@ -381,7 +401,7 @@ def make_from_db(db, limit: int = 5, include_unpaid: bool = False, only: str | N
             continue
         counts[status] = counts.get(status, 0) + 1
         log.info("  %s", status)
-        tell_site(oid)
+        tell_site(oid, db=db)
     return counts
 
 
@@ -412,7 +432,7 @@ def main() -> None:
     todo = pending(data_dir, args.include_unpaid, args.id)[: args.limit]
     log.info("%d order(s) to make", len(todo))
     for order in todo:
-        log.info("Order %s: %s", label(order["id"], order.get("number")), order.get("business"))
+        log.info("Order %s", label(order["id"], order.get("number")))
         log.info("  %s", make(order, data_dir))
 
 
