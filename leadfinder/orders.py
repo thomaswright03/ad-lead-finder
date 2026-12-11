@@ -117,12 +117,12 @@ def build(order: dict, d: dict, photo: bytes | None, version: int = 1, **kw):
         return tiers.basic({**order, "phone": d.get("phone")}, version)
     # An animated order may name the animation styles the customer ticked on the form. Each style
     # belongs to a look, so the flyer is built in a look they ticked; in a 3-pack each version takes
-    # the next ticked style in turn.
+    # the next ticked style, and any version past their picks is ours to choose.
     from . import motions
 
     styles = motions.wanted(order.get("styles")) if which == "animated" else []
-    target = styles[(version - 1) % len(styles)] if styles and versions(order) > 1 else None
-    looks = [motions.MOTIONS[target][0]] if target else motions.looks_for(styles)
+    target = styles[version - 1] if versions(order) > 1 and version <= len(styles) else None  # past their picks, ours
+    looks = [motions.MOTIONS[target][0]] if target else motions.looks_for(styles) if versions(order) == 1 else []
     asked = {"looks": looks, "roll": (target or "a3") == "a3" and "a3" in styles} if looks else {}
     flyer = remake({**d, "version": version, **asked}, customer_photo=photo, **kw)
     if which == "animated" and flyer is not None and _status(flyer) == "done":

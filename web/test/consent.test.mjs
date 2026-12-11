@@ -63,7 +63,7 @@ test('text 1 asks if it is them, and text 2 says who we are and sends the exampl
   const two = afterHello('Thomas Wright');
   assert.equal(
     two,
-    "It's Thomas, we spoke on the phone about your ads. Here are two examples of what we make. Which style do you like best? (if you say STOP we'll leave you alone).",
+    "It's Thomas, we spoke on the phone about your ads. Here are three examples of what we make. Which style do you like best? (if you say STOP we'll leave you alone).",
   );
   assert.equal(STOP_LINE, "(if you say STOP we'll leave you alone)");
   for (const not of ['wrightaisolutions.org', 'FLYER40', '$']) assert.ok(!two.includes(not), not);
@@ -78,11 +78,11 @@ test('only a plain no or wrong number counts as "not me"', () => {
   for (const yes of ['Yes', 'yeah who is this', 'This is Bob', '?', 'speaking', 'no problem, yes']) assert.equal(saysNo(yes), false, yes);
 });
 
-test('text 2 goes out with the two examples', async () => {
+test('text 2 goes out with the three animations', async () => {
   const pics = examplePictures();
   assert.deepEqual(
     pics,
-    ['quality.jpg', 'animated.mp4'].map((n) => `https://lead-calls-parkless.vercel.app/examples/${n}`),
+    ['intro-1.mp4', 'intro-2.mp4', 'intro-3.mp4'].map((n) => `https://lead-calls-parkless.vercel.app/examples/${n}`),
   );
   for (const p of pics) assert.ok(existsSync(new URL(`../public/examples/${p.split('/').pop()}`, import.meta.url)), p);
   process.env.TWILIO_ACCOUNT_SID = 'ACtest';

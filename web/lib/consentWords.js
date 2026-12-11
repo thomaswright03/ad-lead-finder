@@ -54,17 +54,6 @@ export const STOP_LINE = "(if you say STOP we'll leave you alone)";
 /** The same line in Spanish. STOP still works, and so do ALTO, PARAR and BAJA (stopRequestReason). */
 const STOP_LINE_ES = '(si dice ALTO o STOP, no le escribimos más)';
 
-/** The example flyers that go out with text 2: a picture of Quality, then a short video of
- *  Animated (Basic is no longer sold; about 330 KB, small enough for a picture text). They are files of this
- *  app (public/examples), so the address always matches the version that is live. */
-export const examplePictures = () => {
-  // Twilio fetches the pictures itself, so they need a public https address: a local copy uses the
-  // live app's (the same public example files), since Twilio can't reach localhost.
-  const own = appUrl({ self: true });
-  const app = own.startsWith('https://') ? own : LIVE.app;
-  return ['quality.jpg', 'animated.mp4'].map((n) => `${app}/examples/${n}`);
-};
-
 /** "I know them" (Thomas, 2026-12-11): the owner's own intro to a business he knows, sent from the
  *  lead's card in place of text 1 and text 2. His wording; he can change it on Settings, where it is
  *  kept in bot_settings under INTRO_KEY. COMPANY NAME is filled in with the business name. */
@@ -89,14 +78,19 @@ export const introPictures = () => {
   return INTRO_PICTURES.map((n) => `${app}/examples/${n}`);
 };
 
-/** Text 2, sent when they answer text 1, with the two examples. Thomas's wording (2026-12-07):
+/** The examples that go out with text 2 (Thomas, 2026-12-11): the same three Animated videos, so
+ *  the bot offers three animations and the lead answers first, second or third. A still Quality
+ *  flyer is offered only when they ask. */
+export const examplePictures = introPictures;
+
+/** Text 2, sent when they answer text 1, with the three examples. Thomas's wording (2026-12-07):
  *  a first name, no company, no link, no price. The price comes last, when the order is taken.
  *  from: whoever sent text 1. owner: whose lead it is, used when the bot sent text 1 itself.
  *  With neither, the first name in TEXT_SENDER (Thomas). */
 export const afterHello = (from, owner, { spanish = false } = {}) => {
   const name = firstName(from) || firstName(owner) || firstName(process.env.TEXT_SENDER || 'Thomas') || COMPANY();
-  if (spanish) return `Soy ${name}, hablamos por teléfono sobre sus anuncios. Aquí tiene dos ejemplos de lo que hacemos. ¿Cuál estilo le gusta más? ${STOP_LINE_ES}.`;
-  return `It's ${name}, we spoke on the phone about your ads. Here are two examples of what we make. Which style do you like best? ${STOP_LINE}.`;
+  if (spanish) return `Soy ${name}, hablamos por teléfono sobre sus anuncios. Aquí tiene tres ejemplos de lo que hacemos. ¿Cuál estilo le gusta más? ${STOP_LINE_ES}.`;
+  return `It's ${name}, we spoke on the phone about your ads. Here are three examples of what we make. Which style do you like best? ${STOP_LINE}.`;
 };
 
 /** An answer to text 1 that means "not me": a person reads it and nothing more is sent. */

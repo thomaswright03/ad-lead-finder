@@ -11,7 +11,7 @@ def test_first_text_asks_if_it_is_them_and_the_second_sends_the_examples():
     assert tb.hello("Ace Fence") == "Hey is this Ace Fence or the owner of Ace Fence?"
     assert tb.hello("Ace Fence LLC") == "Hey is this Ace Fence or the owner of Ace Fence?"
     after = tb.after_hello()
-    assert after == "It's Thomas, we spoke on the phone about your ads. Here are two examples of what we make. Which style do you like best? (if you say STOP we'll leave you alone)."
+    assert after == "It's Thomas, we spoke on the phone about your ads. Here are three examples of what we make. Which style do you like best? (if you say STOP we'll leave you alone)."
     assert tb.SITE not in after and tb.PROMO_CODE not in after and "$" not in after and tb.problem(after) is None
     assert tb.after_hello("Mike Jones").startswith("It's Mike, we spoke")
     for no in ("No", "nope.", "Wrong number", "not me", "you have the wrong number"):
@@ -367,8 +367,28 @@ def test_a_persons_own_promo_code_replaces_the_usual_one_everywhere_the_bot_uses
 
 def test_the_bot_is_told_which_pictures_went_out():
     assert "Basic" not in tb.PICTURES_SENT and "Quality" in tb.PICTURES_SENT and "video of the Animated" in tb.PICTURES_SENT
+    # Leads texted before December 11 got those two; since then text 2 carries three Animated videos.
+    old = tb.instructions("Ace Fence", two=True)
+    assert "came with two examples" in old and 'or "the video" Animated' in old and "name both" in old and "no longer sell a Basic" in old
     told = tb.instructions("Ace Fence")
-    assert "came with two examples" in told and 'or "the video" Animated' in told and "name both" in told and "no longer sell a Basic" in told
+    assert "came with three examples" in told and '"animation" (1, 2 or 3)' in told and "no longer sell a Basic" in told and "name both" in told
+    assert tb.got_two([("out", "It's Thomas ... Here are two examples of what we make. Which style")]) and tb.got_two([("out", "hi " + tb.PICTURES_SENT)])
+    assert not tb.got_two([("out", tb.after_hello()), ("in", "two examples of what we make")])
+
+
+def test_the_animation_they_picked_goes_on_the_order():
+    # Thomas, Dec 11: the bot offers three animations; the pick becomes the order's animation style.
+    good = {"package": "animated", "service": "fences", "email": "a@b.co"}
+    assert tb.read_order(json.dumps({**good, "animation": 2}))[0]["styles"] == ["b5"]
+    assert tb.read_order(json.dumps({**good, "animation": "3"}))[0]["styles"] == ["c3"]
+    assert tb.read_order(json.dumps({**good, "package": "animated-3", "animation": 1}))[0]["styles"] == ["a3"]
+    for none in (0, 7, "", None, "the best"):
+        assert tb.read_order(json.dumps({**good, "animation": none}))[0]["styles"] == []
+    assert tb.read_order(json.dumps({**good, "package": "quality", "animation": 2}))[0]["styles"] == []  # a still flyer has none
+    assert tb.read_order(json.dumps(good))[0]["styles"] == []
+    from leadfinder import motions
+
+    assert all(s in motions.PICKABLE for s in tb.BOT_STYLES) and len({motions.MOTIONS[s][0] for s in tb.BOT_STYLES}) == 3  # one per look
 
 
 def test_the_bot_is_told_that_our_price_comes_last():
@@ -726,4 +746,4 @@ def test_the_i_know_them_intro():
     assert tb.sent_marker(None) == ""
     told = tb.instructions("Ace Fence", intro=True)
     assert "never say you spoke on the" in told and "knows this business personally" not in tb.instructions("Ace Fence")
-    assert "The second text they got came with two examples" in tb.instructions("Ace Fence") and "second text they got" not in told
+    assert "The second text they got came with three examples" in tb.instructions("Ace Fence") and "second text they got" not in told

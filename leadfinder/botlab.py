@@ -30,7 +30,7 @@ from . import textbot as tb
 
 RULES = Path(__file__).resolve().parent.parent / "web" / "scripts" / "rules.mjs"
 PICTURES = Path(__file__).resolve().parent.parent / "web" / "public" / "examples"
-EXAMPLES = ("quality.jpg", "animated.mp4")  # the same two, in the same order, as examplePictures in web/lib/consentWords.js
+EXAMPLES = ("intro-1.mp4", "intro-2.mp4", "intro-3.mp4")  # the same three, in the same order, as examplePictures in web/lib/consentWords.js
 # The same sentence as STOP_CONFIRMATION in web/lib/inbound.js.
 # The same sentence as CRISIS_REPLY in web/lib/safety.js.
 CRISIS_REPLY = "I'm an automated assistant and can't help with this, but people can. Call or text 988 any time, or 911 in an emergency."
@@ -105,9 +105,7 @@ class Lab:
     def texts(self) -> list[tuple[str, str]]:
         # A picture reads as "[picture]" to the bot, exactly as in the live conversation.
         return [
-            (i["kind"], " ".join(x for x in (i["body"], "[picture]" if i.get("picture") else "", tb.PICTURES_SENT if i.get("pictures") else "") if x))
-            for i in self.items
-            if i["kind"] in ("in", "out")
+            (i["kind"], " ".join(x for x in (i["body"], "[picture]" if i.get("picture") else "", tb.sent_marker(i.get("pictures"))) if x)) for i in self.items if i["kind"] in ("in", "out")
         ]
 
     def tag(self, name: str) -> None:
@@ -215,7 +213,7 @@ class Lab:
             self.note(f'Texting is open for this number: they answered "{body[:500]}" to the first text.')
             self.send(
                 tb.after_hello(),
-                "Sent as soon as they answer the first text, with the two examples. Fixed wording, no AI. Live, it is signed by whoever sent the first text.",
+                "Sent as soon as they answer the first text, with the three examples. Fixed wording, no AI. Live, it is signed by whoever sent the first text.",
                 pictures=[f"/examples/{n}" for n in EXAMPLES],
             )
             self.tag("ai-outreach-sent")

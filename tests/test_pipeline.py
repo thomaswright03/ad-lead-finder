@@ -1311,9 +1311,9 @@ def test_an_animated_order_uses_the_styles_the_customer_ticked(monkeypatch):
     assert orders.build({"package": "animated", "styles": ["c4", "a3"]}, {}, None).video == b"mp4"
     assert asked == [(1, ["tape", "poster"], True)] and made == ["c4"]
     asked.clear(), made.clear()
-    for n in (1, 2, 3):  # a 3-pack takes the ticked styles in turn
+    for n in (1, 2, 3):  # a 3-pack takes the ticked styles in turn; past their picks the look is ours
         orders.build({"package": "animated-3", "styles": ["a2", "b5"]}, {}, None, n)
-    assert asked == [(1, ["poster"], False), (2, ["card"], False), (3, ["poster"], False)] and made == ["a2", "b5", "a2"]
+    assert asked == [(1, ["poster"], False), (2, ["card"], False), (3, None, None)] and made == ["a2", "b5", "b5"]
     asked.clear(), made.clear()
     orders.build({"package": "quality", "styles": ["c4"]}, {}, None)  # a still flyer ignores them
     orders.build({"package": "animated"}, {}, None)
