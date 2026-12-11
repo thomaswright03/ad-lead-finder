@@ -50,7 +50,7 @@ export const hello = (business, { spanish = false } = {}) => {
 export const isHello = (wording) => /^(?:Hey is this |Hola, ¿es usted )/.test(String(wording || ''));
 
 /** How every first text to a new number ends. Thomas's wording, 2026-12-07; STOP in quotes since 2026-12-11. */
-export const STOP_LINE = "(if you say \"STOP\" we'll leave you alone)";
+export const STOP_LINE = '(if you say "STOP" we\'ll leave you alone)';
 /** The same line in Spanish. STOP still works, and so do ALTO, PARAR and BAJA (stopRequestReason). */
 const STOP_LINE_ES = '(si dice "ALTO" o "STOP", no le escribimos más)';
 

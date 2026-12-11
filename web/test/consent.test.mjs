@@ -31,7 +31,8 @@ test('only a whole-message yes counts as written permission', () => {
 
 test('the message after their YES carries the site, the promo code and the stop line', () => {
   const after = afterYes();
-  for (const part of ['wrightaisolutions.org', 'FLYER40', '$19.19', 'which style you like best', "(if you say \"STOP\" we'll leave you alone)"]) assert.ok(after.includes(part), part);
+  for (const part of ['wrightaisolutions.org', 'FLYER40', '$19.19', 'which style you like best', '(if you say "STOP" we\'ll leave you alone)'])
+    assert.ok(after.includes(part), part);
   assert.ok(after.length <= 320, `too long: ${after.length}`);
   assert.ok(FINE_PRINT.includes('STOP to opt out'));
 });
@@ -63,9 +64,9 @@ test('text 1 asks if it is them, and text 2 says who we are and sends the exampl
   const two = afterHello('Thomas Wright');
   assert.equal(
     two,
-    "It's Thomas, we spoke on the phone about your ads. Here are three examples of what we make. Which style do you like best? (if you say \"STOP\" we'll leave you alone).",
+    'It\'s Thomas, we spoke on the phone about your ads. Here are three examples of what we make. Which style do you like best? (if you say "STOP" we\'ll leave you alone).',
   );
-  assert.equal(STOP_LINE, "(if you say \"STOP\" we'll leave you alone)");
+  assert.equal(STOP_LINE, '(if you say "STOP" we\'ll leave you alone)');
   for (const not of ['wrightaisolutions.org', 'FLYER40', '$']) assert.ok(!two.includes(not), not);
   assert.ok(afterHello('Bot', 'Mike Jones').startsWith("It's Mike, we spoke"));
   assert.ok(two.length <= 320, String(two.length));
