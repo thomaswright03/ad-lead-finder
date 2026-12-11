@@ -9,6 +9,7 @@ import { describeFlags, disallowedLinks, latestStopRequest, liabilityFlags } fro
 import { addNote, addTag, DRIP_DONE, funnel, tagsOf } from './tags';
 import { ensureSchema } from './schema';
 import { optedOut } from './texts';
+import { badNumber, NEVER_TEXTABLE, textFailed } from './textFail';
 import { paused, PAUSED_WORDS } from './settings';
 import { sendSms, tenDigits, twilioOn } from './twilio';
 import { DNC_WHY, dncFor } from './dnc';
@@ -156,6 +157,9 @@ export async function deliver(
   if (!confirmStop && (lead.status === 'do_not_call' || (await optedOut(phone)))) {
     return { error: 'This number asked not to be contacted, so nothing was sent.', stopped: true };
   }
+  // A landline or a number that does not exist (Twilio said so on an earlier text): it would not arrive.
+  const cant = confirmStop ? null : await badNumber(phone);
+  if (cant) return { error: `Not sent: texts can't reach this number (${cant}). Ask them for a cell number and put it in the lead's details.`, stopped: true, badNumber: true };
   const fromBot = /^Bot/.test(by || '');
   const earlier = await sql`select direction, body, created_at from texts where lead_id = ${leadId} order by created_at, id`;
   // `safety` is the one fixed crisis text (988 and 911): it answers a text they just sent, is not
@@ -206,6 +210,11 @@ export async function deliver(
   let sent;
   let withPictures = (pictures || []).filter(Boolean);
   const carrierSaysStopped = async (e) => {
+    // Twilio refused it at once because the number can never get texts (not a real number, not a cell phone).
+    if (NEVER_TEXTABLE.includes(String(e.code))) {
+      await textFailed({ phone, leadId, code: String(e.code) });
+      return { error: `Not sent: texts can't reach this number (${e.message}). Ask them for a cell number.`, stopped: true, badNumber: true };
+    }
     if (e.code !== 21610) return null; // 21610: they replied STOP to this number at some point
     await recordOptOut(leadId, { reason: 'the phone company says this number replied STOP', said: '', source: 'the phone company refusing a text' });
     return { error: 'This number has opted out of texts. It is now marked Do not contact.', stopped: true };

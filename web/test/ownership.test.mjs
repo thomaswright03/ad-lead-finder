@@ -13,12 +13,15 @@ test('stale call-backs go back to the pool, the rest move together', { skip: !ur
   const tag = `own-${Date.now()}-${Math.floor(Math.random() * 1e6)}`;
   const sam = `Sam ${tag}`;
   const jo = `Jo ${tag}`;
+  // The app counts days in Phoenix (lib/ownership.js), so the test does too: the database's own
+  // current_date is UTC, a day ahead every evening after 5 PM Phoenix.
+  const day = sql`(now() at time zone 'America/Phoenix')::date`;
   const rows = await sql`
     insert into leads (page_id, kind, business, status, owner, owner_at, next_follow_up) values
-      (${tag + '-1'}, 'call', 'Stale Co', 'callback', ${sam}, now() - interval '10 days', current_date - 5),
-      (${tag + '-2'}, 'call', 'Soon Co', 'attempted', ${sam}, now(), current_date - 2),
+      (${tag + '-1'}, 'call', 'Stale Co', 'callback', ${sam}, now() - interval '10 days', ${day} - 5),
+      (${tag + '-2'}, 'call', 'Soon Co', 'attempted', ${sam}, now(), ${day} - 2),
       (${tag + '-3'}, 'call', 'Fresh Co', 'new', ${sam}, now(), null),
-      (${tag + '-4'}, 'call', 'Sold Co', 'paid', ${sam}, now() - interval '10 days', current_date - 5)
+      (${tag + '-4'}, 'call', 'Sold Co', 'paid', ${sam}, now() - interval '10 days', ${day} - 5)
     returning id, business`;
   const id = Object.fromEntries(rows.map((r) => [r.business, r.id]));
 

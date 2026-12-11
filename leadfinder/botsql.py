@@ -24,6 +24,7 @@ HAS_TAG = "exists (select 1 from lead_tags g where g.lead_id = l.id and g.tag = 
 MINE = f"""{HAS_TAG.format("ai-outreach-eligible")} and l.status <> 'do_not_call' and l.bot_hold is null
   and not {HAS_TAG.format("ai-needs-human")} and not {HAS_TAG.format("ai-opted-out")}
   and not exists (select 1 from text_optouts o where o.phone = right({DIGITS}, 10))
+  and not exists (select 1 from text_bad_numbers b where b.phone = right({DIGITS}, 10))
   and (%(phone)s = '' or right({DIGITS}, 10) = %(phone)s)"""
 LAST = "join lateral (select t.id, t.direction, t.created_at from texts t where t.lead_id = l.id order by t.created_at desc, t.id desc limit 1) last on true"
 

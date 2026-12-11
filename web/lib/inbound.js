@@ -84,6 +84,8 @@ async function handleOptedOutText(lead, tags, body, textId, stopReason, mode) {
 /** @param {{ lead: any, phone: string, body: string, textId: any, send?: any }} args */
 export async function handleInbound({ lead, phone, body, textId, send }) {
   const stopReason = stopRequestReason(body);
+  // A number that texts us can get texts after all (lib/textFail.js marked it after a failed text).
+  await sql`delete from text_bad_numbers where phone = ${phone}`;
   if (!lead) {
     // Not one of your leads: a stop request is still honoured, and START takes it back.
     if (stopReason) await sql`insert into text_optouts (phone) values (${phone}) on conflict do nothing`;

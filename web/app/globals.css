@@ -629,6 +629,7 @@ input[type="file"] { width: 100%; font-size: var(--fs-sm); }
 /* A lead whose number is outside our area codes: called like any other, with this note. */
 .pills { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: var(--space-1); }
 .pill.outside { color: var(--warn-ink); background: var(--warn-bg); white-space: normal; text-align: right; }
+.pill.cant-text { color: var(--bad); background: var(--warn-bg); }
 .pill.busy { color: var(--warn-ink); background: var(--warn-bg); }
 .area-table { margin: var(--space-3) 0; font-variant-numeric: tabular-nums; }
 .area-table th[scope="row"] { font-weight: 700; }
@@ -1322,3 +1323,8 @@ input[type="file"].sr-only { width: 1px; }
 .emails .composer .compose > summary { list-style: none; display: inline-flex; }
 .emails .composer .compose > summary::-webkit-details-marker { display: none; }
 .emails .composer .compose[open] > summary { display: none; }
+
+/* "Bad email" on the email form: the address can't receive email (components/EmailAsk.js). */
+.cc-bad-email { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; padding: 10px 12px; border: 1px solid var(--bad); border-radius: 10px; background: color-mix(in srgb, var(--bad) 8%, transparent); }
+.cc-bad-email p { margin: 0; flex: 1 1 260px; }
+.cc-bad-email .btn { flex: none; }
