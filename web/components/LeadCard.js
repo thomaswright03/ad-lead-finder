@@ -97,7 +97,7 @@ export default async function LeadCard({ lead }) {
         </Step>
       )}
 
-      <Step n="2" title="Message them" hint="No phone number was found, so send this yourself on Messenger.">
+      <Step n="2" title="Message them" hint="Send this yourself from the Wright AI Solutions Page on Messenger, then tap Message sent.">
         {lead.message && (
           <div className="say">
             <b>Message to send</b>

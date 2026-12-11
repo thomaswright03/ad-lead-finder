@@ -11,7 +11,7 @@ export const TABS = {
   ],
   call: [
     ['calls', 'Call today', '/'],
-    ['messages', 'No phone', '/messages'],
+    ['messages', 'Messenger', '/messages'],
     ['dnc', 'Do Not Call', '/dnc'],
   ],
   text: [

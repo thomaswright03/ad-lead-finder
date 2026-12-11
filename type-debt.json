@@ -1,1 +1,1 @@
-{ "_about": "How many untyped parameters (TypeScript noImplicitAny errors) each app may have. CI fails above it (scripts/type-debt.mjs). Only ever lower these numbers.", "web": 774, "site": 351 }
+{ "_about": "How many untyped parameters (TypeScript noImplicitAny errors) each app may have. CI fails above it (scripts/type-debt.mjs). Only ever lower these numbers.", "web": 771, "site": 351 }

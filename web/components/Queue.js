@@ -15,6 +15,7 @@ import { logged } from '@/lib/log';
 import { heldBy, holdFirst } from '@/lib/holds';
 import KeepHold from './KeepHold';
 import { goingBackSoon, ownedByOtherSql, releaseStale, RELEASE_DAYS } from '@/lib/ownership';
+import { capToday, moveToMessenger, underCap } from '@/lib/messenger';
 
 const isCallKind = (kind) => kind === 'call';
 
@@ -35,10 +36,13 @@ export default async function Queue({ kind }) {
   const viewing = Boolean(seen && seen !== me);
   const as = viewing ? seen : me;
   if (isCallKind(kind)) await releaseStale().catch(logged('Queue: releaseStale()', 0));
+  // Leads that now belong on Messenger leave the call queue (lib/messenger.js; at most every 10 minutes).
+  await moveToMessenger(sql).catch(logged('Queue: moveToMessenger()', 0));
   const held = isCallKind(kind) ? sql`and not ${listedSql()} and not ${ownedByOtherSql(as)}` : sql``;
   const soon = isCallKind(kind) ? await goingBackSoon(as).catch(logged('Queue: goingBackSoon()', [])) : [];
   const cols = sql.unsafe(await leadCols());
-  const leads = await safe(
+  /** @type {any[]} */
+  const found = await safe(
     sql`
     select ${cols}, ${isCallKind(kind) ? dncDueSql() : sql`false`} as dnc_due from leads l
     where l.kind = ${kind} and l.status in ${sql(OPEN)} and (l.next_follow_up is null or l.next_follow_up <= ${t}) ${held}
@@ -46,6 +50,10 @@ export default async function Queue({ kind }) {
     limit 200`,
     [],
   );
+  // Messenger: first messages to people who never answered the Page stop at the daily cap; leads
+  // that did answer are always shown (lib/messenger.js).
+  const cap = isCallKind(kind) ? null : await capToday(sql, TZ, t).catch(logged('Queue: capToday()', null));
+  const { shown: leads, waiting: overCap } = cap ? underCap(found, cap.left) : { shown: found, waiting: 0 };
   // The lead shown first is held for this caller, so another caller is given a different one. Leads
   // someone else holds keep their place in Up next, marked "Taken by" (Thomas, 2026-12-10).
   let holding = null;
@@ -101,7 +109,7 @@ export default async function Queue({ kind }) {
       <main>
         <div className="pagehead">
           <div>
-            <h1>{isCall ? 'Call today' : 'No phone'}</h1>
+            <h1>{isCall ? 'Call today' : 'Messenger'}</h1>
             <HowSteps kind={isCall ? 'call' : 'message'} />
           </div>
           <div
@@ -151,6 +159,15 @@ export default async function Queue({ kind }) {
             ))}
             .
           </div>
+        )}
+        {cap && (
+          <p className={`notice${cap.left ? '' : ' warn'}`} role="status">
+            <b>
+              {cap.sent} of {cap.cap} first messages sent today.
+            </b>{' '}
+            {cap.left ? `${cap.left} more can go out today.` : "That is today's limit (Meta allows a Page 10 new message requests a day), so the rest wait for tomorrow."}
+            {overCap > 0 && ` ${overCap} lead${overCap === 1 ? '' : 's'} wait${overCap === 1 ? 's' : ''} for tomorrow.`}
+          </p>
         )}
         {isCall && dncDue > 0 && (
           <Link href="/dnc" className="alert-chip">
