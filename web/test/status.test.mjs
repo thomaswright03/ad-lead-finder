@@ -247,3 +247,76 @@ test('"last success" is never made up: an OK row that never succeeded says never
   const rows = await appRows('web', { calls: async () => ({ status: 'ok', detail: 'fine' }) });
   assert.equal(rows.find((x) => x.key === 'calls').last_success, null);
 });
+
+test('the kill switch row reads Pause everything, and an unreadable setting is Down, not OK', async () => {
+  const { switchesState } = await import('../lib/statusCore.js');
+  assert.equal(switchesState(null).status, 'down');
+  assert.equal(switchesState([]).status, 'ok');
+  assert.match(switchesState([]).detail, /kill switch\) is off/);
+  const on = switchesState([
+    { key: 'pause_all', value: 'on' },
+    { key: 'mode', value: 'on' },
+  ]);
+  assert.equal(on.status, 'warning');
+  assert.match(on.detail, /is ON/);
+});
+
+test('follow-up nudges follow the text bot run and the switches', async () => {
+  const { dripState } = await import('../lib/statusCore.js');
+  const ok = { status: 'ok', detail: '', last_run: null, next_expected_run: null };
+  const d = { texts: 2, emails: 1, last: '2026-12-10T20:00:00Z' };
+  assert.equal(dripState(ok, { mode: 'on' }, d).status, 'ok');
+  assert.equal(dripState({ ...ok, status: 'down', detail: 'Missed.' }, { mode: 'on' }, d).status, 'down');
+  assert.equal(dripState({ ...ok, status: 'down', detail: 'Missed.' }, { mode: 'off' }, d).status, 'ok');
+  assert.equal(dripState(ok, { mode: 'on', pause_all: 'on' }, d).status, 'warning');
+  assert.equal(dripState(ok, { mode: 'on' }, d).last_success, '2026-12-10T20:00:00.000Z');
+});
+
+test('text delivery reports: none at all is a Warning, no texts is Unknown', async () => {
+  const { deliveryState } = await import('../lib/statusCore.js');
+  assert.equal(deliveryState({ sent: 0, reported: 0, failed: 0, last: null }).status, 'unknown');
+  assert.equal(deliveryState({ sent: 6, reported: 0, failed: 0, last: null }).status, 'warning');
+  assert.equal(deliveryState({ sent: 10, reported: 10, failed: 5, last: null }).status, 'warning');
+  assert.equal(deliveryState({ sent: 10, reported: 9, failed: 1, last: '2026-12-10T20:00:00Z' }).status, 'ok');
+});
+
+test('emails to leads: missing settings are Down, a failed last send is Down, paused is a Warning', async () => {
+  const { leadEmailsState, emailWebhookState } = await import('../lib/statusCore.js');
+  const env = { ready: true, postal: true, paused: false };
+  const d = { stuck: 0, last_sent: '2026-12-10T20:00:00Z', last_failed: null, bounced: 0 };
+  assert.equal(leadEmailsState(env, d).status, 'ok');
+  assert.equal(leadEmailsState({ ...env, ready: false }, d).status, 'down');
+  assert.equal(leadEmailsState({ ...env, postal: false }, d).status, 'down');
+  assert.equal(leadEmailsState({ ...env, paused: true }, d).status, 'warning');
+  assert.equal(leadEmailsState(env, { ...d, stuck: 1 }).status, 'down');
+  assert.equal(leadEmailsState(env, { ...d, last_failed: '2026-12-10T21:00:00Z', failed_why: 'bad key' }).status, 'down');
+  assert.equal(emailWebhookState({ secret: false }, { sent: 0, reported: 0, last_in: null }).status, 'down');
+  assert.equal(emailWebhookState({ secret: true }, { sent: 0, reported: 0, last_in: null }).status, 'unknown');
+  assert.equal(emailWebhookState({ secret: true }, { sent: 4, reported: 0, last_in: null }).status, 'warning');
+  assert.equal(emailWebhookState({ secret: true }, { sent: 4, reported: 3, last_in: null }).status, 'ok');
+});
+
+test('the status JSON names the product and keeps the CAO format fields on every row', async () => {
+  const { assemble, DB_ROWS, APP_ROWS } = await import('../lib/statusCore.js');
+  const now = new Date('2026-12-10T20:00:00Z');
+  const rows = [...DB_ROWS, ...APP_ROWS.web, ...APP_ROWS.site].map(([key, tier, name]) => ({
+    key,
+    tier,
+    name,
+    status: 'ok',
+    last_checked: now.toISOString(),
+    last_success: null,
+    next_expected_run: null,
+    detail: '',
+  }));
+  const s = assemble('Wright AI Flyer Service', rows, now);
+  assert.equal(s.product, 'Wright AI Flyer Service');
+  assert.equal(s.overall, 'ok');
+  for (const f of s.functions) {
+    assert.ok(['important', 'key', 'basic'].includes(f.tier));
+    assert.ok(['ok', 'warning', 'down', 'unknown'].includes(f.status));
+    for (const k of ['name', 'last_checked', 'last_success', 'next_expected_run', 'detail']) assert.ok(k in f, `${f.name} lacks ${k}`);
+  }
+  assert.ok(s.functions.some((f) => f.key === 'switches' && f.tier === 'basic'));
+  assert.ok(s.functions.some((f) => f.key === 'emails' && f.tier === 'important'));
+});

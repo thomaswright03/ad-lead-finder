@@ -13,7 +13,9 @@ export default function Live() {
   const router = useRouter();
   const path = usePathname();
   useEffect(() => {
-    if (path === '/login') return;
+    // Not the sign-in page, and not /admin: each status check reads the database, asks Twilio and
+    // the order site, so it runs only when the page is opened or "Check again" is pressed.
+    if (path === '/login' || path.startsWith('/admin')) return;
     const seconds = path.startsWith('/texts') ? 10 : 30;
     let lastUse = Date.now();
     let idle = false;

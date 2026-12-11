@@ -47,7 +47,7 @@ async function checksOnce() {
 /** This site's own rows only (what the calling app asks for). */
 export async function localStatus(now = new Date()) {
   const { checks } = await checksOnce();
-  return assemble('Wright AI Solutions order site', await appRows('site', checks, now), now);
+  return assemble('Wright AI Flyer Service (order site)', await appRows('site', checks, now), now);
 }
 
 /** Everything on one page, plus the order numbers and flyer runs the admin page shows below. */
@@ -56,7 +56,7 @@ export async function fullStatus(now = new Date()) {
   const { checks, extras } = await checksOnce();
   const [shared, mine, app] = await Promise.all([databaseRows(sql, now), appRows('site', checks, now), remoteRows('web', APP(), now)]);
   return {
-    status: assemble('Wright AI Solutions: order site, lead calls and texting bot', [...shared, ...mine, ...app], now),
+    status: assemble('Wright AI Flyer Service', [...shared, ...mine, ...app], now),
     extras: {
       ...extras,
       settings: SETTINGS.map(([key, use, optional]) => ({

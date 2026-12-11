@@ -2,7 +2,7 @@
 import { useRouter } from 'next/navigation';
 import { useEffect, useState, useTransition } from 'react';
 
-// Re-runs every check once a minute while the page is open.
+// Re-runs every check once a minute while the page is open and in view.
 export default function Refresh({ checkedAt, every = 60 }) {
   const router = useRouter();
   const [pending, start] = useTransition();
@@ -15,7 +15,9 @@ export default function Refresh({ checkedAt, every = 60 }) {
       () =>
         setLeft((s) => {
           if (s <= 1) {
-            start(() => router.refresh());
+            // Only while the tab is in view: each check reads the database and asks Stripe and the
+            // calling app, so a page left open in a hidden tab does not keep running them.
+            if (document.visibilityState === 'visible') start(() => router.refresh());
             return every;
           }
           return s - 1;
