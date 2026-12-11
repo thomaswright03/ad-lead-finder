@@ -5,7 +5,8 @@ import { sql } from '@/lib/db';
 export const dynamic = 'force-dynamic';
 
 // The flyer made for a lead, for signed-in people only, asked for by the lead's long random id.
-// It loads only when someone opens "The flyer we made for them", never with the page itself: a
+// No page links here any more (Thomas, 2026-12-11: no lead is shown a flyer before paying); it stays
+// so an old flyer, made before 2026-12-08, can still be opened by its address. Never with a page: a
 // flyer carries its photo inside it, and reading it every few seconds with each lead used up the
 // database's monthly data transfer (2026-12-10). The browser keeps it for a day; ?v= changes when
 // the flyer is remade.

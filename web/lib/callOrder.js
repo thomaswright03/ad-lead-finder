@@ -110,9 +110,12 @@ export function payLinkText(data, { from = '' } = {}) {
     .split(/\s+/)[0]
     .replace(/[^\p{L}'-]/gu, '')
     .slice(0, 20);
-  const flyers = pkg.qty > 1 ? 'Your flyers' : 'Your flyer';
+  // No code and no tax in the text (Thomas, 2026-12-11): the pay page shows the tax before they pay,
+  // and the promo is already on the order. Thomas's wording.
+  const it = pkg.qty > 1 ? 'them' : 'it';
+  const ready = pkg.qty > 1 ? 'Your flyers are' : 'Your flyer is';
   return (
-    `${first ? `It's ${first}, we` : 'We'} just spoke on the phone. ${pkg.name} for ${shortName(data.business, 60)}: $${pkg.price} with your promo code ${data.promo} ` +
-    `(website price $${pkg.full}), plus ${PRICE_LIST.tax.percent}% Tempe sales tax. Pay here and I'll get started: ${payLink(data.id)} ${flyers} will be emailed to ${data.email}. ${STOP_LINE}`
+    `${first ? `It's ${first}, we` : 'We'} just spoke on the phone. ${ready} made and ready to go: ${pkg.name} for ${shortName(data.business, 60)}, $${pkg.price} (${PRICE_LIST.promo.percent}% off). ` +
+    `Pay here and we'll email ${it} to ${data.email} right away: ${payLink(data.id)} ${STOP_LINE}`
   );
 }

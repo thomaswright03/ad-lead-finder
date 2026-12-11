@@ -49,10 +49,10 @@ export const hello = (business, { spanish = false } = {}) => {
 /** True for a stored first text (as against the written permission request). */
 export const isHello = (wording) => /^(?:Hey is this |Hola, ¿es usted )/.test(String(wording || ''));
 
-/** How every first text to a new number ends. Thomas's wording, 2026-12-07. */
-export const STOP_LINE = "(if you say STOP we'll leave you alone)";
+/** How every first text to a new number ends. Thomas's wording, 2026-12-07; STOP in quotes since 2026-12-11. */
+export const STOP_LINE = '(if you say "STOP" we\'ll leave you alone)';
 /** The same line in Spanish. STOP still works, and so do ALTO, PARAR and BAJA (stopRequestReason). */
-const STOP_LINE_ES = '(si dice ALTO o STOP, no le escribimos más)';
+const STOP_LINE_ES = '(si dice "ALTO" o "STOP", no le escribimos más)';
 
 /** "I know them" (Thomas, 2026-12-11): the owner's own intro to a business he knows, sent from the
  *  lead's card. It is the second text, sent with the three videos when they answer FIRST_TEXT. His wording; he can change it on Settings, where it is
@@ -63,6 +63,12 @@ export const INTRO_KEY = 'intro_text';
  *  above and its three videos go only once they answer (lib/inbound.js). Kept under FIRST_KEY. */
 export const FIRST_TEXT = 'Is this COMPANY NAME?';
 export const FIRST_KEY = 'intro_first_text';
+/** "I know them" in Spanish (Thomas, 2026-12-11 3:31 PM), for a lead whose ad is in Spanish or who
+ *  answers in Spanish. Fixed wording (mine, after his English), not edited on Settings. */
+export const FIRST_TEXT_ES = '¿Es usted COMPANY NAME?';
+export const INTRO_TEXT_ES = 'Hola COMPANY NAME, hago volantes para que los negocios publiquen en sus redes sociales. ¿Cuál de estos le gusta más?';
+/** True for the Spanish "I know them" first question as sent. @param {unknown} wording */
+export const isSpanishAsk = (wording) => /^¿Es usted /.test(String(wording || ''));
 export const INTRO_MAX = 320;
 /** The intro with the business name filled in. @param {string} template @param {string} business */
 export const introText = (template, business) =>
@@ -72,10 +78,13 @@ export const introText = (template, business) =>
     .slice(0, INTRO_MAX + 60);
 /**
  * Text 2 of "I know them", the intro with the videos: it always ends with the stop line, unless the
- * owner's own wording already says STOP. @param {string} template @param {string} business
+ * owner's own wording already says STOP. In Spanish it is always the fixed Spanish intro.
+ * @param {string} template @param {string} business @param {{ spanish?: boolean }} [o]
  */
-export const introMessage = (template, business) => {
-  const text = introText(template || INTRO_TEXT, business);
+export const introMessage = (template, business, { spanish = false } = {}) => {
+  if (spanish) return `${introText(INTRO_TEXT_ES, business)} ${STOP_LINE_ES}`;
+  // A wording saved before STOP was put in quotes (Thomas, 2026-12-11) gets the quoted line.
+  const text = introText(template || INTRO_TEXT, business).replace(/\(if you say STOP we'll leave you alone\)/gi, STOP_LINE);
   return /\bSTOP\b/.test(text) ? text : `${text} ${STOP_LINE}`;
 };
 

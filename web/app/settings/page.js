@@ -156,8 +156,8 @@ export default async function Settings({ searchParams }) {
           <p className="muted">
             <b>&ldquo;I know them&rdquo;</b> is a button on every lead&apos;s card that only you see. It texts the business your first question. When they answer (anything but
             &ldquo;no&rdquo; or &ldquo;wrong number&rdquo;), the intro goes out with three Animated example videos, and the bot takes it from there, the same as for a lead marked
-            Interested. <code>COMPANY NAME</code> fills itself in with the business name, all in lowercase. The intro always ends with &ldquo;(if you say STOP we&apos;ll leave you
-            alone)&rdquo; unless your wording already says STOP.
+            Interested. <code>COMPANY NAME</code> fills itself in with the business name, all in lowercase. The intro always ends with &ldquo;(if you say &quot;STOP&quot;
+            we&apos;ll leave you alone)&rdquo; unless your wording already says STOP.
           </p>
           <form action={introScriptAction}>
             {[

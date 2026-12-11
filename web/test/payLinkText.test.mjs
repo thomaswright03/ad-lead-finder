@@ -10,13 +10,13 @@ test('the pay link text: who it is, what, the price with the code, the link, the
   const text = payLinkText(data, { from: 'Mike Jones' });
   assert.equal(
     text,
-    "It's Mike, we just spoke on the phone. Quality flyer for Ace Fence: $19.19 with your promo code FLYER40 (website price $31.99), plus 1.8% Tempe sales tax. " +
-      `Pay here and I'll get started: ${payLink('20261208-abc')} Your flyer will be emailed to owner@acefence.com. (if you say STOP we'll leave you alone)`,
+    "It's Mike, we just spoke on the phone. Your flyer is made and ready to go: Quality flyer for Ace Fence, $19.19 (40% off). " +
+      `Pay here and we'll email it to owner@acefence.com right away: ${payLink('20261208-abc')} (if you say "STOP" we'll leave you alone)`,
   );
-  assert.doesNotMatch(text, /discount|percent|% off|sale\b/i);
+  assert.doesNotMatch(text, /discount|percent|promo code|tax|sale\b/i);
   const three = payLinkText(callOrderData({ id: 'x', lead, order: { ...order, package: 'quality-3' }, code: 'mike10' }));
-  assert.match(three, /^We just spoke on the phone\. 3 quality flyers for Ace Fence: \$38\.99 with your promo code MIKE10 /);
-  assert.match(three, /Your flyers will be emailed/);
+  assert.match(three, /^We just spoke on the phone\. Your flyers are made and ready to go: 3 quality flyers for Ace Fence, \$38\.99 \(40% off\)\. /);
+  assert.match(three, /we'll email them to/);
 });
 
 // Needs a throwaway Postgres (CI starts one): TEST_DATABASE_URL=postgresql://... npm test

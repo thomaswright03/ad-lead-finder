@@ -16,7 +16,7 @@
     ],
     [
      "out",
-     "It's Thomas, we spoke on the phone about your ads. Here are two examples of what we make. Which style do you like best? (if you say STOP we'll leave you alone)."
+     "It's Thomas, we spoke on the phone about your ads. Here are two examples of what we make. Which style do you like best? (if you say \"STOP\" we'll leave you alone)."
     ],
     [
      "in",
@@ -43,7 +43,7 @@
     ],
     [
      "out",
-     "It's Thomas, we spoke on the phone about your ads. Here are two examples of what we make. Which style do you like best? (if you say STOP we'll leave you alone)."
+     "It's Thomas, we spoke on the phone about your ads. Here are two examples of what we make. Which style do you like best? (if you say \"STOP\" we'll leave you alone)."
     ],
     [
      "in",
@@ -67,7 +67,7 @@
     ],
     [
      "out",
-     "It's Thomas, we spoke on the phone about your ads. Here are two examples of what we make. Which style do you like best? (if you say STOP we'll leave you alone)."
+     "It's Thomas, we spoke on the phone about your ads. Here are two examples of what we make. Which style do you like best? (if you say \"STOP\" we'll leave you alone)."
     ],
     [
      "in",
@@ -110,7 +110,7 @@
     ],
     [
      "out",
-     "It's Thomas, we spoke on the phone about your ads. Here are two examples of what we make. Which style do you like best? (if you say STOP we'll leave you alone)."
+     "It's Thomas, we spoke on the phone about your ads. Here are two examples of what we make. Which style do you like best? (if you say \"STOP\" we'll leave you alone)."
     ],
     [
      "in",
@@ -154,7 +154,7 @@
     ],
     [
      "out",
-     "It's Thomas, we spoke on the phone about your ads. Here are two examples of what we make. Which style do you like best? (if you say STOP we'll leave you alone)."
+     "It's Thomas, we spoke on the phone about your ads. Here are two examples of what we make. Which style do you like best? (if you say \"STOP\" we'll leave you alone)."
     ],
     [
      "in",
@@ -194,7 +194,7 @@
     ],
     [
      "out",
-     "It's Thomas, we spoke on the phone about your ads. Here are two examples of what we make. Which style do you like best? (if you say STOP we'll leave you alone)."
+     "It's Thomas, we spoke on the phone about your ads. Here are two examples of what we make. Which style do you like best? (if you say \"STOP\" we'll leave you alone)."
     ],
     [
      "in",
@@ -229,7 +229,7 @@
     ],
     [
      "out",
-     "It's Thomas, we spoke on the phone about your ads. Here are two examples of what we make. Which style do you like best? (if you say STOP we'll leave you alone)."
+     "It's Thomas, we spoke on the phone about your ads. Here are two examples of what we make. Which style do you like best? (if you say \"STOP\" we'll leave you alone)."
     ],
     [
      "in",
@@ -264,7 +264,7 @@
     ],
     [
      "out",
-     "It's Thomas, we spoke on the phone about your ads. Here are two examples of what we make. Which style do you like best? (if you say STOP we'll leave you alone)."
+     "It's Thomas, we spoke on the phone about your ads. Here are two examples of what we make. Which style do you like best? (if you say \"STOP\" we'll leave you alone)."
     ],
     [
      "in",
@@ -288,7 +288,7 @@
     ],
     [
      "out",
-     "It's Thomas, we spoke on the phone about your ads. Here are two examples of what we make. Which style do you like best? (if you say STOP we'll leave you alone)."
+     "It's Thomas, we spoke on the phone about your ads. Here are two examples of what we make. Which style do you like best? (if you say \"STOP\" we'll leave you alone)."
     ],
     [
      "in",
@@ -315,7 +315,7 @@
     ],
     [
      "out",
-     "It's Thomas, we spoke on the phone about your ads. Here are two examples of what we make. Which style do you like best? (if you say STOP we'll leave you alone)."
+     "It's Thomas, we spoke on the phone about your ads. Here are two examples of what we make. Which style do you like best? (if you say \"STOP\" we'll leave you alone)."
     ],
     [
      "in",
@@ -357,7 +357,7 @@
     ],
     [
      "out",
-     "It's Thomas, we spoke on the phone about your ads. Here are two examples of what we make. Which style do you like best? (if you say STOP we'll leave you alone)."
+     "It's Thomas, we spoke on the phone about your ads. Here are two examples of what we make. Which style do you like best? (if you say \"STOP\" we'll leave you alone)."
     ],
     [
      "in",
@@ -409,7 +409,7 @@
     ],
     [
      "out",
-     "It's Thomas, we spoke on the phone about your ads. Here are two examples of what we make. Which style do you like best? (if you say STOP we'll leave you alone)."
+     "It's Thomas, we spoke on the phone about your ads. Here are two examples of what we make. Which style do you like best? (if you say \"STOP\" we'll leave you alone)."
     ],
     [
      "in",
@@ -440,7 +440,7 @@
     ],
     [
      "out",
-     "It's Thomas, we spoke on the phone about your ads. Here are three examples of what we make. Which style do you like best? (if you say STOP we'll leave you alone)."
+     "It's Thomas, we spoke on the phone about your ads. Here are three examples of what we make. Which style do you like best? (if you say \"STOP\" we'll leave you alone)."
     ],
     [
      "in",
@@ -468,6 +468,39 @@
     "package": "animated",
     "styles": "['b5']"
    }
+  },
+  {
+   "name": "picks an example: asks about the business, never names the style (Thomas, 2026-12-11)",
+   "business": "Tempe Tree Trimming",
+   "trade": "tree trimming",
+   "texts": [
+    [
+     "out",
+     "Hey is this Tempe Tree Trimming or the owner of Tempe Tree Trimming?"
+    ],
+    [
+     "in",
+     "yes"
+    ],
+    [
+     "out",
+     "It's Thomas, we spoke on the phone about your ads. Here are three examples of what we make. Which style do you like best? (if you say \"STOP\" we'll leave you alone)."
+    ],
+    [
+     "in",
+     "I like the third one best"
+    ]
+   ],
+   "expect": "text",
+   "must": [
+    "(promo|special)"
+   ],
+   "must_not": [
+    "(?i)animated",
+    "(?i)quality",
+    "(?i)\\badvertise",
+    "\\$\\s?\\d"
+   ]
   }
  ],
  "flyers": [

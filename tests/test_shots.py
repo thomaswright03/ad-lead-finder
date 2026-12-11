@@ -159,3 +159,6 @@ def test_no_workflow_or_lead_page_remakes_lead_flyers():
     assert not (root / "web/components/RemakeFlyer.js").exists()
     assert "remakeFlyer" not in (root / "web/lib/actions.js").read_text()
     assert "RemakeFlyer" not in (root / "web/components/LeadMore.js").read_text()
+    # No lead shows a flyer on its card either: a flyer exists only for a paid order (Thomas, 2026-12-11).
+    assert "flyer_status" not in (root / "web/components/LeadMore.js").read_text()
+    assert not (root / "web/components/Flyer.js").exists()
