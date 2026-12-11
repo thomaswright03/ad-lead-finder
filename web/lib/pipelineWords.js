@@ -46,6 +46,39 @@ export function stops(c = {}, { owner = true, sales = false } = {}) {
   ];
 }
 
+// The side menu shows First text, Order by text and Pay as one Messages place (Thomas, 2026-12-11):
+// they are one inbox, filtered by stage. The three stops stay separate everywhere else (counts,
+// Bottleneck, Results); only the menu groups them. `parts` keeps each stage's own number and list.
+export const MESSAGE_STEPS = ['text', 'order', 'pay'];
+/** @type {Record<string, string>} */
+const SHORT = { text: 'waiting', order: 'talking', pay: 'pay link' };
+/** @type {Record<string, string>} */
+const STAGE = { text: 'waiting', order: 'talking', pay: 'pay' };
+
+/** @typedef {{ key: string, stage: string, name: string, value: string, short: string, line: string, href: string }} Part */
+/**
+ * The menu's places: the stops, with the three texting stops folded into Messages.
+ * @param {ReturnType<typeof stops>} list
+ * @returns {{ key: string, name: string, who: string, href: string, value: string, unit: string, line: string, alert: { text: string, href: string, more?: string } | null, parts?: Part[] }[]}
+ */
+export function menuStops(list) {
+  const msgs = list.filter((s) => MESSAGE_STEPS.includes(s.key));
+  if (!msgs.length) return list;
+  const total = msgs.reduce((sum, s) => sum + (Number(s.value) || 0), 0);
+  const parts = msgs.map((s) => ({ key: s.key, stage: STAGE[s.key], name: s.name, value: s.value, short: SHORT[s.key], line: s.line, href: s.href }));
+  const messages = {
+    key: 'inbox',
+    name: 'Messages',
+    who: 'auto',
+    href: '/texts',
+    ...at(total, 'in progress'),
+    parts,
+    alert: msgs.find((s) => s.alert)?.alert || null,
+  };
+  const first = list.indexOf(msgs[0]);
+  return [...list.slice(0, first), messages, ...list.slice(first).filter((s) => !MESSAGE_STEPS.includes(s.key))];
+}
+
 // What a list is called when a stop on the strip opened it.
 export const STEP_NAMES = { new: 'Found today', waiting: 'Waiting for an answer', talking: 'Talking with the bot', pay: 'Has the pay link' };
 

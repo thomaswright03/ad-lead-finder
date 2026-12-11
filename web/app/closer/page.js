@@ -14,7 +14,7 @@ export const metadata = { title: 'Interested, never bought' }; // the same words
 
 const pretty = (/** @type {string} */ d) => (d && d.length === 10 ? `(${d.slice(0, 3)}) ${d.slice(3, 6)}-${d.slice(6)}` : d);
 
-// Interested, never bought (Thomas, 2026-12-11), under Order by text: businesses that texted back and
+// Interested, never bought (Thomas, 2026-12-11), under Messages (Order by text stage): businesses that texted back and
 // showed interest, then went quiet without buying. Drew (or any partner) takes one, calls or texts
 // it, and closes it. Taking it makes the lead theirs, so the sale is theirs at their closer share.
 // The owner's own "I know them" leads appear here only once they showed interest; before that they

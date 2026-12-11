@@ -54,12 +54,12 @@ test('a salesperson gets their own tabs: no Find leads, Do Not Call, No phone, B
   const keys = (place, level) => tabsFor(place, level).map(([k]) => k);
   assert.deepEqual(keys('find', 'sales'), []);
   assert.deepEqual(keys('call', 'sales'), ['calls']);
-  assert.deepEqual(keys('text', 'sales'), ['waiting', 'texts', 'emails']);
-  assert.equal(tabsFor('text', 'sales').find(([k]) => k === 'texts')?.[1], 'My conversations');
-  assert.deepEqual(keys('order', 'sales'), ['talking', 'needs']);
+  // Messages (First text, Order by text and Pay as one place, Thomas 2026-12-11).
+  assert.deepEqual(keys('inbox', 'sales'), ['texts', 'needs', 'emails']);
+  assert.equal(tabsFor('inbox', 'sales').find(([k]) => k === 'texts')?.[1], 'My conversations');
   assert.deepEqual(keys('results', 'sales'), ['report']);
-  assert.deepEqual(keys('order', 'owner'), ['talking', 'bot', 'closer']);
-  assert.deepEqual(keys('order', 'partner'), ['talking', 'bot', 'closer']);
+  assert.deepEqual(keys('inbox', 'owner'), ['texts', 'bot', 'closer', 'emails']);
+  assert.deepEqual(keys('inbox', 'partner'), ['texts', 'bot', 'closer', 'emails']);
   assert.deepEqual(SALES_HIDDEN_STEPS, ['find', 'flyer']);
 });
 

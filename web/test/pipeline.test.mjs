@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { dollars, stops, STEP_NAMES, WHO } from '../lib/pipelineWords.js';
+import { dollars, menuStops, stops, STEP_NAMES, WHO } from '../lib/pipelineWords.js';
 import { placeOf, TABS } from '../lib/steps.js';
 
 test('the strip has seven stops in the order a sale moves, and two of them are yours', () => {
@@ -51,9 +51,10 @@ test('every stop opens its own place, and the three texting stops each open thei
   }
 });
 
-test("the app is the seven steps plus Results (and Bottleneck, My profile, Leadership, the owner's Settings, and Get Started), and every older page sits under one of them", () => {
-  assert.deepEqual(Object.keys(TABS), [...stops({}).map((x) => x.key), 'results', 'bottleneck', 'profile', 'leadership', 'settings', 'help']);
-  for (const x of stops({}))
+test('the menu is the steps, with First text, Order by text and Pay as one Messages place, plus Results and the rest; every older page sits under one of them', () => {
+  const menu = menuStops(stops({}));
+  assert.deepEqual(Object.keys(TABS), [...menu.map((x) => x.key), 'results', 'bottleneck', 'profile', 'leadership', 'settings', 'help']);
+  for (const x of menu)
     assert.ok(
       TABS[x.key].some(([, , href]) => href === x.href),
       `${x.name} opens one of its own tabs`,
@@ -68,8 +69,8 @@ test("the app is the seven steps plus Results (and Bottleneck, My profile, Leade
     'call',
     'find',
     'find',
-    'text',
-    'order',
+    'inbox',
+    'inbox',
     'payout',
     'results',
     'results',
@@ -78,4 +79,32 @@ test("the app is the seven steps plus Results (and Bottleneck, My profile, Leade
   assert.equal(placeOf('settings'), 'settings');
   assert.equal(placeOf('profile'), 'profile');
   assert.equal(placeOf('start'), 'help');
+});
+
+test("Messages groups the three texting stops in the menu and keeps each one's own number and list", () => {
+  const all = stops({ waiting: 8, talking: 2, payLink: 0, needsYou: 1 });
+  const menu = menuStops(all);
+  assert.deepEqual(
+    menu.map((x) => x.name),
+    ['Find leads', 'Call', 'Messages', 'Flyer made', 'Payout'],
+  );
+  const m = menu[2];
+  assert.equal(m.href, '/texts');
+  assert.equal(m.line, '10 in progress');
+  assert.deepEqual(m.alert, { text: '1 needs you', href: '/bot' });
+  assert.deepEqual(
+    m.parts.map((p) => [p.name, p.value, p.short, p.href]),
+    [
+      ['First text', '8', 'waiting', '/texts?step=waiting'],
+      ['Order by text', '2', 'talking', '/texts?step=talking'],
+      ['Pay', '0', 'pay link', '/texts?step=pay'],
+    ],
+  );
+  // The seven stops themselves are unchanged underneath.
+  assert.equal(all.length, 7);
+  // A salesperson's menu (no Find leads, no Flyer made) still gets Messages after Call.
+  assert.deepEqual(
+    menuStops(all.filter((s) => !['find', 'flyer'].includes(s.key))).map((x) => x.key),
+    ['call', 'inbox', 'payout'],
+  );
 });

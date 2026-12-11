@@ -1,4 +1,5 @@
-// The whole app is eight places: the seven pipeline steps (lib/pipelineWords.js) and Results,
+// The whole app is the pipeline steps as the menu shows them (lib/pipelineWords.js menuStops: the
+// seven steps, with First text, Order by text and Pay as one Messages place) and Results,
 // plus the owner's Settings.
 // Each older page lives under one of them as a tab: [key, label, href]. A page tells the menu
 // where it is with <Nav current="key" />.
@@ -14,19 +15,17 @@ export const TABS = {
     ['messages', 'No phone', '/messages'],
     ['dnc', 'Do Not Call', '/dnc'],
   ],
-  text: [
-    ['waiting', 'Waiting for an answer', '/texts?step=waiting'],
+  // First text, Order by text and Pay are one Messages place in the menu (Thomas, 2026-12-11): one
+  // inbox with a stage filter for each (lib/pipelineWords.js menuStops). The stages stay separate
+  // underneath: /texts?step=waiting|talking|pay still opens each one.
+  inbox: [
     ['texts', 'All conversations', '/texts'],
-    ['emails', 'Emails', '/emails'],
-  ],
-  order: [
-    ['talking', 'Talking with the bot', '/texts?step=talking'],
     ['needs', 'Needs you', '/texts?tab=needs'],
     ['bot', 'Bot and Needs you', '/bot'],
     // Thomas, 2026-12-11: texted back with interest, went quiet, never bought. Drew takes and closes them (lib/closer.js).
     ['closer', 'Interested, never bought', '/closer'],
+    ['emails', 'Emails', '/emails'],
   ],
-  pay: [['pay', 'Has the pay link', '/texts?step=pay']],
   flyer: [['flyers', 'Orders and flyers', '/flyers']],
   payout: [['payouts', 'Payouts', '/payouts']],
   results: [
