@@ -1,8 +1,9 @@
 // The Bottleneck page's sums (Thomas, 2026-12-11): from new leads a day down to dollars a month,
 // and which number is holding the money back. Pure, so the page and the tests share it.
+import { PRICE_LIST } from './prices.js';
 
 /** The starting guesses. They are placeholders until real numbers are typed in. */
-export const START = { leads: 20, texts: 20, perSale: 25, price: 19.19, goal: 10000 };
+export const START = { leads: 20, texts: 20, perSale: 25, price: PRICE_LIST.packages[0].promo, goal: 10000 };
 
 /** What each number may be: [least, most on the slider, step]. A typed number may go past the slider. */
 export const LIMITS = { leads: [1, 300, 1], texts: [1, 300, 1], perSale: [1, 200, 0.5], price: [5, 300, 1], goal: [500, 50000, 500] };
@@ -108,12 +109,8 @@ export function verdict(n) {
   };
 }
 
-/** The promo and website prices, for the price picker (prices.json is the source of the numbers). */
+/** The promo and website prices, for the price picker, read from the one price list (prices.json). @type {[string, number][]} */
 export const PRICES = [
-  ['Quality with code', 19.19],
-  ['Animated with code', 25.79],
-  ['Quality 3-pack with code', 38.99],
-  ['Animated 3-pack with code', 52.19],
-  ['Quality website price', 31.99],
-  ['Animated website price', 42.99],
+  ...PRICE_LIST.packages.map((p) => /** @type {[string, number]} */ ([`${p.name} with code`, p.promo])),
+  ...PRICE_LIST.packages.map((p) => /** @type {[string, number]} */ ([`${p.name}, website price`, p.full])),
 ];
