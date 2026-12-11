@@ -16,7 +16,7 @@ export default function Live() {
     // Not the sign-in page, and not /admin: each status check reads the database, asks Twilio and
     // the order site, so it runs only when the page is opened or "Check again" is pressed.
     // Nor Interested, never bought: a lead gets there after days of quiet, so opening it is enough.
-    if (path === '/login' || path.startsWith('/admin') || path === '/closer') return;
+    if (path === '/login' || path.startsWith('/admin') || path === '/closer' || path === '/cleanup') return;
     const seconds = path.startsWith('/texts') ? 10 : 30;
     let lastUse = Date.now();
     let idle = false;

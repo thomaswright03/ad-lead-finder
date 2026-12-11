@@ -156,6 +156,11 @@ export default async function Bot() {
         </section>
 
         <h3 className="sub">Needs you ({held.length})</h3>
+        {owner && (
+          <p className="muted">
+            <Link href="/cleanup">Inbox cleanup</Link>: go through your &quot;I know them&quot; texts and Needs you, and clear what nobody needs to answer.
+          </p>
+        )}
         {!held.length && <p className="empty">Nothing. When someone asks for a call, a refund or anything the bot should not answer, they show up here.</p>}
         {held.length > 0 && (
           <ul className="list">

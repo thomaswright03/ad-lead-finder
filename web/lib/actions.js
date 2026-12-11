@@ -63,6 +63,7 @@ import { isTestPhone, MAX_TEST_PHONES, readTestPhones, saveTestPhones } from './
 import { MAX_SHOT_PHONES, deleteOldScreenshots, readShotPhones, saveShotPhones } from './adShots';
 import { recoverLostScreenshots } from './recoverShots';
 import { knowThem } from './knowThem';
+import { dismissNeedsYou, markLeadRead } from './cleanup';
 import { logged } from './log.js';
 import { PAUSED_WORDS, paused } from './settings';
 import { acting, leadGuard, lockGuard, needsYouGuard, salesRefused } from './access';
@@ -1269,4 +1270,35 @@ export async function takeCloserLead(_prev, form) {
   const res = await takeLead(Number(form.get('lead_id')), await who());
   revalidatePath('/', 'layout');
   return res;
+}
+
+/**
+ * Inbox cleanup (web/app/cleanup, Thomas 2026-12-11): the owner ticks what to clear and presses
+ * Clear. Takes the ticked leads off Needs you and marks the ticked ones read. Never deletes a text,
+ * a lead or a stop request, and never sends a text.
+ * @param {FormData} form
+ */
+export async function cleanupAction(form) {
+  const s = await requireOwner();
+  if (s.viewing) return;
+  const by = await who();
+  const ids = (/** @type {string} */ k) =>
+    [
+      ...new Set(
+        form
+          .getAll(k)
+          .map(Number)
+          .filter((n) => Number.isInteger(n) && n > 0),
+      ),
+    ].slice(0, 500);
+  let dismissed = 0;
+  for (const id of ids('dismiss')) if (await dismissNeedsYou(id, by)) dismissed += 1;
+  const read = ids('read');
+  for (const id of read) await markLeadRead(id);
+  console.log(`Inbox cleanup by ${by}: ${dismissed} off Needs you, ${read.length} marked read`);
+  revalidatePath('/', 'layout');
+  const day = String(form.get('day') || '')
+    .replace(/[^0-9-]/g, '')
+    .slice(0, 10);
+  redirect(`/cleanup?done=${dismissed}.${read.length}${day ? `&day=${day}` : ''}`);
 }
