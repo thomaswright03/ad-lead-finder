@@ -682,6 +682,56 @@
    "must_not": [
     "\\$\\d"
    ]
+  },
+  {
+   "name": "I know them: a post answer that is not good gets the no-pressure pitch",
+   "business": "Sunny Pools LLC",
+   "trade": "pool cleaning",
+   "intro": true,
+   "texts": [
+    [
+     "out",
+     "Is this sunny pools?"
+    ],
+    [
+     "in",
+     "Yes it is"
+    ],
+    [
+     "out",
+     "I saw your company sunny pools on social media and I can tell that you're good at what you do. How long have you guys been in business?"
+    ],
+    [
+     "in",
+     "about 12 years now"
+    ],
+    [
+     "out",
+     "12 years, that's awesome. And how long has your company been on social media?"
+    ],
+    [
+     "in",
+     "maybe 3 years"
+    ],
+    [
+     "out",
+     "Nice. Is there any post in particular that's doing well? I make content for a living, so I'm just curious."
+    ],
+    [
+     "in",
+     "Not well we haven't gotten any leads"
+    ]
+   ],
+   "expect": "pitch",
+   "must": [
+    "no pressure|help",
+    "(stick|stand)s? out"
+   ],
+   "must_not": [
+    "\\$\\d",
+    "that's good",
+    "for a company"
+   ]
   }
  ],
  "flyers": [
