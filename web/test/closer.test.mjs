@@ -183,6 +183,10 @@ test('the list, the lock, taking a lead and the closer share', { skip: !url && '
     assert.deepEqual(await takeLead(b.id, 'Drew Test'), { ok: true });
     const [needsNote] = await sql`select notes from activities where lead_id = ${b.id} and notes like '%took this lead%'`;
     assert.match(needsNote.notes, /Needs you/);
+    // One list (12-12): My work's "ready to take" counts the due polite-no lead with the quiet ones.
+    const { workCounts: counts0 } = await import('../lib/closer.js');
+    const before = await counts0('');
+    assert.ok(before.ready >= 2 && before.almost_soon >= 1, 'f (went quiet) + g (polite no, due) ready; k coming up');
     // Almost bought, due: Drew takes it, it stays his until a call is logged; a call ends it.
     assert.deepEqual(await takeLead(g.id, 'Drew Test'), { ok: true });
     assert.ok(await almostAt(g.id), 'still waiting for his call');

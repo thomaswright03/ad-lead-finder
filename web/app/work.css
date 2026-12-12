@@ -1,4 +1,4 @@
-/* A partner's "My work" home (app/work/page.js, Thomas 2026-12-11): what a sale is worth, then the jobs in order. */
+/* A partner's "My work" home (app/work/page.js, Thomas 2026-12-11): what a sale is worth, then the three jobs in order. */
 .work-pay { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 18px; }
 .work-eyebrow { margin: 0; font-size: 0.72rem; font-weight: 750; letter-spacing: 0.12em; text-transform: uppercase; color: var(--muted); }
 .work-big { margin: 4px 0; font-size: clamp(1.8rem, 4vw, 2.6rem); font-weight: 780; letter-spacing: -0.03em; color: var(--accent); }
@@ -7,7 +7,7 @@
 .work-month > div { padding: 10px 16px; border-radius: 14px; background: color-mix(in srgb, var(--accent) 8%, transparent); }
 .work-month dt { font-size: 0.8rem; color: var(--muted); }
 .work-month dd { margin: 0; font-size: 1.4rem; font-weight: 750; font-variant-numeric: tabular-nums; }
-.work-jobs { list-style: none; margin: 16px 0 0; padding: 0; display: grid; grid-template-columns: repeat(2, 1fr); gap: 16px; }
+.work-jobs { list-style: none; margin: 16px 0 0; padding: 0; display: grid; grid-template-columns: 1.3fr 1fr 1fr; gap: 16px; }
 .work-job { display: flex; flex-direction: column; gap: 6px; margin: 0; }
 .work-job h2 { margin: 4px 0 0; }
 .work-job p { margin: 0; line-height: 1.5; }

@@ -98,7 +98,7 @@ export async function takeLead(id, by) {
   await reassign(id, name);
   await addNote(
     id,
-    `${name} took this lead from ${almost ? 'Call back: almost bought (call them, do not text)' : lead.listed ? 'Interested, never bought' : 'Needs you'}${lead.owner && lead.owner !== name ? ` (it was ${lead.owner}'s)` : ''}. It is ${name}'s now, and a sale counts for ${name}.`,
+    `${name} took this lead from ${almost ? 'Interested, never bought (a polite no: call them, do not text)' : lead.listed ? 'Interested, never bought' : 'Needs you'}${lead.owner && lead.owner !== name ? ` (it was ${lead.owner}'s)` : ''}. It is ${name}'s now, and a sale counts for ${name}.`,
     { by: name },
   );
   return { ok: true };
@@ -123,10 +123,11 @@ export async function workCounts(name) {
          where g.tag in ${sql(NEEDS_PERSON)} and ${notCaredFor()} and l.status not in ('sold', 'do_not_call', 'not_interested', 'bad_number'))::int as needs,
       (select count(*) from leads l where (l.text_ok or exists (select 1 from texts t where t.lead_id = l.id))
          and public.closer_listed(l.id)
-         and not exists (select 1 from lead_tags g where g.lead_id = l.id and g.tag = ${TAKEN_TAG}))::int as ready,
-      (select count(*) from lead_tags g join leads l on l.id = g.lead_id
+         and not exists (select 1 from lead_tags g where g.lead_id = l.id and g.tag = ${TAKEN_TAG}))::int
+       + (select count(*) from lead_tags g join leads l on l.id = g.lead_id
          where g.tag = 'ai-closed' and public.closer_almost(l.id) <= now() - make_interval(days => ${ALMOST_DAYS})
-           and not exists (select 1 from lead_tags k where k.lead_id = l.id and k.tag = ${TAKEN_TAG}))::int as almost_due,
+           and not exists (select 1 from lead_tags k where k.lead_id = l.id and k.tag = ${TAKEN_TAG}))::int as ready,
+
       (select count(*) from lead_tags g join leads l on l.id = g.lead_id
          where g.tag = 'ai-closed' and public.closer_almost(l.id) > now() - make_interval(days => ${ALMOST_DAYS}))::int as almost_soon,
       (select count(*) from lead_tags g join leads l on l.id = g.lead_id
