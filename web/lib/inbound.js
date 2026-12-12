@@ -1,5 +1,19 @@
 import { botMode, deliver, startBotRun } from './bot';
-import { afterHello, afterYes, confirmsItIsThem, consentFor, examplePictures, introMessage, isHello, isSpanish, recordYes, saysNo, saysYes } from './consent';
+import {
+  afterHello,
+  afterYes,
+  asksWhoThisIs,
+  confirmsItIsThem,
+  withName,
+  consentFor,
+  examplePictures,
+  introMessage,
+  isHello,
+  isSpanish,
+  recordYes,
+  saysNo,
+  saysYes,
+} from './consent';
 import { isSpanishAsk } from './consentWords.js';
 import { introTemplate } from './knowThem';
 import { sql, today } from './db';
@@ -255,7 +269,9 @@ async function openFirst({ lead, phone, consent, body, textId, tags, mode, send,
       // "I know them": text 2 is the owner's warm-up question (Settings > Text scripts), with no videos:
       // the bot chats about their business first and sends the videos with its pitch (Thomas, 2026-12-12).
       const next = intro
-        ? introMessage((await introTemplate()).text, lead.business, { spanish })
+        ? asksWhoThisIs(body)
+          ? withName(introMessage((await introTemplate()).text, lead.business, { spanish }), consent.asked_by, own?.owner, { spanish })
+          : introMessage((await introTemplate()).text, lead.business, { spanish })
         : first
           ? afterHello(consent.asked_by, own?.owner, { spanish })
           : afterYes({ spanish });

@@ -113,7 +113,11 @@ test('"I know them" asks if it is them, then the warm-up question with no videos
     await applyReadings({ send, phone: phones[0] });
     assert.equal(sent.length, 2);
     // Since 2026-12-12 text 2 is the warm-up question, with no videos (they go with the bot's pitch).
-    assert.equal(sent[1].body, `I saw your company pool co 0 on social media and I can tell that you're good at what you do. How long have you guys been in business?`);
+    // They asked who this is, so it starts with a first name (Peron Tree Service, 2026-12-11).
+    assert.equal(
+      sent[1].body,
+      `It's Thomas! I saw your company pool co 0 on social media and I can tell that you're good at what you do. How long have you guys been in business?`,
+    );
     assert.ok(!sent[1].pictures?.length);
     const [opened] = await sql`select yes_at from text_consents where phone = ${phones[0]}`;
     assert.ok(opened.yes_at);
@@ -177,7 +181,7 @@ test('"I know them" asks if it is them, then the warm-up question with no videos
     assert.equal(await handleInbound({ lead: es, phone: esPhone, body: 'sí, ¿quién habla?', textId: si, send }), 'reading_answer');
     await sql`update text_consents set reading = 'them' where phone = ${esPhone}`;
     await applyReadings({ send, phone: esPhone });
-    assert.match(sent.at(-1).body, /^Vi su empresa techos garcía en redes sociales .*negocio\?$/);
+    assert.match(sent.at(-1).body, /^Soy Thomas\. Vi su empresa techos garcía en redes sociales .*negocio\?$/); // they asked who
     assert.ok(!sent.at(-1).pictures?.length);
   } finally {
     await sql`delete from bot_settings where key in ('intro_text', 'intro_warmup_text', 'intro_first_text')`;

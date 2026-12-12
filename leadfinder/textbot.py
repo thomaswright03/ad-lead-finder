@@ -626,7 +626,7 @@ def instructions(
     """Everything the bot is told before it writes a reply. intro: the lead got the owner's "I know them" intro.
     two: the lead got the older two examples. warm: an "I know them" lead still in the warm-up chat."""
     if warm:
-        return WARM_UP.format(sender=SENDER, business=business, known=known(trade, ad, phone))
+        return WARM_UP.format(sender=SENDER, name=first_name(SENDER) or "Thomas", business=business, known=known(trade, ad, phone))
     return SYSTEM.format(sender=SENDER, business=business, site=SITE, facts=facts(code, intro=intro, two=two), known=known(trade, ad, phone), code=code or PROMO_CODE, percent=PROMO_PERCENT)
 
 
