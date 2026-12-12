@@ -95,7 +95,7 @@ test('the warm-up points count only "I know them" leads; Reset saves the funnel 
   process.env.DATABASE_URL = url;
   const { sql } = await import('../lib/db.js');
   const { ensureSchema } = await import('../lib/schema.js');
-  const { funnelHistory, pointPeople, resetFunnel, textSteps, RESET_KEY } = await import('../lib/textSteps.js');
+  const { funnelHistory, pastFunnel, pointPeople, resetFunnel, textSteps, RESET_KEY } = await import('../lib/textSteps.js');
   await ensureSchema();
   const tag = `steps-${Date.now()}`;
   const ids = [];
@@ -172,6 +172,18 @@ test('the warm-up points count only "I know them" leads; Reset saves the funnel 
     // gets a new text does not bleed in (Thomas, 2026-12-11 6:28 PM).
     const [{ id: oldId }] = await sql`select id from leads where page_id = ${`${tag}-warm`}`;
     await sql`insert into texts (lead_id, phone, direction, body) values (${oldId}, '6025550000', 'out', 'Nice pick. Is pool cleaning your main thing right now?')`;
+    // The saved period keeps running (Thomas, 2026-12-12): that same new text moves the old lead on in
+    // the past period's funnel, and the fresh lead below (first texted after the reset) stays out of it.
+    const past = await pastFunnel(Number(saved.id));
+    assert.ok(past);
+    assert.equal(past.talk.texted >= 2, true);
+    assert.equal(past.talk.rows[at('work')].reached, 2);
+    assert.equal(past.saved.rows[at('work')].reached, 1); // as it stood at the reset
+    assert.deepEqual(
+      mine(await pointPeople('work', 1, Number(saved.id))).map((/** @type {any} */ p) => p.business),
+      ['warm', 'call'],
+    );
+    assert.equal(await pastFunnel(999999999), null);
     await lead('fresh', [['out', 'Is this fresh?']]);
     await sql`update texts set created_at = now() where lead_id = ${ids.at(-1)}`;
     // (the kept copy lasts five minutes; moving the reset a millisecond earlier makes it read again)

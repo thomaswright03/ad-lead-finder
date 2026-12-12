@@ -236,6 +236,30 @@ test('Results funnel: clicking a step lists the leads who got there, linked to t
   }
 });
 
+// Thomas, 2026-12-12: a past period of the Bottleneck history keeps running and opens as its own funnel.
+test('Bottleneck history: Open shows a past period still counting, with its step lists', async ({ page }) => {
+  const sql = db();
+  const [{ id }] =
+    await sql`insert into leads (page_id, business, kind, phone, status) values (${`e2e-past-${Date.now()}`}, 'E2E Past Roofing', 'call', '6025557799', 'new') returning id`;
+  const [{ id: past }] = await sql`insert into text_funnel_history (from_at, to_at, data, by_name)
+    values (now() - interval '1 hour', now() + interval '1 minute', ${sql.json({ texted: 0, worst: '', pay: { links: 0, paid: 0, waiting: 0 }, rows: [] })}, 'E2E Tester') returning id`;
+  try {
+    await sql`insert into texts (lead_id, phone, direction, body) values (${id}, '6025557799', 'out', 'Is this E2E Past Roofing?')`;
+    await signIn(page);
+    // (Results keeps its history list for five minutes, so a row added straight into the table is opened by its address.)
+    await page.goto(`${WEB}/report/bottleneck/${past}`);
+    await expect(page.locator('main')).toContainText('At the reset it stood at 0 texted');
+    const row = page.locator('.tp-row').first();
+    await row.locator('.tp-name').click();
+    await expect(row.locator('.tp-people').getByRole('link', { name: 'E2E Past Roofing' })).toHaveAttribute('href', '/texts?c=6025557799');
+  } finally {
+    await sql`delete from text_funnel_history where id = ${past}`;
+    await sql`delete from texts where lead_id = ${id}`;
+    await sql`delete from leads where id = ${id}`;
+    await sql.end();
+  }
+});
+
 test('all leads shows the true total and pages through', async ({ page }) => {
   await signIn(page);
   await page.goto(`${WEB}/leads`);

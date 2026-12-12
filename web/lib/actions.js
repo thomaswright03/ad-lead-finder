@@ -1324,9 +1324,10 @@ export async function resetTextFunnel(_prev, form) {
 /**
  * Who got to one stretch of "Where text conversations stop" (Thomas, 2026-12-12), read only when it
  * is opened. Owner and partners, like the funnel itself (it names real conversations).
- * @param {string} key @param {number} days
+ * `period` is a Bottleneck history id when the list is for a past period.
+ * @param {string} key @param {number} days @param {number | null} [period]
  */
-export async function textPointPeople(key, days) {
+export async function textPointPeople(key, days, period = null) {
   await requireAuth();
   const { seenLevel } = await import('./access');
   if ((await seenLevel()) === 'sales') return { error: 'Only the owner and partners can see this.' };
@@ -1334,7 +1335,7 @@ export async function textPointPeople(key, days) {
   const span = WINDOWS.some(([d]) => d === Number(days)) ? Number(days) : 30;
   const { pointPeople } = await import('./textSteps');
   try {
-    const got = await pointPeople(String(key), span);
+    const got = await pointPeople(String(key), span, period ? Number(period) : null);
     return got || { error: 'Unknown step.' };
   } catch (e) {
     console.error('Who got to this step not read:', /** @type {Error} */ (e).message);

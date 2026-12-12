@@ -74,14 +74,17 @@ export async function funnelHistory() {
  * The leads first texted in the period, and for each how far its conversation got: `per` (lead_id,
  * far = furthest point, warm, link, opted) and `last_at` (when the newest text of its furthest point
  * went). Shared by the funnel's counts and by the list of who got to a point (pointPeople), so the two
- * always agree. @param {number} days @param {Date | null} since
+ * always agree. A past period (Bottleneck history, Thomas 2026-12-12) also has an end: leads first
+ * texted before `until`, still followed as their conversations go on.
+ * @param {number} days @param {Date | null} since @param {Date | null} [until]
  */
-function conversations(days, since) {
+function conversations(days, since, until = null) {
   const from = sql`(${today()}::date - ${days - 1}::int)`;
   const firsts = sql`
     select lead_id from texts where direction = 'out' and lead_id is not null
     group by lead_id having (min(created_at) at time zone ${TZ})::date >= ${from}
-      and min(created_at) >= ${since || new Date(0)}`;
+      and min(created_at) >= ${since || new Date(0)}
+      ${until ? sql`and min(created_at) < ${until}` : sql``}`;
   // Each text's point: the highest point whose words it has (the same as pointOf), else the examples
   // for a text that carried pictures, else the first text.
   const patterns = POINTS.map((p) => p.match);
@@ -115,10 +118,10 @@ const answeredAt = (k) => sql`(p.warm or not ${k} = any(${WARM_AT}::int[])) and 
                and not exists (select 1 from bot_drafts d where d.lead_id = p.lead_id and d.status = 'sent' and d.kind like 'followup%'
                                and d.sent_at > l.at and d.sent_at < i.created_at))))`;
 
-/** @param {number} days @param {Date | null} since */
-async function read(days, since) {
+/** @param {number} days @param {Date | null} since @param {Date | null} [until] */
+async function read(days, since, until = null) {
   await ensureSchema();
-  const { firsts, ctes } = conversations(days, since);
+  const { firsts, ctes } = conversations(days, since, until);
   const k = sql`k`;
   const steps = await sql`
     with ${ctes}
@@ -174,18 +177,23 @@ export const PEOPLE_MAX = 200;
  * page load and never on a timer: a few small columns, at most PEOPLE_MAX leads, kept five minutes so
  * opening it again costs nothing (the Neon free plan's data transfer, 2026-12-10).
  * `key` is a point of POINTS, 'link' (got the pay link) or 'paid'.
- * @param {string} key @param {number} days
+ * With `period` (a Bottleneck history id), the leads first texted in that past period instead.
+ * @param {string} key @param {number} days @param {number | null} [period]
  * @returns {Promise<{ total: number, people: { id: number, ref: string, business: string, phone: string, how: string, at: string }[] } | null>}
  */
-export async function pointPeople(key, days) {
+export async function pointPeople(key, days, period = null) {
   const at = POINTS.findIndex((p) => p.key === key) + 1;
   if (!at && key !== 'link' && key !== 'paid') return null;
-  const since = await funnelResetAt();
-  const id = `${days}:${key}:${since ? since.toISOString() : ''}`;
+  const past = period ? await pastPeriod(period) : null;
+  if (period && !past) return null;
+  const since = past ? past.from_at : await funnelResetAt();
+  const until = past ? past.to_at : null;
+  if (past) days = 3650;
+  const id = `${period || ''}:${days}:${key}:${since ? since.toISOString() : ''}`;
   const had = peopleKept.get(id);
   if (had && Date.now() - had.at < KEEP_MS) return had.value;
   await ensureSchema();
-  const { firsts, ctes } = conversations(days, since);
+  const { firsts, ctes } = conversations(days, since, until);
   // The number each conversation is under (what /texts?c= opens) and the newest text either way.
   const cols = sql`ld.ref, ld.business,
            (select t.phone from texts t where t.lead_id = ld.id order by t.created_at desc limit 1) as phone,
@@ -229,5 +237,34 @@ export async function pointPeople(key, days) {
   };
   if (peopleKept.size > 60) peopleKept.clear();
   peopleKept.set(id, { at: Date.now(), value });
+  return value;
+}
+
+/** One saved period of the Bottleneck history: when it started and ended. @param {number} id */
+async function pastPeriod(id) {
+  if (!Number.isSafeInteger(id) || id < 1) return null;
+  await ensureSchema();
+  const [row] = await sql`select id, from_at, to_at, data, by_name from text_funnel_history where id = ${id}`;
+  return row ? { ...row, from_at: row.from_at ? new Date(row.from_at) : null, to_at: new Date(row.to_at) } : null;
+}
+
+/** @type {Map<number, { at: number, value: any }>} */
+const pastKept = new Map();
+/**
+ * A past period of the Bottleneck history, still running (Thomas, 2026-12-12): the leads first texted
+ * between that period's start and its Reset, counted as far as their conversations have got today, not
+ * frozen at the Reset. Read only when the owner or a partner opens that period, and kept five minutes.
+ * `saved` is the funnel as it stood at the Reset, for comparison. Null when there is no such period.
+ * @param {number} id
+ */
+export async function pastFunnel(id) {
+  const had = pastKept.get(id);
+  if (had && Date.now() - had.at < KEEP_MS) return had.value;
+  const past = await pastPeriod(id);
+  if (!past) return null;
+  const talk = await read(3650, past.from_at, past.to_at);
+  const value = { id: past.id, from_at: past.from_at ? past.from_at.toISOString() : '', to_at: past.to_at.toISOString(), by_name: past.by_name || '', saved: past.data, talk };
+  if (pastKept.size > 30) pastKept.clear();
+  pastKept.set(id, { at: Date.now(), value });
   return value;
 }
