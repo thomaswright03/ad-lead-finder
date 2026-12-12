@@ -764,7 +764,13 @@ def after_reply(check: dict, last: str) -> dict | None:
     """What the app records once this reply is really sent: tags and a note, like the Kaizen bot."""
     said = f'Lead said: "{last[:300]}".'
     if check["handoff"] and check["ends_only"]:
-        return {"tags": [{"tag": "ai-needs-human", "why": "the bot closed the conversation"}], "note": f"AI stopped replying on its own (told the lead it's done texting). {said}"}
+        # They said no and the bot said a polite goodbye: closed as not interested, quietly (Thomas,
+        # 2026-12-11, Shade Tree Landscapes: their "Thanks so much, take care" needed no one). If they
+        # later ask something or show interest, the app reopens it for the bot (web/lib/inbound.js).
+        return {
+            "tags": [{"tag": "ai-closed"}, {"tag": "ai-followups-stopped"}],
+            "note": f"AI closed the conversation politely (they said no). Marked Not interested; no one needs to read it. {said}",
+        }
     if check["handoff"]:
         return {"tags": [{"tag": "ai-needs-human", "why": "the bot handed them to you"}], "note": f"AI stopped replying on its own: it handed the lead to a person. {said}"}
     if check["promised"]:

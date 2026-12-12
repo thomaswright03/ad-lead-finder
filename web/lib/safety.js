@@ -925,3 +925,12 @@ export function liabilityFlags(rawText, { leadTexts = [] } = {}) {
 }
 
 export const describeFlags = (flags) => flags.map((f) => `${f.why} ("${f.quote}")`).join('; ');
+
+/** A text after the bot closed a "no thanks" conversation that opens it again: a question, or interest
+ * ("actually, how much?", "send me the examples"). A thank-you or goodbye does not (Shade Tree
+ * Landscapes, 2026-12-11: "Thanks so much, Thomas! Take care" needed no one).
+ * @param {string} messageBody */
+export const reopensAfterClose = (messageBody) =>
+  /\?|\b(?:interested|price|prices|pricing|how much|cost|info|information|details|send|examples?|flyers?|actually|changed my mind|reconsider|maybe|call me|order|buy)\b/i.test(
+    String(messageBody || '').replace(/\b(?:not|never|no|don'?t|dont|do not)\s+(?:interested|send(?:ing)?|need\w*|want\w*)\b/gi, ''),
+  );

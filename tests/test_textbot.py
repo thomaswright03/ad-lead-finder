@@ -157,7 +157,10 @@ def test_handoff_check_answer():
     promised = tb.read_handoff('Sure: {"handoffToHuman": false, "endsConversationOnly": false, "promisedFollowUp": true}')
     assert tb.after_reply(promised, "x")["tags"][0]["tag"] == "ai-follow-up-promised"
     closed = tb.read_handoff('{"handoffToHuman": true, "endsConversationOnly": true, "promisedFollowUp": false}')
-    assert "done texting" in tb.after_reply(closed, "no thanks")["note"]
+    # A polite close after a no is closed quietly, not handed to a person (Shade Tree Landscapes, 2026-12-11).
+    after = tb.after_reply(closed, "no thanks")
+    assert [t["tag"] for t in after["tags"]] == ["ai-closed", "ai-followups-stopped"]
+    assert "closed the conversation politely" in after["note"]
     # An unreadable answer never locks a lead.
     assert tb.after_reply(tb.read_handoff("no idea"), "x") is None and tb.after_reply(tb.read_handoff(None), "x") is None
 

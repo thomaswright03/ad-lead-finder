@@ -16,6 +16,7 @@ import {
   isSpanishStop,
   stopNeedsPersonReasons,
   wantsSomethingAfterStop,
+  reopensAfterClose,
   stopRequestReason,
   withoutSenderFinePrint,
 } from './safety';
@@ -139,6 +140,20 @@ export async function handleInbound({ lead, phone, body, textId, send }) {
   if (tags.includes('ai-opted-out')) {
     await handleOptedOutText(lead, tags, body, textId, stopReason, mode);
     return 'skipped_opted_out';
+  }
+  // The bot closed a "no thanks" conversation (tag ai-closed). A thank-you or goodbye gets no reply and
+  // needs no one; a question or interest opens it again and the rules below go on as usual.
+  if (tags.includes('ai-closed') && !stopReason) {
+    if (!reopensAfterClose(said) && !stopNeedsPersonReasons(said).length) {
+      await usual();
+      await sql`update leads set next_follow_up = null where id = ${lead.id}`;
+      await addNote(lead.id, `They texted ${quote(body)} after the bot closed the conversation. Nothing to answer, so nothing was sent.`);
+      await markRead(textId);
+      return 'closed_goodbye';
+    }
+    await removeTag(lead.id, 'ai-closed');
+    tags.splice(tags.indexOf('ai-closed'), 1);
+    await addNote(lead.id, `They texted ${quote(body)} after the bot closed the conversation, so it is open again.`);
   }
   const eligible = tags.includes('ai-outreach-eligible');
   // Checked before the ai-needs-human lockout, so a stop request is recorded even while a person has the thread.
