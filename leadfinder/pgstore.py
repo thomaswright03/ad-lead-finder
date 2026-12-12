@@ -140,13 +140,19 @@ class PgStore:
             (page_id, page_name, listed, page_id),
         )
 
-    def order_queries(self, queries: list[str]) -> list[str]:
+    def order_queries(self, queries: list[str], rest_days: float = 0) -> list[str]:
         """Searches never run first (so every new one gets tried), then the ones that found the most leads
         per run, and among equals the ones run longest ago. A search already run in the last 3 days goes
         to the very end, so the afternoon run works on searches the morning run did not reach instead of
         repeating it. A search that showed no ads at all on two or more runs is left out for a week (about
-        1 search in 5 found none on 2026-12-08), then tried again."""
-        known = {q: (last, leads, runs, ads) for q, last, leads, runs, ads in self.db.execute("select query, last_run, leads, runs, ads from lead_searches")}
+        1 search in 5 found none on 2026-12-08), then tried again. A search whose last run showed only
+        businesses already checked (none new to look up) rests for ``rest_days`` days (0 = never): repeating it
+        would only spend Facebook requests on the same ads (2026-12-12: 538 of 1,198 ads already checked,
+        8 new companies, and the Meta limit reached)."""
+        rows = self.db.execute("select query, last_run, leads, runs, ads, last_new from lead_searches").fetchall()
+        known = {q: (last, leads, runs, ads) for q, last, leads, runs, ads, _ in rows}
+        stale_since = datetime.now(UTC).timestamp() - rest_days * 86400
+        resting = {q for q, last, _, _, _, new in rows if rest_days and new == 0 and last.timestamp() > stale_since}
         now = datetime.now(UTC).timestamp()
         week_ago, recent = now - 7 * 86400, now - 3 * 86400  # 3 days (was 20 hours): a search run again soon shows the same first page
 
@@ -162,15 +168,15 @@ class PgStore:
             last, leads, runs, _ = known[q]
             return (last.timestamp() > recent, True, -(leads or 0) / max(runs or 1, 1), last.timestamp())
 
-        return sorted((q for q in queries if not dead(q)), key=key)
+        return sorted((q for q in queries if not dead(q) and q not in resting), key=key)
 
     def record_searches(self, by_query: dict) -> None:
         for q, c in by_query.items():
             self.db.execute(
-                """insert into lead_searches (query, last_run, runs, ads, leads) values (%s, now(), 1, %s, %s)
+                """insert into lead_searches (query, last_run, runs, ads, leads, last_new) values (%s, now(), 1, %s, %s, %s)
                    on conflict (query) do update set last_run = now(), runs = lead_searches.runs + 1,
-                     ads = lead_searches.ads + excluded.ads, leads = lead_searches.leads + excluded.leads""",
-                (q, c.get("ads", 0), c.get("leads", 0) + c.get("message by hand", 0)),
+                     ads = lead_searches.ads + excluded.ads, leads = lead_searches.leads + excluded.leads, last_new = excluded.last_new""",
+                (q, c.get("ads", 0), c.get("leads", 0) + c.get("message by hand", 0), c.get("looked up", 0)),
             )
 
     def lead_with_phone(self, digits: str, page_id: str) -> str | None:

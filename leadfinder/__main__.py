@@ -56,6 +56,11 @@ def build_queries(cfg: dict) -> list[str]:
     for kw in cfg.get("keywords") or []:
         for city in cfg.get("grid_cities") or cfg.get("cities") or [""]:
             queries.append(f"{kw} {city}".strip())
+    # Each town once, on its own ("Goodyear AZ"): a local ad names its town, and every town's first page of
+    # results shows different businesses. Logged out, Facebook shows only the first ~30 ads of a search, so
+    # many different searches, not longer ones, are how more of Arizona is seen (2026-12-12).
+    for town in cfg.get("towns") or []:
+        queries.append(f"{town} AZ")
     return list(dict.fromkeys(queries))  # de-dupe, keep order
 
 
@@ -82,7 +87,7 @@ class Run:
         self.cfg, self.args, self.store, self.scorer = cfg, args, store, scorer
         self.fetch_page_ads = fetch_page_ads
         self.fetch_page_contact = fetch_page_contact
-        self.cities = list(cfg.get("cities") or [])
+        self.cities = list(dict.fromkeys([*(cfg.get("cities") or []), *(cfg.get("towns") or [])]))
         self.templates = list(cfg.get("message_templates") or DEFAULT_TEMPLATES)
         self.to_message: list[ScoredLead] = []  # no phone anywhere: message these by hand
         self.lookups: Counter[str] = Counter()  # Facebook-page contact lookups: found / none / blocked
@@ -454,7 +459,7 @@ def main() -> None:
 
     run = Run(cfg, args, store, scorer)
     if hasattr(store, "order_queries"):  # the searches run longest ago go first
-        queries = store.order_queries(queries)
+        queries = store.order_queries(queries, rest_days=float(cfg.get("scrape", {}).get("rest_days_when_nothing_new") or 0))
     sc = cfg.get("scrape", {})
     log.info(
         "Up to %d searches (%s minutes of search time); %d accounts not to check again; target %d leads; AI judging %s",

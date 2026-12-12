@@ -492,6 +492,9 @@ create table if not exists lead_searches (
   ads      int not null default 0,
   leads    int not null default 0                       -- leads to call plus leads to message, all runs
 );
+-- Companies its last run looked up (not seen before). 0 = it showed only businesses already checked,
+-- so it rests for scrape.rest_days_when_nothing_new days (leadfinder/pgstore.py order_queries).
+alter table lead_searches add column if not exists last_new int;
 
 -- Every run of the scheduled jobs (daily-leads, orders, text-bot, bot-daily), recorded at the end of
 -- the run by leadfinder/runs.py. The /admin status pages and the missed-run emails read this.

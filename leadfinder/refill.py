@@ -15,8 +15,12 @@ config.example.yaml):
   * the last lead search did not come back nearly empty within `cooldown_hours`: a run that saved fewer than
     `min_new_leads` callable leads (or failed) means Facebook has little new right now, so searching again at
     once would only repeat the same searches;
-  * fewer than `max_runs_per_day` lead searches ran today (each one sends Facebook a few hundred requests;
-    the Meta limit on the Settings page stops a run too).
+  * fewer than `max_runs_per_day` lead searches ran today;
+  * the Meta limit on the Settings page (Facebook requests per rolling 24 hours) has at least
+    `meta_reserve` requests left, about one run's worth. Otherwise it waits exactly until enough of the
+    last 24 hours' requests age out, instead of starting a run that stops in minutes (2026-12-12: three
+    runs in a row hit the limit and saved nothing). A run that stopped at the limit does not start the
+    `cooldown_hours` wait: the limit, not a lack of new ads, was the reason it found little.
 
 The two fixed runs (6:17 AM and 2:17 PM) run whatever this says. Searches never overlap: the workflow
 skips while one is running, and every search shares one concurrency group. It never contacts anyone.
@@ -44,6 +48,7 @@ class Rules:
     cooldown_hours: float = 3
     min_new_leads: int = 3
     max_runs_per_day: int = 10
+    meta_reserve: int = 2500
 
     @classmethod
     def from_config(cls, cfg: dict | None) -> Rules:
@@ -56,9 +61,17 @@ class LastRun:
     finished_at: datetime
     result: str
     callable: int  # leads to call it saved, inside and outside our area codes
+    meta_limited: bool = False  # it stopped at the Meta limit (Settings)
 
 
-def decide(rules: Rules, answer: dict | None, *, now: datetime, last: LastRun | None, runs_today: int) -> tuple[bool, str]:
+@dataclass
+class MetaBudget:
+    max: int | None  # Settings: requests to Facebook per rolling 24 hours (None = no limit)
+    used: int  # in the last 24 hours
+    frees_at: datetime | None = None  # when enough ages out to leave meta_reserve
+
+
+def decide(rules: Rules, answer: dict | None, *, now: datetime, last: LastRun | None, runs_today: int, meta: MetaBudget | None = None) -> tuple[bool, str]:
     """(search now?, why) in plain words for the run's log."""
     if answer is None:
         return False, "The calling app did not answer, so the number of ready leads is unknown. The next check tries again."
@@ -74,7 +87,10 @@ def decide(rules: Rules, answer: dict | None, *, now: datetime, last: LastRun | 
         return False, f"{counts}, but searches only start between {rules.first_hour}:00 and {rules.last_hour}:00 Phoenix time."
     if runs_today >= rules.max_runs_per_day:
         return False, f"{counts}, but {runs_today} lead searches already ran today (the most is {rules.max_runs_per_day})."
-    if last and (last.result != "success" or last.callable < rules.min_new_leads):
+    if meta and meta.max is not None and meta.max - meta.used < rules.meta_reserve:
+        when = f", enough frees up by {meta.frees_at.astimezone(PHOENIX).strftime('%-I:%M %p')} Phoenix time" if meta.frees_at else ""
+        return False, f"{counts}, but {meta.used} of the {meta.max} Facebook requests allowed in 24 hours (Settings) are used{when}."
+    if last and not last.meta_limited and (last.result != "success" or last.callable < rules.min_new_leads):
         wait_until = last.finished_at + timedelta(hours=rules.cooldown_hours)
         if now < wait_until:
             what = "failed" if last.result != "success" else f"saved only {last.callable} lead{'s' if last.callable != 1 else ''} to call"
@@ -85,10 +101,29 @@ def decide(rules: Rules, answer: dict | None, *, now: datetime, last: LastRun | 
 
 def last_run(db) -> LastRun | None:
     row = db.execute(
-        """select finished_at, result, coalesce(leads, 0) + coalesce((counts->>'outside_area')::int, 0)
+        """select finished_at, result, coalesce(leads, 0) + coalesce((counts->>'outside_area')::int, 0),
+                  coalesce((counts->>'meta_limit_hit')::boolean, false)
            from job_runs where job = 'daily-leads' and finished_at is not null order by finished_at desc limit 1"""
     ).fetchone()
-    return LastRun(row[0], str(row[1] or ""), int(row[2] or 0)) if row else None
+    return LastRun(row[0], str(row[1] or ""), int(row[2] or 0), bool(row[3])) if row else None
+
+
+def meta_budget(db, reserve: int) -> MetaBudget:
+    """The Settings Meta limit, what the last 24 hours used, and when enough ages out to leave `reserve`."""
+    from .meta import read_max
+
+    cap = read_max(db)
+    rows = db.execute("select at, n from meta_requests where at > now() - interval '24 hours' order by at").fetchall()
+    used = sum(int(n or 0) for _, n in rows)
+    frees_at = None
+    if cap is not None and cap - used < reserve:
+        need, gone = used - (cap - reserve), 0
+        for at, n in rows:
+            gone += int(n or 0)
+            if gone >= need:
+                frees_at = at + timedelta(hours=24)
+                break
+    return MetaBudget(cap, used, frees_at)
 
 
 def runs_today(db, now: datetime) -> int:
@@ -125,7 +160,7 @@ def main() -> None:
 
     db = Reconnecting(database_url())  # no schema pass: the searches and the app keep the schema
     now = datetime.now(UTC)
-    search, why = decide(rules, ask(db, app), now=now, last=last_run(db), runs_today=runs_today(db, now))
+    search, why = decide(rules, ask(db, app), now=now, last=last_run(db), runs_today=runs_today(db, now), meta=meta_budget(db, rules.meta_reserve))
     log.info(why)
     out = os.environ.get("GITHUB_OUTPUT")
     if out:
