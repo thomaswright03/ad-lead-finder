@@ -37,6 +37,9 @@ test('almost bought: a polite no after really looking at the examples (Got Scree
   };
   assert.equal(almostBought(base), true, 'Got Screens');
   assert.equal(almostBought({ ...base, repliesAfterExamples: 1 }), false, 'said no right after the examples');
+  // SolTerra Roofing (12-12): a real back-and-forth before any examples, then a polite no.
+  assert.equal(almostBought({ ...base, repliesAfterExamples: 0, replies: 3 }), true, 'three texts in all');
+  assert.equal(almostBought({ ...base, repliesAfterExamples: 0, replies: 2 }), false, '"yes" then "no thanks"');
   assert.equal(almostBought({ ...base, repliesAfterExamples: 0, tags: [...base.tags, 'ai-order-link-sent'] }), true, 'got the pay link');
   assert.equal(almostBought({ ...base, theirTexts: [...base.theirTexts, 'please stop texting me'] }), false, 'hard no');
   assert.equal(almostBought({ ...base, tags: ['ai-followups-stopped'] }), false, 'the bot did not close it');
@@ -157,6 +160,22 @@ test('the list, the lock, taking a lead and the closer share', { skip: !url && '
     await sql`insert into lead_tags (lead_id, tag, added_by, created_at) values (${k.id}, 'ai-closed', 'Bot', now() - interval '1 day')`;
     assert.ok(await almostAt(k.id));
     assert.match((await takeLead(k.id, 'Drew Test')).error, /Not yet/);
+    // 11. SolTerra Roofing (12-12): "Yessir, this is Joe", "We started in 2023, who is this?", then a
+    // polite no before any examples: almost bought. Two texts and quiet with a promised follow-up: on
+    // the quiet list after 3 days.
+    const n = await lead(11);
+    await at(n.phone, n.id, 'out', 'Is this SolTerra Roofing?', 5);
+    await at(n.phone, n.id, 'in', 'Yessir, this is Joe from SolTerra Roofing', 5);
+    await at(n.phone, n.id, 'in', 'We started in 2023, may I ask who this is?', 4.9);
+    await at(n.phone, n.id, 'in', "Appreciate it but we're good for now", 4.8);
+    await sql`update leads set status = 'not_interested' where id = ${n.id}`;
+    await sql`insert into lead_tags (lead_id, tag, added_by, created_at) values (${n.id}, 'ai-closed', 'Bot', now() - interval '4 days')`;
+    assert.ok(await almostAt(n.id), 'a real back-and-forth, then a polite no');
+    const q = await lead(12);
+    await at(q.phone, q.id, 'in', 'Yessir, this is Joe', 3.5);
+    await at(q.phone, q.id, 'in', 'We started in 2023, may I ask who this is?', 3.4);
+    await tagIt(q.id, 'ai-follow-up-promised');
+    assert.equal(await listed(q.id), true, 'went quiet after two texts');
     // 10. A hard no anywhere: never.
     const m = await lead(10);
     await pic(m.phone, m.id, 5);
@@ -168,7 +187,7 @@ test('the list, the lock, taking a lead and the closer share', { skip: !url && '
 
     const list = await closerLeads();
     const mine = list.filter((r) => ids.includes(r.id));
-    assert.deepEqual(mine.map((r) => Number(r.id)).sort(), [a.id, f.id, g.id, k.id].sort());
+    assert.deepEqual(mine.map((r) => Number(r.id)).sort(), [a.id, f.id, g.id, k.id, n.id, q.id].sort());
     assert.ok(mine.find((r) => Number(r.id) === g.id).almost_at);
     assert.ok(mine.find((r) => Number(r.id) === a.id).intro);
 
