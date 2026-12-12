@@ -58,7 +58,7 @@ import { after } from 'next/server';
 import { checkPin } from './pin';
 import { VIEWING_BLOCKED } from './viewRules';
 import { deleteOld, GROUPS } from './records';
-import { addNote, addTag, cleanTag, removeTag, tagFromLabel } from './tags';
+import { addNote, addTag, CARED_TAG, cleanTag, NEEDS_PERSON, removeTag, tagFromLabel, tagsOf } from './tags';
 import { leadByPhone } from './texts';
 import { tenDigits } from './twilio';
 import { isTestPhone, MAX_TEST_PHONES, readTestPhones, saveTestPhones } from './testNumbers';
@@ -1303,6 +1303,44 @@ export async function takeCloserLead(_prev, form) {
   const res = await takeLead(Number(form.get('lead_id')), await who());
   revalidatePath('/', 'layout');
   return res;
+}
+
+/**
+ * "Taken care of" on a Needs you lead (Thomas, 2026-12-12), owner and partners only: the note says
+ * how the lead was handled and is saved under the lead's Notes. With "Dismiss from Needs you" ticked
+ * the lead also leaves Needs you: the to-do tags (follow-up promised, read this text, check the text
+ * block) come off, and a lead a person has keeps ai-needs-human with the Taken care of tag beside it,
+ * so the bot still stays out. A new text from them puts it back in Needs you (lib/inbound.js).
+ * @param {unknown} _prev @param {FormData} form
+ */
+export async function takenCareOf(_prev, form) {
+  await requireAuth();
+  const no = await salesRefused();
+  if (no) return { error: no };
+  const { s, level } = await acting();
+  if (s.viewing) return { error: VIEWING_BLOCKED };
+  const id = Number(form.get('lead_id'));
+  if (!id) return { error: 'Nothing to save.' };
+  const locked = await lockGuard({ id });
+  if (locked) return { error: locked };
+  const note = String(form.get('note') || '')
+    .trim()
+    .slice(0, 1500);
+  if (note.length < 3) return { error: 'Write how this lead was taken care of first.' };
+  const dismiss = form.get('dismiss') === 'on';
+  /** @type {string[]} */
+  const tags = await tagsOf(id);
+  if (!tags.some((t) => NEEDS_PERSON.includes(t))) return { error: 'This lead is not in Needs you any more.' };
+  const by = await who();
+  await addNote(id, `Taken care of: ${note}${dismiss ? ' (taken out of Needs you)' : ''}`, { by });
+  await worked(id, by, 'note');
+  if (dismiss) {
+    for (const t of tags.filter((x) => NEEDS_PERSON.includes(x) && x !== 'ai-needs-human')) await removeTag(id, t);
+    if (tags.includes('ai-needs-human')) await addTag(id, CARED_TAG, { by });
+  }
+  if (level === 'partner') await logPartner(by, `Marked lead ${id} taken care of${dismiss ? ' and took it out of Needs you' : ''}`);
+  revalidatePath('/', 'layout');
+  return { ok: dismiss ? 'Saved, and taken out of Needs you.' : 'Saved to the notes. It stays in Needs you.' };
 }
 
 /**

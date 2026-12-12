@@ -348,6 +348,7 @@ const GUIDE = [
           'Open Messages, then Bot and Needs you.',
           '“Needs you” lists conversations the bot handed over. Open one and answer it.',
           'When it is dealt with, the owner or a partner taps Give back to bot.',
+          'Or tap Taken care of: write how it was handled (it goes in the notes), tick Dismiss from Needs you tab, then Submit. The bot stays out of it, and it comes back to Needs you if they text again.',
           'If the bot wrote a text for a person to check, the owner or a partner edits it if they like, then taps Send the bot’s text or Dismiss.',
         ],
         tip: 'The bot only texts businesses tagged OK to text. When they go quiet it nudges them after 23 hours and once more 3 days later.',

@@ -9,7 +9,7 @@ import { partnerPauseAction } from '@/lib/settingsActions';
 import { seenLevel, salesAway } from '@/lib/access';
 import { botMode, botTables, kickOn, kindLabel, MODES, textingHours } from '@/lib/bot';
 import { tagOrders } from '@/lib/daily';
-import { NEEDS_PERSON, TAGS, tagLabel } from '@/lib/tags';
+import { NEEDS_PERSON, notCaredFor, TAGS, tagLabel } from '@/lib/tags';
 import { tenDigits } from '@/lib/twilio';
 import { testPhones } from '@/lib/testNumbers';
 import { fmtTime, sql } from '@/lib/db';
@@ -50,7 +50,7 @@ export default async function Bot() {
   const held = await sql`
     select l.id, l.ref, l.business, l.phone, l.bot_hold, array_agg(g.tag order by g.created_at) as tags
     from lead_tags g join leads l on l.id = g.lead_id
-    where g.tag in ${sql(NEEDS_PERSON)} ${hide} group by l.id order by max(g.created_at) desc limit 100`;
+    where g.tag in ${sql(NEEDS_PERSON)} and ${notCaredFor()} ${hide} group by l.id order by max(g.created_at) desc limit 100`;
   const [funnel] = await sql`select
     count(*) filter (where event = 'reached')::int as reached,
     count(*) filter (where event = 'responded')::int as responded,

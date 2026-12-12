@@ -15,6 +15,7 @@ import { tourFor, welcomeFor } from '@/lib/tourWords';
 import { watchNow } from '@/lib/watchdog';
 import { after } from 'next/server';
 import { seenLevel } from '@/lib/access';
+import { notCaredFor } from '@/lib/tags';
 import SideShell from './SideShell';
 import ThemeToggle from './ThemeToggle';
 import Tour from './Tour';
@@ -65,7 +66,7 @@ export default async function Nav({ current, wide, stage = '' }) {
   const [{ n: bot } = { n: 0 }] = await safe(
     sql`
     select (select count(*) from bot_drafts where status = 'draft')::int
-         + (select count(*) from leads where bot_hold is not null)::int as n`,
+         + (select count(*) from leads l where l.bot_hold is not null and ${notCaredFor('l.id')})::int as n`,
     [],
   ).catch((e) => {
     console.error('Bot count not read:', e.message);

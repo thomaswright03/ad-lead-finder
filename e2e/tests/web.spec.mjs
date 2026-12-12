@@ -520,3 +520,30 @@ test('Get Started: the welcome shows once, the tour walks Call today with the ke
     await sql.end();
   }
 });
+
+test('Needs you: "Taken care of" saves how it was handled and, ticked, takes the lead out of Needs you', async ({ page }) => {
+  const sql = db();
+  const page_id = `e2e-cared-${Date.now()}`;
+  const [{ id }] = await sql`insert into leads (page_id, business, kind, phone, status, bot_hold)
+    values (${page_id}, 'E2E Cared Pools', 'call', '6025557799', 'new', 'they asked for a call') returning id`;
+  try {
+    await sql`insert into lead_tags (lead_id, tag, added_by) values (${id}, 'ai-needs-human', 'Bot')`;
+    await sql`insert into texts (lead_id, phone, direction, body) values (${id}, '6025557799', 'in', 'Can someone call me?')`;
+    await signIn(page);
+    await page.goto(`${WEB}/texts?tab=needs&c=6025557799`);
+    await expect(page.locator('.thread-list, aside, body').getByText('E2E Cared Pools').first()).toBeVisible();
+    await page.getByRole('button', { name: 'Taken care of' }).click();
+    await page.fill('textarea[name=note]', 'Called them back, they ordered.');
+    await page.locator('input[name=dismiss]').check();
+    await page.getByRole('button', { name: 'Submit' }).click();
+    await expect(page.getByText('This lead is out of Needs you')).toBeVisible();
+    await page.goto(`${WEB}/texts?tab=needs`);
+    await expect(page.getByText('E2E Cared Pools')).toHaveCount(0);
+    const [note] = await sql`select notes from activities where lead_id = ${id} and outcome = 'note' order by id desc limit 1`;
+    expect(note.notes).toContain('Called them back, they ordered.');
+  } finally {
+    await sql`delete from texts where lead_id = ${id}`;
+    await sql`delete from leads where id = ${id}`;
+    await sql.end();
+  }
+});
