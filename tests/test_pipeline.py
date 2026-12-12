@@ -1040,10 +1040,13 @@ def test_a_run_stops_after_a_dry_stretch_and_remembers_empty_searches(monkeypatc
     run = Run({"scrape": {"stop_after_empty_searches": 3}}, SimpleNamespace(dry_run=True, limit=None), S())
     for q in ("one", "two"):
         run.note_search(q)
-        assert run._prefilter([]) == [] and not run._stop()
+        assert run._prefilter(ads()) == [] and not run._stop()
+    for q in ("empty a", "empty b", "empty c"):
+        run.note_search(q)
+        assert run._prefilter([]) == [] and not run._stop(), "a search that shows no ads costs little and ends nothing"
     run.note_search("three")
     assert run._prefilter(ads()) == [] and run._stop(), "three searches in a row with nothing new to look up"
-    assert set(run.by_query) >= {"one", "two", "three"}  # the empty ones are recorded too
+    assert set(run.by_query) >= {"one", "two", "three", "empty a"}  # the empty ones are recorded too
     never = Run({}, SimpleNamespace(dry_run=True, limit=None), S())
     for _ in range(50):
         never._prefilter([])
