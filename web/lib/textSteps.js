@@ -11,6 +11,8 @@ import { EXAMPLES_AT, POINTS, shapeSteps, WARM_AT } from './textStepsRules';
 const KEEP_MS = 5 * 60 * 1000;
 /** @type {Map<number, { at: number, value: ReturnType<typeof shapeSteps> & { since: string } }>} */
 const kept = new Map();
+/** Who got to each stretch (pointPeople), by period, stretch and reset. @type {Map<string, { at: number, value: any }>} */
+const peopleKept = new Map();
 
 // The owner's Reset (Thomas, 2026-12-11, PIN): the funnel then counts only leads first texted after it,
 // so a new script starts from zero. Kept in bot_settings; nothing is deleted.
@@ -45,6 +47,7 @@ export async function resetFunnel(by, now = new Date()) {
     await tx`insert into bot_settings (key, value) values (${RESET_KEY}, ${now.toISOString()}) on conflict (key) do update set value = excluded.value`;
   });
   kept.clear();
+  peopleKept.clear();
   history = null;
 }
 
@@ -67,9 +70,13 @@ export async function funnelHistory() {
   }
 }
 
-/** @param {number} days @param {Date | null} since */
-async function read(days, since) {
-  await ensureSchema();
+/**
+ * The leads first texted in the period, and for each how far its conversation got: `per` (lead_id,
+ * far = furthest point, warm, link, opted) and `last_at` (when the newest text of its furthest point
+ * went). Shared by the funnel's counts and by the list of who got to a point (pointPeople), so the two
+ * always agree. @param {number} days @param {Date | null} since
+ */
+function conversations(days, since) {
   const from = sql`(${today()}::date - ${days - 1}::int)`;
   const firsts = sql`
     select lead_id from texts where direction = 'out' and lead_id is not null
@@ -78,8 +85,8 @@ async function read(days, since) {
   // Each text's point: the highest point whose words it has (the same as pointOf), else the examples
   // for a text that carried pictures, else the first text.
   const patterns = POINTS.map((p) => p.match);
-  const steps = await sql`
-    with firsts as (${firsts}),
+  const ctes = sql`
+    firsts as (${firsts}),
     ours as (
       select x.lead_id, x.body, x.created_at, row_number() over (partition by x.lead_id order by x.created_at, x.id) as n,
              coalesce((select max(r.i) from unnest(${patterns}::text[]) with ordinality as r(p, i) where r.i > 1 and x.body ~* r.p),
@@ -93,15 +100,32 @@ async function read(days, since) {
              exists (select 1 from lead_tags g where g.lead_id = o.lead_id and g.tag = 'ai-opted-out') as opted
       from ours o group by o.lead_id),
     -- the newest text of the point each lead stopped at, to see whether they answered it
-    last_at as (select o.lead_id, max(o.created_at) as at from ours o join per p on p.lead_id = o.lead_id and p.far = o.st group by o.lead_id)
-    select k::int as step,
-           -- a warm-up point counts only the leads that got the warm-up ("I know them", 2026-12-12)
-           count(*) filter (where (p.far >= k or p.link) and (p.warm or not k = any(${WARM_AT}::int[])))::int as reached,
-           count(*) filter (where (p.warm or not k = any(${WARM_AT}::int[])) and (p.far > k or p.link or (p.far = k and exists (
+    last_at as (select o.lead_id, max(o.created_at) as at from ours o join per p on p.lead_id = o.lead_id and p.far = o.st group by o.lead_id)`;
+  return { firsts, ctes };
+}
+
+// Whether lead p (with last_at l) got to point k, and whether it answered there. One place, used by the
+// counts and by the list. `k` is a column or a number.
+/** @param {any} k */
+const reachedAt = (k) => sql`(p.far >= ${k} or p.link) and (p.warm or not ${k} = any(${WARM_AT}::int[]))`;
+/** @param {any} k */
+const answeredAt = (k) => sql`(p.warm or not ${k} = any(${WARM_AT}::int[])) and (p.far > ${k} or p.link or (p.far = ${k} and exists (
              select 1 from texts i where i.lead_id = p.lead_id and i.direction = 'in' and i.created_at > l.at
                -- an answer that came after a nudge belongs to the nudge, not to this point
                and not exists (select 1 from bot_drafts d where d.lead_id = p.lead_id and d.status = 'sent' and d.kind like 'followup%'
-                               and d.sent_at > l.at and d.sent_at < i.created_at)))))::int as answered,
+                               and d.sent_at > l.at and d.sent_at < i.created_at))))`;
+
+/** @param {number} days @param {Date | null} since */
+async function read(days, since) {
+  await ensureSchema();
+  const { firsts, ctes } = conversations(days, since);
+  const k = sql`k`;
+  const steps = await sql`
+    with ${ctes}
+    select k::int as step,
+           -- a warm-up point counts only the leads that got the warm-up ("I know them", 2026-12-12)
+           count(*) filter (where ${reachedAt(k)})::int as reached,
+           count(*) filter (where ${answeredAt(k)})::int as answered,
            count(*) filter (where p.far = k and not p.link)::int as stopped,
            count(*) filter (where p.far = k and not p.link and p.opted)::int as optouts,
            (select left(o.body, 240) from ours o where o.st = k and (k > 1 or o.n = 1) order by o.created_at desc limit 1) as sample
@@ -139,4 +163,71 @@ export async function textSteps(days) {
     console.error('Where text conversations stop not counted:', /** @type {Error} */ (e).message);
     return null;
   }
+}
+
+/** The most leads one list shows. */
+export const PEOPLE_MAX = 200;
+
+/**
+ * Who got to one stretch of the funnel (Thomas, 2026-12-12: click a part of the bottleneck to see each
+ * person who went through it). Read only when the owner or a partner opens that stretch, never on the
+ * page load and never on a timer: a few small columns, at most PEOPLE_MAX leads, kept five minutes so
+ * opening it again costs nothing (the Neon free plan's data transfer, 2026-12-10).
+ * `key` is a point of POINTS, 'link' (got the pay link) or 'paid'.
+ * @param {string} key @param {number} days
+ * @returns {Promise<{ total: number, people: { id: number, ref: string, business: string, phone: string, how: string, at: string }[] } | null>}
+ */
+export async function pointPeople(key, days) {
+  const at = POINTS.findIndex((p) => p.key === key) + 1;
+  if (!at && key !== 'link' && key !== 'paid') return null;
+  const since = await funnelResetAt();
+  const id = `${days}:${key}:${since ? since.toISOString() : ''}`;
+  const had = peopleKept.get(id);
+  if (had && Date.now() - had.at < KEEP_MS) return had.value;
+  await ensureSchema();
+  const { firsts, ctes } = conversations(days, since);
+  // The number each conversation is under (what /texts?c= opens) and the newest text either way.
+  const cols = sql`ld.ref, ld.business,
+           (select t.phone from texts t where t.lead_id = ld.id order by t.created_at desc limit 1) as phone,
+           (select max(t.created_at) from texts t where t.lead_id = ld.id) as last,
+           count(*) over ()::int as total`;
+  const n = sql`${at}::int`;
+  // A point: everyone counted there, the ones who stopped there first. How each one stands: dropped
+  // (no answer yet), answered (answered, then the bot had not gone further), stop (said stop there),
+  // on (went further).
+  const rows = at
+    ? await sql`
+      with ${ctes}
+      select p.lead_id::int as id, ${cols},
+             case when p.far = ${n} and not p.link and p.opted then 'stop'
+                  when p.far = ${n} and not p.link and ${answeredAt(n)} then 'answered'
+                  when p.far = ${n} and not p.link then 'dropped'
+                  else 'on' end as how
+      from per p join last_at l on l.lead_id = p.lead_id join leads ld on ld.id = p.lead_id
+      where ${reachedAt(n)}
+      order by (p.far = ${n} and not p.link) desc, last desc nulls last
+      limit ${PEOPLE_MAX}`
+    : // The pay link and Paid: the same tags the funnel counts.
+      await sql`
+      with firsts as (${firsts})
+      select ld.id::int as id, ${cols},
+             case when exists (select 1 from lead_tags g where g.lead_id = ld.id and g.tag = 'ai-order-placed') then 'paid' else 'waiting' end as how
+      from leads ld join firsts f on f.lead_id = ld.id
+      where exists (select 1 from lead_tags g where g.lead_id = ld.id and g.tag = ${key === 'paid' ? 'ai-order-placed' : 'ai-order-link-sent'})
+      order by exists (select 1 from lead_tags g where g.lead_id = ld.id and g.tag = 'ai-order-placed'), last desc nulls last
+      limit ${PEOPLE_MAX}`;
+  const value = {
+    total: rows[0]?.total || 0,
+    people: rows.map((/** @type {any} */ r) => ({
+      id: r.id,
+      ref: r.ref || '',
+      business: r.business || 'Unnamed business',
+      phone: r.phone || '',
+      how: r.how,
+      at: r.last ? new Date(r.last).toISOString() : '',
+    })),
+  };
+  if (peopleKept.size > 60) peopleKept.clear();
+  peopleKept.set(id, { at: Date.now(), value });
+  return value;
 }

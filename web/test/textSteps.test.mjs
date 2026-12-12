@@ -92,7 +92,7 @@ test('the warm-up points count only "I know them" leads; Reset saves the funnel 
   process.env.DATABASE_URL = url;
   const { sql } = await import('../lib/db.js');
   const { ensureSchema } = await import('../lib/schema.js');
-  const { funnelHistory, resetFunnel, textSteps, RESET_KEY } = await import('../lib/textSteps.js');
+  const { funnelHistory, pointPeople, resetFunnel, textSteps, RESET_KEY } = await import('../lib/textSteps.js');
   await ensureSchema();
   const tag = `steps-${Date.now()}`;
   const ids = [];
@@ -136,6 +136,25 @@ test('the warm-up points count only "I know them" leads; Reset saves the funnel 
     assert.equal(row('examples').reached, 2);
     assert.equal(row('examples').stopped, 1);
     assert.equal(row('work').reached, 1);
+
+    // Click a stretch to see who went through it (Thomas, 2026-12-12): the same leads the funnel counts,
+    // the ones who stopped there first, each with the number its conversation is under.
+    const mine = (/** @type {any} */ got) => got.people.filter((/** @type {any} */ p) => ids.map(String).includes(String(p.id)));
+    const ex = mine(await pointPeople('examples', 1));
+    assert.deepEqual(
+      ex.map((/** @type {any} */ p) => [p.business, p.how]),
+      [
+        ['warm', 'dropped'],
+        ['call', 'on'],
+      ],
+    );
+    assert.equal(ex[0].phone, '6025550000');
+    assert.deepEqual(
+      mine(await pointPeople('years', 1)).map((/** @type {any} */ p) => [p.business, p.how]),
+      [['warm', 'on']],
+    );
+    assert.deepEqual(mine(await pointPeople('link', 1)), []);
+    assert.equal(await pointPeople('nope', 1), null);
 
     await resetFunnel('Thomas Wright');
     const [saved] = await funnelHistory();

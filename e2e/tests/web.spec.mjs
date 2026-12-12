@@ -209,6 +209,33 @@ test('Results is about texts only, with one period control', async ({ page }) =>
   await expect(main).toContainText('first texts sent');
 });
 
+// Thomas, 2026-12-12: click a stretch of the bottleneck funnel to see each lead who went through it.
+test('Results funnel: clicking a step lists the leads who got there, linked to their texts', async ({ page }) => {
+  const sql = db();
+  const page_id = `e2e-funnel-${Date.now()}`;
+  const [{ id }] = await sql`insert into leads (page_id, business, kind, phone, status) values (${page_id}, 'E2E Funnel Pools', 'call', '6025557788', 'new') returning id`;
+  try {
+    // Reset times from other tests would hide this lead: it counts only if first texted after the reset.
+    await sql`delete from bot_settings where key = 'text_funnel_reset_at'`;
+    await sql`insert into texts (lead_id, phone, direction, body) values (${id}, '6025557788', 'out', 'Is this E2E Funnel Pools?')`;
+    await signIn(page);
+    await page.goto(`${WEB}/report?days=1`);
+    const row = page.locator('.tp-row').first();
+    await expect(page.locator('.tp-people')).toHaveCount(0); // nothing read until a step is opened
+    await row.locator('.tp-name').click();
+    const list = row.locator('.tp-people');
+    const link = list.getByRole('link', { name: 'E2E Funnel Pools' });
+    await expect(link).toHaveAttribute('href', '/texts?c=6025557788');
+    await expect(list).toContainText('Dropped here');
+    await row.getByRole('button', { name: 'Hide the list' }).click();
+    await expect(list).toHaveCount(0);
+  } finally {
+    await sql`delete from texts where lead_id = ${id}`;
+    await sql`delete from leads where id = ${id}`;
+    await sql.end();
+  }
+});
+
 test('all leads shows the true total and pages through', async ({ page }) => {
   await signIn(page);
   await page.goto(`${WEB}/leads`);

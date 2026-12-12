@@ -3,17 +3,19 @@
 // of the conversation (lib/textStepsRules.js POINTS), the pay link and the paid orders are a stretch
 // of it, as wide as the leads who got that far, with the message sent there and its numbers beside
 // it. The stretch where the most conversations ended pinches in red. Drawn on the server from numbers
-// the page already has; the water is CSS only.
+// the page already has; the water is CSS only. Each stretch opens to list the leads who went through
+// it (components/PipePeople.js, Thomas 2026-12-12), read only when it is opened.
+import PipePeople from '@/components/PipePeople';
 import { share } from '@/lib/textStepsRules';
 
 /** Where the streams of water run, out of 100 across the funnel. The funnel's own shape cuts them off. */
 const STREAMS = [6, 15, 24, 33, 42, 50, 58, 67, 76, 85, 94];
 
 /**
- * @param {{ talk: { texted: number, worst: string, pay: { links: number, paid: number, waiting: number },
+ * @param {{ days: number, talk: { texted: number, worst: string, pay: { links: number, paid: number, waiting: number },
  *   rows: { key: string, label: string, what: string, next: string, sample: string, reached: number, answered: number, stopped: number, optouts: number }[] } }} props
  */
-export default function TextPipe({ talk }) {
+export default function TextPipe({ talk, days }) {
   const { pay } = talk;
   const cols = [
     ...talk.rows.map((r, i) => ({ ...r, mark: String(i + 1), said: r.sample, word: 'got here' })),
@@ -52,72 +54,88 @@ export default function TextPipe({ talk }) {
         </p>
       )}
       {cols.map((c, i) => (
-        <div
+        <PipePeople
           key={c.key}
-          role="listitem"
+          point={c.key}
+          days={days}
+          count={c.reached}
+          label={c.label}
           className={`tp-row${c.key === talk.worst ? ' worst' : ''}`}
           style={/** @type {any} */ ({ '--tp-i': i, '--tp-mix': `${Math.round((100 * i) / cols.length)}%` })}
-        >
+          fun={
+            <div className="tp-fun" aria-hidden="true">
+              <svg viewBox="0 0 100 100" preserveAspectRatio="none">
+                <clipPath id={`tp-clip-${c.key}`}>
+                  <path d={shape(widths[i], widths[i + 1])} />
+                </clipPath>
+                <path className="tp-body" d={shape(widths[i], widths[i + 1])} />
+                <g className="tp-water" clipPath={`url(#tp-clip-${c.key})`}>
+                  {STREAMS.map((x) => (
+                    <line key={x} x1={x} x2={x} y1="0" y2="100" />
+                  ))}
+                </g>
+              </svg>
+              <b className={c.reached ? undefined : 'none'}>{c.reached}</b>
+            </div>
+          }
+          info={
+            <>
+              <p className="tp-name">
+                <span className="tp-mark">{c.mark}</span>
+                <b>{c.label}</b>
+                {c.key === talk.worst && <em>Bottleneck</em>}
+              </p>
+              <small className="muted">{c.what}</small>
+              {c.said && <q className="rs-said">{c.said}</q>}
+              <p className="tp-nums">
+                <span>
+                  <b>{c.reached}</b> {c.word}
+                </span>
+                <span>
+                  <b>{c.answered}</b> {c.next} ({share(c.answered, c.reached)})
+                </span>
+                <span className={c.stopped ? 'lost' : undefined}>
+                  <b>{c.stopped}</b> dropped here ({share(c.stopped, c.reached)})
+                </span>
+                {c.optouts > 0 && (
+                  <span>
+                    <b>{c.optouts}</b> of them said stop
+                  </span>
+                )}
+              </p>
+            </>
+          }
+        />
+      ))}
+      <PipePeople
+        point="paid"
+        days={days}
+        count={pay.paid}
+        label="Paid"
+        className="tp-row tp-paid"
+        style={/** @type {any} */ ({ '--tp-i': cols.length })}
+        fun={
           <div className="tp-fun" aria-hidden="true">
             <svg viewBox="0 0 100 100" preserveAspectRatio="none">
-              <clipPath id={`tp-clip-${c.key}`}>
-                <path d={shape(widths[i], widths[i + 1])} />
-              </clipPath>
-              <path className="tp-body" d={shape(widths[i], widths[i + 1])} />
-              <g className="tp-water" clipPath={`url(#tp-clip-${c.key})`}>
-                {STREAMS.map((x) => (
-                  <line key={x} x1={x} x2={x} y1="0" y2="100" />
-                ))}
-              </g>
+              <path className="tp-body" d={`M${50 - widths[cols.length] / 2},0 H${50 + widths[cols.length] / 2} V100 H${50 - widths[cols.length] / 2} Z`} />
             </svg>
-            <b className={c.reached ? undefined : 'none'}>{c.reached}</b>
+            <b className={pay.paid ? undefined : 'none'}>{pay.paid}</b>
           </div>
-          <div className="tp-info">
+        }
+        info={
+          <>
             <p className="tp-name">
-              <span className="tp-mark">{c.mark}</span>
-              <b>{c.label}</b>
-              {c.key === talk.worst && <em>Bottleneck</em>}
+              <span className="tp-mark">✓</span>
+              <b>Paid</b>
             </p>
-            <small className="muted">{c.what}</small>
-            {c.said && <q className="rs-said">{c.said}</q>}
             <p className="tp-nums">
               <span>
-                <b>{c.reached}</b> {c.word}
+                <b>{pay.paid}</b> of {talk.texted} texted leads bought ({share(pay.paid, talk.texted)})
               </span>
-              <span>
-                <b>{c.answered}</b> {c.next} ({share(c.answered, c.reached)})
-              </span>
-              <span className={c.stopped ? 'lost' : undefined}>
-                <b>{c.stopped}</b> dropped here ({share(c.stopped, c.reached)})
-              </span>
-              {c.optouts > 0 && (
-                <span>
-                  <b>{c.optouts}</b> of them said stop
-                </span>
-              )}
             </p>
-          </div>
-        </div>
-      ))}
-      <div role="listitem" className="tp-row tp-paid" style={/** @type {any} */ ({ '--tp-i': cols.length })}>
-        <div className="tp-fun" aria-hidden="true">
-          <svg viewBox="0 0 100 100" preserveAspectRatio="none">
-            <path className="tp-body" d={`M${50 - widths[cols.length] / 2},0 H${50 + widths[cols.length] / 2} V100 H${50 - widths[cols.length] / 2} Z`} />
-          </svg>
-          <b className={pay.paid ? undefined : 'none'}>{pay.paid}</b>
-        </div>
-        <div className="tp-info">
-          <p className="tp-name">
-            <span className="tp-mark">✓</span>
-            <b>Paid</b>
-          </p>
-          <p className="tp-nums">
-            <span>
-              <b>{pay.paid}</b> of {talk.texted} texted leads bought ({share(pay.paid, talk.texted)})
-            </span>
-          </p>
-        </div>
-      </div>
+          </>
+        }
+      />
     </div>
   );
 }

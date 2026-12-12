@@ -1320,3 +1320,24 @@ export async function resetTextFunnel(_prev, form) {
   revalidatePath('/report');
   return { ok: 'Reset. The funnel as it stood is saved in Bottleneck history, and it now counts leads first texted from now on.' };
 }
+
+/**
+ * Who got to one stretch of "Where text conversations stop" (Thomas, 2026-12-12), read only when it
+ * is opened. Owner and partners, like the funnel itself (it names real conversations).
+ * @param {string} key @param {number} days
+ */
+export async function textPointPeople(key, days) {
+  await requireAuth();
+  const { seenLevel } = await import('./access');
+  if ((await seenLevel()) === 'sales') return { error: 'Only the owner and partners can see this.' };
+  const { WINDOWS } = await import('./results');
+  const span = WINDOWS.some(([d]) => d === Number(days)) ? Number(days) : 30;
+  const { pointPeople } = await import('./textSteps');
+  try {
+    const got = await pointPeople(String(key), span);
+    return got || { error: 'Unknown step.' };
+  } catch (e) {
+    console.error('Who got to this step not read:', /** @type {Error} */ (e).message);
+    return { error: 'Could not load the list. Try again in a minute.' };
+  }
+}

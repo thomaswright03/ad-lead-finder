@@ -191,6 +191,22 @@
   .tp-fun > b { font-size: 0.9rem; padding: 0 5px; }
 }
 
+/* A stretch opens to list who went through it (components/PipePeople.js). */
+.tp-row.can-open { cursor: pointer; }
+.tp-row.can-open:hover .tp-name b { text-decoration: underline; text-underline-offset: 3px; }
+.tp-who { align-self: flex-start; margin-top: 2px; padding: 3px 10px; border-radius: 999px; font-size: 0.8rem; font-weight: 600; }
+.tp-people { margin-top: 6px; padding: 10px 12px; border-radius: 12px; background: var(--card, var(--bg)); cursor: auto; }
+.tp-people > p { margin: 0 0 6px; font-size: 0.82rem; }
+.tp-people ul { list-style: none; margin: 0; padding: 0; max-height: 360px; overflow-y: auto; }
+.tp-people li { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 10px; padding: 7px 0; border-top: 1px solid var(--line, color-mix(in srgb, currentColor 12%, transparent)); font-size: 0.88rem; }
+.tp-people li:first-child { border-top: 0; }
+.tp-people li > a:first-child, .tp-people li > b { font-weight: 600; }
+.tp-people .tp-lead { margin-left: auto; font-size: 0.8rem; }
+.tp-how { padding: 0 8px; border-radius: 999px; font-size: 0.74rem; font-weight: 600; background: color-mix(in srgb, currentColor 12%, transparent); }
+.tp-how.bad { color: var(--bad); }
+.tp-how.warn { color: var(--warn, #b7791f); }
+.tp-how.good { color: var(--good, #1f9d55); }
+
 /* Bottleneck history (components/FunnelHistory.js) and the PIN Reset above the funnel. */
 .funnel-reset { margin: 6px 0 2px; }
 .funnel-reset form { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 8px; }
