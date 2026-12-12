@@ -312,7 +312,7 @@ def main() -> None:
     log.info("Done: %d lead(s) added", len(added))
     write_summary(args.summary, stats)
     if stats["unreadable"]:
-        raise SystemExit(f"Claude could not read {stats['unreadable']} screenshot text(s). Check the CLAUDE_CODE_OAUTH_TOKEN secret.")
+        raise SystemExit(f"Claude could not read {stats['unreadable']} screenshot text(s). Check the Claude login secret (setup token or API key).")
 
 
 if __name__ == "__main__":

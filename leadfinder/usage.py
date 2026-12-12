@@ -1,4 +1,4 @@
-"""What Claude Code used on the setup token: calls, tokens and Claude Code's own cost figure, per part
+"""What Claude Code used (on the setup token or the API key, Settings > Usage): calls, tokens and Claude Code's own cost figure, per part
 of the system (bot replies, flyers, screenshot reading, Ask AI...).
 
 Every Claude call notes its use here (note()). The note goes in a small file next to the run
@@ -15,6 +15,8 @@ import logging
 import os
 import subprocess
 from pathlib import Path
+
+from .pins import TOKEN, login
 
 log = logging.getLogger(__name__)
 
@@ -47,7 +49,7 @@ def note(feature: str, data: dict) -> None:
         p = path()
         p.parent.mkdir(parents=True, exist_ok=True)
         with p.open("a") as f:
-            f.write(json.dumps({"feature": feature, **c}) + "\n")
+            f.write(json.dumps({"feature": feature, "login": login(), **c}) + "\n")
     except OSError as e:
         log.warning("Claude use could not be noted: %s", e)
 
@@ -72,9 +74,10 @@ def line() -> str:
     )
 
 
-def pending() -> dict[str, dict[str, float]]:
-    """The noted use not yet saved, added up per feature."""
-    out: dict[str, dict[str, float]] = {}
+def pending() -> dict[tuple[str, str], dict[str, float]]:
+    """The noted use not yet saved, added up per (feature, login). Lines from before the login was
+    noted count as the setup token, the only login there was then."""
+    out: dict[tuple[str, str], dict[str, float]] = {}
     try:
         lines = path().read_text().splitlines()
     except OSError:
@@ -82,7 +85,7 @@ def pending() -> dict[str, dict[str, float]]:
     for raw in lines:
         try:
             d = json.loads(raw)
-            u = out.setdefault(str(d["feature"]), {"calls": 0, "tokens_in": 0, "tokens_out": 0, "cost_usd": 0.0})
+            u = out.setdefault((str(d["feature"]), str(d.get("login") or TOKEN)), {"calls": 0, "tokens_in": 0, "tokens_out": 0, "cost_usd": 0.0})
             for k in u:
                 u[k] += float(d.get(k) or 0)
         except (ValueError, KeyError, TypeError):
@@ -91,19 +94,19 @@ def pending() -> dict[str, dict[str, float]]:
 
 
 def save(db, job: str) -> int:
-    """Writes the noted use into claude_usage (one row per feature) and empties the file. Returns the
+    """Writes the noted use into claude_usage (one row per feature and login) and empties the file. Returns the
     number of rows. A failure is logged and keeps the file, so the use is not lost."""
     rows = pending()
     try:
-        for feature, u in sorted(rows.items()):
+        for (feature, who), u in sorted(rows.items()):
             db.execute(
-                "insert into claude_usage (job, feature, calls, tokens_in, tokens_out, cost_usd) values (%s, %s, %s, %s, %s, %s)",
-                (job, feature, int(u["calls"]), int(u["tokens_in"]), int(u["tokens_out"]), round(u["cost_usd"], 4)),
+                "insert into claude_usage (job, feature, login, calls, tokens_in, tokens_out, cost_usd) values (%s, %s, %s, %s, %s, %s, %s)",
+                (job, feature, who, int(u["calls"]), int(u["tokens_in"]), int(u["tokens_out"]), round(u["cost_usd"], 4)),
             )
     except Exception as e:  # noqa: BLE001  the run itself must still be recorded
         log.warning("Claude use could not be saved: %s", str(e).splitlines()[0][:300] if str(e) else e)
         return 0
     path().unlink(missing_ok=True)
     if rows:
-        log.info("Claude use saved: %s", "; ".join(f"{f}: {int(u['calls'])} call(s), {int(u['tokens_in'] + u['tokens_out']):,} tokens" for f, u in sorted(rows.items())))
+        log.info("Claude use saved: %s", "; ".join(f"{f} ({w}): {int(u['calls'])} call(s), {int(u['tokens_in'] + u['tokens_out']):,} tokens" for (f, w), u in sorted(rows.items())))
     return len(rows)

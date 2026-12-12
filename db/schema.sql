@@ -680,9 +680,12 @@ create table if not exists claude_usage (
   calls      int not null default 0,
   tokens_in  bigint not null default 0,
   tokens_out bigint not null default 0,
-  cost_usd   numeric(12, 4) not null default 0          -- Claude Code's own cost figure (the setup token is not billed per token)
+  cost_usd   numeric(12, 4) not null default 0          -- Claude Code's own cost figure (the setup token is not billed per token; the API key is)
 );
 create index if not exists claude_usage_at_idx on claude_usage (at);
+-- Which login made the calls (Settings > Usage switch, bot_settings key 'claude_login'): 'token' = the
+-- setup token (Claude plan limits), 'api_key' = ANTHROPIC_API_KEY (pay per use: cost_usd is a real bill).
+alter table claude_usage add column if not exists login text not null default 'token';
 
 -- Requests the lead finder sent to Facebook (page loads and data requests to facebook.com), saved
 -- after each search (leadfinder/meta.py). The owner's maximum per rolling 24 hours is bot_settings

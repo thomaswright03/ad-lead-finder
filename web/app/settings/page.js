@@ -10,7 +10,7 @@ import { kickOn } from '@/lib/bot';
 import { fmtTime, today } from '@/lib/db';
 import { mailOn } from '@/lib/mail';
 import { pinSet } from '@/lib/pin';
-import { flyerHold, paused, restoreTested } from '@/lib/settings';
+import { claudeLogin, flyerHold, paused, restoreTested } from '@/lib/settings';
 import { emailScriptsAction, flyerHoldAction, introScriptAction, pauseAllAction, restoreTestedAction, signOutEverywhereAction } from '@/lib/settingsActions';
 import { firstTemplate, introTemplate } from '@/lib/knowThem';
 import { DEFAULT_CAP, firstTextCap, firstTextsToday, MAX_CAP } from '@/lib/firstCap';
@@ -81,18 +81,19 @@ const SETUP = [
   [pinSet, 'Owner PIN', 'Clearing a conversation asks for your PIN.', 'Clearing a conversation is locked until you add a PIN (4 to 8 digits)', 'PIN'],
 ];
 
-/** @param {{ searchParams: Promise<{ usage?: string, meta?: string, intro?: string }> }} props */
+/** @param {{ searchParams: Promise<{ usage?: string, meta?: string, intro?: string, login?: string }> }} props */
 export default async function Settings({ searchParams }) {
   await requireOwner();
   const q = await searchParams;
   const p = period(q.usage);
-  const [hold, tested, stopped, tokens, gh, meta] = await Promise.all([
+  const [hold, tested, stopped, tokens, gh, meta, login] = await Promise.all([
     flyerHold().catch(logged('settings page: flyerHold()', false)),
     restoreTested().catch(logged('settings page: restoreTested()', null)),
     paused().catch(logged('settings page: paused()', false)),
     claudeUsage(p).catch(logged('settings page: claudeUsage()', null)),
     githubMinutes(),
     metaUsage().catch(logged('settings page: metaUsage()', null)),
+    claudeLogin().catch(logged('settings page: claudeLogin()', /** @type {'token' | 'api_key'} */ ('token'))),
   ]);
   const scripts = await emailTemplates().catch(
     logged(
@@ -151,7 +152,7 @@ export default async function Settings({ searchParams }) {
         <h2 className="usage-title" id="usage">
           Usage
         </h2>
-        <ClaudeTokens usage={tokens} p={p} />
+        <ClaudeTokens usage={tokens} p={p} login={login} saved={q.login === 'saved'} />
         <div className="usage-pair">
           <MetaRequests meta={meta} saved={String(q.meta || '')} />
           <GithubMinutes gh={gh} />

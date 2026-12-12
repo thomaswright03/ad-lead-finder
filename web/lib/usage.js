@@ -3,7 +3,8 @@ import { ensureSchema } from './schema';
 import { byWorkflow, monthStartUTC, runMinutes } from './usageRules';
 
 // The Settings page's usage counters (rules in usageRules.js):
-//   claudeUsage   tokens the Claude setup token used, per feature (leadfinder/usage.py saves them per run)
+//   claudeUsage   tokens Claude used, per feature (leadfinder/usage.py saves them per run), and what the
+//                 API key cost (rows with login 'api_key': a real bill, unlike the setup token)
 //   metaUsage     requests the lead finder sent to Facebook in the rolling 24 hours, and the owner's maximum
 //   githubMinutes GitHub Actions minutes this month, from GitHub's list of this repository's runs
 
@@ -13,7 +14,9 @@ export async function claudeUsage(p) {
   const since = p === 'all' ? sql`true` : sql`at >= (date_trunc(${p}, now() at time zone ${TZ}) at time zone ${TZ})`;
   const rows = await safe(
     sql`select feature, sum(calls)::int as calls, sum(tokens_in)::bigint as tokens_in, sum(tokens_out)::bigint as tokens_out,
-               sum(cost_usd)::float as cost
+               sum(cost_usd)::float as cost,
+               coalesce(sum(cost_usd) filter (where login = 'api_key'), 0)::float as paid,
+               coalesce(sum(calls) filter (where login = 'api_key'), 0)::int as paid_calls
         from claude_usage where ${since} group by feature order by sum(tokens_in + tokens_out) desc`,
     [],
   );
@@ -24,13 +27,17 @@ export async function claudeUsage(p) {
     tokensIn: Number(r.tokens_in),
     tokensOut: Number(r.tokens_out),
     cost: Number(r.cost),
+    paid: Number(r.paid),
+    paidCalls: Number(r.paid_calls),
   }));
-  const total = { calls: 0, tokensIn: 0, tokensOut: 0, cost: 0 };
+  const total = { calls: 0, tokensIn: 0, tokensOut: 0, cost: 0, paid: 0, paidCalls: 0 };
   for (const r of list) {
     total.calls += r.calls;
     total.tokensIn += r.tokensIn;
     total.tokensOut += r.tokensOut;
     total.cost += r.cost;
+    total.paid += r.paid;
+    total.paidCalls += r.paidCalls;
   }
   return { rows: list, total, since: first?.at ?? null };
 }

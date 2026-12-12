@@ -21,7 +21,11 @@ def is_paused(db) -> bool:
 
 
 def stop_if_paused(db, job: str) -> bool:
-    """Logs and returns True when `job` must not run."""
+    """Logs and returns True when `job` must not run. Every job that asks Claude checks this first, so it
+    is also where the job learns which Claude login the owner chose (Settings > Usage, pins.load_login)."""
+    from .pins import load_login
+
+    load_login(db)
     if is_paused(db):
         log.warning("Everything is paused (Settings > Pause everything): %s did nothing.", job)
         print(f"::notice::Everything is paused, so {job} did nothing.")
