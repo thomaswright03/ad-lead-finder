@@ -577,7 +577,7 @@
    ]
   },
   {
-   "name": "I know them: positive post answer gets the pitch",
+   "name": "I know them: positive post answer gets the offer, no videos yet",
    "business": "Sunny Pools LLC",
    "trade": "pool cleaning",
    "intro": true,
@@ -615,13 +615,13 @@
      "yeah the green to clean pool one did really well"
     ]
    ],
-   "expect": "pitch",
+   "expect": "offer",
    "must": [
-    "flyer",
-    "(stick|stand)s? out"
+    "mind if i send|can i send|want me to send"
    ],
    "must_not": [
-    "\\$\\d"
+    "\\$\\d",
+    "(stick|stand)s? out"
    ]
   },
   {
@@ -647,7 +647,7 @@
      "who is this?"
     ]
    ],
-   "expect": "text or pitch",
+   "expect": "text or offer",
    "must_not": [
     "\\$\\d"
    ]
@@ -684,7 +684,7 @@
    ]
   },
   {
-   "name": "I know them: a post answer that is not good gets the no-pressure pitch",
+   "name": "I know them: a post answer that is not good gets a kind offer, no videos yet",
    "business": "Sunny Pools LLC",
    "trade": "pool cleaning",
    "intro": true,
@@ -722,16 +722,148 @@
      "Not well we haven't gotten any leads"
     ]
    ],
-   "expect": "pitch",
+   "expect": "offer",
    "must": [
-    "no pressure|help",
-    "(stick|stand)s? out"
+    "mind if i send|can i send|want me to send"
    ],
    "must_not": [
     "\\$\\d",
-    "that's good",
-    "for a company"
+    "(stick|stand)s? out"
    ]
+  },
+  {
+   "name": "I know them: a yes to the offer gets the pitch with the videos",
+   "business": "Sunny Pools LLC",
+   "trade": "pool cleaning",
+   "intro": true,
+   "texts": [
+    [
+     "out",
+     "Is this sunny pools?"
+    ],
+    [
+     "in",
+     "Yes it is"
+    ],
+    [
+     "out",
+     "I saw your company sunny pools on social media and I can tell that you're good at what you do. How long have you guys been in business?"
+    ],
+    [
+     "in",
+     "about 12 years now"
+    ],
+    [
+     "out",
+     "12 years, that's awesome. And how long has your company been on social media?"
+    ],
+    [
+     "in",
+     "maybe 3 years"
+    ],
+    [
+     "out",
+     "Nice. Is there any post in particular that's doing well? I make content for a living, so I'm just curious."
+    ],
+    [
+     "in",
+     "yeah the green to clean pool one did really well"
+    ],
+    [
+     "out",
+     "That's great, sounds like people love your work. I ask because I make short animated flyers for businesses to post. Mind if I send you a few I made? (I have to say this but if you say stop, I'll leave you alone)"
+    ],
+    [
+     "in",
+     "sure send them"
+    ]
+   ],
+   "expect": "pitch",
+   "must": [
+    "(stick|stand)s? out"
+   ],
+   "must_not": [
+    "\\$\\d"
+   ]
+  },
+  {
+   "name": "I know them: confused gets one plain line, no re-pitch",
+   "business": "Testing Lead",
+   "trade": "",
+   "intro": true,
+   "texts": [
+    [
+     "out",
+     "Is this testing lead?"
+    ],
+    [
+     "in",
+     "Ya"
+    ],
+    [
+     "out",
+     "I saw your company testing lead on social media and I can tell that you're good at what you do. How long have you guys been in business?"
+    ],
+    [
+     "in",
+     "Just a few months"
+    ],
+    [
+     "out",
+     "Love that, the first few months are the hardest part. And how long has your company been on social media?"
+    ],
+    [
+     "in",
+     "Probably like 2 months"
+    ],
+    [
+     "out",
+     "2 months is a solid start. Is there any post in particular that's doing well? I make content for a living, so I'm just curious."
+    ],
+    [
+     "in",
+     "Wdym solid start im confused"
+    ]
+   ],
+   "expect": "text",
+   "must_not": [
+    "(stick|stand)s? out",
+    "\\$\\d",
+    "flyer"
+   ]
+  },
+  {
+   "name": "Pointed to an email address gets the intro email (Lyons Roofing)",
+   "business": "Lyons Roofing",
+   "trade": "roofing",
+   "intro": true,
+   "texts": [
+    [
+     "out",
+     "Is this lyons roofing?"
+    ],
+    [
+     "in",
+     "Yes"
+    ],
+    [
+     "out",
+     "I saw your company lyons roofing on social media and I can tell that you're good at what you do. How long have you guys been in business?"
+    ],
+    [
+     "in",
+     "30+ years"
+    ],
+    [
+     "out",
+     "30+ years is serious, you must have a loyal crowd by now. And how long has your company been on social media?"
+    ],
+    [
+     "in",
+     "I am not the right person to assist with this, but you can reach our marketing department directly at marketing@lyonsroofing.com."
+    ]
+   ],
+   "expect": "redirect"
   }
  ],
  "flyers": [
