@@ -33,7 +33,7 @@ from pathlib import Path
 
 import yaml
 
-from . import meta, publiclog
+from . import ideas, meta, publiclog
 from .enrich import DEFAULT_TEMPLATES, city_of, fill_message, find_phone, is_local, lazy_score, maps_phone, mask_phone, messenger_link, own_site, trade_of, valid_phone, website_phone
 from .filters import FilterConfig, check_page, prefilter, shortfall
 from .output import write_csv, write_hand_csv
@@ -56,6 +56,11 @@ def build_queries(cfg: dict) -> list[str]:
     for kw in cfg.get("keywords") or []:
         for city in cfg.get("grid_cities") or cfg.get("cities") or [""]:
             queries.append(f"{kw} {city}".strip())
+    # Each town once, on its own ("Goodyear AZ"): a local ad names its town, and every town's first page of
+    # results shows different businesses. Logged out, Facebook shows only the first ~30 ads of a search, so
+    # many different searches, not longer ones, are how more of Arizona is seen (2026-12-12).
+    for town in cfg.get("towns") or []:
+        queries.append(f"{town} AZ")
     return list(dict.fromkeys(queries))  # de-dupe, keep order
 
 
@@ -82,7 +87,7 @@ class Run:
         self.cfg, self.args, self.store, self.scorer = cfg, args, store, scorer
         self.fetch_page_ads = fetch_page_ads
         self.fetch_page_contact = fetch_page_contact
-        self.cities = list(cfg.get("cities") or [])
+        self.cities = list(dict.fromkeys([*(cfg.get("cities") or []), *(cfg.get("towns") or [])]))
         self.templates = list(cfg.get("message_templates") or DEFAULT_TEMPLATES)
         self.to_message: list[ScoredLead] = []  # no phone anywhere: message these by hand
         self.lookups: Counter[str] = Counter()  # Facebook-page contact lookups: found / none / blocked
@@ -452,9 +457,19 @@ def main() -> None:
             use_refusal_fallback=ai.get("use_refusal_fallback", True),
         )
 
+    if hasattr(store, "db"):  # searches learned from earlier runs' ads (leadfinder/ideas.py)
+        try:
+            learned = ideas.queries(store.db, cfg.get("grid_cities") or [])
+        except Exception as e:  # noqa: BLE001  the ideas are extra; the configured searches still run
+            log.warning("Could not read the learned search ideas: %s", str(e).splitlines()[0][:200] if str(e) else e)
+            learned = []
+        if learned:
+            log.info("Learned search ideas: %d searches", len(learned))
+            queries = list(dict.fromkeys([*queries, *learned]))
+            cfg["towns"] = [*(cfg.get("towns") or []), *(q[:-3] for q in learned if q.endswith(" AZ"))]
     run = Run(cfg, args, store, scorer)
     if hasattr(store, "order_queries"):  # the searches run longest ago go first
-        queries = store.order_queries(queries)
+        queries = store.order_queries(queries, rest_days=float(cfg.get("scrape", {}).get("rest_days_when_nothing_new") or 0))
     sc = cfg.get("scrape", {})
     log.info(
         "Up to %d searches (%s minutes of search time); %d accounts not to check again; target %d leads; AI judging %s",
@@ -484,6 +499,13 @@ def main() -> None:
     run.write_leads()
     if not args.dry_run and hasattr(store, "record_searches"):
         store.record_searches(run.by_query)
+    if not args.dry_run and hasattr(store, "db"):  # new search ideas from this run's ads (leadfinder/ideas.py)
+        known = {w.lower() for w in [*(cfg.get("keywords") or []), *(cfg.get("towns") or []), *(cfg.get("cities") or [])]}
+        trades, towns = ideas.collect([lead.ad for lead in [*run.leads, *run.to_message]], ads, known)
+        try:
+            log.info("New search ideas from this run's ads: %d", ideas.save(store.db, trades, towns))
+        except Exception as e:  # noqa: BLE001
+            log.warning("Could not save the new search ideas: %s", str(e).splitlines()[0][:200] if str(e) else e)
     Path("output").mkdir(exist_ok=True)
     Path("output/raw-ads.json").write_text(json.dumps([a.to_dict() for a in ads], indent=1, default=str))
     summary = run.summary(len(ads))
@@ -504,7 +526,7 @@ def main() -> None:
     )
     log.info("Per search (delete keywords that never produce leads):")
     log.info("  %-40s %5s %10s %6s %6s", "search", "ads", "looked up", "leads", "hand")
-    for q in build_queries(cfg):
+    for q in queries:
         if q in run.by_query:
             c = run.by_query[q]
             log.info("  %-40s %5d %10d %6d %6d", q, c["ads"], c["looked up"], c["leads"], c["message by hand"])

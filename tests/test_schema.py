@@ -123,6 +123,13 @@ def test_searches_that_keep_finding_nothing_go_last():
         assert store.order_queries(["zz this morning", "zz nothing", "zz busy", "zz new"]) == ["zz new", "zz busy", "zz this morning", "zz nothing"]
         store.record_searches({"zz nothing": {}})
         assert "zz nothing" not in store.order_queries(["zz nothing", "zz busy"])
+        # A search whose last run showed only businesses already checked rests (rest_days), one that
+        # brought a new company does not, and an older nothing-new run no longer counts.
+        store.record_searches({"zz same ads": {"ads": 40, "looked up": 0}, "zz fresh": {"ads": 40, "looked up": 3}})
+        assert store.order_queries(["zz same ads", "zz fresh"], rest_days=4) == ["zz fresh"]
+        assert sorted(store.order_queries(["zz same ads", "zz fresh"])) == ["zz fresh", "zz same ads"]
+        store.db.execute("update lead_searches set last_run = now() - interval '5 days' where query = 'zz same ads'")
+        assert "zz same ads" in store.order_queries(["zz same ads"], rest_days=4)
     finally:
         store.db.execute("delete from lead_searches where query like 'zz %%'")
         store.db.close()
