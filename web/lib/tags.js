@@ -37,10 +37,26 @@ export const TAGS = {
     what: 'Their order was taken, by the bot by text or by a caller on the phone, and they have the pay link. Not paid yet (see the note for what they ordered).',
   },
   'ai-order-placed': { label: 'Paid order', tone: 'good', what: 'A paid order from this phone number, by text or on the website. Nudges stop.' },
+  'taken-care-of': {
+    label: 'Taken care of',
+    tone: '',
+    what: 'A person handled this lead and took it out of Needs you (see the note for how). The bot still stays out of it. If they text again it comes back to Needs you.',
+  },
 };
 
 /** Tags that mean a person has something to do. These fill the inbox's "Needs you" tab. */
 export const NEEDS_PERSON = ['ai-needs-human', 'ai-follow-up-promised', 'ai-liability-flag', 'ai-dnd-review-needed'];
+/**
+ * "Taken care of" (Thomas, 2026-12-12): the owner or a partner handled a Needs you lead, wrote how,
+ * and took it out of Needs you. It only ever sits beside ai-needs-human (the other Needs you tags are
+ * taken off instead), so the bot stays out of the lead. A new text from them, a new Needs you tag or
+ * "Give back to bot" takes it off again.
+ */
+export const CARED_TAG = 'taken-care-of';
+/** True when these tags put the lead in Needs you. */
+export const inNeedsYou = (/** @type {string[]} */ tags) => tags.some((t) => NEEDS_PERSON.includes(t)) && !tags.includes(CARED_TAG);
+/** SQL: the lead in this column (default g.lead_id) is not marked Taken care of. Goes beside a `g.tag in NEEDS_PERSON` check. */
+export const notCaredFor = (column = 'g.lead_id') => sql`not exists (select 1 from lead_tags c where c.lead_id = ${sql(column)} and c.tag = ${CARED_TAG})`;
 /** With any of these the bot sends no more nudges, by text or by email (DRIP_DONE in leadfinder/botsql.py). */
 export const DRIP_DONE = ['ai-opted-out', 'ai-needs-human', 'ai-followups-stopped', 'ai-order-placed', 'ai-closed'];
 /** Tags of the current drip round. A text from them takes these off, so they can get 2 new nudges. */
@@ -86,6 +102,8 @@ export async function addTag(leadId, rawTag, { by = 'Bot', why = /** @type {stri
   const added = await db`insert into lead_tags (lead_id, tag, added_by) values (${leadId}, ${tag}, ${by})
                          on conflict do nothing returning tag`;
   if (tag === 'ai-outreach-eligible') await db`update leads set text_ok = true, updated_at = now() where id = ${leadId}`;
+  // Something new needs a person: the lead goes back into Needs you.
+  if (NEEDS_PERSON.includes(tag) && added.length) await db`delete from lead_tags where lead_id = ${leadId} and tag = ${CARED_TAG}`;
   if (tag === 'ai-needs-human') {
     await db`update leads set bot_hold = coalesce(bot_hold, ${why || 'a person has this conversation'}), starred = true,
                next_follow_up = ${today()}, updated_at = now() where id = ${leadId}`;
@@ -113,7 +131,10 @@ export async function removeTag(leadId, rawTag, { db = sql } = {}) {
   await tagTables();
   const gone = await db`delete from lead_tags where lead_id = ${leadId} and tag = ${tag} returning tag`;
   if (tag === 'ai-outreach-eligible') await db`update leads set text_ok = false, updated_at = now() where id = ${leadId}`;
-  if (tag === 'ai-needs-human') await db`update leads set bot_hold = null, updated_at = now() where id = ${leadId}`;
+  if (tag === 'ai-needs-human') {
+    await db`update leads set bot_hold = null, updated_at = now() where id = ${leadId}`;
+    await db`delete from lead_tags where lead_id = ${leadId} and tag = ${CARED_TAG}`;
+  }
   if (tag === 'ai-closed') await db`update leads set status = 'messaged', updated_at = now() where id = ${leadId} and status = 'not_interested'`;
   if (tag === 'ai-opted-out') {
     await db`delete from text_optouts where phone = (select right(${DIGITS}, 10) from leads l where l.id = ${leadId})`;

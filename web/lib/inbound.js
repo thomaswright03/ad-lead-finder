@@ -35,7 +35,7 @@ import {
   stopRequestReason,
   withoutSenderFinePrint,
 } from './safety';
-import { addNote, addTag, funnel, removeTag, tagsOf, TEXT_DRIP_ROUND } from './tags';
+import { addNote, addTag, CARED_TAG, funnel, removeTag, tagsOf, TEXT_DRIP_ROUND } from './tags';
 import { twilioOn } from './twilio';
 import { logged } from './log.js';
 
@@ -139,7 +139,12 @@ export async function handleInbound({ lead, phone, body, textId, send, from = ''
   /** @type {string[]} */
   const had = await tagsOf(lead.id);
   for (const t of had.filter((/** @type {string} */ x) => TEXT_DRIP_ROUND.includes(x))) await removeTag(lead.id, t);
-  const tags = had.filter((/** @type {string} */ x) => !TEXT_DRIP_ROUND.includes(x));
+  // A lead marked Taken care of that texts again goes back into Needs you (Thomas, 2026-12-12).
+  if (had.includes(CARED_TAG)) {
+    await removeTag(lead.id, CARED_TAG);
+    await addNote(lead.id, 'They texted again, so this lead is back in Needs you.');
+  }
+  const tags = had.filter((/** @type {string} */ x) => !TEXT_DRIP_ROUND.includes(x) && x !== CARED_TAG);
   const mode = await botMode().catch(logged('inbound: botMode()', 'off'));
   const usual = async () => {
     await sql`insert into activities (lead_id, outcome, notes) values (${lead.id}, 'text_reply', ${body.slice(0, 200) || '(a picture)'})`;

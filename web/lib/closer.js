@@ -1,6 +1,6 @@
 import { sql } from './db';
 import { ensureSchema } from './schema';
-import { addNote, addTag, NEEDS_PERSON } from './tags';
+import { addNote, addTag, NEEDS_PERSON, notCaredFor } from './tags';
 import { reassign } from './people';
 import { TAKEN_TAG } from './closerRules.js';
 
@@ -116,7 +116,7 @@ export async function workCounts(name) {
          where o.status = 'paid' and o.data->>'leadId' is not null
            and coalesce((o.data->>'paidAt')::timestamptz, o.created_at) > now() - interval '30 days')::int as new_customers,
       (select count(distinct g.lead_id) from lead_tags g join leads l on l.id = g.lead_id
-         where g.tag in ${sql(NEEDS_PERSON)} and l.status not in ('sold', 'do_not_call', 'not_interested', 'bad_number'))::int as needs,
+         where g.tag in ${sql(NEEDS_PERSON)} and ${notCaredFor()} and l.status not in ('sold', 'do_not_call', 'not_interested', 'bad_number'))::int as needs,
       (select count(*) from leads l where (l.text_ok or exists (select 1 from texts t where t.lead_id = l.id))
          and public.closer_listed(l.id)
          and not exists (select 1 from lead_tags g where g.lead_id = l.id and g.tag = ${TAKEN_TAG}))::int as ready,

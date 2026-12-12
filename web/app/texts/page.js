@@ -10,6 +10,7 @@ import ScrollEnd from '@/components/ScrollEnd';
 import TagsBox from '@/components/TagsBox';
 import TextBox from '@/components/TextBox';
 import TakeLead from '@/components/TakeLead';
+import TakenCareOf from '@/components/TakenCareOf';
 import { botHandles } from '@/lib/myLeads';
 import { addLeadNote, addLeadTag, answerNow, approveDraft, moveToNamedLead, releaseHold, removeLeadTag, rereadLastText, toggleStar } from '@/lib/actions';
 import { isPartner, mayCallAfterHours, requireAuth, who } from '@/lib/auth';
@@ -20,7 +21,7 @@ import { fmtDate, leadCols, sql, TZ, today } from '@/lib/db';
 import { OUTCOMES, STATUSES } from '@/lib/outcomes';
 import { leadsAt, pipelineCounts } from '@/lib/pipeline';
 import { STEP_NAMES } from '@/lib/pipelineWords';
-import { NEEDS_PERSON, tagsOf } from '@/lib/tags';
+import { CARED_TAG, inNeedsYou, NEEDS_PERSON, tagsOf } from '@/lib/tags';
 import { filled } from '@/lib/templates';
 import { codeOf } from '@/lib/people';
 import { tenDigits, twilioOn } from '@/lib/twilio';
@@ -122,7 +123,7 @@ export default async function TextsPage({ searchParams }) {
   if (open && !viewOnly) await sql`update texts set seen = true where phone = ${open} and direction = 'in' and not seen`;
   const mode = await botMode();
   for (const r of all) {
-    r.needs = sales ? r.tags.includes('ai-needs-human') : r.tags.some((t) => NEEDS_PERSON.includes(t));
+    r.needs = sales ? inNeedsYou(r.tags.filter((t) => t === 'ai-needs-human' || t === 'taken-care-of')) : inNeedsYou(r.tags);
     r.locked = locked.has(Number(r.lead_id));
     // Gold border (Thomas, 2026-12-11): a partner is needed here, in Needs you or Interested, never bought.
     r.gold = !sales && !r.locked && (r.needs || Boolean(r.listed));
@@ -423,6 +424,20 @@ export default async function TextsPage({ searchParams }) {
                     </span>
                     {!tags.includes('closer-taken') && <TakeLead leadId={Number(lead.id)} />}
                   </div>
+                )}
+                {/* Taken care of (Thomas, 2026-12-12): the owner or a partner writes how this Needs you lead was handled, and may take it out of Needs you. */}
+                {!blocked && lead && !ro && inNeedsYou(tags) && (
+                  <div className="notice row">
+                    <span className="grow">
+                      <b>Handled this one?</b> Say how, and take it out of Needs you if nothing more is needed.
+                    </span>
+                    <TakenCareOf key={lead.id} leadId={Number(lead.id)} />
+                  </div>
+                )}
+                {!blocked && lead && !ro && tags.includes(CARED_TAG) && (
+                  <p className="notice">
+                    <b>Taken care of.</b> This lead is out of Needs you (how it was handled is in the notes). It comes back if they text again.
+                  </p>
                 )}
                 {!blocked && draft && !lead.bot_hold && !ro && (
                   <form action={approveDraft} className="botdraft">

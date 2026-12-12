@@ -4725,3 +4725,13 @@ input[type='file'].sr-only {
 .cc-bad-email .btn {
   flex: none;
 }
+
+/* "Taken care of" on a Needs you lead (components/TakenCareOf.js). */
+.cared-form {
+  display: grid;
+  gap: 8px;
+  flex: 1 1 100%;
+}
+.cared-form textarea {
+  width: 100%;
+}

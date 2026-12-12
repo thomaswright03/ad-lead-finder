@@ -6,7 +6,7 @@ import { OPEN } from './outcomes';
 import { sendReminder } from './records';
 import { optOutAlreadyRecorded, recordOptOut } from './optout';
 import { disallowedLinks, isResubscribeKeyword, latestStopRequest, liabilityFlags, stopRequestReason } from './safety';
-import { addNote, addTag, funnel, NEEDS_PERSON, TAGS } from './tags';
+import { addNote, addTag, funnel, NEEDS_PERSON, notCaredFor, TAGS } from './tags';
 
 // The once-a-day job, the app's version of three Kaizen jobs: the daily report, the daily
 // security check, and the one-off scripts that re-read old texts for stop requests and review
@@ -231,7 +231,7 @@ export async function runDaily({ day = today(-1), email = true } = {}) {
   const needsPerson = await sql`
     select l.id as lead_id, l.business, l.phone, l.bot_hold, array_agg(g.tag order by g.created_at) as tags, min(g.created_at) as since
     from lead_tags g join leads l on l.id = g.lead_id
-    where g.tag in ${sql(NEEDS_PERSON)} group by l.id order by min(g.created_at) desc limit 50`;
+    where g.tag in ${sql(NEEDS_PERSON)} and ${notCaredFor()} group by l.id order by min(g.created_at) desc limit 50`;
 
   const checks = CHECKS.map((c) => ({ ...c, findings: findings.filter((f) => f.check === c.id) })).map((c) => ({
     ...c,

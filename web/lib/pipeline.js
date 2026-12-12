@@ -1,7 +1,7 @@
 import { cache } from 'react';
 import { TZ, safe, sql, today } from './db';
 import { OPEN } from './outcomes';
-import { NEEDS_PERSON } from './tags';
+import { NEEDS_PERSON, notCaredFor } from './tags';
 import { personByName } from './people';
 import { logged } from './log.js';
 import { dncDueSql, listedSql } from './dnc';
@@ -62,8 +62,8 @@ const counted = cache(async (/** @type {boolean} */ owner, /** @type {string} */
     one(sql`select count(*)::int as n ${AT.pay()} ${ownedBy(mine)}`),
     mine
       ? one(sql`select count(distinct g.lead_id)::int as n from lead_tags g join leads l on l.id = g.lead_id
-                where g.tag = 'ai-needs-human' ${ownedBy(mine)}`)
-      : one(sql`select count(distinct g.lead_id)::int as n from lead_tags g where g.tag in ${sql(NEEDS_PERSON)}`),
+                where g.tag = 'ai-needs-human' and ${notCaredFor()} ${ownedBy(mine)}`)
+      : one(sql`select count(distinct g.lead_id)::int as n from lead_tags g where g.tag in ${sql(NEEDS_PERSON)} and ${notCaredFor()}`),
     one(sql`select count(*)::int as n from orders where status = 'paid' and flyer_status is null`),
     one(sql`select count(*)::int as n from orders where status = 'paid' and flyer_status in ('needs_photo', 'failed')`),
     one(sql`select count(*)::int as n from orders where flyer_status = 'done' and flyer_made_at > now() - interval '30 days'`),
