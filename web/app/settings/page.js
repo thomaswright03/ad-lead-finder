@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import LatestUpdate from '@/components/LatestUpdate';
 import Nav from '@/components/Nav';
+import TwilioUsage from '@/components/TwilioUsage';
 import { ClaudeTokens, GithubMinutes, MetaRequests } from '@/components/UsageCards';
 import { adminLoginSet } from '@/lib/adminAuth';
 import { requireOwner } from '@/lib/auth';
@@ -150,6 +151,7 @@ export default async function Settings({ searchParams }) {
           <MetaRequests meta={meta} saved={String(q.meta || '')} />
           <GithubMinutes gh={gh} />
         </div>
+        <TwilioUsage />
 
         <section className="card email-scripts" id="text-scripts">
           <h2>Text scripts</h2>
