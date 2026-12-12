@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import LatestUpdate from '@/components/LatestUpdate';
 import Nav from '@/components/Nav';
+import TwilioUsage from '@/components/TwilioUsage';
 import { ClaudeTokens, GithubMinutes, MetaRequests } from '@/components/UsageCards';
 import { adminLoginSet } from '@/lib/adminAuth';
 import { requireOwner } from '@/lib/auth';
@@ -23,6 +24,9 @@ import { MIN_TOKEN_LENGTH, tokenProblem } from '@/lib/statusCore';
 import { claudeUsage, githubMinutes, metaUsage } from '@/lib/usage';
 import { period } from '@/lib/usageRules';
 import Who from '@/components/Who';
+import AutoKnowSwitch from '@/components/AutoKnowSwitch';
+import { autoKnowCounts, autoKnowOn } from '@/lib/autoKnow';
+import { AUTO_PER_WINDOW } from '@/lib/autoKnowRules';
 
 export const dynamic = 'force-dynamic';
 export const metadata = { title: 'Settings' };
@@ -105,6 +109,8 @@ export default async function Settings({ searchParams }) {
   const intro = await introTemplate().catch(logged('settings page: introTemplate()', { text: INTRO_TEXT, changed: false }));
   const first = await firstTemplate().catch(logged('settings page: firstTemplate()', { text: FIRST_TEXT, changed: false }));
   const cap = await firstTextCap().catch(logged('settings page: firstTextCap()', DEFAULT_CAP));
+  const autoOn = await autoKnowOn().catch(logged('settings page: autoKnowOn()', false));
+  const autoCounts = await autoKnowCounts().catch(logged('settings page: autoKnowCounts()', null));
   const sentToday = await testPhones().then(firstTextsToday).catch(logged('settings page: firstTextsToday()', null));
   /** @type {{ person: string, what: string, at: string, lead_id: number | null, lead_ref: string | null, business: string | null }[]} */
   const plog = /** @type {any} */ (await partnerLog(30));
@@ -150,6 +156,7 @@ export default async function Settings({ searchParams }) {
           <MetaRequests meta={meta} saved={String(q.meta || '')} />
           <GithubMinutes gh={gh} />
         </div>
+        <TwilioUsage />
 
         <section className="card email-scripts" id="text-scripts">
           <h2>Text scripts</h2>
@@ -203,6 +210,36 @@ export default async function Settings({ searchParams }) {
               </span>
             )}
           </form>
+        </section>
+
+        <section className="card" id="auto-know">
+          <h2>Auto &ldquo;I know them&rdquo;</h2>
+          <p>
+            {autoOn ? (
+              <>
+                <b>On.</b> The bot presses &ldquo;I know them&rdquo; by itself.
+              </>
+            ) : (
+              <>
+                <b>Paused.</b> The bot sends no &ldquo;I know them&rdquo; texts by itself.
+              </>
+            )}
+            {autoCounts && (
+              <>
+                {' '}
+                Sent by the bot {autoCounts.hour !== null ? `this hour: ${autoCounts.hour} of ${AUTO_PER_WINDOW}, ` : ''}today: {autoCounts.today}.
+              </>
+            )}
+          </p>
+          <p className="muted">
+            When on, the bot texts the first question (&ldquo;Is this COMPANY NAME?&rdquo;) to one lead every 5 minutes until {AUTO_PER_WINDOW} have gone out in the hour. The hours
+            are 8:00 to 8:59 AM, then 9:01 to 9:59, 10:01 to 10:59 and so on, the last 7:01 to 7:59 PM (Phoenix time). In the last 3 minutes of each hour it checks, and sends at
+            once however many are missing to make {AUTO_PER_WINDOW}. Only the bot&apos;s own sends count, not yours. It takes leads from the top of Call today that nobody has
+            called or texted yet, and only ones it is 8 AM to 8 PM for. Everything the button checks still applies: Pause everything, Do Not Call, stop requests, the line check and
+            the first texts per day limit above ({AUTO_PER_WINDOW} an hour for 12 hours is 120, so raise that limit if you want every hour filled). After you switch it on, it
+            starts at the next start time of its job: 7:30 AM, 11:30 AM or 3:30 PM.
+          </p>
+          <AutoKnowSwitch on={autoOn} />
         </section>
 
         <section className="card email-scripts" id="email-scripts">
