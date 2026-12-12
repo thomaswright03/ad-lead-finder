@@ -68,16 +68,16 @@ def build_queries(cfg: dict) -> list[str]:
     # str(): YAML reads an unquoted 480. as the number 480.0; on 2026-12-11 that searched "480.0" and
     # crashed each of those searches after its first companies.
     queries = [str(q) for q in cfg.get("queries") or [] if q is not None and str(q).strip()]
-    # Each keyword is searched with the grid cities only (grid_cities, else every city): the small
-    # towns found no ads on almost every search, while costing about 11 seconds each.
-    for kw in cfg.get("keywords") or []:
-        for city in grid(cfg):
-            queries.append(f"{kw} {city}".strip())
     # Each town once, on its own ("Goodyear AZ"): a local ad names its town, and every town's first page of
     # results shows different businesses. Logged out, Facebook shows only the first ~30 ads of a search, so
     # many different searches, not longer ones, are how more of Arizona is seen (2026-12-12).
     for town in cfg.get("towns") or []:
         queries.append(f"{town} AZ")
+    # Each keyword is searched with the grid cities only (grid_cities, else every city): the small
+    # towns found no ads on almost every search, while costing about 11 seconds each.
+    for kw in cfg.get("keywords") or []:
+        for city in grid(cfg):
+            queries.append(f"{kw} {city}".strip())
     return list(dict.fromkeys(queries))  # de-dupe, keep order
 
 
@@ -355,7 +355,13 @@ class Run:
                 log.info("    drop  %s [%s]: %s | %s", publiclog.name(ad.page_name), ", ".join(ad.page_categories or []) or "no category", why, publiclog.link(ad.ad_library_url))
         self.funnel.update(reasons)
         self.funnel["companies to look up"] += len(kept)
-        self.empty_streak = 0 if kept else self.empty_streak + 1
+        # A search that showed no ads at all does not count towards the dry streak: it costs a few seconds,
+        # rests a week after two empties, and new trades are often empty (12-12 test: 48 of 68 searches
+        # showed no ads and stopped the run after 26 minutes, before it reached any town search).
+        if kept:
+            self.empty_streak = 0
+        elif new_ads:
+            self.empty_streak += 1
         return kept
 
     def _fail(self, ad: Ad, reason: str, detail: str, remember: bool = True) -> None:
