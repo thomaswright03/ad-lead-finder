@@ -178,7 +178,7 @@ def test_i_know_them_on_the_test_page_asks_before_it_sends_the_videos():
     )
     assert outs(l) == ["Is this ace fence?"]
     l.say("Yes who's asking")
-    assert outs(l)[-1] == "It's Thomas! " + bl.fill(bl.INTRO_TEXT, "Ace Fence") and not l.items[-1]["pictures"]
+    assert outs(l)[-1] == "It's Thomas. " + bl.fill(bl.INTRO_TEXT, "Ace Fence") and not l.items[-1]["pictures"]
     l.say("Just a few months")
     l.say("Why")
     offer = l.items[-1]

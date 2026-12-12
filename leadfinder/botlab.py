@@ -60,7 +60,7 @@ def intro_message(business: str, answer: str = "", sender: str = "") -> str:
     text = fill(INTRO_TEXT_ES if spanish else INTRO_TEXT, business)
     if ASKS_WHO.search(answer or ""):
         name = tb.first_name(sender or os.environ.get("TEXT_SENDER") or "Thomas") or "Thomas"
-        text = f"Soy {name}. {text}" if spanish else f"It's {name}! {text}"
+        text = f"Soy {name}. {text}" if spanish else f"It's {name}. {text}"
     return text
 
 

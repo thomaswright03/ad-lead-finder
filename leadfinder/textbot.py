@@ -188,6 +188,13 @@ def email_redirect(db, lead_id: int, business: str, address: str, status: str, r
     return True
 
 
+def no_exclamation_points(text: str) -> str:
+    """Thomas, 2026-12-12: no exclamation points in the warm-up ("4 years, nice! ..." -> "4 years, nice. ...")."""
+    text = text.replace("¡", "")
+    text = re.sub(r"!+(?=\s*[?.])|(?<=\?)!+", "", text)  # "!?" and "?!" keep only the question mark
+    return re.sub(r"!+", ".", text)
+
+
 def stop_line_given(texts: list[tuple[str, str]]) -> bool:
     """One of our texts already carried the pitch stop line."""
     return any(d == "out" and (PITCH_STOP_LINE in b or PITCH_STOP_LINE_ES in b) for d, b in texts)
@@ -198,7 +205,10 @@ def warm_up_extras(r: Reply, texts: list[tuple[str, str]], spanish: bool = False
     The offer ("mind if I send you a few?") carries the stop line and no videos; the pitch after their
     yes carries the videos, and the stop line only when no offer carried it (Thomas, 2026-12-12)."""
     body = r.text or ""
-    if not warming(texts) or not (r.offer or r.pitch):
+    if not warming(texts):
+        return body, False
+    body = no_exclamation_points(body)
+    if not (r.offer or r.pitch):
         return body, False
     if r.offer or not stop_line_given(texts):
         body = with_pitch_stop_line(body, spanish)

@@ -100,7 +100,7 @@ export const asksWhoThisIs = (body) => /\bwho('?s| is| are| dis| this)?\b|\bqui[
  */
 export const withName = (text, from, owner, { spanish = false } = {}) => {
   const name = firstName(from) || firstName(owner) || firstName(process.env.TEXT_SENDER || 'Thomas') || 'Thomas';
-  return `${spanish ? `Soy ${name}.` : `It's ${name}!`} ${text}`;
+  return `${spanish ? `Soy ${name}.` : `It's ${name}.`} ${text}`;
 };
 
 /** The three Animated examples that go with the bot's pitch after the warm-up (with text 2 before 2026-12-12): short videos of the made-up Dunkwell Pool
