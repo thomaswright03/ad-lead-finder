@@ -1705,6 +1705,52 @@ main > section.rs-funnel {
   background: var(--accent);
   border-radius: 999px;
 }
+/* Settings > Usage > Twilio (components/TwilioUsage.js): a card that opens, buttons in the period switch */
+.twilio-usage > summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-3);
+  cursor: pointer;
+  list-style: none;
+}
+.twilio-usage > summary::-webkit-details-marker {
+  display: none;
+}
+.twilio-usage > summary h2 {
+  margin: 0;
+  color: var(--ink);
+}
+.twilio-usage > summary h2::before {
+  content: '▸ ';
+  color: var(--muted);
+}
+.twilio-usage[open] > summary h2::before {
+  content: '▾ ';
+}
+.twilio-usage[open] > summary .muted {
+  display: none;
+}
+.twilio-usage h3 {
+  margin: 0;
+}
+.rs-range button {
+  padding: var(--space-2) var(--space-4);
+  border: 0;
+  border-radius: 10px;
+  background: none;
+  font: inherit;
+  font-size: var(--fs-sm);
+  font-weight: 600;
+  color: var(--muted);
+  cursor: pointer;
+}
+.rs-range button.on {
+  background: var(--card);
+  color: var(--ink);
+  box-shadow: var(--shadow-sm);
+}
 .usage-pair {
   display: grid;
   grid-template-columns: 1fr;
