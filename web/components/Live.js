@@ -17,7 +17,8 @@ export default function Live() {
     // the order site, so it runs only when the page is opened or "Check again" is pressed.
     // Nor Interested, never bought: a lead gets there after days of quiet, so opening it is enough.
     // Nor Training: he reads and types there, and a new bot reply can wait until he saves.
-    if (path === '/login' || path.startsWith('/admin') || path === '/closer' || path === '/training') return;
+    // Nor Can't text: a list of leads to look through, which changes only when a number is checked.
+    if (path === '/login' || path.startsWith('/admin') || path === '/closer' || path === '/training' || path === '/cant-text') return;
     const seconds = path.startsWith('/texts') ? 10 : 30;
     let lastUse = Date.now();
     let idle = false;

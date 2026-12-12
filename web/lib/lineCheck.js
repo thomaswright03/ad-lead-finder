@@ -15,7 +15,7 @@ import { failWhy } from './textStatus';
 // Twilio says is a cell phone (TEXTABLE below).
 // Every other answer (landline, office internet phone line, toll-free, unknown, not a real number)
 // goes the same way as a text that bounced (lib/textFail.js): it is put on text_bad_numbers, nothing
-// is sent, and a call lead comes back to Call today to ask for a cell number. A number that later
+// is sent, and a call lead moves from Call today to the Can't text tab (cantTextSql below). A number that later
 // texts us comes off that list by itself. If the check itself fails (Twilio down, no answer), the
 // text is held, not sent, and nothing is kept, so the next try asks again.
 // Uses the same Twilio settings as texting (TWILIO_ACCOUNT_SID, TWILIO_AUTH_TOKEN); no new ones.
@@ -30,6 +30,21 @@ export const TEXTABLE = ['mobile'];
 /** The code text_bad_numbers keeps for a line type that is not TEXTABLE (words in lib/textStatus.js). */
 export const NOT_TEXTABLE = { landline: 'lookup_landline', invalid: 'lookup_invalid', fixedVoip: 'lookup_voip' };
 /** @param {string} type */
+/** SQL, ten digits of the lead `l`'s number (the same as lib/dnc.js DIGITS). */
+const LEAD_DIGITS = () => sql`right(regexp_replace(coalesce(l.phone, ''), '\\D', '', 'g'), 10)`;
+
+/**
+ * SQL: true when texts cannot reach the lead `l`'s number, so it stays out of the Call today queue
+ * and its counts and is listed on the Can't text tab instead (Thomas, 2026-12-12: "Numbers that
+ * can't be texted should not be in the call/text queue"). Either a text to it failed for good or
+ * the line check put it on text_bad_numbers, or the refill's line check (lib/refill.js) already
+ * found it is not a cell phone and nothing was ever texted to or from it (a number that texted us is
+ * proven, as in checkLineBeforeText). Both are primary-key lookups; nothing extra is read.
+ */
+export const cantTextSql = () => sql`(exists (select 1 from text_bad_numbers b where b.phone = ${LEAD_DIGITS()})
+  or (exists (select 1 from line_checks k where k.phone = ${LEAD_DIGITS()} and not k.line_type = any(${TEXTABLE}))
+      and not exists (select 1 from texts t where t.phone = ${LEAD_DIGITS()})))`;
+
 export const notTextableCode = (type) => (TEXTABLE.includes(type) ? null : /** @type {Record<string, string>} */ (NOT_TEXTABLE)[type] || 'lookup_other');
 
 /** What deliver() says for each code. */

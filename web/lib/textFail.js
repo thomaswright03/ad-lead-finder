@@ -7,8 +7,8 @@ import { failWhy } from './textStatus';
 //   - a number that can never get texts (a landline, a number that does not exist) goes on
 //     text_bad_numbers: nothing, the bot included, texts it again until it texts us or the lead
 //     gets a new number;
-//   - a call lead waiting on texts comes back to Call today the same day, so the caller can ask
-//     for a cell number while the call is fresh;
+//   - a call lead waiting on texts leaves Call today for its Can't text tab (Thomas, 2026-12-12),
+//     where a cell number can be put in its details to bring it back;
 //   - anything else (the phone was off, carrier filtering) is only noted on the lead.
 
 /** Error codes that mean this number will never get a text. The lookup_ ones come from the line
@@ -71,7 +71,7 @@ export async function textFailed({ sid, phone, leadId, code }) {
   if (back) await sql`insert into activities (lead_id, outcome, notes, by) values (${lead}, 'cant_text', ${`Texts can't reach this number: ${why}.`}, 'Text check')`;
   await addNote(
     lead,
-    `Texts can't reach this number: ${why}. It is not texted again${back ? ', and the lead is back in Call today to ask for a cell number' : ''}. Put a cell number in the lead's details to text again.`,
+    `Texts can't reach this number: ${why}. It is not texted again${back ? ", and the lead is on the Can't text tab under Call" : ''}. Put a cell number in the lead's details to text again.`,
     { by: 'Text check' },
   );
   return 'bad_number';
