@@ -5,6 +5,7 @@ import { handleInbound } from '@/lib/inbound';
 import { hideCardNumbers } from '@/lib/safety';
 import { addNote, addTag } from '@/lib/tags';
 import { leadByPhone } from '@/lib/texts';
+import { fromOtherNumber, leadNamedIn } from '@/lib/otherNumber';
 import { fetchMedia, tenDigits, validSignature } from '@/lib/twilio';
 import { logged } from '@/lib/log';
 
@@ -36,9 +37,15 @@ export async function POST(req) {
   const pictures = Math.min(Number(params.NumMedia) || 0, 4);
   // Screenshots of a weak ad from the owner's own phone: a new lead, not a reply (lib/adShots.js).
   const shot = pictures > 0 && (await isShotPhone(phone).catch(logged('text webhook: isShotPhone()', false)));
-  const lead = shot ? null : await leadByPhone(phone);
-  const added = await sql`insert into texts (lead_id, phone, direction, body, sid, status)
-    values (${lead?.id ?? null}, ${phone}, 'in', ${body}, ${params.MessageSid || null}, 'received')
+  const known = shot ? null : await leadByPhone(phone);
+  // Not a lead's number, but the text names a business we just texted: they answered from another
+  // phone (Back2Basics and Service King, 2026-12-11). It goes in that lead's conversation, under the
+  // number we texted, with the number it came from kept beside it (lib/otherNumber.js).
+  const other = shot || known ? null : await leadNamedIn(body).catch(logged('text webhook: leadNamedIn()', null));
+  const lead = known || other;
+  const convo = other ? other.phone : phone;
+  const added = await sql`insert into texts (lead_id, phone, from_phone, direction, body, sid, status)
+    values (${lead?.id ?? null}, ${convo}, ${other ? phone : null}, 'in', ${body}, ${params.MessageSid || null}, 'received')
     on conflict do nothing returning id`;
   if (!added.length) return EMPTY.clone(); // Twilio sent the same message twice
 
@@ -63,9 +70,11 @@ export async function POST(req) {
     return xml(twimlReply(shotsReply(mediaIds.length)));
   }
 
+  if (other) await fromOtherNumber(other, phone, body);
+
   // Stop requests, replies a person must read, tags and the bot: all in lib/inbound.js.
   try {
-    console.log('reply handled:', await handleInbound({ lead, phone, body, textId: added[0].id }));
+    console.log('reply handled:', await handleInbound({ lead, phone: convo, body, textId: added[0].id, ...(other && { from: phone }) }));
   } catch (e) {
     // The reply itself is saved. Whatever went wrong, a person must see it rather than nobody.
     console.error('reply handling failed:', e.message);

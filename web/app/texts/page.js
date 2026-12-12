@@ -11,7 +11,7 @@ import TagsBox from '@/components/TagsBox';
 import TextBox from '@/components/TextBox';
 import TakeLead from '@/components/TakeLead';
 import { botHandles } from '@/lib/myLeads';
-import { addLeadNote, addLeadTag, answerNow, approveDraft, releaseHold, removeLeadTag, rereadLastText, toggleStar } from '@/lib/actions';
+import { addLeadNote, addLeadTag, answerNow, approveDraft, moveToNamedLead, releaseHold, removeLeadTag, rereadLastText, toggleStar } from '@/lib/actions';
 import { isPartner, mayCallAfterHours, requireAuth, who } from '@/lib/auth';
 import LeadTime from '@/components/LeadTime';
 import { leadClock } from '@/lib/leadTime';
@@ -28,6 +28,7 @@ import Who from '@/components/Who';
 import { acting, seenLevel } from '@/lib/access';
 import { needsYouRefusal } from '@/lib/accessRules';
 import { lockedAmong, phoneLocked } from '@/lib/closer';
+import { leadForStranger } from '@/lib/otherNumber';
 
 export const dynamic = 'force-dynamic';
 export const metadata = { title: 'All conversations' }; // the same words as its tab
@@ -153,7 +154,7 @@ export default async function TextsPage({ searchParams }) {
   const current = open ? all.find((r) => r.phone === open) : null;
   const [lead] = current?.lead_id ? await sql`select ${sql.unsafe(await leadCols())} from leads l where l.id = ${current.lead_id}` : [];
   const msgs = open
-    ? await sql`select t.id, t.direction, t.body, t.status, t.error_code, t.sent_by, t.created_at, t.pictures,
+    ? await sql`select t.id, t.direction, t.body, t.status, t.error_code, t.sent_by, t.created_at, t.pictures, t.from_phone,
                                        coalesce((select array_agg(m.token order by m.id) from text_media m where m.text_id = t.id), '{}') as media
                                 from texts t where t.phone = ${open} order by t.created_at, t.id`
     : [];
@@ -178,6 +179,8 @@ export default async function TextsPage({ searchParams }) {
   const notes = lead ? await sql`select notes, by, created_at from activities where lead_id = ${lead.id} and outcome = 'note' order by created_at desc limit 12` : [];
   const tags = lead ? await tagsOf(lead.id) : [];
   const name = lead?.business || (open ? pretty(open) : '');
+  // "Not a lead", but their text names a business we just texted: they answered from another number.
+  const named = open && !lead && level === 'owner' ? await leadForStranger(open).catch(() => null) : null;
   const textNo = lead ? needsYouRefusal({ level, me: me.name, lead, tags }, 'text') : '';
   let lastDay = '';
 
@@ -353,6 +356,7 @@ export default async function TextsPage({ searchParams }) {
                             {m.direction === 'out' && <b className={/^Bot/.test(m.sent_by || '') ? 'by bot' : 'by'}>{m.sent_by ? <Who name={m.sent_by} /> : 'You'}</b>}
                             {m.direction === 'out' ? ' · ' : ''}
                             {clock(m.created_at)}
+                            {m.from_phone && <> · from {pretty(m.from_phone)}</>}
                             {deliveryLabel(m) && (
                               <>
                                 {' '}
@@ -385,7 +389,17 @@ export default async function TextsPage({ searchParams }) {
                     {lineWords && <> Twilio&apos;s line check said: {lineWords}.</>}
                   </p>
                 )}
-                {!blocked && !lead && <p className="muted">This number is not one of your leads, so you can read it but not reply from here.</p>}
+                {!lead && named && (
+                  <form action={moveToNamedLead} className="notice row">
+                    <input type="hidden" name="phone" value={open} />
+                    <span className="grow">
+                      <b>This looks like {named.business} answering from another number.</b> We texted them at {pretty(named.phone)}. Move it there and the bot carries on as if
+                      they had answered that number.
+                    </span>
+                    <button className="btn primary">Move to {named.business}</button>
+                  </form>
+                )}
+                {!blocked && !lead && !named && <p className="muted">This number is not one of your leads, so you can read it but not reply from here.</p>}
                 {!blocked && lead?.bot_hold && !ro && (
                   <form action={releaseHold} className="notice row">
                     <input type="hidden" name="lead_id" value={lead.id} />

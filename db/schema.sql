@@ -149,6 +149,9 @@ alter table leads add column if not exists source text;
 alter table leads add column if not exists bot_hold text;                      -- why the texting bot handed this lead to a person
 alter table leads add column if not exists starred boolean not null default false;
 alter table texts add column if not exists sent_by text;                       -- who sent it: the name they signed in with, or Bot
+-- A reply that came from another number than the lead's, kept in the lead's conversation (web/lib/otherNumber.js):
+-- `phone` is the lead's number we texted, this is the number it really came from.
+alter table texts add column if not exists from_phone text;
 
 -- Tags, the way the Kaizen bot uses GoHighLevel tags (web/lib/tags.js): the texting bot reads and writes them.
 create table if not exists lead_tags (
