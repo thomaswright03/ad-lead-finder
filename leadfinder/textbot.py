@@ -139,6 +139,82 @@ PITCH_STOP_LINE = "(I have to say this but if you say stop, I'll leave you alone
 PITCH_STOP_LINE_ES = "(tengo que decirlo, pero si dice alto o stop, lo dejo en paz)"
 
 
+# Lyons Roofing, 2026-12-12: "you can reach our marketing department directly at marketing@..." went
+# to a person; Thomas wanted the bot to email an intro there itself. Fixed wording, mine; the app adds
+# the postal address and unsubscribe link under it (CAN-SPAM, web/lib/emailWords.js footer).
+EMAIL_ADDRESS = re.compile(r"[^\s@<>()\[\],;:\"]+@[a-z0-9-]+(\.[a-z0-9-]+)*\.[a-z]{2,}", re.I)
+REDIRECT_THANKS = "Thanks, I'll reach out there!"
+REDIRECT_THANKS_ES = "¡Gracias, les escribo ahí!"
+
+
+def redirect_email(business: str, name: str) -> tuple[str, str]:
+    """The intro email to the address they pointed us to: (subject, body)."""
+    biz = short_name(business)
+    body = (
+        "Hi,\n\n"
+        f"Someone at {biz} pointed me to this address when I texted about your social media.\n\n"
+        "I make short animated flyers for local businesses to post on Facebook and Instagram, so more people stop scrolling and call. "
+        f"You can see examples here: https://{SITE}\n\n"
+        f"If you'd like one for {biz}, just reply to this email and I'll take it from there.\n\n"
+        f"{name or 'Thomas'}\nWright AI Solutions"
+    )
+    return f"Social media flyers for {biz}", body
+
+
+def email_redirect(db, lead_id: int, business: str, address: str, status: str, reply_to: int | None, spanish: bool = False) -> bool:
+    """They told us to email someone: the intro email goes to that address (as a draft or queued, by the
+    Bot page's mode), the lead keeps the address, and a short thank-you text ends the texting.
+    False when that address asked never to be emailed (then a person decides)."""
+    if db.execute("select 1 from email_optouts where address = %s", (address,)).fetchone():
+        return False
+    subject, body = redirect_email(business, first_name(name_for(db, lead_id)) or "Thomas")
+    with atomic(db):
+        db.execute("update leads set email = %s, updated_at = now() where id = %s", (address, lead_id))
+        db.execute(
+            "insert into emails (lead_id, address, direction, subject, body, sent_by, status) values (%s, %s, 'out', %s, %s, 'Bot', %s)",
+            (lead_id, address, subject, body, status),
+        )
+        tag(db, lead_id, "email-requested")
+        note(db, lead_id, f"They pointed us to {address} by text, so the bot emailed an intro there (Emails page).")
+        save_draft(
+            db,
+            lead_id,
+            "reply",
+            REDIRECT_THANKS_ES if spanish else REDIRECT_THANKS,
+            status,
+            reply_to,
+            {"tags": [{"tag": "ai-followups-stopped"}], "note": f"Texting ends here: they asked us to email {address} instead."},
+        )
+    return True
+
+
+def no_exclamation_points(text: str) -> str:
+    """Thomas, 2026-12-12: no exclamation points in the warm-up ("4 years, nice! ..." -> "4 years, nice. ...")."""
+    text = text.replace("¡", "")
+    text = re.sub(r"!+(?=\s*[?.])|(?<=\?)!+", "", text)  # "!?" and "?!" keep only the question mark
+    return re.sub(r"!+", ".", text)
+
+
+def stop_line_given(texts: list[tuple[str, str]]) -> bool:
+    """One of our texts already carried the pitch stop line."""
+    return any(d == "out" and (PITCH_STOP_LINE in b or PITCH_STOP_LINE_ES in b) for d, b in texts)
+
+
+def warm_up_extras(r: Reply, texts: list[tuple[str, str]], spanish: bool = False) -> tuple[str, bool]:
+    """What an "I know them" warm-up text goes out as: (the words, whether the three videos go with it).
+    The offer ("mind if I send you a few?") carries the stop line and no videos; the pitch after their
+    yes carries the videos, and the stop line only when no offer carried it (Thomas, 2026-12-12)."""
+    body = r.text or ""
+    if not warming(texts):
+        return body, False
+    body = no_exclamation_points(body)
+    if not (r.offer or r.pitch):
+        return body, False
+    if r.offer or not stop_line_given(texts):
+        body = with_pitch_stop_line(body, spanish)
+    return body, r.pitch
+
+
 def with_pitch_stop_line(text: str, spanish: bool = False) -> str:
     """The pitch with the stop line on the end (once: a line the AI already wrote is dropped first)."""
     line = PITCH_STOP_LINE_ES if spanish else PITCH_STOP_LINE
@@ -455,6 +531,8 @@ class Reply:
     raw: str | None = None  # exactly what Claude answered, for the test page
     order: dict | None = None  # or an order taken by text, checked and ready to become a pay link
     pitch: bool = False  # the text is the "I know them" pitch: the three example videos go with it
+    offer: bool = False  # the "I know them" text asking if we may send examples; nothing attached (2026-12-12)
+    redirect: str | None = None  # an email address they told us to use instead: we email an intro there (2026-12-12)
 
 
 def website(said: str) -> str:
@@ -521,11 +599,17 @@ def read_reply(raw: str, lead_texts=()) -> Reply:
     if m:
         order, bad = read_order(m.group(1))
         return Reply(order=order) if order else Reply(handoff=f"the bot tried to take an order but {bad}")
-    m = re.search(r"<(text|pitch)>(.*?)</\1>", raw, re.S)
+    m = re.search(r"<redirect>(.*?)</redirect>", raw, re.S)
+    if m:
+        address = m.group(1).strip().strip("<>.,;").lower()
+        if EMAIL_ADDRESS.fullmatch(address) and any(address in str(t).lower() for t in lead_texts):
+            return Reply(redirect=address)
+        return Reply(handoff="they pointed us to an email address the bot could not read")
+    m = re.search(r"<(text|pitch|offer)>(.*?)</\1>", raw, re.S)
     if m:
         text = re.sub(r"\s+", " ", m.group(2)).strip()
         why = problem(text, lead_texts)
-        return Reply(handoff=f"the bot's draft was blocked: {why}") if why else Reply(text=text, pitch=m.group(1) == "pitch")
+        return Reply(handoff=f"the bot's draft was blocked: {why}") if why else Reply(text=text, pitch=m.group(1) == "pitch", offer=m.group(1) == "offer")
     m = re.search(r"HANDOFF:\s*(.+)", raw)
     if m:
         return Reply(handoff=m.group(1).strip()[:200].rstrip(". "))  # notes add their own full stop
@@ -1238,6 +1322,13 @@ def work(db, *, ask=ask_claude, nudge=None, check=ask_handoff, phone: str = "", 
             hold(db, lead_id, r.handoff, last)
             done["handed_over"] += 1
             continue
+        if r.redirect:
+            if email_redirect(db, lead_id, business, r.redirect, status, last_id, said_spanish(db, lead_id)):
+                done["redirects"] = done.get("redirects", 0) + 1
+            else:
+                hold(db, lead_id, f"they pointed us to {r.redirect}, which asked never to be emailed", last)
+                done["handed_over"] += 1
+            continue
         if r.order:
             # The order becomes an unpaid order now; the text with the total and the pay link is fixed wording.
             # One transaction: a run that dies in between leaves neither, so the next run does not
@@ -1261,9 +1352,9 @@ def work(db, *, ask=ask_claude, nudge=None, check=ask_handoff, phone: str = "", 
         # Does the reply hand them to a person, or promise that one will do something? Recorded when it is sent.
         after = after_reply(check(r.text), last)
         body = r.text or ""
-        if r.pitch and about.get("intro") and warming(texts):  # the "I know them" pitch: the three videos and the stop line go with it
+        body, pictures = warm_up_extras(r, texts, said_spanish(db, lead_id)) if about.get("intro") else (body, False)
+        if pictures:
             after = {**(after or {}), "pictures": True}
-            body = with_pitch_stop_line(body, said_spanish(db, lead_id))
         save_draft(db, lead_id, "reply", body, status, last_id, after)
         done["replies"] += 1
 

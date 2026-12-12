@@ -55,7 +55,7 @@
   .chips button { font: inherit; font-size: .82rem; padding: 4px 10px; border-radius: 999px; border: 1px solid var(--line); background: none; color: var(--muted); cursor: pointer; }
   .chips button:hover { color: var(--ink); border-color: var(--muted); }
   .row { display: flex; gap: 10px; }
-  input[type=text], textarea { font: inherit; color: var(--ink); background: var(--bg); border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; width: 100%; }
+  input[type=text], textarea, select { font: inherit; color: var(--ink); background: var(--bg); border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; width: 100%; }
   textarea { resize: vertical; }
   button.main, button.plain { font: inherit; font-weight: 650; border-radius: 10px; padding: 10px 16px; cursor: pointer; white-space: nowrap; }
   button.main { background: var(--accent); color: var(--accent-ink); border: 0; }
@@ -84,7 +84,7 @@
   <section class="card chat">
     <div class="chat-head">
       <div class="avatar" id="avatar">A</div>
-      <div class="grow"><h1 id="business">Ace Fence</h1><small>A pretend lead who said yes to texts</small></div>
+      <div class="grow"><h1 id="business">Ace Fence</h1><small id="flowname">A pretend lead</small></div>
       <button class="plain" id="startover">Start over</button>
     </div>
     <div id="thread"></div>
@@ -110,6 +110,10 @@
     <div><h2>Notes the bot left</h2><div id="notes"></div></div>
     <div class="stack">
       <h2>New conversation</h2>
+      <select id="newflow">
+        <option value="know">"I know them" (Is this ...? then the warm-up)</option>
+        <option value="call">Call lead (said yes to texts on a call)</option>
+      </select>
       <input type="text" id="newname" placeholder="Business name, for example Ace Fence" maxlength="60">
       <button class="plain" id="startnamed">Start over with this name</button>
     </div>
@@ -147,6 +151,8 @@ const STATUS = {
 function draw(pending) {
   const s = state;
   $('business').textContent = s.business;
+  $('flowname').textContent = s.flow === 'know' ? 'A pretend "I know them" lead. Nothing is texted for real.' : 'A pretend lead who said yes to texts on a call. Nothing is texted for real.';
+  if (document.activeElement !== $('newflow')) $('newflow').value = s.flow;
   $('avatar').textContent = s.business.slice(0, 1).toUpperCase();
   const t = $('thread');
   t.replaceChildren();
@@ -192,7 +198,7 @@ function draw(pending) {
   if (!s.claude) warn.push('The claude command is not installed on this computer, so the bot cannot write anything here yet.');
   if (s.simplified || !s.node) warn.push('Node is not installed here, so a shorter copy of the fixed rules is used. Stop requests and hand-offs may differ slightly from the live app.');
   $('banner').replaceChildren(...warn.map((w) => el('div', 'banner', w)));
-  for (const id of ['send', 'picture', 'pay', 'quiet', 'giveback', 'startover', 'startnamed', 'useinstructions', 'resetinstructions']) $(id).disabled = busy;
+  for (const id of ['send', 'picture', 'pay', 'quiet', 'giveback', 'startover', 'startnamed', 'newflow', 'useinstructions', 'resetinstructions']) $(id).disabled = busy;
 }
 
 async function act(path, data, pending) {
@@ -214,8 +220,8 @@ function say(text) {
 }
 
 $('say').onsubmit = (e) => { e.preventDefault(); say(); };
-$('startover').onclick = () => act('/api/start', { business: state.business }, { note: 'Starting a new conversation.' });
-$('startnamed').onclick = () => act('/api/start', { business: $('newname').value }, { note: 'Starting a new conversation.' });
+$('startover').onclick = () => act('/api/start', { business: state.business, flow: state.flow }, { note: 'Starting a new conversation.' });
+$('startnamed').onclick = () => act('/api/start', { business: $('newname').value || state.business, flow: $('newflow').value }, { note: 'Starting a new conversation.' });
 $('picture').onclick = () => { const body = $('body').value.trim(); $('body').value = ''; act('/api/picture', { body }, { body: body || '(a picture)' }); };
 $('pay').onclick = () => act('/api/pay', {}, { note: 'They pay on the pay link.' });
 $('quiet').onclick = () => act('/api/quiet', {}, { note: 'Time passes with no reply. The bot is deciding whether to nudge.' });
@@ -224,7 +230,7 @@ $('useinstructions').onclick = () => act('/api/instructions', { text: $('instruc
 $('resetinstructions').onclick = () => { $('instructions').blur(); act('/api/instructions', { text: '' }, { note: 'Putting the real instructions back.' }); };
 $('copy').onclick = async () => {
   const lines = state.items.map((i) => i.kind === 'event' ? '   [' + i.body + (i.detail ? ' ' + i.detail : '') + ']' : (i.kind === 'out' ? 'Bot: ' : 'Lead: ') + (i.picture ? '[picture] ' : '') + i.body);
-  const text = 'Bot test with "' + state.business + '"\n\n' + lines.join('\n') + '\n\nTags: ' + state.tags.join(', ')
+  const text = 'Bot test (' + (state.flow === 'know' ? 'I know them' : 'call lead') + ') with "' + state.business + '"\n\n' + lines.join('\n') + '\n\nTags: ' + state.tags.join(', ')
     + (state.notes.length ? '\n\nNotes:\n- ' + state.notes.join('\n- ') : '')
     + (state.changed ? '\n\nInstructions I changed on the test page:\n' + state.instructions : '');
   try { await navigator.clipboard.writeText(text); $('copy').textContent = 'Copied. Paste it to Claude.'; }

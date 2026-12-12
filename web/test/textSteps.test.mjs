@@ -27,7 +27,10 @@ test('each of our texts lands on the point of the conversation it asks', () => {
   // the pay-link text mentions email but asks for none
   assert.equal(pointOf("Your flyer is made and ready to go. Pay here and we'll email it to a@b.com right away: https://x.test/p"), 1);
   assert.equal(pointOf('¿Cuál de estos le gusta más?'), at('examples'));
-  assert.deepEqual(WARM_AT, [at('years'), at('social'), at('post')]);
+  // Asked to send examples, with no videos yet (Thomas, 2026-12-12)
+  assert.equal(pointOf('Totally fair. I ask because I make short animated flyers. Mind if I send you a few I made?'), at('offer'));
+  assert.equal(pointOf('¡Qué bueno! Le pregunto porque hago volantes animados cortos. ¿Le puedo mandar unos que hice?'), at('offer'));
+  assert.deepEqual(WARM_AT, [at('years'), at('social'), at('post'), at('offer')]);
   assert.equal(EXAMPLES_AT, at('examples'));
   // every pattern is plain enough for Postgres's ~* (no lookarounds)
   for (const p of POINTS) assert.doesNotMatch(p.match, /\(\?[=!<]/);
@@ -40,8 +43,8 @@ test('a row for every point, the worst one, the pay link and both nudges', () =>
     paid: 1,
     steps: [
       { step: 1, reached: 40, answered: 12, stopped: 28, optouts: 3, sample: 'Is this acme plumbing?' },
-      { step: 5, reached: 12, answered: 7, stopped: 5, sample: 'Hey acme plumbing I make flyers' },
-      { step: 6, reached: 7, answered: 5, stopped: 4, sample: null },
+      { step: EXAMPLES_AT, reached: 12, answered: 7, stopped: 5, sample: 'Hey acme plumbing I make flyers' },
+      { step: EXAMPLES_AT + 1, reached: 7, answered: 5, stopped: 4, sample: null },
     ],
     nudges: [{ kind: 'followup1', sent: 20, answered: 2, sample: 'Still interested?' }],
   });
@@ -51,7 +54,7 @@ test('a row for every point, the worst one, the pay link and both nudges', () =>
   );
   assert.equal(out.rows[0].optouts, 3);
   assert.equal(out.rows[1].reached, 0);
-  assert.equal(out.rows[4].reached, 12);
+  assert.equal(out.rows[EXAMPLES_AT - 1].reached, 12);
   // 28 of 40 (70%) dropped at the first text, 5 of 12 at the examples, 4 of 7 at the work question, 2 of 3 at the pay link
   assert.equal(out.worst, 'ask');
   assert.deepEqual(out.pay, { links: 3, paid: 1, waiting: 2 });
@@ -75,12 +78,12 @@ test('nobody texted yet: empty rows, no worst, a dash for the share', () => {
 test('the bottleneck is the step that loses the biggest share of those who reach it', () => {
   const steps = [
     { step: 1, reached: 28, answered: 15, stopped: 15, sample: '' },
-    { step: 5, reached: 13, answered: 5, stopped: 13, sample: '' },
+    { step: EXAMPLES_AT, reached: 13, answered: 5, stopped: 13, sample: '' },
   ];
   assert.equal(shapeSteps({ texted: 28, links: 0, paid: 0, steps, nudges: [] }).worst, 'examples');
   const paying = [
     { step: 1, reached: 10, answered: 9, stopped: 2, sample: '' },
-    { step: 5, reached: 8, answered: 8, stopped: 0, sample: '' },
+    { step: EXAMPLES_AT, reached: 8, answered: 8, stopped: 0, sample: '' },
   ];
   assert.equal(shapeSteps({ texted: 10, links: 8, paid: 1, steps: paying, nudges: [] }).worst, 'link');
 });

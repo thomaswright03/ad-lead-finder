@@ -147,3 +147,67 @@ def test_a_picture_reads_as_a_picture_to_the_bot():
     l.say("", picture=True)
     l.say("here is the gate", picture=True)
     assert seen == [("in", "[picture]"), ("in", "here is the gate [picture]")]
+
+
+def know_lab(*replies, read="them"):
+    """An "I know them" conversation; the AI's answers come from `replies`, in order."""
+    queue = list(replies)
+
+    def ask(business, texts, system):
+        raw = queue.pop(0)
+        r = tb.read_reply(raw, [b for d, b in texts if d == "in"])
+        r.raw = raw
+        return r
+
+    return bl.Lab(
+        ask=ask,
+        check=lambda d: {"handoff": False, "ends_only": False, "promised": False},
+        rules=lambda **kw: bl.app_rules(**kw),
+        read=lambda business, question, answer: read,
+        flow="know",
+    )
+
+
+def test_i_know_them_on_the_test_page_asks_before_it_sends_the_videos():
+    """Thomas, 2026-12-12: test the warm-up over and over on his own computer. Testing Lead and
+    Peron Tree Service (12-11) got the videos with no warning; now the bot asks first."""
+    l = know_lab(
+        "<text>A few months, love that! And how long has your company been on social media?</text>",
+        "<offer>Totally fair. I ask because I make short animated flyers for businesses' social media. Mind if I send you a few I made?</offer>",
+        "<pitch>Here you go! Do any of these three stick out to you?</pitch>",
+    )
+    assert outs(l) == ["Is this ace fence?"]
+    l.say("Yes who's asking")
+    assert outs(l)[-1] == "It's Thomas. " + bl.fill(bl.INTRO_TEXT, "Ace Fence") and not l.items[-1]["pictures"]
+    l.say("Just a few months")
+    l.say("Why")
+    offer = l.items[-1]
+    assert offer["body"].endswith(tb.PITCH_STOP_LINE) and not offer["pictures"]
+    l.say("sure send them")
+    pitch = l.items[-1]
+    assert pitch["pictures"] == [f"/examples/{n}" for n in bl.EXAMPLES]
+    assert tb.PITCH_STOP_LINE not in pitch["body"], "the stop line went with the offer already"
+    assert l.status() == "answering"
+
+
+def test_i_know_them_a_no_answer_or_an_auto_reply_sends_nothing():
+    l = know_lab(read="not_them")
+    l.say("wrong business")
+    assert len(outs(l)) == 1 and l.status() == "waiting"
+    l = know_lab(read="auto")
+    l.say("Thanks for contacting us! We'll get back to you soon.")
+    assert len(outs(l)) == 1 and l.status() == "answering"
+
+
+def test_pointed_to_an_email_address_the_bot_emails_an_intro_there():
+    """Lyons Roofing, 2026-12-12: "you can reach our marketing department directly at
+    marketing@lyonsroofing.com" went to a person. Now: an intro email there and a thank-you text."""
+    l = know_lab(
+        "<redirect>marketing@lyonsroofing.com</redirect>",
+    )
+    l.say("Yes")
+    l.say("I am not the right person to assist with this, but you can reach our marketing department directly at marketing@lyonsroofing.com.")
+    assert outs(l)[-1] == tb.REDIRECT_THANKS and l.status() == "answering"
+    assert "email-requested" in l.tags and "ai-followups-stopped" in l.tags
+    shown = [i for i in l.items if i["kind"] == "event"][-1]
+    assert "marketing@lyonsroofing.com" in shown["body"] and "Someone at Ace Fence pointed me" in shown["detail"]

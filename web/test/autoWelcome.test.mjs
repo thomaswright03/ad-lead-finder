@@ -103,7 +103,7 @@ test('"I know them": the business\'s automatic opt-in welcome is not a STOP; the
     await sql`update text_consents set reading = 'them' where phone = ${peron}`;
     await applyReadings({ send, phone: peron });
     assert.equal(sent.at(-1).to, peron);
-    assert.equal(sent.at(-1).body, `It's Thomas! ${introMessage(INTRO_TEXT, 'Peron Tree Service LLC')}`);
+    assert.equal(sent.at(-1).body, `It's Thomas. ${introMessage(INTRO_TEXT, 'Peron Tree Service LLC')}`);
     assert.ok(!/Wright AI|Solutions/.test(sent.at(-1).body));
 
     // Shade Tree Landscapes, 12-11 6:09 PM: they said no, the bot said a polite goodbye (tag ai-closed),

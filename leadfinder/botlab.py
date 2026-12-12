@@ -3,7 +3,8 @@
     python3 -m leadfinder.botlab          # opens http://localhost:3077
 
 You play the lead: type what they might text and see what the bot answers. Start over begins a
-new conversation. It uses the real thing throughout: the same fixed rules as the calling app
+new conversation. Two kinds of conversation: "I know them" (the owner's "Is this ...?", the warm-up
+chat, the offer and the videos; the default) and a call lead (said yes to texts on a call). It uses the real thing throughout: the same fixed rules as the calling app
 (web/lib/safety.js, run through Node), the same instructions and the same checks as the bot that
 runs in GitHub (leadfinder/textbot.py), and Claude Code on this computer to write the texts. So
 no Twilio, no database, and no leads are involved; it only uses your Claude plan.
@@ -17,6 +18,7 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import re
 import shutil
 import subprocess
 import threading
@@ -27,6 +29,7 @@ from pathlib import Path
 from typing import Any
 
 from . import textbot as tb
+from .lang import is_spanish
 
 RULES = Path(__file__).resolve().parent.parent / "web" / "scripts" / "rules.mjs"
 PICTURES = Path(__file__).resolve().parent.parent / "web" / "public" / "examples"
@@ -36,6 +39,29 @@ EXAMPLES = ("intro-1.mp4", "intro-2.mp4", "intro-3.mp4")  # the same three, in t
 CRISIS_REPLY = "I'm an automated assistant and can't help with this, but people can. Call or text 988 any time, or 911 in an emergency."
 STOP_CONFIRMATION = "got it, you won't get any more texts from me. have a great day."
 MODEL = os.environ.get("TEXT_BOT_MODEL") or None
+
+# "I know them" texts 1 and 2, the same as FIRST_TEXT, INTRO_TEXT, introMessage, asksWhoThisIs and
+# withName in web/lib/consentWords.js (the owner can change the English ones on Settings; this page
+# uses the defaults).
+FIRST_TEXT = "Is this COMPANY NAME?"
+FIRST_TEXT_ES = "¿Es usted COMPANY NAME?"
+INTRO_TEXT = "I saw your company COMPANY NAME on social media and I can tell that you're good at what you do. How long have you guys been in business?"
+INTRO_TEXT_ES = "Vi su empresa COMPANY NAME en redes sociales y se nota que son buenos en lo que hacen. ¿Cuánto tiempo llevan en el negocio?"
+ASKS_WHO = re.compile(r"\bwho('?s| is| are| dis| this)?\b|\bqui[eé]n\b", re.I)
+
+
+def fill(template: str, business: str) -> str:
+    return template.replace("COMPANY NAME", tb.short_name(business).lower())
+
+
+def intro_message(business: str, answer: str = "", sender: str = "") -> str:
+    """Text 2 of "I know them": the warm-up question, with the first name first when they asked who this is."""
+    spanish = is_spanish(answer)
+    text = fill(INTRO_TEXT_ES if spanish else INTRO_TEXT, business)
+    if ASKS_WHO.search(answer or ""):
+        name = tb.first_name(sender or os.environ.get("TEXT_SENDER") or "Thomas") or "Thomas"
+        text = f"Soy {name}. {text}" if spanish else f"It's {name}. {text}"
+    return text
 
 
 def app_rules(body: str | None = None, draft: str | None = None, lead_texts: list[str] | None = None) -> dict:
@@ -80,18 +106,22 @@ def app_rules(body: str | None = None, draft: str | None = None, lead_texts: lis
 class Lab:
     """One pretend conversation, handled the way the app and the bot handle a real one."""
 
-    def __init__(self, *, ask=None, nudge=None, check=None, rules=app_rules):
-        self._ask = ask or (lambda business, texts, system: tb.ask_claude(business, texts, system=system, model=MODEL))
+    def __init__(self, *, ask=None, nudge=None, check=None, rules=app_rules, read=None, flow: str = "call"):
+        self.flow = flow  # "know": an "I know them" lead; "call": said yes to texts on a call
+        self._ask = ask or (lambda business, texts, system: tb.ask_claude(business, texts, system=system, model=MODEL, intro=self.flow == "know"))
+        # How the bot run's AI reads their answer to "Is this ...?" (them / not_them / auto / other).
+        self._read = read or (lambda business, question, answer: tb.ask_reading(business, question, answer, model=MODEL))
         self._nudge = nudge or (lambda business, texts, stage: tb.fixed_nudge(texts, stage))
         self._check = check or (lambda draft: tb.ask_handoff(draft, model=MODEL))
         self._rules = rules
         self.system: str | None = None  # other instructions to try, with {business} left in
         self.simplified = False
-        self.start("Ace Fence")
+        self.start("Ace Fence", flow)
 
     # ---- the pieces --------------------------------------------------------------------------
 
-    def start(self, business: str = "") -> None:
+    def start(self, business: str = "", flow: str | None = None) -> None:
+        self.flow = flow if flow in ("know", "call") else self.flow
         self.business = (business or "").strip()[:60] or "Ace Fence"
         self.items: list[dict] = []
         self.tags: list[str] = []
@@ -100,7 +130,10 @@ class Lab:
         self.tag("ai-outreach-eligible")
         # As live: text 1 goes out and nothing else happens until you (the lead) answer it.
         self.awaiting = True
-        self.send(tb.hello(self.business), "First text, after they said yes on a call. Fixed wording, no AI.")
+        if self.flow == "know":
+            self.send(fill(FIRST_TEXT, self.business), '"I know them" first text, sent by the owner. Fixed wording, no AI.')
+        else:
+            self.send(tb.hello(self.business), "First text, after they said yes on a call. Fixed wording, no AI.")
 
     def texts(self) -> list[tuple[str, str]]:
         # A picture reads as "[picture]" to the bot, exactly as in the live conversation.
@@ -138,14 +171,14 @@ class Lab:
         why = tb.FAILURES[-1] if tb.FAILURES else "no reason given"
         self.event("Claude could not run on this computer, so nothing was written.", "error", why)
 
-    def deliver(self, text: str, label: str, seconds: float) -> bool:
+    def deliver(self, text: str, label: str, seconds: float, pictures: list[str] | None = None) -> bool:
         """The checks the app runs on a bot text as it goes out (deliver in web/lib/bot.js)."""
         v = self._rules(draft=text, lead_texts=[b for d, b in self.texts() if d == "in"])
         if v["badLinks"]:
             self.hand_over("the bot wrote a link that is not your site")
             self.event(f"Not sent: it links to {v['badLinks'][0]}, which is not your site. Handed to you.", "warn", f"The text it wrote: {text}")
             return False
-        self.send(text, label, seconds)
+        self.send(text, label, seconds, pictures)
         if v["flags"]:
             self.tag("ai-liability-flag")
             self.note(f'AI liability flag: a text the bot sent should be read by a person. Why: {v["flagsText"]}. Text sent: "{text[:800]}".')
@@ -209,8 +242,14 @@ class Lab:
                 self.hand_over(why, body)
                 self.event(f"Handed to you: {why}. Nothing more is sent. Decided by fixed rules, no AI.", "warn")
                 return
+            if self.flow == "know" and not self.read_answer(body):
+                return
             self.awaiting = False
             self.note(f'Texting is open for this number: they answered "{body[:500]}" to the first text.')
+            if self.flow == "know":
+                self.send(intro_message(self.business, body), "Text 2, the warm-up question. Fixed wording (Settings > Text scripts), no AI, no videos.")
+                self.tag("ai-outreach-sent")
+                return
             self.send(
                 tb.after_hello(),
                 "Sent as soon as they answer the first text, with the three examples. Fixed wording, no AI. Live, it is signed by whoever sent the first text.",
@@ -224,13 +263,30 @@ class Lab:
             return
         self.reply()
 
+    def read_answer(self, body: str) -> bool:
+        """An "I know them" answer to "Is this ...?": the AI labels it, as the bot run does (read_answers),
+        and the app acts on the label (applyReadings in web/lib/inbound.js). True when it is them."""
+        label = self._read(self.business, self.items[0]["body"], body)
+        if label == "them":
+            self.event("The AI read their answer as: it is them. Live this takes about a minute, or no time for a plain yes.", "info")
+            return True
+        if label == "auto":
+            self.event("The AI read that as an automatic reply. Nothing is sent; the bot waits for a person to answer.", "info")
+            return False
+        if label is None:
+            self.could_not_run()
+        why = "said it is not them" if label == "not_them" else "the AI was not sure what their answer means"
+        self.hand_over(why, body)
+        self.event(f"Handed to you: {why}. Nothing more is sent.", "warn")
+        return False
+
     def reply(self) -> None:
         """The bot answers the lead's last text (the replies part of work in textbot.py)."""
         texts = self.texts()
         last = texts[-1][1]
         system = self.system.replace("{business}", self.business) if self.system else None
         began = time.monotonic()
-        r = tb.decide(self.business, texts, ask=lambda b, t: self._ask(b, t, system))
+        r = tb.decide(self.business, texts, ask=lambda b, t: self._ask(b, t, system), known_them=self.flow == "know")
         if r.handoff == "STOP":
             self.opt_out("opt-out phrase", last, "the bot, before writing a reply")
             self.event("Stop request. Opted out, and texts to this number are now blocked.", "stop")
@@ -242,6 +298,16 @@ class Lab:
             self.hand_over(r.handoff, last)
             raw = r.raw if r.raw and r.handoff not in r.raw else ""
             self.event(f"Handed to you: {r.handoff}.", "warn", f"What Claude wrote: {raw}" if raw else "")
+            return
+        if r.redirect:
+            # Live, the intro email goes out (or waits on the Emails page in Drafts mode) and texting ends.
+            subject, email = tb.redirect_email(self.business, "Thomas")
+            spanish = is_spanish(" ".join(b for d, b in texts if d == "in"))
+            if self.deliver(tb.REDIRECT_THANKS_ES if spanish else tb.REDIRECT_THANKS, "Thank-you text. Fixed wording, no AI.", time.monotonic() - began):
+                self.tag("email-requested")
+                self.tag("ai-followups-stopped")
+                self.note(f"They pointed us to {r.redirect} by text, so the bot emailed an intro there (Emails page).")
+                self.event(f"They pointed us to {r.redirect}. Live, this intro email goes there (nothing is emailed from this page).", "good", f"Subject: {subject}\n\n{email}")
             return
         if r.order:
             # Live, this saves an unpaid order and the link opens Stripe checkout. Here it is pretend.
@@ -261,7 +327,13 @@ class Lab:
             self.tag("ai-followups-stopped")
             self.note(f'AI stopped follow-ups: the lead said no ("{last[:300]}"). The bot still answers if they text.')
         after = tb.after_reply(self._check(r.text), last)
-        if not self.deliver(r.text or "", "Written by Claude", time.monotonic() - began):
+        body, videos = tb.warm_up_extras(r, texts, is_spanish(" ".join(b for d, b in texts if d == "in"))) if self.flow == "know" else (r.text or "", False)
+        label = "Written by Claude"
+        if self.flow == "know" and r.offer:
+            label = "Written by Claude: asks if it can send examples (no videos; the stop line is added by code)"
+        elif videos:
+            label = "Written by Claude: the pitch, sent with the three videos"
+        if not self.deliver(body, label, time.monotonic() - began, [f"/examples/{n}" for n in EXAMPLES] if videos else None):
             return
         if tb.SAYS_NO.search(last):
             self.event("They said no, so nudges are off. The bot still answers if they text.", "info")
@@ -314,6 +386,11 @@ class Lab:
             self.tag("ai-order-placed")
             self.note(f"Order {self.order['id']} was paid on the pay link. The flyer is being made.")
 
+    def default_instructions(self) -> str:
+        if self.flow == "know" and tb.warming(self.texts()):
+            return tb.instructions(intro=True, warm=True)
+        return tb.instructions(intro=self.flow == "know")
+
     def give_back(self) -> None:
         """You remove ai-needs-human: the bot answers again, starting with a text still waiting."""
         if "ai-needs-human" not in self.tags:
@@ -331,12 +408,19 @@ class Lab:
             "notes": self.notes,
             "status": self.status(),
             "order": self.order,
-            "instructions": self.system or tb.instructions(),
+            "flow": self.flow,
+            "instructions": self.system or self.default_instructions(),
             "changed": bool(self.system),
             "simplified": self.simplified,
             "claude": bool(shutil.which("claude")),
             "node": bool(shutil.which("node")),
             "suggestions": [
+                "Yes who's asking",
+                "4yrs",
+                "like 2 months",
+                "why",
+                "wdym im confused",
+                "sure send them",
                 "how much for the animated ones",
                 "ok I want the quality one",
                 "can you do it for $10",
@@ -396,7 +480,7 @@ def handler(lab: Lab, port: int):
                 return self.answer(400, b"{}")
             with lock:  # one thing at a time, in order
                 if self.path == "/api/start":
-                    lab.start(str(data.get("business") or ""))
+                    lab.start(str(data.get("business") or ""), str(data.get("flow") or "") or None)
                 elif self.path == "/api/say":
                     lab.say(str(data.get("body") or ""))
                 elif self.path == "/api/picture":
@@ -409,7 +493,7 @@ def handler(lab: Lab, port: int):
                     lab.give_back()
                 elif self.path == "/api/instructions":
                     text = str(data.get("text") or "").strip()
-                    lab.system = text if text and text != tb.instructions().strip() else None
+                    lab.system = text if text and text != lab.default_instructions().strip() else None
                 else:
                     return self.answer(404, b"{}")
                 self.state()
@@ -422,7 +506,7 @@ def main() -> None:
     p.add_argument("--port", type=int, default=3077)
     p.add_argument("--no-browser", action="store_true", help="don't open the page by itself")
     args = p.parse_args()
-    server = ThreadingHTTPServer(("127.0.0.1", args.port), handler(Lab(), args.port))
+    server = ThreadingHTTPServer(("127.0.0.1", args.port), handler(Lab(flow="know"), args.port))
     url = f"http://localhost:{args.port}"
     print(f"Bot test page: {url}   (Ctrl+C here to stop it)")
     if not shutil.which("claude"):

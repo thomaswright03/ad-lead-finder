@@ -116,7 +116,7 @@ test('"I know them" asks if it is them, then the warm-up question with no videos
     // They asked who this is, so it starts with a first name (Peron Tree Service, 2026-12-11).
     assert.equal(
       sent[1].body,
-      `It's Thomas! I saw your company pool co 0 on social media and I can tell that you're good at what you do. How long have you guys been in business?`,
+      `It's Thomas. I saw your company pool co 0 on social media and I can tell that you're good at what you do. How long have you guys been in business?`,
     );
     assert.ok(!sent[1].pictures?.length);
     const [opened] = await sql`select yes_at from text_consents where phone = ${phones[0]}`;
