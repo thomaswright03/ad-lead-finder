@@ -11,7 +11,7 @@ import TextPipe from '@/components/TextPipe';
 import FunnelReset from '@/components/FunnelReset';
 import FunnelHistory from '@/components/FunnelHistory';
 import { funnelHistory, textSteps } from '@/lib/textSteps';
-import { share } from '@/lib/textStepsRules';
+import { CAMPAIGNS, campaignOf, share } from '@/lib/textStepsRules';
 
 export const dynamic = 'force-dynamic';
 export const metadata = { title: 'Results' };
@@ -72,8 +72,15 @@ export default async function Report({ searchParams }) {
     return null;
   });
   // Where text conversations stop: for the owner and partners (it quotes real messages).
-  const talk = owner || (await seenLevel()) !== 'sales' ? await textSteps(Number(span)) : null;
-  const saved = talk ? await funnelHistory() : [];
+  // Each text campaign has its own funnel and Bottleneck history (Thomas, 2026-12-12); ?campaign= picks one.
+  const campaign = campaignOf(sp?.campaign);
+  const talk = owner || (await seenLevel()) !== 'sales' ? await textSteps(Number(span), campaign.key) : null;
+  const saved = talk ? await funnelHistory(campaign.key) : [];
+  /** A Results address that keeps the days and the campaign shown. @param {number} d @param {string} c */
+  const here = (d, c) => {
+    const q = [d === 30 ? '' : `days=${d}`, c === 'warm' ? '' : `campaign=${c}`].filter(Boolean).join('&');
+    return q ? `/report?${q}` : '/report';
+  };
   const stopPct = stops ? shares(STOPS.map(([k]) => stops[k])) : [];
   const top = f ? Math.max(1, ...STEPS.map(([what]) => f[what])) : 1;
   const from = sql`(${t}::date - ${Number(span) - 1}::int)`;
@@ -105,13 +112,7 @@ export default async function Report({ searchParams }) {
             {owner && <AskAI />}
             <nav className="rs-range" aria-label="Days shown">
               {WINDOWS.map(([d, label]) => (
-                <Link
-                  key={d}
-                  href={d === 30 ? '/report' : `/report?days=${d}`}
-                  scroll={false}
-                  className={d === span ? 'on' : undefined}
-                  aria-current={d === span ? 'true' : undefined}
-                >
+                <Link key={d} href={here(Number(d), campaign.key)} scroll={false} className={d === span ? 'on' : undefined} aria-current={d === span ? 'true' : undefined}>
                   {label}
                 </Link>
               ))}
@@ -218,11 +219,26 @@ export default async function Report({ searchParams }) {
         {talk && (
           <section className="rs-funnel rs-talk">
             <h3>Where text conversations stop</h3>
+            <nav className="cs-range rs-campaigns" aria-label="Text campaign shown">
+              {CAMPAIGNS.map((c) => (
+                <Link
+                  key={c.key}
+                  href={here(Number(span), c.key)}
+                  scroll={false}
+                  className={c.key === campaign.key ? 'on' : undefined}
+                  aria-current={c.key === campaign.key ? 'true' : undefined}
+                  title={c.what}
+                >
+                  {c.label}
+                </Link>
+              ))}
+            </nav>
             <p className="muted">
-              The {talk.texted} {talk.texted === 1 ? 'lead' : 'leads'} first texted {within}, and how far each conversation got through the things the bot asks every business, in
-              order. The funnel is as wide as the leads still in the conversation, and it turns red at the step that loses the biggest share of the leads who reach it.
+              <b>{campaign.label}:</b> {campaign.what}. The {talk.texted} {talk.texted === 1 ? 'lead' : 'leads'} first texted {within}, and how far each conversation got through
+              the things the bot asks every business, in order. The funnel is as wide as the leads still in the conversation, and it turns red at the step that loses the biggest
+              share of the leads who reach it.
             </p>
-            {owner && <FunnelReset since={talk.since} />}
+            {owner && <FunnelReset key={campaign.key} since={talk.since} campaign={campaign.key} />}
             {!owner && talk.since && (
               <p className="muted">Counting leads first texted since the owner reset this on {new Date(talk.since).toLocaleDateString('en-US', { timeZone: TZ })}.</p>
             )}

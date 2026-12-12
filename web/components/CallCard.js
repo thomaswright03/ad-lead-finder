@@ -27,7 +27,8 @@ import TagsBox from './TagsBox';
 import WorkedBy from './WorkedBy';
 import KnowThem from './KnowThem';
 import { firstTemplate, introTemplate } from '@/lib/knowThem';
-import { introMessage, introText } from '@/lib/consentWords';
+import { AD_FIRST_TEXT, AD_OFFER_TEXT, introMessage, introText, isAdAsk } from '@/lib/consentWords';
+import { isFacebookPicture } from '@/lib/adPicture';
 import { textingHours } from '@/lib/hours';
 import Who from './Who';
 import { seenLevel } from '@/lib/access';
@@ -93,6 +94,9 @@ export default async function CallCard({ lead }) {
   // number that can be texted and has had no first text yet (lib/knowThem.js checks it all again).
   let intro = null;
   let introSent = '';
+  // The Facebook ad campaign (Thomas, 2026-12-12): the same button's twin, for a lead whose ad picture we
+  // have (a saved copy, or Facebook's own address, which may have expired: the tap says so if it has).
+  let adAsk = false;
   if (isOwnerView && !sales && ten && !stopped && !held && !cantText) {
     const [consent, [waiting]] = await Promise.all([
       consentFor(ten).catch(logged('CallCard: consentFor()', null)),
@@ -106,10 +110,16 @@ export default async function CallCard({ lead }) {
         introTemplate().catch(logged('CallCard: introTemplate()', { text: '' })),
       ]);
       intro = { first: introText(q1, lead.business), text: introMessage(q2, lead.business), late: !textingHours(new Date(), ten) };
+      const [saved] = await sql`select 1 from lead_pictures where lead_id = ${lead.id} limit 1`.catch(logged('CallCard: lead_pictures', []));
+      adAsk = Boolean(saved) || isFacebookPicture(lead.ad_image_url);
     } else if (consent?.intro) {
-      introSent = consent.yes_at
-        ? 'They answered your "I know them" text. The bot has the conversation.'
-        : `Your "I know them" first text went out ${fmtTime(consent.asked_at)}. When they answer, the bot starts a short chat about their business, then sends the three videos.`;
+      introSent = isAdAsk(consent.wording)
+        ? consent.yes_at
+          ? 'They answered your Facebook ad text. The bot has the conversation.'
+          : `Your Facebook ad text (a picture of their ad) went out ${fmtTime(consent.asked_at)}. When they say it is theirs, the bot offers to send three Animated examples.`
+        : consent.yes_at
+          ? 'They answered your "I know them" text. The bot has the conversation.'
+          : `Your "I know them" first text went out ${fmtTime(consent.asked_at)}. When they answer, the bot starts a short chat about their business, then sends the three videos.`;
     } else if (waiting && !consent) {
       const [q] = await sql`select 1 from bot_drafts where lead_id = ${lead.id} and kind = 'intro' and status = 'queued' limit 1`.catch(logged('CallCard: bot_drafts', []));
       if (q) introSent = 'Your "I know them" first text is queued: it goes out with the bot\'s first run after 8 AM their time.';
@@ -196,6 +206,7 @@ export default async function CallCard({ lead }) {
       </div>
 
       {intro && <KnowThem key={`k${lead.id}`} leadId={lead.id} first={intro.first} text={intro.text} business={lead.business} late={intro.late} />}
+      {intro && adAsk && <KnowThem key={`a${lead.id}`} leadId={lead.id} first={AD_FIRST_TEXT} text={AD_OFFER_TEXT} business={lead.business} late={intro.late} campaign="fbad" />}
       {introSent && <p className="know-them done">{introSent}</p>}
 
       {busyWith && (

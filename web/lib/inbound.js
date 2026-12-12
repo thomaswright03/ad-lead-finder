@@ -15,7 +15,7 @@ import {
   saysNo,
   saysYes,
 } from './consent';
-import { isSpanishAsk } from './consentWords.js';
+import { AD_CAMPAIGN, AD_OFFER_TEXT, AD_OFFER_TEXT_ES, AD_PICTURE_PATH, isSpanishAsk } from './consentWords.js';
 import { introTemplate } from './knowThem';
 import { sql, today } from './db';
 import { mailOwner } from './mail';
@@ -243,7 +243,9 @@ export async function handleInbound({ lead, phone, body, textId, send, from = ''
 }
 
 /** An "I know them" text 1 sent before 10:45 AM on 2026-12-11 was the intro itself, videos included. @param {string} phone */
-const oldIntroSent = async (phone) => (await sql`select 1 from texts where phone = ${phone} and direction = 'out' and pictures is not null limit 1`).length > 0;
+// (Text 1 of the Facebook ad campaign carries a picture too, of their own ad: that one is not an intro.)
+const oldIntroSent = async (phone) =>
+  (await sql`select 1 from texts where phone = ${phone} and direction = 'out' and pictures is not null and pictures::text !~ ${AD_PICTURE_PATH} limit 1`).length > 0;
 
 /**
  * Their answer opened texting (or did not): the note, then text 2 (the examples, or for "I know them"
@@ -269,18 +271,26 @@ async function openFirst({ lead, phone, consent, body, textId, tags, mode, send,
     else if (opened) {
       // Text 2 carries the example flyers as pictures and is signed with a first name: whoever
       // sent text 1, or whose lead it is when the bot sent it.
-      const [own] = first ? await sql`select owner from leads where id = ${lead.id}`.catch(logged('inbound: database read', [])) : [];
+      const [own] = first ? await sql`select owner, campaign from leads where id = ${lead.id}`.catch(logged('inbound: database read', [])) : [];
       // Answer in the language they used (or the first text was in).
       const spanish = isSpanish(body) || /^Hola, ¿es usted /.test(String(consent.wording || '')) || isSpanishAsk(consent.wording);
       // "I know them": text 2 is the owner's warm-up question (Settings > Text scripts), with no videos:
       // the bot chats about their business first and sends the videos with its pitch (Thomas, 2026-12-12).
-      const next = intro
-        ? asksWhoThisIs(body)
-          ? withName(introMessage((await introTemplate()).text, lead.business, { spanish }), consent.asked_by, own?.owner, { spanish })
-          : introMessage((await introTemplate()).text, lead.business, { spanish })
-        : first
-          ? afterHello(consent.asked_by, own?.owner, { spanish })
-          : afterYes({ spanish });
+      // The Facebook ad campaign (Thomas, 2026-12-12): they said the ad is theirs, so text 2 is the offer
+      // to send a few examples, with no videos; the bot sends them on their yes.
+      const adOffer = spanish ? AD_OFFER_TEXT_ES : AD_OFFER_TEXT;
+      const next =
+        intro && own?.campaign === AD_CAMPAIGN
+          ? asksWhoThisIs(body)
+            ? withName(adOffer, consent.asked_by, own?.owner, { spanish })
+            : adOffer
+          : intro
+            ? asksWhoThisIs(body)
+              ? withName(introMessage((await introTemplate()).text, lead.business, { spanish }), consent.asked_by, own?.owner, { spanish })
+              : introMessage((await introTemplate()).text, lead.business, { spanish })
+            : first
+              ? afterHello(consent.asked_by, own?.owner, { spanish })
+              : afterYes({ spanish });
       if (mode === 'on') {
         const res = await deliver(lead.id, next, { by: 'Bot', pictures: first && !intro ? examplePictures() : [], ...(send && { send }) });
         if (res.ok) await addTag(lead.id, 'ai-outreach-sent');

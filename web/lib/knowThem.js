@@ -1,6 +1,7 @@
 import { botMode, deliver } from './bot';
 import { consentFor, introText } from './consent';
-import { FIRST_KEY, FIRST_TEXT, FIRST_TEXT_ES, INTRO_KEY, INTRO_MAX, INTRO_TEXT } from './consentWords.js';
+import { adPictureToken, adPictureUrl } from './adPicture';
+import { AD_CAMPAIGN, AD_FIRST_TEXT, AD_FIRST_TEXT_ES, FIRST_KEY, FIRST_TEXT, FIRST_TEXT_ES, INTRO_KEY, INTRO_MAX, INTRO_TEXT } from './consentWords.js';
 import { sql } from './db';
 import { DNC_WHY, dncFor } from './dnc';
 import { textingHours } from './hours.js';
@@ -81,35 +82,48 @@ export async function introRefusal(lead) {
 /**
  * The tap. Returns { ok: true, sent: true } when the text went out, { ok: true, sent: false, at8 }
  * when it waits for 8 AM their time, or { error }.
+ * `campaign` 'fbad' is the Facebook ad campaign (Thomas, 2026-12-12): text 1 is a picture of their own
+ * Facebook ad with "Hey, is this your facebook ad?" in place of "Is this COMPANY NAME?". Everything
+ * else (the checks, the hours, the reading of their answer) is the same as "I know them". The lead
+ * is marked with its campaign, so Results can show each campaign's own funnel.
  * @param {number} leadId @param {string} by the owner's name
- * @param {{ now?: Date, send?: any }} [opts]
+ * @param {{ now?: Date, send?: any, campaign?: string, fetcher?: typeof fetch }} [opts]
  */
-export async function knowThem(leadId, by, { now = new Date(), send } = {}) {
-  const [lead] = await sql`select id, business, phone, status, post_text from leads where id = ${leadId}`;
+export async function knowThem(leadId, by, { now = new Date(), send, campaign = '', fetcher } = {}) {
+  const [lead] = await sql`select id, business, phone, status, post_text, ad_image_url from leads where id = ${leadId}`;
   if (!lead) return { error: 'That lead is gone.' };
   const why = await introRefusal(lead);
   if (why) return { error: why };
+  const ad = campaign === AD_CAMPAIGN;
+  const token = ad ? await adPictureToken(lead, fetcher ? { fetcher } : {}) : '';
+  if (ad && !token) return { error: "There is no picture of this business's ad to send (Facebook no longer serves it), so nothing was sent." };
+  const pictures = token ? [adPictureUrl(token)] : [];
   // A Spanish ad gets the Spanish question (and, when they answer, the Spanish intro: lib/inbound.js).
-  const body = isSpanish(lead.post_text) ? introText(FIRST_TEXT_ES, lead.business) : introText((await firstTemplate()).text, lead.business);
+  const spanish = isSpanish(lead.post_text);
+  const body = ad ? (spanish ? AD_FIRST_TEXT_ES : AD_FIRST_TEXT) : spanish ? introText(FIRST_TEXT_ES, lead.business) : introText((await firstTemplate()).text, lead.business);
   const phone = tenDigits(lead.phone) || '';
   const now8 = textingHours(now, phone) || (await isTestPhone(phone));
+  // Marked before the text goes: Twilio fetches the ad picture only for a lead in the campaign.
+  await sql`update leads set campaign = ${ad ? AD_CAMPAIGN : null} where id = ${leadId}`;
   const mark = async () => {
     await addTag(leadId, 'ai-outreach-eligible', { by });
     await sql`insert into activities (lead_id, outcome, notes, by) values (${leadId}, 'know_them', ${body.slice(0, 200)}, ${by})`;
     await addNote(
       leadId,
-      `Marked "I know them": ${by} knows this business personally, so the bot asks if it is them, then sends the intro with three Animated examples when they answer.`,
+      ad
+        ? `Facebook ad campaign: ${by} texted a picture of their own Facebook ad, asking if it is theirs. When they say yes, the bot offers to send three Animated examples and sends them on their yes.`
+        : `Marked "I know them": ${by} knows this business personally, so the bot asks if it is them, then sends the intro with three Animated examples when they answer.`,
       { by },
     );
     await worked(leadId, by, 'text');
   };
   if (!now8) {
     // After hours where they are: it waits in the bot's queue and goes with its first run after 8 AM.
-    await sql`insert into bot_drafts (lead_id, kind, body, status) values (${leadId}, 'intro', ${body}, 'queued')`;
+    await sql`insert into bot_drafts (lead_id, kind, body, status, after) values (${leadId}, 'intro', ${body}, 'queued', ${pictures.length ? sql.json({ adPicture: pictures[0] }) : null})`;
     await mark();
     return { ok: true, sent: false, botOn: (await botMode()) === 'on' };
   }
-  const res = /** @type {{ ok?: boolean, error?: string }} */ (await deliver(leadId, body, { by, intro: true, ...(send && { send }) }));
+  const res = /** @type {{ ok?: boolean, error?: string }} */ (await deliver(leadId, body, { by, intro: true, pictures, ...(send && { send }) }));
   if (!res.ok) return { error: res.error || 'The text did not go out.' };
   await mark();
   return { ok: true, sent: true };

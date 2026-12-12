@@ -22,9 +22,9 @@ const when = (/** @type {string} */ at) =>
 /**
  * The funnel's piece (`fun`) and the words beside it (`info`) come from components/TextPipe.js; the
  * button and the list go under the words, so the funnel stays one piece and just grows taller.
- * @param {{ point: string, days: number, period?: number | null, count: number, label: string, className: string, style?: any, fun: any, info: any }} props
+ * @param {{ point: string, days: number, period?: number | null, campaign?: string, count: number, label: string, className: string, style?: any, fun: any, info: any }} props
  */
-export default function PipePeople({ point, days, period = null, count, label, className, style, fun, info }) {
+export default function PipePeople({ point, days, period = null, campaign = 'warm', count, label, className, style, fun, info }) {
   const [open, setOpen] = useState(false);
   /** @type {[any, Function]} */
   const [got, setGot] = useState(null);
@@ -36,7 +36,7 @@ export default function PipePeople({ point, days, period = null, count, label, c
     setOpen(next);
     if (next && (!got || got.error))
       start(async () => {
-        setGot(await textPointPeople(point, days, period));
+        setGot(await textPointPeople(point, days, period, campaign));
       });
   };
   const panel = `tp-people-${point}`;

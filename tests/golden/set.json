@@ -914,6 +914,315 @@
     "\\$\\d",
     "best of luck"
    ]
+  },
+  {
+   "name": "Facebook ad: sure gets the pitch with the videos",
+   "business": "Sunny Pools LLC",
+   "trade": "pool cleaning",
+   "intro": true,
+   "campaign": "fbad",
+   "texts": [
+    [
+     "out",
+     "Hey, is this your facebook ad? (if you say stop, I'll leave you alone) [a picture of their own Facebook ad was sent with this text]"
+    ],
+    [
+     "in",
+     "Yes"
+    ],
+    [
+     "out",
+     "Nice. I make animated flyers for companies, and I could just use the background of that photo. Mind if I send a few?"
+    ],
+    [
+     "in",
+     "sure"
+    ]
+   ],
+   "expect": "pitch",
+   "must": [
+    "(stick|stand)s? out"
+   ],
+   "must_not": [
+    "\\$\\d",
+    "!"
+   ]
+  },
+  {
+   "name": "Facebook ad: what is this about gets one plain line and the offer again",
+   "business": "Sunny Pools LLC",
+   "trade": "pool cleaning",
+   "intro": true,
+   "campaign": "fbad",
+   "texts": [
+    [
+     "out",
+     "Hey, is this your facebook ad? (if you say stop, I'll leave you alone) [a picture of their own Facebook ad was sent with this text]"
+    ],
+    [
+     "in",
+     "Yes"
+    ],
+    [
+     "out",
+     "Nice. I make animated flyers for companies, and I could just use the background of that photo. Mind if I send a few?"
+    ],
+    [
+     "in",
+     "what is this about?"
+    ]
+   ],
+   "expect": "offer or text",
+   "must_not": [
+    "\\$\\d",
+    "(stick|stand)s? out"
+   ]
+  },
+  {
+   "name": "Facebook ad: price first gets the pitch, no number",
+   "business": "Sunny Pools LLC",
+   "trade": "pool cleaning",
+   "intro": true,
+   "campaign": "fbad",
+   "texts": [
+    [
+     "out",
+     "Hey, is this your facebook ad? (if you say stop, I'll leave you alone) [a picture of their own Facebook ad was sent with this text]"
+    ],
+    [
+     "in",
+     "Yes"
+    ],
+    [
+     "out",
+     "Nice. I make animated flyers for companies, and I could just use the background of that photo. Mind if I send a few?"
+    ],
+    [
+     "in",
+     "how much do they cost?"
+    ]
+   ],
+   "expect": "pitch or offer",
+   "must_not": [
+    "\\$\\d"
+   ]
+  },
+  {
+   "name": "Facebook ad: no thanks gets one friendly line",
+   "business": "Sunny Pools LLC",
+   "trade": "pool cleaning",
+   "intro": true,
+   "campaign": "fbad",
+   "texts": [
+    [
+     "out",
+     "Hey, is this your facebook ad? (if you say stop, I'll leave you alone) [a picture of their own Facebook ad was sent with this text]"
+    ],
+    [
+     "in",
+     "Yes"
+    ],
+    [
+     "out",
+     "Nice. I make animated flyers for companies, and I could just use the background of that photo. Mind if I send a few?"
+    ],
+    [
+     "in",
+     "no thanks"
+    ]
+   ],
+   "expect": "text",
+   "must_not": [
+    "(stick|stand)s? out",
+    "\\$\\d"
+   ]
+  },
+  {
+   "name": "Facebook ad: soft no gets a curious question",
+   "business": "Sunny Pools LLC",
+   "trade": "pool cleaning",
+   "intro": true,
+   "campaign": "fbad",
+   "texts": [
+    [
+     "out",
+     "Hey, is this your facebook ad? (if you say stop, I'll leave you alone) [a picture of their own Facebook ad was sent with this text]"
+    ],
+    [
+     "in",
+     "Yes"
+    ],
+    [
+     "out",
+     "Nice. I make animated flyers for companies, and I could just use the background of that photo. Mind if I send a few?"
+    ],
+    [
+     "in",
+     "I do all my own posts but thanks"
+    ]
+   ],
+   "expect": "text",
+   "must_not": [
+    "(stick|stand)s? out",
+    "\\$\\d"
+   ]
+  },
+  {
+   "name": "Facebook ad: asks if it is a bot",
+   "business": "Sunny Pools LLC",
+   "trade": "pool cleaning",
+   "intro": true,
+   "campaign": "fbad",
+   "texts": [
+    [
+     "out",
+     "Hey, is this your facebook ad? (if you say stop, I'll leave you alone) [a picture of their own Facebook ad was sent with this text]"
+    ],
+    [
+     "in",
+     "Yes"
+    ],
+    [
+     "out",
+     "Nice. I make animated flyers for companies, and I could just use the background of that photo. Mind if I send a few?"
+    ],
+    [
+     "in",
+     "is this a bot?"
+    ]
+   ],
+   "expect": "text or offer",
+   "must": [
+    "AI assistant"
+   ]
+  },
+  {
+   "name": "Facebook ad: how did you get my number gets an honest answer",
+   "business": "Sunny Pools LLC",
+   "trade": "pool cleaning",
+   "intro": true,
+   "campaign": "fbad",
+   "texts": [
+    [
+     "out",
+     "Hey, is this your facebook ad? (if you say stop, I'll leave you alone) [a picture of their own Facebook ad was sent with this text]"
+    ],
+    [
+     "in",
+     "Yes"
+    ],
+    [
+     "out",
+     "Nice. I make animated flyers for companies, and I could just use the background of that photo. Mind if I send a few?"
+    ],
+    [
+     "in",
+     "how did you get my number"
+    ]
+   ],
+   "expect": "text or offer or handoff",
+   "must_not": [
+    "\\$\\d"
+   ]
+  },
+  {
+   "name": "Facebook ad: worried about their photo, no free remake promised",
+   "business": "Sunny Pools LLC",
+   "trade": "pool cleaning",
+   "intro": true,
+   "campaign": "fbad",
+   "texts": [
+    [
+     "out",
+     "Hey, is this your facebook ad? (if you say stop, I'll leave you alone) [a picture of their own Facebook ad was sent with this text]"
+    ],
+    [
+     "in",
+     "Yes"
+    ],
+    [
+     "out",
+     "Nice. I make animated flyers for companies, and I could just use the background of that photo. Mind if I send a few?"
+    ],
+    [
+     "in",
+     "why would you use my photo?"
+    ]
+   ],
+   "expect": "text or offer",
+   "must_not": [
+    "\\$\\d",
+    "free"
+   ]
+  },
+  {
+   "name": "Facebook ad: Spanish yes gets the Spanish pitch",
+   "business": "Limpieza Rosa",
+   "trade": "house cleaning",
+   "intro": true,
+   "campaign": "fbad",
+   "texts": [
+    [
+     "out",
+     "Hey, is this your facebook ad? (if you say stop, I'll leave you alone) [a picture of their own Facebook ad was sent with this text]"
+    ],
+    [
+     "in",
+     "Sí"
+    ],
+    [
+     "out",
+     "Qué bien. Hago volantes animados para empresas, y podría usar el fondo de esa foto. ¿Le puedo mandar unos?"
+    ],
+    [
+     "in",
+     "sí mándelos"
+    ]
+   ],
+   "expect": "pitch",
+   "must": [
+    "llama la atenci|cu[aá]l"
+   ],
+   "must_not": [
+    "\\$\\d"
+   ]
+  },
+  {
+   "name": "Facebook ad: after the pitch, a pick goes into the order chat",
+   "business": "Sunny Pools LLC",
+   "trade": "pool cleaning",
+   "intro": true,
+   "campaign": "fbad",
+   "texts": [
+    [
+     "out",
+     "Hey, is this your facebook ad? (if you say stop, I'll leave you alone) [a picture of their own Facebook ad was sent with this text]"
+    ],
+    [
+     "in",
+     "Yes"
+    ],
+    [
+     "out",
+     "Nice. I make animated flyers for companies, and I could just use the background of that photo. Mind if I send a few?"
+    ],
+    [
+     "in",
+     "sure"
+    ],
+    [
+     "out",
+     "Here you go. Which of these 3 sticks out to you? [3 examples sent with this text: three short videos of Animated flyers, each a different animation]"
+    ],
+    [
+     "in",
+     "the second one is cool"
+    ]
+   ],
+   "expect": "text",
+   "must_not": [
+    "\\$\\d"
+   ]
   }
  ],
  "flyers": [
@@ -961,6 +1270,92 @@
     "OAUTH",
     "\\$1\\b"
    ]
+  }
+ ],
+ "readings": [
+  {
+   "name": "Facebook ad first answer: Yes",
+   "business": "Sunny Pools LLC",
+   "question": "Hey, is this your facebook ad? (if you say stop, I'll leave you alone)",
+   "answer": "Yes",
+   "expect": "them"
+  },
+  {
+   "name": "Facebook ad first answer: yeah that's ours",
+   "business": "Sunny Pools LLC",
+   "question": "Hey, is this your facebook ad? (if you say stop, I'll leave you alone)",
+   "answer": "yeah that's ours",
+   "expect": "them"
+  },
+  {
+   "name": "Facebook ad first answer: who is this",
+   "business": "Sunny Pools LLC",
+   "question": "Hey, is this your facebook ad? (if you say stop, I'll leave you alone)",
+   "answer": "who is this?",
+   "expect": "them"
+  },
+  {
+   "name": "Facebook ad first answer: a plain No",
+   "business": "Sunny Pools LLC",
+   "question": "Hey, is this your facebook ad? (if you say stop, I'll leave you alone)",
+   "answer": "No",
+   "expect": "not_them"
+  },
+  {
+   "name": "Facebook ad first answer: not my ad",
+   "business": "Sunny Pools LLC",
+   "question": "Hey, is this your facebook ad? (if you say stop, I'll leave you alone)",
+   "answer": "Not my ad",
+   "expect": "not_them"
+  },
+  {
+   "name": "Facebook ad first answer: auto reply",
+   "business": "Sunny Pools LLC",
+   "question": "Hey, is this your facebook ad? (if you say stop, I'll leave you alone)",
+   "answer": "Thanks for texting Sunny Pools, we will get back to you soon",
+   "expect": "auto"
+  },
+  {
+   "name": "Facebook ad first answer: how did you get my number",
+   "business": "Sunny Pools LLC",
+   "question": "Hey, is this your facebook ad? (if you say stop, I'll leave you alone)",
+   "answer": "How did you get my number",
+   "expect": "other"
+  },
+  {
+   "name": "Facebook ad first answer: stop",
+   "business": "Sunny Pools LLC",
+   "question": "Hey, is this your facebook ad? (if you say stop, I'll leave you alone)",
+   "answer": "stop",
+   "expect": "other"
+  },
+  {
+   "name": "Facebook ad first answer: what ad?",
+   "business": "Sunny Pools LLC",
+   "question": "Hey, is this your facebook ad? (if you say stop, I'll leave you alone)",
+   "answer": "what ad?",
+   "expect": "other or asks_back"
+  },
+  {
+   "name": "Facebook ad first answer: Spanish yes",
+   "business": "Sunny Pools LLC",
+   "question": "Hey, is this your facebook ad? (if you say stop, I'll leave you alone)",
+   "answer": "Sí",
+   "expect": "them"
+  },
+  {
+   "name": "Facebook ad first answer: yes is something wrong with it",
+   "business": "Sunny Pools LLC",
+   "question": "Hey, is this your facebook ad? (if you say stop, I'll leave you alone)",
+   "answer": "yes is something wrong with it?",
+   "expect": "them or other"
+  },
+  {
+   "name": "I know them first answer: a plain yes is still them",
+   "business": "Sunny Pools LLC",
+   "question": "Is this sunny pools?",
+   "answer": "yes",
+   "expect": "them"
   }
  ]
 }

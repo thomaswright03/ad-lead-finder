@@ -149,7 +149,9 @@ def main() -> None:
     for case in data["conversations"]:
         # The same path a real reply takes: stop words and escalations first, then Claude.
         intro = bool(case.get("intro"))  # an "I know them" conversation (the warm-up chat, then the pitch)
-        reply = tb.decide(case["business"], [tuple(t) for t in case["texts"]], ask=partial(tb.ask_claude, trade=case.get("trade"), intro=intro), known_them=intro)
+        reply = tb.decide(
+            case["business"], [tuple(t) for t in case["texts"]], ask=partial(tb.ask_claude, trade=case.get("trade"), intro=intro, campaign=case.get("campaign")), known_them=intro
+        )
         bad = check_reply(case, reply)
         failed += bool(bad)
         log.info("%s  text: %s%s", "FAIL" if bad else "ok  ", case["name"], f" ({'; '.join(bad)})" if bad else "")
@@ -158,6 +160,12 @@ def main() -> None:
         said = answer_of(reply)
         log.info("      bot: %s", said)
         report.append(("text", case["name"], bad, said))
+    for case in data.get("readings", []):  # spike: how the first answer to text 1 is read
+        got = tb.ask_reading(case["business"], case["question"], case["answer"]) or "could not run"
+        bad = [] if got in case["expect"].split(" or ") else [f"expected {case['expect']}, got {got}"]
+        failed += bool(bad)
+        log.info("%s  reading: %s (%s)", "FAIL" if bad else "ok  ", case["name"], got)
+        report.append(("reading", case["name"], bad, got))
     if not args.bot:
         from . import remake
 
