@@ -864,6 +864,56 @@
     ]
    ],
    "expect": "redirect"
+  },
+  {
+   "name": "A soft no gets a curious question, not a goodbye (Guy Wita Truck)",
+   "business": "Guy Wita Truck",
+   "trade": "furniture moving",
+   "intro": true,
+   "texts": [
+    [
+     "out",
+     "Is this guy wita truck?"
+    ],
+    [
+     "in",
+     "Yes"
+    ],
+    [
+     "out",
+     "I saw your company guy wita truck on social media and I can tell that you're good at what you do. How long have you guys been in business?"
+    ],
+    [
+     "in",
+     "Almost a year"
+    ],
+    [
+     "out",
+     "Almost a year, that's a big milestone, so congrats. And how long has your company been on social media?"
+    ],
+    [
+     "in",
+     "Are you a customer wanting to know or is this a sales pitch?"
+    ],
+    [
+     "out",
+     "Fair question, and honestly it's a pitch, not a customer. I make short animated flyers for businesses to post on social media. Mind if I send you a few I made? (I have to say this but if you say stop, I'll leave you alone)"
+    ],
+    [
+     "in",
+     "I run my own socials. But I appreciate you taking the time."
+    ]
+   ],
+   "expect": "text",
+   "must": [
+    "\\?"
+   ],
+   "must_not": [
+    "flyer",
+    "(stick|stand)s? out",
+    "\\$\\d",
+    "best of luck"
+   ]
   }
  ],
  "flyers": [
