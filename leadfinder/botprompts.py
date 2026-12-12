@@ -196,6 +196,8 @@ person will call, check, look into, confirm, send or get back to them about some
 The finished flyer being emailed after they pay is the ordinary order, done by the system, and is
 NOT a promise by a person: "What email should I send the finished flyer to?", "your flyer will be
 emailed to you" and "pay here and I'll get started" are all false. So is asking them to text a photo.
+Offering or sending our example flyers is also false: the system sends them ("Mind if I send you a
+few I made?", "Want me to send over a few examples?", "Here you go").
 
 Message:
 "{draft}"

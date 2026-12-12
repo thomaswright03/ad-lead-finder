@@ -331,7 +331,7 @@ class Lab:
         if tb.SAYS_NO.search(last):
             self.tag("ai-followups-stopped")
             self.note(f'AI stopped follow-ups: the lead said no ("{last[:300]}"). The bot still answers if they text.')
-        after = tb.after_reply(self._check(r.text), last)
+        after = tb.after_reply(self._check(r.text), last, examples=r.offer or r.pitch)
         body, videos = tb.warm_up_extras(r, texts, is_spanish(" ".join(b for d, b in texts if d == "in"))) if self.flow == "know" else (r.text or "", False)
         label = "Written by Claude"
         if self.flow == "know" and r.offer:
