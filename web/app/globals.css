@@ -2863,6 +2863,11 @@ input[type='file'] {
   color: var(--warn-ink);
   background: var(--warn-bg);
 }
+/* Interested, never bought: a polite no after the examples (call only), next to "Went quiet". */
+.pill.polite-no {
+  color: var(--warn-ink);
+  background: var(--warn-bg);
+}
 .area-table {
   margin: var(--space-3) 0;
   font-variant-numeric: tabular-nums;

@@ -30,6 +30,9 @@ export default async function CloserPage() {
   const almost = rows.filter((/** @type {any} */ r) => !r.taken_by && r.almost_at);
   const callNow = almost.filter((/** @type {any} */ r) => almostDue(r.almost_at));
   const soon = almost.filter((/** @type {any} */ r) => !almostDue(r.almost_at));
+  // One list (Thomas, 2026-12-12): both kinds together, longest waiting first.
+  const waited = (/** @type {any} */ r) => new Date(r.almost_at || r.last_at).getTime();
+  const ready = [...callNow, ...open].sort((x, y) => waited(x) - waited(y));
   // A taken almost-bought lead keeps its Not interested status until the call is logged.
   const taken = rows.filter((/** @type {any} */ r) => r.taken_by && !r.paid && (r.almost_at || !['sold', 'do_not_call', 'not_interested', 'bad_number'].includes(r.status)));
   const won = rows.filter((/** @type {any} */ r) => r.taken_by && (r.paid || r.status === 'sold'));
@@ -46,8 +49,10 @@ export default async function CloserPage() {
           <div className="muted">{[r.trade, r.city].filter(Boolean).join(' · ')}</div>
         </td>
         <td>
-          <span className="pill">{r.almost_at ? `Almost bought: said no after the examples, ${fmtTime(r.almost_at)}` : whyListed({ tags: r.tags, lastAt: r.last_at })}</span>
-          {r.almost_at && <div className="muted">Call only. The bot said goodbye, so no texts.</div>}
+          <span className={r.almost_at ? 'pill polite-no' : 'pill'}>{r.almost_at ? 'Polite no' : 'Went quiet'}</span>
+          <div className="muted">
+            {r.almost_at ? `Said no after the examples, ${fmtTime(r.almost_at)}. Call only: the bot said goodbye, so no texts.` : whyListed({ tags: r.tags, lastAt: r.last_at })}
+          </div>
           {r.intro && <div className="muted">From an "I know them" text</div>}
         </td>
         <td className="closer-said">
@@ -98,28 +103,25 @@ export default async function CloserPage() {
           <div>
             <h1>Interested, never bought</h1>
             <p className="muted">
-              They texted back and showed interest, then went quiet for {QUIET_DAYS}+ days without buying. Take one to make it yours: call or text it and close it. A sale on a lead
-              you took is yours, at your closer share.
+              Businesses that showed real interest and did not buy. Two kinds, each with its tag: <b>Went quiet</b> (texted back, then nothing for {QUIET_DAYS}+ days; call or text)
+              and <b>Polite no</b> (looked at the examples, kept talking, then said no and the bot said goodbye; call only, {ALMOST_DAYS} days later). Take one to make it yours. A
+              sale on a lead you took is yours, at your closer share.
             </p>
           </div>
           <div className="progress">
-            <b>{open.length}</b>
+            <b>{ready.length}</b>
             <span>ready to take</span>
             <br />
             <small>{mine.length} yours in progress</small>
           </div>
         </div>
-        <h2 id="almost">Call back: almost bought</h2>
-        <p className="muted">
-          They looked at the examples, kept talking, then said a polite no and the bot said goodbye. Call them {ALMOST_DAYS} days later. Do not text: a call from a person is the
-          follow-up.
-        </p>
-        {callNow.length ? (
-          <Table list={callNow} take last="Take it, then call" />
+        <h2>Ready to take</h2>
+        {ready.length ? (
+          <Table list={ready} take last="Take" />
         ) : (
           <p className="empty">
-            <b>No calls due.</b>
-            {soon.length > 0 && ` ${soon.length} coming up below.`}
+            <b>Nobody here right now.</b>
+            <br />A business shows up once it texted back twice (or got the pay link) and went quiet for {QUIET_DAYS} days, or {ALMOST_DAYS} days after a polite no.
           </p>
         )}
         {soon.length > 0 && (
@@ -127,15 +129,6 @@ export default async function CloserPage() {
             <h3>Coming up</h3>
             <Table list={soon} wait last="Call day" />
           </>
-        )}
-        <h2>Interested, went quiet: ready to take</h2>
-        {open.length ? (
-          <Table list={open} take last="Take" />
-        ) : (
-          <p className="empty">
-            <b>Nobody here right now.</b>
-            <br />A business shows up once it texted back twice (or got the pay link) and then went quiet for {QUIET_DAYS} days after the bot&apos;s last nudge.
-          </p>
         )}
         {taken.length > 0 && (
           <>
@@ -151,7 +144,7 @@ export default async function CloserPage() {
         )}
         <p className="muted" style={{ marginTop: 'var(--space-4)' }}>
           Never here: leads that only got a first text and never answered with interest, leads that said a hard no or asked to stop, and leads that paid. A polite no after the
-          examples goes under Call back. The owner&apos;s &quot;I know them&quot; leads stay his alone until they show interest and go quiet.
+          examples is here too, tagged Polite no. The owner&apos;s &quot;I know them&quot; leads stay his alone until they show interest and go quiet.
         </p>
       </main>
     </>
