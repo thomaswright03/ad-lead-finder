@@ -25,6 +25,8 @@ export const TABS = {
     // Thomas, 2026-12-11: texted back with interest, went quiet, never bought. Drew takes and closes them (lib/closer.js).
     ['closer', 'Interested, never bought', '/closer'],
     ['emails', 'Emails', '/emails'],
+    // Thomas, 2026-12-12: the owner says what he would have sent in place of the bot's replies (app/training).
+    ['training', 'Training', '/training'],
   ],
   flyer: [['flyers', 'Orders and flyers', '/flyers']],
   payout: [['payouts', 'Payouts', '/payouts']],
@@ -83,6 +85,8 @@ export const SALES_HIDDEN_TABS = [
   'client',
 ];
 export const SALES_HIDDEN_STEPS = ['find', 'flyer'];
+/** Only the owner gets these tabs: not partners, not salespeople. */
+export const OWNER_ONLY_TABS = ['training'];
 /** Only salespeople get this tab: the owner and partners have Bot and Needs you. */
 const SALES_ONLY_TABS = ['needs'];
 /** A salesperson's own names for shared tabs: they see only their own conversations. */
@@ -95,6 +99,7 @@ export const tabsFor = (place, level) => {
   /** @type {Record<string, string>} */
   const names = SALES_LABELS;
   return (all[place] || [])
+    .filter((/** @type {string[]} */ [key]) => level === 'owner' || !OWNER_ONLY_TABS.includes(key))
     .filter((/** @type {string[]} */ [key]) => (level === 'sales' ? !SALES_HIDDEN_TABS.includes(key) : !SALES_ONLY_TABS.includes(key)))
     .map((/** @type {string[]} */ [key, label, href]) => [key, level === 'sales' ? names[key] || label : label, href]);
 };

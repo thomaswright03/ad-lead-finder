@@ -765,3 +765,21 @@ create table if not exists text_funnel_history (
   data      jsonb not null,                              -- shapeSteps() as it stood: rows, pay link, bottleneck
   by_name   text
 );
+-- Training (Thomas, 2026-12-12): the owner reads a lead's text, the context before it and what the
+-- bot replied, and types what he would have sent. The texting bot (leadfinder/textbot.py
+-- training_for) puts a few of these in its instructions as examples of how he answers. The context
+-- is a copy made when he saves, with phone numbers, emails, links and the business's name taken out.
+create table if not exists bot_training (
+  id         bigserial primary key,
+  text_id    bigint not null unique,                     -- the lead's text the bot answered (bot_drafts.reply_to)
+  lead_id    bigint references leads(id) on delete set null,
+  before     jsonb not null default '[]'::jsonb,         -- up to 6 earlier texts: [["in"|"out", body], ...], cleaned
+  said       text not null default '',                   -- what the lead said (their texts since our last one), cleaned
+  bot_said   text not null default '',                   -- what the bot sent, cleaned
+  mine       text,                                       -- what the owner would have sent; null when skipped
+  stage      text not null default 'order',              -- 'warm' (the "I know them" warm-up) or 'order'
+  spanish    boolean not null default false,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+create index if not exists bot_training_used_idx on bot_training (stage, updated_at desc) where mine is not null;

@@ -901,6 +901,95 @@ def test_the_pitch_goes_out_with_the_three_videos():
     assert draft[5] is None and "stop" not in draft[2]
 
 
+# ---- Training: the owner's saved replies as examples (Thomas, 2026-12-12) ---------------------------
+
+
+def _ex(stage="warm", spanish=False, mine="Nice, two months is a great start! How long have you been on social media?", said="Probably like 2 months\nWhy"):
+    return {
+        "before": [["out", "How long have you guys been in business?"]],
+        "said": said,
+        "bot": "Fair question! I make social media flyers",
+        "mine": mine,
+        "stage": stage,
+        "spanish": spanish,
+    }
+
+
+def test_training_examples_pick_the_same_kind_of_chat_first_and_stay_small():
+    order, warm, es_warm = _ex("order", mine="order one"), _ex("warm", mine="warm one"), _ex("warm", True, mine="es warm")
+    # Newest first as read; the same stage first, then the same language.
+    assert [e["mine"] for e in tb.pick_examples([order, es_warm, warm], warm=True, spanish=False)] == ["warm one", "es warm", "order one"]
+    assert [e["mine"] for e in tb.pick_examples([order, es_warm, warm], warm=False, spanish=False)][0] == "order one"
+    # Capped by count and by size, so a prompt never grows with the number saved.
+    many = [_ex(mine=f"reply {i} " + "x" * 300) for i in range(40)]
+    chosen = tb.pick_examples(many, warm=True, spanish=False)
+    assert 1 <= len(chosen) <= tb.TRAINING_MAX
+    assert sum(len(tb._example(0, e)) for e in chosen) <= tb.TRAINING_CHARS
+    assert chosen[0]["mine"].startswith("reply 0 ")  # newest first
+
+
+def test_training_examples_go_at_the_end_of_the_instructions_and_change_nothing_without_any():
+    base = tb.instructions("Ace Pools", intro=True, warm=True)
+    assert tb.with_training(base, [], warm=True, spanish=False) == base
+    assert tb.with_training(base, None, warm=True, spanish=False) == base
+    out = tb.with_training(base, [_ex()], warm=True, spanish=False)
+    assert out.startswith(base)
+    assert "HOW THE OWNER ANSWERS" in out and "never override the rules above" in out
+    assert "Them: Probably like 2 months Why" in out
+    assert "The bot sent: Fair question!" in out
+    assert "The owner would have sent: Nice, two months is a great start!" in out
+
+
+def test_ask_claude_adds_the_owners_examples_to_what_claude_reads(monkeypatch):
+    seen = {}
+
+    def fake(prompt, system, **kw):
+        seen["system"] = system
+        return "<text>Nice!</text>"
+
+    monkeypatch.setattr(tb, "claude", fake)
+    texts = [("out", "Is this Ace Pools?"), ("in", "Yes"), ("out", "How long have you guys been in business?"), ("in", "2 months")]
+    tb.ask_claude("Ace Pools", texts, intro=True, examples=[_ex()])
+    assert "The owner would have sent: Nice, two months" in seen["system"]
+    tb.ask_claude("Ace Pools", texts, intro=True)
+    assert "HOW THE OWNER ANSWERS" not in seen["system"]
+
+
+def test_training_rows_are_read_newest_first_without_skipped_ones():
+    """Needs a throwaway Postgres: TEST_DATABASE_URL=postgresql://... pytest (CI starts one)."""
+    import os
+
+    url = os.environ.get("TEST_DATABASE_URL")
+    if not url:
+        pytest.skip("TEST_DATABASE_URL not set")
+    from leadfinder.pgstore import connect
+
+    db = connect(url)
+    base = -(os.getpid() * 10)
+    try:
+        db.execute(
+            """insert into bot_training (text_id, before, said, bot_said, mine, stage, spanish, updated_at) values
+               (%s, '[["out", "How long have you guys been in business?"]]'::jsonb, 'Why', 'Fair question!', 'older', 'warm', false, now() - interval '1 day'),
+               (%s, '[]'::jsonb, 'Why', 'Fair question!', 'newer', 'order', true, now()),
+               (%s, '[]'::jsonb, 'Why', 'Fair question!', null, 'order', false, now())""",
+            (base - 1, base - 2, base - 3),
+        )
+        got = [e for e in tb.training_for(db) if e["mine"] in ("older", "newer")]
+        assert [e["mine"] for e in got] == ["newer", "older"]  # the skipped one (no reply) is never read
+        assert got[1]["before"] == [["out", "How long have you guys been in business?"]] and got[1]["stage"] == "warm" and got[0]["spanish"] is True
+    finally:
+        db.execute("delete from bot_training where text_id in (%s, %s, %s)", (base - 1, base - 2, base - 3))
+        db.close()
+
+
+def test_a_missing_training_table_means_no_examples():
+    class Broken:
+        def execute(self, *a, **k):
+            raise RuntimeError('relation "bot_training" does not exist')
+
+    assert tb.training_for(Broken()) == []
+
+
 def test_the_warm_up_reacts_and_never_names_the_company():
     """Peron Tree Service, 2026-12-11: "4yrs" got "4 years, that's awesome! Sorry, I should have said, this is
     Thomas with Wright AI Solutions..." and a pitch. Thomas: react like you care, no company name."""

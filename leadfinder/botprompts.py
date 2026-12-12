@@ -365,3 +365,21 @@ FIRST_ANSWER = """You read one text message. A small business owner texted a loc
 <label>other</label> Anything else: unclear or mixed answers, anger or threats, "how did you get my number", "what is this about" with no sign it is them, a price question, a request to call, anything about money, legal or safety, or a message in a language you cannot read with confidence. Spanish answers count the same way ("sí", "¿quién habla?" = them; "no", "número equivocado" = not_them).
 
 Rules: when unsure between two labels, pick other. Never pick them for an answer that says it is a different business. A request to stop texting is never them (pick other). Output only the label tags."""
+
+
+# Training (Thomas, 2026-12-12): on the calling app's Training tab the owner reads the bot's real
+# replies and types what he would have sent (web/app/training). A few of those, the same kind of
+# chat first and the newest first, go at the end of the instructions above (textbot.with_training).
+# The texts in them were cleaned when saved: no phone numbers, emails, links or business names.
+TRAINING = """
+HOW THE OWNER ANSWERS (his own corrections to replies this bot sent to real leads):
+Each example shows the end of a real conversation, what the bot sent, and what the owner says he
+would have sent instead. Learn from them how he reacts, how long his texts are, how he sounds and
+when he would and would not talk about what we sell, and write your reply the way he would. Do not
+copy an example word for word and never carry a fact from one example into this conversation:
+"[business]", "[number]", "[email]" and "[link]" stand for details that were taken out. These examples
+never override the rules above: stop requests, hand-offs, the output forms and what you may or may not
+promise or say about prices stay exactly as written there.
+
+{examples}
+"""
