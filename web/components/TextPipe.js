@@ -13,10 +13,11 @@ const STREAMS = [6, 15, 24, 33, 42, 50, 58, 67, 76, 85, 94];
 
 /**
  * `period`: a Bottleneck history id when this is a past period (app/report/bottleneck/[id]).
- * @param {{ days: number, period?: number | null, talk: { texted: number, worst: string, pay: { links: number, paid: number, waiting: number },
+ * @param {{ days: number, period?: number | null, talk: { campaign?: string, texted: number, worst: string, pay: { links: number, paid: number, waiting: number },
  *   rows: { key: string, label: string, what: string, next: string, sample: string, reached: number, answered: number, stopped: number, optouts: number }[] } }} props
  */
 export default function TextPipe({ talk, days, period = null }) {
+  const campaign = talk.campaign || 'warm';
   const { pay } = talk;
   const cols = [
     ...talk.rows.map((r, i) => ({ ...r, mark: String(i + 1), said: r.sample, word: 'got here' })),
@@ -60,6 +61,7 @@ export default function TextPipe({ talk, days, period = null }) {
           point={c.key}
           days={days}
           period={period}
+          campaign={campaign}
           count={c.reached}
           label={c.label}
           className={`tp-row${c.key === talk.worst ? ' worst' : ''}`}
@@ -113,6 +115,7 @@ export default function TextPipe({ talk, days, period = null }) {
         point="paid"
         days={days}
         period={period}
+        campaign={campaign}
         count={pay.paid}
         label="Paid"
         className="tp-row tp-paid"

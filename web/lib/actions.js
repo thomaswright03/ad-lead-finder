@@ -1284,7 +1284,8 @@ export async function knowThemAction(_prev, form) {
   const id = Number(form.get('lead_id'));
   if (!id) return { error: 'No lead.' };
   await botTables();
-  const res = await knowThem(id, await who());
+  // The Facebook ad campaign button sends campaign=fbad (Thomas, 2026-12-12); "I know them" sends none.
+  const res = await knowThem(id, await who(), { campaign: form.get('campaign') === 'fbad' ? 'fbad' : '' });
   revalidatePath('/', 'layout');
   return res;
 }
@@ -1353,8 +1354,11 @@ export async function resetTextFunnel(_prev, form) {
   const pin = await checkPin(form.get('pin'));
   if (!pin.ok) return { error: pin.error };
   const { resetFunnel } = await import('./textSteps');
-  await resetFunnel(await who());
-  console.log(`Text funnel reset by ${await who()}`);
+  const { campaignOf } = await import('./textStepsRules');
+  // Each text campaign has its own funnel: only the one shown is reset (Thomas, 2026-12-12).
+  const campaign = campaignOf(form.get('campaign'));
+  await resetFunnel(await who(), new Date(), campaign.key);
+  console.log(`Text funnel (${campaign.key}) reset by ${await who()}`);
   revalidatePath('/report');
   return { ok: 'Reset. The funnel as it stood is saved in Bottleneck history, and it now counts leads first texted from now on.' };
 }
@@ -1363,9 +1367,10 @@ export async function resetTextFunnel(_prev, form) {
  * Who got to one stretch of "Where text conversations stop" (Thomas, 2026-12-12), read only when it
  * is opened. Owner and partners, like the funnel itself (it names real conversations).
  * `period` is a Bottleneck history id when the list is for a past period.
- * @param {string} key @param {number} days @param {number | null} [period]
+ * `campaign`: which text campaign's funnel (lib/textStepsRules.js CAMPAIGNS).
+ * @param {string} key @param {number} days @param {number | null} [period] @param {string} [campaign]
  */
-export async function textPointPeople(key, days, period = null) {
+export async function textPointPeople(key, days, period = null, campaign = 'warm') {
   await requireAuth();
   const { seenLevel } = await import('./access');
   if ((await seenLevel()) === 'sales') return { error: 'Only the owner and partners can see this.' };
@@ -1373,7 +1378,7 @@ export async function textPointPeople(key, days, period = null) {
   const span = WINDOWS.some(([d]) => d === Number(days)) ? Number(days) : 30;
   const { pointPeople } = await import('./textSteps');
   try {
-    const got = await pointPeople(String(key), span, period ? Number(period) : null);
+    const got = await pointPeople(String(key), span, period ? Number(period) : null, String(campaign || 'warm'));
     return got || { error: 'Unknown step.' };
   } catch (e) {
     console.error('Who got to this step not read:', /** @type {Error} */ (e).message);

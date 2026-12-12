@@ -823,3 +823,10 @@ create table if not exists bot_training (
   updated_at timestamptz not null default now()
 );
 create index if not exists bot_training_used_idx on bot_training (stage, updated_at desc) where mine is not null;
+
+-- Text campaigns (Thomas, 2026-12-12): which first text a lead got. Null is the usual one ("Is this
+-- COMPANY NAME?", the warm-up chat, or the older call texts); 'fbad' is the Facebook ad campaign (a
+-- picture of their own ad, "Hey, is this your facebook ad?"), set by web/lib/knowThem.js. Results shows
+-- each campaign's own funnel and Bottleneck history (web/lib/textSteps.js); the bot reads it too.
+alter table leads add column if not exists campaign text;
+alter table text_funnel_history add column if not exists campaign text;

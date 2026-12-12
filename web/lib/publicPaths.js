@@ -26,6 +26,7 @@ const PUBLIC_PREFIXES = [
   '/api/twilio/', // Twilio's signature
   '/api/email/', // Resend's signature, or a signed unsubscribe token
   '/api/bot/', // one-time job token
+  '/api/adpic/', // a lead's own Facebook ad picture for Twilio: long random token, Facebook ad campaign leads only
   '/_next/', // the app's own scripts and styles
 ];
 // Plain files from public/ (pictures, fonts). No page or action has an address ending like this.

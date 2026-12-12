@@ -200,12 +200,12 @@ class PgStore:
         from .enrich import messenger_link
 
         ad = lead.ad
-        self.db.execute(
+        row = self.db.execute(
             """insert into leads (page_id, business, kind, phone, phone_source, local_number, email,
                  trade, city, lazy_score, lazy_reasons, days_running, active_ads, page_likes,
                  ad_image_url, ad_library_url, page_url, messenger_url, post_text, message, button)
                values (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)
-               on conflict (page_id) do nothing""",
+               on conflict (page_id) do nothing returning id""",
             (
                 ad.page_id,
                 ad.page_name,
@@ -229,8 +229,47 @@ class PgStore:
                 getattr(lead, "message", "") or None,
                 ad.cta_text or ad.cta_type or None,
             ),
-        )
+        ).fetchone()
+        if row and kind == "call" and ad.image_urls:
+            self.save_ad_picture(row[0], ad.image_urls[0])
+
+    def save_ad_picture(self, lead_id: int, url: str, download=None) -> bool:
+        """Keeps a small copy of the lead's ad picture (lead_pictures) for the Facebook ad text campaign
+        (Thomas, 2026-12-12: text 1 is a picture of their own ad). Facebook's picture addresses expire,
+        so the copy is made now, while the address still works. Shrunk to about 50 KB (720 px wide JPEG)
+        to keep the free database small. A failed download only means the campaign can't use this lead."""
+        if download is None:
+            from .scorer import download_image as download
+        try:
+            got = download(url, max_bytes=8_000_000)
+            if not got:
+                return False
+            small = shrink_picture(got[0])
+            if not small:
+                return False
+            self.db.execute("insert into lead_pictures (lead_id, media_type, data) values (%s, 'image/jpeg', %s)", (lead_id, small))
+            return True
+        except Exception as e:  # noqa: BLE001  never let a picture stop the lead search
+            log.warning("ad picture for lead %s not saved: %s", lead_id, e)
+            return False
 
     def used_photos(self) -> set[str]:
         """Stock photo pages that flyers already use, so no two businesses get the same photo."""
         return {r[0] for r in self.db.execute("select flyer_photo_url from leads where flyer_photo_url is not null")}
+
+
+def shrink_picture(data: bytes, width: int = 720, quality: int = 70) -> bytes | None:
+    """A JPEG at most `width` pixels wide (about 40-70 KB), for a picture text. None when it is not a picture."""
+    import io
+
+    from PIL import Image, UnidentifiedImageError
+
+    try:
+        img: Image.Image = Image.open(io.BytesIO(data)).convert("RGB")
+    except (UnidentifiedImageError, OSError, ValueError):
+        return None
+    if img.width > width:
+        img = img.resize((width, round(img.height * width / img.width)), Image.Resampling.LANCZOS)
+    out = io.BytesIO()
+    img.save(out, "JPEG", quality=quality, optimize=True, progressive=True)
+    return out.getvalue()

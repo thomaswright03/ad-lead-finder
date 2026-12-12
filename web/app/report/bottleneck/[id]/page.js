@@ -40,7 +40,7 @@ export default async function PastBottleneck({ params }) {
         </p>
         <section className="rs-funnel rs-talk">
           <h1>
-            Bottleneck: {day(past.from_at)} to {day(past.to_at)}
+            Bottleneck{past.campaign ? ` (${past.campaign})` : ''}: {day(past.from_at)} to {day(past.to_at)}
           </h1>
           <p className="muted">Still counting: the leads first texted in this period, as far as their conversations have got now.</p>
           <p>

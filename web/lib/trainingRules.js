@@ -54,7 +54,11 @@ export function wasWarm(texts, intro) {
 }
 
 /** @param {any} p */
-const hasPictures = (p) => (Array.isArray(p) ? p.length > 0 : Boolean(p && p !== 'null'));
+// Our examples only: the picture of their own ad on text 1 of the Facebook ad campaign is not one.
+const hasPictures = (/** @type {any} */ p) => {
+  const list = Array.isArray(p) ? p : p && p !== 'null' ? [p] : [];
+  return list.some((x) => !String(x).includes('/api/adpic/'));
+};
 
 /** True when the lead's own texts read as Spanish (a rough count, like textbot's is_spanish). @param {string} said */
 export function looksSpanish(said) {

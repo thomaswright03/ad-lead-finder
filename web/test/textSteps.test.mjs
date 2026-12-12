@@ -202,3 +202,34 @@ test('the warm-up points count only "I know them" leads; Reset saves the funnel 
     await sql.end();
   }
 });
+
+test('each text campaign has its own points; the picture of their own ad is not the examples', async () => {
+  const { AD_POINTS, CAMPAIGNS, campaignOf, examplesAt, warmAt } = await import('../lib/textStepsRules.js');
+  assert.deepEqual(
+    CAMPAIGNS.map((c) => c.key),
+    ['warm', 'fbad'],
+  );
+  assert.equal(campaignOf('fbad').label, 'Facebook ad');
+  assert.equal(campaignOf('nonsense').key, 'warm');
+  assert.equal(campaignOf(null).key, 'warm');
+  assert.deepEqual(
+    AD_POINTS.map((p) => p.key),
+    ['ask', 'offer', 'examples', 'work', 'email', 'pack'],
+  );
+  assert.deepEqual(warmAt(AD_POINTS), []); // everyone in this campaign goes through every point
+  assert.equal(examplesAt(AD_POINTS), 3);
+  const ad = (/** @type {string} */ body, pics = false) => pointOf(body, pics, AD_POINTS);
+  assert.equal(ad("Hey, is this your facebook ad? (if you say stop, I'll leave you alone)"), 1);
+  assert.equal(ad('Nice. I make animated flyers for companies, and I could just use the background of that photo. Mind if I send a few?'), 2);
+  assert.equal(ad('Here you go. Which of these 3 sticks out to you?', true), 3);
+  assert.equal(ad('Good pick. Is your company running any promos or specials right now?'), 4);
+  // The usual campaign is as it was.
+  assert.equal(pointOf('Is this sunny pools?'), 1);
+  assert.equal(pointOf('x', true), EXAMPLES_AT);
+  assert.deepEqual(WARM_AT, warmAt(POINTS));
+  const shaped = shapeSteps({ texted: 0, links: 0, paid: 0, steps: [], nudges: [] }, AD_POINTS);
+  assert.deepEqual(
+    shaped.rows.map((r) => r.label),
+    AD_POINTS.map((p) => p.label),
+  );
+});

@@ -45,7 +45,7 @@ from pathlib import Path
 from typing import Any
 
 from . import usage
-from .botprompts import FACTS, FIRST_ANSWER, HANDOFF_CHECK, INTRO_EXAMPLES, REVIEW, SYSTEM, TEXT_2_EXAMPLES, TRAINING, TWO_EXAMPLES, WARM_UP
+from .botprompts import FACTS, FB_AD, FIRST_ANSWER, HANDOFF_CHECK, INTRO_EXAMPLES, REVIEW, SYSTEM, TEXT_2_EXAMPLES, TRAINING, TWO_EXAMPLES, WARM_UP
 from .botsql import (
     DIGITS,
     NEED_HELLO,
@@ -137,6 +137,12 @@ STOP_LINE = "(if you say stop, we'll leave you alone)"
 # 2026-12-11 5:50 PM); text 2, the warm-up question, has none. Added by code, never left to the AI.
 PITCH_STOP_LINE = "(I have to say this but if you say stop, I'll leave you alone)"
 PITCH_STOP_LINE_ES = "(tengo que decirlo, pero si dice alto o stop, lo dejo en paz)"
+# The stop line on text 1 of the Facebook ad campaign (Thomas, 2026-12-12; AD_FIRST_TEXT in
+# web/lib/consentWords.js). Once it went, the bot's offer and pitch need none of their own.
+AD_STOP_LINE = "(if you say stop, I'll leave you alone)"
+AD_STOP_LINE_ES = "(si dice alto o stop, lo dejo en paz)"
+# Text 1 of the Facebook ad campaign, in either language.
+AD_ASK = re.compile(r"is this your facebook ad|es este su anuncio de facebook", re.I)
 
 
 # Lyons Roofing, 2026-12-12: "you can reach our marketing department directly at marketing@..." went
@@ -197,7 +203,7 @@ def no_exclamation_points(text: str) -> str:
 
 def stop_line_given(texts: list[tuple[str, str]]) -> bool:
     """One of our texts already carried the pitch stop line."""
-    return any(d == "out" and (PITCH_STOP_LINE in b or PITCH_STOP_LINE_ES in b) for d, b in texts)
+    return any(d == "out" and (PITCH_STOP_LINE in b or PITCH_STOP_LINE_ES in b or AD_STOP_LINE in b or AD_STOP_LINE_ES in b) for d, b in texts)
 
 
 def warm_up_extras(r: Reply, texts: list[tuple[str, str]], spanish: bool = False) -> tuple[str, bool]:
@@ -228,6 +234,9 @@ def with_pitch_stop_line(text: str, spanish: bool = False) -> str:
 BOT_STYLES = ("a3", "b5", "c3")
 # What the bot reads in place of the two examples that went out with text 2 before December 11.
 PICTURES_SENT = "[2 examples sent with this text: first a picture of the Quality flyer, second a short video of the Animated flyer]"
+# What the bot reads in place of the picture of their own Facebook ad that text 1 of the Facebook ad
+# campaign carries (web/lib/adPicture.js). Not an example: warming() still holds until the pitch.
+AD_PICTURE_SENT = "[a picture of their own Facebook ad was sent with this text]"
 # What the bot reads in place of the three examples that go with the owner's "I know them" intro
 # (introPictures in web/lib/consentWords.js; files web/public/examples/intro-*.mp4).
 INTRO_PICTURES_SENT = "[3 examples sent with this text: three short videos of Animated flyers, each a different animation]"
@@ -706,9 +715,12 @@ def instructions(
     two: bool = False,
     phone: str | None = None,
     warm: bool = False,
+    campaign: str | None = None,
 ) -> str:
     """Everything the bot is told before it writes a reply. intro: the lead got the owner's "I know them" intro.
     two: the lead got the older two examples. warm: an "I know them" lead still in the warm-up chat."""
+    if warm and campaign == "fbad":
+        return FB_AD.format(sender=SENDER, name=first_name(SENDER) or "Thomas", business=business, known=known(trade, ad, phone))
     if warm:
         return WARM_UP.format(sender=SENDER, name=first_name(SENDER) or "Thomas", business=business, known=known(trade, ad, phone))
     return SYSTEM.format(sender=SENDER, business=business, site=SITE, facts=facts(code, intro=intro, two=two), known=known(trade, ad, phone), code=code or PROMO_CODE, percent=PROMO_PERCENT)
@@ -792,13 +804,14 @@ def ask_claude(
     intro: bool = False,
     phone: str | None = None,
     examples: list[dict] | None = None,
+    campaign: str | None = None,
     **kw,
 ) -> Reply:
     """The reply to a lead's latest text. `system` swaps in other instructions (the test page uses it).
     `examples`: the owner's saved replies from the Training tab (training_for), a few of which are added."""
     prompt = f"Conversation so far:\n{transcript(texts)}\n\nWrite the output now for their most recent message."
     warm = intro and warming(texts)
-    system = system or instructions(business, code, trade, ad, intro, two=got_two(texts), phone=phone, warm=warm)
+    system = system or instructions(business, code, trade, ad, intro, two=got_two(texts), phone=phone, warm=warm, campaign=campaign)
     system = with_training(system, examples, warm=warm, spanish=is_spanish(" ".join(b for d, b in texts if d == "in")))
     theirs = [b for d, b in texts if d == "in"]
     out = claude(prompt, system, **kw)
@@ -969,6 +982,15 @@ NUDGES = {
         "Sin prisa, solo tengo curiosidad por su negocio cuando tenga un momento.",
         "No se preocupe si está ocupado. Si algún día quiere contenido nuevo para sus redes sociales, contésteme aquí.",
     ),
+    # The Facebook ad campaign (Thomas, 2026-12-12): they said the ad is theirs, got the offer, went quiet. Mine.
+    ("en", "ad"): (
+        "Hey no rush. Want me to send over a few of those animated flyers?",
+        "No worries if you're busy. If you ever want fresh content for your page, just reply here.",
+    ),
+    ("es", "ad"): (
+        "Sin prisa. ¿Quiere que le mande unos de esos volantes animados?",
+        "No se preocupe si está ocupado. Si algún día quiere contenido nuevo para su página, contésteme aquí.",
+    ),
     ("en", "intro"): (
         "Hey just checking back, did any of those flyer styles catch your eye?",
         "No rush at all. Whenever you want a flyer for your business, just reply here and I'll get one going.",
@@ -1016,13 +1038,16 @@ def fixed_nudge(texts: list[tuple[str, str]], stage: int, name: str | None = Non
     """Nudge 1 or 2. ``texts`` is the conversation (thread()): whether they ever answered and which
     language it is in decide the wording."""
     replied = any(d == "in" for d, _ in texts)
-    spanish = (bool(texts) and texts[0][0] == "out" and texts[0][1].startswith(("Hola, ¿es usted ", "¿Es usted "))) or is_spanish(" ".join(b for d, b in texts if d == "in"))
+    spanish = (bool(texts) and texts[0][0] == "out" and texts[0][1].startswith(("Hola, ¿es usted ", "¿Es usted ", "¿Es este su anuncio"))) or is_spanish(
+        " ".join(b for d, b in texts if d == "in")
+    )
+    ad = bool(texts) and texts[0][0] == "out" and bool(AD_ASK.search(texts[0][1]))
     videos = any(INTRO_PICTURES_SENT in b or PICTURES_SENT in b for d, b in texts if d == "out")
     lang = "es" if spanish else "en"
     if intro and not replied:
         pair = NUDGES[(lang, "intro" if videos else "ask")]
     else:
-        pair = NUDGES[(lang, "warm")] if intro and warming(texts) else NUDGES[(lang, replied)]
+        pair = NUDGES[(lang, "ad" if ad else "warm")] if intro and warming(texts) else NUDGES[(lang, replied)]
     return Nudge(text=pair[min(max(stage, 1), 2) - 1].replace("{name}", name or nudge_name(None, None)))
 
 
@@ -1120,7 +1145,10 @@ def sent_marker(pictures) -> str:
             pictures = json.loads(pictures)
         except ValueError:
             pictures = [pictures]
-    return INTRO_PICTURES_SENT if any("/intro-" in str(p) for p in (pictures if isinstance(pictures, list) else [pictures])) else PICTURES_SENT
+    pictures = pictures if isinstance(pictures, list) else [pictures]
+    if all("/api/adpic/" in str(p) for p in pictures):  # text 1 of the Facebook ad campaign: their own ad, not our examples
+        return AD_PICTURE_SENT
+    return INTRO_PICTURES_SENT if any("/intro-" in str(p) for p in pictures) else PICTURES_SENT
 
 
 def code_for(db, lead_id: int) -> str | None:
@@ -1153,6 +1181,15 @@ def phone_for(db, lead_id: int) -> dict:
     except Exception:  # noqa: BLE001  a test stand-in without a leads table
         return {}
     return {"phone": row[0]} if row and isinstance(row[0], str) and row[0].strip() else {}
+
+
+def campaign_for(db, lead_id: int) -> dict:
+    """{"campaign": "fbad"} for a lead in the Facebook ad campaign (leads.campaign, Thomas 2026-12-12), else {}."""
+    try:
+        row = db.execute("select campaign from leads where id = %s", (lead_id,)).fetchone()
+    except Exception:  # noqa: BLE001  an older database without the column: the usual campaign
+        return {}
+    return {"campaign": row[0]} if row and row[0] == "fbad" else {}
 
 
 def intro_for(db, lead_id: int) -> bool:
@@ -1307,6 +1344,7 @@ def work(db, *, ask=ask_claude, nudge=None, check=ask_handoff, phone: str = "", 
             **({"code": code} if code else {}),
             **known_for(db, lead_id),
             **({"intro": True} if intro_for(db, lead_id) else {}),
+            **campaign_for(db, lead_id),
             **phone_for(db, lead_id),
             **({"examples": trained} if trained else {}),
         }

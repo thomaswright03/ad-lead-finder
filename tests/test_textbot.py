@@ -1040,7 +1040,7 @@ def test_no_exclamation_points_in_the_warm_up():
     assert tb.no_exclamation_points("¡Qué bueno! Wow!! Really!?") == "Qué bueno. Wow. Really?"
     told = tb.instructions("Ace Fence", intro=True, warm=True)
     assert "No exclamation points" in told
-    assert "\"4 years, nice. That's a solid run" in told and '"Here you go. Do any' in told
+    assert "\"4 years, nice. That's a solid run" in told and '"Here you go. Which of these do you' in told and "stick out to" not in told
 
 
 def test_is_this_michael_is_asked_again_not_handed_over():
