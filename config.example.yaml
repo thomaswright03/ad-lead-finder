@@ -254,6 +254,11 @@ grid_cities:
   - Surprise
   - East Valley
 
+# Each keyword is searched with this city first. When that search shows no ads, the keyword's other grid
+# cities are skipped (this run, and later runs while the probe has never shown an ad): a trade nobody
+# advertises in Phoenix is not advertised in Mesa either (Thomas, 2026-12-12). Blank = search every city.
+probe_city: Phoenix
+
 # Every Arizona town and well-known area, each searched once on its own ("Goodyear AZ"; 2026-12-12). Logged
 # out, Facebook shows only the first ~30 ads of any search, so seeing more of Arizona takes many different
 # searches; each town's first page shows different local businesses. Also used to name a lead's city.

@@ -47,20 +47,37 @@ from .store import Store
 log = logging.getLogger("leadfinder")
 
 
+def grid(cfg: dict) -> list[str]:
+    """The grid cities with the probe city (Phoenix) first, so a keyword's Phoenix search runs before its others."""
+    cities = list(cfg.get("grid_cities") or cfg.get("cities") or [""])
+    probe = cfg.get("probe_city") or ""
+    return [probe, *(c for c in cities if c != probe)] if probe in cities else cities
+
+
+def probes(cfg: dict, keywords: list[str]) -> dict[str, str]:
+    """{"appliance repair Mesa": "appliance repair Phoenix", ...}: each keyword's other grid searches, and
+    the probe search that decides whether they run (Thomas, 2026-12-12: if the Phoenix search shows no
+    ads, the same trade in smaller places will not either)."""
+    probe = cfg.get("probe_city") or ""
+    if not probe:
+        return {}
+    return {f"{kw} {c}".strip(): f"{kw} {probe}" for kw in keywords for c in grid(cfg) if c != probe}
+
+
 def build_queries(cfg: dict) -> list[str]:
     # str(): YAML reads an unquoted 480. as the number 480.0; on 2026-12-11 that searched "480.0" and
     # crashed each of those searches after its first companies.
     queries = [str(q) for q in cfg.get("queries") or [] if q is not None and str(q).strip()]
-    # Each keyword is searched with the grid cities only (grid_cities, else every city): the small
-    # towns found no ads on almost every search, while costing about 11 seconds each.
-    for kw in cfg.get("keywords") or []:
-        for city in cfg.get("grid_cities") or cfg.get("cities") or [""]:
-            queries.append(f"{kw} {city}".strip())
     # Each town once, on its own ("Goodyear AZ"): a local ad names its town, and every town's first page of
     # results shows different businesses. Logged out, Facebook shows only the first ~30 ads of a search, so
     # many different searches, not longer ones, are how more of Arizona is seen (2026-12-12).
     for town in cfg.get("towns") or []:
         queries.append(f"{town} AZ")
+    # Each keyword is searched with the grid cities only (grid_cities, else every city): the small
+    # towns found no ads on almost every search, while costing about 11 seconds each.
+    for kw in cfg.get("keywords") or []:
+        for city in grid(cfg):
+            queries.append(f"{kw} {city}".strip())
     return list(dict.fromkeys(queries))  # de-dupe, keep order
 
 
@@ -87,6 +104,9 @@ class Run:
         self.cfg, self.args, self.store, self.scorer = cfg, args, store, scorer
         self.fetch_page_ads = fetch_page_ads
         self.fetch_page_contact = fetch_page_contact
+        self.probe_of: dict[str, str] = {}  # set by main(): a keyword's other grid searches -> its probe search
+        self.empty_probes: set[str] = set()  # probe searches that showed no ads on every earlier run
+        self.skipped_by_probe = 0
         self.cities = list(dict.fromkeys([*(cfg.get("cities") or []), *(cfg.get("towns") or [])]))
         self.templates = list(cfg.get("message_templates") or DEFAULT_TEMPLATES)
         self.to_message: list[ScoredLead] = []  # no phone anywhere: message these by hand
@@ -128,6 +148,19 @@ class Run:
         """A search loaded. Recorded even when it showed no ads, so the store can rest a search that
         keeps finding nothing (before, those were never recorded and were tried first on every run)."""
         self.by_query[query]  # noqa: B018 -- touching the defaultdict creates the entry
+
+    def skip_search(self, query: str) -> bool:
+        """True for a keyword's non-probe search when its probe search showed no ads: in this run, or on
+        every earlier run (``self.empty_probes``, set from lead_searches)."""
+        probe = self.probe_of.get(query)
+        if not probe:
+            return False
+        empty_now = probe in self.by_query and not self.by_query[probe]["ads"]
+        if empty_now or (probe not in self.by_query and probe in self.empty_probes):
+            self.skipped_by_probe += 1
+            log.info("Skipping '%s': '%s' showed no ads", query, probe)
+            return True
+        return False
 
     def callable_leads(self) -> list:
         """This run's leads in the area codes we call (area-codes.json). Only these count towards
@@ -177,6 +210,7 @@ class Run:
             "target": self.daily_target,
             "ads_seen": ads_seen,
             "searches": self.searches,
+            "skipped_by_probe": self.skipped_by_probe,
             "checked": self.checked,
             "funnel": dict(self.funnel),
             "failed": dict(self.failed),
@@ -321,7 +355,13 @@ class Run:
                 log.info("    drop  %s [%s]: %s | %s", publiclog.name(ad.page_name), ", ".join(ad.page_categories or []) or "no category", why, publiclog.link(ad.ad_library_url))
         self.funnel.update(reasons)
         self.funnel["companies to look up"] += len(kept)
-        self.empty_streak = 0 if kept else self.empty_streak + 1
+        # A search that showed no ads at all does not count towards the dry streak: it costs a few seconds,
+        # rests a week after two empties, and new trades are often empty (12-12 test: 48 of 68 searches
+        # showed no ads and stopped the run after 26 minutes, before it reached any town search).
+        if kept:
+            self.empty_streak = 0
+        elif new_ads:
+            self.empty_streak += 1
         return kept
 
     def _fail(self, ad: Ad, reason: str, detail: str, remember: bool = True) -> None:
@@ -409,6 +449,33 @@ class Run:
             self.by_query[l.ad.search_query]["leads"] += 1
 
 
+def learned_searches(cfg: dict, store) -> list[str]:
+    """Searches learned from earlier runs' ads (leadfinder/ideas.py); their towns also name a lead's city."""
+    if not hasattr(store, "db"):
+        return []
+    try:
+        learned = ideas.queries(store.db, grid(cfg))
+    except Exception as e:  # noqa: BLE001  the ideas are extra; the configured searches still run
+        log.warning("Could not read the learned search ideas: %s", str(e).splitlines()[0][:200] if str(e) else e)
+        return []
+    if learned:
+        log.info("Learned search ideas: %d searches", len(learned))
+        cfg["towns"] = [*(cfg.get("towns") or []), *(q[:-3] for q in learned if q.endswith(" AZ"))]
+    return learned
+
+
+def save_ideas(cfg: dict, store, run, ads) -> None:
+    """New search ideas from this run's ads (leadfinder/ideas.py)."""
+    if not hasattr(store, "db"):
+        return
+    known = {w.lower() for w in [*(cfg.get("keywords") or []), *(cfg.get("towns") or []), *(cfg.get("cities") or [])]}
+    trades, towns = ideas.collect([lead.ad for lead in [*run.leads, *run.to_message]], ads, known)
+    try:
+        log.info("New search ideas from this run's ads: %d", ideas.save(store.db, trades, towns))
+    except Exception as e:  # noqa: BLE001
+        log.warning("Could not save the new search ideas: %s", str(e).splitlines()[0][:200] if str(e) else e)
+
+
 def main() -> None:
     ap = argparse.ArgumentParser(prog="leadfinder")
     ap.add_argument("--config", default="config.yaml")
@@ -457,17 +524,14 @@ def main() -> None:
             use_refusal_fallback=ai.get("use_refusal_fallback", True),
         )
 
-    if hasattr(store, "db"):  # searches learned from earlier runs' ads (leadfinder/ideas.py)
-        try:
-            learned = ideas.queries(store.db, cfg.get("grid_cities") or [])
-        except Exception as e:  # noqa: BLE001  the ideas are extra; the configured searches still run
-            log.warning("Could not read the learned search ideas: %s", str(e).splitlines()[0][:200] if str(e) else e)
-            learned = []
-        if learned:
-            log.info("Learned search ideas: %d searches", len(learned))
-            queries = list(dict.fromkeys([*queries, *learned]))
-            cfg["towns"] = [*(cfg.get("towns") or []), *(q[:-3] for q in learned if q.endswith(" AZ"))]
+    learned = learned_searches(cfg, store)
+    queries = list(dict.fromkeys([*queries, *learned]))
     run = Run(cfg, args, store, scorer)
+    probe_city = cfg.get("probe_city") or ""
+    learned_trades = [q.removesuffix(f" {probe_city}") for q in learned if probe_city and q.endswith(f" {probe_city}")]
+    run.probe_of = probes(cfg, [*(cfg.get("keywords") or []), *learned_trades])
+    if hasattr(store, "empty_searches"):
+        run.empty_probes = store.empty_searches(set(run.probe_of.values()))
     if hasattr(store, "order_queries"):  # the searches run longest ago go first
         queries = store.order_queries(queries, rest_days=float(cfg.get("scrape", {}).get("rest_days_when_nothing_new") or 0))
     sc = cfg.get("scrape", {})
@@ -490,6 +554,7 @@ def main() -> None:
             chromium_path=sc.get("chromium_path"),
             on_ads=run.handle,
             on_query=run.note_search,
+            skip=run.skip_search,
             pause_between_queries=tuple(sc.get("pause_between_searches") or (6.0, 12.0)),
             scroll_delay=tuple(sc.get("scroll_delay") or (1.2, 2.5)),
             start_window_days=tuple(sc["start_date_window_days"]) if sc.get("start_date_window_days") else None,
@@ -499,13 +564,8 @@ def main() -> None:
     run.write_leads()
     if not args.dry_run and hasattr(store, "record_searches"):
         store.record_searches(run.by_query)
-    if not args.dry_run and hasattr(store, "db"):  # new search ideas from this run's ads (leadfinder/ideas.py)
-        known = {w.lower() for w in [*(cfg.get("keywords") or []), *(cfg.get("towns") or []), *(cfg.get("cities") or [])]}
-        trades, towns = ideas.collect([lead.ad for lead in [*run.leads, *run.to_message]], ads, known)
-        try:
-            log.info("New search ideas from this run's ads: %d", ideas.save(store.db, trades, towns))
-        except Exception as e:  # noqa: BLE001
-            log.warning("Could not save the new search ideas: %s", str(e).splitlines()[0][:200] if str(e) else e)
+    if not args.dry_run:
+        save_ideas(cfg, store, run, ads)
     Path("output").mkdir(exist_ok=True)
     Path("output/raw-ads.json").write_text(json.dumps([a.to_dict() for a in ads], indent=1, default=str))
     summary = run.summary(len(ads))
@@ -524,6 +584,8 @@ def main() -> None:
         dict(run.lookups) or "none",
         dict(run.maps_lookups) or "none",
     )
+    if run.skipped_by_probe:
+        log.info("Skipped %d searches because the same trade showed no ads in %s.", run.skipped_by_probe, cfg.get("probe_city"))
     log.info("Per search (delete keywords that never produce leads):")
     log.info("  %-40s %5s %10s %6s %6s", "search", "ads", "looked up", "leads", "hand")
     for q in queries:
