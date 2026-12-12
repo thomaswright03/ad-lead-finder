@@ -157,8 +157,8 @@ export default async function Settings({ searchParams }) {
             <b>&ldquo;I know them&rdquo;</b> is a button on every lead&apos;s card that only you see. It texts the business your first question. When they answer (anything but
             &ldquo;no&rdquo; or &ldquo;wrong number&rdquo;), text 2 goes out with no videos yet. The bot then chats about their business (how long they have been on social media,
             which post does well), and only then sends three Animated example videos and takes it from there, the same as for a lead marked Interested. <code>COMPANY NAME</code>{' '}
-            fills itself in with the business name, all in lowercase. Text 2 always ends with &ldquo;(if you say stop, we&apos;ll leave you alone)&rdquo; unless your wording
-            already says STOP.
+            fills itself in with the business name, all in lowercase. Text 2 has no stop line: the bot's pitch with the videos ends with &ldquo;(I have to say this but if you say
+            stop, I&apos;ll leave you alone)&rdquo;.
           </p>
           <form action={introScriptAction}>
             {[

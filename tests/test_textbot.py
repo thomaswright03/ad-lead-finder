@@ -817,7 +817,7 @@ def test_a_run_the_app_starts_for_one_reply_answers_everyone_waiting():
     assert tb.run_phone("(480) 408-4760", "") == "4804084760"
 
 
-WARM_2 = "I saw your company ace fence on social media and I can tell that you're good at what you do. How long have you guys been in business? (if you say stop, we'll leave you alone)"
+WARM_2 = "I saw your company ace fence on social media and I can tell that you're good at what you do. How long have you guys been in business?"
 
 
 def test_the_i_know_them_warm_up():
@@ -881,6 +881,11 @@ def test_the_pitch_goes_out_with_the_three_videos():
     assert seen.get("intro") is True
     draft = [p for p in db.params if p and len(p) == 6 and p[1] == "reply"][-1]
     assert json.loads(draft[5]) == {"pictures": True}
+    # The pitch, where we first offer the service, carries the stop line (Thomas, 2026-12-11 5:50 PM).
+    assert draft[2] == "Well that's good! I make social media flyers for companies. Do any of these three stick out to you? (I have to say this but if you say stop, I'll leave you alone)"
+    assert tb.with_pitch_stop_line("Hi. (I have to say this but if you say stop, I'll leave you alone)") == f"Hi. {tb.PITCH_STOP_LINE}"
+    assert tb.with_pitch_stop_line("¿Alguno le llama la atención?", spanish=True).endswith("(tengo que decirlo, pero si dice alto o stop, lo dejo en paz)")
+    assert tb.is_stop("stop") and not tb.problem(tb.with_pitch_stop_line("Do any of these three stick out to you?"))
     # A plain warm-up question goes without them.
     db = WarmDb(waited=0.1)
     tb.work(
@@ -890,4 +895,4 @@ def test_the_pitch_goes_out_with_the_three_videos():
         check=lambda t: {"handoff": False, "ends_only": False, "promised": False},
     )
     draft = [p for p in db.params if p and len(p) == 6 and p[1] == "reply"][-1]
-    assert draft[5] is None
+    assert draft[5] is None and "stop" not in draft[2]

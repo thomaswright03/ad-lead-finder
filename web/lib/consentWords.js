@@ -81,16 +81,12 @@ export const introText = (template, business) =>
     .replace(/COMPANY NAME/g, shortName(business).toLowerCase())
     .slice(0, INTRO_MAX + 60);
 /**
- * Text 2 of "I know them", the warm-up question (no videos since 2026-12-12): it always ends with the stop line, unless the
- * owner's own wording already says STOP. In Spanish it is always the fixed Spanish intro.
+ * Text 2 of "I know them", the warm-up question, as sent: no videos and no stop line (Thomas,
+ * 2026-12-11 5:50 PM: the stop line goes on the pitch, the text where we first offer the service,
+ * PITCH_STOP_LINE in leadfinder/textbot.py). In Spanish it is always the fixed Spanish text.
  * @param {string} template @param {string} business @param {{ spanish?: boolean }} [o]
  */
-export const introMessage = (template, business, { spanish = false } = {}) => {
-  if (spanish) return `${introText(INTRO_TEXT_ES, business)} ${STOP_LINE_ES}`;
-  // A wording saved with an older stop line gets today's (Thomas, 2026-12-11 4:09 PM: lowercase, no quotes).
-  const text = introText(template || INTRO_TEXT, business).replace(/\(if you say "?STOP"?,? we'll leave you alone\)/gi, STOP_LINE);
-  return text.includes(STOP_LINE) || /\bSTOP\b/.test(text) ? text : `${text} ${STOP_LINE}`;
-};
+export const introMessage = (template, business, { spanish = false } = {}) => introText(spanish ? INTRO_TEXT_ES : template || INTRO_TEXT, business);
 
 /** The three Animated examples that go with the bot's pitch after the warm-up (with text 2 before 2026-12-12): short videos of the made-up Dunkwell Pool
  *  Care flyer, one per look, about 300 KB each (1 Poster "Word roll", 2 Card "Caught on camera",

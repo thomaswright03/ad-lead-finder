@@ -133,6 +133,19 @@ def hello(business: str) -> str:
 
 # How every first text to a new number ends (STOP_LINE in web/lib/consentWords.js). Thomas's wording.
 STOP_LINE = "(if you say stop, we'll leave you alone)"
+# The "I know them" pitch, the text where we first offer the service, always ends with this (Thomas,
+# 2026-12-11 5:50 PM); text 2, the warm-up question, has none. Added by code, never left to the AI.
+PITCH_STOP_LINE = "(I have to say this but if you say stop, I'll leave you alone)"
+PITCH_STOP_LINE_ES = "(tengo que decirlo, pero si dice alto o stop, lo dejo en paz)"
+
+
+def with_pitch_stop_line(text: str, spanish: bool = False) -> str:
+    """The pitch with the stop line on the end (once: a line the AI already wrote is dropped first)."""
+    line = PITCH_STOP_LINE_ES if spanish else PITCH_STOP_LINE
+    text = re.sub(r"\s*\((?:i have to say this|tengo que decirlo)[^)]*\)\s*$", "", text.strip(), flags=re.I)
+    return f"{text} {line}"
+
+
 # The three animations the bot offers (Thomas, 2026-12-11): the videos intro-1, intro-2 and intro-3,
 # sent with text 2 and with the "I know them" intro. The one a lead picks goes on their order as the
 # animation style the flyer maker uses (leadfinder/motions.py).
@@ -1161,9 +1174,11 @@ def work(db, *, ask=ask_claude, nudge=None, check=ask_handoff, phone: str = "", 
             note(db, lead_id, f'AI stopped follow-ups: the lead said no ("{last[:300]}"). The bot still answers if they text.')
         # Does the reply hand them to a person, or promise that one will do something? Recorded when it is sent.
         after = after_reply(check(r.text), last)
-        if r.pitch and about.get("intro") and warming(texts):  # the "I know them" pitch: the three videos go with it
+        body = r.text or ""
+        if r.pitch and about.get("intro") and warming(texts):  # the "I know them" pitch: the three videos and the stop line go with it
             after = {**(after or {}), "pictures": True}
-        save_draft(db, lead_id, "reply", r.text or "", status, last_id, after)
+            body = with_pitch_stop_line(body, said_spanish(db, lead_id))
+        save_draft(db, lead_id, "reply", body, status, last_id, after)
         done["replies"] += 1
 
     for lead_id, business, last_id, stage in db.execute(NEED_NUDGE, {"phone": phone, "limit": MAX_NUDGES}).fetchall():

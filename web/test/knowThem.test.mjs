@@ -16,19 +16,19 @@ test('"I know them": Thomas\'s warm-up text 2 with the business name filled in, 
   assert.equal(introText(FIRST_TEXT, 'Ace Fence LLC'), 'Is this ace fence?');
 });
 
-test('"I know them" intro always carries the stop line, unless his wording already says STOP', () => {
+test('"I know them" text 2 has no stop line: it goes on the pitch (Thomas, 2026-12-11 5:50 PM)', () => {
   assert.equal(
     introMessage(INTRO_TEXT, 'Ace Fence LLC'),
-    `I saw your company ace fence on social media and I can tell that you're good at what you do. How long have you guys been in business? ${STOP_LINE}`,
+    "I saw your company ace fence on social media and I can tell that you're good at what you do. How long have you guys been in business?",
   );
-  assert.equal(introMessage('Hi COMPANY NAME, reply STOP to opt out.', 'Ace Fence'), 'Hi ace fence, reply STOP to opt out.');
+  assert.ok(!introMessage(INTRO_TEXT, 'Ace Fence LLC').includes(STOP_LINE));
 });
 
 test('"I know them" in Spanish: the fixed Spanish question and intro, with the Spanish stop line', () => {
   assert.equal(introText(FIRST_TEXT_ES, 'Techos García LLC'), '¿Es usted techos garcía?');
   assert.equal(
     introMessage(INTRO_TEXT, 'Techos García LLC', { spanish: true }),
-    'Vi su empresa techos garcía en redes sociales y se nota que son buenos en lo que hacen. ¿Cuánto tiempo llevan en el negocio? (si dice alto o stop, no le escribimos más)',
+    'Vi su empresa techos garcía en redes sociales y se nota que son buenos en lo que hacen. ¿Cuánto tiempo llevan en el negocio?',
   );
 });
 
@@ -113,10 +113,7 @@ test('"I know them" asks if it is them, then the warm-up question with no videos
     await applyReadings({ send, phone: phones[0] });
     assert.equal(sent.length, 2);
     // Since 2026-12-12 text 2 is the warm-up question, with no videos (they go with the bot's pitch).
-    assert.equal(
-      sent[1].body,
-      `I saw your company pool co 0 on social media and I can tell that you're good at what you do. How long have you guys been in business? ${STOP_LINE}`,
-    );
+    assert.equal(sent[1].body, `I saw your company pool co 0 on social media and I can tell that you're good at what you do. How long have you guys been in business?`);
     assert.ok(!sent[1].pictures?.length);
     const [opened] = await sql`select yes_at from text_consents where phone = ${phones[0]}`;
     assert.ok(opened.yes_at);
@@ -180,7 +177,7 @@ test('"I know them" asks if it is them, then the warm-up question with no videos
     assert.equal(await handleInbound({ lead: es, phone: esPhone, body: 'sí, ¿quién habla?', textId: si, send }), 'reading_answer');
     await sql`update text_consents set reading = 'them' where phone = ${esPhone}`;
     await applyReadings({ send, phone: esPhone });
-    assert.match(sent.at(-1).body, /^Vi su empresa techos garcía en redes sociales .* \(si dice alto o stop, no le escribimos más\)$/);
+    assert.match(sent.at(-1).body, /^Vi su empresa techos garcía en redes sociales .*negocio\?$/);
     assert.ok(!sent.at(-1).pictures?.length);
   } finally {
     await sql`delete from bot_settings where key in ('intro_text', 'intro_warmup_text', 'intro_first_text')`;
