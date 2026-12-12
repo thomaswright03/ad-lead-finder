@@ -65,7 +65,15 @@ test('auto "I know them": one per step until 10, then the top-up sends what is m
 const url = process.env.TEST_DATABASE_URL;
 
 test('auto "I know them" sends as the bot, off by default, counts only its own, tops up', { skip: !url && 'TEST_DATABASE_URL not set' }, async () => {
-  process.env.DATABASE_URL = url;
+  // Its own database: this test sends many first texts and fills Call today's top, which would
+  // move the counts other test files read from the shared test database at the same moment.
+  const { default: postgres } = await import('postgres');
+  const admin = postgres(url, { max: 1, onnotice: () => {} });
+  const dbName = `autoknow_${Date.now()}`;
+  await admin.unsafe(`create database ${dbName}`);
+  const own = new URL(url);
+  own.pathname = `/${dbName}`;
+  process.env.DATABASE_URL = own.toString();
   for (const k of ['TWILIO_ACCOUNT_SID', 'TWILIO_AUTH_TOKEN', 'TWILIO_FROM']) process.env[k] = 'test-not-real';
   const { sql } = await import('../lib/db.js');
   const { ensureSchema } = await import('../lib/schema.js');
@@ -140,7 +148,8 @@ test('auto "I know them" sends as the bot, off by default, counts only its own, 
     await setAutoKnow(false, 'test');
     assert.equal((await autoKnowStep({ now: new Date(`${day}T09:11:05-07:00`), send })).on, false);
   } finally {
-    await sql`delete from bot_settings where key in ('auto_know', 'auto_know_slot', 'first_text_cap')`;
-    await sql`delete from leads where page_id like ${`${tag}-%`}`;
+    await sql.end();
+    await admin.unsafe(`drop database if exists ${dbName} with (force)`);
+    await admin.end();
   }
 });
