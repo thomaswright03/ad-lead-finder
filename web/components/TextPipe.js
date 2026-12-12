@@ -6,13 +6,13 @@
 // the page already has; the water is CSS only.
 import { share } from '@/lib/textStepsRules';
 
+/** Where the streams of water run, out of 100 across the funnel. The funnel's own shape cuts them off. */
+const STREAMS = [6, 15, 24, 33, 42, 50, 58, 67, 76, 85, 94];
+
 /**
  * @param {{ talk: { texted: number, worst: string, pay: { links: number, paid: number, waiting: number },
  *   rows: { key: string, label: string, what: string, next: string, sample: string, reached: number, answered: number, stopped: number, optouts: number }[] } }} props
  */
-/** Where the streams of water run, out of 100 across the funnel. The funnel's own shape cuts them off. */
-const STREAMS = [6, 15, 24, 33, 42, 50, 58, 67, 76, 85, 94];
-
 export default function TextPipe({ talk }) {
   const { pay } = talk;
   const cols = [
