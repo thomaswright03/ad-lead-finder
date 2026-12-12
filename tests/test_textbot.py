@@ -997,3 +997,35 @@ def test_the_warm_up_reacts_and_never_names_the_company():
     assert "REACT LIKE YOU CARE" in told
     assert "It's Thomas!" in told
     assert told.count("Wright AI Solutions") == 1 and '(never "Wright AI Solutions"' in told  # only to forbid it
+
+
+def test_the_warm_up_asks_before_sending_the_videos():
+    """Thomas, 2026-12-12 (Testing Lead, Peron Tree Service): the videos went with no warning, in the
+    same sentence as the reaction. Now an offer first (stop line, no videos), the videos after a yes."""
+    told = tb.instructions("Ace Fence", intro=True, warm=True)
+    assert "ASK BEFORE SHOWING" in told and "<offer>" in told and "Mind if I send you a few I made?" in told
+    assert "IF THEY ARE CONFUSED" in told and "one sentence for each" in told
+    offer = tb.read_reply("<offer>I ask because I make short animated flyers. Mind if I send you a few I made?</offer>")
+    assert offer.offer and not offer.pitch
+    chat = [("out", "Is this ace fence?"), ("in", "Yes"), ("out", WARM_2), ("in", "12 years")]
+    assert tb.warm_up_extras(offer, chat) == (offer.text + " " + tb.PITCH_STOP_LINE, False)
+    pitch = tb.read_reply("<pitch>Here you go! Do any of these three stick out to you?</pitch>")
+    asked = chat + [("out", offer.text + " " + tb.PITCH_STOP_LINE), ("in", "sure")]
+    assert tb.warm_up_extras(pitch, asked) == (pitch.text, True)  # the stop line already went
+    assert tb.warm_up_extras(pitch, chat) == (pitch.text + " " + tb.PITCH_STOP_LINE, True)  # no offer before it
+    plain = tb.read_reply("<text>Nice!</text>")
+    assert tb.warm_up_extras(plain, chat) == ("Nice!", False)
+
+
+def test_an_email_address_they_point_us_to_gets_an_intro_email():
+    """Lyons Roofing, 2026-12-12: pointed us to their marketing department's email; the bot handed it
+    to a person. Now the bot emails an intro there and texts a thank-you."""
+    said = ["I am not the right person to assist with this, but you can reach our marketing department directly at marketing@lyonsroofing.com."]
+    r = tb.read_reply("<redirect>Marketing@LyonsRoofing.com</redirect>", said)
+    assert r.redirect == "marketing@lyonsroofing.com" and not r.handoff
+    # An address they never wrote is not used.
+    assert tb.read_reply("<redirect>owner@lyonsroofing.com</redirect>", said).handoff
+    subject, body = tb.redirect_email("Lyons Roofing LLC", "Thomas")
+    assert subject == "Social media flyers for Lyons Roofing" and "Someone at Lyons Roofing pointed me" in body and body.endswith("Thomas\nWright AI Solutions")
+    for warm in (True, False):
+        assert "<redirect>" in tb.instructions("Lyons Roofing", intro=True, warm=warm)

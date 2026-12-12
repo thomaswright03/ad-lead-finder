@@ -45,7 +45,12 @@ def check_reply(case: dict, reply) -> list[str]:
     want = [w.strip() for w in case["expect"].split(" or ")]
     if reply.handoff == tb.COULD_NOT_RUN:
         return ["Claude could not run"]
-    kind = "pitch" if reply.text and reply.pitch else "text" if reply.text else "handoff" if reply.handoff else "order" if reply.order else "nothing"
+    if getattr(reply, "redirect", None):
+        kind = "redirect"
+    elif reply.text and getattr(reply, "offer", False):
+        kind = "offer"
+    else:
+        kind = "pitch" if reply.text and reply.pitch else "text" if reply.text else "handoff" if reply.handoff else "order" if reply.order else "nothing"
     if kind not in want:
         bad.append(f"expected {case['expect']}, got {kind} ({reply.handoff or reply.text or ''})")
     if reply.text:

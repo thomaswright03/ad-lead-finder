@@ -34,6 +34,14 @@ export const POINTS = [
     warm: true,
   },
   {
+    key: 'offer',
+    label: 'Asked to send examples',
+    what: 'Says why we are texting and asks if we can send a few examples, with no videos yet (Thomas, 2026-12-12)',
+    next: 'answered',
+    match: 'mind if i send|can i send you|want me to send|le puedo mandar|puedo enviarle',
+    warm: true,
+  },
+  {
     key: 'examples',
     label: 'Examples sent',
     what: 'The three example flyers, asking which one sticks out to them',
