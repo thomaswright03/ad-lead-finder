@@ -1041,3 +1041,9 @@ def test_no_exclamation_points_in_the_warm_up():
     told = tb.instructions("Ace Fence", intro=True, warm=True)
     assert "No exclamation points" in told
     assert "\"4 years, nice. That's a solid run" in told and '"Here you go. Do any' in told
+
+
+def test_is_this_michael_is_asked_again_not_handed_over():
+    """California Custom Electric, 2026-12-12: "Is this Michael?" went to a person. A new label, asks_back."""
+    assert "asks_back" in tb.READINGS and tb.read_label("<label>asks_back</label>") == "asks_back"
+    assert '"Is this Michael?"' in tb.FIRST_ANSWER and "is them, not asks_back" in tb.FIRST_ANSWER

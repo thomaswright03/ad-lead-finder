@@ -2,6 +2,7 @@ import { botMode, deliver, startBotRun } from './bot';
 import {
   afterHello,
   afterYes,
+  askAgain,
   asksWhoThisIs,
   confirmsItIsThem,
   withName,
@@ -313,6 +314,12 @@ async function afterFirst({ lead, body, tags, mode, eligible, consent }) {
 }
 
 /** The one text a business that says "not us" or "wrong number" gets (Thomas, 2026-12-11). */
+/** We already asked again once ("No, it's Thomas. Is this ...?"): a second ask-back goes to a person. @param {number} leadId */
+async function askedAgain(leadId) {
+  const [row] = await sql`select 1 from texts where lead_id = ${leadId} and direction = 'out' and body ~ ${"^No, (it's|soy) "} limit 1`;
+  return Boolean(row);
+}
+
 export const NOT_THEM_TEXT = 'Sorry about that, have a good day!';
 export const NOT_THEM_TEXT_ES = 'Disculpe la molestia, ¡que tenga buen día!';
 
@@ -328,8 +335,8 @@ export const NOT_THEM_TEXT_ES = 'Disculpe la molestia, ¡que tenga buen día!';
  */
 export async function applyReadings({ send, phone = '' } = {}) {
   const rows = await sql`select c.phone, c.reading, c.reading_text_id, l.id as lead_id from text_consents c join leads l on l.id = c.lead_id
-    where c.reading in ('them', 'not_them', 'auto', 'other') and c.yes_at is null and (${phone} = '' or c.phone = ${phone}) order by c.reading_text_id limit 30`;
-  const done = { them: 0, not_them: 0, auto: 0, other: 0 };
+    where c.reading in ('them', 'not_them', 'auto', 'asks_back', 'other') and c.yes_at is null and (${phone} = '' or c.phone = ${phone}) order by c.reading_text_id limit 30`;
+  const done = { them: 0, not_them: 0, auto: 0, asks_back: 0, other: 0 };
   for (const r of rows) {
     const [claimed] = await sql`update text_consents set reading = ${`done:${r.reading}`} where phone = ${r.phone} and reading = ${r.reading} returning *`;
     if (!claimed) continue;
@@ -337,7 +344,7 @@ export async function applyReadings({ send, phone = '' } = {}) {
     const [text] = await sql`select id, body from texts where id = ${r.reading_text_id}`;
     if (!lead || !text) continue;
     const body = String(text.body || '');
-    const label = /** @type {'them' | 'not_them' | 'auto' | 'other'} */ (r.reading);
+    const label = /** @type {'them' | 'not_them' | 'auto' | 'asks_back' | 'other'} */ (r.reading);
     done[label] += 1;
     const tags = await tagsOf(lead.id);
     const mode = await botMode().catch(logged('applyReadings: botMode()', 'off'));
@@ -369,6 +376,16 @@ export async function applyReadings({ send, phone = '' } = {}) {
       await addNote(
         lead.id,
         `The AI read their answer ${quote(body)} as "not them / wrong number". ${sent ? `It sent "${sorry}" and` : 'No text was sent (the bot is not On), and'} the lead is now Wrong number. Nothing more goes to this number.`,
+      );
+    } else if (label === 'asks_back' && !(await askedAgain(lead.id))) {
+      // "Is this Michael?" (California Custom Electric, 2026-12-12): our first name and the question
+      // again, once. Their next answer is read like the first one.
+      const [own] = await sql`select owner from leads where id = ${lead.id}`.catch(logged('applyReadings: owner', []));
+      const again = askAgain(claimed.wording, claimed.asked_by, own?.owner, { spanish: isSpanish(body) || isSpanishAsk(claimed.wording) });
+      const res = mode === 'on' ? await deliver(lead.id, again, { by: 'Bot', apology: true, ...(send && { send }) }) : null;
+      await addNote(
+        lead.id,
+        `They answered the first text with ${quote(body)}, asking back who we are. ${res && 'ok' in res && res.ok ? `The bot answered "${again}"` : `The bot would answer "${again}" (not sent: the bot is not On)`} and reads their next answer the same way.`,
       );
     } else if (label === 'auto') {
       await addNote(lead.id, `The AI read ${quote(body)} as an automatic message from their texting system, so nothing was sent. The bot waits for a person to answer.`);

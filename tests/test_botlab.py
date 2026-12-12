@@ -211,3 +211,12 @@ def test_pointed_to_an_email_address_the_bot_emails_an_intro_there():
     assert "email-requested" in l.tags and "ai-followups-stopped" in l.tags
     shown = [i for i in l.items if i["kind"] == "event"][-1]
     assert "marketing@lyonsroofing.com" in shown["body"] and "Someone at Ace Fence pointed me" in shown["detail"]
+
+
+def test_is_this_michael_gets_our_name_and_the_question_again_once():
+    """California Custom Electric, 2026-12-12."""
+    l = know_lab(read="asks_back")
+    l.say("Is this Michael?")
+    assert outs(l)[-1] == "No, it's Thomas. Is this ace fence?" and l.status() == "answering"
+    l.say("Is this Mike?")
+    assert len(outs(l)) == 2 and l.status() == "waiting"

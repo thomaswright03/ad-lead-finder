@@ -29,10 +29,17 @@ test("numbers texts can't reach stay out of Call today and its count, and are li
 
     // The menu's "to call" count leaves them out too.
     const { pipelineCounts } = await import('../lib/pipeline.js');
-    const before = (await pipelineCounts({ owner: true, name: `a${stamp}` })).toCall;
-    await sql`delete from text_bad_numbers where phone = ${n.bounced}`;
-    const after = (await pipelineCounts({ owner: true, name: `b${stamp}` })).toCall;
-    assert.equal(after, before + 1);
+    // The count is for the whole shared test database, and other test files add and remove call
+    // leads at the same moment, so a try that another file disturbed is measured again.
+    const deltas = [];
+    for (let i = 0; i < 5 && deltas.at(-1) !== 1; i += 1) {
+      await sql`insert into text_bad_numbers (phone, code) values (${n.bounced}, '30006') on conflict do nothing`;
+      const before = (await pipelineCounts({ owner: true, name: `a${stamp}${i}` })).toCall;
+      await sql`delete from text_bad_numbers where phone = ${n.bounced}`;
+      const after = (await pipelineCounts({ owner: true, name: `b${stamp}${i}` })).toCall;
+      deltas.push(after - before);
+    }
+    assert.equal(deltas.at(-1), 1, `the count went up by ${deltas.join(', ')}`);
   } finally {
     await sql`delete from leads where page_id like ${`ct:${stamp}:%`}`;
     await sql`delete from text_bad_numbers where phone = any(${Object.values(n)})`;
