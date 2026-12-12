@@ -193,11 +193,12 @@ export default async function TextsPage({ searchParams }) {
           <div className="pane-head">
             <h1>Inbox</h1>
           </div>
+          {/* Switching tabs closes the open conversation, so it never looks like part of a tab it is not in (Thomas, 2026-12-12). */}
           <div className="inbox-tabs">
             {Object.entries(TABS)
               .filter(([key]) => !(sales && key === 'starred'))
               .map(([key, label]) => (
-                <Link key={key} href={href({ tab: key === 'all' ? '' : key })} className={tab === key ? 'on' : ''}>
+                <Link key={key} href={href({ tab: key === 'all' ? '' : key, c: '' })} className={tab === key ? 'on' : ''}>
                   {label}
                   {counts[key] ? <span className="count hot">{counts[key]}</span> : null}
                 </Link>

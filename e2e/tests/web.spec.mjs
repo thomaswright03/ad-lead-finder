@@ -556,6 +556,8 @@ test('Needs you: "Taken care of" saves how it was handled and, ticked, takes the
     await signIn(page);
     await page.goto(`${WEB}/texts?tab=needs&c=6025557799`);
     await expect(page.locator('.thread-list, aside, body').getByText('E2E Cared Pools').first()).toBeVisible();
+    // Switching inbox tabs closes the open conversation.
+    await expect(page.locator('.inbox-tabs a', { hasText: 'Unread' })).toHaveAttribute('href', '/texts?tab=unread');
     await page.getByRole('button', { name: 'Taken care of' }).click();
     await page.fill('textarea[name=note]', 'Called them back, they ordered.');
     await page.locator('input[name=dismiss]').check();
