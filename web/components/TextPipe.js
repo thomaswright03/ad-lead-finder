@@ -1,63 +1,123 @@
-// The bottleneck picture of "Where text conversations stop" on Results (Thomas, 2026-12-11): one
-// pipe running left to right, as tall at each text as the share of texted leads who got that far,
-// then the pay link and the paid orders. A red clamp sits right after the text where the most
-// conversations ended. Drawn on the server from numbers the page already has.
+// The bottleneck picture of "Where text conversations stop" on Results (Thomas, 2026-12-11: "a much
+// better visual", vertical, with water flowing down it). One funnel running top to bottom: each point
+// of the conversation (lib/textStepsRules.js POINTS), the pay link and the paid orders are a stretch
+// of it, as wide as the leads who got that far, with the message sent there and its numbers beside
+// it. The stretch where the most conversations ended pinches in red. Drawn on the server from numbers
+// the page already has; the water is CSS only.
+import { share } from '@/lib/textStepsRules';
+
+/** Where the streams of water run, out of 100 across the funnel. The funnel's own shape cuts them off. */
+const STREAMS = [6, 15, 24, 33, 42, 50, 58, 67, 76, 85, 94];
 
 /**
- * @param {{ talk: { texted: number, worst: string, pay: { links: number, paid: number },
- *   rows: { key: string, label: string, reached: number, stopped: number }[] } }} props
+ * @param {{ talk: { texted: number, worst: string, pay: { links: number, paid: number, waiting: number },
+ *   rows: { key: string, label: string, what: string, next: string, sample: string, reached: number, answered: number, stopped: number, optouts: number }[] } }} props
  */
 export default function TextPipe({ talk }) {
+  const { pay } = talk;
   const cols = [
-    ...talk.rows.map((r) => ({ key: r.key, label: r.label, n: r.reached, lost: r.stopped, word: 'got it' })),
-    { key: 'link', label: 'Pay link', n: talk.pay.links, lost: Math.max(0, talk.pay.links - talk.pay.paid), word: 'got it' },
-    { key: 'paid', label: 'Paid', n: talk.pay.paid, lost: 0, word: 'paid' },
+    ...talk.rows.map((r, i) => ({ ...r, mark: String(i + 1), said: r.sample, word: 'got here' })),
+    {
+      key: 'link',
+      label: 'Pay link',
+      mark: '$',
+      said: '',
+      what: 'The text with the price and the link to pay',
+      optouts: 0,
+      reached: pay.links,
+      answered: pay.paid,
+      stopped: pay.waiting,
+      word: 'got it',
+      next: 'paid',
+    },
   ];
   const top = Math.max(1, talk.texted);
-  // Each stretch is 100 wide: 68 of pipe at its own height, then 32 narrowing to the next one.
-  const tall = cols.map((c) => (c.n ? Math.max(5, (84 * c.n) / top) : 2));
-  const y = (/** @type {number} */ h, /** @type {number} */ up) => (50 + (up * h) / 2).toFixed(1);
-  /** The top (up = -1) or bottom (up = 1) edge, left to right, as points. */
-  const edge = (/** @type {number} */ up) =>
-    cols.flatMap((_, i) => [`${i * 100},${y(tall[i], up)}`, `${i * 100 + 68},${y(tall[i], up)}`]).concat(`${cols.length * 100},${y(tall[cols.length - 1], up)}`);
-  const shape = [...edge(-1), ...edge(1).reverse()].join(' ');
-  const at = cols.findIndex((c) => c.key === talk.worst);
-  const said = cols.map((c) => `${c.label}: ${c.n} ${c.word}`).join(', ');
+  // Widths out of 100: never so thin that the number inside can't be read.
+  const wide = (/** @type {number} */ n) => (n ? Math.max(26, (100 * n) / top) : 14);
+  const widths = [...cols.map((c) => wide(c.reached)), wide(pay.paid)];
+  /** One stretch: straight at its own width, then narrowing to the next one's. */
+  const shape = (/** @type {number} */ a, /** @type {number} */ b) => {
+    const [la, ra, lb, rb] = [50 - a / 2, 50 + a / 2, 50 - b / 2, 50 + b / 2];
+    return `M${la},0 L${ra},0 L${ra},56 C${ra},82 ${rb},74 ${rb},100 L${lb},100 C${lb},74 ${la},82 ${la},56 Z`;
+  };
+  const worst = cols.find((c) => c.key === talk.worst);
   return (
-    <div className="tp" style={/** @type {any} */ ({ '--tp-n': cols.length })}>
-      <svg viewBox={`0 0 ${cols.length * 100} 100`} preserveAspectRatio="none" role="img" aria-label={`Leads left at each step. ${said}.`}>
-        <defs>
-          <linearGradient id="tp-fill" x1="0" y1="0" x2="1" y2="0">
-            <stop offset="0" className="tp-a" />
-            <stop offset="1" className="tp-b" />
-          </linearGradient>
-        </defs>
-        <polygon className="tp-pipe" points={shape} fill="url(#tp-fill)" />
-        <line className="tp-flow" x1="0" x2={cols.length * 100} y1="50" y2="50" />
-        {at >= 0 && (
-          <g className="tp-clamp">
-            <rect x={at * 100 + 76} y="4" width="12" height={46 - Number(tall[Math.min(at + 1, cols.length - 1)]) / 2} rx="3" />
-            <rect
-              x={at * 100 + 76}
-              y={50 + Number(tall[Math.min(at + 1, cols.length - 1)]) / 2}
-              width="12"
-              height={46 - Number(tall[Math.min(at + 1, cols.length - 1)]) / 2}
-              rx="3"
-            />
-          </g>
-        )}
-      </svg>
-      <ol>
-        {cols.map((c, i) => (
-          <li key={c.key} className={i === at ? 'worst' : undefined}>
-            <b>{c.label}</b>
+    <div className="tp" role="list" aria-label="Leads left at each text">
+      {worst && (
+        <p className="tp-head">
+          <b>Bottleneck: {worst.label}</b>
+          <span>
+            {worst.stopped} of {talk.texted} conversations ended there ({share(worst.stopped, talk.texted)}).
+          </span>
+        </p>
+      )}
+      {cols.map((c, i) => (
+        <div
+          key={c.key}
+          role="listitem"
+          className={`tp-row${c.key === talk.worst ? ' worst' : ''}`}
+          style={/** @type {any} */ ({ '--tp-i': i, '--tp-mix': `${Math.round((100 * i) / cols.length)}%` })}
+        >
+          <div className="tp-fun" aria-hidden="true">
+            <svg viewBox="0 0 100 100" preserveAspectRatio="none">
+              <clipPath id={`tp-clip-${c.key}`}>
+                <path d={shape(widths[i], widths[i + 1])} />
+              </clipPath>
+              <path className="tp-body" d={shape(widths[i], widths[i + 1])} />
+              <g className="tp-water" clipPath={`url(#tp-clip-${c.key})`}>
+                {STREAMS.map((x) => (
+                  <line key={x} x1={x} x2={x} y1="0" y2="100" />
+                ))}
+              </g>
+            </svg>
+            <b className={c.reached ? undefined : 'none'}>{c.reached}</b>
+          </div>
+          <div className="tp-info">
+            <p className="tp-name">
+              <span className="tp-mark">{c.mark}</span>
+              <b>{c.label}</b>
+              {c.key === talk.worst && <em>Bottleneck</em>}
+            </p>
+            <small className="muted">{c.what}</small>
+            {c.said && <q className="rs-said">{c.said}</q>}
+            <p className="tp-nums">
+              <span>
+                <b>{c.reached}</b> {c.word}
+              </span>
+              <span>
+                <b>{c.answered}</b> {c.next} ({share(c.answered, c.reached)})
+              </span>
+              <span className={c.stopped ? 'lost' : undefined}>
+                <b>{c.stopped}</b> ended here ({share(c.stopped, talk.texted)})
+              </span>
+              {c.optouts > 0 && (
+                <span>
+                  <b>{c.optouts}</b> of them said stop
+                </span>
+              )}
+            </p>
+          </div>
+        </div>
+      ))}
+      <div role="listitem" className="tp-row tp-paid" style={/** @type {any} */ ({ '--tp-i': cols.length })}>
+        <div className="tp-fun" aria-hidden="true">
+          <svg viewBox="0 0 100 100" preserveAspectRatio="none">
+            <path className="tp-body" d={`M${50 - widths[cols.length] / 2},0 H${50 + widths[cols.length] / 2} V100 H${50 - widths[cols.length] / 2} Z`} />
+          </svg>
+          <b className={pay.paid ? undefined : 'none'}>{pay.paid}</b>
+        </div>
+        <div className="tp-info">
+          <p className="tp-name">
+            <span className="tp-mark">✓</span>
+            <b>Paid</b>
+          </p>
+          <p className="tp-nums">
             <span>
-              {c.n} {c.word}
+              <b>{pay.paid}</b> of {talk.texted} texted leads bought ({share(pay.paid, talk.texted)})
             </span>
-            {c.key !== 'paid' && <small>{c.lost ? `${c.lost} ended here` : 'none ended here'}</small>}
-          </li>
-        ))}
-      </ol>
+          </p>
+        </div>
+      </div>
     </div>
   );
 }

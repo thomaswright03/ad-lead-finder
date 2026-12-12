@@ -216,46 +216,12 @@ export default async function Report({ searchParams }) {
           <section className="rs-funnel rs-talk">
             <h3>Where text conversations stop</h3>
             <p className="muted">
-              The {talk.texted} {talk.texted === 1 ? 'lead' : 'leads'} first texted {within}. Our texts are numbered in the order each lead got them, nudges left out. Under each is
-              the newest message sent at that place. The pipe is as tall as the leads still in the conversation, and the red clamp is where the most conversations ended.
+              The {talk.texted} {talk.texted === 1 ? 'lead' : 'leads'} first texted {within}, and how far each conversation got through the things the bot asks every business, in
+              order. The funnel is as wide as the leads still in the conversation, and it turns red where the most conversations ended.
             </p>
-            {talk.texted > 0 && <TextPipe talk={talk} />}
-            <ol>
-              {talk.rows.map((r, i) => (
-                <li key={r.key} className={talk.worst === r.key ? 'worst' : undefined}>
-                  <span className="rs-n">{i + 1}</span>
-                  <div className="rs-main">
-                    <b>{r.label}</b>
-                    {r.sample ? <q className="rs-said">{r.sample}</q> : <small className="muted">No text sent at this place yet</small>}
-                    <small className="muted">
-                      {r.reached} got it · {r.answered} answered it ({share(r.answered, r.reached)})
-                    </small>
-                  </div>
-                  <span className="rs-rate">
-                    {share(r.stopped, talk.texted)}
-                    <small>ended here</small>
-                  </span>
-                  <b className="funnel-n">{r.stopped}</b>
-                </li>
-              ))}
-              <li>
-                <span className="rs-n">$</span>
-                <div className="rs-main">
-                  <b>Pay link</b>
-                  <small className="muted">The text with the price and the link to pay</small>
-                  <small className="muted">
-                    {talk.pay.links} got it · {talk.pay.paid} paid ({share(talk.pay.paid, talk.pay.links)})
-                  </small>
-                </div>
-                <span className="rs-rate">
-                  {share(talk.pay.waiting, talk.texted)}
-                  <small>ended here</small>
-                </span>
-                <b className="funnel-n">{talk.pay.waiting}</b>
-              </li>
-            </ol>
+            <TextPipe talk={talk} />
             <h3>Nudges</h3>
-            <p className="muted">The two follow-ups the bot sends by itself when a lead goes quiet. They are not counted as numbered texts above.</p>
+            <p className="muted">The two follow-ups the bot sends by itself when a lead goes quiet. They are not points on the funnel above.</p>
             <ol>
               {talk.nudges.map((n, i) => (
                 <li key={n.kind}>
