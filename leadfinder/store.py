@@ -46,7 +46,7 @@ class Store:
         cutoff = (datetime.now(UTC) - timedelta(days=recheck_after_days)).isoformat()
         return {r[0] for r in self.db.execute("SELECT page_id FROM pages WHERE listed = 1 OR COALESCE(checked_at, first_seen) > ?", (cutoff,))}
 
-    def order_queries(self, queries: list[str]) -> list[str]:
+    def order_queries(self, queries: list[str], rest_days: float = 0) -> list[str]:  # noqa: ARG002  local try-outs never rest
         """Searches never run first, then the ones run longest ago; among equals, the ones that found leads."""
         known = {q: (last or "", leads or 0) for q, last, leads in self.db.execute("SELECT query, last_run, leads FROM searches")}
         return sorted(queries, key=lambda q: (q in known, known.get(q, ("", 0))[0], -known.get(q, ("", 0))[1]))

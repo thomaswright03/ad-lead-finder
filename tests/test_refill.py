@@ -46,3 +46,42 @@ def test_rules_come_from_the_production_config():
     r = Rules.from_config(cfg)
     assert r.ready_target == 200 and r.cooldown_hours == 3 and r.max_runs_per_day == 10
     assert Rules.from_config({"refill": {"ready_target": "150", "nope": 1}}).ready_target == 150
+
+
+def test_waits_for_the_facebook_limit_instead_of_a_blind_cooldown():
+    from leadfinder.refill import MetaBudget
+
+    frees = NOON + timedelta(hours=2)
+    ok, why = decide(R, LOW, now=NOON, last=None, runs_today=1, meta=MetaBudget(10000, 8382, frees))
+    assert not ok and "8382 of the 10000 Facebook requests" in why and "2:00 PM" in why
+    assert decide(R, LOW, now=NOON, last=None, runs_today=1, meta=MetaBudget(10000, 7000))[0]
+    assert decide(R, LOW, now=NOON, last=None, runs_today=1, meta=MetaBudget(None, 50000))[0]
+    # A run that stopped at the limit found little because of the limit: no 3-hour wait for that.
+    limited = LastRun(NOON - timedelta(minutes=30), "success", 0, meta_limited=True)
+    assert decide(R, LOW, now=NOON, last=limited, runs_today=1, meta=MetaBudget(10000, 3000))[0]
+
+
+def test_meta_budget_finds_when_enough_ages_out():
+    from leadfinder.refill import meta_budget
+
+    t0 = datetime(2026, 12, 11, 20, 0, tzinfo=UTC)
+
+    class DB:
+        def execute(self, q, *a):
+            class R:
+                def __init__(s, rows):
+                    s.rows = rows
+
+                def fetchone(s):
+                    return s.rows[0] if s.rows else None
+
+                def fetchall(s):
+                    return s.rows
+
+            if "bot_settings" in q:
+                return R([("10000",)])
+            return R([(t0, 3000), (t0 + timedelta(hours=1), 3000), (t0 + timedelta(hours=3), 3000)])
+
+    b = meta_budget(DB(), 2500)
+    assert (b.max, b.used) == (10000, 9000)
+    assert b.frees_at == t0 + timedelta(hours=24)  # 1,500 must age out: the first 3,000 does it

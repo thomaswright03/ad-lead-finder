@@ -278,6 +278,7 @@ async def scrape_all(
     slices: list[tuple[int, int]] | None = None,
     on_ads: Callable[[list[Ad], Page], Awaitable[bool]] | None = None,
     on_query: Callable[[str], None] | None = None,
+    skip: Callable[[str], bool] | None = None,
 ) -> list[Ad]:
     """Run searches in one browser session, pausing between them.
 
@@ -287,7 +288,9 @@ async def scrape_all(
     ``slices``: date windows to search again when a search has more results than its first page (see
     search_slices).
     ``on_query`` is told each search that loaded, even one that showed no ads, so a search that
-    finds nothing is remembered too (a failed or blocked search is not)."""
+    finds nothing is remembered too (a failed or blocked search is not).
+    ``skip`` is asked before each search; True passes it over with no request and no pause (a trade whose
+    Phoenix search showed no ads)."""
     all_ads: dict[str, Ad] = {}
     async with async_playwright() as p:
         browser = await p.chromium.launch(headless=headless, executable_path=chromium_path or None)
@@ -299,6 +302,8 @@ async def scrape_all(
         context.on("request", lambda req: meta.BUDGET.count() if is_meta_request(req.url, req.resource_type) else None)
         page = await context.new_page()
         for i, q in enumerate(queries):
+            if skip and skip(q):
+                continue
             try:
                 new = []
                 found = await scrape_query(page, q, country=country, max_ads=max_ads_per_query, scroll_delay=scroll_delay, start_window_days=start_window_days)
