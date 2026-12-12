@@ -190,3 +190,14 @@
   .tp-row { grid-template-columns: 84px minmax(0, 1fr); gap: 0 12px; }
   .tp-fun > b { font-size: 0.9rem; padding: 0 5px; }
 }
+
+/* Bottleneck history (components/FunnelHistory.js) and the PIN Reset above the funnel. */
+.funnel-reset { margin: 6px 0 2px; }
+.funnel-reset form { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 8px; }
+.funnel-reset form p { flex-basis: 100%; margin: 0; }
+.funnel-history { margin-top: 18px; }
+.fh-wrap { overflow-x: auto; }
+.fh-wrap table { width: 100%; border-collapse: collapse; font-size: 0.88rem; }
+.fh-wrap th, .fh-wrap td { text-align: left; vertical-align: top; padding: 8px 10px; border-bottom: 1px solid var(--line, color-mix(in srgb, currentColor 15%, transparent)); }
+.fh-wrap thead th { font-size: 0.78rem; text-transform: uppercase; letter-spacing: 0.04em; opacity: 0.75; }
+.fh-wrap tbody tr:first-child { background: var(--soft); }

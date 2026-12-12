@@ -815,3 +815,79 @@ def test_a_run_the_app_starts_for_one_reply_answers_everyone_waiting():
     # Niki Loves Photography and Mogollon Chimney got no intro. A run from the app is never one lead only.
     assert tb.run_phone("", "50fbc5635d4e3580") == ""
     assert tb.run_phone("(480) 408-4760", "") == "4804084760"
+
+
+WARM_2 = "I saw your company ace fence on social media and I can tell that you're good at what you do. How long have you guys been in business? (if you say stop, we'll leave you alone)"
+
+
+def test_the_i_know_them_warm_up():
+    """Thomas, 2026-12-12: after "yes it's us", a short chat about their business before the pitch,
+    and the three videos go only with the pitch."""
+    chat = [("out", "Is this ace fence?"), ("in", "Yes it is"), ("out", WARM_2), ("in", "12 years")]
+    assert tb.warming(chat)
+    told = tb.instructions("Ace Fence", intro=True, warm=True)
+    assert "how long has your company been on social media" in told and "I make content for a living" in told and "<pitch>" in told
+    assert "TAKING AN ORDER" not in told and "FLYER40" not in told
+    # Once the examples went (the pitch with its videos, or an older intro), it is the order flow again.
+    pitched = chat + [("out", "Well that's good! I make social media flyers for companies. Do any of these three stick out to you? " + tb.INTRO_PICTURES_SENT)]
+    assert not tb.warming(pitched)
+    assert not tb.warming([("out", "Hey ace fence I make flyers for businesses to post on social media. Which of these do you like best?")])
+    # The pitch is a text the app sends with the videos; it gets the same checks as any text.
+    r = tb.read_reply("<pitch>Well that's good! I make social media flyers for companies. Do any of these three stick out to you?</pitch>")
+    assert r.pitch and r.text.startswith("Well that's good!")
+    assert not tb.read_reply("<text>Nice, 12 years. And how long has your company been on social media?</text>").pitch
+    assert "blocked" in tb.read_reply("<pitch>50% off today only, which stick out?</pitch>").handoff
+    # "who is this?" from a business that already said it is them is the bot's to answer...
+    asked = chat[:3] + [("in", "who is this?")]
+    assert tb.decide("Ace Fence", asked, ask=lambda b, t: tb.Reply(text="ok"), known_them=True).text == "ok"
+    assert tb.decide("Ace Fence", asked, ask=lambda b, t: tb.Reply(text="ok")).handoff == "possible wrong number"
+    # ...but a stop is still a stop, and a request for a person still goes to a person.
+    assert tb.decide("Ace Fence", chat[:3] + [("in", "STOP")], ask=lambda b, t: tb.Reply(text="ok"), known_them=True).handoff == "STOP"
+    assert tb.decide("Ace Fence", chat[:3] + [("in", "can you call me")], ask=lambda b, t: tb.Reply(text="ok"), known_them=True).handoff
+    # Quiet during the warm-up: a nudge that fits it, not "your flyer".
+    assert tb.fixed_nudge(chat, 1, intro=True).text.startswith("Hey no rush, just curious about your business")
+    assert tb.fixed_nudge(chat, 2, intro=True).text.startswith("No worries if you're busy.")
+    assert tb.fixed_nudge(pitched + [("in", "the first")], 1, intro=True).text.startswith("Hey just checking back on your flyer.")
+    es = [("out", "¿Es usted limpieza rosa?"), ("in", "Sí, soy yo"), ("out", "Vi su empresa limpieza rosa en redes sociales"), ("in", "5 años")]
+    assert tb.fixed_nudge(es, 1, intro=True).text.startswith("Sin prisa, solo tengo curiosidad")
+
+
+class WarmDb(FakeDb):
+    """An "I know them" lead in the warm-up, with its last answer waiting."""
+
+    def execute(self, q, params=None):
+        if "from text_media m where m.text_id" in q:
+            self.sql.append(" ".join(str(q).split()))
+            rows = [("out", "Is this ace fence?", 0), ("in", "Yes it is", 0), ("out", WARM_2, 0), ("in", "yeah our gate repair post did great", 0)]
+            return type("Rows", (), {"fetchall": lambda s: rows, "fetchone": lambda s: rows[0]})()
+        if "select c.intro from leads" in q:
+            return type("Rows", (), {"fetchall": lambda s: [(True,)], "fetchone": lambda s: (True,)})()
+        self.params = getattr(self, "params", []) + [params]
+        return super().execute(q, params)
+
+
+FINE = {"handoff": False, "ends_only": False, "promised": False}
+
+
+def test_the_pitch_goes_out_with_the_three_videos():
+    db = WarmDb(waited=0.1)
+    seen = {}
+
+    def ask(b, t, **about):
+        seen.update(about)
+        return tb.Reply(text="Well that's good! I make social media flyers for companies. Do any of these three stick out to you?", pitch=True)
+
+    assert tb.work(db, ask=ask, nudge=None, check=lambda t: FINE)["replies"] == 1
+    assert seen.get("intro") is True
+    draft = [p for p in db.params if p and len(p) == 6 and p[1] == "reply"][-1]
+    assert json.loads(draft[5]) == {"pictures": True}
+    # A plain warm-up question goes without them.
+    db = WarmDb(waited=0.1)
+    tb.work(
+        db,
+        ask=lambda b, t, **a: tb.Reply(text="Nice. And how long has your company been on social media?"),
+        nudge=None,
+        check=lambda t: {"handoff": False, "ends_only": False, "promised": False},
+    )
+    draft = [p for p in db.params if p and len(p) == 6 and p[1] == "reply"][-1]
+    assert draft[5] is None

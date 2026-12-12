@@ -8,7 +8,9 @@ import { TZ, safe, sql, today } from '@/lib/db';
 import { STATUSES } from '@/lib/outcomes';
 import { seenLevel } from '@/lib/access';
 import TextPipe from '@/components/TextPipe';
-import { textSteps } from '@/lib/textSteps';
+import FunnelReset from '@/components/FunnelReset';
+import FunnelHistory from '@/components/FunnelHistory';
+import { funnelHistory, textSteps } from '@/lib/textSteps';
 import { share } from '@/lib/textStepsRules';
 
 export const dynamic = 'force-dynamic';
@@ -71,6 +73,7 @@ export default async function Report({ searchParams }) {
   });
   // Where text conversations stop: for the owner and partners (it quotes real messages).
   const talk = owner || (await seenLevel()) !== 'sales' ? await textSteps(Number(span)) : null;
+  const saved = talk ? await funnelHistory() : [];
   const stopPct = stops ? shares(STOPS.map(([k]) => stops[k])) : [];
   const top = f ? Math.max(1, ...STEPS.map(([what]) => f[what])) : 1;
   const from = sql`(${t}::date - ${Number(span) - 1}::int)`;
@@ -219,7 +222,12 @@ export default async function Report({ searchParams }) {
               The {talk.texted} {talk.texted === 1 ? 'lead' : 'leads'} first texted {within}, and how far each conversation got through the things the bot asks every business, in
               order. The funnel is as wide as the leads still in the conversation, and it turns red at the step that loses the biggest share of the leads who reach it.
             </p>
+            {owner && <FunnelReset since={talk.since} />}
+            {!owner && talk.since && (
+              <p className="muted">Counting leads first texted since the owner reset this on {new Date(talk.since).toLocaleDateString('en-US', { timeZone: TZ })}.</p>
+            )}
             <TextPipe talk={talk} />
+            <FunnelHistory now={talk} saved={saved} />
             <h3>Nudges</h3>
             <p className="muted">The two follow-ups the bot sends by itself when a lead goes quiet. They are not points on the funnel above.</p>
             <ol>

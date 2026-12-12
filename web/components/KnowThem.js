@@ -14,7 +14,7 @@ export default function KnowThem({ leadId, first, text, business, late }) {
       <p className="know-them done" role="status">
         <b>{state.sent ? 'First text sent.' : 'First text queued.'}</b>{' '}
         {state.sent
-          ? 'When they answer, the intro with the three videos goes out and the bot takes it from there.'
+          ? 'When they answer, the bot asks a few friendly questions about their business, then sends the three example videos.'
           : `It is after hours where they are, so it goes out with the bot's first run after 8 AM their time${state.botOn ? '' : ', once the bot is switched On'}.`}
       </p>
     );
@@ -25,7 +25,7 @@ export default function KnowThem({ leadId, first, text, business, late }) {
         <button type="button" className="btn know-btn" onClick={() => setOpen(true)}>
           I know them
         </button>
-        <span className="muted">Ask if it is them, then send your intro with 3 Animated examples when they answer.</span>
+        <span className="muted">Ask if it is them, chat a little about their business, then show 3 Animated examples.</span>
       </div>
     );
   }
@@ -36,7 +36,9 @@ export default function KnowThem({ leadId, first, text, business, late }) {
         <b>Text {business} this?</b>
       </p>
       <blockquote className="know-text">{first}</blockquote>
-      <p className="muted">When they answer, the bot sends your intro with 3 Animated example videos:</p>
+      <p className="muted">
+        When they answer, the bot sends this, chats about their business (how long on social media, which post does well), then sends 3 Animated example videos:
+      </p>
       <blockquote className="know-text later">{text}</blockquote>
       <p className="muted">
         {late ? 'It is after hours where they are, so the first text waits for 8 AM their time. ' : ''}Change the wording in <Link href="/settings#text-scripts">Settings</Link>.

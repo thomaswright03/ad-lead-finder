@@ -235,18 +235,19 @@ async function openFirst({ lead, phone, consent, body, textId, tags, mode, send,
       const [own] = first ? await sql`select owner from leads where id = ${lead.id}`.catch(logged('inbound: database read', [])) : [];
       // Answer in the language they used (or the first text was in).
       const spanish = isSpanish(body) || /^Hola, ¿es usted /.test(String(consent.wording || '')) || isSpanishAsk(consent.wording);
-      // "I know them": text 2 is the owner's intro (Settings > Text scripts), with the same videos.
+      // "I know them": text 2 is the owner's warm-up question (Settings > Text scripts), with no videos:
+      // the bot chats about their business first and sends the videos with its pitch (Thomas, 2026-12-12).
       const next = intro
         ? introMessage((await introTemplate()).text, lead.business, { spanish })
         : first
           ? afterHello(consent.asked_by, own?.owner, { spanish })
           : afterYes({ spanish });
       if (mode === 'on') {
-        const res = await deliver(lead.id, next, { by: 'Bot', pictures: first ? examplePictures() : [], ...(send && { send }) });
+        const res = await deliver(lead.id, next, { by: 'Bot', pictures: first && !intro ? examplePictures() : [], ...(send && { send }) });
         if (res.ok) await addTag(lead.id, 'ai-outreach-sent');
       } else {
         await sql`insert into bot_drafts (lead_id, kind, body, status, reply_to, after)
-                  values (${lead.id}, 'reply', ${next}, 'draft', ${textId}, ${first ? sql.json({ pictures: true }) : null})`;
+                  values (${lead.id}, 'reply', ${next}, 'draft', ${textId}, ${first && !intro ? sql.json({ pictures: true }) : null})`;
       }
       return 'consent_recorded';
     }
@@ -266,7 +267,9 @@ async function afterFirst({ lead, body, tags, mode, eligible, consent }) {
   }
   if (tags.includes('ai-needs-human')) return 'skipped_needs_human';
   if (mode === 'off') return 'bot_off';
-  const reasons = escalationReasons(body);
+  // An "I know them" business already said it is them, so "who is this?" during the warm-up chat is a
+  // question for the bot to answer, not a wrong number (Thomas, 2026-12-12).
+  const reasons = escalationReasons(body).filter((r) => !(consent?.intro && r === 'possible wrong number'));
   if (reasons.length) {
     await addTag(lead.id, 'ai-needs-human', { why: reasons[0] });
     await addNote(lead.id, `AI escalated to human: ${reasons.join('; ')}. Lead said: ${quote(body)}`);
@@ -284,7 +287,7 @@ export const NOT_THEM_TEXT_ES = 'Disculpe la molestia, ¡que tenga buen día!';
  * Acts on the labels the bot run's AI gave answers to an "I know them" first question
  * (text_consents.reading, leadfinder/textbot.py read_answers). Called by the bot run through
  * /api/bot/send, whatever the bot's setting; each answer is claimed once ('done:<label>').
- *   them      texting opens and his intro with the videos goes (or waits as a draft)
+ *   them      texting opens and his warm-up question goes (or waits as a draft)
  *   not_them  one fixed "Sorry about that" text, the lead becomes Wrong number, nothing more
  *   auto      their texting system answered: a note, and the next real answer is read again
  *   other     a person reads it (Needs you)

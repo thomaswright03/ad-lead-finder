@@ -155,14 +155,15 @@ export default async function Settings({ searchParams }) {
           <h2>Text scripts</h2>
           <p className="muted">
             <b>&ldquo;I know them&rdquo;</b> is a button on every lead&apos;s card that only you see. It texts the business your first question. When they answer (anything but
-            &ldquo;no&rdquo; or &ldquo;wrong number&rdquo;), the intro goes out with three Animated example videos, and the bot takes it from there, the same as for a lead marked
-            Interested. <code>COMPANY NAME</code> fills itself in with the business name, all in lowercase. The intro always ends with &ldquo;(if you say stop, we&apos;ll leave you
-            alone)&rdquo; unless your wording already says STOP.
+            &ldquo;no&rdquo; or &ldquo;wrong number&rdquo;), text 2 goes out with no videos yet. The bot then chats about their business (how long they have been on social media,
+            which post does well), and only then sends three Animated example videos and takes it from there, the same as for a lead marked Interested. <code>COMPANY NAME</code>{' '}
+            fills itself in with the business name, all in lowercase. Text 2 always ends with &ldquo;(if you say stop, we&apos;ll leave you alone)&rdquo; unless your wording
+            already says STOP.
           </p>
           <form action={introScriptAction}>
             {[
               { id: 'first', name: '1. First question', t: first, rows: 2, when: 'Sent when you tap the button.' },
-              { id: 'intro', name: '2. Intro, with the three videos', t: intro, rows: 3, when: 'Sent when they answer the first question.' },
+              { id: 'intro', name: '2. After they say yes (no videos yet)', t: intro, rows: 3, when: 'Sent when they answer the first question.' },
             ].map((x) => (
               <fieldset key={x.id} className="script">
                 <legend>

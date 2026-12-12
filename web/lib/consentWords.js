@@ -54,11 +54,15 @@ export const STOP_LINE = "(if you say stop, we'll leave you alone)";
 /** The same line in Spanish. STOP still works, and so do ALTO, PARAR and BAJA (stopRequestReason). */
 const STOP_LINE_ES = '(si dice alto o stop, no le escribimos más)';
 
-/** "I know them" (Thomas, 2026-12-11): the owner's own intro to a business he knows, sent from the
- *  lead's card. It is the second text, sent with the three videos when they answer FIRST_TEXT. His wording; he can change it on Settings, where it is
- *  kept in bot_settings under INTRO_KEY. COMPANY NAME is filled in with the business name. */
-export const INTRO_TEXT = 'Hey COMPANY NAME I make flyers for businesses to post on social media. Which of these do you like best?';
-export const INTRO_KEY = 'intro_text';
+/** "I know them", text 2 (Thomas, 2026-12-12): no videos yet. After they say it is them, a short
+ *  warm-up about their business comes first (this question, then the bot asks how long they have been
+ *  on social media and which post does well), and only then the pitch with the three videos
+ *  (leadfinder/botprompts.py WARM_UP). His wording; he can change it on Settings, where it is kept in
+ *  bot_settings under INTRO_KEY. COMPANY NAME is filled in with the business name. (Until 2026-12-12
+ *  text 2 was "Hey COMPANY NAME I make flyers ... Which of these do you like best?" with the videos,
+ *  kept under the key intro_text; 13 got it, none went on.) */
+export const INTRO_TEXT = "I saw your company COMPANY NAME on social media and I can tell that you're good at what you do. How long have you guys been in business?";
+export const INTRO_KEY = 'intro_warmup_text';
 /** The first text of "I know them" (Thomas, 2026-12-11 10:45 AM): only asks if it is them. The intro
  *  above and its three videos go only once they answer (lib/inbound.js). Kept under FIRST_KEY. */
 export const FIRST_TEXT = 'Is this COMPANY NAME?';
@@ -66,7 +70,7 @@ export const FIRST_KEY = 'intro_first_text';
 /** "I know them" in Spanish (Thomas, 2026-12-11 3:31 PM), for a lead whose ad is in Spanish or who
  *  answers in Spanish. Fixed wording (mine, after his English), not edited on Settings. */
 export const FIRST_TEXT_ES = '¿Es usted COMPANY NAME?';
-export const INTRO_TEXT_ES = 'Hola COMPANY NAME, hago volantes para que los negocios publiquen en sus redes sociales. ¿Cuál de estos le gusta más?';
+export const INTRO_TEXT_ES = 'Vi su empresa COMPANY NAME en redes sociales y se nota que son buenos en lo que hacen. ¿Cuánto tiempo llevan en el negocio?';
 /** True for the Spanish "I know them" first question as sent. @param {unknown} wording */
 export const isSpanishAsk = (wording) => /^¿Es usted /.test(String(wording || ''));
 export const INTRO_MAX = 320;
@@ -77,7 +81,7 @@ export const introText = (template, business) =>
     .replace(/COMPANY NAME/g, shortName(business).toLowerCase())
     .slice(0, INTRO_MAX + 60);
 /**
- * Text 2 of "I know them", the intro with the videos: it always ends with the stop line, unless the
+ * Text 2 of "I know them", the warm-up question (no videos since 2026-12-12): it always ends with the stop line, unless the
  * owner's own wording already says STOP. In Spanish it is always the fixed Spanish intro.
  * @param {string} template @param {string} business @param {{ spanish?: boolean }} [o]
  */
@@ -88,7 +92,7 @@ export const introMessage = (template, business, { spanish = false } = {}) => {
   return text.includes(STOP_LINE) || /\bSTOP\b/.test(text) ? text : `${text} ${STOP_LINE}`;
 };
 
-/** The three Animated examples that go with the intro: short videos of the made-up Dunkwell Pool
+/** The three Animated examples that go with the bot's pitch after the warm-up (with text 2 before 2026-12-12): short videos of the made-up Dunkwell Pool
  *  Care flyer, one per look, about 300 KB each (1 Poster "Word roll", 2 Card "Caught on camera",
  *  3 Tape "Handheld drop and stamp"). The files come with the new flyer looks (Make higher quality
  *  flyers). Same addresses as examplePictures. */

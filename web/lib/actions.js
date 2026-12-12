@@ -1270,3 +1270,19 @@ export async function takeCloserLead(_prev, form) {
   revalidatePath('/', 'layout');
   return res;
 }
+
+/**
+ * Results > Where text conversations stop > Reset (Thomas, 2026-12-11): the owner, after the PIN,
+ * starts the funnel over; it then counts only leads first texted from now on. Nothing is deleted.
+ * @param {unknown} _prev @param {FormData} form
+ */
+export async function resetTextFunnel(_prev, form) {
+  await requireOwner();
+  const pin = await checkPin(form.get('pin'));
+  if (!pin.ok) return { error: pin.error };
+  const { resetFunnel } = await import('./textSteps');
+  await resetFunnel(await who());
+  console.log(`Text funnel reset by ${await who()}`);
+  revalidatePath('/report');
+  return { ok: 'Reset. The funnel as it stood is saved in Bottleneck history, and it now counts leads first texted from now on.' };
+}
