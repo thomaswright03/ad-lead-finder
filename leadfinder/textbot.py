@@ -915,8 +915,10 @@ def ask_handoff(draft: str, **kw) -> dict:
     return read_handoff(claude(HANDOFF_CHECK.format(draft=draft.replace('"', "'")), "You answer with one JSON object and nothing else.", **kw))
 
 
-def after_reply(check: dict, last: str) -> dict | None:
-    """What the app records once this reply is really sent: tags and a note, like the Kaizen bot."""
+def after_reply(check: dict, last: str, examples: bool = False) -> dict | None:
+    """What the app records once this reply is really sent: tags and a note, like the Kaizen bot.
+    examples: the reply offers or sends our example videos, which the system sends itself, so "Mind if
+    I send you a few I made?" is no promise a person must keep (SolTerra Roofing, 2026-12-12)."""
     said = f'Lead said: "{last[:300]}".'
     if check["handoff"] and check["ends_only"]:
         # They said no and the bot said a polite goodbye: closed as not interested, quietly (Thomas,
@@ -928,7 +930,7 @@ def after_reply(check: dict, last: str) -> dict | None:
         }
     if check["handoff"]:
         return {"tags": [{"tag": "ai-needs-human", "why": "the bot handed them to you"}], "note": f"AI stopped replying on its own: it handed the lead to a person. {said}"}
-    if check["promised"]:
+    if check["promised"] and not examples:
         return {
             "tags": [{"tag": "ai-follow-up-promised"}],
             "note": f"AI promised a person will follow up. Needs a person to do what the AI promised, then remove the ai-follow-up-promised tag. {said}",
@@ -1350,7 +1352,7 @@ def work(db, *, ask=ask_claude, nudge=None, check=ask_handoff, phone: str = "", 
             tag(db, lead_id, "ai-followups-stopped")
             note(db, lead_id, f'AI stopped follow-ups: the lead said no ("{last[:300]}"). The bot still answers if they text.')
         # Does the reply hand them to a person, or promise that one will do something? Recorded when it is sent.
-        after = after_reply(check(r.text), last)
+        after = after_reply(check(r.text), last, examples=r.offer or r.pitch)
         body = r.text or ""
         body, pictures = warm_up_extras(r, texts, said_spanish(db, lead_id)) if about.get("intro") else (body, False)
         if pictures:

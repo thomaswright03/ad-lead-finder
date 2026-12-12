@@ -1055,3 +1055,14 @@ def test_a_soft_no_gets_a_curious_question_not_a_goodbye():
     for warm in (True, False):
         told = tb.instructions("Guy Wita Truck", intro=True, warm=warm)
         assert "A SOFT NO is different" in told and "how's that\nbeen going for you?" in told
+
+
+def test_offering_the_examples_is_not_a_promised_follow_up():
+    """SolTerra Roofing, 2026-12-12: "Mind if I send you a few I made?" was read as a promise a person
+    must keep, so the lead went to Needs you with "Follow-up promised". The system sends the examples."""
+    promised = {"handoff": False, "ends_only": False, "promised": True}
+    assert tb.after_reply(promised, "may I ask who this is?", examples=True) is None
+    assert tb.after_reply(promised, "x")["tags"][0]["tag"] == "ai-follow-up-promised"
+    assert "Mind if I send you a\nfew I made?" in tb.HANDOFF_CHECK
+    # Still a hand-off when the text hands them over.
+    assert tb.after_reply({"handoff": True, "ends_only": False, "promised": False}, "x", examples=True)["tags"][0]["tag"] == "ai-needs-human"
