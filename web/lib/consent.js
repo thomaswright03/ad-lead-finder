@@ -10,6 +10,7 @@ import { textTables } from './texts';
 export {
   afterHello,
   afterYes,
+  askAgain,
   asksWhoThisIs,
   confirmsItIsThem,
   withName,

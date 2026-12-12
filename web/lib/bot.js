@@ -153,6 +153,7 @@ export async function deliver(
     payLink = false,
     // The one fixed "Sorry about that" answer to someone who said text 1 reached the wrong business
     // (lib/inbound.js applyReadings): it answers their text, so it needs no answer to the first text.
+    // The same goes for "No, it's Thomas. Is this ...?" to someone who asked "Is this Michael?".
     apology = false,
     safety = false,
     pictures = /** @type {string[]} */ ([]),

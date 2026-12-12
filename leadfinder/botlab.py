@@ -270,6 +270,11 @@ class Lab:
         if label == "them":
             self.event("The AI read their answer as: it is them. Live this takes about a minute, or no time for a plain yes.", "info")
             return True
+        if label == "asks_back" and not any(i["kind"] == "out" and i["body"].startswith(("No, it's ", "No, soy ")) for i in self.items):
+            name = tb.first_name(os.environ.get("TEXT_SENDER") or "Thomas") or "Thomas"
+            again = f"No, soy {name}." if is_spanish(body) else f"No, it's {name}."
+            self.send(f"{again} {self.items[0]['body']}", "They asked back who we are: our first name and the question again. Fixed wording, no AI.")
+            return False
         if label == "auto":
             self.event("The AI read that as an automatic reply. Nothing is sent; the bot waits for a person to answer.", "info")
             return False

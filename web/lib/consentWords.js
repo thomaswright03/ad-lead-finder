@@ -103,6 +103,16 @@ export const withName = (text, from, owner, { spanish = false } = {}) => {
   return `${spanish ? `Soy ${name}.` : `It's ${name}.`} ${text}`;
 };
 
+/**
+ * Their answer to "Is this ...?" asked back whether we are someone they expect ("Is this Michael?",
+ * California Custom Electric, 2026-12-12): our first name, then the same question again. Once only.
+ * @param {string} question text 1 as sent @param {string | null | undefined} from @param {string | null | undefined} owner @param {{ spanish?: boolean }} [o]
+ */
+export const askAgain = (question, from, owner, { spanish = false } = {}) => {
+  const name = firstName(from) || firstName(owner) || firstName(process.env.TEXT_SENDER || 'Thomas') || 'Thomas';
+  return `${spanish ? `No, soy ${name}.` : `No, it's ${name}.`} ${String(question || '').trim()}`;
+};
+
 /** The three Animated examples that go with the bot's pitch after the warm-up (with text 2 before 2026-12-12): short videos of the made-up Dunkwell Pool
  *  Care flyer, one per look, about 300 KB each (1 Poster "Word roll", 2 Card "Caught on camera",
  *  3 Tape "Handheld drop and stamp"). The files come with the new flyer looks (Make higher quality

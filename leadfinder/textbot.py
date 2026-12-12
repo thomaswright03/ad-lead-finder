@@ -1224,7 +1224,7 @@ def make_order(db, lead_id: int, order: dict, *, download=None, code: str | None
     return oid
 
 
-READINGS = ("them", "not_them", "auto", "other")
+READINGS = ("them", "not_them", "auto", "asks_back", "other")
 
 
 def read_label(raw: str | None) -> str:
