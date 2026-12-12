@@ -107,8 +107,8 @@ export default async function WorkPage() {
             <span className="work-step">3</span>
             <h2>Interested, never bought</h2>
             <p>
-              They showed real interest and did not buy: they went quiet, or said a polite no after the examples (call those {ALMOST_DAYS} days later, never text). A lead you take
-              is yours.
+              They showed real interest and did not buy: they went quiet, or said a polite no after a real back-and-forth (call those {ALMOST_DAYS} days later, never text). A lead
+              you take is yours.
             </p>
             <p className="work-n">
               <b>{n.ready}</b> ready to take
