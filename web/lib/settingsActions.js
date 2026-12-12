@@ -10,6 +10,8 @@ import { parseMax } from './usageRules';
 import { saveEmailTemplates } from './emailScripts';
 import { saveFirstTemplate, saveIntroTemplate } from './knowThem';
 import { EMAIL_NUDGES, EMAIL_TEMPLATES } from './emailWords.js';
+import { checkPin } from './pin';
+import { setAutoKnow } from './autoKnow';
 
 /** Settings: hold finished flyers for the owner instead of emailing them to customers. */
 /** @param {FormData} form */
@@ -111,4 +113,19 @@ export async function introScriptAction(form) {
   await saveFirstTextCap(form.get('cap'));
   revalidatePath('/', 'layout');
   redirect('/settings?intro=saved#text-scripts');
+}
+
+/**
+ * Settings > Auto "I know them": the owner switches the bot's own "I know them" texts on or off, with
+ * his PIN both ways (Thomas, 2026-12-12). Shipped off.
+ * @param {unknown} _prev @param {FormData} form
+ */
+export async function autoKnowAction(_prev, form) {
+  const me = await requireOwner();
+  const pin = await checkPin(form.get('pin'));
+  if (!pin.ok) return { error: pin.error };
+  const on = form.get('auto') === 'on';
+  await setAutoKnow(on, /** @type {any} */ (me)?.name || 'the owner');
+  revalidatePath('/settings');
+  return { ok: on ? 'Switched on.' : 'Paused.' };
 }

@@ -81,10 +81,12 @@ export async function introRefusal(lead) {
 /**
  * The tap. Returns { ok: true, sent: true } when the text went out, { ok: true, sent: false, at8 }
  * when it waits for 8 AM their time, or { error }.
+ * `auto`: the bot pressed it (lib/autoKnow.js), with `by` = AUTO_BY. Then it is never queued for
+ * later: a lead it is after hours for is refused, and the bot tries the next one.
  * @param {number} leadId @param {string} by the owner's name
- * @param {{ now?: Date, send?: any }} [opts]
+ * @param {{ now?: Date, send?: any, auto?: boolean }} [opts]
  */
-export async function knowThem(leadId, by, { now = new Date(), send } = {}) {
+export async function knowThem(leadId, by, { now = new Date(), send, auto = false } = {}) {
   const [lead] = await sql`select id, business, phone, status, post_text from leads where id = ${leadId}`;
   if (!lead) return { error: 'That lead is gone.' };
   const why = await introRefusal(lead);
@@ -95,22 +97,27 @@ export async function knowThem(leadId, by, { now = new Date(), send } = {}) {
   const now8 = textingHours(now, phone) || (await isTestPhone(phone));
   const mark = async () => {
     await addTag(leadId, 'ai-outreach-eligible', { by });
-    await sql`insert into activities (lead_id, outcome, notes, by) values (${leadId}, 'know_them', ${body.slice(0, 200)}, ${by})`;
+    // The bot's own sends are dated by the step that sent them, so its count per hour (lib/autoKnow.js) matches its clock.
+    if (auto) await sql`insert into activities (lead_id, outcome, notes, by, created_at) values (${leadId}, 'know_them', ${body.slice(0, 200)}, ${by}, ${now})`;
+    else await sql`insert into activities (lead_id, outcome, notes, by) values (${leadId}, 'know_them', ${body.slice(0, 200)}, ${by})`;
     await addNote(
       leadId,
-      `Marked "I know them": ${by} knows this business personally, so the bot asks if it is them, then sends the intro with three Animated examples when they answer.`,
+      auto
+        ? 'Auto "I know them": the bot sent the first question by itself (Settings > Auto "I know them"). When they answer, it goes on the same as a tap of the button.'
+        : `Marked "I know them": ${by} knows this business personally, so the bot asks if it is them, then sends the intro with three Animated examples when they answer.`,
       { by },
     );
     await worked(leadId, by, 'text');
   };
+  if (!now8 && auto) return { error: 'After hours where they are.' };
   if (!now8) {
     // After hours where they are: it waits in the bot's queue and goes with its first run after 8 AM.
     await sql`insert into bot_drafts (lead_id, kind, body, status) values (${leadId}, 'intro', ${body}, 'queued')`;
     await mark();
     return { ok: true, sent: false, botOn: (await botMode()) === 'on' };
   }
-  const res = /** @type {{ ok?: boolean, error?: string }} */ (await deliver(leadId, body, { by, intro: true, ...(send && { send }) }));
-  if (!res.ok) return { error: res.error || 'The text did not go out.' };
+  const res = /** @type {{ ok?: boolean, error?: string, capped?: boolean }} */ (await deliver(leadId, body, { by, intro: true, ...(send && { send }) }));
+  if (!res.ok) return { error: res.error || 'The text did not go out.', .../** @type {any} */ (res.capped && { capped: true }) };
   await mark();
   return { ok: true, sent: true };
 }
