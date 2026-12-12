@@ -226,7 +226,7 @@ export default async function Report({ searchParams }) {
             {!owner && talk.since && (
               <p className="muted">Counting leads first texted since the owner reset this on {new Date(talk.since).toLocaleDateString('en-US', { timeZone: TZ })}.</p>
             )}
-            <TextPipe talk={talk} />
+            <TextPipe talk={talk} days={Number(span)} />
             <FunnelHistory now={talk} saved={saved} />
             <h3>Nudges</h3>
             <p className="muted">The two follow-ups the bot sends by itself when a lead goes quiet. They are not points on the funnel above.</p>
