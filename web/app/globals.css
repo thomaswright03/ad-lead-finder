@@ -3104,6 +3104,25 @@ a.cc-ads:hover {
 .know-text.later {
   opacity: 0.72;
 }
+.know-pick {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: var(--space-2);
+}
+.know-choice {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-1);
+  height: auto;
+  padding: var(--space-3);
+  text-align: left;
+  white-space: normal;
+}
+.know-choice:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
 .know-actions {
   display: flex;
   flex-wrap: wrap;

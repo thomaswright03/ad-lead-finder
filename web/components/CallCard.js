@@ -94,7 +94,7 @@ export default async function CallCard({ lead }) {
   // number that can be texted and has had no first text yet (lib/knowThem.js checks it all again).
   let intro = null;
   let introSent = '';
-  // The Facebook ad campaign (Thomas, 2026-12-12): the same button's twin, for a lead whose ad picture we
+  // The Facebook ad campaign (Thomas, 2026-12-12): a choice under the same button, for a lead whose ad picture we
   // have (a saved copy, or Facebook's own address, which may have expired: the tap says so if it has).
   let adAsk = false;
   if (isOwnerView && !sales && ten && !stopped && !held && !cantText) {
@@ -205,8 +205,16 @@ export default async function CallCard({ lead }) {
         )}
       </div>
 
-      {intro && <KnowThem key={`k${lead.id}`} leadId={lead.id} first={intro.first} text={intro.text} business={lead.business} late={intro.late} />}
-      {intro && adAsk && <KnowThem key={`a${lead.id}`} leadId={lead.id} first={AD_FIRST_TEXT} text={AD_OFFER_TEXT} business={lead.business} late={intro.late} campaign="fbad" />}
+      {intro && (
+        <KnowThem
+          key={`k${lead.id}`}
+          leadId={lead.id}
+          business={lead.business}
+          late={intro.late}
+          usual={{ first: intro.first, text: intro.text }}
+          ad={adAsk ? { first: AD_FIRST_TEXT, text: AD_OFFER_TEXT } : null}
+        />
+      )}
       {introSent && <p className="know-them done">{introSent}</p>}
 
       {busyWith && (
