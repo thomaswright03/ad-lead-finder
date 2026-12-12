@@ -10,6 +10,7 @@ import { AFTER_HOURS_LABEL, callableFirst, leadClock } from '@/lib/leadTime';
 import LeadTime from './LeadTime';
 import { TZ, fmtDate, leadCols, safe, sql, today } from '@/lib/db';
 import { dncDueSql, dncTable, listedSql } from '@/lib/dnc';
+import { cantTextSql } from '@/lib/lineCheck';
 import { OPEN, STATUSES } from '@/lib/outcomes';
 import LeadCard from './LeadCard';
 import Nav from './Nav';
@@ -21,7 +22,7 @@ import { knownSql, lockedSql } from '@/lib/closer';
 import { goingBackSoon, ownedByOtherSql, releaseStale, RELEASE_DAYS } from '@/lib/ownership';
 import Who from '@/components/Who';
 
-const isCallKind = (kind) => kind === 'call';
+const isCallKind = (/** @type {string} */ kind) => kind === 'call';
 
 // Follow-ups that are due come first, then new leads: Arizona numbers, then the laziest ads.
 export default async function Queue({ kind }) {
@@ -45,7 +46,9 @@ export default async function Queue({ kind }) {
   if (isCallKind(kind)) await releaseStale().catch(logged('Queue: releaseStale()', 0));
   // The owner's own "I know them" leads never reach anyone else's queue, even back in the pool (lib/closer.js).
   const mine = (await seenLevel()) === 'owner' ? sql`` : sql`and not ${lockedSql()}`;
-  const held = isCallKind(kind) ? sql`and not ${listedSql()} and not ${ownedByOtherSql(as)} and not ${knownSql()} ${mine}` : mine;
+  // A number texts cannot reach is not in the queue either: calls are only to ask to text (Thomas,
+  // 2026-12-12). It is on the Can't text tab (app/cant-text) instead.
+  const held = isCallKind(kind) ? sql`and not ${listedSql()} and not ${cantTextSql()} and not ${ownedByOtherSql(as)} and not ${knownSql()} ${mine}` : mine;
   const soon = isCallKind(kind) ? await goingBackSoon(as).catch(logged('Queue: goingBackSoon()', [])) : [];
   const cols = sql.unsafe(await leadCols());
   const leads = await safe(
@@ -97,13 +100,23 @@ export default async function Queue({ kind }) {
     ? []
     : await sql`
     select count(*)::int as n from leads l
-    where l.kind = 'call' and l.status in ${sql(OPEN)} and ${dncDueSql()} and not ${listedSql()} and not ${knownSql()}`.catch(logged('Queue: Do Not Call checks', []));
+    where l.kind = 'call' and l.status in ${sql(OPEN)} and ${dncDueSql()} and not ${listedSql()} and not ${cantTextSql()} and not ${knownSql()}`.catch(
+        logged('Queue: Do Not Call checks', []),
+      );
   const [{ n: listed } = { n: 0 }] = !isCallKind(kind)
     ? []
     : await sql`
     select count(*)::int as n from leads l where l.kind = 'call' and l.status in ${sql(OPEN)} and ${listedSql()} and not ${knownSql()}`.catch(
         logged('Queue: Do Not Call listed', []),
       );
+  // Open call leads texts cannot reach, for the chip that links to the Can't text tab (owner and partners).
+  const [{ n: cant } = { n: 0 }] =
+    !isCallKind(kind) || sales
+      ? []
+      : await sql`
+    select count(*)::int as n from leads l where l.kind = 'call' and l.status in ${sql(OPEN)} and ${cantTextSql()} and not ${listedSql()} and not ${knownSql()}`.catch(
+          logged("Queue: Can't text count", []),
+        );
   // The caller's own daily goal (set on My profile), shown under the ring.
   const goal = isCallKind(kind) && seen ? await goalOf(seen).catch(logged('Queue: goalOf()', null)) : null;
   const made = goal ? await callsToday(seen).catch(logged('Queue: callsToday()', 0)) : 0;
@@ -190,6 +203,21 @@ export default async function Queue({ kind }) {
             </svg>
             <CountUp value={listed} />
             <span>on Do Not Call, kept out of this queue</span>
+            <i aria-hidden="true">→</i>
+          </Link>
+        )}
+        {isCall && cant > 0 && !sales && (
+          <Link
+            href="/cant-text"
+            className="chip dnc-chip cant-chip"
+            title="Texts can't reach these numbers (landline, internet phone or a text that bounced), so they are left out of this queue"
+          >
+            <svg viewBox="0 0 20 20" aria-hidden="true">
+              <path d="M3.5 4.5h13v9h-7l-4 3v-3h-2z" />
+              <path d="m3 3 14 14" />
+            </svg>
+            <CountUp value={cant} />
+            <span>can't get texts, kept out of this queue</span>
             <i aria-hidden="true">→</i>
           </Link>
         )}

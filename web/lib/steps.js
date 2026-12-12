@@ -13,6 +13,8 @@ export const TABS = {
   call: [
     ['calls', 'Call today', '/'],
     ['messages', 'No phone', '/messages'],
+    // Numbers texts can't reach, kept out of Call today (Thomas, 2026-12-12).
+    ['cant', "Can't text", '/cant-text'],
     ['dnc', 'Do Not Call', '/dnc'],
   ],
   // First text, Order by text and Pay are one Messages place in the menu (Thomas, 2026-12-11): one
@@ -72,6 +74,7 @@ export const SALES_HIDDEN_TABS = [
   'leads',
   'import',
   'messages',
+  'cant',
   'dnc',
   'bot',
   'closer',

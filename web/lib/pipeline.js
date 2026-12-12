@@ -6,6 +6,7 @@ import { personByName } from './people';
 import { logged } from './log.js';
 import { dncDueSql, listedSql } from './dnc';
 import { knownSql } from './closer';
+import { cantTextSql } from './lineCheck';
 
 // Live numbers for the pipeline strip (components/Pipeline.js). Every count is "how many are at
 // this stop right now". Each query is on its own and falls back to 0, so a table that does not
@@ -38,12 +39,12 @@ export async function leadsAt(step) {
   return (await safe(sql`select l.id ${AT[step]()}`, [])).map((r) => Number(r.id));
 }
 
-// Open call leads that are due today (a number on the Do Not Call list, or outside the area codes
-// we call, is never one of them), and
+// Open call leads that are due today (a number on the Do Not Call list, or one texts can't reach,
+// is never one of them), and
 // how many of those still need the Do Not Call check. The same rules as the Call today queue.
 const TO_CALL = () =>
-  sql`from leads l where l.kind = 'call' and l.status in ${sql(OPEN)} and (l.next_follow_up is null or l.next_follow_up <= ${today()}) and not ${listedSql()} and not ${knownSql()}`;
-const DNC_DUE = () => sql`from leads l where l.kind = 'call' and l.status in ${sql(OPEN)} and ${dncDueSql()} and not ${listedSql()} and not ${knownSql()}`;
+  sql`from leads l where l.kind = 'call' and l.status in ${sql(OPEN)} and (l.next_follow_up is null or l.next_follow_up <= ${today()}) and not ${listedSql()} and not ${cantTextSql()} and not ${knownSql()}`;
+const DNC_DUE = () => sql`from leads l where l.kind = 'call' and l.status in ${sql(OPEN)} and ${dncDueSql()} and not ${listedSql()} and not ${cantTextSql()} and not ${knownSql()}`;
 
 /** SQL: only `mine`'s leads (alias l), or every lead when `mine` is ''. A salesperson's menu counts
  *  only their own leads (Thomas, 2026-12-11). */

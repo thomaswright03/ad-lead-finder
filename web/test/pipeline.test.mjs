@@ -63,7 +63,8 @@ test('the menu is the steps, with First text, Order by text and Pay as one Messa
     .flat()
     .map(([key]) => key);
   assert.equal(new Set(keys).size, keys.length);
-  assert.deepEqual(['calls', 'messages', 'dnc', 'leads', 'import', 'texts', 'bot', 'payouts', 'report', 'records'].map(placeOf), [
+  assert.deepEqual(['calls', 'messages', 'cant', 'dnc', 'leads', 'import', 'texts', 'bot', 'payouts', 'report', 'records'].map(placeOf), [
+    'call',
     'call',
     'call',
     'call',
