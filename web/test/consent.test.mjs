@@ -135,3 +135,13 @@ test('"I know them" text 2 is sent in his words, with no stop line added (it goe
   assert.equal(introMessage('Hey COMPANY NAME, how long have you been around?', 'Ace Fence'), 'Hey ace fence, how long have you been around?');
   assert.equal(STOP_LINE, "(if you say stop, we'll leave you alone)");
 });
+
+// Peron Tree Service, 2026-12-11: "Yes who's asking" gets a first name before the warm-up question.
+test('asksWhoThisIs and withName', async () => {
+  const { asksWhoThisIs, withName } = await import('../lib/consentWords.js');
+  for (const t of ["Yes who's asking", 'Who is this?', 'yes. who dis', 'who’s this', 'Sí, ¿quién es?']) assert.ok(asksWhoThisIs(t), t);
+  for (const t of ['Yes', 'Yes it is', 'whoever answers', 'wholesale only']) assert.ok(!asksWhoThisIs(t), t);
+  assert.equal(withName('How long?', 'Drew Smith', 'Thomas'), "It's Drew! How long?");
+  assert.equal(withName('How long?', '', 'Thomas Wright'), "It's Thomas! How long?");
+  assert.equal(withName('¿Cuánto?', 'Thomas Wright', '', { spanish: true }), 'Soy Thomas. ¿Cuánto?');
+});
