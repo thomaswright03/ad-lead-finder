@@ -81,6 +81,9 @@ export function whyListed({ tags, lastAt }, now = new Date()) {
 export const ALMOST_DAYS = 3;
 /** Texts from them after the examples went out that count as really looking at the offer. */
 export const ALMOST_REPLIES = 2;
+/** Or this many texts from them in all before the close, examples or not: a real back-and-forth
+ *  (Thomas, 2026-12-12, SolTerra Roofing: "it's not a bad idea to give a guy like this a call"). */
+export const ALMOST_TALK = 3;
 // A hard no anywhere in their texts keeps them off for good (the same words as closer_almost()).
 export const HARD_NO_PG =
   "\\y(stop|unsubscribe|remove me|take me off|leave me alone|wrong number|go away|scam|spam|(don'?t|do not|never) (text|call|contact|message|bother)|f+u+c+k\\w*|stfu)\\y";
@@ -89,15 +92,15 @@ export const hardNo = (/** @type {unknown} */ text) => HARD_NO.test(String(text 
 
 /**
  * Did they almost buy? The bot closed it (ai-closed), they sent ALMOST_REPLIES+ texts after the
- * examples (or got the pay link), no hard no in any text, never paid or asked to stop, and nobody
+ * examples, ALMOST_TALK+ texts in all, or got the pay link, no hard no in any text, never paid or asked to stop, and nobody
  * has called them since the close.
- * @param {{ tags: string[], status: string, repliesAfterExamples: number, theirTexts: string[], paid?: boolean, optedOut?: boolean, calledSince?: boolean }} a
+ * @param {{ tags: string[], status: string, repliesAfterExamples: number, replies?: number, theirTexts: string[], paid?: boolean, optedOut?: boolean, calledSince?: boolean }} a
  */
 export function almostBought(a) {
   if (!a.tags.includes('ai-closed') || a.status !== 'not_interested') return false;
   if (a.paid || a.optedOut || a.calledSince || a.tags.some((t) => NEVER_TAGS.includes(t))) return false;
   if (a.theirTexts.some(hardNo)) return false;
-  return a.repliesAfterExamples >= ALMOST_REPLIES || a.tags.includes('ai-order-link-sent');
+  return a.repliesAfterExamples >= ALMOST_REPLIES || (a.replies ?? 0) >= ALMOST_TALK || a.tags.includes('ai-order-link-sent');
 }
 
 /** When Drew should call: ALMOST_DAYS after the close. @param {string | Date} closedAt */

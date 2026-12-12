@@ -51,7 +51,9 @@ export default async function CloserPage() {
         <td>
           <span className={r.almost_at ? 'pill polite-no' : 'pill'}>{r.almost_at ? 'Polite no' : 'Went quiet'}</span>
           <div className="muted">
-            {r.almost_at ? `Said no after the examples, ${fmtTime(r.almost_at)}. Call only: the bot said goodbye, so no texts.` : whyListed({ tags: r.tags, lastAt: r.last_at })}
+            {r.almost_at
+              ? `Talked with the bot, then said a polite no, ${fmtTime(r.almost_at)}. Call only: the bot said goodbye, so no texts.`
+              : whyListed({ tags: r.tags, lastAt: r.last_at })}
           </div>
           {r.intro && <div className="muted">From an "I know them" text</div>}
         </td>
@@ -104,8 +106,8 @@ export default async function CloserPage() {
             <h1>Interested, never bought</h1>
             <p className="muted">
               Businesses that showed real interest and did not buy. Two kinds, each with its tag: <b>Went quiet</b> (texted back, then nothing for {QUIET_DAYS}+ days; call or text)
-              and <b>Polite no</b> (looked at the examples, kept talking, then said no and the bot said goodbye; call only, {ALMOST_DAYS} days later). Take one to make it yours. A
-              sale on a lead you took is yours, at your closer share.
+              and <b>Polite no</b> (a real back-and-forth with the bot, then a polite no and the bot said goodbye; call only, {ALMOST_DAYS} days later). Take one to make it yours.
+              A sale on a lead you took is yours, at your closer share.
             </p>
           </div>
           <div className="progress">
