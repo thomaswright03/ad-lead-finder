@@ -662,8 +662,21 @@ export function escalationReasons(messageBody) {
   return reasons;
 }
 
-/** Why a stop request still needs a person to read it. A wrong number needs nothing more once texts stop. */
-export const stopNeedsPersonReasons = (messageBody) => escalationReasons(messageBody).filter((reason) => reason !== 'possible wrong number');
+/** Why a stop request, or a text after one, still needs a person to read it. A wrong number needs nothing
+ * more once texts stop, and neither do insults from someone who already said stop (Thomas, 2026-12-11:
+ * Mogollon Chimney Sweeps texted "Stop" then "You guys are jackasses": clearly not interested, no person
+ * needed). Legal words, a crisis, billing and order questions still go to a person.
+ * @param {string} messageBody */
+export const stopNeedsPersonReasons = (messageBody) => escalationReasons(messageBody).filter((reason) => reason !== 'possible wrong number' && reason !== 'angry wording');
+
+/** A text after an opt-out that may want something from us: a question, or words of interest ("how much?",
+ * "actually send me the info", "call me"). Anything else after a stop ("lol", "jackasses", "not interested")
+ * needs no one: texts stay off and it is only noted.
+ * @param {string} messageBody */
+export const wantsSomethingAfterStop = (messageBody) =>
+  /\?|\b(?:interested|price|prices|pricing|how much|cost|info|information|details|send|start|unstop|resume|yes|yeah|sure|ok|okay|call|text|email|flyers?|examples?|actually|changed my mind|sorry)\b/i.test(
+    String(messageBody || '').replace(/\b(?:not|never|no|don'?t|dont|do not|stop)\s+(?:interested|send(?:ing)?|text(?:ing)?|call(?:ing)?|email(?:ing)?)\b/gi, ''),
+  );
 
 // ---------------------------------------------------------------------------
 // Links

@@ -12,6 +12,7 @@ import {
   stopRequestReason,
   isAutomatedWelcome,
   withoutSenderFinePrint,
+  wantsSomethingAfterStop,
   CRISIS_REASON,
 } from '../lib/safety.js';
 
@@ -223,4 +224,13 @@ test('a real stop request still counts with fine print around it, or when a pers
     assert.ok(stopRequestReason(t), t);
     assert.equal(isAutomatedWelcome(t), false, t);
   }
+});
+
+test('after a stop, insults need no person; questions, interest and legal words do', () => {
+  for (const t of ['You guys are jackasses 🖕🖕', 'lol', 'not interested', 'fuck off', 'scam', 'Not interested stop texting me']) {
+    assert.equal(wantsSomethingAfterStop(t), false, t);
+    assert.deepEqual(stopNeedsPersonReasons(t), [], t);
+  }
+  for (const t of ['how much was it?', 'actually send me the info', 'sorry, I changed my mind', 'START']) assert.equal(wantsSomethingAfterStop(t), true, t);
+  assert.deepEqual(stopNeedsPersonReasons('STOP or I will sue you'), ['legal or complaint wording']);
 });
