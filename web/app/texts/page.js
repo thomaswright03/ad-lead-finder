@@ -1,5 +1,5 @@
 import { deliveryLabel } from '@/lib/textStatus';
-import { badNumber } from '@/lib/textFail';
+import { lineSaid, numberFacts } from '@/lib/lineCheck';
 import { ViewTransition } from 'react';
 import Link from 'next/link';
 import ClearConversation from '@/components/ClearConversation';
@@ -162,7 +162,10 @@ export default async function TextsPage({ searchParams }) {
   const justIn = Boolean(newest && newest.direction === 'in' && Date.now() - new Date(newest.created_at).getTime() < 120_000);
   const [optout] = open ? await sql`select 1 from text_optouts where phone = ${open}` : [];
   const blocked = Boolean(optout) || lead?.status === 'do_not_call';
-  const cantText = open && !blocked ? await badNumber(open) : null;
+  // One small read: why texts cannot reach it, and what Twilio's line check said about it.
+  const facts = open && !blocked ? await numberFacts(open) : { cant: null, line: null, carrier: null };
+  const cantText = facts.cant;
+  const lineWords = lineSaid(facts.line, facts.carrier);
   // Their own clock; before 8 AM or after 8 PM there a salesperson gets no Call button (lib/leadTime.js).
   const theirClock = open && !blocked ? leadClock(open) : null;
   const lateCall = Boolean(theirClock?.afterHours) && !(await mayCallAfterHours().catch(() => false));
@@ -379,6 +382,7 @@ export default async function TextsPage({ searchParams }) {
                 {cantText && (
                   <p className="notice">
                     <b>Texts can&apos;t reach this number:</b> {cantText}. Nothing more is sent to it. Call them and ask for a cell number, then put it in the lead&apos;s details.
+                    {lineWords && <> Twilio&apos;s line check said: {lineWords}.</>}
                   </p>
                 )}
                 {!blocked && !lead && <p className="muted">This number is not one of your leads, so you can read it but not reply from here.</p>}
@@ -504,6 +508,12 @@ export default async function TextsPage({ searchParams }) {
                   )}
                   <dt>Texts</dt>
                   <dd>{blocked ? 'Blocked (do not disturb)' : cantText ? "Can't reach this number" : 'Allowed'}</dd>
+                  {lineWords && (
+                    <>
+                      <dt>Line</dt>
+                      <dd>{lineWords}</dd>
+                    </>
+                  )}
                 </dl>
                 {lead && !ro && <EditDetails key={`e${lead.id}`} lead={lead} />}
 

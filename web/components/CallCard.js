@@ -4,7 +4,7 @@ import { isOwner, mayCallAfterHours, seenAs, who } from '@/lib/auth';
 import { CALL_PACKAGES } from '@/lib/callOrder';
 import { consentFor } from '@/lib/consent';
 import { fmtDate, fmtTime, sql, today } from '@/lib/db';
-import { lineLabel, numberFacts } from '@/lib/lineCheck';
+import { lineLabel, lineSaid, numberFacts } from '@/lib/lineCheck';
 import { DNC_WHY, dncFor, isOutsideArea } from '@/lib/dnc';
 import { OUTSIDE_LABEL, outsideWhy } from '@/lib/areas';
 import { logged } from '@/lib/log';
@@ -63,7 +63,8 @@ export default async function CallCard({ lead }) {
   // Twilio said texts never reach this number (a landline, say): the bot cannot text it (lib/textFail.js).
   // Twilio's line check before the first text (lib/lineCheck.js) adds a landline here too, and its
   // answer (cell phone, landline, internet phone) is shown once the number has been checked.
-  const { cant: cantText, line } = ten && !stopped ? await numberFacts(ten).catch(logged('CallCard: numberFacts()', { cant: null, line: null })) : { cant: null, line: null };
+  const none = { cant: null, line: null, carrier: null };
+  const { cant: cantText, line, carrier } = ten && !stopped ? await numberFacts(ten).catch(logged('CallCard: numberFacts()', none)) : none;
   // Another caller has this lead open in Call today right now (lib/holds.js): it is taken for
   // everyone else, the owner included, so the business is never phoned twice (Thomas, 2026-12-10).
   // While the owner views as someone, it is shown as that person would see it.
@@ -151,8 +152,8 @@ export default async function CallCard({ lead }) {
           {late && <span className="pill after-hours">{AFTER_HOURS_LABEL}</span>}
           {outside && <span className="pill outside">{OUTSIDE_LABEL}</span>}
           {cantText && <span className="pill cant-text">Can&apos;t text</span>}
-          {line && !cantText && (
-            <span className="pill line" title="Twilio's line check before the first text">
+          {line && (
+            <span className="pill line" title={`Twilio's line check before the first text: ${lineSaid(line, carrier)}`}>
               {lineLabel(line)}
             </span>
           )}
@@ -225,6 +226,7 @@ export default async function CallCard({ lead }) {
       {cantText && (
         <p className="notice">
           <b>Texts can&apos;t reach {lead.phone}:</b> {cantText}. If they want texts, ask for a cell number and put it in the lead&apos;s details (More about this lead).
+          {line && <> Twilio&apos;s line check said: {lineSaid(line, carrier)}.</>}
         </p>
       )}
       {held && (
