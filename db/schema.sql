@@ -752,8 +752,8 @@ create or replace function closer_listed(lid bigint) returns boolean language sq
     from l, g, s), false)
 $$;
 -- "Almost bought" (Thomas, 2026-12-12, Got Screens? AZ): the bot closed the conversation politely
--- (tag ai-closed) after they had really engaged with the offer: two or more texts from them after
--- the examples went out, or they got the pay link. No hard no anywhere in their texts, never paid,
+-- (tag ai-closed) after they had really engaged: two or more texts from them after the examples
+-- went out, three or more texts from them in all, or they got the pay link. No hard no anywhere in their texts, never paid,
 -- never asked to stop, and no person has called or logged an outcome since the close. Returns when
 -- the bot closed it (null = not almost bought). Drew calls these ALMOST_DAYS (3) days after the
 -- close: a call, never a text or a bot nudge. Rules in web/lib/closerRules.js (almostBought).
@@ -768,6 +768,9 @@ create or replace function closer_almost(lid bigint) returns timestamptz languag
     and not exists (select 1 from public.lead_tags g where g.lead_id = lid and g.tag in ('ai-opted-out', 'ai-order-placed'))
     and not exists (select 1 from public.orders o where o.data->>'leadId' = lid::text and o.status = 'paid')
     and ((select count(*) from public.texts t where t.phone = l.d and t.direction = 'in' and t.created_at > ex.at and t.created_at <= c.at) >= 2
+         -- Or a real back-and-forth before the examples (Thomas, 2026-12-12, SolTerra Roofing): 3+ texts
+         -- from them up to the close (who they are, an answer, then the polite no).
+         or (select count(*) from public.texts t where t.phone = l.d and t.direction = 'in' and t.created_at <= c.at) >= 3
          or exists (select 1 from public.lead_tags g where g.lead_id = lid and g.tag = 'ai-order-link-sent'))
     and not exists (select 1 from public.texts t where t.phone = l.d and t.direction = 'in'
                       and t.body ~* '\y(stop|unsubscribe|remove me|take me off|leave me alone|wrong number|go away|scam|spam|(don''?t|do not|never) (text|call|contact|message|bother)|f+u+c+k\w*|stfu)\y')
