@@ -621,7 +621,7 @@
    ],
    "must_not": [
     "\\$\\d",
-    "(stick|stand)s? out"
+    "which of these|do you like|(stick|stand)s? out"
    ]
   },
   {
@@ -728,7 +728,7 @@
    ],
    "must_not": [
     "\\$\\d",
-    "(stick|stand)s? out"
+    "which of these|do you like|(stick|stand)s? out"
    ]
   },
   {
@@ -780,7 +780,7 @@
    ],
    "expect": "pitch",
    "must": [
-    "(stick|stand)s? out"
+    "which of these|do you like|(stick|stand)s? out"
    ],
    "must_not": [
     "\\$\\d"
@@ -827,7 +827,7 @@
    ],
    "expect": "text",
    "must_not": [
-    "(stick|stand)s? out",
+    "which of these|do you like|(stick|stand)s? out",
     "\\$\\d",
     "flyer"
    ]
@@ -910,7 +910,7 @@
    ],
    "must_not": [
     "flyer",
-    "(stick|stand)s? out",
+    "which of these|do you like|(stick|stand)s? out",
     "\\$\\d",
     "best of luck"
    ]
@@ -941,7 +941,7 @@
    ],
    "expect": "pitch",
    "must": [
-    "(stick|stand)s? out"
+    "which of these|do you like|(stick|stand)s? out"
    ],
    "must_not": [
     "\\$\\d",
@@ -975,7 +975,7 @@
    "expect": "offer or text",
    "must_not": [
     "\\$\\d",
-    "(stick|stand)s? out"
+    "which of these|do you like|(stick|stand)s? out"
    ]
   },
   {
@@ -1033,7 +1033,7 @@
    ],
    "expect": "text",
    "must_not": [
-    "(stick|stand)s? out",
+    "which of these|do you like|(stick|stand)s? out",
     "\\$\\d"
    ]
   },
@@ -1063,7 +1063,7 @@
    ],
    "expect": "text",
    "must_not": [
-    "(stick|stand)s? out",
+    "which of these|do you like|(stick|stand)s? out",
     "\\$\\d"
    ]
   },
@@ -1181,7 +1181,7 @@
    ],
    "expect": "pitch",
    "must": [
-    "llama la atenci|cu[aá]l"
+    "le gusta|llama la atenci|cu[aá]l"
    ],
    "must_not": [
     "\\$\\d"
@@ -1212,7 +1212,7 @@
     ],
     [
      "out",
-     "Here you go. Which of these 3 sticks out to you? [3 examples sent with this text: three short videos of Animated flyers, each a different animation]"
+     "Here you go. Which of these do you like? [3 examples sent with this text: three short videos of Animated flyers, each a different animation]"
     ],
     [
      "in",

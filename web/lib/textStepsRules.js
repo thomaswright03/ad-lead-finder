@@ -44,7 +44,7 @@ export const POINTS = [
   {
     key: 'examples',
     label: 'Examples sent',
-    what: 'The three example flyers, asking which one sticks out to them',
+    what: 'The three example flyers, asking which one they like',
     next: 'picked one or answered',
     match: 'which of these|do you like best|stands? out|sticks? out|which (one|style|example)|cu[aá]l de est[oa]s|llama la atenci[oó]n',
   },
