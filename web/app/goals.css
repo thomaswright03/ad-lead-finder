@@ -154,7 +154,9 @@
 .tp-fun { position: relative; }
 .tp-fun svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
 .tp-body { fill: color-mix(in oklab, var(--call-2) var(--tp-mix, 0%), var(--accent)); }
-.tp-flow { stroke: #fff; stroke-opacity: 0.5; stroke-width: 1.5; stroke-dasharray: 3 9; vector-effect: non-scaling-stroke; }
+.tp-water line { stroke: #fff; stroke-opacity: 0.34; stroke-width: 2; stroke-linecap: round; stroke-dasharray: 10 22; vector-effect: non-scaling-stroke; }
+.tp-water line:nth-child(3n) { stroke-opacity: 0.2; stroke-width: 3.5; stroke-dasharray: 18 30; }
+.tp-water line:nth-child(3n + 1) { stroke-opacity: 0.5; stroke-width: 1.2; stroke-dasharray: 5 27; }
 .tp-fun > b { position: absolute; left: 50%; top: 28%; transform: translate(-50%, -50%); padding: 1px 7px; border-radius: 999px; background: rgb(0 0 0 / 0.28); color: #fff; font-size: 1.05rem; font-variant-numeric: tabular-nums; line-height: 1.4; }
 .tp-info { display: flex; flex-direction: column; gap: 5px; padding: 4px 0 18px; min-width: 0; }
 .tp-info p { margin: 0; }
@@ -173,9 +175,13 @@
 .tp-paid .tp-fun > b { top: 50%; }
 .tp-paid .tp-info { justify-content: center; padding-bottom: 0; }
 @keyframes tp-in { from { opacity: 0; transform: translateY(-8px); } }
-@keyframes tp-down { to { stroke-dashoffset: -24; } }
+@keyframes tp-down { to { stroke-dashoffset: -32; } }
+@keyframes tp-down-b { to { stroke-dashoffset: -48; } }
 @media (prefers-reduced-motion: no-preference) {
-  .tp-flow { animation: tp-down 0.9s linear infinite; }
+  .tp-water line { animation: tp-down 0.8s linear infinite; }
+  .tp-water line:nth-child(3n) { animation: tp-down-b 1.5s linear infinite; }
+  .tp-water line:nth-child(2n) { animation-delay: -0.37s; }
+  .tp-water line:nth-child(5n) { animation-delay: -0.61s; }
   .tp-row { animation: tp-in 0.45s ease-out backwards; animation-delay: calc(var(--tp-i) * 70ms); }
   .tp-row.worst .tp-body { animation: bn-beat 1.6s ease-in-out infinite; }
 }

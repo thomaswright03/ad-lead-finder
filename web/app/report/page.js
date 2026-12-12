@@ -216,12 +216,12 @@ export default async function Report({ searchParams }) {
           <section className="rs-funnel rs-talk">
             <h3>Where text conversations stop</h3>
             <p className="muted">
-              The {talk.texted} {talk.texted === 1 ? 'lead' : 'leads'} first texted {within}. Our texts are numbered in the order each lead got them, nudges left out. Under each is
-              the newest message sent at that place. The funnel is as wide as the leads still in the conversation, and it turns red where the most conversations ended.
+              The {talk.texted} {talk.texted === 1 ? 'lead' : 'leads'} first texted {within}, and how far each conversation got through the things the bot asks every business, in
+              order. The funnel is as wide as the leads still in the conversation, and it turns red where the most conversations ended.
             </p>
             <TextPipe talk={talk} />
             <h3>Nudges</h3>
-            <p className="muted">The two follow-ups the bot sends by itself when a lead goes quiet. They are not counted as numbered texts above.</p>
+            <p className="muted">The two follow-ups the bot sends by itself when a lead goes quiet. They are not points on the funnel above.</p>
             <ol>
               {talk.nudges.map((n, i) => (
                 <li key={n.kind}>

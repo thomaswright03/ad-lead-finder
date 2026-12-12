@@ -1,24 +1,29 @@
 // The bottleneck picture of "Where text conversations stop" on Results (Thomas, 2026-12-11: "a much
-// better visual", vertical). One funnel running top to bottom: each numbered text, the pay link and
-// the paid orders are a stretch of it, as wide as the leads who got that far, with the message sent
-// there and its numbers beside it. The stretch where the most conversations ended pinches in red.
-// Drawn on the server from numbers the page already has.
+// better visual", vertical, with water flowing down it). One funnel running top to bottom: each point
+// of the conversation (lib/textStepsRules.js POINTS), the pay link and the paid orders are a stretch
+// of it, as wide as the leads who got that far, with the message sent there and its numbers beside
+// it. The stretch where the most conversations ended pinches in red. Drawn on the server from numbers
+// the page already has; the water is CSS only.
 import { share } from '@/lib/textStepsRules';
 
 /**
  * @param {{ talk: { texted: number, worst: string, pay: { links: number, paid: number, waiting: number },
- *   rows: { key: string, label: string, sample: string, reached: number, answered: number, stopped: number }[] } }} props
+ *   rows: { key: string, label: string, what: string, next: string, sample: string, reached: number, answered: number, stopped: number, optouts: number }[] } }} props
  */
+/** Where the streams of water run, out of 100 across the funnel. The funnel's own shape cuts them off. */
+const STREAMS = [6, 15, 24, 33, 42, 50, 58, 67, 76, 85, 94];
+
 export default function TextPipe({ talk }) {
   const { pay } = talk;
   const cols = [
-    ...talk.rows.map((r, i) => ({ ...r, mark: String(i + 1), said: r.sample, none: 'No text sent at this place yet', word: 'got it', next: 'answered' })),
+    ...talk.rows.map((r, i) => ({ ...r, mark: String(i + 1), said: r.sample, word: 'got here' })),
     {
       key: 'link',
       label: 'Pay link',
       mark: '$',
       said: '',
-      none: 'The text with the price and the link to pay',
+      what: 'The text with the price and the link to pay',
+      optouts: 0,
       reached: pay.links,
       answered: pay.paid,
       stopped: pay.waiting,
@@ -55,8 +60,15 @@ export default function TextPipe({ talk }) {
         >
           <div className="tp-fun" aria-hidden="true">
             <svg viewBox="0 0 100 100" preserveAspectRatio="none">
+              <clipPath id={`tp-clip-${c.key}`}>
+                <path d={shape(widths[i], widths[i + 1])} />
+              </clipPath>
               <path className="tp-body" d={shape(widths[i], widths[i + 1])} />
-              <line className="tp-flow" x1="50" x2="50" y1="0" y2="100" />
+              <g className="tp-water" clipPath={`url(#tp-clip-${c.key})`}>
+                {STREAMS.map((x) => (
+                  <line key={x} x1={x} x2={x} y1="0" y2="100" />
+                ))}
+              </g>
             </svg>
             <b className={c.reached ? undefined : 'none'}>{c.reached}</b>
           </div>
@@ -66,7 +78,8 @@ export default function TextPipe({ talk }) {
               <b>{c.label}</b>
               {c.key === talk.worst && <em>Bottleneck</em>}
             </p>
-            {c.said ? <q className="rs-said">{c.said}</q> : <small className="muted">{c.none}</small>}
+            <small className="muted">{c.what}</small>
+            {c.said && <q className="rs-said">{c.said}</q>}
             <p className="tp-nums">
               <span>
                 <b>{c.reached}</b> {c.word}
@@ -77,6 +90,11 @@ export default function TextPipe({ talk }) {
               <span className={c.stopped ? 'lost' : undefined}>
                 <b>{c.stopped}</b> ended here ({share(c.stopped, talk.texted)})
               </span>
+              {c.optouts > 0 && (
+                <span>
+                  <b>{c.optouts}</b> of them said stop
+                </span>
+              )}
             </p>
           </div>
         </div>
