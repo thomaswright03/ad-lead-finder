@@ -15,11 +15,11 @@ NUDGE_2_AFTER_HOURS = 24 * 3
 
 DIGITS = "regexp_replace(coalesce(l.phone, ''), '\\D', '', 'g')"
 # With any of these tags a lead gets no more nudges, by text or by email (the same list as web/lib/tags.js).
-DRIP_DONE = ("ai-opted-out", "ai-needs-human", "ai-followups-stopped", "ai-order-placed")
+DRIP_DONE = ("ai-opted-out", "ai-needs-human", "ai-followups-stopped", "ai-order-placed", "ai-closed")
 HAS_TAG = "exists (select 1 from lead_tags g where g.lead_id = l.id and g.tag = '{}')"
 # The bot's own leads: tagged eligible, not stopped, not with a person. %(phone)s narrows a run to one lead.
 MINE = f"""{HAS_TAG.format("ai-outreach-eligible")} and l.status <> 'do_not_call' and l.bot_hold is null
-  and not {HAS_TAG.format("ai-needs-human")} and not {HAS_TAG.format("ai-opted-out")}
+  and not {HAS_TAG.format("ai-needs-human")} and not {HAS_TAG.format("ai-opted-out")} and not {HAS_TAG.format("ai-closed")}
   and not exists (select 1 from text_optouts o where o.phone = right({DIGITS}, 10))
   and not exists (select 1 from text_bad_numbers b where b.phone = right({DIGITS}, 10))
   and (%(phone)s = '' or right({DIGITS}, 10) = %(phone)s)"""

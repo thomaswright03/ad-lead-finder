@@ -25,6 +25,11 @@ export const TAGS = {
     tone: 'warn',
     what: 'Texts to this number are blocked but nothing shows they asked to stop. Check whether the block is a mistake.',
   },
+  'ai-closed': {
+    label: 'Closed: not interested',
+    tone: '',
+    what: 'They said no and the bot said a polite goodbye. Nothing more is sent; if they text a question or show interest, the bot picks it back up.',
+  },
   'ai-opted-out': { label: 'Asked to stop', tone: 'bad', what: 'They asked to stop. Nothing texts them. Only a person removes this, and only if they ask to hear from you again.' },
   'ai-order-link-sent': {
     label: 'Pay link sent',
@@ -37,7 +42,7 @@ export const TAGS = {
 /** Tags that mean a person has something to do. These fill the inbox's "Needs you" tab. */
 export const NEEDS_PERSON = ['ai-needs-human', 'ai-follow-up-promised', 'ai-liability-flag', 'ai-dnd-review-needed'];
 /** With any of these the bot sends no more nudges, by text or by email (DRIP_DONE in leadfinder/botsql.py). */
-export const DRIP_DONE = ['ai-opted-out', 'ai-needs-human', 'ai-followups-stopped', 'ai-order-placed'];
+export const DRIP_DONE = ['ai-opted-out', 'ai-needs-human', 'ai-followups-stopped', 'ai-order-placed', 'ai-closed'];
 /** Tags of the current drip round. A text from them takes these off, so they can get 2 new nudges. */
 export const TEXT_DRIP_ROUND = ['ai-followup-1-sent', 'ai-followup-2-sent'];
 
@@ -92,6 +97,9 @@ export async function addTag(leadId, rawTag, { by = 'Bot', why = /** @type {stri
     await db`update leads set status = 'do_not_call', next_follow_up = null, updated_at = now() where id = ${leadId}`;
     await db`update bot_drafts set status = 'dismissed' where lead_id = ${leadId} and status in ('draft', 'queued')`.catch(logged('tags: database update', {}));
   }
+  if (tag === 'ai-closed') {
+    await db`update leads set status = 'not_interested', next_follow_up = null, updated_at = now() where id = ${leadId} and status not in ('do_not_call', 'sold')`;
+  }
   if (['ai-follow-up-promised', 'ai-liability-flag', 'ai-dnd-review-needed'].includes(tag)) {
     await db`update leads set starred = true, updated_at = now() where id = ${leadId}`;
   }
@@ -106,6 +114,7 @@ export async function removeTag(leadId, rawTag, { db = sql } = {}) {
   const gone = await db`delete from lead_tags where lead_id = ${leadId} and tag = ${tag} returning tag`;
   if (tag === 'ai-outreach-eligible') await db`update leads set text_ok = false, updated_at = now() where id = ${leadId}`;
   if (tag === 'ai-needs-human') await db`update leads set bot_hold = null, updated_at = now() where id = ${leadId}`;
+  if (tag === 'ai-closed') await db`update leads set status = 'messaged', updated_at = now() where id = ${leadId} and status = 'not_interested'`;
   if (tag === 'ai-opted-out') {
     await db`delete from text_optouts where phone = (select right(${DIGITS}, 10) from leads l where l.id = ${leadId})`;
     await db`update leads set status = 'messaged', updated_at = now() where id = ${leadId} and status = 'do_not_call'`;

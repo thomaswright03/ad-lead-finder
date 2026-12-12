@@ -16,7 +16,7 @@ test('"I know them": the business\'s automatic opt-in welcome is not a STOP; the
   const { ensureSchema } = await import('../lib/schema.js');
   const { knowThem } = await import('../lib/knowThem.js');
   const { applyReadings, handleInbound } = await import('../lib/inbound.js');
-  const { tagsOf } = await import('../lib/tags.js');
+  const { addTag, tagsOf } = await import('../lib/tags.js');
   await ensureSchema();
   const tag = `gecko-${Date.now()}`;
   const phone = `480805${String(Date.now()).slice(-4)}`;
@@ -85,6 +85,24 @@ test('"I know them": the business\'s automatic opt-in welcome is not a STOP; the
     assert.equal(sent.length, before + 1);
     assert.equal(sent.at(-1).body, introMessage(INTRO_TEXT, 'Niki Loves Photography'));
     assert.ok(!sent.at(-1).pictures?.length);
+
+    // Shade Tree Landscapes, 12-11 6:09 PM: they said no, the bot said a polite goodbye (tag ai-closed),
+    // then "Thanks so much, Thomas! Take care". No reply, no person, Not interested.
+    await addTag(nikiId, 'ai-closed');
+    const shade = async (/** @type {string} */ body) => {
+      const [{ id: t }] = await sql`insert into texts (lead_id, phone, direction, body) values (${nikiId}, ${niki}, 'in', ${body}) returning id`;
+      const [l] = await sql`select * from leads where id = ${nikiId}`;
+      return handleInbound({ lead: l, phone: niki, body, textId: t, send });
+    };
+    const quiet = sent.length;
+    assert.equal(await shade('Thanks so much, Thomas! Take care and best of luck with your business. 🌿'), 'closed_goodbye');
+    assert.equal(sent.length, quiet);
+    assert.ok(!(await tagsOf(nikiId)).includes('ai-needs-human'));
+    assert.equal((await sql`select status from leads where id = ${nikiId}`)[0].status, 'not_interested');
+    // A question opens it again for the bot.
+    assert.notEqual(await shade('actually how much are they?'), 'closed_goodbye');
+    assert.ok(!(await tagsOf(nikiId)).includes('ai-closed'));
+    assert.equal((await sql`select status from leads where id = ${nikiId}`)[0].status, 'messaged');
   } finally {
     await sql`delete from text_consents where phone = ${phone}`;
     await sql`delete from text_optouts where phone = ${phone}`;
