@@ -12,7 +12,7 @@ import { failWhy } from './textStatus';
 //   - never for a number that has already had a text from us or sent us one (it is proven).
 // It is a gate (Thomas, 2026-12-11, after a wave of "I know them" first texts bounced with 30006,
 // "landline or cannot get texts", although the check had run): a first text goes ONLY to a number
-// Twilio says is a cell phone or a mobile internet number (Google Voice, TextNow and the like).
+// Twilio says is a cell phone (TEXTABLE below).
 // Every other answer (landline, office internet phone line, toll-free, unknown, not a real number)
 // goes the same way as a text that bounced (lib/textFail.js): it is put on text_bad_numbers, nothing
 // is sent, and a call lead comes back to Call today to ask for a cell number. A number that later
@@ -21,7 +21,11 @@ import { failWhy } from './textStatus';
 // Uses the same Twilio settings as texting (TWILIO_ACCOUNT_SID, TWILIO_AUTH_TOKEN); no new ones.
 
 /** The only line types a first text goes to. */
-export const TEXTABLE = ['mobile', 'nonFixedVoip'];
+// Cell phones only (Thomas, 2026-12-11 6:15 PM): "mobile internet" numbers (nonFixedVoip) were let
+// through by PR 159, and Arizona Cabinets bounced with 30006 the same evening. Business numbers on
+// internet carriers (Grasshopper, Ooma, RingCentral, Bandwidth) are often typed nonFixedVoip and
+// many cannot get texts. A number that texts us first is never blocked (it skips this check).
+export const TEXTABLE = ['mobile'];
 
 /** The code text_bad_numbers keeps for a line type that is not TEXTABLE (words in lib/textStatus.js). */
 export const NOT_TEXTABLE = { landline: 'lookup_landline', invalid: 'lookup_invalid', fixedVoip: 'lookup_voip' };
@@ -35,6 +39,13 @@ const WHY = {
   lookup_voip: 'it is an office internet phone line, which usually cannot get texts',
   lookup_other: 'Twilio could not confirm it is a cell phone',
 };
+
+/**
+ * What Twilio's line check said, in plain words, for the Can't text notice and the call card:
+ * "Internet phone, Bandwidth". '' when the number was never checked.
+ * @param {string | null | undefined} type @param {string | null | undefined} carrier
+ */
+export const lineSaid = (type, carrier) => (type ? `${lineLabel(type)}${carrier ? `, ${carrier}` : ''}` : '');
 
 /** Said when the check could not be done: the text waits. */
 export const LINE_CHECK_HELD =
@@ -125,14 +136,15 @@ export async function checkLineBeforeText(phone, { leadId = null, lookup = looku
 
 /**
  * For the call card, in one small read: why texts cannot reach this number (as badNumber() in
- * lib/textFail.js says it) and its checked line type.
+ * lib/textFail.js says it), its checked line type and the carrier Twilio named.
  * @param {string | null | undefined} phone
- * @returns {Promise<{ cant: string | null, line: string | null }>}
+ * @returns {Promise<{ cant: string | null, line: string | null, carrier: string | null }>}
  */
 export async function numberFacts(phone) {
-  if (!phone) return { cant: null, line: null };
+  if (!phone) return { cant: null, line: null, carrier: null };
   const [r] = await sql`select exists (select 1 from text_bad_numbers where phone = ${phone}) as bad,
     (select code from text_bad_numbers where phone = ${phone}) as code,
-    (select line_type from line_checks where phone = ${phone}) as line`;
-  return { cant: r?.bad ? failWhy(r.code) || 'texts to it are not delivered' : null, line: r?.line || null };
+    (select line_type from line_checks where phone = ${phone}) as line,
+    (select carrier from line_checks where phone = ${phone}) as carrier`;
+  return { cant: r?.bad ? failWhy(r.code) || 'texts to it are not delivered' : null, line: r?.line || null, carrier: r?.carrier || null };
 }

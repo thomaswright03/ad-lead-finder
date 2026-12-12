@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 const url = process.env.TEST_DATABASE_URL;
 // lib/db.js reads DATABASE_URL when first loaded, so it is set before any import of it.
 if (url) process.env.DATABASE_URL = url;
-const { lineLabel, lookupLine, notTextableCode } = await import('../lib/lineCheck.js');
+const { lineLabel, lineSaid, lookupLine, notTextableCode } = await import('../lib/lineCheck.js');
 
 const answer = (status, body) => async () => ({ ok: status === 200, status, json: async () => body });
 
@@ -35,9 +35,10 @@ test('the line check reads Twilio Lookup answers', async () => {
   assert.equal(await lookupLine('6025550123', answer(200, {})), null);
 });
 
-test('only a cell phone or a mobile internet number may get a first text', () => {
+test('only a cell phone may get a first text', () => {
   assert.equal(notTextableCode('mobile'), null);
-  assert.equal(notTextableCode('nonFixedVoip'), null);
+  // Arizona Cabinets, 12-11 6:06 PM: let through as an internet number, bounced 30006.
+  assert.equal(notTextableCode('nonFixedVoip'), 'lookup_other');
   assert.equal(notTextableCode('landline'), 'lookup_landline');
   assert.equal(notTextableCode('invalid'), 'lookup_invalid');
   // The 2026-12-11 wave: office VoIP lines and lines Twilio could not type bounced with 30006.
@@ -50,6 +51,9 @@ test('line types in plain words', () => {
   assert.equal(lineLabel('nonFixedVoip'), 'Internet phone');
   assert.equal(lineLabel('sharedCost'), 'Other line');
   assert.equal(lineLabel(null), '');
+  assert.equal(lineSaid('nonFixedVoip', 'Bandwidth'), 'Internet phone, Bandwidth');
+  assert.equal(lineSaid('mobile', null), 'Cell phone');
+  assert.equal(lineSaid(null, 'Bandwidth'), '');
 });
 
 test('before a first text: a landline is checked once, not texted, and its lead comes back to Call today', { skip: !url && 'TEST_DATABASE_URL not set' }, async () => {
@@ -88,8 +92,8 @@ test('before a first text: a landline is checked once, not texted, and its lead 
     assert.equal(await checkLineBeforeText(cell, { lookup }), null);
     assert.equal(await checkLineBeforeText(cell, { lookup }), null);
     assert.equal(looked, 2);
-    assert.deepEqual(await numberFacts(cell), { cant: null, line: 'mobile' });
-    assert.deepEqual(await numberFacts(land), { cant: "Twilio's line check says it is a landline", line: 'landline' });
+    assert.deepEqual(await numberFacts(cell), { cant: null, line: 'mobile', carrier: 'Verizon' });
+    assert.deepEqual(await numberFacts(land), { cant: "Twilio's line check says it is a landline", line: 'landline', carrier: 'Lumen' });
 
     // A number with texts already (ours or theirs) is not checked at all.
     await sql`insert into texts (phone, direction, body) values (${texted}, 'in', 'hi')`;
@@ -99,7 +103,7 @@ test('before a first text: a landline is checked once, not texted, and its lead 
     // A failed check holds the text and keeps nothing, so the next try asks again.
     await sql`delete from texts where phone = ${texted}`;
     assert.match(String((await checkLineBeforeText(texted, { lookup: async () => null }))?.held), /Not sent yet/);
-    assert.deepEqual(await numberFacts(texted), { cant: null, line: null });
+    assert.deepEqual(await numberFacts(texted), { cant: null, line: null, carrier: null });
 
     // Office internet phone lines and lines Twilio cannot type are not texted either (the 12-11 wave).
     assert.deepEqual(await checkLineBeforeText(voip, { lookup: async () => ({ type: 'fixedVoip', carrier: 'RingCentral' }) }), {
@@ -107,7 +111,10 @@ test('before a first text: a landline is checked once, not texted, and its lead 
     });
     assert.match(String(await badNumber(voip)), /office internet phone line/);
     assert.deepEqual(await checkLineBeforeText(odd, { lookup: async () => ({ type: 'unknown', carrier: null }) }), { cant: 'Twilio could not confirm it is a cell phone' });
-    assert.equal(await checkLineBeforeText(gv, { lookup: async () => ({ type: 'nonFixedVoip', carrier: 'Google Voice' }) }), null);
+    assert.deepEqual(await checkLineBeforeText(gv, { lookup: async () => ({ type: 'nonFixedVoip', carrier: 'Bandwidth' }) }), {
+      cant: 'Twilio could not confirm it is a cell phone',
+    });
+    assert.deepEqual(await numberFacts(gv), { cant: "Twilio's line check could not confirm it is a cell phone", line: 'nonFixedVoip', carrier: 'Bandwidth' });
     // A number already looked up before this rule (by the refill check, say) is judged by the new rule.
     await sql`insert into line_checks (phone, line_type) values (${old}, 'fixedVoip')`;
     assert.deepEqual(await checkLineBeforeText(old, { lookup: async () => assert.fail('asked Twilio twice') }), {
