@@ -47,7 +47,7 @@ export default function TextPipe({ talk }) {
         <p className="tp-head">
           <b>Bottleneck: {worst.label}</b>
           <span>
-            {worst.stopped} of {talk.texted} conversations ended there ({share(worst.stopped, talk.texted)}).
+            {worst.stopped} of the {worst.reached} who got there dropped off ({share(worst.stopped, worst.reached)}), the highest share of any step.
           </span>
         </p>
       )}
@@ -88,7 +88,7 @@ export default function TextPipe({ talk }) {
                 <b>{c.answered}</b> {c.next} ({share(c.answered, c.reached)})
               </span>
               <span className={c.stopped ? 'lost' : undefined}>
-                <b>{c.stopped}</b> ended here ({share(c.stopped, talk.texted)})
+                <b>{c.stopped}</b> dropped here ({share(c.stopped, c.reached)})
               </span>
               {c.optouts > 0 && (
                 <span>
