@@ -3,6 +3,7 @@ import Nav from '@/components/Nav';
 import { salesAway, seenLevel } from '@/lib/access';
 import { isOwner, requireAuth } from '@/lib/auth';
 import { workCounts } from '@/lib/closer';
+import { ALMOST_DAYS } from '@/lib/closerRules';
 import { personByName } from '@/lib/people';
 import { dollars } from '@/lib/payoutRules';
 
@@ -10,7 +11,8 @@ export const dynamic = 'force-dynamic';
 export const metadata = { title: 'My work' };
 
 // A partner's home (Thomas, 2026-12-11, Drew's jobs in his order): 1) grow the customers who already
-// bought a flyer, 2) Needs you, 3) leads that texted back with interest and never bought. Each card
+// bought a flyer, 2) Needs you, 3) call back the ones who almost bought (2026-12-12), 4) leads that
+// texted back with interest and never bought. Each card
 // says what the job is, how many are waiting and opens the list. One small read when the page opens;
 // Live does not refresh it (Neon free plan).
 export default async function WorkPage() {
@@ -61,8 +63,8 @@ export default async function WorkPage() {
             </>
           ) : (
             <p className="muted">
-              This is the page your partners land on: their three jobs in order, and what a sale is worth to them. Use View as on <Link href="/profile">Profiles</Link> to see it
-              with their pay.
+              This is the page your partners land on: their jobs in order, and what a sale is worth to them. Use View as on <Link href="/profile">Profiles</Link> to see it with
+              their pay.
             </p>
           )}
         </section>
@@ -103,6 +105,18 @@ export default async function WorkPage() {
           </li>
           <li className="card work-job">
             <span className="work-step">3</span>
+            <h2>Call back: almost bought</h2>
+            <p>They looked at the examples and kept talking, then said a polite no. Call them {ALMOST_DAYS} days later. A call only: never a text.</p>
+            <p className="work-n">
+              <b>{n.almost_due}</b> {n.almost_due === 1 ? 'call due' : 'calls due'}
+              {n.almost_soon > 0 && <small> · {n.almost_soon} coming up</small>}
+            </p>
+            <Link href="/closer#almost" className="btn primary">
+              Open the calls
+            </Link>
+          </li>
+          <li className="card work-job">
+            <span className="work-step">4</span>
             <h2>Interested, never bought</h2>
             <p>They texted back with interest, then went quiet. Call them, and a lead you take is yours.</p>
             <p className="work-n">

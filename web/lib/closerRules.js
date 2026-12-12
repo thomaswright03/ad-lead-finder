@@ -71,6 +71,40 @@ export function whyListed({ tags, lastAt }, now = new Date()) {
   return `Went quiet, ${quiet}`;
 }
 
+// "Almost bought" (Thomas, 2026-12-12, after Got Screens? AZ): the bot closed the conversation
+// politely after they had really engaged with the offer. Drew CALLS them ALMOST_DAYS after the close.
+// Never a text and never a bot nudge: the bot already said goodbye, and its ai-closed and
+// ai-followups-stopped tags keep every nudge off. closer_almost() in db/schema.sql is the same rule
+// in SQL; the list reads that.
+
+/** Days after the bot's polite goodbye before Drew calls. */
+export const ALMOST_DAYS = 3;
+/** Texts from them after the examples went out that count as really looking at the offer. */
+export const ALMOST_REPLIES = 2;
+// A hard no anywhere in their texts keeps them off for good (the same words as closer_almost()).
+export const HARD_NO_PG =
+  "\\y(stop|unsubscribe|remove me|take me off|leave me alone|wrong number|go away|scam|spam|(don'?t|do not|never) (text|call|contact|message|bother)|f+u+c+k\\w*|stfu)\\y";
+const HARD_NO = new RegExp(HARD_NO_PG.replaceAll('\\y', '\\b'), 'i');
+export const hardNo = (/** @type {unknown} */ text) => HARD_NO.test(String(text || ''));
+
+/**
+ * Did they almost buy? The bot closed it (ai-closed), they sent ALMOST_REPLIES+ texts after the
+ * examples (or got the pay link), no hard no in any text, never paid or asked to stop, and nobody
+ * has called them since the close.
+ * @param {{ tags: string[], status: string, repliesAfterExamples: number, theirTexts: string[], paid?: boolean, optedOut?: boolean, calledSince?: boolean }} a
+ */
+export function almostBought(a) {
+  if (!a.tags.includes('ai-closed') || a.status !== 'not_interested') return false;
+  if (a.paid || a.optedOut || a.calledSince || a.tags.some((t) => NEVER_TAGS.includes(t))) return false;
+  if (a.theirTexts.some(hardNo)) return false;
+  return a.repliesAfterExamples >= ALMOST_REPLIES || a.tags.includes('ai-order-link-sent');
+}
+
+/** When Drew should call: ALMOST_DAYS after the close. @param {string | Date} closedAt */
+export const callDay = (closedAt) => new Date(new Date(closedAt).getTime() + ALMOST_DAYS * DAY);
+/** Is the call due now? @param {string | Date} closedAt @param {Date} [now] */
+export const almostDue = (closedAt, now = new Date()) => callDay(closedAt).getTime() <= now.getTime();
+
 export const LOCKED_WORDS = 'This lead got the owner\'s "I know them" text and is his own. It opens to the team once they show interest and then go quiet.';
 
 /**

@@ -4,7 +4,7 @@ import TakeLead from '@/components/TakeLead';
 import { salesAway } from '@/lib/access';
 import { requireAuth, who } from '@/lib/auth';
 import { closerLeads } from '@/lib/closer';
-import { QUIET_DAYS, whyListed } from '@/lib/closerRules';
+import { ALMOST_DAYS, QUIET_DAYS, almostDue, callDay, whyListed } from '@/lib/closerRules';
 import { fmtTime, safe } from '@/lib/db';
 import { leadClock } from '@/lib/leadTime';
 import { nameKey } from '@/lib/payoutRules';
@@ -24,12 +24,18 @@ export default async function CloserPage() {
   await salesAway(); // the owner's and partners' list
   const me = nameKey(await who());
   const rows = await safe(closerLeads(), []);
-  const open = rows.filter((/** @type {any} */ r) => !r.taken_by);
-  const taken = rows.filter((/** @type {any} */ r) => r.taken_by && !r.paid && !['sold', 'do_not_call', 'not_interested', 'bad_number'].includes(r.status));
+  const open = rows.filter((/** @type {any} */ r) => !r.taken_by && !r.almost_at);
+  // Almost bought (Thomas, 2026-12-12): the bot said a polite goodbye after they really looked at the
+  // offer. Drew calls them ALMOST_DAYS later; until then they wait under "Coming up".
+  const almost = rows.filter((/** @type {any} */ r) => !r.taken_by && r.almost_at);
+  const callNow = almost.filter((/** @type {any} */ r) => almostDue(r.almost_at));
+  const soon = almost.filter((/** @type {any} */ r) => !almostDue(r.almost_at));
+  // A taken almost-bought lead keeps its Not interested status until the call is logged.
+  const taken = rows.filter((/** @type {any} */ r) => r.taken_by && !r.paid && (r.almost_at || !['sold', 'do_not_call', 'not_interested', 'bad_number'].includes(r.status)));
   const won = rows.filter((/** @type {any} */ r) => r.taken_by && (r.paid || r.status === 'sold'));
   const mine = taken.filter((/** @type {any} */ r) => nameKey(r.taken_by) === me);
 
-  const Row = (/** @type {{ r: any, take?: boolean }} */ { r, take = false }) => {
+  const Row = (/** @type {{ r: any, take?: boolean, wait?: boolean }} */ { r, take = false, wait = false }) => {
     const clock = leadClock(r.phone);
     return (
       <tr>
@@ -40,7 +46,8 @@ export default async function CloserPage() {
           <div className="muted">{[r.trade, r.city].filter(Boolean).join(' · ')}</div>
         </td>
         <td>
-          <span className="pill">{whyListed({ tags: r.tags, lastAt: r.last_at })}</span>
+          <span className="pill">{r.almost_at ? `Almost bought: said no after the examples, ${fmtTime(r.almost_at)}` : whyListed({ tags: r.tags, lastAt: r.last_at })}</span>
+          {r.almost_at && <div className="muted">Call only. The bot said goodbye, so no texts.</div>}
           {r.intro && <div className="muted">From an "I know them" text</div>}
         </td>
         <td className="closer-said">
@@ -56,11 +63,13 @@ export default async function CloserPage() {
             <Link href={`/texts?c=${r.d}`}>Open the texts</Link>
           </div>
         </td>
-        <td>{take ? <TakeLead leadId={Number(r.id)} /> : <span className="muted">{r.taken_by}</span>}</td>
+        <td>
+          {wait ? <span className="muted">Call on {fmtTime(callDay(r.almost_at))}</span> : take ? <TakeLead leadId={Number(r.id)} /> : <span className="muted">{r.taken_by}</span>}
+        </td>
       </tr>
     );
   };
-  const Table = (/** @type {{ list: any[], take?: boolean, last: string }} */ { list, take = false, last }) => (
+  const Table = (/** @type {{ list: any[], take?: boolean, wait?: boolean, last: string }} */ { list, take = false, wait = false, last }) => (
     <div className="scroll">
       <table className="closer-table">
         <thead>
@@ -74,7 +83,7 @@ export default async function CloserPage() {
         </thead>
         <tbody>
           {list.map((r) => (
-            <Row key={r.id} r={r} take={take} />
+            <Row key={r.id} r={r} take={take} wait={wait} />
           ))}
         </tbody>
       </table>
@@ -100,7 +109,26 @@ export default async function CloserPage() {
             <small>{mine.length} yours in progress</small>
           </div>
         </div>
-        <h2>Ready to take</h2>
+        <h2 id="almost">Call back: almost bought</h2>
+        <p className="muted">
+          They looked at the examples, kept talking, then said a polite no and the bot said goodbye. Call them {ALMOST_DAYS} days later. Do not text: a call from a person is the
+          follow-up.
+        </p>
+        {callNow.length ? (
+          <Table list={callNow} take last="Take it, then call" />
+        ) : (
+          <p className="empty">
+            <b>No calls due.</b>
+            {soon.length > 0 && ` ${soon.length} coming up below.`}
+          </p>
+        )}
+        {soon.length > 0 && (
+          <>
+            <h3>Coming up</h3>
+            <Table list={soon} wait last="Call day" />
+          </>
+        )}
+        <h2>Interested, went quiet: ready to take</h2>
         {open.length ? (
           <Table list={open} take last="Take" />
         ) : (
@@ -122,8 +150,8 @@ export default async function CloserPage() {
           </>
         )}
         <p className="muted" style={{ marginTop: 'var(--space-4)' }}>
-          Never here: leads that only got a first text and never answered with interest, leads that said no or asked to stop, and leads that paid. The owner&apos;s &quot;I know
-          them&quot; leads stay his alone until they show interest and go quiet.
+          Never here: leads that only got a first text and never answered with interest, leads that said a hard no or asked to stop, and leads that paid. A polite no after the
+          examples goes under Call back. The owner&apos;s &quot;I know them&quot; leads stay his alone until they show interest and go quiet.
         </p>
       </main>
     </>

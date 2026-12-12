@@ -382,7 +382,7 @@ const GUIDE = [
       {
         id: 'work',
         name: 'My work',
-        what: 'A partner’s home: the three jobs in order, and what a sale pays you.',
+        what: 'A partner’s home: the jobs in order, and what a sale pays you.',
         how: [
           'Tap My work at the top of the menu. A partner lands here after signing in.',
           'Job 1 is growing the customers who already bought a flyer: offer a 3-pack, Animated or a monthly flyer.',

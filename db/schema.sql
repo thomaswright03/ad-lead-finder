@@ -738,6 +738,29 @@ create or replace function closer_listed(lid bigint) returns boolean language sq
             or g.tags && array['ai-followup-2-sent', 'ai-followups-stopped', 'ai-needs-human', 'ai-follow-up-promised', 'ai-liability-flag', 'ai-order-link-sent'])
     from l, g, s), false)
 $$;
+-- "Almost bought" (Thomas, 2026-12-12, Got Screens? AZ): the bot closed the conversation politely
+-- (tag ai-closed) after they had really engaged with the offer: two or more texts from them after
+-- the examples went out, or they got the pay link. No hard no anywhere in their texts, never paid,
+-- never asked to stop, and no person has called or logged an outcome since the close. Returns when
+-- the bot closed it (null = not almost bought). Drew calls these ALMOST_DAYS (3) days after the
+-- close: a call, never a text or a bot nudge. Rules in web/lib/closerRules.js (almostBought).
+create or replace function closer_almost(lid bigint) returns timestamptz language sql stable as $$
+  with l as (select id, status, right(regexp_replace(coalesce(phone, ''), '\D', '', 'g'), 10) as d from public.leads where id = lid),
+  c as (select created_at as at from public.lead_tags where lead_id = lid and tag = 'ai-closed'),
+  ex as (select min(t.created_at) as at from public.texts t join l on t.phone = l.d
+         where t.direction = 'out' and t.pictures is not null and jsonb_typeof(t.pictures) = 'array' and jsonb_array_length(t.pictures) > 0)
+  select c.at from l, c, ex
+  where l.status = 'not_interested'
+    and not exists (select 1 from public.text_optouts o where o.phone = l.d)
+    and not exists (select 1 from public.lead_tags g where g.lead_id = lid and g.tag in ('ai-opted-out', 'ai-order-placed'))
+    and not exists (select 1 from public.orders o where o.data->>'leadId' = lid::text and o.status = 'paid')
+    and ((select count(*) from public.texts t where t.phone = l.d and t.direction = 'in' and t.created_at > ex.at and t.created_at <= c.at) >= 2
+         or exists (select 1 from public.lead_tags g where g.lead_id = lid and g.tag = 'ai-order-link-sent'))
+    and not exists (select 1 from public.texts t where t.phone = l.d and t.direction = 'in'
+                      and t.body ~* '\y(stop|unsubscribe|remove me|take me off|leave me alone|wrong number|go away|scam|spam|(don''?t|do not|never) (text|call|contact|message|bother)|f+u+c+k\w*|stfu)\y')
+    and not exists (select 1 from public.activities a where a.lead_id = lid and a.created_at > c.at and coalesce(a.by, '') !~ '^Bot'
+                      and a.outcome not in ('note', 'text_sent', 'text_reply', 'know_them', 'cant_text'))
+$$;
 -- The owner's "I know them" leads (web/lib/knowThem.js): his alone until closer_listed or taken from the list.
 create or replace function closer_intro(lid bigint) returns boolean language sql stable as $$
   select exists (select 1 from public.activities a where a.lead_id = lid and a.outcome = 'know_them')
@@ -752,6 +775,7 @@ create or replace function closer_locked(lid bigint) returns boolean language sq
      and not exists (select 1 from public.lead_tags g where g.lead_id = lid
                        and g.tag in ('closer-taken', 'ai-needs-human', 'ai-follow-up-promised', 'ai-liability-flag', 'ai-dnd-review-needed'))
      and not public.closer_listed(lid)
+     and public.closer_almost(lid) is null
 $$;
 -- A person's share of a sale on a lead they took from "Interested, never bought" (Thomas, 2026-12-11:
 -- Drew owns what he takes, at a much higher share). Null = their usual rate.
