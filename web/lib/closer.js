@@ -2,7 +2,7 @@ import { sql } from './db';
 import { ensureSchema } from './schema';
 import { addNote, addTag, NEEDS_PERSON } from './tags';
 import { reassign } from './people';
-import { TAKEN_TAG } from './closerRules.js';
+import { ALMOST_DAYS, TAKEN_TAG, almostDue } from './closerRules.js';
 
 // "Interested, never bought" (Thomas, 2026-12-11): the list under Messages (Order by text stage) that Drew works.
 // Which leads are on it is the database function closer_listed() (db/schema.sql), with the rules in
@@ -57,10 +57,12 @@ export async function closerLeads() {
       from leads l
       where (l.text_ok or exists (select 1 from texts t where t.lead_id = l.id))
         and (exists (select 1 from lead_tags g where g.lead_id = l.id and g.tag = ${TAKEN_TAG})
-             or public.closer_listed(l.id))
+             or public.closer_listed(l.id)
+             or (exists (select 1 from lead_tags g where g.lead_id = l.id and g.tag = 'ai-closed') and public.closer_almost(l.id) is not null))
     )
     select c.*, coalesce((select array_agg(g.tag) from lead_tags g where g.lead_id = c.id), '{}') as tags,
            s.replies, s.last_at, left(s.last_in, 160) as last_in, public.closer_intro(c.id) as intro,
+           public.closer_almost(c.id) as almost_at,
            exists (select 1 from orders o where o.data->>'leadId' = c.id::text and o.status = 'paid') as paid
     from c
     left join lateral (
@@ -82,19 +84,21 @@ export async function takeLead(id, by) {
   const name = String(by || '').trim();
   if (!id || !name) return { error: 'Nothing to take.' };
   await ensureSchema();
-  const [lead] = await sql`select l.business, l.owner, public.closer_listed(l.id) as listed,
+  const [lead] = await sql`select l.business, l.owner, public.closer_listed(l.id) as listed, public.closer_almost(l.id) as almost_at,
       exists (select 1 from lead_tags g where g.lead_id = l.id and g.tag in ${sql(NEEDS_PERSON)}) as needs,
       (select g.added_by from lead_tags g where g.lead_id = l.id and g.tag = ${TAKEN_TAG}) as taken_by
     from leads l where l.id = ${id}`;
   if (!lead) return { error: 'That lead is gone.' };
   if (lead.taken_by) return { error: `${lead.taken_by} already took this lead.` };
   // On the list, or handed to a person by the bot (Needs you): Thomas, 2026-12-11.
-  if (!lead.listed && !lead.needs) return { error: 'This lead is no longer on the list (they texted, bought or were closed). Reload the page.' };
+  const almost = Boolean(lead.almost_at && almostDue(lead.almost_at));
+  if (lead.almost_at && !almost && !lead.listed && !lead.needs) return { error: `Not yet: this one is called ${ALMOST_DAYS} days after the bot's goodbye.` };
+  if (!lead.listed && !lead.needs && !almost) return { error: 'This lead is no longer on the list (they texted, bought or were closed). Reload the page.' };
   if (!(await addTag(id, TAKEN_TAG, { by: name }))) return { error: 'Someone took this lead a moment ago. Reload the page.' };
   await reassign(id, name);
   await addNote(
     id,
-    `${name} took this lead from ${lead.listed ? 'Interested, never bought' : 'Needs you'}${lead.owner && lead.owner !== name ? ` (it was ${lead.owner}'s)` : ''}. It is ${name}'s now, and a sale counts for ${name}.`,
+    `${name} took this lead from ${almost ? 'Call back: almost bought (call them, do not text)' : lead.listed ? 'Interested, never bought' : 'Needs you'}${lead.owner && lead.owner !== name ? ` (it was ${lead.owner}'s)` : ''}. It is ${name}'s now, and a sale counts for ${name}.`,
     { by: name },
   );
   return { ok: true };
@@ -120,6 +124,11 @@ export async function workCounts(name) {
       (select count(*) from leads l where (l.text_ok or exists (select 1 from texts t where t.lead_id = l.id))
          and public.closer_listed(l.id)
          and not exists (select 1 from lead_tags g where g.lead_id = l.id and g.tag = ${TAKEN_TAG}))::int as ready,
+      (select count(*) from lead_tags g join leads l on l.id = g.lead_id
+         where g.tag = 'ai-closed' and public.closer_almost(l.id) <= now() - make_interval(days => ${ALMOST_DAYS})
+           and not exists (select 1 from lead_tags k where k.lead_id = l.id and k.tag = ${TAKEN_TAG}))::int as almost_due,
+      (select count(*) from lead_tags g join leads l on l.id = g.lead_id
+         where g.tag = 'ai-closed' and public.closer_almost(l.id) > now() - make_interval(days => ${ALMOST_DAYS}))::int as almost_soon,
       (select count(*) from lead_tags g join leads l on l.id = g.lead_id
          where g.tag = ${TAKEN_TAG} and lower(trim(g.added_by)) = lower(trim(${me})) and l.status <> 'sold')::int as mine_open,
       (select coalesce(sum(p.cents), 0) from payouts p

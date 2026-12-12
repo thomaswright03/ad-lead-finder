@@ -2,7 +2,7 @@
 // closer_locked() in db/schema.sql with lib/closer.js.
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { introLocked, saysNo, whyListed } from '../lib/closerRules.js';
+import { almostBought, almostDue, hardNo, introLocked, saysNo, whyListed } from '../lib/closerRules.js';
 
 const now = new Date('2026-12-11T19:00:00Z');
 const ago = (days) => new Date(now.getTime() - days * 86_400_000);
@@ -26,6 +26,28 @@ test('the owner\'s own "I know them" leads are closed to everyone else until lis
   assert.equal(introLocked({ level: 'partner', intro: true, listed: true, taken: false }), false);
   assert.equal(introLocked({ level: 'partner', intro: true, listed: false, taken: true }), false);
   assert.equal(introLocked({ level: 'partner', intro: false, listed: false, taken: false }), false);
+});
+
+test('almost bought: a polite no after really looking at the examples (Got Screens? AZ, 12-12)', () => {
+  const base = {
+    tags: ['ai-closed', 'ai-followups-stopped'],
+    status: 'not_interested',
+    repliesAfterExamples: 3,
+    theirTexts: ['sliders are main', "I think we're okay, if we get bigger I'll reach out", 'Thanks! You too'],
+  };
+  assert.equal(almostBought(base), true, 'Got Screens');
+  assert.equal(almostBought({ ...base, repliesAfterExamples: 1 }), false, 'said no right after the examples');
+  assert.equal(almostBought({ ...base, repliesAfterExamples: 0, tags: [...base.tags, 'ai-order-link-sent'] }), true, 'got the pay link');
+  assert.equal(almostBought({ ...base, theirTexts: [...base.theirTexts, 'please stop texting me'] }), false, 'hard no');
+  assert.equal(almostBought({ ...base, tags: ['ai-followups-stopped'] }), false, 'the bot did not close it');
+  assert.equal(almostBought({ ...base, calledSince: true }), false, 'already called');
+  assert.equal(almostBought({ ...base, optedOut: true }), false);
+  assert.equal(almostBought({ ...base, paid: true }), false);
+  for (const no of ['STOP', 'Remove me from your list', "Don't text me", 'this is a scam', 'wrong number']) assert.ok(hardNo(no), no);
+  for (const ok of ["I think we're okay", 'Thanks! You too', 'not right now', 'sliders are main']) assert.ok(!hardNo(ok), ok);
+  const closed = new Date('2026-12-12T20:12:00Z');
+  assert.equal(almostDue(closed, new Date('2026-12-15T20:11:00Z')), false);
+  assert.equal(almostDue(closed, new Date('2026-12-15T20:12:00Z')), true);
 });
 
 // Needs a throwaway Postgres (CI starts one): TEST_DATABASE_URL=postgresql://... npm test
@@ -53,7 +75,7 @@ test('the list, the lock, taking a lead and the closer share', { skip: !url && '
   try {
     // Real clock in the database: write the texts relative to now().
     const at = (phone, id, dir, body, days) =>
-      sql`insert into texts (lead_id, phone, direction, body, created_at) values (${id}, ${phone}, ${dir}, ${body}, now() - make_interval(days => ${days}))`;
+      sql`insert into texts (lead_id, phone, direction, body, created_at) values (${id}, ${phone}, ${dir}, ${body}, now() - ${days}::float8 * interval '1 day')`;
     // 1. Interested (2 replies), drip finished, quiet 4 days: listed.
     const a = await lead(1);
     await at(a.phone, a.id, 'out', 'Hey is this Biz 1?', 9);
@@ -102,9 +124,52 @@ test('the list, the lock, taking a lead and the closer share', { skip: !url && '
     assert.equal(await isLocked(a.id), false, 'showed interest and went quiet');
     assert.equal(await isLocked(c.id), false, 'not an "I know them" lead');
 
+    // 7. Almost bought: examples (a text with pictures), 3 replies after, polite no, bot closed it.
+    const g = await lead(7);
+    const pic = (phone, id, days) =>
+      sql`insert into texts (lead_id, phone, direction, body, pictures, created_at) values (${id}, ${phone}, 'out', 'Do any of these three stick out?', ${sql.json(['https://x/1.mp4'])}, now() - ${days}::float8 * interval '1 day')`;
+    await at(g.phone, g.id, 'out', 'Is this Biz 7?', 5);
+    await at(g.phone, g.id, 'in', 'yes', 5);
+    await pic(g.phone, g.id, 4.9);
+    await at(g.phone, g.id, 'in', 'the second one', 4.8);
+    await at(g.phone, g.id, 'in', 'sliders are main', 4.7);
+    await at(g.phone, g.id, 'in', "I think we're okay, if we get bigger I'll reach out", 4.6);
+    await sql`update leads set status = 'not_interested' where id = ${g.id}`;
+    await sql`insert into lead_tags (lead_id, tag, added_by, created_at) values (${g.id}, 'ai-closed', 'Bot', now() - interval '4 days'), (${g.id}, 'ai-followups-stopped', 'Bot', now() - interval '4 days')`;
+    await sql`insert into activities (lead_id, outcome, notes, by) values (${g.id}, 'know_them', 'Is this Biz 7?', 'Thomas')`;
+    const almostAt = async (id) => (await sql`select public.closer_almost(${id}) as x`)[0].x;
+    assert.ok(await almostAt(g.id), 'almost bought');
+    assert.equal(await listed(g.id), false, 'not on the quiet list: it said no');
+    assert.equal(await isLocked(g.id), false, 'an "I know them" lead opens to Drew once it almost bought');
+    // 8. Said no right after the examples: not almost bought.
+    const h = await lead(8);
+    await pic(h.phone, h.id, 5);
+    await at(h.phone, h.id, 'in', 'no thanks', 4.9);
+    await sql`update leads set status = 'not_interested' where id = ${h.id}`;
+    await sql`insert into lead_tags (lead_id, tag, added_by, created_at) values (${h.id}, 'ai-closed', 'Bot', now() - interval '4 days')`;
+    assert.equal(await almostAt(h.id), null);
+    // 9. Like 7 but closed 1 day ago: on the list as coming up, and cannot be taken yet.
+    const k = await lead(9);
+    await pic(k.phone, k.id, 2);
+    await at(k.phone, k.id, 'in', 'how much?', 1.9);
+    await at(k.phone, k.id, 'in', 'we will pass for now, thanks', 1.8);
+    await sql`update leads set status = 'not_interested' where id = ${k.id}`;
+    await sql`insert into lead_tags (lead_id, tag, added_by, created_at) values (${k.id}, 'ai-closed', 'Bot', now() - interval '1 day')`;
+    assert.ok(await almostAt(k.id));
+    assert.match((await takeLead(k.id, 'Drew Test')).error, /Not yet/);
+    // 10. A hard no anywhere: never.
+    const m = await lead(10);
+    await pic(m.phone, m.id, 5);
+    await at(m.phone, m.id, 'in', 'what is this', 4.9);
+    await at(m.phone, m.id, 'in', 'remove me', 4.8);
+    await sql`update leads set status = 'not_interested' where id = ${m.id}`;
+    await sql`insert into lead_tags (lead_id, tag, added_by, created_at) values (${m.id}, 'ai-closed', 'Bot', now() - interval '4 days')`;
+    assert.equal(await almostAt(m.id), null);
+
     const list = await closerLeads();
     const mine = list.filter((r) => ids.includes(r.id));
-    assert.deepEqual(mine.map((r) => Number(r.id)).sort(), [a.id, f.id].sort());
+    assert.deepEqual(mine.map((r) => Number(r.id)).sort(), [a.id, f.id, g.id, k.id].sort());
+    assert.ok(mine.find((r) => Number(r.id) === g.id).almost_at);
     assert.ok(mine.find((r) => Number(r.id) === a.id).intro);
 
     // Taking: Drew owns it, it stays open to him after it leaves the list, a second take fails.
@@ -118,6 +183,11 @@ test('the list, the lock, taking a lead and the closer share', { skip: !url && '
     assert.deepEqual(await takeLead(b.id, 'Drew Test'), { ok: true });
     const [needsNote] = await sql`select notes from activities where lead_id = ${b.id} and notes like '%took this lead%'`;
     assert.match(needsNote.notes, /Needs you/);
+    // Almost bought, due: Drew takes it, it stays his until a call is logged; a call ends it.
+    assert.deepEqual(await takeLead(g.id, 'Drew Test'), { ok: true });
+    assert.ok(await almostAt(g.id), 'still waiting for his call');
+    await sql`insert into activities (lead_id, outcome, notes, by) values (${g.id}, 'no_answer', '', 'Drew Test')`;
+    assert.equal(await almostAt(g.id), null, 'a logged call takes it off');
     const { workCounts } = await import('../lib/closer.js');
     const counts = await workCounts('Drew Test');
     assert.ok(counts.mine_open >= 2 && counts.needs >= 1, 'My work counts his taken leads and Needs you');
