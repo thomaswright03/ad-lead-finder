@@ -275,7 +275,8 @@ export default async function Nav({ current, wide, stage = '' }) {
         </form>
       </SideShell>
       <header className="stephead">
-        <div className={`stephead-in${wide ? ' wide' : ''}`}>
+        {/* Messages has six tabs for the owner (Training, 2026-12-12): its header is always the wide one, so none is cut off. */}
+        <div className={`stephead-in${wide || place === 'inbox' ? ' wide' : ''}`}>
           <b className="stephead-name">
             {at >= 0 && <i>{at + 1}</i>}
             {title}

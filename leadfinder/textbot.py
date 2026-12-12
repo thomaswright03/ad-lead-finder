@@ -45,7 +45,7 @@ from pathlib import Path
 from typing import Any
 
 from . import usage
-from .botprompts import FACTS, FIRST_ANSWER, HANDOFF_CHECK, INTRO_EXAMPLES, REVIEW, SYSTEM, TEXT_2_EXAMPLES, TWO_EXAMPLES, WARM_UP
+from .botprompts import FACTS, FIRST_ANSWER, HANDOFF_CHECK, INTRO_EXAMPLES, REVIEW, SYSTEM, TEXT_2_EXAMPLES, TRAINING, TWO_EXAMPLES, WARM_UP
 from .botsql import (
     DIGITS,
     NEED_HELLO,
@@ -630,6 +630,73 @@ def instructions(
     return SYSTEM.format(sender=SENDER, business=business, site=SITE, facts=facts(code, intro=intro, two=two), known=known(trade, ad, phone), code=code or PROMO_CODE, percent=PROMO_PERCENT)
 
 
+# ---- Training: the owner's own replies as examples (Thomas, 2026-12-12) ----------------------------
+# On the calling app's Training tab the owner reads the bot's real replies and types what he would
+# have sent (web/lib/training.js). Each run reads the newest of them once, and each reply's
+# instructions get a few: the same kind of chat (warm-up or order) first, then the same language, the
+# newest first, cut to a size that keeps every prompt small.
+
+TRAINING_READ = 40  # rows read per run: short texts, a few kilobytes
+TRAINING_MAX = 6  # examples in one reply's instructions
+TRAINING_CHARS = 3500  # and at most this many characters of them (about 900 tokens)
+
+
+def training_for(db) -> list[dict]:
+    """The owner's saved replies, newest first. [] when there are none or the table is not there yet."""
+    try:
+        rows = db.execute(
+            """select before, said, bot_said, mine, stage, spanish from bot_training
+               where mine is not null and mine <> '' order by updated_at desc, id desc limit %s""",
+            (TRAINING_READ,),
+        ).fetchall()
+    except Exception:  # noqa: BLE001  an older database without the table, or a test stand-in: no examples
+        return []
+    out = []
+    for before, said, bot_said, mine, stage, spanish in rows:
+        if isinstance(before, str):
+            try:
+                before = json.loads(before)
+            except ValueError:
+                before = []
+        out.append({"before": before or [], "said": said or "", "bot": bot_said or "", "mine": mine or "", "stage": stage or "order", "spanish": bool(spanish)})
+    return out
+
+
+def _example(n: int, e: dict) -> str:
+    lines = [f"Example {n} ({'warm-up chat' if e['stage'] == 'warm' else 'order chat'}):"]
+    for d, b in (e.get("before") or [])[-4:]:
+        lines.append(f"{'Them' if d == 'in' else 'You'}: {' '.join(str(b).split())[:300]}")
+    lines.append(f"Them: {' '.join(e['said'].split())[:300]}")
+    lines.append(f"The bot sent: {' '.join(e['bot'].split())[:300]}")
+    lines.append(f"The owner would have sent: {' '.join(e['mine'].split())[:480]}")
+    return "\n".join(lines)
+
+
+def pick_examples(examples: list[dict], *, warm: bool, spanish: bool, most: int = TRAINING_MAX, chars: int = TRAINING_CHARS) -> list[dict]:
+    """The examples for one reply: same stage first, then same language, keeping the newest-first order."""
+    want = "warm" if warm else "order"
+    ranked = sorted(examples, key=lambda e: (e["stage"] != want, e["spanish"] != spanish))  # stable: newest first within each
+    out: list[dict] = []
+    used = 0
+    for e in ranked:
+        size = len(_example(0, e))
+        if len(out) >= most:
+            break
+        if used + size > chars:
+            continue  # a long one is left out; a shorter one after it may still fit
+        out.append(e)
+        used += size
+    return out
+
+
+def with_training(system: str, examples: list[dict] | None, *, warm: bool, spanish: bool) -> str:
+    """The instructions with the owner's examples added at the end, or unchanged when there are none."""
+    chosen = pick_examples(examples or [], warm=warm, spanish=spanish)
+    if not chosen:
+        return system
+    return system + TRAINING.format(examples="\n\n".join(_example(i, e) for i, e in enumerate(chosen, 1)))
+
+
 def ask_claude(
     business: str,
     texts: list[tuple[str, str]],
@@ -640,11 +707,15 @@ def ask_claude(
     ad: str | None = None,
     intro: bool = False,
     phone: str | None = None,
+    examples: list[dict] | None = None,
     **kw,
 ) -> Reply:
-    """The reply to a lead's latest text. `system` swaps in other instructions (the test page uses it)."""
+    """The reply to a lead's latest text. `system` swaps in other instructions (the test page uses it).
+    `examples`: the owner's saved replies from the Training tab (training_for), a few of which are added."""
     prompt = f"Conversation so far:\n{transcript(texts)}\n\nWrite the output now for their most recent message."
-    system = system or instructions(business, code, trade, ad, intro, two=got_two(texts), phone=phone, warm=intro and warming(texts))
+    warm = intro and warming(texts)
+    system = system or instructions(business, code, trade, ad, intro, two=got_two(texts), phone=phone, warm=warm)
+    system = with_training(system, examples, warm=warm, spanish=is_spanish(" ".join(b for d, b in texts if d == "in")))
     theirs = [b for d, b in texts if d == "in"]
     out = claude(prompt, system, **kw)
     if out is None:
@@ -1139,11 +1210,20 @@ def work(db, *, ask=ask_claude, nudge=None, check=ask_handoff, phone: str = "", 
             db.execute("update orders set data = data || %s::jsonb where id = %s", (json.dumps({"textConfirmed": "written"}), oid))
         done["paid"] += 1
 
+    trained = None  # the owner's Training replies, read once per run and only when there is a reply to write
     for lead_id, business, last_id, waited in db.execute(NEED_REPLY, {"phone": phone, "limit": MAX_REPLIES}).fetchall():
         texts = thread(db, lead_id)
         last = texts[-1][1]
         code = code_for(db, lead_id)
-        about = {**({"code": code} if code else {}), **known_for(db, lead_id), **({"intro": True} if intro_for(db, lead_id) else {}), **phone_for(db, lead_id)}
+        if trained is None:
+            trained = training_for(db)
+        about = {
+            **({"code": code} if code else {}),
+            **known_for(db, lead_id),
+            **({"intro": True} if intro_for(db, lead_id) else {}),
+            **phone_for(db, lead_id),
+            **({"examples": trained} if trained else {}),
+        }
         r = decide(business, texts, ask=(lambda b, t, about=about: ask(b, t, **about)) if about else ask, known_them=bool(about.get("intro")))
         if r.handoff == COULD_NOT_RUN and float(waited or 0) < GIVE_UP_AFTER_HOURS:
             # Our own breakdown, not something the lead said: the next run tries again.

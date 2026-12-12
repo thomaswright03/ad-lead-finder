@@ -354,6 +354,19 @@ const GUIDE = [
         only: ['owner', 'partner'],
       },
       {
+        id: 'training',
+        name: 'Training the bot',
+        what: 'To teach the texting bot how you would answer a lead.',
+        how: [
+          'Open Messages, then Training.',
+          'You see one real text from a lead, the texts before it and what the bot sent back.',
+          'Type what you would have sent and tap Save my reply, or tap Skip when there is nothing to teach.',
+          'Your saved replies are listed below it. Edit one, or Remove it so the bot stops using it.',
+        ],
+        tip: 'Before each reply the bot reads a few of your saved replies, the same kind of chat first and the newest first. Phone numbers, emails, links and business names are taken out.',
+        only: ['owner'],
+      },
+      {
         id: 'closer',
         name: 'Interested, never bought',
         what: 'To close businesses that texted back with interest, then went quiet without buying.',

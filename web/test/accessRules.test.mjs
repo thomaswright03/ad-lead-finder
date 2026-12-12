@@ -58,7 +58,7 @@ test('a salesperson gets their own tabs: no Find leads, Do Not Call, No phone, B
   assert.deepEqual(keys('inbox', 'sales'), ['texts', 'needs', 'emails']);
   assert.equal(tabsFor('inbox', 'sales').find(([k]) => k === 'texts')?.[1], 'My conversations');
   assert.deepEqual(keys('results', 'sales'), ['report']);
-  assert.deepEqual(keys('inbox', 'owner'), ['texts', 'bot', 'closer', 'emails']);
+  assert.deepEqual(keys('inbox', 'owner'), ['texts', 'bot', 'closer', 'emails', 'training']);
   assert.deepEqual(keys('inbox', 'partner'), ['texts', 'bot', 'closer', 'emails']);
   assert.deepEqual(SALES_HIDDEN_STEPS, ['find', 'flyer']);
 });
