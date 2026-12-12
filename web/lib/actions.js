@@ -28,6 +28,7 @@ import { cleanEmail, isEmail } from './emailWords.js';
 import { domainTakesMail, noMailWords } from './emailCheck.js';
 import { emailLead } from './emails';
 import { handleInbound } from './inbound';
+import { fromOtherNumber, leadForStranger } from './otherNumber';
 import { OUTCOMES } from './outcomes';
 import { isOutsideArea } from './dnc';
 import { logOne } from './outcomeSave.js';
@@ -58,6 +59,7 @@ import { checkPin } from './pin';
 import { VIEWING_BLOCKED } from './viewRules';
 import { deleteOld, GROUPS } from './records';
 import { addNote, addTag, cleanTag, removeTag, tagFromLabel } from './tags';
+import { leadByPhone } from './texts';
 import { tenDigits } from './twilio';
 import { isTestPhone, MAX_TEST_PHONES, readTestPhones, saveTestPhones } from './testNumbers';
 import { MAX_SHOT_PHONES, deleteOldScreenshots, readShotPhones, saveShotPhones } from './adShots';
@@ -646,6 +648,38 @@ export async function rereadLastText(form) {
   const res = await handleInbound({ lead, phone, body: String(last.body || ''), textId: last.id });
   console.log('reread last text:', res);
   revalidatePath('/', 'layout');
+}
+
+/**
+ * Moves a "Not a lead" conversation into the lead its texts name: they answered our text from
+ * another number (lib/otherNumber.js). Then their last text is handled as if it had just come in,
+ * the same as Read again, so the bot carries on with them. Owner only.
+ * @param {FormData} form
+ */
+export async function moveToNamedLead(form) {
+  await requireOwner();
+  const from = tenDigits(form.get('phone'));
+  if (!from || (await leadByPhone(from))) return;
+  const named = await leadForStranger(from);
+  if (!named) return;
+  /** @type {{ id: number, direction: string, body: string, created_at: string }[]} */
+  const moved = await sql`update texts set phone = ${named.phone}, from_phone = ${from}, lead_id = ${named.id}
+                          where phone = ${from} and lead_id is null returning id, direction, body, created_at`;
+  if (!moved.length) return;
+  await sql`update text_media set lead_id = ${named.id} where text_id in ${sql(moved.map((t) => t.id))}`;
+  const theirs = moved.filter((t) => t.direction === 'in').sort((a, b) => new Date(a.created_at).getTime() - new Date(b.created_at).getTime() || Number(a.id) - Number(b.id));
+  for (const t of theirs) await fromOtherNumber(named, from, String(t.body || ''));
+  const by = await who();
+  await addNote(
+    named.id,
+    `${by} moved ${theirs.length === 1 ? 'their text' : `${theirs.length} texts`} from (${from.slice(0, 3)}) ${from.slice(3, 6)}-${from.slice(6)} into this conversation.`,
+    { by },
+  );
+  const last = theirs.at(-1);
+  const [lead] = await sql`select * from leads where id = ${named.id}`;
+  if (last && lead) console.log('moved text handled:', await handleInbound({ lead, phone: named.phone, body: String(last.body || ''), textId: last.id, from }));
+  revalidatePath('/', 'layout');
+  redirect(`/texts?c=${named.phone}`);
 }
 
 /** Gives a lead back to the bot after you dealt with whatever it stopped for. */

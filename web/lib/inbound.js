@@ -93,11 +93,13 @@ async function handleOptedOutText(lead, tags, body, textId, stopReason, mode) {
  * Handles one reply that was just saved. `lead` is the matching lead or undefined.
  * Returns a short word for what was done (used by the tests and the log).
  */
-/** @param {{ lead: any, phone: string, body: string, textId: any, send?: any }} args */
-export async function handleInbound({ lead, phone, body, textId, send }) {
+/** `from` is set when they answered from another number than the lead's `phone` (lib/otherNumber.js).
+ * @param {{ lead: any, phone: string, body: string, textId: any, send?: any, from?: string }} args */
+export async function handleInbound({ lead, phone, body, textId, send, from = '' }) {
   const stopReason = stopRequestReason(body);
   // A number that texts us can get texts after all (lib/textFail.js marked it after a failed text).
-  await sql`delete from text_bad_numbers where phone = ${phone}`;
+  // A text from another number says nothing about the lead's own number.
+  await sql`delete from text_bad_numbers where phone = ${from || phone}`;
   if (!lead) {
     // Not one of your leads: a stop request is still honoured, and START takes it back.
     if (stopReason) await sql`insert into text_optouts (phone) values (${phone}) on conflict do nothing`;
