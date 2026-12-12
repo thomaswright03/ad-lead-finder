@@ -70,13 +70,20 @@ export function shapeSteps({ texted, links, paid, steps, nudges }) {
       optouts: s?.optouts || 0,
     };
   });
-  const most = rows.reduce((a, r) => (r.stopped > a.stopped ? r : a), rows[0]);
+  const pay = { links, paid, waiting: Math.max(0, links - paid) };
+  // The bottleneck is where the biggest share of the leads who got there dropped (Thomas, 2026-12-11:
+  // 13 of 13 lost at the examples beats 15 of 28 lost at the first text). A tie goes to the bigger loss.
+  const places = [...rows.map((r) => ({ key: r.key, lost: r.stopped, of: r.reached })), { key: 'link', lost: pay.waiting, of: links }];
+  const most = places.reduce((a, r) => {
+    const [x, y] = [r.of ? r.lost / r.of : 0, a.of ? a.lost / a.of : 0];
+    return x > y || (x === y && r.lost > a.lost) ? r : a;
+  });
   return {
     texted,
     rows,
-    /** The point where the most conversations ended, when any did. */
-    worst: most.stopped > 0 ? most.key : '',
-    pay: { links, paid, waiting: Math.max(0, links - paid) },
+    /** The point (or 'link') where the biggest share of the leads who got there dropped, when any did. */
+    worst: most.lost > 0 ? most.key : '',
+    pay,
     nudges: NUDGES.map(([kind, label, when]) => {
       const n = nudges.find((x) => x.kind === kind);
       return { kind, label, when, sent: n?.sent || 0, answered: n?.answered || 0, sample: n?.sample || '' };

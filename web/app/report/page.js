@@ -217,7 +217,7 @@ export default async function Report({ searchParams }) {
             <h3>Where text conversations stop</h3>
             <p className="muted">
               The {talk.texted} {talk.texted === 1 ? 'lead' : 'leads'} first texted {within}, and how far each conversation got through the things the bot asks every business, in
-              order. The funnel is as wide as the leads still in the conversation, and it turns red where the most conversations ended.
+              order. The funnel is as wide as the leads still in the conversation, and it turns red at the step that loses the biggest share of the leads who reach it.
             </p>
             <TextPipe talk={talk} />
             <h3>Nudges</h3>

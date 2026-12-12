@@ -33,6 +33,7 @@ test('a row for every point, the worst one, the pay link and both nudges', () =>
   );
   assert.equal(out.rows[0].optouts, 3);
   assert.equal(out.rows[4].reached, 0);
+  // 28 of 40 (70%) dropped at the first text, 5 of 12 at the examples, 4 of 7 at the work question, 2 of 3 at the pay link
   assert.equal(out.worst, 'ask');
   assert.deepEqual(out.pay, { links: 3, paid: 1, waiting: 2 });
   assert.deepEqual(
@@ -50,4 +51,17 @@ test('nobody texted yet: empty rows, no worst, a dash for the share', () => {
   assert.equal(out.worst, '');
   assert.equal(share(0, 0), '–');
   assert.equal(share(7, 12), '58%');
+});
+
+test('the bottleneck is the step that loses the biggest share of those who reach it', () => {
+  const steps = [
+    { step: 1, reached: 28, answered: 15, stopped: 15, sample: '' },
+    { step: 2, reached: 13, answered: 5, stopped: 13, sample: '' },
+  ];
+  assert.equal(shapeSteps({ texted: 28, links: 0, paid: 0, steps, nudges: [] }).worst, 'examples');
+  const paying = [
+    { step: 1, reached: 10, answered: 9, stopped: 2, sample: '' },
+    { step: 2, reached: 8, answered: 8, stopped: 0, sample: '' },
+  ];
+  assert.equal(shapeSteps({ texted: 10, links: 8, paid: 1, steps: paying, nudges: [] }).worst, 'link');
 });
