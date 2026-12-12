@@ -130,11 +130,8 @@ test('a Spanish ad is spotted from its post text', () => {
   assert.equal(isSpanish(null), false);
 });
 
-test("an intro saved with an older stop line sends today's, once", async () => {
+test('"I know them" text 2 is sent in his words, with no stop line added (it goes on the pitch since 2026-12-11 5:50 PM)', async () => {
   const { introMessage, STOP_LINE } = await import('../lib/consentWords.js');
-  const out = introMessage("Hey COMPANY NAME, take a look (if you say STOP we'll leave you alone)", 'Ace Fence');
-  assert.ok(out.endsWith(STOP_LINE) && !out.includes('say STOP') && out.indexOf(STOP_LINE) === out.lastIndexOf(STOP_LINE), out);
-  const quoted = introMessage('Hey COMPANY NAME, take a look (if you say "STOP" we\'ll leave you alone)', 'Ace Fence');
-  assert.equal(quoted, `Hey ace fence, take a look ${STOP_LINE}`);
+  assert.equal(introMessage('Hey COMPANY NAME, how long have you been around?', 'Ace Fence'), 'Hey ace fence, how long have you been around?');
   assert.equal(STOP_LINE, "(if you say stop, we'll leave you alone)");
 });

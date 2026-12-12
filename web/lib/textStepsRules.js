@@ -6,12 +6,39 @@
 // Each pattern is used both by Postgres (~*) and by the tests, so keep them plain: no lookarounds.
 export const POINTS = [
   { key: 'ask', label: 'Is this you?', what: 'The first text, asking if this is the business', next: 'answered', match: '' },
+  // The "I know them" warm-up (Thomas, 2026-12-12): three questions about their business before the
+  // examples. Only leads that got the warm-up count at these points (warm: true); a lead that went
+  // straight to the examples skips them.
+  {
+    key: 'years',
+    label: 'How long in business?',
+    what: 'Text 2 of "I know them": saw them on social media, how long have they been in business',
+    next: 'answered',
+    match: 'been in business|in business for|llevan en el negocio|tiempo llevan',
+    warm: true,
+  },
+  {
+    key: 'social',
+    label: 'How long on social media?',
+    what: 'Reacts to their answer and asks how long the company has been on social media',
+    next: 'answered',
+    match: 'how long [a-z ]{0,40}(on social|on facebook|on instagram|posting)|(cu[aá]nto tiempo|desde cu[aá]ndo).{0,40}redes',
+    warm: true,
+  },
+  {
+    key: 'post',
+    label: 'A post doing well?',
+    what: 'Asks which post is doing well ("I make content for a living, so I\'m just curious")',
+    next: 'answered',
+    match: 'post in particular|posts? [a-z ]{0,20}doing (well|good)|content for a living|publicaci[oó]n|contenido para vivir',
+    warm: true,
+  },
   {
     key: 'examples',
     label: 'Examples sent',
-    what: 'The intro with the example flyers, asking which one they like',
+    what: 'The three example flyers, asking which one sticks out to them',
     next: 'picked one or answered',
-    match: 'which of these|do you like best|stands? out|which (one|style|example)|cu[aá]l de est[oa]s',
+    match: 'which of these|do you like best|stands? out|sticks? out|which (one|style|example)|cu[aá]l de est[oa]s|llama la atenci[oó]n',
   },
   {
     key: 'work',
@@ -40,10 +67,15 @@ const NUDGES = [
   ['followup2', 'Last nudge', 'Sent 3 days after the first nudge'],
 ];
 
-/** Which point (1 to 5) one of our texts belongs to. @param {string} body @param {boolean} [pictures] */
+/** The point (counted from 1) of the examples: a text with pictures and no other words of a point is there. */
+export const EXAMPLES_AT = POINTS.findIndex((p) => p.key === 'examples') + 1;
+/** The warm-up points, counted from 1: only leads that got the warm-up count there. */
+export const WARM_AT = POINTS.flatMap((p, i) => (p.warm ? [i + 1] : []));
+
+/** Which point (counted from 1) one of our texts belongs to. @param {string} body @param {boolean} [pictures] */
 export function pointOf(body, pictures = false) {
   for (let i = POINTS.length - 1; i > 0; i -= 1) if (new RegExp(POINTS[i].match, 'i').test(body)) return i + 1;
-  return pictures ? 2 : 1;
+  return pictures ? EXAMPLES_AT : 1;
 }
 
 /** @param {number} a @param {number} b */

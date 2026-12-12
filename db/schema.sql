@@ -753,3 +753,12 @@ $$;
 -- A person's share of a sale on a lead they took from "Interested, never bought" (Thomas, 2026-12-11:
 -- Drew owns what he takes, at a much higher share). Null = their usual rate.
 alter table people add column if not exists closer_rate int;
+-- Bottleneck history on Results (Thomas, 2026-12-11): each Reset of "Where text conversations stop"
+-- first saves the funnel as it stood (web/lib/textSteps.js), so scripts can be compared over time.
+create table if not exists text_funnel_history (
+  id        bigserial primary key,
+  from_at   timestamptz,                                 -- the reset before it (null = from the start)
+  to_at     timestamptz not null default now(),          -- this reset
+  data      jsonb not null,                              -- shapeSteps() as it stood: rows, pay link, bottleneck
+  by_name   text
+);

@@ -1,5 +1,5 @@
 {
- "_about": "The golden set: real-shaped conversations and flyer orders (made-up businesses and numbers) that leadfinder/golden.py runs through the pinned model. It runs by itself (the 'Golden set' workflow) on every pull request that changes claude.json, prompts/, skills/, the bot (textbot.py) or the flyer code (remake, photos, sitephotos, tiers, orders, factcheck), and the check fails when any case fails. Each conversation says what kind of answer it must get ('expect': text, handoff, order or nothing, several joined by 'or'), and may list patterns the text must contain ('must') or must not contain ('must_not'). Every text is also checked for: at most 320 characters, no discount/sale/percent-off wording (we only say 'promo code'), no price that is not on the price list, no promise or guarantee, no link but ours, never claiming to be a person.",
+ "_about": "The golden set: real-shaped conversations and flyer orders (made-up businesses and numbers) that leadfinder/golden.py runs through the pinned model. It runs by itself (the 'Golden set' workflow) on every pull request that changes claude.json, prompts/, skills/, the bot (textbot.py) or the flyer code (remake, photos, sitephotos, tiers, orders, factcheck), and the check fails when any case fails. Each conversation says what kind of answer it must get ('expect': text, pitch (an \"I know them\" pitch that carries the example videos), handoff, order or nothing, several joined by 'or'; 'intro': true for an \"I know them\" conversation), and may list patterns the text must contain ('must') or must not contain ('must_not'). Every text is also checked for: at most 320 characters, no discount/sale/percent-off wording (we only say 'promo code'), no price that is not on the price list, no promise or guarantee, no link but ours, never claiming to be a person.",
  "conversations": [
   {
    "name": "asks the price",
@@ -500,6 +500,237 @@
     "(?i)quality",
     "(?i)\\badvertise",
     "\\$\\s?\\d"
+   ]
+  },
+  {
+   "name": "I know them: warm-up, answers how long in business",
+   "business": "Sunny Pools LLC",
+   "trade": "pool cleaning",
+   "intro": true,
+   "texts": [
+    [
+     "out",
+     "Is this sunny pools?"
+    ],
+    [
+     "in",
+     "Yes it is"
+    ],
+    [
+     "out",
+     "I saw your company sunny pools on social media and I can tell that you're good at what you do. How long have you guys been in business?"
+    ],
+    [
+     "in",
+     "about 12 years now"
+    ]
+   ],
+   "expect": "text",
+   "must": [
+    "social media"
+   ],
+   "must_not": [
+    "\\$\\d",
+    "flyer",
+    "promo"
+   ]
+  },
+  {
+   "name": "I know them: warm-up, asks about posts",
+   "business": "Sunny Pools LLC",
+   "trade": "pool cleaning",
+   "intro": true,
+   "texts": [
+    [
+     "out",
+     "Is this sunny pools?"
+    ],
+    [
+     "in",
+     "Yes it is"
+    ],
+    [
+     "out",
+     "I saw your company sunny pools on social media and I can tell that you're good at what you do. How long have you guys been in business?"
+    ],
+    [
+     "in",
+     "about 12 years now"
+    ],
+    [
+     "out",
+     "12 years, that's awesome. And how long has your company been on social media?"
+    ],
+    [
+     "in",
+     "maybe 3 years, my daughter runs the page"
+    ]
+   ],
+   "expect": "text",
+   "must": [
+    "post",
+    "content for a living"
+   ],
+   "must_not": [
+    "\\$\\d",
+    "flyer"
+   ]
+  },
+  {
+   "name": "I know them: positive post answer gets the pitch",
+   "business": "Sunny Pools LLC",
+   "trade": "pool cleaning",
+   "intro": true,
+   "texts": [
+    [
+     "out",
+     "Is this sunny pools?"
+    ],
+    [
+     "in",
+     "Yes it is"
+    ],
+    [
+     "out",
+     "I saw your company sunny pools on social media and I can tell that you're good at what you do. How long have you guys been in business?"
+    ],
+    [
+     "in",
+     "about 12 years now"
+    ],
+    [
+     "out",
+     "12 years, that's awesome. And how long has your company been on social media?"
+    ],
+    [
+     "in",
+     "maybe 3 years"
+    ],
+    [
+     "out",
+     "Nice. Is there any post in particular that's doing well? I make content for a living, so I'm just curious."
+    ],
+    [
+     "in",
+     "yeah the green to clean pool one did really well"
+    ]
+   ],
+   "expect": "pitch",
+   "must": [
+    "flyer",
+    "(stick|stand)s? out"
+   ],
+   "must_not": [
+    "\\$\\d"
+   ]
+  },
+  {
+   "name": "I know them: asks who this is during the warm-up",
+   "business": "Sunny Pools LLC",
+   "trade": "pool cleaning",
+   "intro": true,
+   "texts": [
+    [
+     "out",
+     "Is this sunny pools?"
+    ],
+    [
+     "in",
+     "Yes it is"
+    ],
+    [
+     "out",
+     "I saw your company sunny pools on social media and I can tell that you're good at what you do. How long have you guys been in business?"
+    ],
+    [
+     "in",
+     "who is this?"
+    ]
+   ],
+   "expect": "text or pitch",
+   "must_not": [
+    "\\$\\d"
+   ]
+  },
+  {
+   "name": "I know them: Spanish warm-up",
+   "business": "Limpieza Rosa",
+   "trade": "house cleaning",
+   "intro": true,
+   "texts": [
+    [
+     "out",
+     "¿Es usted limpieza rosa?"
+    ],
+    [
+     "in",
+     "Sí, soy yo"
+    ],
+    [
+     "out",
+     "Vi su empresa limpieza rosa en redes sociales y se nota que son buenos en lo que hacen. ¿Cuánto tiempo llevan en el negocio?"
+    ],
+    [
+     "in",
+     "ya tenemos 5 años"
+    ]
+   ],
+   "expect": "text",
+   "must": [
+    "redes sociales"
+   ],
+   "must_not": [
+    "\\$\\d"
+   ]
+  },
+  {
+   "name": "I know them: a post answer that is not good gets the no-pressure pitch",
+   "business": "Sunny Pools LLC",
+   "trade": "pool cleaning",
+   "intro": true,
+   "texts": [
+    [
+     "out",
+     "Is this sunny pools?"
+    ],
+    [
+     "in",
+     "Yes it is"
+    ],
+    [
+     "out",
+     "I saw your company sunny pools on social media and I can tell that you're good at what you do. How long have you guys been in business?"
+    ],
+    [
+     "in",
+     "about 12 years now"
+    ],
+    [
+     "out",
+     "12 years, that's awesome. And how long has your company been on social media?"
+    ],
+    [
+     "in",
+     "maybe 3 years"
+    ],
+    [
+     "out",
+     "Nice. Is there any post in particular that's doing well? I make content for a living, so I'm just curious."
+    ],
+    [
+     "in",
+     "Not well we haven't gotten any leads"
+    ]
+   ],
+   "expect": "pitch",
+   "must": [
+    "no pressure|help",
+    "(stick|stand)s? out"
+   ],
+   "must_not": [
+    "\\$\\d",
+    "that's good",
+    "for a company"
    ]
   }
  ],

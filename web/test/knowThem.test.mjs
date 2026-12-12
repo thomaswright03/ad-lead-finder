@@ -3,25 +3,32 @@ import assert from 'node:assert/strict';
 import { FIRST_TEXT, FIRST_TEXT_ES, INTRO_PICTURES, INTRO_TEXT, introMessage, introText, STOP_LINE } from '../lib/consentWords.js';
 import { DEFAULT_CAP, readCap } from '../lib/firstCapRules.js';
 
-test('"I know them": Thomas\'s intro with the business name filled in, no LLC', () => {
-  assert.equal(INTRO_TEXT, 'Hey COMPANY NAME I make flyers for businesses to post on social media. Which of these do you like best?');
-  assert.equal(introText(INTRO_TEXT, 'Ace Fence LLC'), 'Hey ace fence I make flyers for businesses to post on social media. Which of these do you like best?');
+test('"I know them": Thomas\'s warm-up text 2 with the business name filled in, no LLC', () => {
+  // 2026-12-12: no videos and no pitch in text 2; the bot chats about their business first.
+  assert.equal(INTRO_TEXT, "I saw your company COMPANY NAME on social media and I can tell that you're good at what you do. How long have you guys been in business?");
+  assert.equal(
+    introText(INTRO_TEXT, 'Ace Fence LLC'),
+    "I saw your company ace fence on social media and I can tell that you're good at what you do. How long have you guys been in business?",
+  );
   assert.equal(introText('Hi COMPANY NAME, COMPANY NAME!', 'Gila Landscaping'), 'Hi gila landscaping, gila landscaping!');
   assert.equal(introText('', 'Gila Landscaping'), introText(INTRO_TEXT, 'Gila Landscaping'));
   assert.equal(INTRO_PICTURES.length, 3);
   assert.equal(introText(FIRST_TEXT, 'Ace Fence LLC'), 'Is this ace fence?');
 });
 
-test('"I know them" intro always carries the stop line, unless his wording already says STOP', () => {
-  assert.equal(introMessage(INTRO_TEXT, 'Ace Fence LLC'), `Hey ace fence I make flyers for businesses to post on social media. Which of these do you like best? ${STOP_LINE}`);
-  assert.equal(introMessage('Hi COMPANY NAME, reply STOP to opt out.', 'Ace Fence'), 'Hi ace fence, reply STOP to opt out.');
+test('"I know them" text 2 has no stop line: it goes on the pitch (Thomas, 2026-12-11 5:50 PM)', () => {
+  assert.equal(
+    introMessage(INTRO_TEXT, 'Ace Fence LLC'),
+    "I saw your company ace fence on social media and I can tell that you're good at what you do. How long have you guys been in business?",
+  );
+  assert.ok(!introMessage(INTRO_TEXT, 'Ace Fence LLC').includes(STOP_LINE));
 });
 
 test('"I know them" in Spanish: the fixed Spanish question and intro, with the Spanish stop line', () => {
   assert.equal(introText(FIRST_TEXT_ES, 'Techos García LLC'), '¿Es usted techos garcía?');
   assert.equal(
     introMessage(INTRO_TEXT, 'Techos García LLC', { spanish: true }),
-    'Hola techos garcía, hago volantes para que los negocios publiquen en sus redes sociales. ¿Cuál de estos le gusta más? (si dice alto o stop, no le escribimos más)',
+    'Vi su empresa techos garcía en redes sociales y se nota que son buenos en lo que hacen. ¿Cuánto tiempo llevan en el negocio?',
   );
 });
 
@@ -46,7 +53,7 @@ const url = process.env.TEST_DATABASE_URL;
 const NOON = new Date('2026-12-11T19:00:00Z'); // noon in Phoenix
 const NIGHT = new Date('2026-12-11T09:00:00Z'); // 2 AM in Phoenix
 
-test('"I know them" sends the intro with three videos, then any answer goes straight to the bot (no text 2)', { skip: !url && 'TEST_DATABASE_URL not set' }, async () => {
+test('"I know them" asks if it is them, then the warm-up question with no videos, then the bot', { skip: !url && 'TEST_DATABASE_URL not set' }, async () => {
   process.env.DATABASE_URL = url;
   for (const k of ['TWILIO_ACCOUNT_SID', 'TWILIO_AUTH_TOKEN', 'TWILIO_FROM']) process.env[k] = 'test-not-real';
   const { sql } = await import('../lib/db.js');
@@ -65,7 +72,7 @@ test('"I know them" sends the intro with three videos, then any answer goes stra
   };
   const ids = [];
   try {
-    await sql`delete from bot_settings where key in ('test_phones', 'intro_text', 'intro_first_text')`;
+    await sql`delete from bot_settings where key in ('test_phones', 'intro_text', 'intro_warmup_text', 'intro_first_text')`;
     await sql`insert into bot_settings (key, value) values ('pause_all', 'off') on conflict (key) do update set value = 'off'`;
     await sql`insert into bot_settings (key, value) values ('mode', 'on') on conflict (key) do update set value = 'on'`;
     for (const [i, p] of phones.entries()) {
@@ -105,14 +112,15 @@ test('"I know them" sends the intro with three videos, then any answer goes stra
     assert.equal((await applyReadings({ send, phone: phones[0] })).them, 1);
     await applyReadings({ send, phone: phones[0] });
     assert.equal(sent.length, 2);
-    assert.equal(sent[1].body, `Hey pool co 0 I make flyers for businesses to post on social media. Which of these do you like best? ${STOP_LINE}`);
-    assert.equal(sent[1].pictures.length, 3);
-    assert.ok(sent[1].pictures.every((/** @type {string} */ p) => /\/examples\/intro-[123]\.mp4$/.test(p)));
+    // Since 2026-12-12 text 2 is the warm-up question, with no videos (they go with the bot's pitch).
+    assert.equal(sent[1].body, `I saw your company pool co 0 on social media and I can tell that you're good at what you do. How long have you guys been in business?`);
+    assert.ok(!sent[1].pictures?.length);
     const [opened] = await sql`select yes_at from text_consents where phone = ${phones[0]}`;
     assert.ok(opened.yes_at);
-    // Their pick goes to the bot.
-    const [{ id: pick }] = await sql`insert into texts (lead_id, phone, direction, body) values (${ok}, ${phones[0]}, 'in', 'the second one') returning id`;
-    assert.equal(await handleInbound({ lead, phone: phones[0], body: 'the second one', textId: pick, send }), 'bot_started');
+    // Their answer goes to the bot, which carries on the warm-up; "who is this?" is the bot's to answer now.
+    const [{ id: pick }] = await sql`insert into texts (lead_id, phone, direction, body) values (${ok}, ${phones[0]}, 'in', 'who is this? about 12 years') returning id`;
+    assert.equal(await handleInbound({ lead, phone: phones[0], body: 'who is this? about 12 years', textId: pick, send }), 'bot_started');
+    assert.ok(!(await tagsOf(ok)).includes('ai-needs-human'));
     assert.equal(sent.length, 2);
 
     // After hours where they are: it waits in the bot's queue for 8 AM, nothing is texted now.
@@ -169,10 +177,10 @@ test('"I know them" sends the intro with three videos, then any answer goes stra
     assert.equal(await handleInbound({ lead: es, phone: esPhone, body: 'sí, ¿quién habla?', textId: si, send }), 'reading_answer');
     await sql`update text_consents set reading = 'them' where phone = ${esPhone}`;
     await applyReadings({ send, phone: esPhone });
-    assert.match(sent.at(-1).body, /^Hola techos garcía, hago volantes .* \(si dice alto o stop, no le escribimos más\)$/);
-    assert.equal(sent.at(-1).pictures.length, 3);
+    assert.match(sent.at(-1).body, /^Vi su empresa techos garcía en redes sociales .*negocio\?$/);
+    assert.ok(!sent.at(-1).pictures?.length);
   } finally {
-    await sql`delete from bot_settings where key in ('intro_text', 'intro_first_text')`;
+    await sql`delete from bot_settings where key in ('intro_text', 'intro_warmup_text', 'intro_first_text')`;
     await sql`delete from text_consents where phone in ${sql(phones)}`;
     await sql`delete from texts where phone in ${sql(phones)}`;
     await sql`delete from leads where id in ${sql(ids.length ? ids : [0])}`;

@@ -45,7 +45,7 @@ from pathlib import Path
 from typing import Any
 
 from . import usage
-from .botprompts import FACTS, FIRST_ANSWER, HANDOFF_CHECK, INTRO_EXAMPLES, REVIEW, SYSTEM, TEXT_2_EXAMPLES, TWO_EXAMPLES
+from .botprompts import FACTS, FIRST_ANSWER, HANDOFF_CHECK, INTRO_EXAMPLES, REVIEW, SYSTEM, TEXT_2_EXAMPLES, TWO_EXAMPLES, WARM_UP
 from .botsql import (
     DIGITS,
     NEED_HELLO,
@@ -133,6 +133,19 @@ def hello(business: str) -> str:
 
 # How every first text to a new number ends (STOP_LINE in web/lib/consentWords.js). Thomas's wording.
 STOP_LINE = "(if you say stop, we'll leave you alone)"
+# The "I know them" pitch, the text where we first offer the service, always ends with this (Thomas,
+# 2026-12-11 5:50 PM); text 2, the warm-up question, has none. Added by code, never left to the AI.
+PITCH_STOP_LINE = "(I have to say this but if you say stop, I'll leave you alone)"
+PITCH_STOP_LINE_ES = "(tengo que decirlo, pero si dice alto o stop, lo dejo en paz)"
+
+
+def with_pitch_stop_line(text: str, spanish: bool = False) -> str:
+    """The pitch with the stop line on the end (once: a line the AI already wrote is dropped first)."""
+    line = PITCH_STOP_LINE_ES if spanish else PITCH_STOP_LINE
+    text = re.sub(r"\s*\((?:i have to say this|tengo que decirlo)[^)]*\)\s*$", "", text.strip(), flags=re.I)
+    return f"{text} {line}"
+
+
 # The three animations the bot offers (Thomas, 2026-12-11): the videos intro-1, intro-2 and intro-3,
 # sent with text 2 and with the "I know them" intro. The one a lead picks goes on their order as the
 # animation style the flyer maker uses (leadfinder/motions.py).
@@ -441,6 +454,7 @@ class Reply:
     handoff: str | None = None  # or why a person should take over
     raw: str | None = None  # exactly what Claude answered, for the test page
     order: dict | None = None  # or an order taken by text, checked and ready to become a pay link
+    pitch: bool = False  # the text is the "I know them" pitch: the three example videos go with it
 
 
 def website(said: str) -> str:
@@ -507,11 +521,11 @@ def read_reply(raw: str, lead_texts=()) -> Reply:
     if m:
         order, bad = read_order(m.group(1))
         return Reply(order=order) if order else Reply(handoff=f"the bot tried to take an order but {bad}")
-    m = re.search(r"<text>(.*?)</text>", raw, re.S)
+    m = re.search(r"<(text|pitch)>(.*?)</\1>", raw, re.S)
     if m:
-        text = re.sub(r"\s+", " ", m.group(1)).strip()
+        text = re.sub(r"\s+", " ", m.group(2)).strip()
         why = problem(text, lead_texts)
-        return Reply(handoff=f"the bot's draft was blocked: {why}") if why else Reply(text=text)
+        return Reply(handoff=f"the bot's draft was blocked: {why}") if why else Reply(text=text, pitch=m.group(1) == "pitch")
     m = re.search(r"HANDOFF:\s*(.+)", raw)
     if m:
         return Reply(handoff=m.group(1).strip()[:200].rstrip(". "))  # notes add their own full stop
@@ -589,11 +603,30 @@ def known(trade: str | None = None, ad: str | None = None, phone: str | None = N
     return ("WHAT WE KNOW ABOUT THEM (use it to guess what the flyer should advertise, then ask them to confirm):\n" + "\n".join(lines) + "\n") if lines else ""
 
 
+# Our texts that already showed the examples: the videos went with them, or they asked which one they like.
+SHOWED_EXAMPLES = re.compile(r"which of these|do you like best|sticks? out|stands? out|cu[aá]l de est[oa]s|llama la atenci[oó]n", re.I)
+
+
+def warming(texts: list[tuple[str, str]]) -> bool:
+    """True while an "I know them" conversation is still in its warm-up (Thomas, 2026-12-12): none of
+    our texts has shown the three examples yet. Leads that got the older intro with videos never are."""
+    return not any(d == "out" and (INTRO_PICTURES_SENT in b or PICTURES_SENT in b or SHOWED_EXAMPLES.search(b)) for d, b in texts)
+
+
 def instructions(
-    business: str = "{business}", code: str | None = None, trade: str | None = None, ad: str | None = None, intro: bool = False, two: bool = False, phone: str | None = None
+    business: str = "{business}",
+    code: str | None = None,
+    trade: str | None = None,
+    ad: str | None = None,
+    intro: bool = False,
+    two: bool = False,
+    phone: str | None = None,
+    warm: bool = False,
 ) -> str:
     """Everything the bot is told before it writes a reply. intro: the lead got the owner's "I know them" intro.
-    two: the lead got the older two examples."""
+    two: the lead got the older two examples. warm: an "I know them" lead still in the warm-up chat."""
+    if warm:
+        return WARM_UP.format(sender=SENDER, business=business, known=known(trade, ad, phone))
     return SYSTEM.format(sender=SENDER, business=business, site=SITE, facts=facts(code, intro=intro, two=two), known=known(trade, ad, phone), code=code or PROMO_CODE, percent=PROMO_PERCENT)
 
 
@@ -611,7 +644,7 @@ def ask_claude(
 ) -> Reply:
     """The reply to a lead's latest text. `system` swaps in other instructions (the test page uses it)."""
     prompt = f"Conversation so far:\n{transcript(texts)}\n\nWrite the output now for their most recent message."
-    system = system or instructions(business, code, trade, ad, intro, two=got_two(texts), phone=phone)
+    system = system or instructions(business, code, trade, ad, intro, two=got_two(texts), phone=phone, warm=intro and warming(texts))
     theirs = [b for d, b in texts if d == "in"]
     out = claude(prompt, system, **kw)
     if out is None:
@@ -623,8 +656,8 @@ def ask_claude(
         # A second miss still goes to a person, so nothing untagged is ever sent.
         again = claude(
             f"{prompt}\n\nYou answered:\n{out.strip()[:1500]}\n\nThat was none of the three output forms, so "
-            "nothing was sent. Write it again as exactly one of: <text>the text to send</text>, "
-            "<order>{...}</order>, or HANDOFF: one short reason.",
+            "nothing was sent. Write it again as exactly one of the output forms in your instructions, "
+            "for example <text>the text to send</text> or HANDOFF: one short reason.",
             system,
             **kw,
         )
@@ -688,13 +721,14 @@ def order_summary(order: dict, order_id: str, code: str | None = None) -> str:
     return f"order {order_id} ({'; '.join(parts)}; flyer goes to {order['email']})"
 
 
-def decide(business: str, texts: list[tuple[str, str]], ask=ask_claude) -> Reply:
-    """What to do about a lead whose last text is from them. `texts` is [(direction, body)], oldest first."""
+def decide(business: str, texts: list[tuple[str, str]], ask=ask_claude, known_them: bool = False) -> Reply:
+    """What to do about a lead whose last text is from them. `texts` is [(direction, body)], oldest first.
+    known_them: an "I know them" lead, who already said it is them, so "who is this?" is the bot's to answer."""
     last = texts[-1][1]
     if is_stop(last):
         return Reply(handoff="STOP")
     why = escalation(last)
-    if why:
+    if why and not (known_them and why == "possible wrong number"):
         return Reply(handoff=why)
     if sum(1 for d, _ in texts if d == "out") >= MAX_BOT_TEXTS:
         return Reply(handoff=f"{MAX_BOT_TEXTS} texts sent without a result")
@@ -763,6 +797,15 @@ NUDGES = {
         "No rush at all. Whenever you want to see the flyer examples just reply here and I'll send them over.",
     ),
     # An "I know them" intro sent with its videos as the first text (before 10:45 AM 2026-12-11), not answered.
+    # An "I know them" lead that answered, then went quiet during the warm-up chat (no examples yet), 2026-12-12, mine.
+    ("en", "warm"): (
+        "Hey no rush, just curious about your business whenever you get a sec.",
+        "No worries if you're busy. If you ever want some fresh content for your social media, just reply here.",
+    ),
+    ("es", "warm"): (
+        "Sin prisa, solo tengo curiosidad por su negocio cuando tenga un momento.",
+        "No se preocupe si está ocupado. Si algún día quiere contenido nuevo para sus redes sociales, contésteme aquí.",
+    ),
     ("en", "intro"): (
         "Hey just checking back, did any of those flyer styles catch your eye?",
         "No rush at all. Whenever you want a flyer for your business, just reply here and I'll get one going.",
@@ -813,7 +856,10 @@ def fixed_nudge(texts: list[tuple[str, str]], stage: int, name: str | None = Non
     spanish = (bool(texts) and texts[0][0] == "out" and texts[0][1].startswith(("Hola, ¿es usted ", "¿Es usted "))) or is_spanish(" ".join(b for d, b in texts if d == "in"))
     videos = any(INTRO_PICTURES_SENT in b or PICTURES_SENT in b for d, b in texts if d == "out")
     lang = "es" if spanish else "en"
-    pair = NUDGES[(lang, "intro" if videos else "ask")] if intro and not replied else NUDGES[(lang, replied)]
+    if intro and not replied:
+        pair = NUDGES[(lang, "intro" if videos else "ask")]
+    else:
+        pair = NUDGES[(lang, "warm")] if intro and warming(texts) else NUDGES[(lang, replied)]
     return Nudge(text=pair[min(max(stage, 1), 2) - 1].replace("{name}", name or nudge_name(None, None)))
 
 
@@ -1092,7 +1138,7 @@ def work(db, *, ask=ask_claude, nudge=None, check=ask_handoff, phone: str = "", 
         last = texts[-1][1]
         code = code_for(db, lead_id)
         about = {**({"code": code} if code else {}), **known_for(db, lead_id), **({"intro": True} if intro_for(db, lead_id) else {}), **phone_for(db, lead_id)}
-        r = decide(business, texts, ask=(lambda b, t, about=about: ask(b, t, **about)) if about else ask)
+        r = decide(business, texts, ask=(lambda b, t, about=about: ask(b, t, **about)) if about else ask, known_them=bool(about.get("intro")))
         if r.handoff == COULD_NOT_RUN and float(waited or 0) < GIVE_UP_AFTER_HOURS:
             # Our own breakdown, not something the lead said: the next run tries again.
             log.warning("reply for lead %s not written this time; the next run tries again", lead_id)
@@ -1127,7 +1173,12 @@ def work(db, *, ask=ask_claude, nudge=None, check=ask_handoff, phone: str = "", 
             tag(db, lead_id, "ai-followups-stopped")
             note(db, lead_id, f'AI stopped follow-ups: the lead said no ("{last[:300]}"). The bot still answers if they text.')
         # Does the reply hand them to a person, or promise that one will do something? Recorded when it is sent.
-        save_draft(db, lead_id, "reply", r.text or "", status, last_id, after_reply(check(r.text), last))
+        after = after_reply(check(r.text), last)
+        body = r.text or ""
+        if r.pitch and about.get("intro") and warming(texts):  # the "I know them" pitch: the three videos and the stop line go with it
+            after = {**(after or {}), "pictures": True}
+            body = with_pitch_stop_line(body, said_spanish(db, lead_id))
+        save_draft(db, lead_id, "reply", body, status, last_id, after)
         done["replies"] += 1
 
     for lead_id, business, last_id, stage in db.execute(NEED_NUDGE, {"phone": phone, "limit": MAX_NUDGES}).fetchall():

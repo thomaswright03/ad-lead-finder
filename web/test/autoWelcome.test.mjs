@@ -29,7 +29,7 @@ test('"I know them": the business\'s automatic opt-in welcome is not a STOP; the
   let nikiId = 0;
   let nikiPhone = '';
   try {
-    await sql`delete from bot_settings where key in ('test_phones', 'intro_text', 'intro_first_text')`;
+    await sql`delete from bot_settings where key in ('test_phones', 'intro_text', 'intro_warmup_text', 'intro_first_text')`;
     await sql`insert into bot_settings (key, value) values ('pause_all', 'off') on conflict (key) do update set value = 'off'`;
     await sql`insert into bot_settings (key, value) values ('mode', 'on') on conflict (key) do update set value = 'on'`;
     [{ id }] =
@@ -58,7 +58,7 @@ test('"I know them": the business\'s automatic opt-in welcome is not a STOP; the
     await applyReadings({ send, phone });
     assert.equal(sent.length, 2);
     assert.equal(sent[1].body, introMessage(INTRO_TEXT, 'Gecko Service Pros'));
-    assert.equal(sent[1].pictures.length, 3);
+    assert.ok(!sent[1].pictures?.length); // the videos go with the bot's pitch after the warm-up (2026-12-12)
 
     // A real STOP afterwards is still a stop.
     assert.equal(await reply('STOP'), 'opted_out');
@@ -84,7 +84,7 @@ test('"I know them": the business\'s automatic opt-in welcome is not a STOP; the
     assert.equal(await handleInbound({ lead: nikiLead, phone: niki, body: 'Yes.', textId: yesId, send }), 'consent_recorded');
     assert.equal(sent.length, before + 1);
     assert.equal(sent.at(-1).body, introMessage(INTRO_TEXT, 'Niki Loves Photography'));
-    assert.equal(sent.at(-1).pictures.length, 3);
+    assert.ok(!sent.at(-1).pictures?.length);
   } finally {
     await sql`delete from text_consents where phone = ${phone}`;
     await sql`delete from text_optouts where phone = ${phone}`;
