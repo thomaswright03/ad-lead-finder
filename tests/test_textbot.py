@@ -988,3 +988,12 @@ def test_a_missing_training_table_means_no_examples():
             raise RuntimeError('relation "bot_training" does not exist')
 
     assert tb.training_for(Broken()) == []
+
+
+def test_the_warm_up_reacts_and_never_names_the_company():
+    """Peron Tree Service, 2026-12-11: "4yrs" got "4 years, that's awesome! Sorry, I should have said, this is
+    Thomas with Wright AI Solutions..." and a pitch. Thomas: react like you care, no company name."""
+    told = tb.instructions("Peron Tree Service LLC", intro=True, warm=True)
+    assert "REACT LIKE YOU CARE" in told
+    assert "It's Thomas!" in told
+    assert told.count("Wright AI Solutions") == 1 and '(never "Wright AI Solutions"' in told  # only to forbid it

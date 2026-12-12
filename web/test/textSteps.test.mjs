@@ -145,6 +145,21 @@ test('the warm-up points count only "I know them" leads; Reset saves the funnel 
     const after = await textSteps(1);
     assert.equal(after?.texted, 0);
     assert.ok(after?.since);
+
+    // After the reset only leads whose FIRST text went out after it count: an old conversation that
+    // gets a new text does not bleed in (Thomas, 2026-12-11 6:28 PM).
+    const [{ id: oldId }] = await sql`select id from leads where page_id = ${`${tag}-warm`}`;
+    await sql`insert into texts (lead_id, phone, direction, body) values (${oldId}, '6025550000', 'out', 'Nice pick. Is pool cleaning your main thing right now?')`;
+    await lead('fresh', [['out', 'Is this fresh?']]);
+    await sql`update texts set created_at = now() where lead_id = ${ids.at(-1)}`;
+    // (the kept copy lasts five minutes; moving the reset a millisecond earlier makes it read again)
+    await sql`update bot_settings set value = ${new Date(new Date(after?.since || 0).getTime() - 1).toISOString()} where key = ${RESET_KEY}`;
+    const fresh = await textSteps(1);
+    assert.equal(fresh?.texted, 1);
+    assert.equal(fresh?.rows[at('work')].reached, 0);
+    // A reset made on another server (this one's kept copy is from before it) shows at once.
+    await sql`update bot_settings set value = ${new Date(Date.now() + 1000).toISOString()} where key = ${RESET_KEY}`;
+    assert.equal((await textSteps(1))?.texted, 0);
   } finally {
     await sql`delete from bot_settings where key = ${RESET_KEY}`;
     await sql`delete from text_funnel_history where by_name = 'Thomas Wright'`;

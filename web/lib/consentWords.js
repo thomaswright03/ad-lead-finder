@@ -88,6 +88,21 @@ export const introText = (template, business) =>
  */
 export const introMessage = (template, business, { spanish = false } = {}) => introText(spanish ? INTRO_TEXT_ES : template || INTRO_TEXT, business);
 
+/** Their answer to "Is this ...?" also asks who we are ("Yes who's asking", "sí, ¿quién habla?").
+ * @param {string} body */
+export const asksWhoThisIs = (body) => /\bwho('?s| is| are| dis| this)?\b|\bqui[eé]n\b/i.test(String(body || ''));
+
+/**
+ * Text 2 when their answer asked who this is: the name first, then the warm-up question (Thomas,
+ * 2026-12-11, Peron Tree Service: "Yes who's asking" went unanswered, so the bot later blurted out who
+ * we are and pitched in one text). First name only, never a company name.
+ * @param {string} text @param {string | null | undefined} from @param {string | null | undefined} owner @param {{ spanish?: boolean }} [o]
+ */
+export const withName = (text, from, owner, { spanish = false } = {}) => {
+  const name = firstName(from) || firstName(owner) || firstName(process.env.TEXT_SENDER || 'Thomas') || 'Thomas';
+  return `${spanish ? `Soy ${name}.` : `It's ${name}!`} ${text}`;
+};
+
 /** The three Animated examples that go with the bot's pitch after the warm-up (with text 2 before 2026-12-12): short videos of the made-up Dunkwell Pool
  *  Care flyer, one per look, about 300 KB each (1 Poster "Word roll", 2 Card "Caught on camera",
  *  3 Tape "Handheld drop and stamp"). The files come with the new flyer looks (Make higher quality

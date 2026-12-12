@@ -28,6 +28,8 @@ test('"I know them": the business\'s automatic opt-in welcome is not a STOP; the
   let id = 0;
   let nikiId = 0;
   let nikiPhone = '';
+  let peronId = 0;
+  let peronPhone = '';
   try {
     await sql`delete from bot_settings where key in ('test_phones', 'intro_text', 'intro_warmup_text', 'intro_first_text')`;
     await sql`insert into bot_settings (key, value) values ('pause_all', 'off') on conflict (key) do update set value = 'off'`;
@@ -86,6 +88,24 @@ test('"I know them": the business\'s automatic opt-in welcome is not a STOP; the
     assert.equal(sent.at(-1).body, introMessage(INTRO_TEXT, 'Niki Loves Photography'));
     assert.ok(!sent.at(-1).pictures?.length);
 
+    // Peron Tree Service LLC, 12-11 6:13 PM: "Yes who's asking" got a warm-up question that ignored it, and
+    // the bot later blurted "this is Thomas with Wright AI Solutions" with the pitch. Now text 2 answers
+    // with a first name only (never the company), then asks the warm-up question.
+    const peron = `520373${String(Date.now()).slice(-4)}`;
+    peronPhone = peron;
+    [{ id: peronId }] =
+      await sql`insert into leads (page_id, business, kind, phone, status, trade) values (${`${tag}-p`}, 'Peron Tree Service LLC', 'call', ${peron}, 'new', 'tree service') returning id`;
+    await sql`insert into dnc_checks (phone, listed) values (${peron}, false) on conflict (phone) do update set listed = false, checked_at = now()`;
+    assert.deepEqual(await knowThem(peronId, 'Thomas Wright', { now: NOON, send }), { ok: true, sent: true });
+    const [peronLead] = await sql`select * from leads where id = ${peronId}`;
+    const [{ id: askId }] = await sql`insert into texts (lead_id, phone, direction, body) values (${peronId}, ${peron}, 'in', ${"Yes who's asking"}) returning id`;
+    assert.equal(await handleInbound({ lead: peronLead, phone: peron, body: "Yes who's asking", textId: askId, send }), 'reading_answer');
+    await sql`update text_consents set reading = 'them' where phone = ${peron}`;
+    await applyReadings({ send, phone: peron });
+    assert.equal(sent.at(-1).to, peron);
+    assert.equal(sent.at(-1).body, `It's Thomas! ${introMessage(INTRO_TEXT, 'Peron Tree Service LLC')}`);
+    assert.ok(!/Wright AI|Solutions/.test(sent.at(-1).body));
+
     // Shade Tree Landscapes, 12-11 6:09 PM: they said no, the bot said a polite goodbye (tag ai-closed),
     // then "Thanks so much, Thomas! Take care". No reply, no person, Not interested.
     await addTag(nikiId, 'ai-closed');
@@ -109,7 +129,9 @@ test('"I know them": the business\'s automatic opt-in welcome is not a STOP; the
     await sql`delete from texts where phone = ${phone}`;
     await sql`delete from text_consents where phone = ${nikiPhone}`;
     await sql`delete from texts where phone = ${nikiPhone}`;
-    await sql`delete from leads where id in ${sql([id, nikiId])}`;
+    await sql`delete from text_consents where phone = ${peronPhone}`;
+    await sql`delete from texts where phone = ${peronPhone}`;
+    await sql`delete from leads where id in ${sql([id, nikiId, peronId])}`;
     await sql.end();
   }
 });

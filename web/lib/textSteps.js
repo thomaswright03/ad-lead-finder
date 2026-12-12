@@ -52,8 +52,11 @@ export async function resetFunnel(by, now = new Date()) {
 let history = null;
 /** The saved funnels, newest first (the last 12), kept five minutes like the funnel itself. */
 export async function funnelHistory() {
-  if (history && Date.now() - history.at < KEEP_MS) return history.value;
   try {
+    // Same rule as the funnel: a copy kept from before the latest reset is not used.
+    const since = (await funnelResetAt())?.getTime() || 0;
+    const newest = history?.value[0] ? new Date(history.value[0].to_at).getTime() : 0;
+    if (history && Date.now() - history.at < KEEP_MS && newest === since) return history.value;
     await ensureSchema();
     const value = await sql`select id, from_at, to_at, data, by_name from text_funnel_history order by to_at desc limit 12`;
     history = { at: Date.now(), value: [...value] };
@@ -122,10 +125,14 @@ async function read(days, since) {
 
 /** The section's numbers for the last `days` days, or null when they could not be read. @param {number} days */
 export async function textSteps(days) {
-  const had = kept.get(days);
-  if (had && Date.now() - had.at < KEEP_MS) return had.value;
   try {
-    const value = await read(days, await funnelResetAt());
+    // The reset time is read every time (one tiny row), so a Reset shows at once on every server: a
+    // copy kept from before it, here or on another server, is never used (Thomas, 2026-12-11 6:28 PM:
+    // no old conversations bleeding in).
+    const since = await funnelResetAt();
+    const had = kept.get(days);
+    if (had && Date.now() - had.at < KEEP_MS && had.value.since === (since ? since.toISOString() : '')) return had.value;
+    const value = await read(days, since);
     kept.set(days, { at: Date.now(), value });
     return value;
   } catch (e) {
