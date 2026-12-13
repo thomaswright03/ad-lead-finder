@@ -8,7 +8,7 @@ import { knowThem } from './knowThem';
 import { cantTextSql } from './lineCheck';
 import { logged } from './log.js';
 import { paused } from './settings';
-import { AUTO_BY, AUTO_KEY, autoOnValue, autoStep, howMany } from './autoKnowRules.js';
+import { AUTO_BY, AUTO_CAMPAIGN, AUTO_KEY, autoOnValue, autoStep, howMany } from './autoKnowRules.js';
 
 // Auto "I know them" (Thomas, 2026-12-12): the bot presses "I know them" by itself, one lead every five
 // minutes, 10 an hour, 8 AM to 8 PM Phoenix time (the windows and steps: lib/autoKnowRules.js). A
@@ -22,6 +22,11 @@ import { AUTO_BY, AUTO_KEY, autoOnValue, autoStep, howMany } from './autoKnowRul
 // (lib/knowThem.js): Pause everything, stop requests, Do Not Call, one first text per number, the
 // line check, and the daily limit on first texts all still apply. A lead it is not 8 AM to 8 PM for
 // (by its area code) is skipped, not queued.
+//
+// It uses the Facebook ad campaign (Thomas, 2026-12-13; AUTO_CAMPAIGN): text 1 is a picture of the lead's own
+// Facebook ad, so it only takes leads we have that picture for: a saved copy (lead_pictures, made when
+// the search found the lead) first, then leads with only Facebook's own picture address, which may
+// have expired (that lead is then passed over, nothing sent).
 //
 // Off until the owner switches it on with his PIN (Settings > Auto "I know them"). Shipped off.
 
@@ -70,7 +75,8 @@ async function candidates(now, limit = 40) {
       and not exists (select 1 from text_consents c where c.phone = ${digits})
       and not exists (select 1 from texts t where t.phone = ${digits})
       and not exists (select 1 from bot_drafts d where d.lead_id = l.id and d.status in ('draft', 'queued', 'sending'))
-    order by l.local_number desc, l.lazy_score desc, l.found_at asc
+      and (exists (select 1 from lead_pictures p where p.lead_id = l.id) or coalesce(l.ad_image_url, '') ~ '^https://[^/]*\\.fbcdn\\.net/')
+    order by exists (select 1 from lead_pictures p where p.lead_id = l.id) desc, l.local_number desc, l.lazy_score desc, l.found_at asc
     limit ${limit}`;
   return rows.filter((/** @type {any} */ l) => textingHours(now, l.phone));
 }
@@ -88,7 +94,7 @@ async function sendSome(n, now, { send } = {}) {
   // At most 3 tries per text to send, so one call stays well inside the function's time limit.
   for (const lead of (await candidates(now)).slice(0, n * 3)) {
     if (sent >= n) break;
-    const res = /** @type {any} */ (await knowThem(lead.id, AUTO_BY, { now, auto: true, ...(send && { send }) }));
+    const res = /** @type {any} */ (await knowThem(lead.id, AUTO_BY, { now, auto: true, campaign: AUTO_CAMPAIGN, ...(send && { send }) }));
     if (res.ok && res.sent) sent++;
     else if (res.capped) {
       capped = true;

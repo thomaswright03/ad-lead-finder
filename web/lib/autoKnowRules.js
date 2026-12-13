@@ -15,6 +15,9 @@ export const FIRST_HOUR = 8; // 8 AM
 export const LAST_HOUR = 19; // the 7:01 to 7:59 PM window
 /** Who the bot's sends are from, on the text and the lead's history. Starts with "Bot", so the lead gets no owner. */
 export const AUTO_BY = 'Bot (auto I know them)';
+/** The text campaign the bot's own sends use (Thomas, 2026-12-13: "make the automated one ... use this
+ *  facebook ad campaign now"): text 1 is a picture of the lead's own Facebook ad (lib/knowThem.js). */
+export const AUTO_CAMPAIGN = 'fbad';
 const TZ = 'America/Phoenix';
 
 /** Only a plain 'on' means on: no row (as shipped), or anything else, is paused. @param {unknown} value */
