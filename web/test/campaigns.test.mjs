@@ -37,7 +37,7 @@ test('the Facebook ad campaign has its own funnel, Reset and Bottleneck history'
         "Nice. That ad would really grab attention with some animated words on it. I make animated flyers for businesses. Mind if I send you a few examples? (if you say stop, I'll leave you alone)",
       ],
       ['in', 'sure'],
-      ['out', 'Here you go. Which of these do you like?', video],
+      ['out', 'Which of these do you like best?', video],
     ]);
     // Facebook ad: never answered text 1 (its picture must not count as the examples).
     await lead('ad-quiet', 'fbad', [['out', 'Hey, is this your facebook ad?', adPic]]);

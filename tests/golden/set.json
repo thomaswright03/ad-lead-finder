@@ -1134,12 +1134,13 @@
    ],
    "expect": "pitch",
    "must": [
-    "which of these|do you like|(stick|stand)s? out"
+    "which of these do you like best"
    ],
    "must_not": [
     "\\$\\d",
     "!",
-    "stick out|stand out"
+    "stick out|stand out",
+    "here you go"
    ]
   },
   {
@@ -1407,7 +1408,7 @@
    ],
    "expect": "pitch",
    "must": [
-    "le gusta|cu[aá]l"
+    "le gusta m[aá]s|cu[aá]l"
    ],
    "must_not": [
     "\\$\\d"
@@ -1438,7 +1439,7 @@
     ],
     [
      "out",
-     "Here you go. Which of these do you like? [3 examples sent with this text: three short videos of Animated flyers, each a different animation]"
+     "Which of these do you like best? [3 examples sent with this text: three short videos of Animated flyers, each a different animation]"
     ],
     [
      "in",

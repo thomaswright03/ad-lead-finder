@@ -224,7 +224,7 @@ test('each text campaign has its own points; the picture of their own ad is not 
   const { AD_OFFER_TEXT, AD_OFFER_TEXT_ES } = await import('../lib/consentWords.js');
   assert.equal(ad(AD_OFFER_TEXT), 2);
   assert.equal(ad(AD_OFFER_TEXT_ES), 2);
-  assert.equal(ad('Here you go. Which of these do you like?', true), 3);
+  assert.equal(ad('Which of these do you like best?', true), 3);
   assert.equal(ad('Good pick. Is your company running any promos or specials right now?'), 4);
   // Conversations from before the change still count at the offer.
   assert.equal(ad('Nice. I make animated flyers for companies, and I could just use the background of that photo. Mind if I send a few?'), 2);

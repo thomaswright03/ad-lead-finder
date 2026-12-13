@@ -1,7 +1,7 @@
 """Offline tests. The fixture is a synthetic response shaped like the Ad Library's
 GraphQL payload (made-up businesses and numbers), not real scraped data."""
 
-from datetime import UTC
+from datetime import UTC, datetime
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -22,8 +22,18 @@ def boosted_ads():
     return [a for a in ads() if a.page_id != "p4"]
 
 
+# The fixture's ads have fixed start dates, written on this day. Their ages are counted as if it were
+# still that day, or an ad crosses a day limit as time goes by (New Shop turned 14 days old on 12-13).
+FIXTURE_DAY = datetime(2026, 12, 10, 12, tzinfo=UTC)
+
+
 def ads():
-    return extract_ads(loads_fb(FIXTURE.read_text()), "plumbing Phoenix")
+    found = extract_ads(loads_fb(FIXTURE.read_text()), "plumbing Phoenix")
+    shift = datetime.now(UTC) - FIXTURE_DAY
+    for a in found:
+        if a.start_date:
+            a.start_date += shift
+    return found
 
 
 def test_parses_guarded_multiline_body():
