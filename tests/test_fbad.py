@@ -54,8 +54,8 @@ def test_the_stop_line_goes_on_text_2_not_text_1():
     assert not tb.stop_line_given(chat[:2])
     assert tb.stop_line_given(chat)
     # The pitch after it carries none, and the videos go with it.
-    pitch = tb.Reply(text="Here you go. Which of these do you like?", pitch=True)
-    assert tb.warm_up_extras(pitch, chat) == ("Here you go. Which of these do you like?", True)
+    pitch = tb.Reply(text="Which of these do you like best?", pitch=True)
+    assert tb.warm_up_extras(pitch, chat) == ("Which of these do you like best?", True)
     # Asking again (they asked what this is) gets no second stop line either.
     again = tb.Reply(text="It's short flyers where the words move. Mind if I send a few examples?", offer=True)
     body, videos = tb.warm_up_extras(again, [*chat[:3], ("in", "what is this?")])
