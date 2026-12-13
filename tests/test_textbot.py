@@ -1075,3 +1075,12 @@ def test_offering_the_examples_is_not_a_promised_follow_up():
     assert "Mind if I send you a\nfew I made?" in tb.HANDOFF_CHECK
     # Still a hand-off when the text hands them over.
     assert tb.after_reply({"handoff": True, "ends_only": False, "promised": False}, "x", examples=True)["tags"][0]["tag"] == "ai-needs-human"
+
+
+def test_a_no_that_still_gets_the_examples_keeps_the_nudges():
+    """3 Point Moving, 2026-12-13: they said they already have someone but would look, the bot sent the
+    examples, and the lead was tagged "No more nudges" anyway."""
+    said = "We already have someone doing it but sure send them"
+    assert tb.stops_nudges(said, tb.Reply(text="Here you go. Which of these do you like?", pitch=True)) is False
+    assert tb.stops_nudges(said, tb.Reply(text="Mind if I send you a few I made?", offer=True)) is False
+    assert tb.stops_nudges("not interested", tb.Reply(text="No worries, have a good one.")) is True
