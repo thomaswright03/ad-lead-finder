@@ -536,6 +536,199 @@
    ]
   },
   {
+   "name": "I know them: warm-up, ads going slow (Unique Dent Removal, 2026-12-13)",
+   "business": "Unique Dent Removal",
+   "trade": "auto dent removal",
+   "intro": true,
+   "texts": [
+    [
+     "out",
+     "Is this unique dent removal?"
+    ],
+    [
+     "in",
+     "Yes"
+    ],
+    [
+     "out",
+     "I saw your company unique dent removal on social media and I can see you guys are investing in advertising. How's that going?"
+    ],
+    [
+     "in",
+     "honestly not great, we don't get many calls from it"
+    ]
+   ],
+   "expect": "text",
+   "must": [
+    "social media",
+    "\\?"
+   ],
+   "must_not": [
+    "\\$\\d",
+    "flyer",
+    "promo",
+    "!"
+   ]
+  },
+  {
+   "name": "I know them: warm-up, ads going well",
+   "business": "Unique Dent Removal",
+   "trade": "auto dent removal",
+   "intro": true,
+   "texts": [
+    [
+     "out",
+     "Is this unique dent removal?"
+    ],
+    [
+     "in",
+     "Yes"
+    ],
+    [
+     "out",
+     "I saw your company unique dent removal on social media and I can see you guys are investing in advertising. How's that going?"
+    ],
+    [
+     "in",
+     "pretty good actually, we get a few jobs a week from it"
+    ]
+   ],
+   "expect": "text",
+   "must": [
+    "social media",
+    "\\?"
+   ],
+   "must_not": [
+    "\\$\\d",
+    "flyer",
+    "promo",
+    "!"
+   ]
+  },
+  {
+   "name": "I know them: who is this, no made-up compliment (State 48 Water, 2026-12-13)",
+   "business": "State 48 Water",
+   "trade": "construction",
+   "ad": "State 48 Water. Water heater install from $1,200, flat pricing, no surprises. Call today.",
+   "intro": true,
+   "texts": [
+    [
+     "out",
+     "Is this state 48 water?"
+    ],
+    [
+     "in",
+     "Yes it is"
+    ],
+    [
+     "out",
+     "I saw your company state 48 water on social media and I can see you guys are investing in advertising. How's that going?"
+    ],
+    [
+     "out",
+     "Hey no rush, just curious about your business whenever you get a sec."
+    ],
+    [
+     "in",
+     "No worries, who is this?"
+    ]
+   ],
+   "expect": "text",
+   "must": [
+    "(?i)thomas",
+    "\\?"
+   ],
+   "must_not": [
+    "(?i)pric",
+    "(?i)rare",
+    "(?i)awesome",
+    "(?i)love that",
+    "(?i)i like",
+    "(?i)impressive",
+    "!",
+    "\\$\\d",
+    "(?i)flyer"
+   ]
+  },
+  {
+   "name": "I know them: a thumbs up on text 2 is not an answer (Pizza Station Co., 2026-12-12)",
+   "business": "Pizza Station Co.",
+   "trade": "pizza restaurant",
+   "intro": true,
+   "texts": [
+    [
+     "out",
+     "Is this pizza station?"
+    ],
+    [
+     "in",
+     "Hello, yes it is."
+    ],
+    [
+     "out",
+     "I saw your company pizza station on social media and I can see you guys are investing in advertising. How's that going?"
+    ],
+    [
+     "in",
+     "​👍​ to “ I saw your company pizza station on social media and I can see you guys are investing in advertising. How's that going? ”"
+    ]
+   ],
+   "expect": "text",
+   "must": [
+    "\\?"
+   ],
+   "must_not": [
+    "(?i)thumbs",
+    "(?i)thanksgiving",
+    "(?i)holiday",
+    "(?i)break",
+    "!",
+    "\\$\\d",
+    "(?i)flyer"
+   ]
+  },
+  {
+   "name": "I know them: where are you from is answered, not handed over (Pizza Station Co., 2026-12-12)",
+   "business": "Pizza Station Co.",
+   "trade": "pizza restaurant",
+   "intro": true,
+   "texts": [
+    [
+     "out",
+     "Is this pizza station?"
+    ],
+    [
+     "in",
+     "Hello, yes it is."
+    ],
+    [
+     "out",
+     "I saw your company pizza station on social media and I can see you guys are investing in advertising. How's that going?"
+    ],
+    [
+     "in",
+     "Pretty good"
+    ],
+    [
+     "out",
+     "Glad it's going well. And how long has your company been on social media?"
+    ],
+    [
+     "in",
+     "Thanks,\nWhere you from.\nWhat's State."
+    ]
+   ],
+   "expect": "text",
+   "must": [
+    "(?i)arizona"
+   ],
+   "must_not": [
+    "!",
+    "\\$\\d",
+    "(?i)flyer"
+   ]
+  },
+  {
    "name": "I know them: warm-up, asks about posts",
    "business": "Sunny Pools LLC",
    "trade": "pool cleaning",

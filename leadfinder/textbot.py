@@ -344,6 +344,13 @@ SAYS_NO = re.compile(
 )
 
 
+def stops_nudges(last: str, r) -> bool:
+    """Their text says no, so no more nudges, unless the bot's answer offers or sends the examples: then
+    they said yes to seeing them (3 Point Moving, 2026-12-13: "we already have someone ... but sure" got
+    the examples and "No more nudges", so the drip never followed up on the examples)."""
+    return bool(SAYS_NO.search(last)) and not (getattr(r, "offer", False) or getattr(r, "pitch", False))
+
+
 PAY_DETAILS = re.compile(r"\b(card number|card details|card info|cvv|routing number|social security)\b", re.I)
 NOT_THIS = re.compile(r"\b(can'?t|cannot|never|don'?t|do not|won'?t|no need|not|without)\b", re.I)
 
@@ -1393,7 +1400,7 @@ def work(db, *, ask=ask_claude, nudge=None, check=ask_handoff, phone: str = "", 
                 )
             done["orders"] += 1
             continue
-        if SAYS_NO.search(last):  # they may still text, but no more nudges
+        if stops_nudges(last, r):  # they may still text, but no more nudges
             tag(db, lead_id, "ai-followups-stopped")
             note(db, lead_id, f'AI stopped follow-ups: the lead said no ("{last[:300]}"). The bot still answers if they text.')
         # Does the reply hand them to a person, or promise that one will do something? Recorded when it is sent.

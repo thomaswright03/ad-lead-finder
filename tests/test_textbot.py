@@ -990,11 +990,20 @@ def test_a_missing_training_table_means_no_examples():
     assert tb.training_for(Broken()) == []
 
 
+def test_the_warm_up_never_makes_up_compliments():
+    """State 48 Water, 2026-12-13: to "No worries, who is this?" the bot wrote "It's Thomas. I like that you
+    guys put your pricing right out there, that's rare. How long has ...". Thomas: the middle is terrible."""
+    for told in (tb.instructions("State 48 Water", intro=True, warm=True), tb.instructions("State 48 Water", intro=True, warm=True, campaign="fbad")):
+        assert "Never compliment or comment on anything they did not tell you" in told
+        assert "do not react at all" in told
+        assert "REACT LIKE YOU CARE" not in told and "you must have a loyal crowd by now." not in told
+
+
 def test_the_warm_up_reacts_and_never_names_the_company():
     """Peron Tree Service, 2026-12-11: "4yrs" got "4 years, that's awesome! Sorry, I should have said, this is
     Thomas with Wright AI Solutions..." and a pitch. Thomas: react like you care, no company name."""
     told = tb.instructions("Peron Tree Service LLC", intro=True, warm=True)
-    assert "REACT LIKE YOU CARE" in told
+    assert "REACTIONS: SHORT, AND ONLY TO WHAT THEY SAID" in told
     assert "It's Thomas." in told
     assert told.count("Wright AI Solutions") == 1 and '(never "Wright AI Solutions"' in told  # only to forbid it
 
@@ -1066,3 +1075,26 @@ def test_offering_the_examples_is_not_a_promised_follow_up():
     assert "Mind if I send you a\nfew I made?" in tb.HANDOFF_CHECK
     # Still a hand-off when the text hands them over.
     assert tb.after_reply({"handoff": True, "ends_only": False, "promised": False}, "x", examples=True)["tags"][0]["tag"] == "ai-needs-human"
+
+
+def test_a_no_that_still_gets_the_examples_keeps_the_nudges():
+    """3 Point Moving, 2026-12-13: they said they already have someone but would look, the bot sent the
+    examples, and the lead was tagged "No more nudges" anyway."""
+    said = "We already have someone doing it but sure send them"
+    assert tb.stops_nudges(said, tb.Reply(text="Here you go. Which of these do you like?", pitch=True)) is False
+    assert tb.stops_nudges(said, tb.Reply(text="Mind if I send you a few I made?", offer=True)) is False
+    assert tb.stops_nudges("not interested", tb.Reply(text="No worries, have a good one.")) is True
+
+
+def test_tapbacks_made_up_facts_and_where_from():
+    """Pizza Station Co., 2026-12-12: a thumbs up on text 2 got "Ha, I'll take the thumbs up. Hope you got a
+    good Thanksgiving break before opening back up..." (made up), and "Where you from. What's State." was
+    handed to a person because the bot did not know where Thomas is."""
+    for told in (
+        tb.instructions("Pizza Station Co.", intro=True, warm=True),
+        tb.instructions("Pizza Station Co.", intro=True, warm=True, campaign="fbad"),
+        tb.instructions("Pizza Station Co.", intro=True, warm=False),
+    ):
+        assert "Arizona, in Tempe" in told
+    for told in (tb.instructions("Pizza Station Co.", intro=True, warm=True), tb.instructions("Pizza Station Co.", intro=True, warm=True, campaign="fbad")):
+        assert "A tapback" in told and "Never make up facts about them" in told

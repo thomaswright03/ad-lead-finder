@@ -45,8 +45,8 @@ MODEL = os.environ.get("TEXT_BOT_MODEL") or None
 # uses the defaults).
 FIRST_TEXT = "Is this COMPANY NAME?"
 FIRST_TEXT_ES = "¿Es usted COMPANY NAME?"
-INTRO_TEXT = "I saw your company COMPANY NAME on social media and I can tell that you're good at what you do. How long have you guys been in business?"
-INTRO_TEXT_ES = "Vi su empresa COMPANY NAME en redes sociales y se nota que son buenos en lo que hacen. ¿Cuánto tiempo llevan en el negocio?"
+INTRO_TEXT = "I saw your company COMPANY NAME on social media and I can see you guys are investing in advertising. How's that going?"
+INTRO_TEXT_ES = "Vi su empresa COMPANY NAME en redes sociales y veo que están invirtiendo en publicidad. ¿Cómo les está yendo?"
 ASKS_WHO = re.compile(r"\bwho('?s| is| are| dis| this)?\b|\bqui[eé]n\b", re.I)
 
 
@@ -328,7 +328,7 @@ class Lab:
                     "What the bot gathered: " + json.dumps(r.order, indent=1) + f"\nPictures they texted that go with the order: {pictures}",
                 )
             return
-        if tb.SAYS_NO.search(last):
+        if tb.stops_nudges(last, r):
             self.tag("ai-followups-stopped")
             self.note(f'AI stopped follow-ups: the lead said no ("{last[:300]}"). The bot still answers if they text.')
         after = tb.after_reply(self._check(r.text), last, examples=r.offer or r.pitch)
@@ -340,7 +340,7 @@ class Lab:
             label = "Written by Claude: the pitch, sent with the three videos"
         if not self.deliver(body, label, time.monotonic() - began, [f"/examples/{n}" for n in EXAMPLES] if videos else None):
             return
-        if tb.SAYS_NO.search(last):
+        if tb.stops_nudges(last, r):
             self.event("They said no, so nudges are off. The bot still answers if they text.", "info")
         if after:
             for t in after["tags"]:
