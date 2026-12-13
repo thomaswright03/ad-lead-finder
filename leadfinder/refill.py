@@ -11,10 +11,11 @@ on Do Not Call, not a landline. A search starts only when ALL of these hold (set
 config.example.yaml):
 
   * that count is at or below `ready_target` (200);
-  * it is between `first_hour` and `last_hour` in Phoenix (a search started later would run past 8 PM);
-  * the last lead search did not come back nearly empty within `cooldown_hours`: a run that saved fewer than
-    `min_new_leads` callable leads (or failed) means Facebook has little new right now, so searching again at
-    once would only repeat the same searches;
+  * it is between `first_hour` and `last_hour` in Phoenix. Since 2026-12-13 that is 8 PM to 8 AM (20 to 8,
+    the window wraps past midnight): Thomas wants it searching overnight, stopping only for the Meta limit;
+  * the last lead search did not fail within `cooldown_hours` (1), so a broken run does not repeat every
+    20 minutes. A run that saved few leads no longer pauses the next one (`min_new_leads` 0, Thomas
+    2026-12-13): the searches it ran that found no new company rest 4 days, so the next run reaches others;
   * fewer than `max_runs_per_day` lead searches ran today;
   * the Meta limit on the Settings page (Facebook requests per rolling 24 hours) has at least
     `meta_reserve` requests left, about one run's worth. Otherwise it waits exactly until enough of the
@@ -22,7 +23,7 @@ config.example.yaml):
     runs in a row hit the limit and saved nothing). A run that stopped at the limit does not start the
     `cooldown_hours` wait: the limit, not a lack of new ads, was the reason it found little.
 
-The two fixed runs (6:17 AM and 2:17 PM) run whatever this says. Searches never overlap: the workflow
+The fixed runs in find-leads.yml run whatever this says. Searches never overlap: the workflow
 skips while one is running, and every search shares one concurrency group. It never contacts anyone.
 """
 
@@ -43,11 +44,11 @@ PHOENIX = ZoneInfo("America/Phoenix")
 @dataclass
 class Rules:
     ready_target: int = 200
-    first_hour: int = 5
-    last_hour: int = 19
-    cooldown_hours: float = 3
-    min_new_leads: int = 3
-    max_runs_per_day: int = 10
+    first_hour: int = 20
+    last_hour: int = 8
+    cooldown_hours: float = 1
+    min_new_leads: int = 0
+    max_runs_per_day: int = 40
     meta_reserve: int = 2500
 
     @classmethod
@@ -83,7 +84,7 @@ def decide(rules: Rules, answer: dict | None, *, now: datetime, last: LastRun | 
     if ready > rules.ready_target:
         return False, f"{counts}: enough, no search."
     hour = now.astimezone(PHOENIX).hour
-    if not rules.first_hour <= hour < rules.last_hour:
+    if not in_hours(hour, rules.first_hour, rules.last_hour):
         return False, f"{counts}, but searches only start between {rules.first_hour}:00 and {rules.last_hour}:00 Phoenix time."
     if runs_today >= rules.max_runs_per_day:
         return False, f"{counts}, but {runs_today} lead searches already ran today (the most is {rules.max_runs_per_day})."
@@ -97,6 +98,11 @@ def decide(rules: Rules, answer: dict | None, *, now: datetime, last: LastRun | 
             at = wait_until.astimezone(PHOENIX).strftime("%-I:%M %p")
             return False, f"{counts}, but the last search {what}, so the next one waits until {at} Phoenix time."
     return True, f"{counts}: searching for more."
+
+
+def in_hours(hour: int, first: int, last: int) -> bool:
+    """True when `hour` is in [first, last); a window that crosses midnight (20 to 8) wraps around."""
+    return first <= hour < last if first <= last else (hour >= first or hour < last)
 
 
 def last_run(db) -> LastRun | None:
