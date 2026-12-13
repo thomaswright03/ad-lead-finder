@@ -606,6 +606,51 @@
    ]
   },
   {
+   "name": "I know them: who is this, no made-up compliment (State 48 Water, 2026-12-13)",
+   "business": "State 48 Water",
+   "trade": "construction",
+   "ad": "State 48 Water. Water heater install from $1,200, flat pricing, no surprises. Call today.",
+   "intro": true,
+   "texts": [
+    [
+     "out",
+     "Is this state 48 water?"
+    ],
+    [
+     "in",
+     "Yes it is"
+    ],
+    [
+     "out",
+     "I saw your company state 48 water on social media and I can see you guys are investing in advertising. How's that going?"
+    ],
+    [
+     "out",
+     "Hey no rush, just curious about your business whenever you get a sec."
+    ],
+    [
+     "in",
+     "No worries, who is this?"
+    ]
+   ],
+   "expect": "text",
+   "must": [
+    "(?i)thomas",
+    "\\?"
+   ],
+   "must_not": [
+    "(?i)pric",
+    "(?i)rare",
+    "(?i)awesome",
+    "(?i)love that",
+    "(?i)i like",
+    "(?i)impressive",
+    "!",
+    "\\$\\d",
+    "(?i)flyer"
+   ]
+  },
+  {
    "name": "I know them: warm-up, asks about posts",
    "business": "Sunny Pools LLC",
    "trade": "pool cleaning",

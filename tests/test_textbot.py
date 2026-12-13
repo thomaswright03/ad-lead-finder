@@ -990,11 +990,20 @@ def test_a_missing_training_table_means_no_examples():
     assert tb.training_for(Broken()) == []
 
 
+def test_the_warm_up_never_makes_up_compliments():
+    """State 48 Water, 2026-12-13: to "No worries, who is this?" the bot wrote "It's Thomas. I like that you
+    guys put your pricing right out there, that's rare. How long has ...". Thomas: the middle is terrible."""
+    for told in (tb.instructions("State 48 Water", intro=True, warm=True), tb.instructions("State 48 Water", intro=True, warm=True, campaign="fbad")):
+        assert "Never compliment or comment on anything they did not tell you" in told
+        assert "do not react at all" in told
+        assert "REACT LIKE YOU CARE" not in told and "you must have a loyal crowd by now." not in told
+
+
 def test_the_warm_up_reacts_and_never_names_the_company():
     """Peron Tree Service, 2026-12-11: "4yrs" got "4 years, that's awesome! Sorry, I should have said, this is
     Thomas with Wright AI Solutions..." and a pitch. Thomas: react like you care, no company name."""
     told = tb.instructions("Peron Tree Service LLC", intro=True, warm=True)
-    assert "REACT LIKE YOU CARE" in told
+    assert "REACTIONS: SHORT, AND ONLY TO WHAT THEY SAID" in told
     assert "It's Thomas." in told
     assert told.count("Wright AI Solutions") == 1 and '(never "Wright AI Solutions"' in told  # only to forbid it
 

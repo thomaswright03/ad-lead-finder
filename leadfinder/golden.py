@@ -149,9 +149,8 @@ def main() -> None:
     for case in data["conversations"]:
         # The same path a real reply takes: stop words and escalations first, then Claude.
         intro = bool(case.get("intro"))  # an "I know them" conversation (the warm-up chat, then the pitch)
-        reply = tb.decide(
-            case["business"], [tuple(t) for t in case["texts"]], ask=partial(tb.ask_claude, trade=case.get("trade"), intro=intro, campaign=case.get("campaign")), known_them=intro
-        )
+        ask = partial(tb.ask_claude, trade=case.get("trade"), ad=case.get("ad"), intro=intro, campaign=case.get("campaign"))
+        reply = tb.decide(case["business"], [tuple(t) for t in case["texts"]], ask=ask, known_them=intro)
         bad = check_reply(case, reply)
         failed += bool(bad)
         log.info("%s  text: %s%s", "FAIL" if bad else "ok  ", case["name"], f" ({'; '.join(bad)})" if bad else "")
