@@ -11,8 +11,8 @@ on Do Not Call, not a landline. A search starts only when ALL of these hold (set
 config.example.yaml):
 
   * that count is at or below `ready_target` (200);
-  * it is between `first_hour` and `last_hour` in Phoenix. Since 2026-12-13 that is all day (0 to 24):
-    Thomas wants it searching around the clock, stopping only for the Meta limit;
+  * it is between `first_hour` and `last_hour` in Phoenix. Since 2026-12-13 that is 8 PM to 8 AM (20 to 8,
+    the window wraps past midnight): Thomas wants it searching overnight, stopping only for the Meta limit;
   * the last lead search did not fail within `cooldown_hours` (1), so a broken run does not repeat every
     20 minutes. A run that saved few leads no longer pauses the next one (`min_new_leads` 0, Thomas
     2026-12-13): the searches it ran that found no new company rest 4 days, so the next run reaches others;
@@ -44,8 +44,8 @@ PHOENIX = ZoneInfo("America/Phoenix")
 @dataclass
 class Rules:
     ready_target: int = 200
-    first_hour: int = 0
-    last_hour: int = 24
+    first_hour: int = 20
+    last_hour: int = 8
     cooldown_hours: float = 1
     min_new_leads: int = 0
     max_runs_per_day: int = 40
@@ -84,7 +84,7 @@ def decide(rules: Rules, answer: dict | None, *, now: datetime, last: LastRun | 
     if ready > rules.ready_target:
         return False, f"{counts}: enough, no search."
     hour = now.astimezone(PHOENIX).hour
-    if not rules.first_hour <= hour < rules.last_hour:
+    if not in_hours(hour, rules.first_hour, rules.last_hour):
         return False, f"{counts}, but searches only start between {rules.first_hour}:00 and {rules.last_hour}:00 Phoenix time."
     if runs_today >= rules.max_runs_per_day:
         return False, f"{counts}, but {runs_today} lead searches already ran today (the most is {rules.max_runs_per_day})."
@@ -98,6 +98,11 @@ def decide(rules: Rules, answer: dict | None, *, now: datetime, last: LastRun | 
             at = wait_until.astimezone(PHOENIX).strftime("%-I:%M %p")
             return False, f"{counts}, but the last search {what}, so the next one waits until {at} Phoenix time."
     return True, f"{counts}: searching for more."
+
+
+def in_hours(hour: int, first: int, last: int) -> bool:
+    """True when `hour` is in [first, last); a window that crosses midnight (20 to 8) wraps around."""
+    return first <= hour < last if first <= last else (hour >= first or hour < last)
 
 
 def last_run(db) -> LastRun | None:
