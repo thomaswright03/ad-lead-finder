@@ -23,20 +23,25 @@ def test_enough_ready_paused_or_no_answer_means_no_search():
 
 
 def test_hours_and_daily_cap():
-    late = datetime(2026, 12, 12, 2, 30, tzinfo=UTC)  # 7:30 PM Phoenix
-    assert not decide(R, LOW, now=late, last=None, runs_today=0)[0]
-    early = datetime(2026, 12, 11, 12, 0, tzinfo=UTC)  # 5 AM Phoenix
-    assert decide(R, LOW, now=early, last=None, runs_today=0)[0]
-    ok, why = decide(R, LOW, now=NOON, last=None, runs_today=10)
-    assert not ok and "10 lead searches already ran today" in why
+    night = datetime(2026, 12, 12, 10, 30, tzinfo=UTC)  # 3:30 AM Phoenix: around the clock (Thomas 12-13)
+    assert decide(R, LOW, now=night, last=None, runs_today=0)[0]
+    day = Rules(first_hour=5, last_hour=19)  # an hours window still works when set in the config
+    assert not decide(day, LOW, now=datetime(2026, 12, 12, 2, 30, tzinfo=UTC), last=None, runs_today=0)[0]
+    assert decide(day, LOW, now=datetime(2026, 12, 11, 12, 0, tzinfo=UTC), last=None, runs_today=0)[0]
+    ok, why = decide(R, LOW, now=NOON, last=None, runs_today=40)
+    assert not ok and "40 lead searches already ran today" in why
 
 
 def test_cooldown_after_a_nearly_empty_or_failed_search():
     dry = LastRun(NOON - timedelta(hours=1), "success", 1)
-    ok, why = decide(R, LOW, now=NOON, last=dry, runs_today=3)
+    assert decide(R, LOW, now=NOON, last=dry, runs_today=3)[0], "a run that saved few leads no longer pauses the next"
+    old = Rules(cooldown_hours=3, min_new_leads=3)
+    ok, why = decide(old, LOW, now=NOON, last=dry, runs_today=3)
     assert not ok and "saved only 1 lead to call" in why and "2:00 PM" in why
-    assert decide(R, LOW, now=NOON + timedelta(hours=2, minutes=1), last=dry, runs_today=3)[0]
-    assert not decide(R, LOW, now=NOON, last=LastRun(NOON - timedelta(minutes=30), "failure", 0), runs_today=3)[0]
+    assert decide(old, LOW, now=NOON + timedelta(hours=2, minutes=1), last=dry, runs_today=3)[0]
+    failed = LastRun(NOON - timedelta(minutes=30), "failure", 0)
+    assert not decide(R, LOW, now=NOON, last=failed, runs_today=3)[0]
+    assert decide(R, LOW, now=NOON + timedelta(minutes=31), last=failed, runs_today=3)[0]
     # A good run: no wait.
     assert decide(R, LOW, now=NOON, last=LastRun(NOON - timedelta(minutes=5), "success", 3), runs_today=3)[0]
 
@@ -44,7 +49,8 @@ def test_cooldown_after_a_nearly_empty_or_failed_search():
 def test_rules_come_from_the_production_config():
     cfg = yaml.safe_load((Path(__file__).parent.parent / "config.example.yaml").read_text())
     r = Rules.from_config(cfg)
-    assert r.ready_target == 200 and r.cooldown_hours == 3 and r.max_runs_per_day == 10
+    assert r.ready_target == 200 and r.cooldown_hours == 1 and r.max_runs_per_day == 40
+    assert (r.first_hour, r.last_hour, r.min_new_leads) == (0, 24, 0)
     assert Rules.from_config({"refill": {"ready_target": "150", "nope": 1}}).ready_target == 150
 
 

@@ -510,11 +510,12 @@ target_leads: 40
 # count), or the Meta limit has fewer than meta_reserve requests left. The 6:17 AM and 2:17 PM runs always run.
 refill:
   ready_target: 200
-  first_hour: 5
-  last_hour: 19
-  cooldown_hours: 3
-  min_new_leads: 3
-  max_runs_per_day: 10
+  # Around the clock (Thomas 2026-12-13): the Meta limit below is the only thing that stops searching.
+  first_hour: 0
+  last_hour: 24
+  cooldown_hours: 1     # only after a FAILED run, so a broken run doesn't repeat every 20 minutes
+  min_new_leads: 0      # a run that saved few leads does not pause the next one
+  max_runs_per_day: 40
   # Start a search only while the Meta limit (Settings) has at least this many requests left in the
   # rolling 24 hours (a run uses about 1,000 to 2,500); else wait until enough age out.
   meta_reserve: 2500
