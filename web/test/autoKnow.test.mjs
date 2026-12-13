@@ -83,8 +83,8 @@ test('auto "I know them" sends as the bot, off by default, counts only its own, 
   const tag = `autoknow-${Date.now()}`;
   const end = String(Date.now()).slice(-3);
   const sent = [];
-  const send = async (to, body) => {
-    sent.push({ to, body });
+  const send = async (/** @type {string} */ to, /** @type {string} */ body, /** @type {any} */ _post, /** @type {string[]} */ pictures) => {
+    sent.push({ to, body, pictures });
     return { sid: `SM${tag}${sent.length}`, status: 'queued' };
   };
   const day = '2026-12-14';
@@ -98,6 +98,13 @@ test('auto "I know them" sends as the bot, off by default, counts only its own, 
         values (${`${tag}-${i}`}, ${`Fence Co ${i}`}, 'call', ${p}, 'new', true, ${1000000 - i}) returning id`;
       ids.push(row.id);
     }
+    // The Facebook ad campaign (Thomas, 2026-12-13): a saved picture of each lead's own ad.
+    await sql`insert into lead_pictures (lead_id, media_type, data) select unnest(${ids}::bigint[]), 'image/jpeg', ${Buffer.from([0xff, 0xd8, 0xff])}`;
+    // The best-ranked lead of all, but with no picture of its ad: passed over, nothing sent to it.
+    const [bare] = await sql`insert into leads (page_id, business, kind, phone, status, local_number, lazy_score)
+      values (${`${tag}-bare`}, 'No Picture Co', 'call', ${`6025${end}099`}, 'new', true, 2000000) returning id`;
+    ids.push(bare.id);
+    uniq.push(`6025${end}099`);
     await sql`insert into dnc_checks (phone, listed) select unnest(${uniq}::text[]), false on conflict (phone) do update set listed = false, checked_at = now()`;
     // The line check is a paid Twilio lookup: these numbers are known cell phones.
     await sql`insert into line_checks (phone, line_type) select unnest(${uniq}::text[]), 'mobile' on conflict (phone) do update set line_type = 'mobile'`;
@@ -112,7 +119,10 @@ test('auto "I know them" sends as the bot, off by default, counts only its own, 
     const r1 = await autoKnowStep({ now: new Date(`${day}T08:00:05-07:00`), send });
     assert.equal(r1.sent, 1);
     assert.equal(sent[0].to, uniq[0]);
-    assert.equal(sent[0].body, 'Is this fence co 0?');
+    assert.equal(sent[0].body, 'Hey, is this your facebook ad?');
+    assert.match(sent[0].pictures[0], /\/api\/adpic\/[0-9a-f]{32}$/);
+    const [{ campaign }] = await sql`select campaign from leads where id = ${ids[0]}`;
+    assert.equal(campaign, 'fbad');
     const [act] = await sql`select by from activities where lead_id = ${ids[0]} and outcome = 'know_them'`;
     assert.match(act.by, /^Bot/);
     const [t] = await sql`select sent_by from texts where lead_id = ${ids[0]}`;
@@ -143,6 +153,8 @@ test('auto "I know them" sends as the bot, off by default, counts only its own, 
     const capped = await autoKnowStep({ now: new Date(`${day}T09:06:05-07:00`), send });
     assert.equal(capped.capped, true);
     assert.equal(capped.sent, 0);
+    // The lead with no picture of its ad never got a text.
+    assert.ok(!sent.some((x) => x.to === `6025${end}099`));
     // Paused with the switch: nothing.
     await sql`delete from bot_settings where key = 'first_text_cap'`;
     await setAutoKnow(false, 'test');
