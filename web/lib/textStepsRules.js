@@ -11,10 +11,12 @@ export const POINTS = [
   // straight to the examples skips them.
   {
     key: 'years',
-    label: 'How long in business?',
-    what: 'Text 2 of "I know them": saw them on social media, how long have they been in business',
+    // Key kept for saved Bottleneck history; the question changed 2026-12-13 (Thomas: "investing in
+    // advertising. How's that going?"). The old wording still matches for older conversations.
+    label: 'How are the ads going?',
+    what: 'Text 2 of "I know them": saw them on social media investing in advertising, how is it going',
     next: 'answered',
-    match: 'been in business|in business for|llevan en el negocio|tiempo llevan',
+    match: 'investing in advertising|invirtiendo en publicidad|been in business|in business for|llevan en el negocio|tiempo llevan',
     warm: true,
   },
   {

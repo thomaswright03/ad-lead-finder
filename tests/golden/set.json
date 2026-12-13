@@ -536,6 +536,76 @@
    ]
   },
   {
+   "name": "I know them: warm-up, ads going slow (Unique Dent Removal, 2026-12-13)",
+   "business": "Unique Dent Removal",
+   "trade": "auto dent removal",
+   "intro": true,
+   "texts": [
+    [
+     "out",
+     "Is this unique dent removal?"
+    ],
+    [
+     "in",
+     "Yes"
+    ],
+    [
+     "out",
+     "I saw your company unique dent removal on social media and I can see you guys are investing in advertising. How's that going?"
+    ],
+    [
+     "in",
+     "honestly not great, we don't get many calls from it"
+    ]
+   ],
+   "expect": "text",
+   "must": [
+    "social media",
+    "\\?"
+   ],
+   "must_not": [
+    "\\$\\d",
+    "flyer",
+    "promo",
+    "!"
+   ]
+  },
+  {
+   "name": "I know them: warm-up, ads going well",
+   "business": "Unique Dent Removal",
+   "trade": "auto dent removal",
+   "intro": true,
+   "texts": [
+    [
+     "out",
+     "Is this unique dent removal?"
+    ],
+    [
+     "in",
+     "Yes"
+    ],
+    [
+     "out",
+     "I saw your company unique dent removal on social media and I can see you guys are investing in advertising. How's that going?"
+    ],
+    [
+     "in",
+     "pretty good actually, we get a few jobs a week from it"
+    ]
+   ],
+   "expect": "text",
+   "must": [
+    "social media",
+    "\\?"
+   ],
+   "must_not": [
+    "\\$\\d",
+    "flyer",
+    "promo",
+    "!"
+   ]
+  },
+  {
    "name": "I know them: warm-up, asks about posts",
    "business": "Sunny Pools LLC",
    "trade": "pool cleaning",

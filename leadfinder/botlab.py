@@ -45,8 +45,8 @@ MODEL = os.environ.get("TEXT_BOT_MODEL") or None
 # uses the defaults).
 FIRST_TEXT = "Is this COMPANY NAME?"
 FIRST_TEXT_ES = "¿Es usted COMPANY NAME?"
-INTRO_TEXT = "I saw your company COMPANY NAME on social media and I can tell that you're good at what you do. How long have you guys been in business?"
-INTRO_TEXT_ES = "Vi su empresa COMPANY NAME en redes sociales y se nota que son buenos en lo que hacen. ¿Cuánto tiempo llevan en el negocio?"
+INTRO_TEXT = "I saw your company COMPANY NAME on social media and I can see you guys are investing in advertising. How's that going?"
+INTRO_TEXT_ES = "Vi su empresa COMPANY NAME en redes sociales y veo que están invirtiendo en publicidad. ¿Cómo les está yendo?"
 ASKS_WHO = re.compile(r"\bwho('?s| is| are| dis| this)?\b|\bqui[eé]n\b", re.I)
 
 

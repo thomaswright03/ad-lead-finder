@@ -54,14 +54,16 @@ export const STOP_LINE = "(if you say stop, we'll leave you alone)";
 /** The same line in Spanish. STOP still works, and so do ALTO, PARAR and BAJA (stopRequestReason). */
 const STOP_LINE_ES = '(si dice alto o stop, no le escribimos más)';
 
-/** "I know them", text 2 (Thomas, 2026-12-12): no videos yet. After they say it is them, a short
+/** "I know them", text 2 (Thomas, 2026-12-12): no videos yet. Thomas, 2026-12-13 (Unique Dent
+ *  Removal): asks how their advertising is going instead of "good at what you do. How long have you
+ *  guys been in business?". After they say it is them, a short
  *  warm-up about their business comes first (this question, then the bot asks how long they have been
  *  on social media and which post does well), and only then the pitch with the three videos
  *  (leadfinder/botprompts.py WARM_UP). His wording; he can change it on Settings, where it is kept in
  *  bot_settings under INTRO_KEY. COMPANY NAME is filled in with the business name. (Until 2026-12-12
  *  text 2 was "Hey COMPANY NAME I make flyers ... Which of these do you like best?" with the videos,
  *  kept under the key intro_text; 13 got it, none went on.) */
-export const INTRO_TEXT = "I saw your company COMPANY NAME on social media and I can tell that you're good at what you do. How long have you guys been in business?";
+export const INTRO_TEXT = "I saw your company COMPANY NAME on social media and I can see you guys are investing in advertising. How's that going?";
 export const INTRO_KEY = 'intro_warmup_text';
 /** The first text of "I know them" (Thomas, 2026-12-11 10:45 AM): only asks if it is them. The intro
  *  above and its three videos go only once they answer (lib/inbound.js). Kept under FIRST_KEY. */
@@ -70,7 +72,7 @@ export const FIRST_KEY = 'intro_first_text';
 /** "I know them" in Spanish (Thomas, 2026-12-11 3:31 PM), for a lead whose ad is in Spanish or who
  *  answers in Spanish. Fixed wording (mine, after his English), not edited on Settings. */
 export const FIRST_TEXT_ES = '¿Es usted COMPANY NAME?';
-export const INTRO_TEXT_ES = 'Vi su empresa COMPANY NAME en redes sociales y se nota que son buenos en lo que hacen. ¿Cuánto tiempo llevan en el negocio?';
+export const INTRO_TEXT_ES = 'Vi su empresa COMPANY NAME en redes sociales y veo que están invirtiendo en publicidad. ¿Cómo les está yendo?';
 /** True for the Spanish "I know them" first question (or the Facebook ad one) as sent. @param {unknown} wording */
 export const isSpanishAsk = (wording) => /^¿Es (usted |este su anuncio)/.test(String(wording || ''));
 export const INTRO_MAX = 320;
