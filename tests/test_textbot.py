@@ -1084,3 +1084,17 @@ def test_a_no_that_still_gets_the_examples_keeps_the_nudges():
     assert tb.stops_nudges(said, tb.Reply(text="Here you go. Which of these do you like?", pitch=True)) is False
     assert tb.stops_nudges(said, tb.Reply(text="Mind if I send you a few I made?", offer=True)) is False
     assert tb.stops_nudges("not interested", tb.Reply(text="No worries, have a good one.")) is True
+
+
+def test_tapbacks_made_up_facts_and_where_from():
+    """Pizza Station Co., 2026-12-12: a thumbs up on text 2 got "Ha, I'll take the thumbs up. Hope you got a
+    good Thanksgiving break before opening back up..." (made up), and "Where you from. What's State." was
+    handed to a person because the bot did not know where Thomas is."""
+    for told in (
+        tb.instructions("Pizza Station Co.", intro=True, warm=True),
+        tb.instructions("Pizza Station Co.", intro=True, warm=True, campaign="fbad"),
+        tb.instructions("Pizza Station Co.", intro=True, warm=False),
+    ):
+        assert "Arizona, in Tempe" in told
+    for told in (tb.instructions("Pizza Station Co.", intro=True, warm=True), tb.instructions("Pizza Station Co.", intro=True, warm=True, campaign="fbad")):
+        assert "A tapback" in told and "Never make up facts about them" in told

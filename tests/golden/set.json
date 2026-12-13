@@ -651,6 +651,84 @@
    ]
   },
   {
+   "name": "I know them: a thumbs up on text 2 is not an answer (Pizza Station Co., 2026-12-12)",
+   "business": "Pizza Station Co.",
+   "trade": "pizza restaurant",
+   "intro": true,
+   "texts": [
+    [
+     "out",
+     "Is this pizza station?"
+    ],
+    [
+     "in",
+     "Hello, yes it is."
+    ],
+    [
+     "out",
+     "I saw your company pizza station on social media and I can see you guys are investing in advertising. How's that going?"
+    ],
+    [
+     "in",
+     "​👍​ to “ I saw your company pizza station on social media and I can see you guys are investing in advertising. How's that going? ”"
+    ]
+   ],
+   "expect": "text",
+   "must": [
+    "\\?"
+   ],
+   "must_not": [
+    "(?i)thumbs",
+    "(?i)thanksgiving",
+    "(?i)holiday",
+    "(?i)break",
+    "!",
+    "\\$\\d",
+    "(?i)flyer"
+   ]
+  },
+  {
+   "name": "I know them: where are you from is answered, not handed over (Pizza Station Co., 2026-12-12)",
+   "business": "Pizza Station Co.",
+   "trade": "pizza restaurant",
+   "intro": true,
+   "texts": [
+    [
+     "out",
+     "Is this pizza station?"
+    ],
+    [
+     "in",
+     "Hello, yes it is."
+    ],
+    [
+     "out",
+     "I saw your company pizza station on social media and I can see you guys are investing in advertising. How's that going?"
+    ],
+    [
+     "in",
+     "Pretty good"
+    ],
+    [
+     "out",
+     "Glad it's going well. And how long has your company been on social media?"
+    ],
+    [
+     "in",
+     "Thanks,\nWhere you from.\nWhat's State."
+    ]
+   ],
+   "expect": "text",
+   "must": [
+    "(?i)arizona"
+   ],
+   "must_not": [
+    "!",
+    "\\$\\d",
+    "(?i)flyer"
+   ]
+  },
+  {
    "name": "I know them: warm-up, asks about posts",
    "business": "Sunny Pools LLC",
    "trade": "pool cleaning",
