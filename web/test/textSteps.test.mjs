@@ -108,7 +108,8 @@ test('the warm-up points count only "I know them" leads; Reset saves the funnel 
       ids.push(id);
       for (const [i, [dir, body, pics]] of texts.entries())
         await sql`insert into texts (lead_id, phone, direction, body, pictures, created_at)
-                  values (${id}, ${`60255500${ids.length - 1}0`}, ${dir}, ${body}, ${pics ? sql.json(['https://x/examples/intro-1.mp4']) : null}, now() - ${`${10 - i} minutes`}::interval)`;
+                  values (${id}, ${`60255500${ids.length - 1}0`}, ${dir}, ${body}, ${pics ? sql.json(['https://x/examples/intro-1.mp4']) : null}, greatest(now() - ${`${10 - i} minutes`}::interval, (date_trunc('day', now() at time zone 'America/Phoenix') at time zone 'America/Phoenix') + ${`${i} milliseconds`}::interval))`;
+      // (never before midnight in Phoenix: the funnel counts leads first texted today there, so a run just after midnight failed)
     };
     // An "I know them" lead that got through the warm-up and stopped at the examples.
     await lead('warm', [

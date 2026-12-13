@@ -23,7 +23,8 @@ test('the Facebook ad campaign has its own funnel, Reset and Bottleneck history'
       ids.push(id);
       for (const [i, [dir, body, pic]] of texts.entries())
         await sql`insert into texts (lead_id, phone, direction, body, pictures, created_at)
-                  values (${id}, ${phone}, ${dir}, ${body}, ${pic ? sql.json([pic]) : null}, now() - ${`${10 - i} minutes`}::interval)`;
+                  values (${id}, ${phone}, ${dir}, ${body}, ${pic ? sql.json([pic]) : null}, greatest(now() - ${`${10 - i} minutes`}::interval, (date_trunc('day', now() at time zone 'America/Phoenix') at time zone 'America/Phoenix') + ${`${i} milliseconds`}::interval))`;
+      // (never before midnight in Phoenix: the funnel counts leads first texted today there, so a run just after midnight failed)
     };
     const adPic = `https://lead-calls-parkless.vercel.app/api/adpic/${'a'.repeat(32)}`;
     const video = 'https://lead-calls-parkless.vercel.app/examples/intro-1.mp4';
