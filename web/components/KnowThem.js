@@ -22,7 +22,7 @@ export default function KnowThem({ leadId, business, late, usual, ad }) {
         <b>{state.sent ? 'First text sent.' : 'First text queued.'}</b>{' '}
         {state.sent
           ? isAd
-            ? 'When they say the ad is theirs, the bot offers to send three Animated examples and sends them on their yes.'
+            ? 'When they say the ad is theirs, they are asked if you can send a few animated examples; the bot sends the three videos on their yes.'
             : 'When they answer, the bot asks a few friendly questions about their business, then sends the three example videos.'
           : `It is after hours where they are, so it goes out with the bot's first run after 8 AM their time${state.botOn ? '' : ', once the bot is switched On'}.`}
       </p>
@@ -77,7 +77,7 @@ export default function KnowThem({ leadId, business, late, usual, ad }) {
       <blockquote className="know-text">{words.first}</blockquote>
       <p className="muted">
         {isAd
-          ? 'With a picture of their ad (the one shown on this card). When they say it is theirs, the bot sends this, and the 3 Animated example videos on their yes:'
+          ? 'With a picture of their ad (the one shown on this card). When they say it is theirs, this goes next, and the bot sends the 3 Animated example videos on their yes:'
           : 'When they answer, the bot sends this, chats about their business (how long on social media, which post does well), then sends 3 Animated example videos:'}
       </p>
       <blockquote className="know-text later">{words.text}</blockquote>

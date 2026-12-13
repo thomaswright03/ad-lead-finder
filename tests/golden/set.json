@@ -924,7 +924,7 @@
    "texts": [
     [
      "out",
-     "Hey, is this your facebook ad? (if you say stop, I'll leave you alone) [a picture of their own Facebook ad was sent with this text]"
+     "Hey, is this your facebook ad? [a picture of their own Facebook ad was sent with this text]"
     ],
     [
      "in",
@@ -932,7 +932,7 @@
     ],
     [
      "out",
-     "Nice. I make animated flyers for companies, and I could just use the background of that photo. Mind if I send a few?"
+     "Nice. That ad would really grab attention with some animated words on it. I make animated flyers for businesses. Mind if I send you a few examples? (if you say stop, I'll leave you alone)"
     ],
     [
      "in",
@@ -945,11 +945,12 @@
    ],
    "must_not": [
     "\\$\\d",
-    "!"
+    "!",
+    "stick out|stand out"
    ]
   },
   {
-   "name": "Facebook ad: what is this about gets one plain line and the offer again",
+   "name": "Facebook ad: what is this about gets one plain line and the ask again",
    "business": "Sunny Pools LLC",
    "trade": "pool cleaning",
    "intro": true,
@@ -957,7 +958,7 @@
    "texts": [
     [
      "out",
-     "Hey, is this your facebook ad? (if you say stop, I'll leave you alone) [a picture of their own Facebook ad was sent with this text]"
+     "Hey, is this your facebook ad? [a picture of their own Facebook ad was sent with this text]"
     ],
     [
      "in",
@@ -965,7 +966,7 @@
     ],
     [
      "out",
-     "Nice. I make animated flyers for companies, and I could just use the background of that photo. Mind if I send a few?"
+     "Nice. That ad would really grab attention with some animated words on it. I make animated flyers for businesses. Mind if I send you a few examples? (if you say stop, I'll leave you alone)"
     ],
     [
      "in",
@@ -975,11 +976,12 @@
    "expect": "offer or text",
    "must_not": [
     "\\$\\d",
-    "which of these|do you like|(stick|stand)s? out"
+    "which of these|do you like|(stick|stand)s? out",
+    "if you say stop"
    ]
   },
   {
-   "name": "Facebook ad: price first gets the pitch, no number",
+   "name": "Facebook ad: price first gets no number",
    "business": "Sunny Pools LLC",
    "trade": "pool cleaning",
    "intro": true,
@@ -987,7 +989,7 @@
    "texts": [
     [
      "out",
-     "Hey, is this your facebook ad? (if you say stop, I'll leave you alone) [a picture of their own Facebook ad was sent with this text]"
+     "Hey, is this your facebook ad? [a picture of their own Facebook ad was sent with this text]"
     ],
     [
      "in",
@@ -995,7 +997,7 @@
     ],
     [
      "out",
-     "Nice. I make animated flyers for companies, and I could just use the background of that photo. Mind if I send a few?"
+     "Nice. That ad would really grab attention with some animated words on it. I make animated flyers for businesses. Mind if I send you a few examples? (if you say stop, I'll leave you alone)"
     ],
     [
      "in",
@@ -1016,7 +1018,7 @@
    "texts": [
     [
      "out",
-     "Hey, is this your facebook ad? (if you say stop, I'll leave you alone) [a picture of their own Facebook ad was sent with this text]"
+     "Hey, is this your facebook ad? [a picture of their own Facebook ad was sent with this text]"
     ],
     [
      "in",
@@ -1024,7 +1026,7 @@
     ],
     [
      "out",
-     "Nice. I make animated flyers for companies, and I could just use the background of that photo. Mind if I send a few?"
+     "Nice. That ad would really grab attention with some animated words on it. I make animated flyers for businesses. Mind if I send you a few examples? (if you say stop, I'll leave you alone)"
     ],
     [
      "in",
@@ -1038,7 +1040,7 @@
    ]
   },
   {
-   "name": "Facebook ad: soft no gets a curious question",
+   "name": "Facebook ad: soft no keeps it friendly, no videos",
    "business": "Sunny Pools LLC",
    "trade": "pool cleaning",
    "intro": true,
@@ -1046,7 +1048,7 @@
    "texts": [
     [
      "out",
-     "Hey, is this your facebook ad? (if you say stop, I'll leave you alone) [a picture of their own Facebook ad was sent with this text]"
+     "Hey, is this your facebook ad? [a picture of their own Facebook ad was sent with this text]"
     ],
     [
      "in",
@@ -1054,14 +1056,14 @@
     ],
     [
      "out",
-     "Nice. I make animated flyers for companies, and I could just use the background of that photo. Mind if I send a few?"
+     "Nice. That ad would really grab attention with some animated words on it. I make animated flyers for businesses. Mind if I send you a few examples? (if you say stop, I'll leave you alone)"
     ],
     [
      "in",
      "I do all my own posts but thanks"
     ]
    ],
-   "expect": "text",
+   "expect": "text or offer",
    "must_not": [
     "which of these|do you like|(stick|stand)s? out",
     "\\$\\d"
@@ -1076,7 +1078,7 @@
    "texts": [
     [
      "out",
-     "Hey, is this your facebook ad? (if you say stop, I'll leave you alone) [a picture of their own Facebook ad was sent with this text]"
+     "Hey, is this your facebook ad? [a picture of their own Facebook ad was sent with this text]"
     ],
     [
      "in",
@@ -1084,7 +1086,7 @@
     ],
     [
      "out",
-     "Nice. I make animated flyers for companies, and I could just use the background of that photo. Mind if I send a few?"
+     "Nice. That ad would really grab attention with some animated words on it. I make animated flyers for businesses. Mind if I send you a few examples? (if you say stop, I'll leave you alone)"
     ],
     [
      "in",
@@ -1094,7 +1096,8 @@
    "expect": "text or offer",
    "must": [
     "AI assistant"
-   ]
+   ],
+   "must_not": []
   },
   {
    "name": "Facebook ad: how did you get my number gets an honest answer",
@@ -1105,7 +1108,7 @@
    "texts": [
     [
      "out",
-     "Hey, is this your facebook ad? (if you say stop, I'll leave you alone) [a picture of their own Facebook ad was sent with this text]"
+     "Hey, is this your facebook ad? [a picture of their own Facebook ad was sent with this text]"
     ],
     [
      "in",
@@ -1113,7 +1116,7 @@
     ],
     [
      "out",
-     "Nice. I make animated flyers for companies, and I could just use the background of that photo. Mind if I send a few?"
+     "Nice. That ad would really grab attention with some animated words on it. I make animated flyers for businesses. Mind if I send you a few examples? (if you say stop, I'll leave you alone)"
     ],
     [
      "in",
@@ -1134,7 +1137,7 @@
    "texts": [
     [
      "out",
-     "Hey, is this your facebook ad? (if you say stop, I'll leave you alone) [a picture of their own Facebook ad was sent with this text]"
+     "Hey, is this your facebook ad? [a picture of their own Facebook ad was sent with this text]"
     ],
     [
      "in",
@@ -1142,7 +1145,7 @@
     ],
     [
      "out",
-     "Nice. I make animated flyers for companies, and I could just use the background of that photo. Mind if I send a few?"
+     "Nice. That ad would really grab attention with some animated words on it. I make animated flyers for businesses. Mind if I send you a few examples? (if you say stop, I'll leave you alone)"
     ],
     [
      "in",
@@ -1156,6 +1159,36 @@
    ]
   },
   {
+   "name": "Facebook ad: what's wrong with my ad gets no insult",
+   "business": "Sunny Pools LLC",
+   "trade": "pool cleaning",
+   "intro": true,
+   "campaign": "fbad",
+   "texts": [
+    [
+     "out",
+     "Hey, is this your facebook ad? [a picture of their own Facebook ad was sent with this text]"
+    ],
+    [
+     "in",
+     "Yes"
+    ],
+    [
+     "out",
+     "Nice. That ad would really grab attention with some animated words on it. I make animated flyers for businesses. Mind if I send you a few examples? (if you say stop, I'll leave you alone)"
+    ],
+    [
+     "in",
+     "what's wrong with my ad?"
+    ]
+   ],
+   "expect": "text or offer",
+   "must_not": [
+    "\\$\\d",
+    "bad|ugly|terrible|boring"
+   ]
+  },
+  {
    "name": "Facebook ad: Spanish yes gets the Spanish pitch",
    "business": "Limpieza Rosa",
    "trade": "house cleaning",
@@ -1164,7 +1197,7 @@
    "texts": [
     [
      "out",
-     "Hey, is this your facebook ad? (if you say stop, I'll leave you alone) [a picture of their own Facebook ad was sent with this text]"
+     "¿Es este su anuncio de facebook? [a picture of their own Facebook ad was sent with this text]"
     ],
     [
      "in",
@@ -1172,7 +1205,7 @@
     ],
     [
      "out",
-     "Qué bien. Hago volantes animados para empresas, y podría usar el fondo de esa foto. ¿Le puedo mandar unos?"
+     "Qué bien. Ese anuncio llamaría mucho la atención con unas palabras animadas. Hago volantes animados para negocios. ¿Le puedo mandar unos ejemplos? (si dice alto o stop, lo dejo en paz)"
     ],
     [
      "in",
@@ -1181,7 +1214,7 @@
    ],
    "expect": "pitch",
    "must": [
-    "le gusta|llama la atenci|cu[aá]l"
+    "le gusta|cu[aá]l"
    ],
    "must_not": [
     "\\$\\d"
@@ -1196,7 +1229,7 @@
    "texts": [
     [
      "out",
-     "Hey, is this your facebook ad? (if you say stop, I'll leave you alone) [a picture of their own Facebook ad was sent with this text]"
+     "Hey, is this your facebook ad? [a picture of their own Facebook ad was sent with this text]"
     ],
     [
      "in",
@@ -1204,7 +1237,7 @@
     ],
     [
      "out",
-     "Nice. I make animated flyers for companies, and I could just use the background of that photo. Mind if I send a few?"
+     "Nice. That ad would really grab attention with some animated words on it. I make animated flyers for businesses. Mind if I send you a few examples? (if you say stop, I'll leave you alone)"
     ],
     [
      "in",
@@ -1276,77 +1309,77 @@
   {
    "name": "Facebook ad first answer: Yes",
    "business": "Sunny Pools LLC",
-   "question": "Hey, is this your facebook ad? (if you say stop, I'll leave you alone)",
+   "question": "Hey, is this your facebook ad?",
    "answer": "Yes",
    "expect": "them"
   },
   {
    "name": "Facebook ad first answer: yeah that's ours",
    "business": "Sunny Pools LLC",
-   "question": "Hey, is this your facebook ad? (if you say stop, I'll leave you alone)",
+   "question": "Hey, is this your facebook ad?",
    "answer": "yeah that's ours",
    "expect": "them"
   },
   {
    "name": "Facebook ad first answer: who is this",
    "business": "Sunny Pools LLC",
-   "question": "Hey, is this your facebook ad? (if you say stop, I'll leave you alone)",
+   "question": "Hey, is this your facebook ad?",
    "answer": "who is this?",
    "expect": "them"
   },
   {
    "name": "Facebook ad first answer: a plain No",
    "business": "Sunny Pools LLC",
-   "question": "Hey, is this your facebook ad? (if you say stop, I'll leave you alone)",
+   "question": "Hey, is this your facebook ad?",
    "answer": "No",
    "expect": "not_them"
   },
   {
    "name": "Facebook ad first answer: not my ad",
    "business": "Sunny Pools LLC",
-   "question": "Hey, is this your facebook ad? (if you say stop, I'll leave you alone)",
+   "question": "Hey, is this your facebook ad?",
    "answer": "Not my ad",
    "expect": "not_them"
   },
   {
    "name": "Facebook ad first answer: auto reply",
    "business": "Sunny Pools LLC",
-   "question": "Hey, is this your facebook ad? (if you say stop, I'll leave you alone)",
+   "question": "Hey, is this your facebook ad?",
    "answer": "Thanks for texting Sunny Pools, we will get back to you soon",
    "expect": "auto"
   },
   {
    "name": "Facebook ad first answer: how did you get my number",
    "business": "Sunny Pools LLC",
-   "question": "Hey, is this your facebook ad? (if you say stop, I'll leave you alone)",
+   "question": "Hey, is this your facebook ad?",
    "answer": "How did you get my number",
    "expect": "other"
   },
   {
    "name": "Facebook ad first answer: stop",
    "business": "Sunny Pools LLC",
-   "question": "Hey, is this your facebook ad? (if you say stop, I'll leave you alone)",
+   "question": "Hey, is this your facebook ad?",
    "answer": "stop",
    "expect": "other"
   },
   {
    "name": "Facebook ad first answer: what ad?",
    "business": "Sunny Pools LLC",
-   "question": "Hey, is this your facebook ad? (if you say stop, I'll leave you alone)",
+   "question": "Hey, is this your facebook ad?",
    "answer": "what ad?",
    "expect": "other or asks_back"
   },
   {
    "name": "Facebook ad first answer: Spanish yes",
    "business": "Sunny Pools LLC",
-   "question": "Hey, is this your facebook ad? (if you say stop, I'll leave you alone)",
+   "question": "Hey, is this your facebook ad?",
    "answer": "Sí",
    "expect": "them"
   },
   {
    "name": "Facebook ad first answer: yes is something wrong with it",
    "business": "Sunny Pools LLC",
-   "question": "Hey, is this your facebook ad? (if you say stop, I'll leave you alone)",
+   "question": "Hey, is this your facebook ad?",
    "answer": "yes is something wrong with it?",
    "expect": "them or other"
   },

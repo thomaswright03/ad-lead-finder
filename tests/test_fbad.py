@@ -1,5 +1,6 @@
 """The Facebook ad text campaign (Thomas, 2026-12-12): text 1 is a picture of the business's own Facebook
-ad with "Hey, is this your facebook ad?", then the offer, then the examples on their yes."""
+ad with "Hey, is this your facebook ad?", then the offer (animated words would help that ad, with the
+stop line), then the examples on their yes."""
 
 from __future__ import annotations
 
@@ -10,8 +11,12 @@ from PIL import Image
 from leadfinder import textbot as tb
 from leadfinder.pgstore import PgStore, shrink_picture
 
-AD_TEXT = "Hey, is this your facebook ad? (if you say stop, I'll leave you alone)"
-OFFER = "Nice. I make animated flyers for companies, and I could just use the background of that photo. Mind if I send a few?"
+AD_TEXT = "Hey, is this your facebook ad?"
+OFFER = (
+    "Nice. That ad would really grab attention with some animated words on it. I make animated flyers for businesses. "
+    "Mind if I send you a few examples? (if you say stop, I'll leave you alone)"
+)
+OLD_AD_TEXT = "Hey, is this your facebook ad? (if you say stop, I'll leave you alone)"  # before 12-12 evening
 
 
 def picture(w: int = 1600, h: int = 1200) -> bytes:
@@ -33,7 +38,8 @@ def test_the_ad_picture_is_not_one_of_our_examples():
 def test_the_campaign_gets_its_own_instructions():
     fb = tb.instructions("Sunny Pools LLC", intro=True, warm=True, campaign="fbad")
     assert "is this your facebook ad?" in fb
-    assert "background of that photo" in fb
+    assert "animated words on it" in fb
+    assert "Which of these do you" in fb
     # The usual "I know them" warm-up is unchanged.
     usual = tb.instructions("Sunny Pools LLC", intro=True, warm=True)
     assert "How long have you guys been in business" in usual or "how long they have been in business" in usual
@@ -42,15 +48,30 @@ def test_the_campaign_gets_its_own_instructions():
     assert tb.instructions("Sunny Pools LLC", intro=True, warm=False, campaign="fbad") == tb.instructions("Sunny Pools LLC", intro=True, warm=False)
 
 
-def test_text_1_already_carried_the_stop_line():
-    assert tb.stop_line_given([("out", AD_TEXT)])
+def test_the_stop_line_goes_on_text_2_not_text_1():
+    # Thomas, 2026-12-12: the stop line goes "where the service is actually offered", the fixed text 2.
+    chat = [("out", f"{AD_TEXT} {tb.AD_PICTURE_SENT}"), ("in", "yes"), ("out", OFFER), ("in", "sure")]
+    assert not tb.stop_line_given(chat[:2])
+    assert tb.stop_line_given(chat)
+    # The pitch after it carries none, and the videos go with it.
+    pitch = tb.Reply(text="Here you go. Which of these do you like?", pitch=True)
+    assert tb.warm_up_extras(pitch, chat) == ("Here you go. Which of these do you like?", True)
+    # Asking again (they asked what this is) gets no second stop line either.
+    again = tb.Reply(text="It's short flyers where the words move. Mind if I send a few examples?", offer=True)
+    body, videos = tb.warm_up_extras(again, [*chat[:3], ("in", "what is this?")])
+    assert "stop" not in body and not videos
+    # Conversations from before the change had it on text 1.
+    assert tb.stop_line_given([("out", OLD_AD_TEXT)])
     assert not tb.stop_line_given([("out", "Is this sunny pools?")])
+    # The usual "I know them" pitch still gets its own line.
+    usual = [("out", "Is this sunny pools?"), ("in", "yes"), ("out", "How long have you guys been in business?"), ("in", "5 years")]
+    assert tb.warm_up_extras(tb.Reply(text="Mind if I send a few?", offer=True), usual)[0].endswith(tb.PITCH_STOP_LINE)
 
 
 def test_the_campaign_has_its_own_nudge():
     texts = [("out", f"{AD_TEXT} {tb.AD_PICTURE_SENT}"), ("in", "yes"), ("out", OFFER)]
     n = tb.fixed_nudge(texts, 1, "Thomas", intro=True)
-    assert "animated flyers" in n.text
+    assert n.text == "Hey no rush. Want me to send over a few examples?"
     assert "!" not in n.text
     # Not answered at all: the usual "want me to send over a few examples?" nudge.
     assert "examples" in tb.fixed_nudge(texts[:1], 1, "Thomas", intro=True).text

@@ -137,8 +137,9 @@ STOP_LINE = "(if you say stop, we'll leave you alone)"
 # 2026-12-11 5:50 PM); text 2, the warm-up question, has none. Added by code, never left to the AI.
 PITCH_STOP_LINE = "(I have to say this but if you say stop, I'll leave you alone)"
 PITCH_STOP_LINE_ES = "(tengo que decirlo, pero si dice alto o stop, lo dejo en paz)"
-# The stop line on text 1 of the Facebook ad campaign (Thomas, 2026-12-12; AD_FIRST_TEXT in
-# web/lib/consentWords.js). Once it went, the bot's offer and pitch need none of their own.
+# The Facebook ad campaign's stop line (Thomas, 2026-12-12): on text 2, the fixed offer where the service
+# is first offered (AD_OFFER_TEXT in web/lib/consentWords.js); before his change that evening, on text 1.
+# Either way the bot's offer and pitch need none of their own.
 AD_STOP_LINE = "(if you say stop, I'll leave you alone)"
 AD_STOP_LINE_ES = "(si dice alto o stop, lo dejo en paz)"
 # Text 1 of the Facebook ad campaign, in either language.
@@ -216,15 +217,18 @@ def warm_up_extras(r: Reply, texts: list[tuple[str, str]], spanish: bool = False
     body = no_exclamation_points(body)
     if not (r.offer or r.pitch):
         return body, False
+    ad = bool(texts) and texts[0][0] == "out" and bool(AD_ASK.search(texts[0][1]))
+    if ad and stop_line_given(texts):
+        return body, r.pitch  # the Facebook ad campaign's fixed offer already carried it
     if r.offer or not stop_line_given(texts):
-        body = with_pitch_stop_line(body, spanish)
+        body = with_pitch_stop_line(body, spanish, ad=ad)
     return body, r.pitch
 
 
-def with_pitch_stop_line(text: str, spanish: bool = False) -> str:
+def with_pitch_stop_line(text: str, spanish: bool = False, ad: bool = False) -> str:
     """The pitch with the stop line on the end (once: a line the AI already wrote is dropped first)."""
-    line = PITCH_STOP_LINE_ES if spanish else PITCH_STOP_LINE
-    text = re.sub(r"\s*\((?:i have to say this|tengo que decirlo)[^)]*\)\s*$", "", text.strip(), flags=re.I)
+    line = (AD_STOP_LINE_ES if spanish else AD_STOP_LINE) if ad else PITCH_STOP_LINE_ES if spanish else PITCH_STOP_LINE
+    text = re.sub(r"\s*\((?:i have to say this|tengo que decirlo|if you say stop|si dice alto)[^)]*\)\s*$", "", text.strip(), flags=re.I)
     return f"{text} {line}"
 
 
@@ -984,11 +988,11 @@ NUDGES = {
     ),
     # The Facebook ad campaign (Thomas, 2026-12-12): they said the ad is theirs, got the offer, went quiet. Mine.
     ("en", "ad"): (
-        "Hey no rush. Want me to send over a few of those animated flyers?",
+        "Hey no rush. Want me to send over a few examples?",
         "No worries if you're busy. If you ever want fresh content for your page, just reply here.",
     ),
     ("es", "ad"): (
-        "Sin prisa. ¿Quiere que le mande unos de esos volantes animados?",
+        "Sin prisa. ¿Quiere que le mande unos ejemplos?",
         "No se preocupe si está ocupado. Si algún día quiere contenido nuevo para su página, contésteme aquí.",
     ),
     ("en", "intro"): (
@@ -1047,7 +1051,10 @@ def fixed_nudge(texts: list[tuple[str, str]], stage: int, name: str | None = Non
     if intro and not replied:
         pair = NUDGES[(lang, "intro" if videos else "ask")]
     else:
-        pair = NUDGES[(lang, "ad" if ad else "warm")] if intro and warming(texts) else NUDGES[(lang, replied)]
+        # Facebook ad: once the offer to send examples went (it carries the stop line), the nudge asks
+        # about the examples again; before it, the plain warm-up nudge.
+        offered = ad and any(d == "out" and (AD_STOP_LINE in b or AD_STOP_LINE_ES in b) for d, b in texts[1:])
+        pair = NUDGES[(lang, "ad" if offered else "warm")] if intro and warming(texts) else NUDGES[(lang, replied)]
     return Nudge(text=pair[min(max(stage, 1), 2) - 1].replace("{name}", name or nudge_name(None, None)))
 
 

@@ -79,7 +79,7 @@ export const AD_POINTS = [
   {
     key: 'offer',
     label: 'Asked to send examples',
-    what: 'They said yes: "I make animated flyers for companies, and I could just use the background of that photo. Mind if I send a few?"',
+    what: 'They said yes: "That ad would really grab attention with some animated words on it. I make animated flyers for businesses. Mind if I send you a few examples?"',
     next: 'answered',
     match: same('offer').match,
   },
