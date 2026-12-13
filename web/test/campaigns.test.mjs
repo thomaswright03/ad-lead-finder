@@ -27,16 +27,18 @@ test('the Facebook ad campaign has its own funnel, Reset and Bottleneck history'
     };
     const adPic = `https://lead-calls-parkless.vercel.app/api/adpic/${'a'.repeat(32)}`;
     const video = 'https://lead-calls-parkless.vercel.app/examples/intro-1.mp4';
-    // Facebook ad: said yes, got the offer, said yes, got the examples, went quiet.
+    // Facebook ad: said yes, answered the social media question, said yes to the offer, got the examples, went quiet.
     await lead('ad-on', 'fbad', [
-      ['out', "Hey, is this your facebook ad? (if you say stop, I'll leave you alone)", adPic],
+      ['out', 'Hey, is this your facebook ad?', adPic],
       ['in', 'yes'],
-      ['out', 'Nice. I make animated flyers for companies, and I could just use the background of that photo. Mind if I send a few?'],
+      ['out', "Nice. How long has your company been on social media? I make content for a living, so I'm just curious."],
+      ['in', 'about 2 years'],
+      ['out', "2 years, nice. Mind if I send you a few examples of the kind of content I make? (if you say stop, I'll leave you alone)"],
       ['in', 'sure'],
-      ['out', 'Here you go. Which of these 3 sticks out to you?', video],
+      ['out', 'Here you go. Which of these do you like?', video],
     ]);
     // Facebook ad: never answered text 1 (its picture must not count as the examples).
-    await lead('ad-quiet', 'fbad', [['out', "Hey, is this your facebook ad? (if you say stop, I'll leave you alone)", adPic]]);
+    await lead('ad-quiet', 'fbad', [['out', 'Hey, is this your facebook ad?', adPic]]);
     // The usual campaign.
     await lead('usual', null, [['out', 'Is this usual?']]);
     const ad = await textSteps(1, 'fbad');
@@ -48,6 +50,7 @@ test('the Facebook ad campaign has its own funnel, Reset and Bottleneck history'
       ad.rows.map((r) => [r.key, r.reached, r.stopped]),
       [
         ['ask', 2, 1],
+        ['social', 1, 0],
         ['offer', 1, 0],
         ['examples', 1, 1],
         ['work', 0, 0],
@@ -77,7 +80,7 @@ test('the Facebook ad campaign has its own funnel, Reset and Bottleneck history'
     assert.ok(!(await funnelHistory()).some((/** @type {any} */ h) => String(h.id) === String(saved.id)));
     const past = await pastFunnel(Number(saved.id));
     assert.equal(past?.campaign, 'Facebook ad');
-    assert.equal(past?.talk.rows[1].key, 'offer');
+    assert.equal(past?.talk.rows[1].key, 'social');
     assert.deepEqual(
       mine(await pointPeople('examples', 1, Number(saved.id))).map((/** @type {any} */ p) => p.business),
       ['ad-on'],
@@ -149,15 +152,15 @@ test('Facebook ad: text 1 is a picture of their own ad; their yes gets the offer
     assert.equal((await get('b'.repeat(32))).status, 404);
     assert.equal((await get('../etc')).status, 404);
 
-    // "Yes": the offer, no videos yet.
+    // "Yes": the question about social media, no videos yet.
     const [{ id: yes }] = await sql`insert into texts (lead_id, phone, direction, body) values (${saved}, ${phones[0]}, 'in', 'Yes') returning id`;
     await handleInbound({ lead, phone: phones[0], body: 'Yes', textId: yes, send });
     assert.equal(sent.length, 2);
     assert.equal(sent[1].body, AD_OFFER_TEXT);
     assert.ok(!sent[1].pictures?.length);
-    // Their answer to the offer goes to the bot (which sends the videos with its pitch).
-    const [{ id: sure }] = await sql`insert into texts (lead_id, phone, direction, body) values (${saved}, ${phones[0]}, 'in', 'sure send them') returning id`;
-    assert.equal(await handleInbound({ lead, phone: phones[0], body: 'sure send them', textId: sure, send }), 'bot_started');
+    // Their answer goes to the bot (which asks to send examples, then sends the videos on their yes).
+    const [{ id: sure }] = await sql`insert into texts (lead_id, phone, direction, body) values (${saved}, ${phones[0]}, 'in', 'about 2 years') returning id`;
+    assert.equal(await handleInbound({ lead, phone: phones[0], body: 'about 2 years', textId: sure, send }), 'bot_started');
 
     // No ad picture at all: refused, nothing sent, nothing marked.
     assert.match((await knowThem(none, 'Thomas Wright', { now: NOON, send, campaign: 'fbad' })).error, /no picture/);
@@ -178,14 +181,15 @@ test('Facebook ad: text 1 is a picture of their own ad; their yes gets the offer
   }
 });
 
-test('Facebook ad wording: lower-case facebook, stop line on text 1, the offer with no stop line', async () => {
-  const { AD_FIRST_TEXT, AD_OFFER_TEXT, askAgain, isAdAsk, isSpanishAsk, AD_FIRST_TEXT_ES, sentExamples } = await import('../lib/consentWords.js');
-  assert.equal(AD_FIRST_TEXT, "Hey, is this your facebook ad? (if you say stop, I'll leave you alone)");
-  assert.equal(AD_OFFER_TEXT, 'Nice. I make animated flyers for companies, and I could just use the background of that photo. Mind if I send a few?');
+test('Facebook ad wording: lower-case facebook, no stop line on text 1 or 2 (it goes on the offer), no exclamation points', async () => {
+  const { AD_FIRST_TEXT, AD_OFFER_TEXT, askAgain, isAdAsk, isSpanishAsk, AD_FIRST_TEXT_ES, AD_OFFER_TEXT_ES, sentExamples } = await import('../lib/consentWords.js');
+  assert.equal(AD_FIRST_TEXT, 'Hey, is this your facebook ad?');
+  assert.equal(AD_OFFER_TEXT, "Nice. How long has your company been on social media? I make content for a living, so I'm just curious.");
+  assert.ok(!/stop/i.test(AD_FIRST_TEXT + AD_OFFER_TEXT + AD_FIRST_TEXT_ES + AD_OFFER_TEXT_ES));
   assert.ok(!/[!]/.test(AD_FIRST_TEXT + AD_OFFER_TEXT));
   assert.ok(isAdAsk(AD_FIRST_TEXT) && isAdAsk(AD_FIRST_TEXT_ES) && !isAdAsk('Is this sunny pools?'));
   assert.ok(isSpanishAsk(AD_FIRST_TEXT_ES));
-  // "Is this Michael?": our name, then the question again, without the stop line a second time.
+  // "Is this Michael?": our name, then the question again.
   assert.equal(askAgain(AD_FIRST_TEXT, 'Thomas Wright', null), "No, it's Thomas. Is this your facebook ad?");
   assert.ok(!sentExamples(['https://x/api/adpic/abc']));
   assert.ok(sentExamples(['https://x/examples/intro-1.mp4']));

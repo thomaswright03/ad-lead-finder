@@ -115,13 +115,14 @@ export const askAgain = (question, from, owner, { spanish = false } = {}) => {
 };
 
 /** The Facebook ad campaign (Thomas, 2026-12-12), next to "I know them": text 1 is a picture of the
- *  business's own Facebook ad (lib/adPicture.js) with his question, "facebook" in lower case and the
- *  stop line on the end. When they say it is theirs, text 2 is the offer below, with no videos; the bot
- *  sends the three videos once they say yes (leadfinder/botprompts.py FB_AD). Fixed wording. */
-export const AD_FIRST_TEXT = "Hey, is this your facebook ad? (if you say stop, I'll leave you alone)";
-export const AD_FIRST_TEXT_ES = '¿Es este su anuncio de facebook? (si dice alto o stop, lo dejo en paz)';
-export const AD_OFFER_TEXT = 'Nice. I make animated flyers for companies, and I could just use the background of that photo. Mind if I send a few?';
-export const AD_OFFER_TEXT_ES = 'Qué bien. Hago volantes animados para empresas, y podría usar el fondo de esa foto. ¿Le puedo mandar unos?';
+ *  business's own Facebook ad (lib/adPicture.js) with his question, "facebook" in lower case. When they
+ *  say it is theirs, text 2 asks how long they have been on social media (AD_OFFER_TEXT, the name kept
+ *  from before). The bot then asks to send examples, with the stop line (Thomas: it goes where the
+ *  service is offered), and sends the three videos on their yes (leadfinder/botprompts.py FB_AD). */
+export const AD_FIRST_TEXT = 'Hey, is this your facebook ad?';
+export const AD_FIRST_TEXT_ES = '¿Es este su anuncio de facebook?';
+export const AD_OFFER_TEXT = "Nice. How long has your company been on social media? I make content for a living, so I'm just curious.";
+export const AD_OFFER_TEXT_ES = 'Qué bien. ¿Cuánto tiempo lleva su empresa en redes sociales? Hago contenido para ganarme la vida, así que tengo curiosidad.';
 /** True for text 1 of the Facebook ad campaign as sent. @param {unknown} wording */
 export const isAdAsk = (wording) => /is this your facebook ad\?|es este su anuncio de facebook/i.test(String(wording || ''));
 /** The campaigns a first text can start (leads.campaign; null is the usual one). */

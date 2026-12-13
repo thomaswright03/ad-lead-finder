@@ -77,9 +77,16 @@ const same = (/** @type {string} */ key) => /** @type {(typeof POINTS)[number]} 
 export const AD_POINTS = [
   { key: 'ask', label: 'Is this your ad?', what: 'Text 1: a picture of their own Facebook ad, asking if it is theirs', next: 'answered', match: '' },
   {
+    key: 'social',
+    label: 'How long on social media?',
+    what: 'They said yes: "Nice. How long has your company been on social media? I make content for a living, so I\'m just curious."',
+    next: 'answered',
+    match: same('social').match,
+  },
+  {
     key: 'offer',
     label: 'Asked to send examples',
-    what: 'They said yes: "I make animated flyers for companies, and I could just use the background of that photo. Mind if I send a few?"',
+    what: 'The bot reacts, then "Mind if I send you a few examples of the kind of content I make?"',
     next: 'answered',
     match: same('offer').match,
   },

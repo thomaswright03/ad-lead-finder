@@ -214,15 +214,24 @@ test('each text campaign has its own points; the picture of their own ad is not 
   assert.equal(campaignOf(null).key, 'warm');
   assert.deepEqual(
     AD_POINTS.map((p) => p.key),
-    ['ask', 'offer', 'examples', 'work', 'email', 'pack'],
+    ['ask', 'social', 'offer', 'examples', 'work', 'email', 'pack'],
   );
   assert.deepEqual(warmAt(AD_POINTS), []); // everyone in this campaign goes through every point
-  assert.equal(examplesAt(AD_POINTS), 3);
+  assert.equal(examplesAt(AD_POINTS), 4);
   const ad = (/** @type {string} */ body, pics = false) => pointOf(body, pics, AD_POINTS);
-  assert.equal(ad("Hey, is this your facebook ad? (if you say stop, I'll leave you alone)"), 1);
-  assert.equal(ad('Nice. I make animated flyers for companies, and I could just use the background of that photo. Mind if I send a few?'), 2);
-  assert.equal(ad('Here you go. Which of these 3 sticks out to you?', true), 3);
-  assert.equal(ad('Good pick. Is your company running any promos or specials right now?'), 4);
+  assert.equal(ad('Hey, is this your facebook ad?'), 1);
+  assert.equal(ad("Nice. How long has your company been on social media? I make content for a living, so I'm just curious."), 2);
+  assert.equal(ad('Qué bien. ¿Cuánto tiempo lleva su empresa en redes sociales? Hago contenido para ganarme la vida, así que tengo curiosidad.'), 2);
+  assert.equal(
+    ad(
+      "3 years, nice. Mind if I send you a few examples of the kind of content I make? I could even use the background from that ad photo. (if you say stop, I'll leave you alone)",
+    ),
+    3,
+  );
+  assert.equal(ad('Here you go. Which of these do you like?', true), 4);
+  assert.equal(ad('Good pick. Is your company running any promos or specials right now?'), 5);
+  // Conversations from before the change (the offer was text 2) still count at the offer.
+  assert.equal(ad('Nice. I make animated flyers for companies, and I could just use the background of that photo. Mind if I send a few?'), 3);
   // The usual campaign is as it was.
   assert.equal(pointOf('Is this sunny pools?'), 1);
   assert.equal(pointOf('x', true), EXAMPLES_AT);

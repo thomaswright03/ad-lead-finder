@@ -1,5 +1,6 @@
 """The Facebook ad text campaign (Thomas, 2026-12-12): text 1 is a picture of the business's own Facebook
-ad with "Hey, is this your facebook ad?", then the offer, then the examples on their yes."""
+ad with "Hey, is this your facebook ad?", then how long on social media, then the bot's offer (with the
+stop line), then the examples on their yes."""
 
 from __future__ import annotations
 
@@ -10,8 +11,9 @@ from PIL import Image
 from leadfinder import textbot as tb
 from leadfinder.pgstore import PgStore, shrink_picture
 
-AD_TEXT = "Hey, is this your facebook ad? (if you say stop, I'll leave you alone)"
-OFFER = "Nice. I make animated flyers for companies, and I could just use the background of that photo. Mind if I send a few?"
+AD_TEXT = "Hey, is this your facebook ad?"
+SOCIAL = "Nice. How long has your company been on social media? I make content for a living, so I'm just curious."
+OLD_AD_TEXT = "Hey, is this your facebook ad? (if you say stop, I'll leave you alone)"  # before 12-12 evening
 
 
 def picture(w: int = 1600, h: int = 1200) -> bytes:
@@ -24,7 +26,7 @@ def test_the_ad_picture_is_not_one_of_our_examples():
     # The bot must not think the examples went out with text 1: the warm-up rules still hold.
     marker = tb.sent_marker(["https://lead-calls-parkless.vercel.app/api/adpic/" + "a" * 32])
     assert marker == tb.AD_PICTURE_SENT
-    texts = [("out", f"{AD_TEXT} {marker}"), ("in", "yes"), ("out", OFFER)]
+    texts = [("out", f"{AD_TEXT} {marker}"), ("in", "yes"), ("out", SOCIAL)]
     assert tb.warming(texts)
     # The examples themselves still read as examples.
     assert tb.sent_marker(["https://x/examples/intro-1.mp4"]) == tb.INTRO_PICTURES_SENT
@@ -33,7 +35,9 @@ def test_the_ad_picture_is_not_one_of_our_examples():
 def test_the_campaign_gets_its_own_instructions():
     fb = tb.instructions("Sunny Pools LLC", intro=True, warm=True, campaign="fbad")
     assert "is this your facebook ad?" in fb
-    assert "background of that photo" in fb
+    assert "How long has your company been on social media?" in fb
+    assert "examples of the kind of content I make" in fb
+    assert "Which of these do you" in fb
     # The usual "I know them" warm-up is unchanged.
     usual = tb.instructions("Sunny Pools LLC", intro=True, warm=True)
     assert "How long have you guys been in business" in usual or "how long they have been in business" in usual
@@ -42,15 +46,37 @@ def test_the_campaign_gets_its_own_instructions():
     assert tb.instructions("Sunny Pools LLC", intro=True, warm=False, campaign="fbad") == tb.instructions("Sunny Pools LLC", intro=True, warm=False)
 
 
-def test_text_1_already_carried_the_stop_line():
-    assert tb.stop_line_given([("out", AD_TEXT)])
+def test_the_stop_line_goes_on_the_offer_not_text_1():
+    # Thomas, 2026-12-12: "put the if you say stop, I'll leave you alone in the 3rd message where the
+    # service is actually offered".
+    chat = [("out", f"{AD_TEXT} {tb.AD_PICTURE_SENT}"), ("in", "yes"), ("out", SOCIAL), ("in", "about 3 years")]
+    assert not tb.stop_line_given(chat)
+    offer = tb.Reply(text="3 years, nice. Mind if I send you a few examples of the kind of content I make?", offer=True)
+    body, videos = tb.warm_up_extras(offer, chat)
+    assert body == "3 years, nice. Mind if I send you a few examples of the kind of content I make? (if you say stop, I'll leave you alone)"
+    assert not videos
+    # A line the AI wrote itself is not doubled.
+    twice = tb.Reply(text="Mind if I send a few? (if you say stop, I'll leave you alone)", offer=True)
+    assert tb.warm_up_extras(twice, chat)[0].count("if you say stop") == 1
+    # The pitch after the offer carries none, and the videos go with it.
+    after = [*chat, ("out", body), ("in", "sure")]
+    assert tb.warm_up_extras(tb.Reply(text="Here you go. Which of these do you like?", pitch=True), after) == ("Here you go. Which of these do you like?", True)
+    # Spanish.
+    es = [("out", "¿Es este su anuncio de facebook?"), ("in", "sí"), ("out", "Qué bien. ¿Cuánto tiempo lleva su empresa en redes sociales?"), ("in", "2 años")]
+    assert tb.warm_up_extras(tb.Reply(text="¿Le puedo mandar unos ejemplos?", offer=True), es, spanish=True)[0].endswith("(si dice alto o stop, lo dejo en paz)")
+    # Conversations from before the change already had it on text 1.
+    assert tb.stop_line_given([("out", OLD_AD_TEXT)])
     assert not tb.stop_line_given([("out", "Is this sunny pools?")])
 
 
 def test_the_campaign_has_its_own_nudge():
-    texts = [("out", f"{AD_TEXT} {tb.AD_PICTURE_SENT}"), ("in", "yes"), ("out", OFFER)]
+    asked = [("out", f"{AD_TEXT} {tb.AD_PICTURE_SENT}"), ("in", "yes"), ("out", SOCIAL)]
+    # Quiet after the social media question: the plain warm-up nudge.
+    assert "curious about your business" in tb.fixed_nudge(asked, 1, "Thomas", intro=True).text
+    # Quiet after the offer: the nudge asks about the examples again.
+    texts = [*asked, ("in", "2 years"), ("out", "Nice. Mind if I send you a few examples? (if you say stop, I'll leave you alone)")]
     n = tb.fixed_nudge(texts, 1, "Thomas", intro=True)
-    assert "animated flyers" in n.text
+    assert n.text == "Hey no rush. Want me to send over a few examples?"
     assert "!" not in n.text
     # Not answered at all: the usual "want me to send over a few examples?" nudge.
     assert "examples" in tb.fixed_nudge(texts[:1], 1, "Thomas", intro=True).text

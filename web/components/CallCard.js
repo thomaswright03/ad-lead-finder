@@ -116,7 +116,7 @@ export default async function CallCard({ lead }) {
       introSent = isAdAsk(consent.wording)
         ? consent.yes_at
           ? 'They answered your Facebook ad text. The bot has the conversation.'
-          : `Your Facebook ad text (a picture of their ad) went out ${fmtTime(consent.asked_at)}. When they say it is theirs, the bot offers to send three Animated examples.`
+          : `Your Facebook ad text (a picture of their ad) went out ${fmtTime(consent.asked_at)}. When they say it is theirs, they are asked how long they have been on social media, then the bot offers three Animated examples.`
         : consent.yes_at
           ? 'They answered your "I know them" text. The bot has the conversation.'
           : `Your "I know them" first text went out ${fmtTime(consent.asked_at)}. When they answer, the bot starts a short chat about their business, then sends the three videos.`;
