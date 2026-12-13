@@ -137,8 +137,9 @@ STOP_LINE = "(if you say stop, we'll leave you alone)"
 # 2026-12-11 5:50 PM); text 2, the warm-up question, has none. Added by code, never left to the AI.
 PITCH_STOP_LINE = "(I have to say this but if you say stop, I'll leave you alone)"
 PITCH_STOP_LINE_ES = "(tengo que decirlo, pero si dice alto o stop, lo dejo en paz)"
-# The Facebook ad campaign's stop line (Thomas, 2026-12-12): on the bot's offer to send examples, where
-# the service is first offered (warm_up_extras). Text 1 carried it until his change the same evening.
+# The Facebook ad campaign's stop line (Thomas, 2026-12-12): on text 2, the fixed offer where the service
+# is first offered (AD_OFFER_TEXT in web/lib/consentWords.js); before his change that evening, on text 1.
+# Either way the bot's offer and pitch need none of their own.
 AD_STOP_LINE = "(if you say stop, I'll leave you alone)"
 AD_STOP_LINE_ES = "(si dice alto o stop, lo dejo en paz)"
 # Text 1 of the Facebook ad campaign, in either language.
@@ -216,10 +217,10 @@ def warm_up_extras(r: Reply, texts: list[tuple[str, str]], spanish: bool = False
     body = no_exclamation_points(body)
     if not (r.offer or r.pitch):
         return body, False
+    ad = bool(texts) and texts[0][0] == "out" and bool(AD_ASK.search(texts[0][1]))
+    if ad and stop_line_given(texts):
+        return body, r.pitch  # the Facebook ad campaign's fixed offer already carried it
     if r.offer or not stop_line_given(texts):
-        # The Facebook ad campaign's offer carries his plainer line (Thomas, 2026-12-12: "put the if you
-        # say stop, I'll leave you alone in the 3rd message where the service is actually offered").
-        ad = bool(texts) and texts[0][0] == "out" and bool(AD_ASK.search(texts[0][1]))
         body = with_pitch_stop_line(body, spanish, ad=ad)
     return body, r.pitch
 
@@ -1050,8 +1051,8 @@ def fixed_nudge(texts: list[tuple[str, str]], stage: int, name: str | None = Non
     if intro and not replied:
         pair = NUDGES[(lang, "intro" if videos else "ask")]
     else:
-        # Facebook ad: before the offer to send examples went, the plain warm-up nudge fits (text 2 asked
-        # about social media); after it, the nudge asks about the examples again.
+        # Facebook ad: once the offer to send examples went (it carries the stop line), the nudge asks
+        # about the examples again; before it, the plain warm-up nudge.
         offered = ad and any(d == "out" and (AD_STOP_LINE in b or AD_STOP_LINE_ES in b) for d, b in texts[1:])
         pair = NUDGES[(lang, "ad" if offered else "warm")] if intro and warming(texts) else NUDGES[(lang, replied)]
     return Nudge(text=pair[min(max(stage, 1), 2) - 1].replace("{name}", name or nudge_name(None, None)))
