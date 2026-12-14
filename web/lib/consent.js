@@ -4,8 +4,8 @@ import { textTables } from './texts';
 // Who may be texted (table text_consents). How it goes since 2026-12-07: a business says yes to
 // texts on a call, and someone marks that on the lead (their name and the time are kept with the
 // tag). Text 1 only asks "is this ...?". It and their answer are stored here, and nothing else goes
-// to the number until they answer. A business that texted first and was never called is still asked
-// to reply YES. The same sentences are in leadfinder/textbot.py, so the bot and the app agree.
+// to the number until they answer. A business that texted first gets nothing from the bot at all
+// (Thomas, 2026-12-14): a person may answer it from Texts. The same sentences are in leadfinder/textbot.py, so the bot and the app agree.
 
 export {
   afterHello,

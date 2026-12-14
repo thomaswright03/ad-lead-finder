@@ -178,10 +178,14 @@ export async function handleInbound({ lead, phone, body, textId, send, from = ''
     await addNote(lead.id, `They texted ${quote(body)} after the bot closed the conversation, so it is open again.`);
   }
   const eligible = tags.includes('ai-outreach-eligible');
+  // They texted us first (we never texted this number): the bot sends them nothing, not even the stop
+  // confirmation (Thomas, 2026-12-14). A stop request is still recorded. A reply from another phone
+  // (`from`) only reaches here when it names a business we texted, so that one is never "first".
+  const wroteFirst = !from && !(await weTextedThem(phone));
   // Checked before the ai-needs-human lockout, so a stop request is recorded even while a person has the thread.
   if (stopReason) {
     await handleStopRequest(lead, tags, body, textId, stopReason, {
-      mode: eligible ? mode : 'off',
+      mode: eligible && !wroteFirst ? mode : 'off',
       send,
       source: tags.includes('ai-needs-human') ? 'reply after a person took over' : mode === 'off' ? 'reply while the bot was off' : 'reply',
     });
@@ -239,8 +243,21 @@ export async function handleInbound({ lead, phone, body, textId, send, from = ''
     const opened = (first || saysYes(said)) && (await recordYes(phone, { body, textId }));
     return openFirst({ lead, phone, consent, body, textId, tags, mode, send, opened, intro, first, eligible });
   }
+  if (wroteFirst) {
+    const [{ n }] = await sql`select count(*)::int as n from texts where phone = ${phone} and direction = 'in'`;
+    if (n <= 1)
+      await addNote(lead.id, `They texted us first: ${quote(body)}. We never texted this number, so the bot did not answer. Answer it yourself from Texts if you want to.`);
+    return 'wrote_first';
+  }
   return afterFirst({ lead, phone, body, textId, tags, mode, eligible, consent });
 }
+
+/** True once we sent this number a text, or asked it the first question ("Is this ...?", "I know them"). @param {string} phone */
+const weTextedThem = async (phone) =>
+  (
+    await sql`select 1 from texts where phone = ${phone} and direction = 'out'
+             union all select 1 from text_consents where phone = ${phone} limit 1`
+  ).length > 0;
 
 /** An "I know them" text 1 sent before 10:45 AM on 2026-12-11 was the intro itself, videos included. @param {string} phone */
 // (Text 1 of the Facebook ad campaign carries a picture too, of their own ad: that one is not an intro.)

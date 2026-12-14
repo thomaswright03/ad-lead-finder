@@ -20,13 +20,11 @@ def test_first_text_asks_if_it_is_them_and_the_second_sends_the_examples():
         assert not tb.says_no(yes), yes
 
 
-def test_permission_request_is_a_follow_up_with_the_fine_print_last():
-    text = tb.consent_request("Ace Fence")
-    assert text.startswith("Hey, it's Wright AI Solutions, thanks for your text. We make ads for local businesses like Ace Fence. Can we text you a few examples and pricing?")
-    assert "call" not in text.lower()  # they texted first and were never called
-    assert "Reply YES" in text and text.endswith(tb.FINE_PRINT) and len(text) <= 320
-    for part in ("marketing texts", "some automated", "Not required to buy", "STOP to opt out"):
-        assert part in text
+def test_a_business_that_texts_first_gets_no_text_from_the_bot():
+    # Thomas, 2026-12-14: no "reply YES" request, no text 1, nothing, when they wrote to us first.
+    assert not hasattr(tb, "NEED_OPENER") and not hasattr(tb, "consent_request")
+    assert "not exists (select 1 from texts t where t.lead_id = l.id)" in " ".join(tb.NEED_HELLO.split())
+    assert "SAID_YES" not in tb.NEED_REPLY and "c.yes_at is not null" in tb.NEED_REPLY
 
 
 def test_stop_in_any_wording():
@@ -483,7 +481,7 @@ def test_the_owners_test_phones_get_a_first_text_without_a_do_not_call_check():
     assert "from dnc_checks" in q and "key = 'test_phones'" in q
     # the check or the test list, never the test list in place of the other conditions
     assert q.index("from dnc_checks") < q.rindex("or right(") < q.index("order by l.id")
-    assert "test_phones" not in tb.NEED_OPENER and "test_phones" not in tb.NEED_REPLY
+    assert "test_phones" not in tb.NEED_REPLY
 
 
 def test_the_payment_text_says_how_long_a_flyer_usually_takes_and_who_to_write_to():

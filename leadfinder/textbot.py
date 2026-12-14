@@ -50,7 +50,6 @@ from .botsql import (
     DIGITS,
     NEED_HELLO,
     NEED_NUDGE,
-    NEED_OPENER,
     NEED_PAID,
     NEED_READING,
     NEED_REPLY,
@@ -262,18 +261,6 @@ def says_no(body: str) -> bool:
     """An answer to text 1 that means "not me" (saysNo in web/lib/consentWords.js)."""
     plain = " ".join(re.sub(r"[^a-z ]", "", (body or "").strip().lower()).split())
     return bool(NOT_THEM.match(plain)) or bool(re.search(r"\b(wrong number|wrong person)\b", body or "", re.I))
-
-
-# The written request for a business that texted this number first and was never called: it asks
-# them to reply YES and ends with the fine print. It must not mention a call, since there was none.
-FINE_PRINT = "(You're agreeing to marketing texts from us, some automated. Not required to buy. Msg & data rates may apply. STOP to opt out.)"
-CONSENT_REQUEST = (
-    "Hey, it's {company}, thanks for your text. We make ads for local businesses like {business}. Can we text you a few examples and pricing? Reply YES and we'll send them.\n\n" + FINE_PRINT
-)
-
-
-def consent_request(business: str) -> str:
-    return CONSENT_REQUEST.format(company=COMPANY, business=short_name(business))
 
 
 def got_two(texts) -> bool:
@@ -1328,9 +1315,6 @@ def work(db, *, ask=ask_claude, nudge=None, check=ask_handoff, phone: str = "", 
     for lead_id, business in db.execute(NEED_HELLO, {"phone": phone, "limit": MAX_OPENERS}).fetchall():
         save_draft(db, lead_id, "hello", hello(business), status)
         done["openers"] += 1
-    for lead_id, business in db.execute(NEED_OPENER, {"phone": phone, "limit": max(0, MAX_OPENERS - done["openers"])}).fetchall():
-        save_draft(db, lead_id, "consent", consent_request(business), status)
-        done["openers"] += 1
 
     # An order taken by text was paid: one fixed confirmation, and the lead is tagged when it goes out.
     for lead_id, oid, email, package in db.execute(NEED_PAID, {"phone": phone, "limit": MAX_REPLIES}).fetchall():
@@ -1431,7 +1415,7 @@ def waiting(db, phone: str = "") -> int:
         return 0
     n = sum(
         len(db.execute(q, {"phone": phone, "limit": cap}).fetchall())
-        for q, cap in ((NEED_READING, MAX_REPLIES), (NEED_HELLO, MAX_OPENERS), (NEED_OPENER, MAX_OPENERS), (NEED_REPLY, MAX_REPLIES), (NEED_NUDGE, MAX_NUDGES), (NEED_PAID, MAX_REPLIES))
+        for q, cap in ((NEED_READING, MAX_REPLIES), (NEED_HELLO, MAX_OPENERS), (NEED_REPLY, MAX_REPLIES), (NEED_NUDGE, MAX_NUDGES), (NEED_PAID, MAX_REPLIES))
     )
     from .emailbot import emails_waiting  # here, not at the top: emailbot imports this module
 

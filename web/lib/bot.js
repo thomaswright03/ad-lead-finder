@@ -130,8 +130,8 @@ async function noteSendFailure(e, by) {
  *
  * Permission: nothing goes to a number until it has answered its first text (lib/consent.js), with
  * two exceptions. `hello` is that first text ("Hey is this ...?"), sent once per number to a business
- * that said yes on a call; `consentRequest` is the older "reply YES" wording, also once (history and
- * the bot's 'consent' drafts for a business that texted first, written by leadfinder/textbot.py). And a
+ * that said yes on a call; `consentRequest` is the older "reply YES" wording, also once (old drafts only:
+ * the bot stopped writing them for a business that texted first on 2026-12-14). And a
  * person (never the bot) may answer a business that texted this number first.
  * `intro` is the owner's "I know them" first question (lib/knowThem.js): a first text like `hello`,
  * with the same checks. Their answer gets his intro with the examples (lib/inbound.js).
