@@ -54,8 +54,6 @@ where {MINE} and length({DIGITS}) >= 10 and {NOT_ASKED}
        or {TEST_PHONE} or {NO_CHECK})
 order by l.id limit %(limit)s"""
 
-# Tagged, but the business texted first and nothing was ever stored for the number: it is asked
-# once, in writing, to reply YES.
 # "I know them": their answer to "Is this ...?" waits for the AI to read it (web/lib/inbound.js).
 NEED_READING = """
 select c.phone, l.id, l.business, c.wording, t.body from text_consents c
@@ -63,12 +61,9 @@ join leads l on l.id = c.lead_id join texts t on t.id = c.reading_text_id
 where c.reading = 'pending' and c.yes_at is null and (%(phone)s = '' or c.phone = %(phone)s)
 order by t.id limit %(limit)s"""
 
-NEED_OPENER = f"""
-select l.id, l.business from leads l
-where {MINE} and length({DIGITS}) >= 10 and {NOT_ASKED}
-  and not exists (select 1 from bot_drafts d where d.lead_id = l.id and d.kind in ('hello', 'consent', 'intro'))
-  and exists (select 1 from texts t where t.lead_id = l.id and t.direction = 'in')
-order by l.id limit %(limit)s"""
+# A business that texts us first (we never texted that number) gets no text from the bot at all, not
+# even a request to reply YES (Thomas, 2026-12-14). NEED_HELLO leaves out any lead with a text on file,
+# so it is never sent text 1 on its own either: a person can answer it from the Texts box.
 
 NEED_REPLY = f"""
 select l.id, l.business, last.id, extract(epoch from now() - last.created_at) / 3600 from leads l {LAST}
