@@ -105,6 +105,10 @@ test('auto "I know them" sends as the bot, off by default, counts only its own, 
       values (${`${tag}-bare`}, 'No Picture Co', 'call', ${`6025${end}099`}, 'new', true, 2000000) returning id`;
     ids.push(bare.id);
     uniq.push(`6025${end}099`);
+    // A Craigslist lead with no picture (Facebook Campaign 2.0, Thomas 2026-12-14): still taken, text only.
+    const [cl] = await sql`insert into leads (page_id, business, kind, phone, status, local_number, lazy_score, source)
+      values (${`cl:${tag}`}, 'Tile Install Pro', 'call', ${`6025${end}098`}, 'new', true, 1, 'craigslist') returning id`;
+    uniq.push(`6025${end}098`);
     await sql`insert into dnc_checks (phone, listed) select unnest(${uniq}::text[]), false on conflict (phone) do update set listed = false, checked_at = now()`;
     // The line check is a paid Twilio lookup: these numbers are known cell phones.
     await sql`insert into line_checks (phone, line_type) select unnest(${uniq}::text[]), 'mobile' on conflict (phone) do update set line_type = 'mobile'`;
@@ -122,7 +126,7 @@ test('auto "I know them" sends as the bot, off by default, counts only its own, 
     assert.equal(sent[0].body, 'Hey, is this your facebook ad?');
     assert.match(sent[0].pictures[0], /\/api\/adpic\/[0-9a-f]{32}$/);
     const [{ campaign }] = await sql`select campaign from leads where id = ${ids[0]}`;
-    assert.equal(campaign, 'fbad');
+    assert.equal(campaign, 'fbad2');
     const [act] = await sql`select by from activities where lead_id = ${ids[0]} and outcome = 'know_them'`;
     assert.match(act.by, /^Bot/);
     const [t] = await sql`select sent_by from texts where lead_id = ${ids[0]}`;
@@ -155,10 +159,19 @@ test('auto "I know them" sends as the bot, off by default, counts only its own, 
     assert.equal(capped.sent, 0);
     // The lead with no picture of its ad never got a text.
     assert.ok(!sent.some((x) => x.to === `6025${end}099`));
-    // Paused with the switch: nothing.
+    // Once the Facebook leads are used up, the Craigslist lead is next: its own question, no picture.
     await sql`delete from bot_settings where key = 'first_text_cap'`;
+    await sql`update leads set status = 'contacted' where id = any(${ids}::bigint[])`;
+    assert.equal((await autoKnowStep({ now: new Date(`${day}T09:11:05-07:00`), send })).sent, 1);
+    const last = sent[sent.length - 1];
+    assert.equal(last.to, `6025${end}098`);
+    assert.equal(last.body, 'Hey, is this your Craigslist ad?');
+    assert.equal((last.pictures || []).length, 0);
+    const [clRow] = await sql`select campaign from leads where id = ${cl.id}`;
+    assert.equal(clRow.campaign, 'fbad2');
+    // Paused with the switch: nothing.
     await setAutoKnow(false, 'test');
-    assert.equal((await autoKnowStep({ now: new Date(`${day}T09:11:05-07:00`), send })).on, false);
+    assert.equal((await autoKnowStep({ now: new Date(`${day}T09:16:05-07:00`), send })).on, false);
   } finally {
     await sql.end();
     await admin.unsafe(`drop database if exists ${dbName} with (force)`);
