@@ -91,10 +91,32 @@ export const AD_POINTS = [
   same('pack'),
 ].map((p) => ({ ...p, warm: false }));
 
+// Facebook Campaign 2.0 (Thomas, 2026-12-14): the same text 1 (a Craigslist lead's names Craigslist); on a
+// yes, text 2 is one example video and "Would this be a good phone number to put on it?"; then the order chat.
+export const AD2_POINTS = [
+  { key: 'ask', label: 'Is this your ad?', what: 'Text 1: a picture of their own Facebook (or Craigslist) ad, asking if it is theirs', next: 'answered', match: '' },
+  {
+    key: 'examples',
+    label: 'Example + "good number?"',
+    what: 'They said yes: "I want to make this ad pop for you. I make animated flyers for businesses, here\'s an example. I\'d love to make one for you and your business. Would this be a good phone number to put on it?" with one example video',
+    next: 'answered',
+    match: `phone number to put on|n[uú]mero de tel[eé]fono para ponerle|${same('examples').match}`,
+  },
+  same('work'),
+  same('email'),
+  same('pack'),
+].map((p) => ({ ...p, warm: false }));
+
 /** The text campaigns, each with its own funnel and Bottleneck history on Results. 'warm' is the usual one. */
 export const CAMPAIGNS = [
   { key: 'warm', label: 'Is this COMPANY?', what: '"Is this COMPANY NAME?", a short chat about their business, then the examples', points: POINTS },
   { key: 'fbad', label: 'Facebook ad', what: 'A picture of their own Facebook ad, "Is this your facebook ad?", then the examples', points: AD_POINTS },
+  {
+    key: 'fbad2',
+    label: 'Facebook Campaign 2.0',
+    what: 'A picture of their own ad, "Is this your facebook (or Craigslist) ad?", then one example and "Would this be a good phone number to put on it?"',
+    points: AD2_POINTS,
+  },
 ];
 /** The campaign for a key from a link or form; anything unknown is the usual one. @param {unknown} key */
 export const campaignOf = (key) => CAMPAIGNS.find((c) => c.key === key) || CAMPAIGNS[0];

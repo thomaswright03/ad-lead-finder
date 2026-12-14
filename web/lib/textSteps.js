@@ -92,7 +92,7 @@ export async function funnelHistory(campaign = 'warm') {
 function conversations(days, since, until = null, campaign = 'warm') {
   const c = campaignOf(campaign);
   const from = sql`(${today()}::date - ${days - 1}::int)`;
-  const mine = c.key === 'warm' ? sql`coalesce(ld.campaign, '') <> 'fbad'` : sql`ld.campaign = ${c.key}`;
+  const mine = c.key === 'warm' ? sql`coalesce(ld.campaign, '') not in ('fbad', 'fbad2')` : sql`ld.campaign = ${c.key}`;
   const firsts = sql`
     select t.lead_id from texts t join leads ld on ld.id = t.lead_id where t.direction = 'out' and ${mine}
     group by t.lead_id having (min(t.created_at) at time zone ${TZ})::date >= ${from}

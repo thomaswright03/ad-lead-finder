@@ -15,7 +15,18 @@ import {
   saysNo,
   saysYes,
 } from './consent';
-import { AD_CAMPAIGN, AD_OFFER_TEXT, AD_OFFER_TEXT_ES, AD_PICTURE_PATH, isSpanishAsk } from './consentWords.js';
+import {
+  AD2_CAMPAIGN,
+  AD2_EXAMPLE,
+  AD2_OFFER_TEXT,
+  AD2_OFFER_TEXT_ES,
+  AD_CAMPAIGN,
+  AD_OFFER_TEXT,
+  AD_OFFER_TEXT_ES,
+  AD_PICTURE_PATH,
+  introPictures,
+  isSpanishAsk,
+} from './consentWords.js';
 import { introTemplate } from './knowThem';
 import { sql, today } from './db';
 import { mailOwner } from './mail';
@@ -295,9 +306,13 @@ async function openFirst({ lead, phone, consent, body, textId, tags, mode, send,
       // the bot chats about their business first and sends the videos with its pitch (Thomas, 2026-12-12).
       // The Facebook ad campaign (Thomas, 2026-12-12): they said the ad is theirs, so text 2 is the offer
       // to send a few examples, with no videos; the bot sends them on their yes.
-      const adOffer = spanish ? AD_OFFER_TEXT_ES : AD_OFFER_TEXT;
+      // Facebook Campaign 2.0 (Thomas, 2026-12-14): text 2 is his wording with ONE example video, the
+      // Poster, and asks if this number goes on their flyer; the bot then takes the order.
+      const two = intro && own?.campaign === AD2_CAMPAIGN;
+      const adOffer = two ? (spanish ? AD2_OFFER_TEXT_ES : AD2_OFFER_TEXT) : spanish ? AD_OFFER_TEXT_ES : AD_OFFER_TEXT;
+      const example = two ? introPictures().filter((u) => u.endsWith(`/${AD2_EXAMPLE}`)) : [];
       const next =
-        intro && own?.campaign === AD_CAMPAIGN
+        intro && (own?.campaign === AD_CAMPAIGN || two)
           ? asksWhoThisIs(body)
             ? withName(adOffer, consent.asked_by, own?.owner, { spanish })
             : adOffer
@@ -309,11 +324,11 @@ async function openFirst({ lead, phone, consent, body, textId, tags, mode, send,
               ? afterHello(consent.asked_by, own?.owner, { spanish })
               : afterYes({ spanish });
       if (mode === 'on') {
-        const res = await deliver(lead.id, next, { by: 'Bot', pictures: first && !intro ? examplePictures() : [], ...(send && { send }) });
+        const res = await deliver(lead.id, next, { by: 'Bot', pictures: two ? example : first && !intro ? examplePictures() : [], ...(send && { send }) });
         if (res.ok) await addTag(lead.id, 'ai-outreach-sent');
       } else {
         await sql`insert into bot_drafts (lead_id, kind, body, status, reply_to, after)
-                  values (${lead.id}, 'reply', ${next}, 'draft', ${textId}, ${first && !intro ? sql.json({ pictures: true }) : null})`;
+                  values (${lead.id}, 'reply', ${next}, 'draft', ${textId}, ${two ? sql.json({ example: AD2_EXAMPLE }) : first && !intro ? sql.json({ pictures: true }) : null})`;
       }
       return 'consent_recorded';
     }

@@ -22,6 +22,19 @@ export function isFacebookPicture(url) {
   }
 }
 
+/** True for a picture address on Craigslist's picture server (a Craigslist lead's ad picture, Facebook Campaign 2.0). @param {unknown} url */
+export function isCraigslistPicture(url) {
+  try {
+    const u = new URL(String(url || ''));
+    return u.protocol === 'https:' && u.hostname.toLowerCase() === 'images.craigslist.org';
+  } catch {
+    return false;
+  }
+}
+
+/** A picture address we may fetch a lead's ad picture from. @param {unknown} url */
+export const isAdPicture = (url) => isFacebookPicture(url) || isCraigslistPicture(url);
+
 /**
  * The lead's saved ad picture, or a new copy from its ad address. '' when there is none.
  * @param {{ id: number, ad_image_url?: string | null }} lead
@@ -30,7 +43,7 @@ export function isFacebookPicture(url) {
 export async function adPictureToken(lead, { fetcher = fetch } = {}) {
   const [have] = await sql`select token from lead_pictures where lead_id = ${lead.id} order by created_at limit 1`;
   if (have) return String(have.token);
-  if (!isFacebookPicture(lead.ad_image_url)) return '';
+  if (!isAdPicture(lead.ad_image_url)) return '';
   try {
     const res = await fetcher(String(lead.ad_image_url), { redirect: 'error', signal: AbortSignal.timeout(10_000) });
     const type = String(res.headers.get('content-type') || '')

@@ -112,7 +112,12 @@ export const withName = (text, from, owner, { spanish = false } = {}) => {
  */
 export const askAgain = (question, from, owner, { spanish = false } = {}) => {
   const name = firstName(from) || firstName(owner) || firstName(process.env.TEXT_SENDER || 'Thomas') || 'Thomas';
-  const again = isAdAsk(question) ? (spanish ? '¿Es este su anuncio de facebook?' : 'Is this your facebook ad?') : String(question || '').trim();
+  const cl = /craigslist/i.test(String(question || ''));
+  const again = isAdAsk(question)
+    ? spanish
+      ? `¿Es este su anuncio de ${cl ? 'Craigslist' : 'facebook'}?`
+      : `Is this your ${cl ? 'Craigslist' : 'facebook'} ad?`
+    : String(question || '').trim();
   return `${spanish ? `No, soy ${name}.` : `No, it's ${name}.`} ${again}`;
 };
 
@@ -127,10 +132,30 @@ export const AD_OFFER_TEXT =
   "Nice. That ad would really grab attention with some animated words on it. I make animated flyers for businesses. Mind if I send you a few examples? (if you say stop, I'll leave you alone)";
 export const AD_OFFER_TEXT_ES =
   'Qué bien. Ese anuncio llamaría mucho la atención con unas palabras animadas. Hago volantes animados para negocios. ¿Le puedo mandar unos ejemplos? (si dice alto o stop, lo dejo en paz)';
-/** True for text 1 of the Facebook ad campaign as sent. @param {unknown} wording */
-export const isAdAsk = (wording) => /is this your facebook ad\?|es este su anuncio de facebook/i.test(String(wording || ''));
+/** True for text 1 of either Facebook ad campaign as sent (a Craigslist lead's names Craigslist). @param {unknown} wording */
+export const isAdAsk = (wording) => /is this your (facebook|craigslist) ad\?|es este su anuncio de (facebook|craigslist)/i.test(String(wording || ''));
 /** The campaigns a first text can start (leads.campaign; null is the usual one). */
 export const AD_CAMPAIGN = 'fbad';
+
+/** Facebook Campaign 2.0 (Thomas, 2026-12-14; the first one's text 2 lost 82%): text 1 is the same picture
+ *  of their own ad and question, but a Craigslist lead's names Craigslist (adFirstText). When they say it
+ *  is theirs, text 2 is his wording, exactly, with ONE example video (the Poster, AD2_EXAMPLE); a yes to
+ *  its phone question puts the number we text on the flyer, and the bot goes on with the order. */
+export const AD2_CAMPAIGN = 'fbad2';
+export const AD2_OFFER_TEXT =
+  "I want to make this ad pop for you. I make animated flyers for businesses, here's an example. I'd love to make one for you and your business. Would this be a good phone number to put on it? (if you say stop, I'll leave you alone)";
+export const AD2_OFFER_TEXT_ES =
+  'Quiero que este anuncio llame la atención. Hago volantes animados para negocios, aquí tiene un ejemplo. Me encantaría hacerle uno para usted y su negocio. ¿Este sería un buen número de teléfono para ponerle? (si dice alto o stop, lo dejo en paz)';
+/** The one example that goes with that text 2: the Poster video (the first of the three). */
+export const AD2_EXAMPLE = 'intro-1.mp4';
+/** The ad campaigns (both start with a picture of the lead's own ad). @param {unknown} campaign */
+export const isAdCampaign = (campaign) => campaign === AD_CAMPAIGN || campaign === AD2_CAMPAIGN;
+/** Text 1 of an ad campaign for a lead from this place ('craigslist' or anything else for Facebook). @param {string} platform @param {boolean} [spanish] */
+export const adFirstText = (platform, spanish = false) => {
+  const cl = platform === 'craigslist';
+  if (spanish) return cl ? '¿Es este su anuncio de Craigslist?' : AD_FIRST_TEXT_ES;
+  return cl ? 'Hey, is this your Craigslist ad?' : AD_FIRST_TEXT;
+};
 /** Where a lead's ad picture is served for Twilio (app/api/adpic). Not one of our examples. */
 export const AD_PICTURE_PATH = '/api/adpic/';
 /** True when the pictures sent with a text include our examples (not only the lead's own ad picture). @param {unknown} pictures */

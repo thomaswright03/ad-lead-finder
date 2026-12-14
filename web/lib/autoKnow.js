@@ -75,6 +75,7 @@ async function candidates(now, limit = 40) {
       and not exists (select 1 from text_consents c where c.phone = ${digits})
       and not exists (select 1 from texts t where t.phone = ${digits})
       and not exists (select 1 from bot_drafts d where d.lead_id = l.id and d.status in ('draft', 'queued', 'sending'))
+      and coalesce(l.source, '') <> 'craigslist' and l.page_id not like 'cl:%'
       and (exists (select 1 from lead_pictures p where p.lead_id = l.id) or coalesce(l.ad_image_url, '') ~ '^https://[^/]*\\.fbcdn\\.net/')
     order by exists (select 1 from lead_pictures p where p.lead_id = l.id) desc, l.local_number desc, l.lazy_score desc, l.found_at asc
     limit ${limit}`;
