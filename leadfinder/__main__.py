@@ -149,6 +149,10 @@ class Run:
         keeps finding nothing (before, those were never recorded and were tried first on every run)."""
         self.by_query[query]  # noqa: B018 -- touching the defaultdict creates the entry
 
+    def forget_search(self, query: str) -> None:
+        """A search that showed nothing because Facebook served a blank page: not recorded at all."""
+        self.by_query.pop(query, None)
+
     def skip_search(self, query: str) -> bool:
         """True for a keyword's non-probe search when its probe search showed no ads: in this run, or on
         every earlier run (``self.empty_probes``, set from lead_searches)."""
@@ -555,6 +559,8 @@ def main() -> None:
             on_ads=run.handle,
             on_query=run.note_search,
             skip=run.skip_search,
+            forget=run.forget_search,
+            canary=sc.get("canary_search") or "",
             pause_between_queries=tuple(sc.get("pause_between_searches") or (6.0, 12.0)),
             scroll_delay=tuple(sc.get("scroll_delay") or (1.2, 2.5)),
             start_window_days=tuple(sc["start_date_window_days"]) if sc.get("start_date_window_days") else None,

@@ -279,6 +279,9 @@ async def scrape_all(
     on_ads: Callable[[list[Ad], Page], Awaitable[bool]] | None = None,
     on_query: Callable[[str], None] | None = None,
     skip: Callable[[str], bool] | None = None,
+    forget: Callable[[str], None] | None = None,
+    canary: str = "",
+    canary_after: int = 10,
 ) -> list[Ad]:
     """Run searches in one browser session, pausing between them.
 
@@ -290,7 +293,11 @@ async def scrape_all(
     ``on_query`` is told each search that loaded, even one that showed no ads, so a search that
     finds nothing is remembered too (a failed or blocked search is not).
     ``skip`` is asked before each search; True passes it over with no request and no pause (a trade whose
-    Phoenix search showed no ads)."""
+    Phoenix search showed no ads).
+    ``canary``: after ``canary_after`` searches in a row with no ads, search this one, which always shows
+    ads. If it shows none too, Facebook is serving blank pages (2026-12-14 4:34 AM: 134 searches in a row
+    showed nothing, even "auto glass Phoenix"): the run stops, and ``forget`` is told each search of that
+    blank stretch, so none is remembered as empty (which would rest it, and skip its trade's other cities)."""
     all_ads: dict[str, Ad] = {}
     async with async_playwright() as p:
         browser = await p.chromium.launch(headless=headless, executable_path=chromium_path or None)
@@ -301,14 +308,24 @@ async def scrape_all(
         # Every page load and data request to facebook.com counts against the owner's Meta limit (meta.py).
         context.on("request", lambda req: meta.BUDGET.count() if is_meta_request(req.url, req.resource_type) else None)
         page = await context.new_page()
+        blank: list[str] = []  # this run's latest searches in a row that showed no ads
         for i, q in enumerate(queries):
             if skip and skip(q):
                 continue
             try:
+                if canary and len(blank) >= canary_after:
+                    if not await scrape_query(page, canary, country=country, max_ads=5, scroll_delay=scroll_delay):
+                        for b in blank:
+                            if forget:
+                                forget(b)
+                        raise LoginWallError(f"{len(blank)} searches in a row and {canary!r} showed no ads: Facebook is serving blank pages")
+                    blank = []
+                    await asyncio.sleep(random.uniform(*pause_between_queries))
                 new = []
                 found = await scrape_query(page, q, country=country, max_ads=max_ads_per_query, scroll_delay=scroll_delay, start_window_days=start_window_days)
                 if slices:
                     found = await search_slices(page, q, found, slices, country=country, max_ads=max_ads_per_query, scroll_delay=scroll_delay)
+                blank = [] if found else [*blank, q]
                 for ad in found:
                     if ad.ad_archive_id not in all_ads:
                         all_ads[ad.ad_archive_id] = ad

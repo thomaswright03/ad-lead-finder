@@ -44,7 +44,10 @@ def test_empty_searches_reads_the_history():
     try:
         store.db.execute("delete from lead_searches where query like 'zz %%'")
         store.record_searches({"zz none Phoenix": {}, "zz some Phoenix": {"ads": 4}})
-        assert store.empty_searches({"zz none Phoenix", "zz some Phoenix", "zz never Phoenix"}) == {"zz none Phoenix"}
+        both = {"zz none Phoenix", "zz some Phoenix", "zz never Phoenix"}
+        assert store.empty_searches(both) == set(), "one empty run is not enough (it may have been a blank page)"
+        store.record_searches({"zz none Phoenix": {}, "zz some Phoenix": {}})
+        assert store.empty_searches(both) == {"zz none Phoenix"}
         assert store.empty_searches(set()) == set()
     finally:
         store.db.execute("delete from lead_searches where query like 'zz %%'")

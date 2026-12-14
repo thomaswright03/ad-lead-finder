@@ -171,10 +171,12 @@ class PgStore:
         return sorted((q for q in queries if not dead(q) and q not in resting), key=key)
 
     def empty_searches(self, queries: set[str]) -> set[str]:
-        """Of these searches, the ones that ran and never showed an ad (lead_searches.ads is the total of all runs)."""
+        """Of these searches, the ones that ran at least twice and never showed an ad (lead_searches.ads is the
+        total of all runs). Twice: one blank run (Facebook serving empty pages, 2026-12-14) must not mark a
+        trade's Phoenix search empty for good and skip all its other cities."""
         if not queries:
             return set()
-        rows = self.db.execute("select query from lead_searches where query = any(%s) and runs > 0 and ads = 0", (list(queries),))
+        rows = self.db.execute("select query from lead_searches where query = any(%s) and runs > 1 and ads = 0", (list(queries),))
         return {r[0] for r in rows}
 
     def record_searches(self, by_query: dict) -> None:
