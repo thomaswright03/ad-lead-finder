@@ -260,11 +260,13 @@ export default async function Queue({ kind }) {
                         <span className="list-main">
                           <b>
                             {l.business}
-                            <SourceTag lead={l} />
                             <SpanishMark lead={l} />
                             {clock?.afterHours && <span className="after-hours-star" role="img" aria-label={AFTER_HOURS_LABEL} />}
                           </b>
-                          <small>{[l.trade, l.city].filter(Boolean).join(', ')}</small>
+                          <small>
+                            <SourceTag lead={l} />
+                            {[l.trade, l.city].filter(Boolean).join(', ')}
+                          </small>
                         </span>
                         <span className="list-side">
                           {clock && <LeadTime zone={clock.zone} first={`${clock.time} ${clock.abbr}`} late={clock.afterHours} why={clock.why} />}

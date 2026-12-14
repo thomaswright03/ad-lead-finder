@@ -1223,7 +1223,7 @@ main.inbox {
 .src-tag {
   display: inline-block;
   vertical-align: middle;
-  margin-left: var(--space-2);
+  margin-right: var(--space-2);
   font-size: var(--fs-2xs);
   font-weight: 700;
   padding: var(--space-half) var(--space-2);

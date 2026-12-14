@@ -138,11 +138,13 @@ export default async function CallCard({ lead }) {
         <div>
           <h2>
             <Link href={`/leads/${lead.ref}`}>{lead.business}</Link>
-            <SourceTag lead={lead} />
             <SpanishMark lead={lead} />
             {late && <span className="after-hours-star" role="img" title={AFTER_HOURS_LABEL} aria-label={AFTER_HOURS_LABEL} />}
           </h2>
-          <p className="muted">{[lead.trade, lead.city].filter(Boolean).join(' · ')}</p>
+          <p className="muted">
+            <SourceTag lead={lead} />
+            {[lead.trade, lead.city].filter(Boolean).join(' · ')}
+          </p>
           {clock && (
             <p className="cc-clock">
               <LeadTime zone={clock.zone} first={`${clock.time} ${clock.abbr}`} late={late} mark={false} why={clock.why} />

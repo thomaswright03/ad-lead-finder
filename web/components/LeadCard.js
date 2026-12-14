@@ -39,10 +39,12 @@ export default async function LeadCard({ lead }) {
         <div>
           <h2>
             <Link href={`/leads/${lead.ref}`}>{lead.business}</Link>
-            <SourceTag lead={lead} />
             <SpanishMark lead={lead} />
           </h2>
-          <p className="muted">{facts.join(' · ')}</p>
+          <p className="muted">
+            <SourceTag lead={lead} />
+            {facts.join(' · ')}
+          </p>
         </div>
         <span className={`pill s-${lead.status}`}>{STATUSES[lead.status] || lead.status}</span>
       </header>
