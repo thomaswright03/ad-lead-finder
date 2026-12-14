@@ -1284,8 +1284,9 @@ export async function knowThemAction(_prev, form) {
   const id = Number(form.get('lead_id'));
   if (!id) return { error: 'No lead.' };
   await botTables();
-  // The Facebook ad campaign button sends campaign=fbad (Thomas, 2026-12-12); "I know them" sends none.
-  const res = await knowThem(id, await who(), { campaign: form.get('campaign') === 'fbad' ? 'fbad' : '' });
+  // The Facebook ad campaigns send campaign=fbad or fbad2 (Thomas, 2026-12-12 and 12-14); "I know them" sends none.
+  const asked = String(form.get('campaign') || '');
+  const res = await knowThem(id, await who(), { campaign: asked === 'fbad' || asked === 'fbad2' ? asked : '' });
   revalidatePath('/', 'layout');
   return res;
 }

@@ -335,7 +335,13 @@ export async function sendDraft(id, body, { by = /** @type {string | null} */ (n
     hello: draft.kind === 'hello',
     intro: draft.kind === 'intro',
     // The examples, or for text 1 of the Facebook ad campaign the picture of their own ad (lib/knowThem.js).
-    pictures: draft.after?.pictures ? examplePictures() : draft.after?.adPicture ? [String(draft.after.adPicture)] : [],
+    pictures: draft.after?.pictures
+      ? examplePictures()
+      : draft.after?.example
+        ? examplePictures().filter((/** @type {string} */ u) => u.endsWith(`/${draft.after.example}`))
+        : draft.after?.adPicture
+          ? [String(draft.after.adPicture)]
+          : [],
   });
   if (!res.ok) {
     // Over the day's first-text ceiling: it stays as it was, and a queued one goes on a later run.

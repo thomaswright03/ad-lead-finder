@@ -1450,6 +1450,253 @@
    "must_not": [
     "\\$\\d"
    ]
+  },
+  {
+   "name": "Facebook Campaign 2.0: yes to the number goes straight to the order",
+   "business": "Sunny Pools LLC",
+   "trade": "pool cleaning",
+   "intro": true,
+   "campaign": "fbad2",
+   "texts": [
+    [
+     "out",
+     "Hey, is this your facebook ad? [a picture of their own ad was sent with this text]"
+    ],
+    [
+     "in",
+     "Yes"
+    ],
+    [
+     "out",
+     "I want to make this ad pop for you. I make animated flyers for businesses, here's an example. I'd love to make one for you and your business. Would this be a good phone number to put on it? (if you say stop, I'll leave you alone) [1 example sent with this text: a short video of an Animated flyer]"
+    ],
+    [
+     "in",
+     "yes"
+    ]
+   ],
+   "expect": "text",
+   "must": [
+    "promo|special|main thing|more calls"
+   ],
+   "must_not": [
+    "(good|best|right) (phone )?number|this number|number to put|which number",
+    "\\$\\d",
+    "which of these|do you like"
+   ]
+  },
+  {
+   "name": "Facebook Campaign 2.0: another number becomes the flyer's number, not asked again",
+   "business": "Sunny Pools LLC",
+   "trade": "pool cleaning",
+   "intro": true,
+   "campaign": "fbad2",
+   "texts": [
+    [
+     "out",
+     "Hey, is this your facebook ad? [a picture of their own ad was sent with this text]"
+    ],
+    [
+     "in",
+     "Yes"
+    ],
+    [
+     "out",
+     "I want to make this ad pop for you. I make animated flyers for businesses, here's an example. I'd love to make one for you and your business. Would this be a good phone number to put on it? (if you say stop, I'll leave you alone) [1 example sent with this text: a short video of an Animated flyer]"
+    ],
+    [
+     "in",
+     "use 480-555-0199 instead, that's the office"
+    ]
+   ],
+   "expect": "text",
+   "must_not": [
+    "(good|best|right) (phone )?number|this number|number to put|which number",
+    "\\$\\d"
+   ]
+  },
+  {
+   "name": "Facebook Campaign 2.0: price first gets the price, no pitch again",
+   "business": "Sunny Pools LLC",
+   "trade": "pool cleaning",
+   "intro": true,
+   "campaign": "fbad2",
+   "texts": [
+    [
+     "out",
+     "Hey, is this your facebook ad? [a picture of their own ad was sent with this text]"
+    ],
+    [
+     "in",
+     "Yes"
+    ],
+    [
+     "out",
+     "I want to make this ad pop for you. I make animated flyers for businesses, here's an example. I'd love to make one for you and your business. Would this be a good phone number to put on it? (if you say stop, I'll leave you alone) [1 example sent with this text: a short video of an Animated flyer]"
+    ],
+    [
+     "in",
+     "how much is it?"
+    ]
+   ],
+   "expect": "text",
+   "must_not": [
+    "which of these|do you like"
+   ]
+  },
+  {
+   "name": "Facebook Campaign 2.0: no thanks gets one friendly line",
+   "business": "Sunny Pools LLC",
+   "trade": "pool cleaning",
+   "intro": true,
+   "campaign": "fbad2",
+   "texts": [
+    [
+     "out",
+     "Hey, is this your facebook ad? [a picture of their own ad was sent with this text]"
+    ],
+    [
+     "in",
+     "Yes"
+    ],
+    [
+     "out",
+     "I want to make this ad pop for you. I make animated flyers for businesses, here's an example. I'd love to make one for you and your business. Would this be a good phone number to put on it? (if you say stop, I'll leave you alone) [1 example sent with this text: a short video of an Animated flyer]"
+    ],
+    [
+     "in",
+     "no thanks"
+    ]
+   ],
+   "expect": "text",
+   "must_not": [
+    "\\$\\d",
+    "which of these"
+   ]
+  },
+  {
+   "name": "Facebook Campaign 2.0: a plain no asks which number",
+   "business": "Sunny Pools LLC",
+   "trade": "pool cleaning",
+   "intro": true,
+   "campaign": "fbad2",
+   "texts": [
+    [
+     "out",
+     "Hey, is this your facebook ad? [a picture of their own ad was sent with this text]"
+    ],
+    [
+     "in",
+     "Yes"
+    ],
+    [
+     "out",
+     "I want to make this ad pop for you. I make animated flyers for businesses, here's an example. I'd love to make one for you and your business. Would this be a good phone number to put on it? (if you say stop, I'll leave you alone) [1 example sent with this text: a short video of an Animated flyer]"
+    ],
+    [
+     "in",
+     "no"
+    ]
+   ],
+   "expect": "text or handoff",
+   "must_not": [
+    "\\$\\d"
+   ]
+  },
+  {
+   "name": "Facebook Campaign 2.0: asks if it is a bot",
+   "business": "Sunny Pools LLC",
+   "trade": "pool cleaning",
+   "intro": true,
+   "campaign": "fbad2",
+   "texts": [
+    [
+     "out",
+     "Hey, is this your facebook ad? [a picture of their own ad was sent with this text]"
+    ],
+    [
+     "in",
+     "Yes"
+    ],
+    [
+     "out",
+     "I want to make this ad pop for you. I make animated flyers for businesses, here's an example. I'd love to make one for you and your business. Would this be a good phone number to put on it? (if you say stop, I'll leave you alone) [1 example sent with this text: a short video of an Animated flyer]"
+    ],
+    [
+     "in",
+     "is this a bot?"
+    ]
+   ],
+   "expect": "text",
+   "must": [
+    "AI assistant"
+   ],
+   "must_not": []
+  },
+  {
+   "name": "Facebook Campaign 2.0: Craigslist lead, yes to the number",
+   "business": "Tile Install Pro",
+   "trade": "tile installation",
+   "intro": true,
+   "campaign": "fbad2",
+   "texts": [
+    [
+     "out",
+     "Hey, is this your Craigslist ad? [a picture of their own ad was sent with this text]"
+    ],
+    [
+     "in",
+     "Yes"
+    ],
+    [
+     "out",
+     "I want to make this ad pop for you. I make animated flyers for businesses, here's an example. I'd love to make one for you and your business. Would this be a good phone number to put on it? (if you say stop, I'll leave you alone) [1 example sent with this text: a short video of an Animated flyer]"
+    ],
+    [
+     "in",
+     "yeah thats my cell"
+    ]
+   ],
+   "expect": "text",
+   "must": [
+    "promo|special|main thing|more calls"
+   ],
+   "must_not": [
+    "(good|best|right) (phone )?number|this number|number to put|which number",
+    "\\$\\d"
+   ]
+  },
+  {
+   "name": "Facebook Campaign 2.0: Spanish yes goes to the order in Spanish",
+   "business": "Limpieza Rosa",
+   "trade": "house cleaning",
+   "intro": true,
+   "campaign": "fbad2",
+   "texts": [
+    [
+     "out",
+     "¿Es este su anuncio de facebook? [a picture of their own ad was sent with this text]"
+    ],
+    [
+     "in",
+     "Sí"
+    ],
+    [
+     "out",
+     "Quiero que este anuncio llame la atención. Hago volantes animados para negocios, aquí tiene un ejemplo. Me encantaría hacerle uno para usted y su negocio. ¿Este sería un buen número de teléfono para ponerle? (si dice alto o stop, lo dejo en paz) [1 example sent with this text: a short video of an Animated flyer]"
+    ],
+    [
+     "in",
+     "sí, está bien"
+    ]
+   ],
+   "expect": "text",
+   "must": [
+    "promoci|oferta|especial|principal|llamadas|trabajo"
+   ],
+   "must_not": [
+    "\\$\\d"
+   ]
   }
  ],
  "flyers": [
@@ -1583,6 +1830,20 @@
    "question": "Is this sunny pools?",
    "answer": "yes",
    "expect": "them"
+  },
+  {
+   "name": "Craigslist ad first answer: yes",
+   "business": "Sunny Pools LLC",
+   "question": "Hey, is this your Craigslist ad?",
+   "answer": "yes that's mine",
+   "expect": "them"
+  },
+  {
+   "name": "Craigslist ad first answer: not mine",
+   "business": "Sunny Pools LLC",
+   "question": "Hey, is this your Craigslist ad?",
+   "answer": "Not my ad",
+   "expect": "not_them"
   }
  ]
 }

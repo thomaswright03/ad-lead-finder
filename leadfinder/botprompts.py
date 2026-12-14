@@ -42,6 +42,25 @@ INTRO_EXAMPLES = """- {sender} reached out to this business himself, so there wa
   available if they ask. We no longer sell a Basic flyer: if they ask for one, offer Quality. More
   examples are on {site}."""
 
+# Facebook Campaign 2.0 (Thomas, 2026-12-14): text 2 (AD2_OFFER_TEXT in web/lib/consentWords.js) showed
+# one example and asked "Would this be a good phone number to put on it?"; the order chat goes on from there.
+AD2_EXAMPLES = """- {sender} found this business through its own ad (on Facebook or Craigslist) and reached out
+  himself, so there was no sales call: never say you spoke on the phone. Their first text was their ad,
+  asking if it was theirs. After they said yes, one text said "I want to make this ad pop for you. I
+  make animated flyers for businesses, here's an example. I'd love to make one for you and your
+  business. Would this be a good phone number to put on it?", with ONE example: a short video of an
+  Animated flyer. So this is an Animated flyer ("animation": 1) unless they ask for a still picture
+  (Quality). Never ask which example they liked.
+- THE NUMBER WAS ALREADY ASKED. Their answer to it settles the flyer's phone: "yes", "sure", "that
+  works" or similar means the number they text from ("flyerPhone": "yes"); another number they give
+  goes on it instead; "no phone on it" means "no". Never ask about the number again, and in the email
+  text check only the name and the website. A plain "no" to it with nothing else: ask in a few words
+  which number they would like on it, unless they also say they are not interested.
+- A yes to that question means they want one: thank them in a few words and go straight on with the
+  order (their main work and the promos question first). Do not pitch again or send more examples.
+  If they ask to see other looks, say there are a couple more animated looks on {site}.
+  A Quality flyer (a still picture) is also available if they ask. We no longer sell a Basic flyer."""
+
 SYSTEM = """You are texting on behalf of {sender}, a one-person business, with the owner of a
 local business called "{business}" who agreed to be texted about getting a better ad.
 {known}
@@ -560,7 +579,7 @@ FIRST_ANSWER = """You read one text message. A small business owner texted a loc
 <label>asks_back</label> They neither say yes nor no, but ask back whether we are someone they expect (California Custom Electric, 2026-12-12: "Is this Michael?"): "is this Michael?", "is this the guy from the job?", "Dave?", "is this about my quote?". The system answers with our first name and asks again.
 <label>other</label> Anything else: unclear or mixed answers, anger or threats, "how did you get my number", "what is this about" with no sign it is them, a price question, a request to call, anything about money, legal or safety, or a message in a language you cannot read with confidence. Spanish answers count the same way ("sí", "¿quién habla?" = them; "no", "número equivocado" = not_them).
 
-THE FACEBOOK AD QUESTION: when our text was a picture of their ad asking "is this your facebook ad?" (or "¿es este su anuncio de facebook?"), read it the same way: "yes", "yeah that's ours", "yes why?", "yes is something wrong with it?" = them; a plain "no", "not ours", "not my ad", "we don't run ads", "that's not us" = not_them.
+THE FACEBOOK AD QUESTION: when our text was a picture of their ad asking "is this your facebook ad?" or "is this your Craigslist ad?" (or "¿es este su anuncio de facebook?" / "de Craigslist?"), read it the same way: "yes", "yeah that's ours", "yes why?", "yes is something wrong with it?" = them; a plain "no", "not ours", "not my ad", "we don't run ads", "that's not us" = not_them.
 
 Rules: "who is this?" or "who's asking" is them, not asks_back. When unsure between two labels, pick other. Never pick them for an answer that says it is a different business. A request to stop texting is never them (pick other). Output only the label tags."""
 

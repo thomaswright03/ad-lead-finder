@@ -28,8 +28,9 @@ import TagsBox from './TagsBox';
 import WorkedBy from './WorkedBy';
 import KnowThem from './KnowThem';
 import { firstTemplate, introTemplate } from '@/lib/knowThem';
-import { AD_FIRST_TEXT, AD_OFFER_TEXT, introMessage, introText, isAdAsk } from '@/lib/consentWords';
-import { isFacebookPicture } from '@/lib/adPicture';
+import { AD2_OFFER_TEXT, AD_FIRST_TEXT, AD_OFFER_TEXT, adFirstText, introMessage, introText, isAdAsk } from '@/lib/consentWords';
+import { leadSource } from '@/lib/leadSource';
+import { isAdPicture, isFacebookPicture } from '@/lib/adPicture';
 import { textingHours } from '@/lib/hours';
 import Who from './Who';
 import { seenLevel } from '@/lib/access';
@@ -98,6 +99,8 @@ export default async function CallCard({ lead }) {
   // The Facebook ad campaign (Thomas, 2026-12-12): a choice under the same button, for a lead whose ad picture we
   // have (a saved copy, or Facebook's own address, which may have expired: the tap says so if it has).
   let adAsk = false;
+  // Facebook Campaign 2.0 (Thomas, 2026-12-14): the same, but a Craigslist lead can have it too, with or without a picture.
+  const craigslist = leadSource(lead)?.key === 'craigslist';
   if (isOwnerView && !sales && ten && !stopped && !held && !cantText) {
     const [consent, [waiting]] = await Promise.all([
       consentFor(ten).catch(logged('CallCard: consentFor()', null)),
@@ -114,10 +117,13 @@ export default async function CallCard({ lead }) {
       const [saved] = await sql`select 1 from lead_pictures where lead_id = ${lead.id} limit 1`.catch(logged('CallCard: lead_pictures', []));
       adAsk = Boolean(saved) || isFacebookPicture(lead.ad_image_url);
     } else if (consent?.intro) {
+      const two = lead.campaign === 'fbad2';
       introSent = isAdAsk(consent.wording)
         ? consent.yes_at
-          ? 'They answered your Facebook ad text. The bot has the conversation.'
-          : `Your Facebook ad text (a picture of their ad) went out ${fmtTime(consent.asked_at)}. When they say it is theirs, they are asked if you can send three Animated examples.`
+          ? 'They answered your ad text. The bot has the conversation.'
+          : two
+            ? `Your Facebook Campaign 2.0 text went out ${fmtTime(consent.asked_at)}. When they say the ad is theirs, they get one example video and "Would this be a good phone number to put on it?".`
+            : `Your Facebook ad text (a picture of their ad) went out ${fmtTime(consent.asked_at)}. When they say it is theirs, they are asked if you can send three Animated examples.`
         : consent.yes_at
           ? 'They answered your "I know them" text. The bot has the conversation.'
           : `Your "I know them" first text went out ${fmtTime(consent.asked_at)}. When they answer, the bot starts a short chat about their business, then sends the three videos.`;
@@ -216,7 +222,13 @@ export default async function CallCard({ lead }) {
           business={lead.business}
           late={intro.late}
           usual={{ first: intro.first, text: intro.text }}
-          ad={adAsk ? { first: AD_FIRST_TEXT, text: AD_OFFER_TEXT } : null}
+          ad={adAsk && !craigslist ? { first: AD_FIRST_TEXT, text: AD_OFFER_TEXT } : null}
+          adWhy={craigslist ? 'Not for Craigslist leads: use Facebook Campaign 2.0.' : 'Not for this lead: there is no picture of their Facebook ad to send.'}
+          ad2={
+            adAsk || craigslist
+              ? { first: adFirstText(craigslist ? 'craigslist' : 'facebook'), text: AD2_OFFER_TEXT, craigslist, picture: adAsk || isAdPicture(lead.ad_image_url) }
+              : null
+          }
         />
       )}
       {introSent && <p className="know-them done">{introSent}</p>}

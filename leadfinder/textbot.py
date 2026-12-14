@@ -45,7 +45,7 @@ from pathlib import Path
 from typing import Any
 
 from . import usage
-from .botprompts import FACTS, FB_AD, FIRST_ANSWER, HANDOFF_CHECK, INTRO_EXAMPLES, REVIEW, SYSTEM, TEXT_2_EXAMPLES, TRAINING, TWO_EXAMPLES, WARM_UP
+from .botprompts import AD2_EXAMPLES, FACTS, FB_AD, FIRST_ANSWER, HANDOFF_CHECK, INTRO_EXAMPLES, REVIEW, SYSTEM, TEXT_2_EXAMPLES, TRAINING, TWO_EXAMPLES, WARM_UP
 from .botsql import (
     DIGITS,
     NEED_HELLO,
@@ -142,7 +142,7 @@ PITCH_STOP_LINE_ES = "(tengo que decirlo, pero si dice alto o stop, lo dejo en p
 AD_STOP_LINE = "(if you say stop, I'll leave you alone)"
 AD_STOP_LINE_ES = "(si dice alto o stop, lo dejo en paz)"
 # Text 1 of the Facebook ad campaign, in either language.
-AD_ASK = re.compile(r"is this your facebook ad|es este su anuncio de facebook", re.I)
+AD_ASK = re.compile(r"is this your (?:facebook|craigslist) ad|es este su anuncio de (?:facebook|craigslist)", re.I)
 
 
 # Lyons Roofing, 2026-12-12: "you can reach our marketing department directly at marketing@..." went
@@ -239,10 +239,12 @@ BOT_STYLES = ("a3", "b5", "c3")
 PICTURES_SENT = "[2 examples sent with this text: first a picture of the Quality flyer, second a short video of the Animated flyer]"
 # What the bot reads in place of the picture of their own Facebook ad that text 1 of the Facebook ad
 # campaign carries (web/lib/adPicture.js). Not an example: warming() still holds until the pitch.
-AD_PICTURE_SENT = "[a picture of their own Facebook ad was sent with this text]"
+AD_PICTURE_SENT = "[a picture of their own ad was sent with this text]"
 # What the bot reads in place of the three examples that go with the owner's "I know them" intro
 # (introPictures in web/lib/consentWords.js; files web/public/examples/intro-*.mp4).
 INTRO_PICTURES_SENT = "[3 examples sent with this text: three short videos of Animated flyers, each a different animation]"
+# Text 2 of Facebook Campaign 2.0 (Thomas, 2026-12-14) carries ONE example: the first video, the Poster.
+ONE_EXAMPLE_SENT = "[1 example sent with this text: a short video of an Animated flyer]"
 
 
 def after_hello(name: str | None = None) -> str:
@@ -269,7 +271,7 @@ def got_two(texts) -> bool:
     return any(d == "out" and (PICTURES_SENT in b or "two examples of what we make" in b or "dos ejemplos de lo que hacemos" in b) for d, b in texts)
 
 
-def facts(code: str | None = None, intro: bool = False, two: bool = False) -> str:
+def facts(code: str | None = None, intro: bool = False, two: bool = False, campaign: str | None = None) -> str:
     """code: the promo code this lead was given (the own code of the person whose lead it is).
     intro: their first text was the owner's "I know them" intro with three Animated examples.
     two: they were texted before December 11 and got the older two examples (a picture and a video)."""
@@ -279,7 +281,7 @@ def facts(code: str | None = None, intro: bool = False, two: bool = False) -> st
         code=code or PROMO_CODE,
         percent=PROMO_PERCENT,
         help=HELP_EMAIL,
-        examples=(INTRO_EXAMPLES if intro else TWO_EXAMPLES if two else TEXT_2_EXAMPLES).format(sender=SENDER, site=SITE),
+        examples=(AD2_EXAMPLES if campaign == "fbad2" else INTRO_EXAMPLES if intro else TWO_EXAMPLES if two else TEXT_2_EXAMPLES).format(sender=SENDER, site=SITE),
         **{key(k): price for k, (_, price) in PACKAGES.items()},
         **{"f_" + key(k): full for k, (_, full) in FULL.items()},
     )
@@ -701,7 +703,7 @@ SHOWED_EXAMPLES = re.compile(r"which of these|do you like best|sticks? out|stand
 def warming(texts: list[tuple[str, str]]) -> bool:
     """True while an "I know them" conversation is still in its warm-up (Thomas, 2026-12-12): none of
     our texts has shown the three examples yet. Leads that got the older intro with videos never are."""
-    return not any(d == "out" and (INTRO_PICTURES_SENT in b or PICTURES_SENT in b or SHOWED_EXAMPLES.search(b)) for d, b in texts)
+    return not any(d == "out" and (INTRO_PICTURES_SENT in b or PICTURES_SENT in b or ONE_EXAMPLE_SENT in b or SHOWED_EXAMPLES.search(b)) for d, b in texts)
 
 
 def instructions(
@@ -721,7 +723,9 @@ def instructions(
         return FB_AD.format(sender=SENDER, name=first_name(SENDER) or "Thomas", business=business, known=known(trade, ad, phone))
     if warm:
         return WARM_UP.format(sender=SENDER, name=first_name(SENDER) or "Thomas", business=business, known=known(trade, ad, phone))
-    return SYSTEM.format(sender=SENDER, business=business, site=SITE, facts=facts(code, intro=intro, two=two), known=known(trade, ad, phone), code=code or PROMO_CODE, percent=PROMO_PERCENT)
+    return SYSTEM.format(
+        sender=SENDER, business=business, site=SITE, facts=facts(code, intro=intro, two=two, campaign=campaign), known=known(trade, ad, phone), code=code or PROMO_CODE, percent=PROMO_PERCENT
+    )
 
 
 # ---- Training: the owner's own replies as examples (Thomas, 2026-12-12) ----------------------------
@@ -1149,6 +1153,8 @@ def sent_marker(pictures) -> str:
     pictures = pictures if isinstance(pictures, list) else [pictures]
     if all("/api/adpic/" in str(p) for p in pictures):  # text 1 of the Facebook ad campaign: their own ad, not our examples
         return AD_PICTURE_SENT
+    if len(pictures) == 1 and str(pictures[0]).endswith("/intro-1.mp4"):  # Facebook Campaign 2.0's one example
+        return ONE_EXAMPLE_SENT
     return INTRO_PICTURES_SENT if any("/intro-" in str(p) for p in pictures) else PICTURES_SENT
 
 
@@ -1185,12 +1191,12 @@ def phone_for(db, lead_id: int) -> dict:
 
 
 def campaign_for(db, lead_id: int) -> dict:
-    """{"campaign": "fbad"} for a lead in the Facebook ad campaign (leads.campaign, Thomas 2026-12-12), else {}."""
+    """{"campaign": "fbad"} or "fbad2" for a lead in a Facebook ad campaign (leads.campaign, Thomas 2026-12-12 and 12-14), else {}."""
     try:
         row = db.execute("select campaign from leads where id = %s", (lead_id,)).fetchone()
     except Exception:  # noqa: BLE001  an older database without the column: the usual campaign
         return {}
-    return {"campaign": row[0]} if row and row[0] == "fbad" else {}
+    return {"campaign": row[0]} if row and row[0] in ("fbad", "fbad2") else {}
 
 
 def intro_for(db, lead_id: int) -> bool:
