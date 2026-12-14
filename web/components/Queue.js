@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import { salesAway, seenLevel } from '@/lib/access';
 import SpanishMark from './SpanishMark';
+import SourceTag from './SourceTag';
 import { ViewTransition } from 'react';
 import CountUp from './CountUp';
 import HowSteps from './HowSteps';
@@ -262,7 +263,10 @@ export default async function Queue({ kind }) {
                             <SpanishMark lead={l} />
                             {clock?.afterHours && <span className="after-hours-star" role="img" aria-label={AFTER_HOURS_LABEL} />}
                           </b>
-                          <small>{[l.trade, l.city].filter(Boolean).join(', ')}</small>
+                          <small>
+                            <SourceTag lead={l} />
+                            {[l.trade, l.city].filter(Boolean).join(', ')}
+                          </small>
                         </span>
                         <span className="list-side">
                           {clock && <LeadTime zone={clock.zone} first={`${clock.time} ${clock.abbr}`} late={clock.afterHours} why={clock.why} />}
