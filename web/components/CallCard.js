@@ -1,5 +1,6 @@
 import Link from 'next/link';
 import SpanishMark from './SpanishMark';
+import SourceTag from './SourceTag';
 import { isOwner, mayCallAfterHours, seenAs, who } from '@/lib/auth';
 import { CALL_PACKAGES } from '@/lib/callOrder';
 import { consentFor } from '@/lib/consent';
@@ -137,6 +138,7 @@ export default async function CallCard({ lead }) {
         <div>
           <h2>
             <Link href={`/leads/${lead.ref}`}>{lead.business}</Link>
+            <SourceTag lead={lead} />
             <SpanishMark lead={lead} />
             {late && <span className="after-hours-star" role="img" title={AFTER_HOURS_LABEL} aria-label={AFTER_HOURS_LABEL} />}
           </h2>
@@ -192,7 +194,7 @@ export default async function CallCard({ lead }) {
         )}
         {lead.ad_library_url ? (
           <a className="cc-ads" href={lead.ad_library_url} target="_blank" rel="noreferrer">
-            See their ads <span aria-hidden="true">↗</span>
+            {lead.source === 'craigslist' ? 'See their Craigslist ad' : 'See their ads'} <span aria-hidden="true">↗</span>
           </a>
         ) : lead.source === 'screenshot' && lead.ad_image_url ? (
           <a className="cc-ads" href={lead.ad_image_url} target="_blank" rel="noreferrer">

@@ -1219,6 +1219,25 @@ main.inbox {
 .tag.good {
   color: var(--good);
 }
+/* Where a lead came from (SourceTag): Facebook blue, Craigslist purple. */
+.src-tag {
+  display: inline-block;
+  vertical-align: middle;
+  margin-left: var(--space-2);
+  font-size: var(--fs-2xs);
+  font-weight: 700;
+  padding: var(--space-half) var(--space-2);
+  border-radius: 999px;
+  background: var(--soft);
+  color: var(--muted);
+  white-space: nowrap;
+}
+.src-tag.src-facebook {
+  color: #1877f2;
+}
+.src-tag.src-craigslist {
+  color: #7b2ff7;
+}
 .tag.bad {
   color: var(--bad);
 }

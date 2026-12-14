@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import { salesAway, seenLevel } from '@/lib/access';
 import SpanishMark from './SpanishMark';
+import SourceTag from './SourceTag';
 import { ViewTransition } from 'react';
 import CountUp from './CountUp';
 import HowSteps from './HowSteps';
@@ -259,6 +260,7 @@ export default async function Queue({ kind }) {
                         <span className="list-main">
                           <b>
                             {l.business}
+                            <SourceTag lead={l} />
                             <SpanishMark lead={l} />
                             {clock?.afterHours && <span className="after-hours-star" role="img" aria-label={AFTER_HOURS_LABEL} />}
                           </b>

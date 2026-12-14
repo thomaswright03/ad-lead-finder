@@ -1,5 +1,6 @@
 import Link from 'next/link';
 import SpanishMark from './SpanishMark';
+import SourceTag from './SourceTag';
 import { logOutcome, savePhone } from '@/lib/actions';
 import { fmtDate, fmtTime, sql } from '@/lib/db';
 import { GROUPS, STATUSES, outcomesFor } from '@/lib/outcomes';
@@ -38,6 +39,7 @@ export default async function LeadCard({ lead }) {
         <div>
           <h2>
             <Link href={`/leads/${lead.ref}`}>{lead.business}</Link>
+            <SourceTag lead={lead} />
             <SpanishMark lead={lead} />
           </h2>
           <p className="muted">{facts.join(' · ')}</p>

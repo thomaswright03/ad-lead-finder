@@ -525,3 +525,11 @@ refill:
 # memory go to that Postgres (Neon) database, which the calling app in web/ reads. Without
 # one (a local try-out), they go to the SQLite file below and to CSV files in output/.
 db_path: data/leads.db
+
+# Leads from Craigslist service ads in Arizona (leadfinder/craigslist.py, Thomas 2026-12-14). Each run opens
+# the newest ads it has not seen and keeps those with a phone number typed in the ad.
+craigslist:
+  areas: [phoenix, tucson, flagstaff, prescott, yuma, mohave, showlow, sierravista]
+  ads_per_area: 120        # newest ads read from each area's services list
+  max_ads_opened: 80       # new ads opened per run (about 4 to 5 minutes)
+  pause_between_ads: [2.0, 4.0]
