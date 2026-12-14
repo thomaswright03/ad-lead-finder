@@ -157,7 +157,7 @@ async def run(store, cfg: dict, limit: int | None = None) -> dict:
     most = int(limit or c.get("max_ads_opened", 80))
     pause = tuple(c.get("pause_between_ads") or (2.0, 4.0))
     seen = store.seen_page_ids()
-    counts = {"listed": 0, "opened": 0, "saved": 0, "outside_area": 0, "repost": 0}
+    counts: dict = {"listed": 0, "opened": 0, "saved": 0, "outside_area": 0, "repost": 0}
     failed: dict[str, int] = {}
     async with async_playwright() as p:
         browser = await p.chromium.launch(headless=True)
