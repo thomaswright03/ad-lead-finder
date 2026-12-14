@@ -245,7 +245,8 @@ export async function handleInbound({ lead, phone, body, textId, send, from = ''
   }
   if (wroteFirst) {
     const [{ n }] = await sql`select count(*)::int as n from texts where phone = ${phone} and direction = 'in'`;
-    if (n <= 1) await addNote(lead.id, `They texted us first: ${quote(body)}. We never texted this number, so the bot did not answer. Answer it yourself from Texts if you want to.`);
+    if (n <= 1)
+      await addNote(lead.id, `They texted us first: ${quote(body)}. We never texted this number, so the bot did not answer. Answer it yourself from Texts if you want to.`);
     return 'wrote_first';
   }
   return afterFirst({ lead, phone, body, textId, tags, mode, eligible, consent });
@@ -253,8 +254,10 @@ export async function handleInbound({ lead, phone, body, textId, send, from = ''
 
 /** True once we sent this number a text, or asked it the first question ("Is this ...?", "I know them"). @param {string} phone */
 const weTextedThem = async (phone) =>
-  (await sql`select 1 from texts where phone = ${phone} and direction = 'out'
-             union all select 1 from text_consents where phone = ${phone} limit 1`).length > 0;
+  (
+    await sql`select 1 from texts where phone = ${phone} and direction = 'out'
+             union all select 1 from text_consents where phone = ${phone} limit 1`
+  ).length > 0;
 
 /** An "I know them" text 1 sent before 10:45 AM on 2026-12-11 was the intro itself, videos included. @param {string} phone */
 // (Text 1 of the Facebook ad campaign carries a picture too, of their own ad: that one is not an intro.)
