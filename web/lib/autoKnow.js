@@ -23,10 +23,11 @@ import { AUTO_BY, AUTO_CAMPAIGN, AUTO_KEY, autoOnValue, autoStep, howMany } from
 // line check, and the daily limit on first texts all still apply. A lead it is not 8 AM to 8 PM for
 // (by its area code) is skipped, not queued.
 //
-// It uses the Facebook ad campaign (Thomas, 2026-12-13; AUTO_CAMPAIGN): text 1 is a picture of the lead's own
-// Facebook ad, so it only takes leads we have that picture for: a saved copy (lead_pictures, made when
-// the search found the lead) first, then leads with only Facebook's own picture address, which may
-// have expired (that lead is then passed over, nothing sent).
+// It uses Facebook Campaign 2.0 (Thomas, 2026-12-14; AUTO_CAMPAIGN): text 1 is a picture of the lead's own
+// ad. A Facebook lead needs that picture: a saved copy (lead_pictures, made when the search found the
+// lead) first, then leads with only Facebook's own picture address, which may have expired (that lead is
+// then passed over, nothing sent). A Craigslist lead always qualifies: it gets its ad picture when
+// Craigslist has one, else text 1 goes as text only. Leads with a saved picture go first.
 //
 // Off until the owner switches it on with his PIN (Settings > Auto "I know them"). Shipped off.
 
@@ -75,8 +76,8 @@ async function candidates(now, limit = 40) {
       and not exists (select 1 from text_consents c where c.phone = ${digits})
       and not exists (select 1 from texts t where t.phone = ${digits})
       and not exists (select 1 from bot_drafts d where d.lead_id = l.id and d.status in ('draft', 'queued', 'sending'))
-      and coalesce(l.source, '') <> 'craigslist' and l.page_id not like 'cl:%'
-      and (exists (select 1 from lead_pictures p where p.lead_id = l.id) or coalesce(l.ad_image_url, '') ~ '^https://[^/]*\\.fbcdn\\.net/')
+      and (coalesce(l.source, '') = 'craigslist' or l.page_id like 'cl:%'
+        or exists (select 1 from lead_pictures p where p.lead_id = l.id) or coalesce(l.ad_image_url, '') ~ '^https://[^/]*\\.fbcdn\\.net/')
     order by exists (select 1 from lead_pictures p where p.lead_id = l.id) desc, l.local_number desc, l.lazy_score desc, l.found_at asc
     limit ${limit}`;
   return rows.filter((/** @type {any} */ l) => textingHours(now, l.phone));
