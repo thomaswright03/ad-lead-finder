@@ -165,7 +165,7 @@ def _page(*specs):
 def test_page_check_rules():
     from leadfinder.filters import check_page
 
-    cfg = FilterConfig(max_active_ads_per_page=9)  # fewer than 10 ads, no video, longest ad up 7-730 days
+    cfg = FilterConfig(max_active_ads_per_page=9, min_days_running=7, max_days_running=730)  # fewer than 10 ads, no video, longest ad up 7-730 days
     assert check_page(_page((30, False, 1), (5, False, 1)), cfg) is None  # 2 ads, oldest 30 days
     assert check_page(_page((30, False, 1), (20, False, 2), (15, False, 2)), cfg) is None  # 5 ads: now fine
     assert check_page(_page((30, False, 4), (20, False, 3), (15, False, 2)), cfg) is None  # 9 ads: the most allowed
@@ -381,7 +381,7 @@ def test_prefilter_drops_blocked_business_types_and_too_old_ads():
     apt = replace(pool, ad_archive_id="apt", page_id="apt", page_name="Ivy Clothing", page_categories=["Clothing store"])
     old = replace(pool, ad_archive_id="old", page_id="old", page_name="Old Pools", start_date=datetime.now(UTC) - timedelta(days=800))
     year = replace(pool, ad_archive_id="year", page_id="year", page_name="Year Pools", start_date=datetime.now(UTC) - timedelta(days=400))
-    kept, _, reasons = prefilter([pool, apt, old, year], FilterConfig())
+    kept, _, reasons = prefilter([pool, apt, old, year], FilterConfig(min_days_running=7, max_days_running=730))
     assert [a.page_name for a in kept] == ["Valley Pool Guys", "Year Pools"]  # 400 days was dropped before 2026-12-08
     assert reasons["blocked business type"] == 1 and reasons["running > 730 days"] == 1
 
@@ -389,7 +389,10 @@ def test_prefilter_drops_blocked_business_types_and_too_old_ads():
 def test_page_check_days_ceiling():
     from leadfinder.filters import check_page
 
-    assert check_page(_page((731, False, 1)), FilterConfig())[0] == "running > 730 days"
+    assert check_page(_page((731, False, 1)), FilterConfig(min_days_running=7, max_days_running=730))[0] == "running > 730 days"
+    # Thomas, 2026-12-14: by default there is no check on how long the ad has been running.
+    assert check_page(_page((3000, False, 1)), FilterConfig()) is None
+    assert check_page(_page((1, False, 1)), FilterConfig()) is None
     assert check_page(_page((301, False, 1)), FilterConfig(max_days_running=300))[0] == "running > 300 days"
     assert check_page(_page((800, False, 1)), FilterConfig(max_days_running=900)) is None
 

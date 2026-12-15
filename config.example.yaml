@@ -425,7 +425,7 @@ scrape:
   rest_days_when_nothing_new: 4
   # Only fetch ads that started this many days ago (newest, oldest), so brand-new
   # ads never use up the per-search limit. Match filters.min/max_days_running.
-  start_date_window_days: [7, 730]
+  start_date_window_days: null   # was [7, 730]; no ad-age limit since 2026-12-14
   # Facebook shows a logged-out visitor only the first ~30 ads of a search and refuses "load more"
   # (Rate limit exceeded, seen 2026-12-11). So when a search matches more than it shows, it is run again
   # with these date windows (days ago; "was running then"): each older window's first page holds
@@ -440,8 +440,9 @@ filters:
   # 7 to 730 days (was 10 to 300; Thomas, 2026-12-08). A week shows it is paying on purpose, not
   # testing (Meta's own "learning" period is about a week). Up to two years: an ad left running that
   # long without a change is exactly the tired ad we sell a new one against; 300 days dropped them.
-  min_days_running: 7           # its longest-running ad has been up this many days (it's paying)
-  max_days_running: 730         # ...but not longer than this
+  # Thomas, 2026-12-14: no check on how long the ad has been running (0 = off for both).
+  min_days_running: 0
+  max_days_running: 0
   max_active_ads_per_page: 14   # it runs fewer than 15 ads (was 10, before that 5; Thomas, 2026-12-14: more Meta leads)
   allow_video: true             # video ads are fine (false: skip companies running any video ad)
   max_page_likes: 15000         # was 5000 (2026-12-14: 81 of 680 ads dropped for > 5000 likes)
