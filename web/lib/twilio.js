@@ -67,26 +67,60 @@ const MAX_PICTURE = 5 * 1024 * 1024;
 /**
  * Downloads one picture from a picture text. Twilio keeps it behind your account's password, so
  * it is fetched once, here, and stored. Returns { type, data } or null (not a picture, too big,
- * or not a Twilio address: the password is never sent anywhere else).
+ * or not a Twilio address: the password is never sent anywhere else). `why` (optional) is given
+ * the reason when it returns null, and `wait` says whether trying again later could help.
+ * @param {string} url
  */
-export async function fetchMedia(url, get = fetch) {
-  if (!/^https:\/\/api\.twilio\.com\//.test(String(url || ''))) return null;
+export async function fetchMedia(url, get = fetch, why = (/** @type {{ reason: string, wait: boolean }} */ _r) => {}, timeoutMs = 15_000) {
+  if (!/^https:\/\/api\.twilio\.com\//.test(String(url || ''))) return (why({ reason: 'not a Twilio address', wait: false }), null);
   try {
     const sid = process.env.TWILIO_ACCOUNT_SID;
     const res = await get(url, {
       headers: { authorization: `Basic ${Buffer.from(`${sid}:${process.env.TWILIO_AUTH_TOKEN}`).toString('base64')}` },
-      signal: AbortSignal.timeout(15_000),
+      signal: AbortSignal.timeout(timeoutMs),
     });
-    const type = String(res.headers.get('content-type') || '')
+    let type = String(res.headers.get('content-type') || '')
       .split(';')[0]
       .trim()
       .toLowerCase();
-    if (!res.ok || !PICTURES.includes(type)) return null;
+    if (type === 'image/jpg' || type === 'image/pjpeg') type = 'image/jpeg';
+    // Twilio can call us before the picture is ready to download: a 404 for a second or two
+    // (Twilio support, "Intermittent 404 Errors When Accessing Media URLs"). Busy errors pass too.
+    if (!res.ok) return (why({ reason: `Twilio answered ${res.status}`, wait: res.status === 404 || res.status === 429 || res.status >= 500 }), null);
+    if (!PICTURES.includes(type)) return (why({ reason: `not a picture we keep (${type || 'no type'})`, wait: !type }), null);
     const data = Buffer.from(await res.arrayBuffer());
-    return data.length && data.length <= MAX_PICTURE ? { type, data } : null;
+    if (!data.length) return (why({ reason: 'empty picture', wait: true }), null);
+    if (data.length > MAX_PICTURE) return (why({ reason: `too big (${data.length} bytes)`, wait: false }), null);
+    return { type, data };
   } catch (e) {
-    console.error('Could not download a texted picture:', e.message);
+    why({ reason: e.name === 'TimeoutError' ? 'no answer in time' : e.cause?.code || e.message, wait: true });
     return null;
+  }
+}
+
+/** @param {number} ms */
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+/**
+ * fetchMedia, tried again after each pause in `pauses` (milliseconds) while the failure is one that
+ * waiting can fix, and never past `deadline` (a Date.now() time). Twilio sometimes calls us before a
+ * texted picture can be downloaded, which made the owner send screenshots again and again
+ * (Thomas, 2026-12-15). Each failed try is logged with its reason.
+ * @param {string} url
+ */
+export async function fetchMediaPatiently(url, { pauses = [1000, 2000, 3000], deadline = Date.now() + 11_000, get = fetch, wait = sleep } = {}) {
+  for (let i = 0; ; i += 1) {
+    const left = deadline - Date.now();
+    /** @type {{ reason: string, wait: boolean }} */
+    let failed = { reason: 'out of time', wait: false };
+    const pic = left > 500 ? await fetchMedia(url, get, (r) => (failed = r), Math.min(8_000, left)) : null;
+    if (pic) {
+      if (i) console.log(`texted picture downloaded on try ${i + 1}`);
+      return pic;
+    }
+    console.error(`Could not download a texted picture (try ${i + 1}): ${failed.reason}`);
+    if (!failed.wait || i >= pauses.length || Date.now() + pauses[i] + 500 > deadline) return null;
+    await wait(pauses[i]);
   }
 }
 

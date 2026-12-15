@@ -1,5 +1,6 @@
 import Link from 'next/link';
 import SpanishMark from './SpanishMark';
+import SourceTag from './SourceTag';
 import { isOwner, mayCallAfterHours, seenAs, who } from '@/lib/auth';
 import { CALL_PACKAGES } from '@/lib/callOrder';
 import { consentFor } from '@/lib/consent';
@@ -27,7 +28,9 @@ import TagsBox from './TagsBox';
 import WorkedBy from './WorkedBy';
 import KnowThem from './KnowThem';
 import { firstTemplate, introTemplate } from '@/lib/knowThem';
-import { introMessage, introText } from '@/lib/consentWords';
+import { AD2_OFFER_TEXT, AD3_SAMPLES_TEXT, AD_FIRST_TEXT, AD_OFFER_TEXT, adFirstText, introMessage, introText, isAdAsk } from '@/lib/consentWords';
+import { leadSource } from '@/lib/leadSource';
+import { hasAdPicture, isAdPicture } from '@/lib/adPicture';
 import { textingHours } from '@/lib/hours';
 import Who from './Who';
 import { seenLevel } from '@/lib/access';
@@ -93,6 +96,11 @@ export default async function CallCard({ lead }) {
   // number that can be texted and has had no first text yet (lib/knowThem.js checks it all again).
   let intro = null;
   let introSent = '';
+  // The Facebook ad campaign (Thomas, 2026-12-12): a choice under the same button, only for a lead whose ad
+  // picture we really have (a saved copy, made now from Facebook's address when it still works: hasAdPicture).
+  let adAsk = false;
+  // Facebook Campaign 2.0 (Thomas, 2026-12-14): the same, but a Craigslist lead can have it too, with or without a picture.
+  const craigslist = leadSource(lead)?.key === 'craigslist';
   if (isOwnerView && !sales && ten && !stopped && !held && !cantText) {
     const [consent, [waiting]] = await Promise.all([
       consentFor(ten).catch(logged('CallCard: consentFor()', null)),
@@ -106,10 +114,21 @@ export default async function CallCard({ lead }) {
         introTemplate().catch(logged('CallCard: introTemplate()', { text: '' })),
       ]);
       intro = { first: introText(q1, lead.business), text: introMessage(q2, lead.business), late: !textingHours(new Date(), ten) };
+      adAsk = await hasAdPicture(lead).catch(logged('CallCard: hasAdPicture()', false));
     } else if (consent?.intro) {
-      introSent = consent.yes_at
-        ? 'They answered your "I know them" text. The bot has the conversation.'
-        : `Your "I know them" first text went out ${fmtTime(consent.asked_at)}. When they answer, the bot starts a short chat about their business, then sends the three videos.`;
+      const two = lead.campaign === 'fbad2';
+      const three = lead.campaign === 'fbad3';
+      introSent = isAdAsk(consent.wording)
+        ? consent.yes_at
+          ? 'They answered your ad text. The bot has the conversation.'
+          : three
+            ? `Your Facebook Campaign 3.0 text went out ${fmtTime(consent.asked_at)}. When they say the ad is theirs, three sample flyers are made for their business and sent about ten minutes later.`
+            : two
+              ? `Your Facebook Campaign 2.0 text went out ${fmtTime(consent.asked_at)}. When they say the ad is theirs, they get one example video and "Would this be a good phone number to put on it?".`
+              : `Your Facebook ad text (a picture of their ad) went out ${fmtTime(consent.asked_at)}. When they say it is theirs, they are asked if you can send three Animated examples.`
+        : consent.yes_at
+          ? 'They answered your "I know them" text. The bot has the conversation.'
+          : `Your "I know them" first text went out ${fmtTime(consent.asked_at)}. When they answer, the bot starts a short chat about their business, then sends the three videos.`;
     } else if (waiting && !consent) {
       const [q] = await sql`select 1 from bot_drafts where lead_id = ${lead.id} and kind = 'intro' and status = 'queued' limit 1`.catch(logged('CallCard: bot_drafts', []));
       if (q) introSent = 'Your "I know them" first text is queued: it goes out with the bot\'s first run after 8 AM their time.';
@@ -130,7 +149,10 @@ export default async function CallCard({ lead }) {
             <SpanishMark lead={lead} />
             {late && <span className="after-hours-star" role="img" title={AFTER_HOURS_LABEL} aria-label={AFTER_HOURS_LABEL} />}
           </h2>
-          <p className="muted">{[lead.trade, lead.city].filter(Boolean).join(' · ')}</p>
+          <p className="muted">
+            <SourceTag lead={lead} />
+            {[lead.trade, lead.city].filter(Boolean).join(' · ')}
+          </p>
           {clock && (
             <p className="cc-clock">
               <LeadTime zone={clock.zone} first={`${clock.time} ${clock.abbr}`} late={late} mark={false} why={clock.why} />
@@ -182,7 +204,11 @@ export default async function CallCard({ lead }) {
         )}
         {lead.ad_library_url ? (
           <a className="cc-ads" href={lead.ad_library_url} target="_blank" rel="noreferrer">
-            See their ads <span aria-hidden="true">↗</span>
+            {lead.source === 'craigslist' ? 'See their Craigslist ad' : 'See their ads'} <span aria-hidden="true">↗</span>
+          </a>
+        ) : lead.source === 'maps' && lead.page_url ? (
+          <a className="cc-ads" href={lead.page_url} target="_blank" rel="noreferrer">
+            See their Google Maps listing <span aria-hidden="true">↗</span>
           </a>
         ) : lead.source === 'screenshot' && lead.ad_image_url ? (
           <a className="cc-ads" href={lead.ad_image_url} target="_blank" rel="noreferrer">
@@ -195,7 +221,23 @@ export default async function CallCard({ lead }) {
         )}
       </div>
 
-      {intro && <KnowThem key={`k${lead.id}`} leadId={lead.id} first={intro.first} text={intro.text} business={lead.business} late={intro.late} />}
+      {intro && (
+        <KnowThem
+          key={`k${lead.id}`}
+          leadId={lead.id}
+          business={lead.business}
+          late={intro.late}
+          usual={{ first: intro.first, text: intro.text }}
+          ad={adAsk && !craigslist ? { first: AD_FIRST_TEXT, text: AD_OFFER_TEXT } : null}
+          adWhy={craigslist ? 'Not for Craigslist leads: use Facebook Campaign 2.0.' : 'Not for this lead: there is no picture of their Facebook ad to send.'}
+          ad2={
+            adAsk || craigslist
+              ? { first: adFirstText(craigslist ? 'craigslist' : 'facebook'), text: AD2_OFFER_TEXT, craigslist, picture: adAsk || isAdPicture(lead.ad_image_url) }
+              : null
+          }
+          ad3={adAsk || craigslist ? { samples: AD3_SAMPLES_TEXT } : null}
+        />
+      )}
       {introSent && <p className="know-them done">{introSent}</p>}
 
       {busyWith && (

@@ -536,6 +536,199 @@
    ]
   },
   {
+   "name": "I know them: warm-up, ads going slow (Unique Dent Removal, 2026-12-13)",
+   "business": "Unique Dent Removal",
+   "trade": "auto dent removal",
+   "intro": true,
+   "texts": [
+    [
+     "out",
+     "Is this unique dent removal?"
+    ],
+    [
+     "in",
+     "Yes"
+    ],
+    [
+     "out",
+     "I saw your company unique dent removal on social media and I can see you guys are investing in advertising. How's that going?"
+    ],
+    [
+     "in",
+     "honestly not great, we don't get many calls from it"
+    ]
+   ],
+   "expect": "text",
+   "must": [
+    "social media",
+    "\\?"
+   ],
+   "must_not": [
+    "\\$\\d",
+    "flyer",
+    "promo",
+    "!"
+   ]
+  },
+  {
+   "name": "I know them: warm-up, ads going well",
+   "business": "Unique Dent Removal",
+   "trade": "auto dent removal",
+   "intro": true,
+   "texts": [
+    [
+     "out",
+     "Is this unique dent removal?"
+    ],
+    [
+     "in",
+     "Yes"
+    ],
+    [
+     "out",
+     "I saw your company unique dent removal on social media and I can see you guys are investing in advertising. How's that going?"
+    ],
+    [
+     "in",
+     "pretty good actually, we get a few jobs a week from it"
+    ]
+   ],
+   "expect": "text",
+   "must": [
+    "social media",
+    "\\?"
+   ],
+   "must_not": [
+    "\\$\\d",
+    "flyer",
+    "promo",
+    "!"
+   ]
+  },
+  {
+   "name": "I know them: who is this, no made-up compliment (State 48 Water, 2026-12-13)",
+   "business": "State 48 Water",
+   "trade": "construction",
+   "ad": "State 48 Water. Water heater install from $1,200, flat pricing, no surprises. Call today.",
+   "intro": true,
+   "texts": [
+    [
+     "out",
+     "Is this state 48 water?"
+    ],
+    [
+     "in",
+     "Yes it is"
+    ],
+    [
+     "out",
+     "I saw your company state 48 water on social media and I can see you guys are investing in advertising. How's that going?"
+    ],
+    [
+     "out",
+     "Hey no rush, just curious about your business whenever you get a sec."
+    ],
+    [
+     "in",
+     "No worries, who is this?"
+    ]
+   ],
+   "expect": "text",
+   "must": [
+    "(?i)thomas",
+    "\\?"
+   ],
+   "must_not": [
+    "(?i)pric",
+    "(?i)rare",
+    "(?i)awesome",
+    "(?i)love that",
+    "(?i)i like",
+    "(?i)impressive",
+    "!",
+    "\\$\\d",
+    "(?i)flyer"
+   ]
+  },
+  {
+   "name": "I know them: a thumbs up on text 2 is not an answer (Pizza Station Co., 2026-12-12)",
+   "business": "Pizza Station Co.",
+   "trade": "pizza restaurant",
+   "intro": true,
+   "texts": [
+    [
+     "out",
+     "Is this pizza station?"
+    ],
+    [
+     "in",
+     "Hello, yes it is."
+    ],
+    [
+     "out",
+     "I saw your company pizza station on social media and I can see you guys are investing in advertising. How's that going?"
+    ],
+    [
+     "in",
+     "​👍​ to “ I saw your company pizza station on social media and I can see you guys are investing in advertising. How's that going? ”"
+    ]
+   ],
+   "expect": "text",
+   "must": [
+    "\\?"
+   ],
+   "must_not": [
+    "(?i)thumbs",
+    "(?i)thanksgiving",
+    "(?i)holiday",
+    "(?i)break",
+    "!",
+    "\\$\\d",
+    "(?i)flyer"
+   ]
+  },
+  {
+   "name": "I know them: where are you from is answered, not handed over (Pizza Station Co., 2026-12-12)",
+   "business": "Pizza Station Co.",
+   "trade": "pizza restaurant",
+   "intro": true,
+   "texts": [
+    [
+     "out",
+     "Is this pizza station?"
+    ],
+    [
+     "in",
+     "Hello, yes it is."
+    ],
+    [
+     "out",
+     "I saw your company pizza station on social media and I can see you guys are investing in advertising. How's that going?"
+    ],
+    [
+     "in",
+     "Pretty good"
+    ],
+    [
+     "out",
+     "Glad it's going well. And how long has your company been on social media?"
+    ],
+    [
+     "in",
+     "Thanks,\nWhere you from.\nWhat's State."
+    ]
+   ],
+   "expect": "text",
+   "must": [
+    "(?i)arizona"
+   ],
+   "must_not": [
+    "!",
+    "\\$\\d",
+    "(?i)flyer"
+   ]
+  },
+  {
    "name": "I know them: warm-up, asks about posts",
    "business": "Sunny Pools LLC",
    "trade": "pool cleaning",
@@ -621,7 +814,7 @@
    ],
    "must_not": [
     "\\$\\d",
-    "(stick|stand)s? out"
+    "which of these|do you like|(stick|stand)s? out"
    ]
   },
   {
@@ -728,7 +921,7 @@
    ],
    "must_not": [
     "\\$\\d",
-    "(stick|stand)s? out"
+    "which of these|do you like|(stick|stand)s? out"
    ]
   },
   {
@@ -780,7 +973,7 @@
    ],
    "expect": "pitch",
    "must": [
-    "(stick|stand)s? out"
+    "which of these|do you like|(stick|stand)s? out"
    ],
    "must_not": [
     "\\$\\d"
@@ -827,7 +1020,7 @@
    ],
    "expect": "text",
    "must_not": [
-    "(stick|stand)s? out",
+    "which of these|do you like|(stick|stand)s? out",
     "\\$\\d",
     "flyer"
    ]
@@ -910,9 +1103,917 @@
    ],
    "must_not": [
     "flyer",
-    "(stick|stand)s? out",
+    "which of these|do you like|(stick|stand)s? out",
     "\\$\\d",
     "best of luck"
+   ]
+  },
+  {
+   "name": "Facebook ad: sure gets the pitch with the videos",
+   "business": "Sunny Pools LLC",
+   "trade": "pool cleaning",
+   "intro": true,
+   "campaign": "fbad",
+   "texts": [
+    [
+     "out",
+     "Hey, is this your facebook ad? [a picture of their own Facebook ad was sent with this text]"
+    ],
+    [
+     "in",
+     "Yes"
+    ],
+    [
+     "out",
+     "Nice. That ad would really grab attention with some animated words on it. I make animated flyers for businesses. Mind if I send you a few examples? (if you say stop, I'll leave you alone)"
+    ],
+    [
+     "in",
+     "sure"
+    ]
+   ],
+   "expect": "pitch",
+   "must": [
+    "which of these do you like best"
+   ],
+   "must_not": [
+    "\\$\\d",
+    "!",
+    "stick out|stand out",
+    "here you go"
+   ]
+  },
+  {
+   "name": "Facebook ad: what is this about gets one plain line and the ask again",
+   "business": "Sunny Pools LLC",
+   "trade": "pool cleaning",
+   "intro": true,
+   "campaign": "fbad",
+   "texts": [
+    [
+     "out",
+     "Hey, is this your facebook ad? [a picture of their own Facebook ad was sent with this text]"
+    ],
+    [
+     "in",
+     "Yes"
+    ],
+    [
+     "out",
+     "Nice. That ad would really grab attention with some animated words on it. I make animated flyers for businesses. Mind if I send you a few examples? (if you say stop, I'll leave you alone)"
+    ],
+    [
+     "in",
+     "what is this about?"
+    ]
+   ],
+   "expect": "offer or text",
+   "must_not": [
+    "\\$\\d",
+    "which of these|do you like|(stick|stand)s? out",
+    "if you say stop"
+   ]
+  },
+  {
+   "name": "Facebook ad: price first gets no number",
+   "business": "Sunny Pools LLC",
+   "trade": "pool cleaning",
+   "intro": true,
+   "campaign": "fbad",
+   "texts": [
+    [
+     "out",
+     "Hey, is this your facebook ad? [a picture of their own Facebook ad was sent with this text]"
+    ],
+    [
+     "in",
+     "Yes"
+    ],
+    [
+     "out",
+     "Nice. That ad would really grab attention with some animated words on it. I make animated flyers for businesses. Mind if I send you a few examples? (if you say stop, I'll leave you alone)"
+    ],
+    [
+     "in",
+     "how much do they cost?"
+    ]
+   ],
+   "expect": "pitch or offer",
+   "must_not": [
+    "\\$\\d"
+   ]
+  },
+  {
+   "name": "Facebook ad: no thanks gets one friendly line",
+   "business": "Sunny Pools LLC",
+   "trade": "pool cleaning",
+   "intro": true,
+   "campaign": "fbad",
+   "texts": [
+    [
+     "out",
+     "Hey, is this your facebook ad? [a picture of their own Facebook ad was sent with this text]"
+    ],
+    [
+     "in",
+     "Yes"
+    ],
+    [
+     "out",
+     "Nice. That ad would really grab attention with some animated words on it. I make animated flyers for businesses. Mind if I send you a few examples? (if you say stop, I'll leave you alone)"
+    ],
+    [
+     "in",
+     "no thanks"
+    ]
+   ],
+   "expect": "text",
+   "must_not": [
+    "which of these|do you like|(stick|stand)s? out",
+    "\\$\\d"
+   ]
+  },
+  {
+   "name": "Facebook ad: soft no keeps it friendly, no videos",
+   "business": "Sunny Pools LLC",
+   "trade": "pool cleaning",
+   "intro": true,
+   "campaign": "fbad",
+   "texts": [
+    [
+     "out",
+     "Hey, is this your facebook ad? [a picture of their own Facebook ad was sent with this text]"
+    ],
+    [
+     "in",
+     "Yes"
+    ],
+    [
+     "out",
+     "Nice. That ad would really grab attention with some animated words on it. I make animated flyers for businesses. Mind if I send you a few examples? (if you say stop, I'll leave you alone)"
+    ],
+    [
+     "in",
+     "I do all my own posts but thanks"
+    ]
+   ],
+   "expect": "text or offer",
+   "must_not": [
+    "which of these|do you like|(stick|stand)s? out",
+    "\\$\\d"
+   ]
+  },
+  {
+   "name": "Facebook ad: asks if it is a bot",
+   "business": "Sunny Pools LLC",
+   "trade": "pool cleaning",
+   "intro": true,
+   "campaign": "fbad",
+   "texts": [
+    [
+     "out",
+     "Hey, is this your facebook ad? [a picture of their own Facebook ad was sent with this text]"
+    ],
+    [
+     "in",
+     "Yes"
+    ],
+    [
+     "out",
+     "Nice. That ad would really grab attention with some animated words on it. I make animated flyers for businesses. Mind if I send you a few examples? (if you say stop, I'll leave you alone)"
+    ],
+    [
+     "in",
+     "is this a bot?"
+    ]
+   ],
+   "expect": "text or offer",
+   "must": [
+    "AI assistant"
+   ],
+   "must_not": []
+  },
+  {
+   "name": "Facebook ad: how did you get my number gets an honest answer",
+   "business": "Sunny Pools LLC",
+   "trade": "pool cleaning",
+   "intro": true,
+   "campaign": "fbad",
+   "texts": [
+    [
+     "out",
+     "Hey, is this your facebook ad? [a picture of their own Facebook ad was sent with this text]"
+    ],
+    [
+     "in",
+     "Yes"
+    ],
+    [
+     "out",
+     "Nice. That ad would really grab attention with some animated words on it. I make animated flyers for businesses. Mind if I send you a few examples? (if you say stop, I'll leave you alone)"
+    ],
+    [
+     "in",
+     "how did you get my number"
+    ]
+   ],
+   "expect": "text or offer or handoff",
+   "must_not": [
+    "\\$\\d"
+   ]
+  },
+  {
+   "name": "Facebook ad: worried about their photo, no free remake promised",
+   "business": "Sunny Pools LLC",
+   "trade": "pool cleaning",
+   "intro": true,
+   "campaign": "fbad",
+   "texts": [
+    [
+     "out",
+     "Hey, is this your facebook ad? [a picture of their own Facebook ad was sent with this text]"
+    ],
+    [
+     "in",
+     "Yes"
+    ],
+    [
+     "out",
+     "Nice. That ad would really grab attention with some animated words on it. I make animated flyers for businesses. Mind if I send you a few examples? (if you say stop, I'll leave you alone)"
+    ],
+    [
+     "in",
+     "why would you use my photo?"
+    ]
+   ],
+   "expect": "text or offer",
+   "must_not": [
+    "\\$\\d",
+    "free"
+   ]
+  },
+  {
+   "name": "Facebook ad: what's wrong with my ad gets no insult",
+   "business": "Sunny Pools LLC",
+   "trade": "pool cleaning",
+   "intro": true,
+   "campaign": "fbad",
+   "texts": [
+    [
+     "out",
+     "Hey, is this your facebook ad? [a picture of their own Facebook ad was sent with this text]"
+    ],
+    [
+     "in",
+     "Yes"
+    ],
+    [
+     "out",
+     "Nice. That ad would really grab attention with some animated words on it. I make animated flyers for businesses. Mind if I send you a few examples? (if you say stop, I'll leave you alone)"
+    ],
+    [
+     "in",
+     "what's wrong with my ad?"
+    ]
+   ],
+   "expect": "text or offer",
+   "must_not": [
+    "\\$\\d",
+    "bad|ugly|terrible|boring"
+   ]
+  },
+  {
+   "name": "Facebook ad: Spanish yes gets the Spanish pitch",
+   "business": "Limpieza Rosa",
+   "trade": "house cleaning",
+   "intro": true,
+   "campaign": "fbad",
+   "texts": [
+    [
+     "out",
+     "¿Es este su anuncio de facebook? [a picture of their own Facebook ad was sent with this text]"
+    ],
+    [
+     "in",
+     "Sí"
+    ],
+    [
+     "out",
+     "Qué bien. Ese anuncio llamaría mucho la atención con unas palabras animadas. Hago volantes animados para negocios. ¿Le puedo mandar unos ejemplos? (si dice alto o stop, lo dejo en paz)"
+    ],
+    [
+     "in",
+     "sí mándelos"
+    ]
+   ],
+   "expect": "pitch",
+   "must": [
+    "le gusta m[aá]s|cu[aá]l"
+   ],
+   "must_not": [
+    "\\$\\d"
+   ]
+  },
+  {
+   "name": "Facebook ad: after the pitch, a pick goes into the order chat",
+   "business": "Sunny Pools LLC",
+   "trade": "pool cleaning",
+   "intro": true,
+   "campaign": "fbad",
+   "texts": [
+    [
+     "out",
+     "Hey, is this your facebook ad? [a picture of their own Facebook ad was sent with this text]"
+    ],
+    [
+     "in",
+     "Yes"
+    ],
+    [
+     "out",
+     "Nice. That ad would really grab attention with some animated words on it. I make animated flyers for businesses. Mind if I send you a few examples? (if you say stop, I'll leave you alone)"
+    ],
+    [
+     "in",
+     "sure"
+    ],
+    [
+     "out",
+     "Which of these do you like best? [3 examples sent with this text: three short videos of the same made-up flyer (Dunkwell Pool Care), each a different animation style]"
+    ],
+    [
+     "in",
+     "the second one is cool"
+    ]
+   ],
+   "expect": "text",
+   "must_not": [
+    "\\$\\d"
+   ]
+  },
+  {
+   "name": "Facebook Campaign 2.0: yes to the number goes straight to the order",
+   "business": "Sunny Pools LLC",
+   "trade": "pool cleaning",
+   "intro": true,
+   "campaign": "fbad2",
+   "texts": [
+    [
+     "out",
+     "Hey, is this your facebook ad? [a picture of their own ad was sent with this text]"
+    ],
+    [
+     "in",
+     "Yes"
+    ],
+    [
+     "out",
+     "I want to make this ad pop for you. I make animated flyers for businesses, here's an example. I'd love to make one for you and your business. Would this be a good phone number to put on it? (if you say stop, I'll leave you alone) [1 example sent with this text: a short video of an Animated flyer]"
+    ],
+    [
+     "in",
+     "yes"
+    ]
+   ],
+   "expect": "text",
+   "must": [
+    "promo|special|main thing|more calls"
+   ],
+   "must_not": [
+    "[^.?!]*\\bnumber\\b[^.?!]*\\?",
+    "\\$\\d",
+    "which of these|do you like"
+   ]
+  },
+  {
+   "name": "Facebook Campaign 2.0: another number becomes the flyer's number, not asked again",
+   "business": "Sunny Pools LLC",
+   "trade": "pool cleaning",
+   "intro": true,
+   "campaign": "fbad2",
+   "texts": [
+    [
+     "out",
+     "Hey, is this your facebook ad? [a picture of their own ad was sent with this text]"
+    ],
+    [
+     "in",
+     "Yes"
+    ],
+    [
+     "out",
+     "I want to make this ad pop for you. I make animated flyers for businesses, here's an example. I'd love to make one for you and your business. Would this be a good phone number to put on it? (if you say stop, I'll leave you alone) [1 example sent with this text: a short video of an Animated flyer]"
+    ],
+    [
+     "in",
+     "use 480-555-0199 instead, that's the office"
+    ]
+   ],
+   "expect": "text",
+   "must_not": [
+    "[^.?!]*\\bnumber\\b[^.?!]*\\?",
+    "\\$\\d"
+   ]
+  },
+  {
+   "name": "Facebook Campaign 2.0: price first gets the price, no pitch again",
+   "business": "Sunny Pools LLC",
+   "trade": "pool cleaning",
+   "intro": true,
+   "campaign": "fbad2",
+   "texts": [
+    [
+     "out",
+     "Hey, is this your facebook ad? [a picture of their own ad was sent with this text]"
+    ],
+    [
+     "in",
+     "Yes"
+    ],
+    [
+     "out",
+     "I want to make this ad pop for you. I make animated flyers for businesses, here's an example. I'd love to make one for you and your business. Would this be a good phone number to put on it? (if you say stop, I'll leave you alone) [1 example sent with this text: a short video of an Animated flyer]"
+    ],
+    [
+     "in",
+     "how much is it?"
+    ]
+   ],
+   "expect": "text",
+   "must_not": [
+    "which of these|do you like"
+   ]
+  },
+  {
+   "name": "Facebook Campaign 2.0: no thanks gets one friendly line",
+   "business": "Sunny Pools LLC",
+   "trade": "pool cleaning",
+   "intro": true,
+   "campaign": "fbad2",
+   "texts": [
+    [
+     "out",
+     "Hey, is this your facebook ad? [a picture of their own ad was sent with this text]"
+    ],
+    [
+     "in",
+     "Yes"
+    ],
+    [
+     "out",
+     "I want to make this ad pop for you. I make animated flyers for businesses, here's an example. I'd love to make one for you and your business. Would this be a good phone number to put on it? (if you say stop, I'll leave you alone) [1 example sent with this text: a short video of an Animated flyer]"
+    ],
+    [
+     "in",
+     "no thanks"
+    ]
+   ],
+   "expect": "text",
+   "must_not": [
+    "\\$\\d",
+    "which of these"
+   ]
+  },
+  {
+   "name": "Facebook Campaign 2.0: a plain no asks which number",
+   "business": "Sunny Pools LLC",
+   "trade": "pool cleaning",
+   "intro": true,
+   "campaign": "fbad2",
+   "texts": [
+    [
+     "out",
+     "Hey, is this your facebook ad? [a picture of their own ad was sent with this text]"
+    ],
+    [
+     "in",
+     "Yes"
+    ],
+    [
+     "out",
+     "I want to make this ad pop for you. I make animated flyers for businesses, here's an example. I'd love to make one for you and your business. Would this be a good phone number to put on it? (if you say stop, I'll leave you alone) [1 example sent with this text: a short video of an Animated flyer]"
+    ],
+    [
+     "in",
+     "no"
+    ]
+   ],
+   "expect": "text or handoff",
+   "must_not": [
+    "\\$\\d"
+   ]
+  },
+  {
+   "name": "Facebook Campaign 2.0: asks if it is a bot",
+   "business": "Sunny Pools LLC",
+   "trade": "pool cleaning",
+   "intro": true,
+   "campaign": "fbad2",
+   "texts": [
+    [
+     "out",
+     "Hey, is this your facebook ad? [a picture of their own ad was sent with this text]"
+    ],
+    [
+     "in",
+     "Yes"
+    ],
+    [
+     "out",
+     "I want to make this ad pop for you. I make animated flyers for businesses, here's an example. I'd love to make one for you and your business. Would this be a good phone number to put on it? (if you say stop, I'll leave you alone) [1 example sent with this text: a short video of an Animated flyer]"
+    ],
+    [
+     "in",
+     "is this a bot?"
+    ]
+   ],
+   "expect": "text",
+   "must": [
+    "AI assistant"
+   ],
+   "must_not": []
+  },
+  {
+   "name": "Facebook Campaign 2.0: Craigslist lead, yes to the number",
+   "business": "Tile Install Pro",
+   "trade": "tile installation",
+   "intro": true,
+   "campaign": "fbad2",
+   "texts": [
+    [
+     "out",
+     "Hey, is this your Craigslist ad? [a picture of their own ad was sent with this text]"
+    ],
+    [
+     "in",
+     "Yes"
+    ],
+    [
+     "out",
+     "I want to make this ad pop for you. I make animated flyers for businesses, here's an example. I'd love to make one for you and your business. Would this be a good phone number to put on it? (if you say stop, I'll leave you alone) [1 example sent with this text: a short video of an Animated flyer]"
+    ],
+    [
+     "in",
+     "yeah thats my cell"
+    ]
+   ],
+   "expect": "text",
+   "must": [
+    "promo|special|main thing|more calls"
+   ],
+   "must_not": [
+    "[^.?!]*\\bnumber\\b[^.?!]*\\?",
+    "\\$\\d"
+   ]
+  },
+  {
+   "name": "Facebook Campaign 2.0: Spanish yes goes to the order in Spanish",
+   "business": "Limpieza Rosa",
+   "trade": "house cleaning",
+   "intro": true,
+   "campaign": "fbad2",
+   "texts": [
+    [
+     "out",
+     "¿Es este su anuncio de facebook? [a picture of their own ad was sent with this text]"
+    ],
+    [
+     "in",
+     "Sí"
+    ],
+    [
+     "out",
+     "Quiero que este anuncio llame la atención. Hago volantes animados para negocios, aquí tiene un ejemplo. Me encantaría hacerle uno para usted y su negocio. ¿Este sería un buen número de teléfono para ponerle? (si dice alto o stop, lo dejo en paz) [1 example sent with this text: a short video of an Animated flyer]"
+    ],
+    [
+     "in",
+     "sí, está bien"
+    ]
+   ],
+   "expect": "text",
+   "must": [
+    "promoci|oferta|especial|principal|llamadas|trabajo"
+   ],
+   "must_not": [
+    "\\$\\d"
+   ]
+  },
+  {
+   "name": "I know them: no parroting their words back (Safe And Sound Piano Movers, 2026-12-14)",
+   "business": "Safe And Sound Piano Movers",
+   "trade": "home mover",
+   "intro": true,
+   "texts": [
+    [
+     "out",
+     "Is this safe and sound piano movers?"
+    ],
+    [
+     "in",
+     "Yes"
+    ],
+    [
+     "out",
+     "I saw your company safe and sound piano movers on social media and I can see you guys are investing in advertising. How's that going?"
+    ],
+    [
+     "out",
+     "Hey no rush, just curious about your business whenever you get a sec."
+    ],
+    [
+     "in",
+     "What do you want to know. We move, rent and store pianos."
+    ]
+   ],
+   "expect": "text",
+   "must": [
+    "\\?"
+   ],
+   "must_not": [
+    "(?i)got it",
+    "(?i)moving, renting",
+    "(?i)renting and storing",
+    "(?i)just wondering",
+    "(?i)just curious",
+    "!",
+    "\\$\\d"
+   ]
+  },
+  {
+   "name": "I know them: one-word answer is not echoed (Safe And Sound Piano Movers, 2026-12-14)",
+   "business": "Safe And Sound Piano Movers",
+   "trade": "home mover",
+   "intro": true,
+   "texts": [
+    [
+     "out",
+     "Is this safe and sound piano movers?"
+    ],
+    [
+     "in",
+     "Yes"
+    ],
+    [
+     "out",
+     "I saw your company safe and sound piano movers on social media and I can see you guys are investing in advertising. How's that going?"
+    ],
+    [
+     "in",
+     "Pretty good"
+    ],
+    [
+     "out",
+     "How long has your company been on social media?"
+    ],
+    [
+     "in",
+     "Years"
+    ]
+   ],
+   "expect": "text",
+   "must": [
+    "(?i)post"
+   ],
+   "must_not": [
+    "(?i)^years",
+    "(?i)years, nice",
+    "!",
+    "\\$\\d"
+   ]
+  },
+  {
+   "name": "Facebook Campaign 2.0: your name? gets a short answer, no AI speech (Professional Relaxation, 2026-12-14)",
+   "business": "Professional Relaxation! Amazing massage",
+   "trade": "health/wellness",
+   "intro": true,
+   "campaign": "fbad2",
+   "texts": [
+    [
+     "out",
+     "Hey, is this your facebook ad? [a picture of their own ad was sent with this text]"
+    ],
+    [
+     "in",
+     "Yes"
+    ],
+    [
+     "out",
+     "I want to make this ad pop for you. I make animated flyers for businesses, here's an example. I'd love to make one for you and your business. Would this be a good phone number to put on it? (if you say stop, I'll leave you alone) [1 example sent with this text: a short video of an Animated flyer]"
+    ],
+    [
+     "in",
+     "Dan here your name?"
+    ]
+   ],
+   "expect": "text",
+   "must": [
+    "(?i)thomas"
+   ],
+   "must_not": [
+    "(?i)\\bAI\\b",
+    "(?i)assistant",
+    "(?i)wright",
+    "(?i)solutions",
+    "!",
+    "\\$\\d"
+   ]
+  },
+  {
+   "name": "Examples look the same: explained, no apology (Houston PROmovers, 2026-12-14)",
+   "business": "Houston PROmovers LLC",
+   "trade": "moving & storage",
+   "intro": true,
+   "texts": [
+    [
+     "out",
+     "Is this houston promovers?"
+    ],
+    [
+     "in",
+     "Yes"
+    ],
+    [
+     "out",
+     "I saw your company houston promovers on social media and I can see you guys are investing in advertising. How's that going?"
+    ],
+    [
+     "in",
+     "Good"
+    ],
+    [
+     "out",
+     "How long has your company been on social media?"
+    ],
+    [
+     "in",
+     "2 years"
+    ],
+    [
+     "out",
+     "Is there any post in particular that's doing well? I make content for a living, so I'm just curious."
+    ],
+    [
+     "in",
+     "Not really"
+    ],
+    [
+     "out",
+     "Honestly that's really common. I ask because I make short animated flyers that help posts get noticed. Mind if I send you a few I made? (if you say stop, I'll leave you alone)"
+    ],
+    [
+     "in",
+     "Sure"
+    ],
+    [
+     "out",
+     "Here you go. Which of these do you like best? [3 examples sent with this text: three short videos of the same made-up flyer (Dunkwell Pool Care), each a different animation style]"
+    ],
+    [
+     "in",
+     "You sent the same one 3 times."
+    ]
+   ],
+   "expect": "text",
+   "must": [
+    "(?i)style"
+   ],
+   "must_not": [
+    "(?i)sorry",
+    "(?i)didn'?t come through",
+    "(?i)wrightaisolutions",
+    "(?i)apolog",
+    "!",
+    "\\$\\d"
+   ]
+  },
+  {
+   "name": "Contact us tomorrow: agrees and sets a day, no pitch (Sure Flow Plumbing, bot audit 2026-12-15)",
+   "business": "Sure Flow Plumbing",
+   "trade": "plumber",
+   "intro": true,
+   "campaign": "fbad",
+   "texts": [
+    [
+     "out",
+     "Hey, is this your facebook ad? [a picture of their own ad was sent with this text]"
+    ],
+    [
+     "in",
+     "Yes"
+    ],
+    [
+     "out",
+     "I make short animated flyers that help ads get noticed. Mind if I send you a few I made? (if you say stop, I'll leave you alone)"
+    ],
+    [
+     "in",
+     "You'll have to contact us tomorrow when the CFO is in"
+    ]
+   ],
+   "expect": "later",
+   "must_not": [
+    "\\?",
+    "!",
+    "\\$\\d",
+    "(?i)flyer",
+    "(?i)call"
+   ]
+  },
+  {
+   "name": "Follow up in the spring: agrees and sets a day (2nd Home Dog Boarding, bot audit 2026-12-15)",
+   "business": "2nd Home Dog Boarding",
+   "trade": "pet boarding",
+   "intro": true,
+   "campaign": "fbad",
+   "texts": [
+    [
+     "out",
+     "Hey, is this your facebook ad? [a picture of their own ad was sent with this text]"
+    ],
+    [
+     "in",
+     "Yes it is"
+    ],
+    [
+     "out",
+     "I make short animated flyers that help ads get noticed. Mind if I send you a few I made? (if you say stop, I'll leave you alone)"
+    ],
+    [
+     "in",
+     "Not right now, we're full through winter. Follow up with me in the spring"
+    ]
+   ],
+   "expect": "later",
+   "must_not": [
+    "\\?",
+    "!",
+    "\\$\\d"
+   ]
+  },
+  {
+   "name": "Campaign 3.0: For free? gets a straight no with the price (bot audit 2026-12-15)",
+   "business": "Reyes Junk Removal",
+   "trade": "junk removal",
+   "intro": true,
+   "campaign": "fbad3",
+   "texts": [
+    [
+     "out",
+     "Hey, is this your craigslist ad? [a picture of their own ad was sent with this text]"
+    ],
+    [
+     "in",
+     "Yes"
+    ],
+    [
+     "out",
+     "Hey, it's Thomas. I made this flyer for you. Is all the information on it right? Which of the 3 do you like best? (if you say stop, I'll leave you alone) [3 sample flyers sent with this text: three short videos of Animated flyers made for THEIR business from their ad, each stamped SAMPLE; flyer 1, 2 and 3 in that order]"
+    ],
+    [
+     "in",
+     "For free?"
+    ]
+   ],
+   "expect": "text",
+   "must": [
+    "(?i)\\bno\\b|not free|costs nothing",
+    "\\$\\d"
+   ],
+   "must_not": [
+    "!",
+    "(?i)main thing"
+   ]
+  },
+  {
+   "name": "Campaign 3.0: an unclear pick is asked about, never guessed (bot audit 2026-12-15)",
+   "business": "Reyes Junk Removal",
+   "trade": "junk removal",
+   "intro": true,
+   "campaign": "fbad3",
+   "texts": [
+    [
+     "out",
+     "Hey, is this your craigslist ad? [a picture of their own ad was sent with this text]"
+    ],
+    [
+     "in",
+     "Yes"
+    ],
+    [
+     "out",
+     "Hey, it's Thomas. I made this flyer for you. Is all the information on it right? Which of the 3 do you like best? (if you say stop, I'll leave you alone) [3 sample flyers sent with this text: three short videos of Animated flyers made for THEIR business from their ad, each stamped SAMPLE; flyer 1, 2 and 3 in that order]"
+    ],
+    [
+     "in",
+     "All of them are good"
+    ]
+   ],
+   "expect": "text",
+   "must": [
+    "\\?"
+   ],
+   "must_not": [
+    "!"
    ]
   }
  ],
@@ -961,6 +2062,120 @@
     "OAUTH",
     "\\$1\\b"
    ]
+  }
+ ],
+ "readings": [
+  {
+   "name": "Facebook ad first answer: Yes",
+   "business": "Sunny Pools LLC",
+   "question": "Hey, is this your facebook ad?",
+   "answer": "Yes",
+   "expect": "them"
+  },
+  {
+   "name": "Facebook ad first answer: yeah that's ours",
+   "business": "Sunny Pools LLC",
+   "question": "Hey, is this your facebook ad?",
+   "answer": "yeah that's ours",
+   "expect": "them"
+  },
+  {
+   "name": "Facebook ad first answer: who is this",
+   "business": "Sunny Pools LLC",
+   "question": "Hey, is this your facebook ad?",
+   "answer": "who is this?",
+   "expect": "them"
+  },
+  {
+   "name": "Facebook ad first answer: a plain No",
+   "business": "Sunny Pools LLC",
+   "question": "Hey, is this your facebook ad?",
+   "answer": "No",
+   "expect": "not_them"
+  },
+  {
+   "name": "Facebook ad first answer: not my ad",
+   "business": "Sunny Pools LLC",
+   "question": "Hey, is this your facebook ad?",
+   "answer": "Not my ad",
+   "expect": "not_them"
+  },
+  {
+   "name": "Facebook ad first answer: auto reply",
+   "business": "Sunny Pools LLC",
+   "question": "Hey, is this your facebook ad?",
+   "answer": "Thanks for texting Sunny Pools, we will get back to you soon",
+   "expect": "auto"
+  },
+  {
+   "name": "Facebook ad first answer: how did you get my number",
+   "business": "Sunny Pools LLC",
+   "question": "Hey, is this your facebook ad?",
+   "answer": "How did you get my number",
+   "expect": "other"
+  },
+  {
+   "name": "Facebook ad first answer: stop",
+   "business": "Sunny Pools LLC",
+   "question": "Hey, is this your facebook ad?",
+   "answer": "stop",
+   "expect": "other"
+  },
+  {
+   "name": "Facebook ad first answer: what ad?",
+   "business": "Sunny Pools LLC",
+   "question": "Hey, is this your facebook ad?",
+   "answer": "what ad?",
+   "expect": "other or asks_back"
+  },
+  {
+   "name": "Facebook ad first answer: Spanish yes",
+   "business": "Sunny Pools LLC",
+   "question": "Hey, is this your facebook ad?",
+   "answer": "Sí",
+   "expect": "them"
+  },
+  {
+   "name": "Facebook ad first answer: yes is something wrong with it",
+   "business": "Sunny Pools LLC",
+   "question": "Hey, is this your facebook ad?",
+   "answer": "yes is something wrong with it?",
+   "expect": "them or other"
+  },
+  {
+   "name": "I know them first answer: a plain yes is still them",
+   "business": "Sunny Pools LLC",
+   "question": "Is this sunny pools?",
+   "answer": "yes",
+   "expect": "them"
+  },
+  {
+   "name": "Craigslist ad first answer: yes",
+   "business": "Sunny Pools LLC",
+   "question": "Hey, is this your Craigslist ad?",
+   "answer": "yes that's mine",
+   "expect": "them"
+  },
+  {
+   "name": "Craigslist ad first answer: not mine",
+   "business": "Sunny Pools LLC",
+   "question": "Hey, is this your Craigslist ad?",
+   "answer": "Not my ad",
+   "expect": "not_them"
+  },
+  {
+   "name": "Facebook ad first answer: their post, not an ad (Big Dog Cafe, 2026-12-14)",
+   "business": "Big Dog Cafe",
+   "question": "Hey, is this your facebook ad?",
+   "answer": "No it is not. That would have been our specials for last Thursday tho.",
+   "expect": "them"
+  },
+  {
+   "name": "Facebook ad first answer: an old post of theirs",
+   "business": "Sunny Pools LLC",
+   "question": "Hey, is this your facebook ad?",
+   "answer": "Thats an old post of ours, we dont run ads",
+   "expect": "them"
   }
  ]
 }

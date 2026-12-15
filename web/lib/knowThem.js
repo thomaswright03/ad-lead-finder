@@ -1,10 +1,25 @@
 import { botMode, deliver } from './bot';
 import { consentFor, introText } from './consent';
-import { FIRST_KEY, FIRST_TEXT, FIRST_TEXT_ES, INTRO_KEY, INTRO_MAX, INTRO_TEXT } from './consentWords.js';
+import { adPictureToken, adPictureUrl } from './adPicture';
+import {
+  AD2_CAMPAIGN,
+  AD3_CAMPAIGN,
+  AD_CAMPAIGN,
+  AD_FIRST_TEXT,
+  AD_FIRST_TEXT_ES,
+  adFirstText,
+  FIRST_KEY,
+  FIRST_TEXT,
+  FIRST_TEXT_ES,
+  INTRO_KEY,
+  INTRO_MAX,
+  INTRO_TEXT,
+} from './consentWords.js';
 import { sql } from './db';
 import { DNC_WHY, dncFor } from './dnc';
 import { textingHours } from './hours.js';
 import { isSpanish } from './lang.js';
+import { leadSource } from './leadSource.js';
 import { worked } from './people';
 import { ensureSchema } from './schema';
 import { paused, PAUSED_WORDS } from './settings';
@@ -81,20 +96,50 @@ export async function introRefusal(lead) {
 /**
  * The tap. Returns { ok: true, sent: true } when the text went out, { ok: true, sent: false, at8 }
  * when it waits for 8 AM their time, or { error }.
+ * `campaign` 'fbad' is the Facebook ad campaign (Thomas, 2026-12-12): text 1 is a picture of their own
+ * Facebook ad with "Hey, is this your facebook ad?" in place of "Is this COMPANY NAME?". Everything
+ * else (the checks, the hours, the reading of their answer) is the same as "I know them". The lead
+ * is marked with its campaign, so Results can show each campaign's own funnel.
+ * `campaign` 'fbad2' is Facebook Campaign 2.0 (Thomas, 2026-12-14): the same text 1, but a Craigslist
+ * lead's names Craigslist ("Hey, is this your Craigslist ad?"), with its ad picture when it has one
+ * (many Craigslist ads have none: then the question goes alone). Text 2 differs (lib/inbound.js).
+ * The first Facebook ad campaign stays for Facebook leads only.
+ * `campaign` 'fbad3' is Facebook Campaign 3.0 (Thomas, 2026-12-14): text 1 the same as 2.0; their yes gets
+ * three sample flyers made for their business (lib/inbound.js, leadfinder/samples.py).
  * `auto`: the bot pressed it (lib/autoKnow.js), with `by` = AUTO_BY. Then it is never queued for
  * later: a lead it is after hours for is refused, and the bot tries the next one.
  * @param {number} leadId @param {string} by the owner's name
- * @param {{ now?: Date, send?: any, auto?: boolean }} [opts]
+ * @param {{ now?: Date, send?: any, auto?: boolean, campaign?: string, fetcher?: typeof fetch }} [opts]
  */
-export async function knowThem(leadId, by, { now = new Date(), send, auto = false } = {}) {
-  const [lead] = await sql`select id, business, phone, status, post_text from leads where id = ${leadId}`;
+export async function knowThem(leadId, by, { now = new Date(), send, auto = false, campaign = '', fetcher } = {}) {
+  const [lead] = await sql`select id, business, phone, status, post_text, ad_image_url, source, page_id from leads where id = ${leadId}`;
   if (!lead) return { error: 'That lead is gone.' };
   const why = await introRefusal(lead);
   if (why) return { error: why };
+  const three = campaign === AD3_CAMPAIGN;
+  // 2.0 and 3.0 share text 1 (a Craigslist lead's names Craigslist).
+  const two = campaign === AD2_CAMPAIGN || three;
+  const ad = campaign === AD_CAMPAIGN || two;
+  const craigslist = leadSource(lead)?.key === 'craigslist';
+  if (craigslist && !two && ad) return { error: 'This is a Craigslist lead: use Facebook Campaign 2.0 or 3.0, which ask about their Craigslist ad.' };
+  const token = ad ? await adPictureToken(lead, fetcher ? { fetcher } : {}) : '';
+  if (ad && !token && !craigslist) return { error: "There is no picture of this business's ad to send (Facebook no longer serves it), so nothing was sent." };
+  const pictures = token ? [adPictureUrl(token)] : [];
   // A Spanish ad gets the Spanish question (and, when they answer, the Spanish intro: lib/inbound.js).
-  const body = isSpanish(lead.post_text) ? introText(FIRST_TEXT_ES, lead.business) : introText((await firstTemplate()).text, lead.business);
+  const spanish = isSpanish(lead.post_text);
+  const body = two
+    ? adFirstText(craigslist ? 'craigslist' : 'facebook', spanish)
+    : ad
+      ? spanish
+        ? AD_FIRST_TEXT_ES
+        : AD_FIRST_TEXT
+      : spanish
+        ? introText(FIRST_TEXT_ES, lead.business)
+        : introText((await firstTemplate()).text, lead.business);
   const phone = tenDigits(lead.phone) || '';
   const now8 = textingHours(now, phone) || (await isTestPhone(phone));
+  // Marked before the text goes: Twilio fetches the ad picture only for a lead in the campaign.
+  await sql`update leads set campaign = ${three ? AD3_CAMPAIGN : two ? AD2_CAMPAIGN : ad ? AD_CAMPAIGN : null} where id = ${leadId}`;
   const mark = async () => {
     await addTag(leadId, 'ai-outreach-eligible', { by });
     // The bot's own sends are dated by the step that sent them, so its count per hour (lib/autoKnow.js) matches its clock.
@@ -102,9 +147,15 @@ export async function knowThem(leadId, by, { now = new Date(), send, auto = fals
     else await sql`insert into activities (lead_id, outcome, notes, by) values (${leadId}, 'know_them', ${body.slice(0, 200)}, ${by})`;
     await addNote(
       leadId,
-      auto
-        ? 'Auto "I know them": the bot sent the first question by itself (Settings > Auto "I know them"). When they answer, it goes on the same as a tap of the button.'
-        : `Marked "I know them": ${by} knows this business personally, so the bot asks if it is them, then sends the intro with three Animated examples when they answer.`,
+      three
+        ? `Facebook Campaign 3.0: ${by} texted ${token ? 'a picture of ' : ''}their own ${craigslist ? 'Craigslist' : 'Facebook'} ad, asking if it is theirs. When they say yes, they are told a flyer is being made, and about ten minutes later get three sample flyers made for their business (stamped SAMPLE), then the bot takes the order.`
+        : two
+          ? `Facebook Campaign 2.0: ${by} texted ${token ? 'a picture of ' : ''}their own ${craigslist ? 'Craigslist' : 'Facebook'} ad, asking if it is theirs. When they say yes, they get one example video and "Would this be a good phone number to put on it?", then the bot takes the order.`
+          : ad
+            ? `Facebook ad campaign: ${by} texted a picture of their own Facebook ad, asking if it is theirs. When they say yes, the bot offers to send three Animated examples and sends them on their yes.`
+            : auto
+              ? 'Auto "I know them": the bot sent the first question by itself (Settings > Auto "I know them"). When they answer, it goes on the same as a tap of the button.'
+              : `Marked "I know them": ${by} knows this business personally, so the bot asks if it is them, then sends the intro with three Animated examples when they answer.`,
       { by },
     );
     await worked(leadId, by, 'text');
@@ -112,11 +163,11 @@ export async function knowThem(leadId, by, { now = new Date(), send, auto = fals
   if (!now8 && auto) return { error: 'After hours where they are.' };
   if (!now8) {
     // After hours where they are: it waits in the bot's queue and goes with its first run after 8 AM.
-    await sql`insert into bot_drafts (lead_id, kind, body, status) values (${leadId}, 'intro', ${body}, 'queued')`;
+    await sql`insert into bot_drafts (lead_id, kind, body, status, after) values (${leadId}, 'intro', ${body}, 'queued', ${pictures.length ? sql.json({ adPicture: pictures[0] }) : null})`;
     await mark();
     return { ok: true, sent: false, botOn: (await botMode()) === 'on' };
   }
-  const res = /** @type {{ ok?: boolean, error?: string, capped?: boolean }} */ (await deliver(leadId, body, { by, intro: true, ...(send && { send }) }));
+  const res = /** @type {{ ok?: boolean, error?: string, capped?: boolean }} */ (await deliver(leadId, body, { by, intro: true, pictures, ...(send && { send }) }));
   if (!res.ok) return { error: res.error || 'The text did not go out.', .../** @type {any} */ (res.capped && { capped: true }) };
   await mark();
   return { ok: true, sent: true };

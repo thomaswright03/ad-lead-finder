@@ -492,6 +492,19 @@ create table if not exists lead_searches (
   ads      int not null default 0,
   leads    int not null default 0                       -- leads to call plus leads to message, all runs
 );
+-- Companies its last run looked up (not seen before). 0 = it showed only businesses already checked,
+-- so it rests for scrape.rest_days_when_nothing_new days (leadfinder/pgstore.py order_queries).
+alter table lead_searches add column if not exists last_new int;
+-- Search ideas the lead finder learned from the ads it saw (leadfinder/ideas.py): a trade from a lead's
+-- Facebook category, or a town an ad names ("Laveen, AZ"). pages = how many businesses brought it up.
+create table if not exists search_ideas (
+  text       text not null,
+  kind       text not null,                             -- 'trade' or 'town'
+  pages      int not null default 1,
+  first_seen timestamptz not null default now(),
+  last_seen  timestamptz not null default now(),
+  primary key (text, kind)
+);
 
 -- Every run of the scheduled jobs (daily-leads, orders, text-bot, bot-daily), recorded at the end of
 -- the run by leadfinder/runs.py. The /admin status pages and the missed-run emails read this.
@@ -526,6 +539,11 @@ create table if not exists ad_shots (
   done_at    timestamptz
 );
 create index if not exists ad_shots_new_idx on ad_shots (status) where status = 'new';
+-- What the screenshot was, in a line per business ("NEW: ..." or "DUPLICATE: ..."), texted back to the
+-- phone it came from (web/lib/adShots.js sendShotAnswers) so the owner knows which accounts to block
+-- (Thomas, 2026-12-15). answered_at is set once the text went out.
+alter table ad_shots add column if not exists answer text;
+alter table ad_shots add column if not exists answered_at timestamptz;
 -- The lead's own copy of the screenshot it came from (the Call card's "Your screenshot of their ad").
 -- Kept apart from text_media, so clearing your own conversation on the Texts page (which deletes
 -- those texts and their pictures) never takes a lead's screenshot with it. Goes when the lead goes,
@@ -590,6 +608,22 @@ begin
     delete from checked_pages c
       where not c.listed and not exists (select 1 from leads l where l.page_id = c.page_id);
     insert into schema_fixes (name) values ('recheck-rejected-2026-12-09');
+  end if;
+end $$;
+
+-- 2026-12-14, owner's request (more Meta leads): the same again for the looser filters of Dec 14 (no ad-age
+-- check, up to 14 ads, up to 15,000 likes, person-named pages filed under a trade kept). Every Facebook
+-- company that was turned down is forgotten, so the next runs check it again. Leads stay marked, and
+-- Craigslist and Google Maps entries (cl:, gm:) are left alone. Runs once, by name.
+do $$
+begin
+  if not exists (select 1 from schema_fixes where name = 'recheck-rejected-2026-12-14') then
+    delete from checked_pages c
+      where not c.listed and c.page_id not like 'cl:%' and c.page_id not like 'gm:%'
+        and not exists (select 1 from leads l where l.page_id = c.page_id);
+    -- Searches resting because they showed only companies already checked have new ones to check now.
+    update lead_searches set last_new = null where last_new = 0 and query not like 'gm:%';
+    insert into schema_fixes (name) values ('recheck-rejected-2026-12-14');
   end if;
 end $$;
 
@@ -813,3 +847,69 @@ create table if not exists bot_training (
   updated_at timestamptz not null default now()
 );
 create index if not exists bot_training_used_idx on bot_training (stage, updated_at desc) where mine is not null;
+
+-- Text campaigns (Thomas, 2026-12-12): which first text a lead got. Null is the usual one ("Is this
+-- COMPANY NAME?", the warm-up chat, or the older call texts); 'fbad' is the Facebook ad campaign (a
+-- picture of their own ad, "Hey, is this your facebook ad?"), set by web/lib/knowThem.js. Results shows
+-- each campaign's own funnel and Bottleneck history (web/lib/textSteps.js); the bot reads it too.
+alter table leads add column if not exists campaign text;
+alter table text_funnel_history add column if not exists campaign text;
+
+-- Facebook ads to check (Thomas, 2026-12-14): Ad Library IDs collected in a signed-in browser, where a
+-- search shows every ad (logged out, the lead search sees only the first 30). Added on the Import page;
+-- the lead search opens each one logged out, then checks its company with every usual rule.
+create table if not exists ad_candidates (
+  library_id text primary key,
+  found_by   text,                                       -- the search that showed it ("Gilbert AZ"): names the lead's town
+  added_at   timestamptz not null default now(),
+  checked_at timestamptz                                 -- when a lead search opened it
+);
+create index if not exists ad_candidates_waiting_idx on ad_candidates (added_at) where checked_at is null;
+
+-- Ad pictures again (Thomas, 2026-12-14): when the lead search last tried to get a copy of the ad
+-- picture of a lead that had none (leadfinder/adpics.py). Tried at most once a week.
+alter table leads add column if not exists ad_picture_tried_at timestamptz;
+
+-- Facebook Campaign 3.0 (Thomas, 2026-12-14): a business that said its ad is theirs gets three Animated
+-- flyers made for it from that ad, each stamped SAMPLE (leadfinder/samples.py). One job per lead: the
+-- calling app adds it when their yes arrives (web/lib/inbound.js) and starts the sample run; the run makes
+-- the three, keeps them here, and queues the text that carries them. Twilio fetches each video by its
+-- long random token (web/app/api/sample), only for a lead in that campaign.
+create table if not exists sample_jobs (
+  lead_id      bigint primary key references leads(id) on delete cascade,
+  status       text not null default 'waiting',          -- waiting, making, sent, failed
+  asked_at     timestamptz not null default now(),
+  claimed_at   timestamptz,
+  done_at      timestamptz,
+  attempts     int not null default 0,
+  seconds      int                                       -- how long the three took to make
+);
+create table if not exists sample_flyers (
+  token      text primary key default replace(gen_random_uuid()::text, '-', ''),
+  lead_id    bigint not null references leads(id) on delete cascade,
+  n          int not null,
+  media_type text not null,
+  data       bytea not null,
+  created_at timestamptz not null default now()
+);
+create index if not exists sample_flyers_lead_idx on sample_flyers (lead_id);
+
+-- 2026-12-14: the first run on the list marked 165 ads as checked, but for the last 51 Facebook had stopped
+-- showing the company's ads, so they were never really checked, and the runs after it had the same fault.
+-- Every ad marked before this fix goes back on the list (the ones that became leads are skipped at once as
+-- already checked). Runs once, by name.
+do $$
+begin
+  if not exists (select 1 from schema_fixes where name = 'relist-ads-2026-12-14') then
+    update ad_candidates set checked_at = null where checked_at is not null;
+    insert into schema_fixes (name) values ('relist-ads-2026-12-14');
+  end if;
+end $$;
+
+-- "Signed up on the phone" (Thomas, 2026-12-15): a business that buys one of its samples gets that same
+-- flyer without the stamp, never a newly made one. So each sample also keeps the flyer before its stamp
+-- (gzip of the page, photo inside), the animation it moves with and its caption. The flyer run delivers
+-- from these (leadfinder/orders.py from_samples); kept 14 days unless an order was made from them.
+alter table sample_flyers add column if not exists clean bytea;
+alter table sample_flyers add column if not exists motion text;
+alter table sample_flyers add column if not exists caption text;

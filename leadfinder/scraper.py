@@ -26,10 +26,15 @@ log = logging.getLogger(__name__)
 AD_LIBRARY = "https://www.facebook.com/ads/library/"
 
 
+AD_ID_QUERY = re.compile(r"id:(\d{8,20})\b")
+
+
 def search_url(query: str, country: str = "US", media_type: str = "image", start_window_days: tuple[int, int] | None = None) -> str:
     """``start_window_days=(7, 730)`` asks the Ad Library for ads that started 7-730
     days ago only (start_date[min]/[max]; tested: honoured). Sorting by impressions
     ascending is NOT possible: the Ad Library rewrites it to descending."""
+    if m := AD_ID_QUERY.match(query):  # one ad by its Library ID ("id:123 Gilbert AZ"): see candidates.py
+        return AD_LIBRARY + "?" + urlencode({"active_status": "active", "ad_type": "all", "country": country, "media_type": "all", "id": m.group(1)})
     params = {
         "active_status": "active",
         "ad_type": "all",
@@ -129,7 +134,7 @@ async def scrape_query(
     try:
         url = search_url(query, country, start_window_days=start_window_days)
         meta.BUDGET.check()
-        log.info("Searching %r", query)
+        log.info("Searching %r", publiclog.search(query))
         await page.goto(url, wait_until="domcontentloaded", timeout=60000)
         await _wait(page, random.uniform(3.0, 5.0))
         await _dismiss_cookie_banner(page)
@@ -144,7 +149,7 @@ async def scrape_query(
             last_search["shown"] = int(m.group(1).replace(",", "")) if m else None
         except (PlaywrightError, ValueError) as e:
             log.debug("result count not read: %s", e)
-        idle = 0
+        idle = max_idle_scrolls if AD_ID_QUERY.match(query) else 0  # one ad by its ID: nothing to scroll for
         while len(ads) < max_ads and idle < max_idle_scrolls and not last_search["paging_refused"]:
             if meta.BUDGET.left() == 0:  # the Meta limit: keep this search's ads, then the run stops
                 meta.BUDGET.hit = True
@@ -159,8 +164,8 @@ async def scrape_query(
             content = (await page.content()).lower()
             if "log in" in content and "ad library" not in content:
                 raise LoginWallError("Login wall shown instead of results")
-            log.warning("No ads found for %r (no results, or the page layout changed)", query)
-        log.info("  %d ads for %r", len(ads), query)
+            log.warning("No ads found for %r (no results, or the page layout changed)", publiclog.search(query))
+        log.info("  %d ads for %r", len(ads), publiclog.search(query))
         return ads[:max_ads]
     finally:
         page.remove_listener("response", on_response)
@@ -278,6 +283,11 @@ async def scrape_all(
     slices: list[tuple[int, int]] | None = None,
     on_ads: Callable[[list[Ad], Page], Awaitable[bool]] | None = None,
     on_query: Callable[[str], None] | None = None,
+    skip: Callable[[str], bool] | None = None,
+    forget: Callable[[str], None] | None = None,
+    canary: str = "",
+    canary_after: int = 10,
+    first: Callable[[Page], Awaitable[object]] | None = None,
 ) -> list[Ad]:
     """Run searches in one browser session, pausing between them.
 
@@ -287,7 +297,15 @@ async def scrape_all(
     ``slices``: date windows to search again when a search has more results than its first page (see
     search_slices).
     ``on_query`` is told each search that loaded, even one that showed no ads, so a search that
-    finds nothing is remembered too (a failed or blocked search is not)."""
+    finds nothing is remembered too (a failed or blocked search is not).
+    ``skip`` is asked before each search; True passes it over with no request and no pause (a trade whose
+    Phoenix search showed no ads).
+    ``canary``: after ``canary_after`` searches in a row with no ads, search this one, which always shows
+    ads. If it shows none too, Facebook is serving blank pages (2026-12-14 4:34 AM: 134 searches in a row
+    showed nothing, even "auto glass Phoenix"): the run stops, and ``forget`` is told each search of that
+    blank stretch, so none is remembered as empty (which would rest it, and skip its trade's other cities).
+    ``first`` runs once with the browser page before the searches (ad pictures again, adpics.py); a
+    failure there is logged and the searches still run."""
     all_ads: dict[str, Ad] = {}
     async with async_playwright() as p:
         browser = await p.chromium.launch(headless=headless, executable_path=chromium_path or None)
@@ -298,12 +316,29 @@ async def scrape_all(
         # Every page load and data request to facebook.com counts against the owner's Meta limit (meta.py).
         context.on("request", lambda req: meta.BUDGET.count() if is_meta_request(req.url, req.resource_type) else None)
         page = await context.new_page()
-        for i, q in enumerate(queries):
+        if first:
             try:
+                await first(page)
+            except Exception as e:  # noqa: BLE001  never let it stop the searches
+                log.warning("Before the searches: %s", type(e).__name__)
+        blank: list[str] = []  # this run's latest searches in a row that showed no ads
+        for i, q in enumerate(queries):
+            if skip and skip(q):
+                continue
+            try:
+                if canary and len(blank) >= canary_after:
+                    if not await scrape_query(page, canary, country=country, max_ads=5, scroll_delay=scroll_delay):
+                        for b in blank:
+                            if forget:
+                                forget(b)
+                        raise LoginWallError(f"{len(blank)} searches in a row and {canary!r} showed no ads: Facebook is serving blank pages")
+                    blank = []
+                    await asyncio.sleep(random.uniform(*pause_between_queries))
                 new = []
                 found = await scrape_query(page, q, country=country, max_ads=max_ads_per_query, scroll_delay=scroll_delay, start_window_days=start_window_days)
                 if slices:
                     found = await search_slices(page, q, found, slices, country=country, max_ads=max_ads_per_query, scroll_delay=scroll_delay)
+                blank = [] if found else [*blank, q]
                 for ad in found:
                     if ad.ad_archive_id not in all_ads:
                         all_ads[ad.ad_archive_id] = ad
@@ -322,11 +357,12 @@ async def scrape_all(
                 log.error("Facebook blocked the session (%s). Stopping early; try again in a few hours, and raise scrape.pause_between_searches / page_lookup_pause in config.yaml.", e)
                 break
             except Exception as e:  # keep going on a single bad search
-                log.exception("Search %r failed: %s", q, e)
+                log.exception("Search %r failed: %s", publiclog.search(q), e)
             finally:
                 meta.BUDGET.save()
             if i < len(queries) - 1:
-                pause = random.uniform(*pause_between_queries)
+                # One ad by its ID is a single small page, so it waits half as long as a search.
+                pause = random.uniform(*pause_between_queries) / (2 if AD_ID_QUERY.match(q) else 1)
                 waited[0] += pause
                 await asyncio.sleep(pause)
         await browser.close()

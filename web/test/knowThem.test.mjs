@@ -5,11 +5,8 @@ import { DEFAULT_CAP, readCap } from '../lib/firstCapRules.js';
 
 test('"I know them": Thomas\'s warm-up text 2 with the business name filled in, no LLC', () => {
   // 2026-12-12: no videos and no pitch in text 2; the bot chats about their business first.
-  assert.equal(INTRO_TEXT, "I saw your company COMPANY NAME on social media and I can tell that you're good at what you do. How long have you guys been in business?");
-  assert.equal(
-    introText(INTRO_TEXT, 'Ace Fence LLC'),
-    "I saw your company ace fence on social media and I can tell that you're good at what you do. How long have you guys been in business?",
-  );
+  assert.equal(INTRO_TEXT, "I saw your company COMPANY NAME on social media and I can see you guys are investing in advertising. How's that going?");
+  assert.equal(introText(INTRO_TEXT, 'Ace Fence LLC'), "I saw your company ace fence on social media and I can see you guys are investing in advertising. How's that going?");
   assert.equal(introText('Hi COMPANY NAME, COMPANY NAME!', 'Gila Landscaping'), 'Hi gila landscaping, gila landscaping!');
   assert.equal(introText('', 'Gila Landscaping'), introText(INTRO_TEXT, 'Gila Landscaping'));
   assert.equal(INTRO_PICTURES.length, 3);
@@ -17,10 +14,7 @@ test('"I know them": Thomas\'s warm-up text 2 with the business name filled in, 
 });
 
 test('"I know them" text 2 has no stop line: it goes on the pitch (Thomas, 2026-12-11 5:50 PM)', () => {
-  assert.equal(
-    introMessage(INTRO_TEXT, 'Ace Fence LLC'),
-    "I saw your company ace fence on social media and I can tell that you're good at what you do. How long have you guys been in business?",
-  );
+  assert.equal(introMessage(INTRO_TEXT, 'Ace Fence LLC'), "I saw your company ace fence on social media and I can see you guys are investing in advertising. How's that going?");
   assert.ok(!introMessage(INTRO_TEXT, 'Ace Fence LLC').includes(STOP_LINE));
 });
 
@@ -28,7 +22,7 @@ test('"I know them" in Spanish: the fixed Spanish question and intro, with the S
   assert.equal(introText(FIRST_TEXT_ES, 'Techos García LLC'), '¿Es usted techos garcía?');
   assert.equal(
     introMessage(INTRO_TEXT, 'Techos García LLC', { spanish: true }),
-    'Vi su empresa techos garcía en redes sociales y se nota que son buenos en lo que hacen. ¿Cuánto tiempo llevan en el negocio?',
+    'Vi su empresa techos garcía en redes sociales y veo que están invirtiendo en publicidad. ¿Cómo les está yendo?',
   );
 });
 
@@ -114,10 +108,7 @@ test('"I know them" asks if it is them, then the warm-up question with no videos
     assert.equal(sent.length, 2);
     // Since 2026-12-12 text 2 is the warm-up question, with no videos (they go with the bot's pitch).
     // They asked who this is, so it starts with a first name (Peron Tree Service, 2026-12-11).
-    assert.equal(
-      sent[1].body,
-      `It's Thomas. I saw your company pool co 0 on social media and I can tell that you're good at what you do. How long have you guys been in business?`,
-    );
+    assert.equal(sent[1].body, `It's Thomas. I saw your company pool co 0 on social media and I can see you guys are investing in advertising. How's that going?`);
     assert.ok(!sent[1].pictures?.length);
     const [opened] = await sql`select yes_at from text_consents where phone = ${phones[0]}`;
     assert.ok(opened.yes_at);
@@ -181,7 +172,7 @@ test('"I know them" asks if it is them, then the warm-up question with no videos
     assert.equal(await handleInbound({ lead: es, phone: esPhone, body: 'sí, ¿quién habla?', textId: si, send }), 'reading_answer');
     await sql`update text_consents set reading = 'them' where phone = ${esPhone}`;
     await applyReadings({ send, phone: esPhone });
-    assert.match(sent.at(-1).body, /^Soy Thomas\. Vi su empresa techos garcía en redes sociales .*negocio\?$/); // they asked who
+    assert.match(sent.at(-1).body, /^Soy Thomas\. Vi su empresa techos garcía en redes sociales .*yendo\?$/); // they asked who
     assert.ok(!sent.at(-1).pictures?.length);
   } finally {
     await sql`delete from bot_settings where key in ('intro_text', 'intro_warmup_text', 'intro_first_text')`;

@@ -45,8 +45,8 @@ MODEL = os.environ.get("TEXT_BOT_MODEL") or None
 # uses the defaults).
 FIRST_TEXT = "Is this COMPANY NAME?"
 FIRST_TEXT_ES = "¿Es usted COMPANY NAME?"
-INTRO_TEXT = "I saw your company COMPANY NAME on social media and I can tell that you're good at what you do. How long have you guys been in business?"
-INTRO_TEXT_ES = "Vi su empresa COMPANY NAME en redes sociales y se nota que son buenos en lo que hacen. ¿Cuánto tiempo llevan en el negocio?"
+INTRO_TEXT = "I saw your company COMPANY NAME on social media and I can see you guys are investing in advertising. How's that going?"
+INTRO_TEXT_ES = "Vi su empresa COMPANY NAME en redes sociales y veo que están invirtiendo en publicidad. ¿Cómo les está yendo?"
 ASKS_WHO = re.compile(r"\bwho('?s| is| are| dis| this)?\b|\bqui[eé]n\b", re.I)
 
 
@@ -290,6 +290,16 @@ class Lab:
         texts = self.texts()
         last = texts[-1][1]
         system = self.system.replace("{business}", self.business) if self.system else None
+        how = tb.needs_no_answer(texts)
+        if how == "closed":
+            self.tag("ai-closed")
+            self.tag("ai-followups-stopped")
+            self.note(f'They said no ("{last[:300]}"), so the bot closed the conversation without a reply.')
+            self.event("A plain no to our offer: closed with no reply, no more nudges. Fixed rule, no AI.", "info")
+            return
+        if how == "ack":
+            self.event("A bare okay or thanks after a text that asked nothing: no reply. Fixed rule, no AI.", "info")
+            return
         began = time.monotonic()
         r = tb.decide(self.business, texts, ask=lambda b, t: self._ask(b, t, system), known_them=self.flow == "know")
         if r.handoff == "STOP":
@@ -328,10 +338,11 @@ class Lab:
                     "What the bot gathered: " + json.dumps(r.order, indent=1) + f"\nPictures they texted that go with the order: {pictures}",
                 )
             return
-        if tb.SAYS_NO.search(last):
+        if tb.stops_nudges(last, r):
             self.tag("ai-followups-stopped")
             self.note(f'AI stopped follow-ups: the lead said no ("{last[:300]}"). The bot still answers if they text.')
         after = tb.after_reply(self._check(r.text), last, examples=r.offer or r.pitch)
+        after = tb.closed_by_code(after, last, r)
         body, videos = tb.warm_up_extras(r, texts, is_spanish(" ".join(b for d, b in texts if d == "in"))) if self.flow == "know" else (r.text or "", False)
         label = "Written by Claude"
         if self.flow == "know" and r.offer:
@@ -340,7 +351,7 @@ class Lab:
             label = "Written by Claude: the pitch, sent with the three videos"
         if not self.deliver(body, label, time.monotonic() - began, [f"/examples/{n}" for n in EXAMPLES] if videos else None):
             return
-        if tb.SAYS_NO.search(last):
+        if tb.stops_nudges(last, r):
             self.event("They said no, so nudges are off. The bot still answers if they text.", "info")
         if after:
             for t in after["tags"]:

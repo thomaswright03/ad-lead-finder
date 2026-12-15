@@ -6,6 +6,11 @@ name: Text bot
 on:
   schedule:
     - cron: "7 15-23,0-2 * * *"   # hourly, 8 AM to 7 PM Phoenix (UTC-7, no daylight saving)
+    # Every two hours at night (9 PM, 11 PM, 1, 3, 5, 7 AM Phoenix): a reply that came in after hours and whose
+    # start from the app failed is still answered that night, not at 8 AM (Thai Streching, 2026-12-14).
+    # Nudges and first texts still wait for texting hours (lib/bot.js sendQueued); only answers go out.
+    # Cost: 6 short runs a night (~30 s each, ~180 Actions minutes a month once the repository is private).
+    - cron: "37 4-14/2 * * *"
   workflow_dispatch:
     inputs:
       phone:
@@ -87,6 +92,22 @@ jobs:
           if [ "$n" != "0" ]; then
             echo "::warning::$n paid order(s) have waited 15+ minutes for their flyer with no run making it; starting the flyer run."
             gh workflow run daily-leads.yml --ref main -f orders=yes
+          fi
+      # Safety net for Facebook Campaign 3.0: a business that said yes 15+ minutes ago whose sample flyers no
+      # run is making (the app's start failed) gets the sample run now. The same step deletes sample videos
+      # nobody answered within 24 hours (Thomas 12-14), so no extra schedule wakes the database.
+      - name: Start the sample flyer run for a yes still waiting
+        if: env.DATABASE_URL != '' && env.ONE_PHONE == '' && env.ONE_REF == ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          pip install -q --require-hashes -r requirements.txt
+          python -m leadfinder.samples --cleanup
+          n=$(python -m leadfinder.samples --waiting --older 15)
+          if [ "$n" != "0" ]; then
+            echo "::warning::$n sample flyer job(s) have waited 15+ minutes with no run making them; starting the sample run."
+            # One run per waiting job (at most 6), so they are made side by side.
+            for _ in $(seq 1 $(( n < 6 ? n : 6 ))); do gh workflow run sample-flyers.yml --ref main; done
           fi
       # Every run is recorded, even one with nothing to do, so the status page knows the bot is alive.
       - name: Record the run (and email the owner if it failed)

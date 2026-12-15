@@ -62,6 +62,7 @@ export async function ownerLogin(_prev, form) {
   }
   const code = await startOwnerCode(name);
   const sent = await mailOwner({
+    kind: 'sign-in',
     subject: `Your Lead calls sign-in code: ${code}`,
     text:
       `Your sign-in code for the Lead calls app is ${code}\n\nIt works once, for 10 minutes, in the browser that asked for it. ` +

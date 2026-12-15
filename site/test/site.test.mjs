@@ -139,12 +139,19 @@ function flyerDeps(hold = false) {
   };
 }
 
-test('a finished flyer is emailed to the customer once, even if the alert comes twice', async () => {
+test('a finished flyer is emailed to the customer once, and the owner gets no email for it', async () => {
   const { log, deps } = flyerDeps();
   await Promise.all([flyerDone('order-123', deps), flyerDone('order-123', deps)]);
   assert.equal(log.delivered, 1);
-  assert.equal(log.alerts.length, 1);
-  assert.match(log.alerts[0], /was emailed/);
+  // Thomas, 2026-12-15: the owner is emailed only when somebody pays (or a paid order is stuck).
+  assert.equal(log.alerts.length, 0);
+});
+
+test('the site emails the owner only for a payment or a stuck paid order', async () => {
+  const { OWNER_KINDS, alertOwner } = await import('../lib/email.js');
+  assert.deepEqual([...OWNER_KINDS].sort(), ['paid', 'paid-order-stuck', 'payment-problem']);
+  // No kind (photo received, sign-in locked, ...): dropped before anything is sent.
+  assert.equal(await alertOwner('Photo received: Ace', 'x'), false);
 });
 
 test('with flyer emails on hold, the flyer waits for the owner', async () => {

@@ -1,0 +1,59 @@
+name: Sample flyers
+
+# Facebook Campaign 3.0 (Thomas, 2026-12-14): a business that said its ad is theirs gets three Animated
+# flyers made for it from that ad, stamped SAMPLE, about ten minutes later (leadfinder/samples.py). The
+# calling app starts this the moment their yes arrives (web/lib/samples.js); the hourly text bot run starts
+# it for a job that has waited 15+ minutes with no run (a start that failed). Nothing to do = a short run.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  samples:
+    runs-on: ubuntu-latest
+    timeout-minutes: 75
+    # No concurrency group (Thomas, 2026-12-14 7:26 PM): each yes starts its own run, and runs make their
+    # jobs side by side (claim() takes each job once). One run at a time made yes number 3 wait 30+ minutes,
+    # and GitHub dropped the queued starts.
+    env:
+      DATABASE_URL: ${{ secrets.DATABASE_URL }}
+      CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+      PEXELS_API_KEY: ${{ secrets.PEXELS_API_KEY }}   # optional, free: flyer photo search on Pexels
+      SITE_URL: https://wrightaisolutions.org
+      CALLING_APP_URL: https://lead-calls-parkless.vercel.app
+      PUBLIC_LOG: "1"   # this repository's run logs are public: no business name (leadfinder/publiclog.py)
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
+        with:
+          python-version: "3.12"
+      - name: Anything to make?
+        id: check
+        run: |
+          if [ -z "$DATABASE_URL" ] || [ -z "$CLAUDE_CODE_OAUTH_TOKEN" ]; then
+            echo "::warning::DATABASE_URL or CLAUDE_CODE_OAUTH_TOKEN secret is missing, so no sample flyers were made."
+            echo "n=0" >> "$GITHUB_OUTPUT"; exit 0
+          fi
+          pip install -q --require-hashes -r requirements.txt
+          echo "n=$(python -m leadfinder.samples --waiting)" >> "$GITHUB_OUTPUT"
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        if: steps.check.outputs.n != '0'
+        with:
+          node-version: 22
+      - name: Install the flyer maker
+        if: steps.check.outputs.n != '0'
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg   # for animated flyers
+          python -m playwright install --with-deps chromium
+          env -u DATABASE_URL -u CLAUDE_CODE_OAUTH_TOKEN -u RESEND_API_KEY -u PEXELS_API_KEY npm install -g --silent "@anthropic-ai/claude-code@$(python -m leadfinder.pins cli)"   # pinned in claude.json
+          echo "Using $(python -m leadfinder.pins)"
+          bash scripts/fetch-skills.sh   # design skill at the commit pinned in claude.json
+      - name: Make the sample flyers and send them
+        if: steps.check.outputs.n != '0'
+        run: python -m leadfinder.samples --limit 2

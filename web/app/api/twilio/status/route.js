@@ -1,6 +1,7 @@
 import { deliver } from '@/lib/bot';
 import { sql } from '@/lib/db';
-import { addNote } from '@/lib/tags';
+import { SAMPLE_PATH } from '@/lib/consentWords';
+import { addNote, addTag } from '@/lib/tags';
 import { textFailed } from '@/lib/textFail';
 import { DELIVERY_RANK } from '@/lib/textStatus';
 import { validSignature } from '@/lib/twilio';
@@ -42,8 +43,17 @@ const MEDIA_CODES = ['11200', '12300', '30019'];
 
 /** @param {string} sid @param {string | null} code */
 async function wordsOnly(sid, code) {
-  const [t] = await sql`select lead_id, body, sent_by from texts where sid = ${sid} and direction = 'out' and pictures is not null`;
+  const [t] = await sql`select lead_id, body, sent_by, pictures from texts where sid = ${sid} and direction = 'out' and pictures is not null`;
   if (!t?.lead_id || !t.body) return;
+  // Facebook Campaign 3.0's sample flyers (Thomas, 2026-12-14 7:44 PM): "Hey, I made this flyer for you" with no
+  // flyer makes no sense, so those words never go alone. A person gets the lead instead.
+  if (JSON.stringify(t.pictures || '').includes(SAMPLE_PATH)) {
+    await addTag(t.lead_id, 'ai-needs-human', { why: `their sample flyers could not be delivered (error ${code})` });
+    await addNote(t.lead_id, `Their three sample flyers could not be delivered (error ${code}), and nothing was sent in their place. Send them yourself, or text them.`, {
+      by: 'Text check',
+    });
+    return;
+  }
   const res = await deliver(t.lead_id, t.body, { by: t.sent_by });
   await addNote(
     t.lead_id,

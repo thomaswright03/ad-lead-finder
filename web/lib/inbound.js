@@ -15,7 +15,24 @@ import {
   saysNo,
   saysYes,
 } from './consent';
-import { isSpanishAsk } from './consentWords.js';
+import {
+  AD2_CAMPAIGN,
+  AD3_CAMPAIGN,
+  AD2_EXAMPLE,
+  AD2_OFFER_TEXT,
+  AD2_OFFER_TEXT_ES,
+  AD_CAMPAIGN,
+  AD_OFFER_TEXT,
+  AD_OFFER_TEXT_ES,
+  AD_PICTURE_PATH,
+  CONFUSED,
+  confusedAgain,
+  introPictures,
+  isAdAsk,
+  isSpanishAsk,
+  whoWeAre,
+} from './consentWords.js';
+import { adPictureToken, adPictureUrl } from './adPicture';
 import { introTemplate } from './knowThem';
 import { sql, today } from './db';
 import { mailOwner } from './mail';
@@ -38,6 +55,7 @@ import {
 import { addNote, addTag, CARED_TAG, funnel, removeTag, tagsOf, TEXT_DRIP_ROUND } from './tags';
 import { twilioOn } from './twilio';
 import { logged } from './log.js';
+import { askSamples } from './samples';
 
 // What happens the moment a reply arrives, before any AI. Same order as the Kaizen bot's reply
 // handler: do-not-contact, not the bot's lead, already opted out, a stop request, a person
@@ -178,10 +196,14 @@ export async function handleInbound({ lead, phone, body, textId, send, from = ''
     await addNote(lead.id, `They texted ${quote(body)} after the bot closed the conversation, so it is open again.`);
   }
   const eligible = tags.includes('ai-outreach-eligible');
+  // They texted us first (we never texted this number): the bot sends them nothing, not even the stop
+  // confirmation (Thomas, 2026-12-14). A stop request is still recorded. A reply from another phone
+  // (`from`) only reaches here when it names a business we texted, so that one is never "first".
+  const wroteFirst = !from && !(await weTextedThem(phone));
   // Checked before the ai-needs-human lockout, so a stop request is recorded even while a person has the thread.
   if (stopReason) {
     await handleStopRequest(lead, tags, body, textId, stopReason, {
-      mode: eligible ? mode : 'off',
+      mode: eligible && !wroteFirst ? mode : 'off',
       send,
       source: tags.includes('ai-needs-human') ? 'reply after a person took over' : mode === 'off' ? 'reply while the bot was off' : 'reply',
     });
@@ -205,6 +227,7 @@ export async function handleInbound({ lead, phone, body, textId, send, from = ''
       `AI escalated to human: ${CRISIS_REASON}. Lead said: ${quote(body)}. ${sent ? 'The fixed text with 988 and 911 was sent.' : earlier ? 'They already got the fixed text with 988 and 911 in the last day, so it was not sent again.' : 'The fixed text with 988 and 911 was NOT sent.'} Please read this one now.`,
     );
     await mailOwner({
+      kind: 'crisis',
       subject: `READ NOW: ${lead.business} sent a text that reads like a crisis`,
       text: `${body}\n\n${sent ? 'They were sent the fixed text with 988 and 911.' : earlier ? 'They already got the fixed text with 988 and 911 in the last day.' : 'No text was sent to them.'}`,
     });
@@ -215,6 +238,14 @@ export async function handleInbound({ lead, phone, body, textId, send, from = ''
   // question, and one fixed text follows with who we are, the examples and the promo code.
   // (The older "reply YES" request still needs a YES.) Until then the bot writes nothing here.
   const consent = await consentFor(phone);
+  // Their first answer could not be read and went to a person; now they plainly say it is them (the
+  // audit, 2026-12-15: Thai Combination Massage wrote an address, then "Yes" two hours later, and
+  // waited eight hours for someone to give the lead back). The bot takes it from here.
+  if (consent && !consent.yes_at && consent.intro && consent.reading === 'done:other' && tags.includes('ai-needs-human') && confirmsItIsThem(said) && mode !== 'off') {
+    await removeTag(lead.id, 'ai-needs-human');
+    tags.splice(tags.indexOf('ai-needs-human'), 1);
+    await addNote(lead.id, `Their first answer needed a person, and now they answered ${quote(body)}: a plain yes, so the bot carries on by itself.`);
+  }
   if (consent && !consent.yes_at) {
     // The owner's "I know them" first question (lib/knowThem.js): their answer gets his intro.
     const intro = Boolean(consent.intro);
@@ -239,11 +270,26 @@ export async function handleInbound({ lead, phone, body, textId, send, from = ''
     const opened = (first || saysYes(said)) && (await recordYes(phone, { body, textId }));
     return openFirst({ lead, phone, consent, body, textId, tags, mode, send, opened, intro, first, eligible });
   }
+  if (wroteFirst) {
+    const [{ n }] = await sql`select count(*)::int as n from texts where phone = ${phone} and direction = 'in'`;
+    if (n <= 1)
+      await addNote(lead.id, `They texted us first: ${quote(body)}. We never texted this number, so the bot did not answer. Answer it yourself from Texts if you want to.`);
+    return 'wrote_first';
+  }
   return afterFirst({ lead, phone, body, textId, tags, mode, eligible, consent });
 }
 
+/** True once we sent this number a text, or asked it the first question ("Is this ...?", "I know them"). @param {string} phone */
+const weTextedThem = async (phone) =>
+  (
+    await sql`select 1 from texts where phone = ${phone} and direction = 'out'
+             union all select 1 from text_consents where phone = ${phone} limit 1`
+  ).length > 0;
+
 /** An "I know them" text 1 sent before 10:45 AM on 2026-12-11 was the intro itself, videos included. @param {string} phone */
-const oldIntroSent = async (phone) => (await sql`select 1 from texts where phone = ${phone} and direction = 'out' and pictures is not null limit 1`).length > 0;
+// (Text 1 of the Facebook ad campaign carries a picture too, of their own ad: that one is not an intro.)
+const oldIntroSent = async (phone) =>
+  (await sql`select 1 from texts where phone = ${phone} and direction = 'out' and pictures is not null and pictures::text !~ ${AD_PICTURE_PATH} limit 1`).length > 0;
 
 /**
  * Their answer opened texting (or did not): the note, then text 2 (the examples, or for "I know them"
@@ -269,24 +315,50 @@ async function openFirst({ lead, phone, consent, body, textId, tags, mode, send,
     else if (opened) {
       // Text 2 carries the example flyers as pictures and is signed with a first name: whoever
       // sent text 1, or whose lead it is when the bot sent it.
-      const [own] = first ? await sql`select owner from leads where id = ${lead.id}`.catch(logged('inbound: database read', [])) : [];
+      const [own] = first ? await sql`select owner, campaign from leads where id = ${lead.id}`.catch(logged('inbound: database read', [])) : [];
       // Answer in the language they used (or the first text was in).
       const spanish = isSpanish(body) || /^Hola, ¿es usted /.test(String(consent.wording || '')) || isSpanishAsk(consent.wording);
       // "I know them": text 2 is the owner's warm-up question (Settings > Text scripts), with no videos:
       // the bot chats about their business first and sends the videos with its pitch (Thomas, 2026-12-12).
-      const next = intro
-        ? asksWhoThisIs(body)
-          ? withName(introMessage((await introTemplate()).text, lead.business, { spanish }), consent.asked_by, own?.owner, { spanish })
-          : introMessage((await introTemplate()).text, lead.business, { spanish })
-        : first
-          ? afterHello(consent.asked_by, own?.owner, { spanish })
-          : afterYes({ spanish });
+      // The Facebook ad campaign (Thomas, 2026-12-12): they said the ad is theirs, so text 2 is the offer
+      // to send a few examples, with no videos; the bot sends them on their yes.
+      // Facebook Campaign 2.0 (Thomas, 2026-12-14): text 2 is his wording with ONE example video, the
+      // Poster, and asks if this number goes on their flyer; the bot then takes the order.
+      const two = intro && own?.campaign === AD2_CAMPAIGN;
+      // Facebook Campaign 3.0 (Thomas, 2026-12-14): their yes gets no text back (Thomas, 7:13 PM: no "Give me a
+      // few minutes" text). Their three sample flyers are asked for (lib/samples.js), and the sample run sends
+      // them, with the question, as text 2 about ten minutes later.
+      if (intro && own?.campaign === AD3_CAMPAIGN) {
+        await askSamples(lead.id);
+        await addNote(lead.id, 'Facebook Campaign 3.0: their three sample flyers are being made. They go out by text in about ten minutes.');
+        // "who is this?" is a question: it gets who we are now, and the three follow as usual (Faithful Hands, 2026-12-15).
+        if (asksWhoThisIs(body)) {
+          const who = whoWeAre(consent.asked_by, own?.owner, { spanish });
+          if (mode === 'on') await deliver(lead.id, who, { by: 'Bot', ...(send && { send }) });
+          else await sql`insert into bot_drafts (lead_id, kind, body, status, reply_to) values (${lead.id}, 'reply', ${who}, 'draft', ${textId})`;
+        }
+        return 'consent_recorded';
+      }
+      const adOffer = two ? (spanish ? AD2_OFFER_TEXT_ES : AD2_OFFER_TEXT) : spanish ? AD_OFFER_TEXT_ES : AD_OFFER_TEXT;
+      const example = two ? introPictures().filter((u) => u.endsWith(`/${AD2_EXAMPLE}`)) : [];
+      const next =
+        intro && (own?.campaign === AD_CAMPAIGN || two)
+          ? asksWhoThisIs(body)
+            ? withName(adOffer, consent.asked_by, own?.owner, { spanish })
+            : adOffer
+          : intro
+            ? asksWhoThisIs(body)
+              ? withName(introMessage((await introTemplate()).text, lead.business, { spanish }), consent.asked_by, own?.owner, { spanish })
+              : introMessage((await introTemplate()).text, lead.business, { spanish })
+            : first
+              ? afterHello(consent.asked_by, own?.owner, { spanish })
+              : afterYes({ spanish });
       if (mode === 'on') {
-        const res = await deliver(lead.id, next, { by: 'Bot', pictures: first && !intro ? examplePictures() : [], ...(send && { send }) });
+        const res = await deliver(lead.id, next, { by: 'Bot', pictures: two ? example : first && !intro ? examplePictures() : [], ...(send && { send }) });
         if (res.ok) await addTag(lead.id, 'ai-outreach-sent');
       } else {
         await sql`insert into bot_drafts (lead_id, kind, body, status, reply_to, after)
-                  values (${lead.id}, 'reply', ${next}, 'draft', ${textId}, ${first && !intro ? sql.json({ pictures: true }) : null})`;
+                  values (${lead.id}, 'reply', ${next}, 'draft', ${textId}, ${two ? sql.json({ example: AD2_EXAMPLE }) : first && !intro ? sql.json({ pictures: true }) : null})`;
       }
       return 'consent_recorded';
     }
@@ -321,12 +393,14 @@ async function afterFirst({ lead, body, tags, mode, eligible, consent }) {
 /** The one text a business that says "not us" or "wrong number" gets (Thomas, 2026-12-11). */
 /** We already asked again once ("No, it's Thomas. Is this ...?"): a second ask-back goes to a person. @param {number} leadId */
 async function askedAgain(leadId) {
-  const [row] = await sql`select 1 from texts where lead_id = ${leadId} and direction = 'out' and body ~ ${"^No, (it's|soy) "} limit 1`;
+  // "No, it's Thomas. ..." (an ask-back) or "It's Thomas. I saw your ad on ..." / "It's Thomas. Is this ...?" (a confused answer)
+  const again = "^(No, (it's|soy) |(It's|Soy) [^ .]+\\. (I saw your ad on|Vi su anuncio en|Is this |¿Es ))";
+  const [row] = await sql`select 1 from texts where lead_id = ${leadId} and direction = 'out' and body ~ ${again} limit 1`;
   return Boolean(row);
 }
 
-export const NOT_THEM_TEXT = 'Sorry about that, have a good day!';
-export const NOT_THEM_TEXT_ES = 'Disculpe la molestia, ¡que tenga buen día!';
+export const NOT_THEM_TEXT = 'Sorry about that, have a good day.'; // no exclamation points (Thomas, 2026-12-12)
+export const NOT_THEM_TEXT_ES = 'Disculpe la molestia, que tenga buen día.';
 
 /**
  * Acts on the labels the bot run's AI gave answers to an "I know them" first question
@@ -348,7 +422,16 @@ export async function applyReadings({ send, phone = '' } = {}) {
     const [lead] = await sql`select * from leads where id = ${r.lead_id}`;
     const [text] = await sql`select id, body from texts where id = ${r.reading_text_id}`;
     if (!lead || !text) continue;
-    const body = String(text.body || '');
+    // Everything they wrote since our last text, the same words the AI read (leadfinder/botsql.py NEED_READING).
+    const said = await sql`select i.body from texts i where i.phone = ${r.phone} and i.direction = 'in' and i.id <= ${text.id}
+        and i.id > coalesce((select max(o.id) from texts o where o.phone = ${r.phone} and o.direction = 'out' and o.id < ${text.id}), 0) order by i.id`.catch(
+      logged('applyReadings: their texts', []),
+    );
+    const body =
+      said
+        .map((/** @type {any} */ x) => String(x.body || '').trim())
+        .filter(Boolean)
+        .join('\n') || String(text.body || '');
     const label = /** @type {'them' | 'not_them' | 'auto' | 'asks_back' | 'other'} */ (r.reading);
     done[label] += 1;
     const tags = await tagsOf(lead.id);
@@ -376,11 +459,36 @@ export async function applyReadings({ send, phone = '' } = {}) {
         const res = await deliver(lead.id, sorry, { by: 'Bot', apology: true, ...(send && { send }) });
         sent = 'ok' in res && Boolean(res.ok);
       }
-      await sql`update leads set status = 'bad_number', next_follow_up = null, updated_at = now() where id = ${lead.id} and status not in ('do_not_call', 'sold')`;
-      await sql`insert into activities (lead_id, outcome, notes, by) values (${lead.id}, 'wrong_number', ${`Answered the first text: ${body.slice(0, 180)}`}, 'Bot')`;
+      if (isAdAsk(claimed.wording)) {
+        // "No" to "is this your ad?" says the AD is not theirs, not that the number is wrong (the audit,
+        // 2026-12-15: Chandler's Tree said "No", then "I do own a Tree business", and was Wrong number for
+        // good). The lead keeps its status, the nudges stop, and their next text is read like a first answer.
+        await addTag(lead.id, 'ai-followups-stopped');
+        await sql`update leads set next_follow_up = null, updated_at = now() where id = ${lead.id} and status not in ('do_not_call', 'sold')`;
+        await addNote(
+          lead.id,
+          `The AI read their answer ${quote(body)} as "not their ad". ${sent ? `It sent "${sorry}".` : 'No text was sent (the bot is not On).'} The number is kept (it may still be the right business) and gets no nudges; if they text again, the bot reads it.`,
+        );
+      } else {
+        await sql`update leads set status = 'bad_number', next_follow_up = null, updated_at = now() where id = ${lead.id} and status not in ('do_not_call', 'sold')`;
+        await sql`insert into activities (lead_id, outcome, notes, by) values (${lead.id}, 'wrong_number', ${`Answered the first text: ${body.slice(0, 180)}`}, 'Bot')`;
+        await addNote(
+          lead.id,
+          `The AI read their answer ${quote(body)} as "not them / wrong number". ${sent ? `It sent "${sorry}" and` : 'No text was sent (the bot is not On), and'} the lead is now Wrong number. Nothing more goes to this number.`,
+        );
+      }
+    } else if (CONFUSED.test(body.trim()) && !(await askedAgain(lead.id))) {
+      // "?" to "Hey, is this your Craigslist ad?" (Mobile Mechanic, 2026-12-14) went to a person. They
+      // get who we are and which ad (with the ad picture again), once; a second "?" goes to a person.
+      const [own] = await sql`select owner from leads where id = ${lead.id}`.catch(logged('applyReadings: owner', []));
+      const spanish = isSpanish(body) || isSpanishAsk(claimed.wording);
+      const again = confusedAgain(claimed.wording, lead.business, claimed.asked_by, own?.owner, { spanish });
+      const token = isAdAsk(claimed.wording) ? await adPictureToken(lead).catch(logged('applyReadings: adPictureToken', '')) : '';
+      const pictures = token ? [adPictureUrl(token)] : [];
+      const res = mode === 'on' ? await deliver(lead.id, again, { by: 'Bot', apology: true, pictures, ...(send && { send }) }) : null;
       await addNote(
         lead.id,
-        `The AI read their answer ${quote(body)} as "not them / wrong number". ${sent ? `It sent "${sorry}" and` : 'No text was sent (the bot is not On), and'} the lead is now Wrong number. Nothing more goes to this number.`,
+        `They answered the first text with ${quote(body)}, so they did not follow it. ${res && 'ok' in res && res.ok ? `The bot answered "${again}"${pictures.length ? ' with the ad picture again' : ''}` : `The bot would answer "${again}" (not sent: the bot is not On)`} and reads their next answer the same way.`,
       );
     } else if (label === 'asks_back' && !(await askedAgain(lead.id))) {
       // "Is this Michael?" (California Custom Electric, 2026-12-12): our first name and the question

@@ -20,13 +20,11 @@ def test_first_text_asks_if_it_is_them_and_the_second_sends_the_examples():
         assert not tb.says_no(yes), yes
 
 
-def test_permission_request_is_a_follow_up_with_the_fine_print_last():
-    text = tb.consent_request("Ace Fence")
-    assert text.startswith("Hey, it's Wright AI Solutions, thanks for your text. We make ads for local businesses like Ace Fence. Can we text you a few examples and pricing?")
-    assert "call" not in text.lower()  # they texted first and were never called
-    assert "Reply YES" in text and text.endswith(tb.FINE_PRINT) and len(text) <= 320
-    for part in ("marketing texts", "some automated", "Not required to buy", "STOP to opt out"):
-        assert part in text
+def test_a_business_that_texts_first_gets_no_text_from_the_bot():
+    # Thomas, 2026-12-14: no "reply YES" request, no text 1, nothing, when they wrote to us first.
+    assert not hasattr(tb, "NEED_OPENER") and not hasattr(tb, "consent_request")
+    assert "not exists (select 1 from texts t where t.lead_id = l.id)" in " ".join(tb.NEED_HELLO.split())
+    assert "SAID_YES" not in tb.NEED_REPLY and "c.yes_at is not null" in tb.NEED_REPLY
 
 
 def test_stop_in_any_wording():
@@ -483,7 +481,7 @@ def test_the_owners_test_phones_get_a_first_text_without_a_do_not_call_check():
     assert "from dnc_checks" in q and "key = 'test_phones'" in q
     # the check or the test list, never the test list in place of the other conditions
     assert q.index("from dnc_checks") < q.rindex("or right(") < q.index("order by l.id")
-    assert "test_phones" not in tb.NEED_OPENER and "test_phones" not in tb.NEED_REPLY
+    assert "test_phones" not in tb.NEED_REPLY
 
 
 def test_the_payment_text_says_how_long_a_flyer_usually_takes_and_who_to_write_to():
@@ -990,11 +988,20 @@ def test_a_missing_training_table_means_no_examples():
     assert tb.training_for(Broken()) == []
 
 
+def test_the_warm_up_never_makes_up_compliments():
+    """State 48 Water, 2026-12-13: to "No worries, who is this?" the bot wrote "It's Thomas. I like that you
+    guys put your pricing right out there, that's rare. How long has ...". Thomas: the middle is terrible."""
+    for told in (tb.instructions("State 48 Water", intro=True, warm=True), tb.instructions("State 48 Water", intro=True, warm=True, campaign="fbad")):
+        assert "Never compliment or comment on anything they did not tell you" in told
+        assert "do not react at all" in told
+        assert "REACT LIKE YOU CARE" not in told and "you must have a loyal crowd by now." not in told
+
+
 def test_the_warm_up_reacts_and_never_names_the_company():
     """Peron Tree Service, 2026-12-11: "4yrs" got "4 years, that's awesome! Sorry, I should have said, this is
     Thomas with Wright AI Solutions..." and a pitch. Thomas: react like you care, no company name."""
     told = tb.instructions("Peron Tree Service LLC", intro=True, warm=True)
-    assert "REACT LIKE YOU CARE" in told
+    assert "REACTIONS: SHORT, AND ONLY TO WHAT THEY SAID" in told
     assert "It's Thomas." in told
     assert told.count("Wright AI Solutions") == 1 and '(never "Wright AI Solutions"' in told  # only to forbid it
 
@@ -1040,7 +1047,7 @@ def test_no_exclamation_points_in_the_warm_up():
     assert tb.no_exclamation_points("¡Qué bueno! Wow!! Really!?") == "Qué bueno. Wow. Really?"
     told = tb.instructions("Ace Fence", intro=True, warm=True)
     assert "No exclamation points" in told
-    assert "\"4 years, nice. That's a solid run" in told and '"Here you go. Do any' in told
+    assert '"Oh nice." The system takes out' in told and '"Here you go. Which of these do you' in told and "stick out to" not in told
 
 
 def test_is_this_michael_is_asked_again_not_handed_over():
@@ -1066,3 +1073,173 @@ def test_offering_the_examples_is_not_a_promised_follow_up():
     assert "Mind if I send you a\nfew I made?" in tb.HANDOFF_CHECK
     # Still a hand-off when the text hands them over.
     assert tb.after_reply({"handoff": True, "ends_only": False, "promised": False}, "x", examples=True)["tags"][0]["tag"] == "ai-needs-human"
+
+
+def test_a_no_that_still_gets_the_examples_keeps_the_nudges():
+    """3 Point Moving, 2026-12-13: they said they already have someone but would look, the bot sent the
+    examples, and the lead was tagged "No more nudges" anyway."""
+    said = "We already have someone doing it but sure send them"
+    assert tb.stops_nudges(said, tb.Reply(text="Here you go. Which of these do you like?", pitch=True)) is False
+    assert tb.stops_nudges(said, tb.Reply(text="Mind if I send you a few I made?", offer=True)) is False
+    assert tb.stops_nudges("not interested", tb.Reply(text="No worries, have a good one.")) is True
+
+
+def test_tapbacks_made_up_facts_and_where_from():
+    """Pizza Station Co., 2026-12-12: a thumbs up on text 2 got "Ha, I'll take the thumbs up. Hope you got a
+    good Thanksgiving break before opening back up..." (made up), and "Where you from. What's State." was
+    handed to a person because the bot did not know where Thomas is."""
+    for told in (
+        tb.instructions("Pizza Station Co.", intro=True, warm=True),
+        tb.instructions("Pizza Station Co.", intro=True, warm=True, campaign="fbad"),
+        tb.instructions("Pizza Station Co.", intro=True, warm=False),
+    ):
+        assert "Arizona, in Tempe" in told
+    for told in (tb.instructions("Pizza Station Co.", intro=True, warm=True), tb.instructions("Pizza Station Co.", intro=True, warm=True, campaign="fbad")):
+        assert "A tapback" in told and "Never make up facts about them" in told
+
+
+class WaitDb(WarmDb):
+    """A Facebook Campaign 3.0 lead that said yes and texted "?" while its sample flyers are made."""
+
+    def execute(self, q, params=None):
+        if "from text_media m where m.text_id" in q:
+            rows = [("out", f"Hey, is this your facebook ad? {tb.AD_PICTURE_SENT}", 0), ("in", "Yes", 0), ("in", "?", 0)]
+            return type("Rows", (), {"fetchall": lambda s: rows, "fetchone": lambda s: rows[0]})()
+        if "select campaign from leads" in q:
+            return type("Rows", (), {"fetchall": lambda s: [("fbad3",)], "fetchone": lambda s: ("fbad3",)})()
+        return super().execute(q, params)
+
+
+def test_campaign_3_says_nothing_while_the_samples_are_made():
+    # Thomas, 2026-12-14 7:24 PM: no "This is Thomas, I'm making a few flyers" (or any question) before the three.
+    db = WaitDb(waited=0.1)
+    done = tb.work(db, ask=lambda b, t, **a: tb.Reply(text="This is Thomas. They'll be there in a few minutes."), nudge=None, check=lambda t: FINE)
+    assert done["replies"] == 0 and done["waiting_for_samples"] == 1
+    assert not [p for p in db.params if p and len(p) == 6 and p[1] == "reply"]
+    # A stop is still acted on.
+    db = WaitDb(waited=0.1)
+    assert tb.work(db, ask=lambda b, t, **a: tb.Reply(handoff="STOP"), nudge=None, check=lambda t: FINE)["stopped"] == 1
+
+
+def test_im_ok_thanks_is_a_no_and_the_goodbye_closes_it():
+    """Arboristically Speaking Tree Service, 2026-12-14: "Im ok thanks" got the goodbye "No worries. If you ever
+    want fresh content for your page, just text me here." and still the "Hey no rush" nudge a day later."""
+    bye = tb.Reply(text="No worries. If you ever want fresh content for your page, just text me here.")
+    for said in ("Im ok thanks", "I'm okay, thank you", "we're fine", "I'm alright"):
+        assert tb.stops_nudges(said, bye), said
+    for said in ("I'm ok with that", "we're fine to do it", "ok thanks"):
+        assert not tb.SAYS_NO.search(said), said
+    after = tb.closed_by_code(None, "Im ok thanks", bye)
+    assert after and {t["tag"] for t in after["tags"]} == {"ai-closed", "ai-followups-stopped"}
+    # a gentle follow-up question (soft no) or the examples are not a close
+    assert tb.closed_by_code(None, "Im ok thanks", tb.Reply(text="No worries. How's posting been going for you?")) is None
+    assert tb.closed_by_code(None, "Im ok thanks", tb.Reply(text="Mind if I send you a few?", offer=True)) is None
+    # what the AI check already decided stands
+    assert tb.closed_by_code({"tags": []}, "Im ok thanks", bye) == {"tags": []}
+
+
+def test_your_name_is_not_asking_if_we_are_a_bot():
+    """Professional Relaxation, 2026-12-14: "Dan here your name?" got "I'm an AI assistant that helps Thomas
+    with Wright AI Solutions answer texts..." and a stop. Thomas: "I'm Thomas, I make content for businesses"."""
+    told = tb.instructions("Professional Relaxation", intro=True, warm=False, campaign="fbad2")
+    assert "I'm Thomas, I make content for businesses." in told
+    assert told.count("helps Thomas with") == 1 and "helps Thomas answer" in told  # only in the quoted bad text
+
+
+def test_a_plain_no_or_a_bare_okay_gets_no_reply():
+    """Thomas, 2026-12-14: CG disposals' "No" to a nudge got "No problem at all... Best of luck" ("didn't need
+    to reply to the no"); Scott the Electrician's "Okay 👍" after our goodbye got "Sounds good, take care."
+    ("the okay didn't need a reply")."""
+    nudge = "Hey just checking back on your flyer. Want me to send over a few examples?"
+    bye = "No worries. If you ever want fresh content for your page, just text me here."
+    assert tb.needs_no_answer([("out", nudge), ("in", "No")]) == "closed"
+    assert tb.needs_no_answer([("out", nudge), ("in", "No thanks")]) == "closed"
+    assert tb.needs_no_answer([("out", "Mind if I send you a few examples?"), ("in", "Im ok thanks")]) == "closed"
+    assert tb.needs_no_answer([("out", bye), ("in", "Okay 👍")]) == "ack"
+    # still answered: a no to the phone-number question, an okay to a question, a no with a question, a stop
+    assert tb.needs_no_answer([("out", "Would this be a good phone number to put on it?"), ("in", "no")]) == ""
+    assert tb.needs_no_answer([("out", "Which of these do you like?"), ("in", "Okay")]) == ""
+    assert tb.needs_no_answer([("out", nudge), ("in", "No but what does it cost?")]) == ""
+    assert tb.needs_no_answer([("out", nudge), ("in", "STOP")]) == ""
+    assert tb.needs_no_answer([("out", "I run my own socials. But I appreciate it")]) == ""
+
+
+def test_close_quietly_writes_a_silent_draft_and_closes():
+    class Db:
+        def __init__(self):
+            self.sql = []
+
+        def execute(self, q, args=()):
+            self.sql.append((" ".join(q.split()), args))
+
+    db = Db()
+    tb.close_quietly(db, 7, 99, "No", "closed")
+    joined = " | ".join(q for q, _ in db.sql)
+    assert "insert into bot_drafts" in joined and "'silent', '', 'dismissed'" in joined
+    assert any(a == (7, "ai-closed") for _, a in db.sql) and any(a == (7, "ai-followups-stopped") for _, a in db.sql)
+    assert "status = 'not_interested'" in joined
+    db = Db()
+    tb.close_quietly(db, 7, 99, "Okay 👍", "ack")
+    assert not any("lead_tags" in q for q, _ in db.sql)
+
+
+def test_never_repeat_their_words_back():
+    """Safe And Sound Piano Movers, 2026-12-14: "We move, rent and store pianos" got "Got it, moving, renting
+    and storing. Mostly I was just wondering..." and "Years" got "Years, nice." ("insanely unnatural")."""
+    for told in (
+        tb.instructions("Safe And Sound Piano Movers", intro=True, warm=True),
+        tb.instructions("Safe And Sound Piano Movers", intro=True, warm=True, campaign="fbad"),
+        tb.instructions("Safe And Sound Piano Movers", intro=True, warm=False),
+    ):
+        assert "repeat their words back" in told.lower() or "REPEAT THEIR WORDS BACK" in told
+    warm = tb.instructions("Safe And Sound Piano Movers", intro=True, warm=True)
+    assert '"4 years, nice' not in warm
+
+
+def test_same_example_three_times_is_explained_not_apologized_for():
+    """Houston PROmovers, 2026-12-14: "You sent the same one 3 times." got "Sorry about that, looks like they
+    didn't come through right..." ("bot apologizing for no reason")."""
+    told = tb.instructions("Houston PROmovers LLC", intro=True, warm=False)
+    assert "Never apologize when nothing went wrong" in told and "3 different animation styles" in told
+
+
+def test_an_automatic_answer_to_text_1_does_not_stop_the_drip():
+    """Brazilian Flavor Bakery Quincy, 2026-12-14: their texting system answered "¿Es este su anuncio de
+    facebook?" with a Christmas-menu message; it was read as 'auto' and nothing ever followed.
+    Needs a throwaway Postgres: TEST_DATABASE_URL=postgresql://... pytest (CI starts one)."""
+    import os
+
+    url = os.environ.get("TEST_DATABASE_URL")
+    if not url:
+        pytest.skip("TEST_DATABASE_URL not set")
+    from leadfinder.pgstore import connect
+
+    db = connect(url)
+    phone = f"617555{os.getpid() % 10000:04d}"
+    lead = None
+    try:
+        db.execute("insert into bot_settings (key, value) values ('mode', 'drafts') on conflict (key) do update set value = 'drafts'")
+        lead = db.execute(
+            "insert into leads (page_id, business, phone, owner, campaign) values (%s, 'Brazilian Flavor Bakery', %s, 'Thomas Wright', 'fbad') returning id",
+            (f"auto-{os.getpid()}", phone),
+        ).fetchone()[0]
+        db.execute("insert into lead_tags (lead_id, tag) values (%s, 'ai-outreach-eligible')", (lead,))
+        db.execute("delete from text_consents where phone = %s", (phone,))
+        db.execute("insert into text_consents (phone, lead_id, wording, asked_by, intro) values (%s, %s, '¿Es este su anuncio de facebook?', 'Thomas Wright', true)", (phone, lead))
+        db.execute("insert into texts (lead_id, phone, direction, body, status) values (%s, %s, 'out', '¿Es este su anuncio de facebook?', 'delivered')", (lead, phone))
+        auto = db.execute(
+            "insert into texts (lead_id, phone, direction, body) values (%s, %s, 'in', '¡Buenas tardes! Para obtener más información sobre el menú de Navidad') returning id",
+            (lead, phone),
+        ).fetchone()[0]
+        db.execute("update text_consents set reading = 'done:auto', reading_text_id = %s where phone = %s", (auto, phone))
+        db.execute("update texts set created_at = created_at - interval '24 hours' where lead_id = %s", (lead,))
+        assert tb.work(db, ask=None, check=None, phone=phone)["nudges"] == 1
+        body = db.execute("select body from bot_drafts where lead_id = %s and kind = 'followup1' order by id desc limit 1", (lead,)).fetchone()[0]
+        nudges = tb.NUDGES[("es", "ask")]
+        assert body == nudges[0].replace("{name}", "Thomas")  # the "never answered" Spanish nudge
+    finally:
+        if lead:
+            db.execute("delete from leads where id = %s", (lead,))
+        db.execute("delete from text_consents where phone = %s", (phone,))
+        db.execute("insert into bot_settings (key, value) values ('mode', 'off') on conflict (key) do update set value = 'off'")
+        db.close()

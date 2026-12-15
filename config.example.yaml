@@ -2,7 +2,10 @@
 
 # This file is the production config: the daily GitHub Actions run copies it to config.yaml.
 #
-# Every keyword is searched once per city ("plumbing Phoenix", "plumbing Mesa", ...). The Ad Library
+# Every keyword is searched once per grid city ("plumbing Phoenix", "plumbing Mesa", ...). Logged out,
+# Facebook shows only the first ~30 ads of a search, so a long list of trades (about 200, 2026-12-12) is
+# how more of Arizona's advertisers are seen; searches that keep showing only businesses already checked
+# rest (scrape.rest_days_when_nothing_new) and ones that show no ads rest a week. The Ad Library
 # matches words in the ad's text, so a city name only finds ads that say it; that is why the list of
 # Arizona cities is long. That is far more searches than one run has time for: each run starts with
 # the searches it ran longest ago (and, among those, the ones that found leads before), so the whole
@@ -41,6 +44,174 @@ keywords:
   - dog grooming
   - lash
   - barber
+  - appliance repair
+  - mobile mechanic
+  - auto repair
+  - towing
+  - locksmith
+  - solar cleaning
+  - solar panel cleaning
+  - gutter cleaning
+  - tile and grout
+  - grout cleaning
+  - upholstery cleaning
+  - air duct cleaning
+  - dryer vent cleaning
+  - chimney
+  - water heater
+  - water softener
+  - drain cleaning
+  - septic
+  - irrigation repair
+  - sprinkler repair
+  - lawn care
+  - lawn mowing
+  - yard cleanup
+  - weed control
+  - palm tree trimming
+  - stump grinding
+  - rock landscaping
+  - gravel delivery
+  - dumpster rental
+  - demolition
+  - drywall repair
+  - cabinet painting
+  - cabinet refinishing
+  - countertops
+  - flooring installation
+  - tile installation
+  - kitchen remodel
+  - bathroom remodel
+  - shower remodel
+  - patio cover
+  - pergola
+  - shade sail
+  - block wall
+  - stucco repair
+  - roof repair
+  - roof coating
+  - insulation
+  - window tinting
+  - home window tint
+  - screen repair
+  - sun screens
+  - blinds
+  - garage epoxy
+  - mobile car wash
+  - ceramic coating
+  - paint protection film
+  - windshield repair
+  - auto glass
+  - mobile tire
+  - truck repair
+  - RV repair
+  - boat detailing
+  - golf cart repair
+  - bike repair
+  - computer repair
+  - phone repair
+  - TV mounting
+  - home theater
+  - security cameras
+  - smart home
+  - furniture assembly
+  - moving help
+  - piano movers
+  - storage
+  - house painting
+  - exterior painting
+  - power washing
+  - holiday lights
+  - christmas lights install
+  - event rentals
+  - bounce house rentals
+  - party rentals
+  - tent rentals
+  - photo booth
+  - DJ services
+  - photographer
+  - videographer
+  - wedding photographer
+  - catering
+  - food truck
+  - personal chef
+  - meal prep
+  - cake
+  - bakery
+  - mobile bartender
+  - mobile notary
+  - notary
+  - tax preparation
+  - bookkeeping
+  - insurance agent
+  - real estate photography
+  - property management
+  - cleaning services
+  - move out cleaning
+  - airbnb cleaning
+  - maid service
+  - organizing
+  - laundry service
+  - alterations
+  - tailor
+  - shoe repair
+  - nail salon
+  - hair salon
+  - braids
+  - esthetician
+  - facials
+  - waxing
+  - massage
+  - microblading
+  - tattoo
+  - teeth whitening
+  - spray tan
+  - med spa
+  - chiropractor
+  - physical therapy
+  - personal trainer
+  - yoga
+  - martial arts
+  - dance studio
+  - swim lessons
+  - tutoring
+  - music lessons
+  - daycare
+  - dog training
+  - dog walking
+  - pet sitting
+  - mobile vet
+  - horse boarding
+  - pool remodel
+  - pool resurfacing
+  - pool repair
+  - spa repair
+  - fountain repair
+  - pond cleaning
+  - bee removal
+  - scorpion control
+  - termite
+  - rodent control
+  - pigeon control
+  - mold removal
+  - water damage
+  - restoration
+  - fire damage
+  - home inspection
+  - handyman services
+  - welding
+  - metal fabrication
+  - gate repair
+  - iron doors
+  - garage door repair
+  - glass repair
+  - mirror installation
+  - closet organizers
+  - murals
+  - signs
+  - printing
+  - embroidery
+  - screen printing
 cities:
   - Phoenix
   - Mesa
@@ -82,6 +253,102 @@ grid_cities:
   - Gilbert
   - Surprise
   - East Valley
+
+# Each keyword is searched with this city first. When that search shows no ads, the keyword's other grid
+# cities are skipped (this run, and later runs while the probe has never shown an ad): a trade nobody
+# advertises in Phoenix is not advertised in Mesa either (Thomas, 2026-12-12). Blank = search every city.
+probe_city: Phoenix
+
+# Every Arizona town and well-known area, each searched once on its own ("Goodyear AZ"; 2026-12-12). Logged
+# out, Facebook shows only the first ~30 ads of any search, so seeing more of Arizona takes many different
+# searches; each town's first page shows different local businesses. Also used to name a lead's city.
+towns:
+  - Apache Junction
+  - Arizona City
+  - Avondale
+  - Benson
+  - Bisbee
+  - Buckeye
+  - Bullhead City
+  - Camp Verde
+  - Carefree
+  - Casa Grande
+  - Catalina
+  - Cave Creek
+  - Chandler
+  - Chino Valley
+  - Coolidge
+  - Cottonwood
+  - Douglas
+  - Eloy
+  - Flagstaff
+  - Florence
+  - Fort Mohave
+  - Fountain Hills
+  - Gilbert
+  - Glendale
+  - Globe
+  - Gold Canyon
+  - Goodyear
+  - Green Valley
+  - Kingman
+  - Lake Havasu
+  - Laveen
+  - Litchfield Park
+  - Marana
+  - Maricopa
+  - Mesa
+  - Nogales
+  - Oro Valley
+  - Page
+  - Paradise Valley
+  - Payson
+  - Peoria
+  - Phoenix
+  - Prescott
+  - Prescott Valley
+  - Queen Creek
+  - Rio Verde
+  - Sahuarita
+  - San Tan Valley
+  - Scottsdale
+  - Sedona
+  - Show Low
+  - Sierra Vista
+  - Snowflake
+  - Sun City
+  - Sun City West
+  - Sun Lakes
+  - Surprise
+  - Tempe
+  - Tolleson
+  - Tucson
+  - Vail
+  - Waddell
+  - Wickenburg
+  - Willcox
+  - Winslow
+  - Yuma
+  - Youngtown
+  - El Mirage
+  - Anthem
+  - New River
+  - Ahwatukee
+  - Arcadia
+  - Desert Ridge
+  - North Phoenix
+  - Tatum Ranch
+  - Verrado
+  - Estrella
+  - Johnson Ranch
+  - Saddlebrooke
+  - Dewey
+  - Cornville
+  - Clarkdale
+  - Lake Pleasant
+  - Vistancia
+  - Ocotillo
+  - Mountain Park Ranch
 
 # Extra searches used exactly as written (area-code, weak-ad and Spanish phrases). Searches that found
 # no ads on two runs are skipped for a week; those that found the most leads per run go first.
@@ -147,9 +414,21 @@ scrape:
   # 0 = never stop for this. On 2026-12-10 the afternoon run spent its full 70 minutes on 195
   # searches, 148 of which showed no ads, and saved no lead to call.
   stop_after_empty_searches: 40
+  # Stop when this many companies in a row show no ads on their own Ad Library page: Facebook has stopped
+  # answering the session, and going on only wastes the Meta limit.
+  stop_after_load_fails: 8
+  # After 10 searches in a row with no ads, search this one (it always has ads). If it shows none too,
+  # Facebook is serving blank pages: the run stops and that blank stretch is not remembered as empty
+  # (2026-12-14 4:34 AM: 134 blank searches in a row were saved as "no ads" and rested good searches).
+  canary_search: Phoenix AZ
+  # A search whose last run showed only businesses already checked (nothing new to look up) rests this
+  # many days, so runs spend their Facebook requests on searches that still bring new businesses. On
+  # 2026-12-12 a run saw 1,198 ads, 538 of them from businesses already checked, and looked up only 8.
+  # 0 = never rest.
+  rest_days_when_nothing_new: 4
   # Only fetch ads that started this many days ago (newest, oldest), so brand-new
   # ads never use up the per-search limit. Match filters.min/max_days_running.
-  start_date_window_days: [7, 730]
+  start_date_window_days: null   # was [7, 730]; no ad-age limit since 2026-12-14
   # Facebook shows a logged-out visitor only the first ~30 ads of a search and refuses "load more"
   # (Rate limit exceeded, seen 2026-12-11). So when a search matches more than it shows, it is run again
   # with these date windows (days ago; "was running then"): each older window's first page holds
@@ -164,14 +443,16 @@ filters:
   # 7 to 730 days (was 10 to 300; Thomas, 2026-12-08). A week shows it is paying on purpose, not
   # testing (Meta's own "learning" period is about a week). Up to two years: an ad left running that
   # long without a change is exactly the tired ad we sell a new one against; 300 days dropped them.
-  min_days_running: 7           # its longest-running ad has been up this many days (it's paying)
-  max_days_running: 730         # ...but not longer than this
-  max_active_ads_per_page: 9    # it runs fewer than 10 ads (was fewer than 5; Thomas, 2026-12-08)
+  # Thomas, 2026-12-14: no check on how long the ad has been running (0 = off for both).
+  min_days_running: 0
+  max_days_running: 0
+  max_active_ads_per_page: 14   # it runs fewer than 15 ads (was 10, before that 5; Thomas, 2026-12-14: more Meta leads)
   allow_video: true             # video ads are fine (false: skip companies running any video ad)
-  max_page_likes: 5000
+  max_page_likes: 15000         # was 5000 (2026-12-14: 81 of 680 ads dropped for > 5000 likes)
   require_image: true           # an ad needs a picture (a video's preview frame counts); with allow_video a video-only ad is kept anyway
   # Pages named only a person's name, like "Liz Garcia" or "Mike Johnson" (lists in leadfinder/names.py).
   # A name that looks like a business is kept: "Mike's Plumbing", "Johnson Pool Care", "Mike Johnson LLC".
+  # So is a person-named page filed under a service trade ("Mike Johnson", category "Plumbing service").
   skip_personal_pages: true
   extra_person_categories: []   # more Facebook categories that mean "a person"
   extra_business_words: []      # more words that mean "a business" (e.g. "lashes")
@@ -227,23 +508,117 @@ min_score: 5
 # to the owner (leadfinder/runs.py, web/lib/watchdog.js), and the /admin status pages show it.
 daily_target: 20
 # Stop a run once it has found this many leads (above the target, so a good run is not cut short).
-target_leads: 40
+target_leads: 150
 
 # Extra searches to keep textable leads ready (Thomas, 2026-12-11; leadfinder/refill.py). Every 20 minutes
 # the public repo ad-lead-search asks the calling app how many untouched leads a text could reach (not
 # called or texted, not on Do Not Call, not a landline). At or below ready_target it starts a search, unless:
 # it is outside first_hour..last_hour (Phoenix), max_runs_per_day searches already ran today, or the last
 # search saved fewer than min_new_leads leads to call less than cooldown_hours ago (Facebook has little new
-# then, and searching again at once only repeats the same searches). The 6:17 AM and 2:17 PM runs always run.
+# then, and searching again at once only repeats the same searches; a run stopped by the Meta limit does not
+# count), or the Meta limit has fewer than meta_reserve requests left. The 6:17 AM and 2:17 PM runs always run.
 refill:
   ready_target: 200
-  first_hour: 5
-  last_hour: 19
-  cooldown_hours: 3
-  min_new_leads: 3
-  max_runs_per_day: 10
+  # 8 PM to 8 AM Phoenix (Thomas 2026-12-13; wraps past midnight). Within it, the Meta limit below is the
+  # only thing that stops searching.
+  first_hour: 20
+  last_hour: 8
+  cooldown_hours: 1     # only after a FAILED run, so a broken run doesn't repeat every 20 minutes
+  min_new_leads: 0      # a run that saved few leads does not pause the next one
+  max_runs_per_day: 40
+  # Start a search only while the Meta limit (Settings) has at least this many requests left in the
+  # rolling 24 hours (a run uses about 1,000 to 2,500); else wait until enough age out.
+  meta_reserve: 2500
+
+# Ad pictures again (leadfinder/adpics.py, Thomas 2026-12-14): at the start of each search, open the Ad
+# Library for this many open leads that have no picture of their ad (old Facebook addresses expire;
+# deleted screenshots), so the Facebook ad campaigns can text it. About 5 to 10 Meta requests each; each
+# lead is tried at most once a week. 0 turns it off.
+ad_pictures:
+  per_run: 25
 
 # Storage: if a DATABASE_URL is set in the environment, leads and the "never repeat"
 # memory go to that Postgres (Neon) database, which the calling app in web/ reads. Without
 # one (a local try-out), they go to the SQLite file below and to CSV files in output/.
 db_path: data/leads.db
+
+# Ads added on the calling app's Import page ("Facebook ads to check": Library IDs collected while signed in,
+# where the Ad Library shows every ad of a search, not the first 30). Each run opens up to per_run of them,
+# one by one and logged out, before its own searches; each company then goes through every usual rule.
+candidates:
+  per_run: 400
+
+# Leads from Craigslist service ads in Arizona (leadfinder/craigslist.py, Thomas 2026-12-14). Each run opens
+# the newest ads it has not seen and keeps those with a phone number typed in the ad.
+craigslist:
+  areas: [phoenix, tucson, flagstaff, prescott, yuma, mohave, showlow, sierravista]
+  ads_per_area: 300        # newest ads read from each area's services list
+  max_ads_opened: 80       # new ads opened per run (about 4 to 5 minutes)
+  pause_between_ads: [2.0, 4.0]
+
+# At least this many new call leads every 24 hours, from all sources together (leadfinder/quota.py, Thomas
+# 2026-12-14). While under it, each hourly run adds Craigslist leads, then Google Maps leads. Arizona only.
+quota:
+  daily_leads: 200
+  sources: [craigslist, maps]
+  craigslist_max_opened: 400
+
+# Leads from Google Maps listings (leadfinder/mapsleads.py): "<trade> in <Town>, AZ" for every trade here
+# and every town in `towns:` above plus the ones here.
+maps:
+  minutes: 20                    # most time one run spends on Google Maps
+  searches_per_start: 8
+  max_reviews: 150               # skip listings with more reviews (big, established firms)
+  rest_days_when_nothing_new: 14
+  towns: [Phoenix, Mesa, Scottsdale, Tempe, Chandler, Gilbert, Glendale, Peoria, Surprise, Tucson]
+  trades:
+    - plumber
+    - electrician
+    - handyman
+    - landscaper
+    - lawn care service
+    - tree service
+    - pool cleaning service
+    - pool repair
+    - house cleaning service
+    - carpet cleaning service
+    - window cleaning service
+    - pressure washing service
+    - junk removal service
+    - moving company
+    - painter
+    - roofing contractor
+    - fence contractor
+    - concrete contractor
+    - flooring contractor
+    - tile contractor
+    - drywall contractor
+    - garage door repair
+    - appliance repair
+    - air conditioning repair
+    - pest control service
+    - auto detailing
+    - mobile mechanic
+    - auto repair shop
+    - towing service
+    - locksmith
+    - mobile dog groomer
+    - barber shop
+    - hair salon
+    - nail salon
+    - tattoo shop
+    - personal trainer
+    - photographer
+    - DJ service
+    - party rental
+    - caterer
+    - food truck
+    - taco shop
+    - bakery
+    - upholstery shop
+    - welder
+    - paving contractor
+    - irrigation repair
+    - gutter service
+    - remodeling contractor
+    - cabinet maker

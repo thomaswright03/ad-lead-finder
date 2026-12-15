@@ -18,6 +18,7 @@ import { testPhones } from './testNumbers';
 import { capWords, firstTextCap, firstTextsToday } from './firstCap';
 import { logged } from './log.js';
 import { kickOn, startWorkflow } from './dispatch';
+import { askSamples, samplePictures } from './samples';
 
 // The texting bot's side of the calling app. The bot itself (leadfinder/textbot.py, a GitHub
 // Actions run on your Claude plan) only writes drafts into the database. Everything that actually
@@ -72,7 +73,7 @@ export { kickOn, startWorkflow };
 
 /** Starts a bot run on GitHub now. The run works on everyone who is waiting; `phone` (ten digits) only says
  * which reply started it (GitHub cancels all but one waiting run, so each run must cover everyone). */
-export const startBotRun = async ({ phone = '', post = fetch } = {}) => {
+export const startBotRun = async ({ phone = '', post = fetch, wait = 2000 } = {}) => {
   // The phone number never goes to GitHub: a public run page shows its inputs. The run gets a random
   // reference instead, and the bot looks the number up in the database (leadfinder/textbot.py, --ref).
   let inputs = null;
@@ -86,7 +87,15 @@ export const startBotRun = async ({ phone = '', post = fetch } = {}) => {
       inputs = null; // the run then works on everyone who is waiting, which includes this lead
     }
   }
-  return startWorkflow('text-bot.yml', inputs, 'bot run', { post, agent: 'lead-calls' });
+  // A reply at night has no hourly run behind it until 8 AM, so a start GitHub did not take is tried again
+  // twice (Thai Streching, 2026-12-14 10:39 PM: "Hi yes" sat unanswered all night). The night runs in
+  // .github/workflows/text-bot.yml catch anything that still slips through.
+  for (let attempt = 0; attempt < 3; attempt += 1) {
+    if (attempt) await new Promise((r) => setTimeout(r, wait * attempt));
+    if (await startWorkflow('text-bot.yml', inputs, 'bot run', { post, agent: 'lead-calls' })) return true;
+    if (!kickOn()) return false;
+  }
+  return false;
 };
 
 export { textingHours };
@@ -130,8 +139,8 @@ async function noteSendFailure(e, by) {
  *
  * Permission: nothing goes to a number until it has answered its first text (lib/consent.js), with
  * two exceptions. `hello` is that first text ("Hey is this ...?"), sent once per number to a business
- * that said yes on a call; `consentRequest` is the older "reply YES" wording, also once (history and
- * the bot's 'consent' drafts for a business that texted first, written by leadfinder/textbot.py). And a
+ * that said yes on a call; `consentRequest` is the older "reply YES" wording, also once (old drafts only:
+ * the bot stopped writing them for a business that texted first on 2026-12-14). And a
  * person (never the bot) may answer a business that texted this number first.
  * `intro` is the owner's "I know them" first question (lib/knowThem.js): a first text like `hello`,
  * with the same checks. Their answer gets his intro with the examples (lib/inbound.js).
@@ -204,7 +213,7 @@ export async function deliver(
     }
   }
   if (fromBot && !confirmStop) {
-    const links = disallowedLinks(body);
+    const links = disallowedLinks(body, lead?.business);
     if (links.length) {
       await addTag(leadId, 'ai-needs-human', { why: 'the bot wrote a link that is not your site' });
       await addNote(leadId, `AI did not send its text: it links to ${links.join(', ')}, which isn't your site. Text not sent: "${body.slice(0, 500)}"`);
@@ -284,7 +293,7 @@ export async function deliver(
   });
   await funnel(leadId, 'reached');
   if (fromBot && !safety) {
-    const flags = liabilityFlags(body, { leadTexts: earlier.filter((t) => t.direction === 'in').map((t) => t.body) });
+    const flags = liabilityFlags(body, { leadTexts: earlier.filter((t) => t.direction === 'in').map((t) => t.body), business: lead?.business });
     if (flags.length) await flagSentText(lead, body, flags);
   }
   return { ok: true };
@@ -293,7 +302,7 @@ export async function deliver(
 /** What sending each kind of bot text records on the lead. */
 const SENT_TAG = { opener: 'ai-outreach-sent', followup1: 'ai-followup-1-sent', followup2: 'ai-followup-2-sent', paid: 'ai-order-placed' };
 /** Texts that answer something the lead just did, so they go out at any hour. */
-const ANSWERS = ['reply', 'paid'];
+const ANSWERS = ['reply', 'paid', 'samples'];
 
 /** A draft is out of date once anything was texted, either way, after the text it was written for. */
 async function stale(draft) {
@@ -302,6 +311,7 @@ async function stale(draft) {
   if (draft.kind === 'consent' || draft.kind === 'hello' || draft.kind === 'intro') return false; // deliver() refuses a second one by itself
   if (draft.kind === 'opener') return Boolean(last);
   if (draft.kind === 'paid') return false; // they paid: true whatever was texted since
+  if (draft.kind === 'samples') return false; // their sample flyers: they are waiting for them, whatever was texted since
   if (!last || String(last.id) !== String(draft.reply_to)) return true;
   return draft.kind === 'reply' ? last.direction !== 'in' : last.direction !== 'out';
 }
@@ -318,9 +328,18 @@ export async function sendDraft(id, body, { by = /** @type {string | null} */ (n
   const [lead] = await sql`select bot_hold, business, phone from leads where id = ${draft.lead_id}`;
   const tags = await tagsOf(draft.lead_id);
   const nudge = draft.kind.startsWith('followup');
-  if (lead?.bot_hold || (await stale(draft)) || (nudge && tags.some((t) => DRIP_DONE.includes(t)))) {
+  // Facebook Campaign 3.0's sample flyers never go to a business that said no or stop while they were being
+  // made (Thomas, 2026-12-14 7:46 PM: 2 Movers said "I'm alright thanks" and still got them).
+  const gone = draft.kind === 'samples' && (tags.includes('ai-closed') || tags.includes('ai-opted-out'));
+  if (gone || lead?.bot_hold || (await stale(draft)) || (nudge && tags.some((t) => DRIP_DONE.includes(t)))) {
     await sql`update bot_drafts set status = 'dismissed' where id = ${id}`;
-    return { error: nudge ? 'Things changed since this nudge was written, so it was not sent.' : 'They texted again since this was written, so it was not sent.' };
+    return {
+      error: gone
+        ? 'They said no since their sample flyers were asked for, so they were not sent.'
+        : nudge
+          ? 'Things changed since this nudge was written, so it was not sent.'
+          : 'They texted again since this was written, so it was not sent.',
+    };
   }
   const text = String(body || draft.body)
     .trim()
@@ -334,7 +353,17 @@ export async function sendDraft(id, body, { by = /** @type {string | null} */ (n
     consentRequest: draft.kind === 'consent',
     hello: draft.kind === 'hello',
     intro: draft.kind === 'intro',
-    pictures: draft.after?.pictures ? examplePictures() : [],
+    // The examples, or for text 1 of the Facebook ad campaign the picture of their own ad (lib/knowThem.js).
+    // Facebook Campaign 3.0: the three sample flyers made for them (leadfinder/samples.py queues that text).
+    pictures: draft.after?.sampleFlyers
+      ? await samplePictures(draft.lead_id)
+      : draft.after?.pictures
+        ? examplePictures()
+        : draft.after?.example
+          ? examplePictures().filter((/** @type {string} */ u) => u.endsWith(`/${draft.after.example}`))
+          : draft.after?.adPicture
+            ? [String(draft.after.adPicture)]
+            : [],
   });
   if (!res.ok) {
     // Over the day's first-text ceiling: it stays as it was, and a queued one goes on a later run.
@@ -347,6 +376,8 @@ export async function sendDraft(id, body, { by = /** @type {string | null} */ (n
   // The tags and note that go with this text are written only now that it has really gone out.
   if (SENT_TAG[draft.kind]) await addTag(draft.lead_id, SENT_TAG[draft.kind]);
   const after = draft.after || {};
+  // Facebook Campaign 3.0's old hold text (until 2026-12-14 7 PM): a draft of it, once sent, still asks for the three.
+  if (after.samples) await askSamples(draft.lead_id);
   for (const t of after.tags || []) await addTag(draft.lead_id, t.tag, { why: t.why });
   if (after.note) await addNote(draft.lead_id, `${after.note} ${draft.kind === 'paid' ? 'Text' : 'Reply'} sent: "${text}"`);
   // The text with the total and the pay link just went out: they agreed to buy. One email to you.

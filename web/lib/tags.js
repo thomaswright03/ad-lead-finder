@@ -37,6 +37,21 @@ export const TAGS = {
     what: 'Their order was taken, by the bot by text or by a caller on the phone, and they have the pay link. Not paid yet (see the note for what they ordered).',
   },
   'ai-order-placed': { label: 'Paid order', tone: 'good', what: 'A paid order from this phone number, by text or on the website. Nudges stop.' },
+  'hand-test-noon': {
+    label: 'Hand test: noon',
+    tone: 'warn',
+    what: 'Set aside for the owner to text by hand from his own phone (noon group). Out of Call today and the bot. Remove the tag to put it back.',
+  },
+  'hand-test-230pm': {
+    label: 'Hand test: 2:30 PM',
+    tone: 'warn',
+    what: 'Set aside for the owner to text by hand from his own phone (2:30 PM group). Out of Call today and the bot. Remove the tag to put it back.',
+  },
+  'hand-test-5pm': {
+    label: 'Hand test: 5 PM',
+    tone: 'warn',
+    what: 'Set aside for the owner to text by hand from his own phone (5 PM group). Out of Call today and the bot. Remove the tag to put it back.',
+  },
   'taken-care-of': {
     label: 'Taken care of',
     tone: '',

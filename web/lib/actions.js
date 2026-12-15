@@ -2,6 +2,7 @@
 
 import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
+import { parseAdIds } from './adIds';
 import { botMode, botTables, deliver, sendDraft, setMode, startBotRun } from './bot';
 import {
   cleanName,
@@ -23,6 +24,7 @@ import { runDaily } from './daily';
 import { sql, today } from './db';
 import { parseList } from './importLeads';
 import { callOrderData, callOrderSummary, callPackage, newOrderId, orderNo, payLink, payLinkText, readCallOrder } from './callOrder';
+import { samplesFor } from './phoneSignup.js';
 import { callOrderMail, mailCustomer, mailOwner, mailPerson, payLinkMail } from './mail';
 import { cleanEmail, isEmail } from './emailWords.js';
 import { domainTakesMail, noMailWords } from './emailCheck.js';
@@ -251,17 +253,31 @@ export async function settleOutcome() {
 export async function buyNow(_prev, form) {
   await requireAuth();
   const id = Number(form.get('lead_id'));
-  const values = Object.fromEntries(['package', 'email', 'service', 'priceInfo', 'deal', 'notes'].map((k) => [k, String(form.get(k) || '')]));
+  const values = Object.fromEntries(['package', 'email', 'service', 'priceInfo', 'deal', 'notes', 'sample'].map((k) => [k, String(form.get(k) || '')]));
   const wantsEmail = form.get('email_link') === 'yes'; // "Send via email too"
   values.email_link = wantsEmail ? 'yes' : 'no';
+  // "Signed up on the phone" on the Messages page (lib/phoneSignup.js): owner and partners only.
+  const phoneSignup = form.get('phone_signup') === 'yes';
+  if (phoneSignup && (await acting()).level === 'sales') return { error: 'Only the owner or a partner can sign a business up here.', values };
   const guard = id ? await leadGuard(id, { call: true }) : '';
   if (guard) return { error: guard, values };
   // The master switch: no new order and no pay-link email while everything is paused (round 2, issue 2).
   if (await paused().catch(() => true)) return { error: PAUSED_WORDS, values };
   if (!id) return { error: 'This lead could not be found. Reload the page.', values };
+  const fromSamples = phoneSignup && values.sample && values.sample !== 'none';
+  // Bought from their samples: the flyer is already made, so "what it advertises" is not asked.
+  if (fromSamples && !String(form.get('service') || '').trim()) form.set('service', 'As on the sample flyer they picked');
   const read = readCallOrder(form);
   if (!read.order) return { error: read.error, field: read.field, values };
   await botTables();
+  /** @type {number[]} */
+  let samples = [];
+  if (fromSamples) {
+    const kept = (await sql`select n from sample_flyers where lead_id = ${id} and clean is not null order by n`).map((/** @type {any} */ r) => Number(r.n));
+    const chose = samplesFor({ package: read.order.package, sample: values.sample, kept });
+    if (chose.error) return { error: chose.error, field: 'sample', values };
+    samples = chose.samples || [];
+  }
   const [lead] = await sql`select id, ref, business, phone, city, page_url, kind, status from leads where id = ${id}`;
   if (!lead) return { error: 'This lead could not be found. Reload the page.', values };
   if (lead.status === 'do_not_call') return { error: 'This business asked not to be contacted, so no order was made.', values };
@@ -273,6 +289,11 @@ export async function buyNow(_prev, form) {
       and data->>'package' = ${read.order.package} and data->>'email' = ${read.order.email}
       and created_at > now() - interval '2 minutes' order by created_at desc limit 1`;
   const data = recent?.data || callOrderData({ id: newOrderId(), lead, order: read.order, code: await codeOf(by), by });
+  if (!recent && phoneSignup) {
+    data.phoneSignup = true;
+    // The flyer run delivers these samples unstamped instead of making new ones (leadfinder/orders.py from_samples).
+    if (samples.length) data.samples = samples;
+  }
   let number = recent?.number ?? null;
   if (!recent) {
     [{ number }] = await sql`insert into orders (id, status, data) values (${data.id}, 'unpaid', ${sql.json(data)}) returning number`;
@@ -311,7 +332,10 @@ export async function buyNow(_prev, form) {
   ]
     .filter(Boolean)
     .join(' ');
-  await addNote(id, `Took an order on the call: ${summary}. ${sentHow} Waiting for payment.`, { by });
+  const fromWhat = data.samples?.length
+    ? ` Made from their sample flyer${data.samples.length > 1 ? 's' : ''} ${data.samples.join(', ')}: paying sends ${data.samples.length > 1 ? 'those' : 'that one'} without the stamp, nothing is made again.`
+    : '';
+  await addNote(id, `${data.phoneSignup ? 'Signed up on the phone' : 'Took an order on the call'}: ${summary}.${fromWhat} ${sentHow} Waiting for payment.`, { by });
   // Kept under their name now, before any payment: a sale paid after this counts for them.
   await worked(id, by, 'call');
   await addTag(id, 'ai-order-link-sent', { by }); // shows under Pay until the payment arrives
@@ -576,6 +600,26 @@ export async function importLeads(_prev, form) {
   if (ok && (await botMode()) !== 'off') await startBotRun();
   revalidatePath('/', 'layout');
   return { added, already, ok, skipped, outside };
+}
+
+/**
+ * Adds Facebook Ad Library IDs to the list the lead search checks first (table ad_candidates). The ads
+ * are collected in a signed-in browser, where a search shows every ad; the search then opens each one
+ * logged out and puts its company through every usual rule. Nothing is texted or called from here.
+ * @param {unknown} _prev
+ * @param {FormData} form
+ */
+export async function addAdIds(_prev, form) {
+  await requireOwner();
+  const { ids, foundBy } = parseAdIds(String(form.get('ads') || ''));
+  if (!ids.length) return { error: 'No Library ID found. Paste the numbers shown as "Library ID" on the ads.' };
+  if (ids.length > 5000) return { error: 'That is over 5,000 ads. Add them in smaller lists.' };
+  await botTables();
+  const made = await sql`insert into ad_candidates (library_id, found_by)
+    select x, ${foundBy || null} from unnest(${ids}::text[]) as x on conflict (library_id) do nothing returning library_id`;
+  const [w] = await sql`select count(*)::int as n from ad_candidates where checked_at is null`;
+  revalidatePath('/import');
+  return { added: made.length, already: ids.length - made.length, waiting: w.n };
 }
 
 // ---- the texting bot ----
@@ -1284,7 +1328,9 @@ export async function knowThemAction(_prev, form) {
   const id = Number(form.get('lead_id'));
   if (!id) return { error: 'No lead.' };
   await botTables();
-  const res = await knowThem(id, await who());
+  // The Facebook ad campaigns send campaign=fbad, fbad2 or fbad3 (Thomas, 2026-12-12 and 12-14); "I know them" sends none.
+  const asked = String(form.get('campaign') || '');
+  const res = await knowThem(id, await who(), { campaign: ['fbad', 'fbad2', 'fbad3'].includes(asked) ? asked : '' });
   revalidatePath('/', 'layout');
   return res;
 }
@@ -1353,8 +1399,11 @@ export async function resetTextFunnel(_prev, form) {
   const pin = await checkPin(form.get('pin'));
   if (!pin.ok) return { error: pin.error };
   const { resetFunnel } = await import('./textSteps');
-  await resetFunnel(await who());
-  console.log(`Text funnel reset by ${await who()}`);
+  const { campaignOf } = await import('./textStepsRules');
+  // Each text campaign has its own funnel: only the one shown is reset (Thomas, 2026-12-12).
+  const campaign = campaignOf(form.get('campaign'));
+  await resetFunnel(await who(), new Date(), campaign.key);
+  console.log(`Text funnel (${campaign.key}) reset by ${await who()}`);
   revalidatePath('/report');
   return { ok: 'Reset. The funnel as it stood is saved in Bottleneck history, and it now counts leads first texted from now on.' };
 }
@@ -1363,9 +1412,10 @@ export async function resetTextFunnel(_prev, form) {
  * Who got to one stretch of "Where text conversations stop" (Thomas, 2026-12-12), read only when it
  * is opened. Owner and partners, like the funnel itself (it names real conversations).
  * `period` is a Bottleneck history id when the list is for a past period.
- * @param {string} key @param {number} days @param {number | null} [period]
+ * `campaign`: which text campaign's funnel (lib/textStepsRules.js CAMPAIGNS).
+ * @param {string} key @param {number} days @param {number | null} [period] @param {string} [campaign]
  */
-export async function textPointPeople(key, days, period = null) {
+export async function textPointPeople(key, days, period = null, campaign = 'warm') {
   await requireAuth();
   const { seenLevel } = await import('./access');
   if ((await seenLevel()) === 'sales') return { error: 'Only the owner and partners can see this.' };
@@ -1373,10 +1423,28 @@ export async function textPointPeople(key, days, period = null) {
   const span = WINDOWS.some(([d]) => d === Number(days)) ? Number(days) : 30;
   const { pointPeople } = await import('./textSteps');
   try {
-    const got = await pointPeople(String(key), span, period ? Number(period) : null);
+    const got = await pointPeople(String(key), span, period ? Number(period) : null, String(campaign || 'warm'));
     return got || { error: 'Unknown step.' };
   } catch (e) {
     console.error('Who got to this step not read:', /** @type {Error} */ (e).message);
     return { error: 'Could not load the list. Try again in a minute.' };
   }
+}
+
+/** Thomas's hand test (2026-12-15): sets aside 30 random Call today leads for him (lib/handTest.js). Owner only. */
+export async function setAsideHandTest() {
+  await requireOwner();
+  const { handLeads, setAside } = await import('./handTest');
+  if ((await handLeads()).length) return; // one test at a time: put the last one back first
+  await setAside(await who());
+  revalidatePath('/', 'layout');
+}
+
+/** Takes one lead (lead_id) or every lead out of the hand test, back into Call today. Owner only. @param {FormData} form */
+export async function putBackHandTest(form) {
+  await requireOwner();
+  const { putBack } = await import('./handTest');
+  const id = Number(form.get('lead_id')) || null;
+  await putBack(id, await who());
+  revalidatePath('/', 'layout');
 }

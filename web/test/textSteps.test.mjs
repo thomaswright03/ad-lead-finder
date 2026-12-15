@@ -8,12 +8,12 @@ test('each of our texts lands on the point of the conversation it asks', () => {
   assert.equal(pointOf("got it, you won't get any more texts from me. have a great day."), 1);
   // the "I know them" warm-up (2026-12-12): text 2 names social media but asks about the business
   assert.equal(
-    pointOf(
-      "I saw your company pho legend on social media and I can tell that you're good at what you do. How long have you guys been in business? (if you say stop, we'll leave you alone)",
-    ),
+    pointOf("I saw your company pho legend on social media and I can see you guys are investing in advertising. How's that going? (if you say stop, we'll leave you alone)"),
     at('years'),
   );
-  assert.equal(pointOf('Vi su empresa pho legend en redes sociales y se nota que son buenos en lo que hacen. ¿Cuánto tiempo llevan en el negocio?'), at('years'));
+  assert.equal(pointOf('Vi su empresa pho legend en redes sociales y veo que están invirtiendo en publicidad. ¿Cómo les está yendo?'), at('years'));
+  // the text 2 sent before 2026-12-13 still counts at the same point
+  assert.equal(pointOf("I saw your company pho legend on social media and I can tell that you're good at what you do. How long have you guys been in business?"), at('years'));
   assert.equal(pointOf('12 years, that is awesome. And how long has your company been on social media?'), at('social'));
   assert.equal(pointOf('¡Qué bien! ¿Y cuánto tiempo lleva su empresa en redes sociales?'), at('social'));
   assert.equal(pointOf("Nice. Is there any post in particular that's doing well? I make content for a living, so I'm just curious."), at('post'));
@@ -108,13 +108,14 @@ test('the warm-up points count only "I know them" leads; Reset saves the funnel 
       ids.push(id);
       for (const [i, [dir, body, pics]] of texts.entries())
         await sql`insert into texts (lead_id, phone, direction, body, pictures, created_at)
-                  values (${id}, ${`60255500${ids.length - 1}0`}, ${dir}, ${body}, ${pics ? sql.json(['https://x/examples/intro-1.mp4']) : null}, now() - ${`${10 - i} minutes`}::interval)`;
+                  values (${id}, ${`60255500${ids.length - 1}0`}, ${dir}, ${body}, ${pics ? sql.json(['https://x/examples/intro-1.mp4']) : null}, greatest(now() - ${`${10 - i} minutes`}::interval, (date_trunc('day', now() at time zone 'America/Phoenix') at time zone 'America/Phoenix') + ${`${i} milliseconds`}::interval))`;
+      // (never before midnight in Phoenix: the funnel counts leads first texted today there, so a run just after midnight failed)
     };
     // An "I know them" lead that got through the warm-up and stopped at the examples.
     await lead('warm', [
       ['out', 'Is this warm?'],
       ['in', 'yes'],
-      ['out', "I saw your company warm on social media and I can tell that you're good at what you do. How long have you guys been in business?"],
+      ['out', "I saw your company warm on social media and I can see you guys are investing in advertising. How's that going?"],
       ['in', '12 years'],
       ['out', 'Nice. And how long has your company been on social media?'],
       ['in', '3 years'],
@@ -201,4 +202,39 @@ test('the warm-up points count only "I know them" leads; Reset saves the funnel 
     await sql`delete from leads where id in ${sql(ids.length ? ids : [0])}`;
     await sql.end();
   }
+});
+
+test('each text campaign has its own points; the picture of their own ad is not the examples', async () => {
+  const { AD_POINTS, CAMPAIGNS, campaignOf, examplesAt, warmAt } = await import('../lib/textStepsRules.js');
+  assert.deepEqual(
+    CAMPAIGNS.map((c) => c.key),
+    ['warm', 'fbad', 'fbad2', 'fbad3'],
+  );
+  assert.equal(campaignOf('fbad').label, 'Facebook ad');
+  assert.equal(campaignOf('nonsense').key, 'warm');
+  assert.equal(campaignOf(null).key, 'warm');
+  assert.deepEqual(
+    AD_POINTS.map((p) => p.key),
+    ['ask', 'offer', 'examples', 'work', 'email', 'pack'],
+  );
+  assert.deepEqual(warmAt(AD_POINTS), []); // everyone in this campaign goes through every point
+  assert.equal(examplesAt(AD_POINTS), 3);
+  const ad = (/** @type {string} */ body, pics = false) => pointOf(body, pics, AD_POINTS);
+  assert.equal(ad('Hey, is this your facebook ad?'), 1);
+  const { AD_OFFER_TEXT, AD_OFFER_TEXT_ES } = await import('../lib/consentWords.js');
+  assert.equal(ad(AD_OFFER_TEXT), 2);
+  assert.equal(ad(AD_OFFER_TEXT_ES), 2);
+  assert.equal(ad('Which of these do you like best?', true), 3);
+  assert.equal(ad('Good pick. Is your company running any promos or specials right now?'), 4);
+  // Conversations from before the change still count at the offer.
+  assert.equal(ad('Nice. I make animated flyers for companies, and I could just use the background of that photo. Mind if I send a few?'), 2);
+  // The usual campaign is as it was.
+  assert.equal(pointOf('Is this sunny pools?'), 1);
+  assert.equal(pointOf('x', true), EXAMPLES_AT);
+  assert.deepEqual(WARM_AT, warmAt(POINTS));
+  const shaped = shapeSteps({ texted: 0, links: 0, paid: 0, steps: [], nudges: [] }, AD_POINTS);
+  assert.deepEqual(
+    shaped.rows.map((r) => r.label),
+    AD_POINTS.map((p) => p.label),
+  );
 });

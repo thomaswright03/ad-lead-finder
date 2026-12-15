@@ -11,10 +11,12 @@ export const POINTS = [
   // straight to the examples skips them.
   {
     key: 'years',
-    label: 'How long in business?',
-    what: 'Text 2 of "I know them": saw them on social media, how long have they been in business',
+    // Key kept for saved Bottleneck history; the question changed 2026-12-13 (Thomas: "investing in
+    // advertising. How's that going?"). The old wording still matches for older conversations.
+    label: 'How are the ads going?',
+    what: 'Text 2 of "I know them": saw them on social media investing in advertising, how is it going',
     next: 'answered',
-    match: 'been in business|in business for|llevan en el negocio|tiempo llevan',
+    match: 'investing in advertising|invirtiendo en publicidad|been in business|in business for|llevan en el negocio|tiempo llevan',
     warm: true,
   },
   {
@@ -44,7 +46,7 @@ export const POINTS = [
   {
     key: 'examples',
     label: 'Examples sent',
-    what: 'The three example flyers, asking which one sticks out to them',
+    what: 'The three example flyers, asking which one they like',
     next: 'picked one or answered',
     match: 'which of these|do you like best|stands? out|sticks? out|which (one|style|example)|cu[aá]l de est[oa]s|llama la atenci[oó]n',
   },
@@ -70,6 +72,81 @@ export const POINTS = [
     match: '(3|three) different|3.pack|1 animated flyer|the 1 flyer|(3|tres) diferentes|paquete de (3|tres)',
   },
 ];
+// The Facebook ad campaign (Thomas, 2026-12-12): text 1 is a picture of their own Facebook ad, "Hey, is
+// this your facebook ad?"; on a yes the fixed offer asks to send a few; on a yes to that, the examples.
+// After that it is the same order chat, so the later points are the same as above.
+const same = (/** @type {string} */ key) => /** @type {(typeof POINTS)[number]} */ (POINTS.find((p) => p.key === key));
+export const AD_POINTS = [
+  { key: 'ask', label: 'Is this your ad?', what: 'Text 1: a picture of their own Facebook ad, asking if it is theirs', next: 'answered', match: '' },
+  {
+    key: 'offer',
+    label: 'Asked to send examples',
+    what: 'They said yes: "That ad would really grab attention with some animated words on it. I make animated flyers for businesses. Mind if I send you a few examples?"',
+    next: 'answered',
+    match: same('offer').match,
+  },
+  same('examples'),
+  same('work'),
+  same('email'),
+  same('pack'),
+].map((p) => ({ ...p, warm: false }));
+
+// Facebook Campaign 2.0 (Thomas, 2026-12-14): the same text 1 (a Craigslist lead's names Craigslist); on a
+// yes, text 2 is one example video and "Would this be a good phone number to put on it?"; then the order chat.
+export const AD2_POINTS = [
+  { key: 'ask', label: 'Is this your ad?', what: 'Text 1: a picture of their own Facebook (or Craigslist) ad, asking if it is theirs', next: 'answered', match: '' },
+  {
+    key: 'examples',
+    label: 'Example + "good number?"',
+    what: 'They said yes: "I want to make this ad pop for you. I make animated flyers for businesses, here\'s an example. I\'d love to make one for you and your business. Would this be a good phone number to put on it?" with one example video',
+    next: 'answered',
+    match: `phone number to put on|n[uú]mero de tel[eé]fono para ponerle|${same('examples').match}`,
+  },
+  same('work'),
+  same('email'),
+  same('pack'),
+].map((p) => ({ ...p, warm: false }));
+
+// Facebook Campaign 3.0 (Thomas, 2026-12-14): the same text 1; on a yes, nothing until three sample flyers made
+// for their business are ready (no "making something for you" text since 7 PM that day); then the order chat.
+export const AD3_POINTS = [
+  { key: 'ask', label: 'Is this your ad?', what: 'Text 1: a picture of their own Facebook (or Craigslist) ad, asking if it is theirs', next: 'answered', match: '' },
+  {
+    key: 'examples',
+    label: 'Their 3 sample flyers',
+    what: '"Hey, it\'s Thomas. I made this flyer for you. Is all the information on it right? Which of the 3 do you like best?" with three flyers made for their business, stamped SAMPLE',
+    next: 'answered',
+    match: 'made this flyer for you|le hice este volante|a few i.ve made for other|unos que hice para otros',
+  },
+  same('work'),
+  same('email'),
+  same('pack'),
+].map((p) => ({ ...p, warm: false }));
+
+/** The text campaigns, each with its own funnel and Bottleneck history on Results. 'warm' is the usual one. */
+export const CAMPAIGNS = [
+  { key: 'warm', label: 'Is this COMPANY?', what: '"Is this COMPANY NAME?", a short chat about their business, then the examples', points: POINTS },
+  { key: 'fbad', label: 'Facebook ad', what: 'A picture of their own Facebook ad, "Is this your facebook ad?", then the examples', points: AD_POINTS },
+  {
+    key: 'fbad2',
+    label: 'Facebook Campaign 2.0',
+    what: 'A picture of their own ad, "Is this your facebook (or Craigslist) ad?", then one example and "Would this be a good phone number to put on it?"',
+    points: AD2_POINTS,
+  },
+  {
+    key: 'fbad3',
+    label: 'Facebook Campaign 3.0',
+    what: 'A picture of their own ad, "Is this your facebook (or Craigslist) ad?", then three sample flyers made for their business',
+    points: AD3_POINTS,
+  },
+];
+/** The campaign for a key from a link or form; anything unknown is the usual one. @param {unknown} key */
+export const campaignOf = (key) => CAMPAIGNS.find((c) => c.key === key) || CAMPAIGNS[0];
+/** The point (counted from 1) of the examples in a campaign's points. @param {{ key: string }[]} points */
+export const examplesAt = (points) => points.findIndex((p) => p.key === 'examples') + 1;
+/** The warm-up points of a campaign (counted from 1). @param {{ warm?: boolean }[]} points */
+export const warmAt = (points) => points.flatMap((p, i) => (p.warm ? [i + 1] : []));
+
 const NUDGES = [
   ['followup1', 'First nudge', 'Sent after 23 hours with no answer'],
   ['followup2', 'Last nudge', 'Sent 3 days after the first nudge'],
@@ -80,10 +157,11 @@ export const EXAMPLES_AT = POINTS.findIndex((p) => p.key === 'examples') + 1;
 /** The warm-up points, counted from 1: only leads that got the warm-up count there. */
 export const WARM_AT = POINTS.flatMap((p, i) => (p.warm ? [i + 1] : []));
 
-/** Which point (counted from 1) one of our texts belongs to. @param {string} body @param {boolean} [pictures] */
-export function pointOf(body, pictures = false) {
-  for (let i = POINTS.length - 1; i > 0; i -= 1) if (new RegExp(POINTS[i].match, 'i').test(body)) return i + 1;
-  return pictures ? EXAMPLES_AT : 1;
+/** Which point (counted from 1) one of our texts belongs to. `pictures`: our examples went with it
+ * (not the picture of their own ad). @param {string} body @param {boolean} [pictures] @param {{ key: string, match: string }[]} [points] */
+export function pointOf(body, pictures = false, points = POINTS) {
+  for (let i = points.length - 1; i > 0; i -= 1) if (new RegExp(points[i].match, 'i').test(body)) return i + 1;
+  return pictures ? examplesAt(points) : 1;
 }
 
 /** @param {number} a @param {number} b */
@@ -91,12 +169,13 @@ export const share = (a, b) => (b ? `${Math.round((a / b) * 100)}%` : '–');
 
 /**
  * The rows the page shows, from the counted rows.
+ * `points`: the campaign's points (CAMPAIGNS).
  * @param {{ texted: number, links: number, paid: number,
  *   steps: { step: number, reached: number, answered: number, stopped: number, optouts?: number, sample: string | null }[],
  *   nudges: { kind: string, sent: number, answered: number, sample: string | null }[] }} counted
  */
-export function shapeSteps({ texted, links, paid, steps, nudges }) {
-  const rows = POINTS.map((p, i) => {
+export function shapeSteps({ texted, links, paid, steps, nudges }, points = POINTS) {
+  const rows = points.map((p, i) => {
     const s = steps.find((x) => x.step === i + 1);
     return {
       key: p.key,

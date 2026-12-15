@@ -140,13 +140,19 @@ class PgStore:
             (page_id, page_name, listed, page_id),
         )
 
-    def order_queries(self, queries: list[str]) -> list[str]:
+    def order_queries(self, queries: list[str], rest_days: float = 0) -> list[str]:
         """Searches never run first (so every new one gets tried), then the ones that found the most leads
         per run, and among equals the ones run longest ago. A search already run in the last 3 days goes
         to the very end, so the afternoon run works on searches the morning run did not reach instead of
         repeating it. A search that showed no ads at all on two or more runs is left out for a week (about
-        1 search in 5 found none on 2026-12-08), then tried again."""
-        known = {q: (last, leads, runs, ads) for q, last, leads, runs, ads in self.db.execute("select query, last_run, leads, runs, ads from lead_searches")}
+        1 search in 5 found none on 2026-12-08), then tried again. A search whose last run showed only
+        businesses already checked (none new to look up) rests for ``rest_days`` days (0 = never): repeating it
+        would only spend Facebook requests on the same ads (2026-12-12: 538 of 1,198 ads already checked,
+        8 new companies, and the Meta limit reached)."""
+        rows = self.db.execute("select query, last_run, leads, runs, ads, last_new from lead_searches").fetchall()
+        known = {q: (last, leads, runs, ads) for q, last, leads, runs, ads, _ in rows}
+        stale_since = datetime.now(UTC).timestamp() - rest_days * 86400
+        resting = {q for q, last, _, _, _, new in rows if rest_days and new == 0 and last.timestamp() > stale_since}
         now = datetime.now(UTC).timestamp()
         week_ago, recent = now - 7 * 86400, now - 3 * 86400  # 3 days (was 20 hours): a search run again soon shows the same first page
 
@@ -162,16 +168,36 @@ class PgStore:
             last, leads, runs, _ = known[q]
             return (last.timestamp() > recent, True, -(leads or 0) / max(runs or 1, 1), last.timestamp())
 
-        return sorted((q for q in queries if not dead(q)), key=key)
+        return sorted((q for q in queries if not dead(q) and q not in resting), key=key)
+
+    def empty_searches(self, queries: set[str]) -> set[str]:
+        """Of these searches, the ones that ran at least twice and never showed an ad (lead_searches.ads is the
+        total of all runs). Twice: one blank run (Facebook serving empty pages, 2026-12-14) must not mark a
+        trade's Phoenix search empty for good and skip all its other cities."""
+        if not queries:
+            return set()
+        rows = self.db.execute("select query from lead_searches where query = any(%s) and runs > 1 and ads = 0", (list(queries),))
+        return {r[0] for r in rows}
 
     def record_searches(self, by_query: dict) -> None:
         for q, c in by_query.items():
             self.db.execute(
-                """insert into lead_searches (query, last_run, runs, ads, leads) values (%s, now(), 1, %s, %s)
+                """insert into lead_searches (query, last_run, runs, ads, leads, last_new) values (%s, now(), 1, %s, %s, %s)
                    on conflict (query) do update set last_run = now(), runs = lead_searches.runs + 1,
-                     ads = lead_searches.ads + excluded.ads, leads = lead_searches.leads + excluded.leads""",
-                (q, c.get("ads", 0), c.get("leads", 0) + c.get("message by hand", 0)),
+                     ads = lead_searches.ads + excluded.ads, leads = lead_searches.leads + excluded.leads, last_new = excluded.last_new""",
+                (q, c.get("ads", 0), c.get("leads", 0) + c.get("message by hand", 0), c.get("looked up", 0)),
             )
+
+    def ad_candidates(self, limit: int) -> list[str]:
+        """Ads waiting to be checked (table ad_candidates, added on the Import page), oldest first, each
+        as the search "id:<Library ID> <the search that showed it>" (leadfinder/scraper.py search_url)."""
+        rows = self.db.execute("select library_id, coalesce(found_by, '') from ad_candidates where checked_at is null order by added_at, library_id limit %s", (limit,))
+        return [f"id:{i} {by}".strip() for i, by in rows]
+
+    def candidates_checked(self, queries) -> None:
+        ids = [m.group(1) for q in queries if (m := re.match(r"id:(\d+)", q))]
+        if ids:
+            self.db.execute("update ad_candidates set checked_at = now() where library_id = any(%s)", (ids,))
 
     def lead_with_phone(self, digits: str, page_id: str) -> str | None:
         """The business name of a saved lead on another page with this phone number (last 10 digits)."""
@@ -187,12 +213,12 @@ class PgStore:
         from .enrich import messenger_link
 
         ad = lead.ad
-        self.db.execute(
+        row = self.db.execute(
             """insert into leads (page_id, business, kind, phone, phone_source, local_number, email,
                  trade, city, lazy_score, lazy_reasons, days_running, active_ads, page_likes,
                  ad_image_url, ad_library_url, page_url, messenger_url, post_text, message, button)
                values (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)
-               on conflict (page_id) do nothing""",
+               on conflict (page_id) do nothing returning id""",
             (
                 ad.page_id,
                 ad.page_name,
@@ -216,8 +242,47 @@ class PgStore:
                 getattr(lead, "message", "") or None,
                 ad.cta_text or ad.cta_type or None,
             ),
-        )
+        ).fetchone()
+        if row and kind == "call" and ad.image_urls:
+            self.save_ad_picture(row[0], ad.image_urls[0])
+
+    def save_ad_picture(self, lead_id: int, url: str, download=None) -> bool:
+        """Keeps a small copy of the lead's ad picture (lead_pictures) for the Facebook ad text campaign
+        (Thomas, 2026-12-12: text 1 is a picture of their own ad). Facebook's picture addresses expire,
+        so the copy is made now, while the address still works. Shrunk to about 50 KB (720 px wide JPEG)
+        to keep the free database small. A failed download only means the campaign can't use this lead."""
+        if download is None:
+            from .scorer import download_image as download
+        try:
+            got = download(url, max_bytes=8_000_000)
+            if not got:
+                return False
+            small = shrink_picture(got[0])
+            if not small:
+                return False
+            self.db.execute("insert into lead_pictures (lead_id, media_type, data) values (%s, 'image/jpeg', %s)", (lead_id, small))
+            return True
+        except Exception as e:  # noqa: BLE001  never let a picture stop the lead search
+            log.warning("ad picture for lead %s not saved: %s", lead_id, e)
+            return False
 
     def used_photos(self) -> set[str]:
         """Stock photo pages that flyers already use, so no two businesses get the same photo."""
         return {r[0] for r in self.db.execute("select flyer_photo_url from leads where flyer_photo_url is not null")}
+
+
+def shrink_picture(data: bytes, width: int = 720, quality: int = 70) -> bytes | None:
+    """A JPEG at most `width` pixels wide (about 40-70 KB), for a picture text. None when it is not a picture."""
+    import io
+
+    from PIL import Image, UnidentifiedImageError
+
+    try:
+        img: Image.Image = Image.open(io.BytesIO(data)).convert("RGB")
+    except (UnidentifiedImageError, OSError, ValueError):
+        return None
+    if img.width > width:
+        img = img.resize((width, round(img.height * width / img.width)), Image.Resampling.LANCZOS)
+    out = io.BytesIO()
+    img.save(out, "JPEG", quality=quality, optimize=True, progressive=True)
+    return out.getvalue()

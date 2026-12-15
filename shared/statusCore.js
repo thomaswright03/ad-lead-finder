@@ -33,7 +33,11 @@ export const JOBS = {
     ],
     graceH: 3,
   },
-  'text-bot': { name: 'Texting bot run (hourly, 8 AM to 7 PM)', slots: [15, 16, 17, 18, 19, 20, 21, 22, 23, 0, 1, 2].map((h) => [h, 7]), graceH: 2 },
+  'text-bot': {
+    name: 'Texting bot run (hourly 8 AM to 7 PM, every 2 hours at night)',
+    slots: [...[15, 16, 17, 18, 19, 20, 21, 22, 23, 0, 1, 2].map((h) => [h, 7]), ...[4, 6, 8, 10, 12, 14].map((h) => [h, 37])],
+    graceH: 2,
+  },
   'bot-daily': { name: 'Daily bot report', slots: [[14, 40]], graceH: 3 },
   'db-backup': { name: 'Nightly database copy', slots: [[10, 30]], graceH: 3 },
   // .github/workflows/ad-shots.yml: every 3 hours at :37, 7 AM to 7 PM Phoenix (also started by each texted picture).

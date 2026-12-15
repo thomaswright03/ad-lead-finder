@@ -22,3 +22,12 @@ def name(business: str | None) -> str:
 def link(url: str | None) -> str:
     """A link for a log line, or "(link hidden)" in a public log."""
     return "(link hidden)" if public() else (url or "")
+
+
+def search(query: str | None) -> str:
+    """A search for a log line. One ad opened by its Library ID ("id:123 Gilbert AZ") names a business as
+    surely as a link does, so a public log shows only "a listed ad" and the town."""
+    q = query or ""
+    if public() and q.startswith("id:"):
+        return ("a listed ad " + q.partition(" ")[2]).strip()
+    return q

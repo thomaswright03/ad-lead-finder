@@ -209,6 +209,19 @@ test('Results is about texts only, with one period control', async ({ page }) =>
   await expect(main).toContainText('first texts sent');
 });
 
+// Thomas, 2026-12-12: each text campaign has its own funnel; the picker keeps the days shown.
+test('Results: the campaign picker switches the text funnel and keeps the period', async ({ page }) => {
+  await signIn(page);
+  await page.goto(`${WEB}/report?days=7`);
+  const pick = page.locator('.rs-campaigns');
+  await expect(pick.locator('a.on')).toHaveText('Is this COMPANY?');
+  await pick.getByRole('link', { name: 'Facebook ad', exact: true }).click();
+  await expect(page).toHaveURL(/days=7&campaign=fbad/);
+  await expect(pick.locator('a.on')).toHaveText('Facebook ad');
+  await expect(page.locator('.rs-talk')).toContainText('Is this your ad?');
+  await expect(page.locator('.rs-range a.on')).toHaveText('Last 7 days');
+});
+
 // Thomas, 2026-12-12: click a stretch of the bottleneck funnel to see each lead who went through it.
 test('Results funnel: clicking a step lists the leads who got there, linked to their texts', async ({ page }) => {
   const sql = db();

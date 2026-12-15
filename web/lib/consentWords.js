@@ -22,10 +22,23 @@ const SUFFIX = /[\s,]+(?:l\.?l\.?c\.?|p\.?l\.?l\.?c\.?|inc\.?|incorporated|corp\
 
 /** The business name as a person would say it in a text: no "LLC" or "Inc." on the end, and a long
  *  name cut at a whole word, never mid-word (short_name in leadfinder/textbot.py is the same). */
-export const shortName = (business, limit = 40) => {
+/** A scraped page name without its leftovers (the audit, 2026-12-15: "is this got screens? az llc |
+ *  screen repair?", "remmy remodeling & design l", "v & h landscaping&harsdcaping" went out as written):
+ *  only what stands before a " | " tagline, no half word left by a name cut off with "...", and a space
+ *  on each side of "&". tidy_name in leadfinder/textbot.py is the same.
+ *  @param {string | null | undefined} business */
+export const tidyName = (business) => {
   let name = String(business || '')
     .trim()
     .replace(/\s+/g, ' ');
+  name = name.split(/\s+\|\s+|\s+[\u2013\u2014]\s+/)[0].trim() || name;
+  if (/(\.{3}|\u2026)$/.test(name)) name = name.replace(/\s*\S*(\.{3}|\u2026)$/, '').trim() || name.replace(/(\.{3}|\u2026)$/, '');
+  name = name.replace(/\s*&\s*/g, ' & ');
+  return name.replace(/(?:\s+(?:and|&|of|the|for|-))+$/i, '').replace(/^[\s,.|&-]+|[\s,.|&-]+$/g, '') || name;
+};
+
+export const shortName = (business, limit = 40) => {
+  let name = tidyName(business);
   name = name.replace(SUFFIX, '').replace(/^[\s,.-]+|[\s,.-]+$/g, '') || name;
   if (name.length > limit) {
     const words = name.split(' ');
@@ -54,14 +67,16 @@ export const STOP_LINE = "(if you say stop, we'll leave you alone)";
 /** The same line in Spanish. STOP still works, and so do ALTO, PARAR and BAJA (stopRequestReason). */
 const STOP_LINE_ES = '(si dice alto o stop, no le escribimos más)';
 
-/** "I know them", text 2 (Thomas, 2026-12-12): no videos yet. After they say it is them, a short
+/** "I know them", text 2 (Thomas, 2026-12-12): no videos yet. Thomas, 2026-12-13 (Unique Dent
+ *  Removal): asks how their advertising is going instead of "good at what you do. How long have you
+ *  guys been in business?". After they say it is them, a short
  *  warm-up about their business comes first (this question, then the bot asks how long they have been
  *  on social media and which post does well), and only then the pitch with the three videos
  *  (leadfinder/botprompts.py WARM_UP). His wording; he can change it on Settings, where it is kept in
  *  bot_settings under INTRO_KEY. COMPANY NAME is filled in with the business name. (Until 2026-12-12
  *  text 2 was "Hey COMPANY NAME I make flyers ... Which of these do you like best?" with the videos,
  *  kept under the key intro_text; 13 got it, none went on.) */
-export const INTRO_TEXT = "I saw your company COMPANY NAME on social media and I can tell that you're good at what you do. How long have you guys been in business?";
+export const INTRO_TEXT = "I saw your company COMPANY NAME on social media and I can see you guys are investing in advertising. How's that going?";
 export const INTRO_KEY = 'intro_warmup_text';
 /** The first text of "I know them" (Thomas, 2026-12-11 10:45 AM): only asks if it is them. The intro
  *  above and its three videos go only once they answer (lib/inbound.js). Kept under FIRST_KEY. */
@@ -70,9 +85,9 @@ export const FIRST_KEY = 'intro_first_text';
 /** "I know them" in Spanish (Thomas, 2026-12-11 3:31 PM), for a lead whose ad is in Spanish or who
  *  answers in Spanish. Fixed wording (mine, after his English), not edited on Settings. */
 export const FIRST_TEXT_ES = '¿Es usted COMPANY NAME?';
-export const INTRO_TEXT_ES = 'Vi su empresa COMPANY NAME en redes sociales y se nota que son buenos en lo que hacen. ¿Cuánto tiempo llevan en el negocio?';
-/** True for the Spanish "I know them" first question as sent. @param {unknown} wording */
-export const isSpanishAsk = (wording) => /^¿Es usted /.test(String(wording || ''));
+export const INTRO_TEXT_ES = 'Vi su empresa COMPANY NAME en redes sociales y veo que están invirtiendo en publicidad. ¿Cómo les está yendo?';
+/** True for the Spanish "I know them" first question (or the Facebook ad one) as sent. @param {unknown} wording */
+export const isSpanishAsk = (wording) => /^¿Es (usted |este su anuncio)/.test(String(wording || ''));
 export const INTRO_MAX = 320;
 /** The intro with the business name filled in. @param {string} template @param {string} business */
 export const introText = (template, business) =>
@@ -104,13 +119,108 @@ export const withName = (text, from, owner, { spanish = false } = {}) => {
 };
 
 /**
+ * Who we are, when their yes asked who this is in Facebook Campaign 3.0 (Thomas, 2026-12-15, Faithful Hands
+ * Garage Door Service: "who is this" got nothing back, then the examples text, which "doesn't make any sense").
+ * His words for "who is this": "I'm Thomas, I make content for businesses." First name only, never a company.
+ * @param {string | null | undefined} from @param {string | null | undefined} owner @param {{ spanish?: boolean }} [o]
+ */
+export const whoWeAre = (from, owner, { spanish = false } = {}) => {
+  const name = firstName(from) || firstName(owner) || firstName(process.env.TEXT_SENDER || 'Thomas') || 'Thomas';
+  return spanish ? `Soy ${name}, hago contenido para negocios.` : `I'm ${name}, I make content for businesses.`;
+};
+
+/**
  * Their answer to "Is this ...?" asked back whether we are someone they expect ("Is this Michael?",
  * California Custom Electric, 2026-12-12): our first name, then the same question again. Once only.
  * @param {string} question text 1 as sent @param {string | null | undefined} from @param {string | null | undefined} owner @param {{ spanish?: boolean }} [o]
  */
 export const askAgain = (question, from, owner, { spanish = false } = {}) => {
   const name = firstName(from) || firstName(owner) || firstName(process.env.TEXT_SENDER || 'Thomas') || 'Thomas';
-  return `${spanish ? `No, soy ${name}.` : `No, it's ${name}.`} ${String(question || '').trim()}`;
+  const cl = /craigslist/i.test(String(question || ''));
+  const again = isAdAsk(question)
+    ? spanish
+      ? `¿Es este su anuncio de ${cl ? 'Craigslist' : 'facebook'}?`
+      : `Is this your ${cl ? 'Craigslist' : 'facebook'} ad?`
+    : String(question || '').trim();
+  return `${spanish ? `No, soy ${name}.` : `No, it's ${name}.`} ${again}`;
+};
+
+/** A first answer that only says they don't follow ("?", "what", "huh", "which ad"), Mobile Mechanic,
+ *  2026-12-14: "?" to "Hey, is this your Craigslist ad?" went to a person. They get ONE text that says
+ *  who we are and asks again (confusedAgain); a second one still goes to a person. */
+export const CONFUSED = /^[\s?!.¿¡]*$|^\W*(what|what ad|which ad|what do you mean|wdym|huh|hm+|no veo nada|qu[eé]|cu[aá]l anuncio|qu[eé] anuncio)\W*$/i;
+
+/**
+ * Our one text to a confused first answer: an ad campaign names where the ad is and its title (the ad
+ * picture goes again with it); "I know them" says our name and asks again. Wording from the Campaign
+ * 3.0 test page (2026-12-14).
+ * @param {string} question text 1 as sent @param {string} business @param {string | null | undefined} from @param {string | null | undefined} owner @param {{ spanish?: boolean }} [o]
+ */
+export const confusedAgain = (question, business, from, owner, { spanish = false } = {}) => {
+  const name = firstName(from) || firstName(owner) || firstName(process.env.TEXT_SENDER || 'Thomas') || 'Thomas';
+  if (!isAdAsk(question)) return withName(String(question || '').trim(), from, owner, { spanish });
+  const where = /craigslist/i.test(String(question || '')) ? 'Craigslist' : 'Facebook';
+  const ad = shortName(business, 60);
+  return spanish ? `Soy ${name}. Vi su anuncio en ${where}, el que dice "${ad}". ¿Es suyo?` : `It's ${name}. I saw your ad on ${where}, the one that says "${ad}". Is that yours?`;
+};
+
+/** The Facebook ad campaign (Thomas, 2026-12-12), next to "I know them": text 1 is a picture of the
+ *  business's own Facebook ad (lib/adPicture.js) with his question, "facebook" in lower case. When they
+ *  say it is theirs, text 2 says animated words would help that ad and asks to send examples, with the
+ *  stop line (Thomas: it goes where the service is offered); the bot sends the three videos on their
+ *  yes (leadfinder/botprompts.py FB_AD). Fixed wording. */
+export const AD_FIRST_TEXT = 'Hey, is this your facebook ad?';
+export const AD_FIRST_TEXT_ES = '¿Es este su anuncio de facebook?';
+export const AD_OFFER_TEXT =
+  "Nice. That ad would really grab attention with some animated words on it. I make animated flyers for businesses. Mind if I send you a few examples? (if you say stop, I'll leave you alone)";
+export const AD_OFFER_TEXT_ES =
+  'Qué bien. Ese anuncio llamaría mucho la atención con unas palabras animadas. Hago volantes animados para negocios. ¿Le puedo mandar unos ejemplos? (si dice alto o stop, lo dejo en paz)';
+/** True for text 1 of either Facebook ad campaign as sent (a Craigslist lead's names Craigslist). @param {unknown} wording */
+export const isAdAsk = (wording) => /is this your (facebook|craigslist) ad\?|es este su anuncio de (facebook|craigslist)/i.test(String(wording || ''));
+/** The campaigns a first text can start (leads.campaign; null is the usual one). */
+export const AD_CAMPAIGN = 'fbad';
+
+/** Facebook Campaign 2.0 (Thomas, 2026-12-14; the first one's text 2 lost 82%): text 1 is the same picture
+ *  of their own ad and question, but a Craigslist lead's names Craigslist (adFirstText). When they say it
+ *  is theirs, text 2 is his wording, exactly, with ONE example video (the Poster, AD2_EXAMPLE); a yes to
+ *  its phone question puts the number we text on the flyer, and the bot goes on with the order. */
+export const AD2_CAMPAIGN = 'fbad2';
+export const AD2_OFFER_TEXT =
+  "I want to make this ad pop for you. I make animated flyers for businesses, here's an example. I'd love to make one for you and your business. Would this be a good phone number to put on it? (if you say stop, I'll leave you alone)";
+export const AD2_OFFER_TEXT_ES =
+  'Quiero que este anuncio llame la atención. Hago volantes animados para negocios, aquí tiene un ejemplo. Me encantaría hacerle uno para usted y su negocio. ¿Este sería un buen número de teléfono para ponerle? (si dice alto o stop, lo dejo en paz)';
+/** The one example that goes with that text 2: the Poster video (the first of the three). */
+export const AD2_EXAMPLE = 'intro-1.mp4';
+
+/** Facebook Campaign 3.0 (Thomas, 2026-12-14): the same text 1. When they say the ad is theirs, text 2
+ *  says a flyer is being made (AD3_HOLD_TEXT, his OK 5:43 PM) and a run makes three Animated flyers for
+ *  THEIR business from their ad, each stamped SAMPLE (leadfinder/samples.py). About ten minutes later text
+ *  3 carries the three with AD3_SAMPLES_TEXT and the stop line; the bot then takes the order. Flyers for
+ *  a business that has not paid are made only here, only after their yes, and always stamped. */
+export const AD3_CAMPAIGN = 'fbad3';
+export const AD3_SAMPLES_TEXT =
+  "Hey, it's Thomas. I made this flyer for you. Is all the information on it right? Which of the 3 do you like best? (if you say stop, I'll leave you alone)";
+export const AD3_SAMPLES_TEXT_ES = 'Hola, soy Thomas. Le hice este volante. ¿Está correcta toda la información? ¿Cuál de los 3 le gusta más? (si dice alto o stop, lo dejo en paz)';
+/** When the three could not be made: the three made-up examples instead, so nobody waits for nothing. */
+export const AD3_FALLBACK_TEXT =
+  "Here are a few I've made for other businesses. I'd make yours the same way. Which of these do you like best? (if you say stop, I'll leave you alone)";
+export const AD3_FALLBACK_TEXT_ES = 'Aquí tiene unos que hice para otros negocios. El suyo lo haría igual. ¿Cuál de estos le gusta más? (si dice alto o stop, lo dejo en paz)';
+/** Where a lead's own sample flyers are served for Twilio (app/api/sample). */
+export const SAMPLE_PATH = '/api/sample/';
+/** The ad campaigns (all start with a picture of the lead's own ad). @param {unknown} campaign */
+export const isAdCampaign = (campaign) => campaign === AD_CAMPAIGN || campaign === AD2_CAMPAIGN || campaign === AD3_CAMPAIGN;
+/** Text 1 of an ad campaign for a lead from this place ('craigslist' or anything else for Facebook). @param {string} platform @param {boolean} [spanish] */
+export const adFirstText = (platform, spanish = false) => {
+  const cl = platform === 'craigslist';
+  if (spanish) return cl ? '¿Es este su anuncio de Craigslist?' : AD_FIRST_TEXT_ES;
+  return cl ? 'Hey, is this your Craigslist ad?' : AD_FIRST_TEXT;
+};
+/** Where a lead's ad picture is served for Twilio (app/api/adpic). Not one of our examples. */
+export const AD_PICTURE_PATH = '/api/adpic/';
+/** True when the pictures sent with a text include our examples (not only the lead's own ad picture). @param {unknown} pictures */
+export const sentExamples = (pictures) => {
+  const list = Array.isArray(pictures) ? pictures : pictures && pictures !== 'null' ? [pictures] : [];
+  return list.some((p) => !String(p).includes(AD_PICTURE_PATH));
 };
 
 /** The three Animated examples that go with the bot's pitch after the warm-up (with text 2 before 2026-12-12): short videos of the made-up Dunkwell Pool

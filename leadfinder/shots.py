@@ -7,7 +7,10 @@ grading: he already judged the ad. For each screenshot this:
   1. has Claude read the pictures (business, phone, city, trade, the ad's words, its weak points),
   2. takes the phone from the ad, or from Google Maps when the ad shows none (enrich.maps_phone),
   3. adds the business to the calling app at the top of Call today ("message" list when no phone
-     turned up), unless its number or name is already a lead,
+     turned up), unless its number, Instagram page or name is already a lead,
+  4. writes a one-line answer per business ("NEW: ..." or "DUPLICATE: ... texted Dec 12"), which the
+     calling app texts back to the phone the screenshot came from after each batch, so the owner
+     knows which accounts he already sent and can block them (Thomas, 2026-12-15).
 
 It never makes a flyer: no lead gets one before paying, screenshot leads included (owner,
 2026-12-08). A flyer is made only for a paid order (leadfinder/orders.py).
@@ -28,6 +31,7 @@ from __future__ import annotations
 import argparse
 import json
 import logging
+import os
 import re
 import subprocess
 import tempfile
@@ -39,7 +43,7 @@ from .enrich import DEFAULT_TEMPLATES, fill_message, is_local, maps_phone, valid
 from .fence import deny_settings
 from .pins import BOT_MODEL
 from .scorer import _media_type
-from .textbot import claude_env
+from .textbot import TZ, claude_env, tell_app
 
 log = logging.getLogger("leadfinder.shots")
 
@@ -151,18 +155,67 @@ def digits10(phone: str) -> str:
     return d[-10:] if len(d) >= 10 else ""
 
 
-def add_lead(db, f: Found, *, shot_id: int, n: int, media_id: int, lookup=maps_phone) -> tuple[int | None, str]:
-    """Adds one business. Returns (lead id or None, one plain sentence on what happened)."""
-    phone, source = valid_phone(f.phone), "screenshot"
-    if not phone:
-        phone, source = valid_phone(lookup(f.business, f.city or "Arizona")), "google maps"
-    digits = digits10(phone)
+STATUS_WORDS = {
+    "sold": "they already bought",
+    "not_interested": "they said not interested",
+    "do_not_call": "do not contact",
+    "bad_number": "wrong or dead number",
+    "unreached": "stopped after 5 tries",
+    "interested": "interested",
+    "callback": "call back",
+    "mockup_sent": "examples sent",
+}
+
+
+def existing_lead(db, *, digits: str = "", handle: str = "", business: str = ""):
+    """The lead this business already is: same phone, then same Instagram page, then same name."""
     if digits:
-        old = db.execute("select id, business from leads where right(regexp_replace(coalesce(phone, ''), '\\D', '', 'g'), 10) = %s limit 1", (digits,)).fetchone()
-    else:
-        old = db.execute("select id, business from leads where lower(business) = lower(%s) limit 1", (f.business,)).fetchone()
+        row = db.execute("select id, business from leads where right(regexp_replace(coalesce(phone, ''), '\\D', '', 'g'), 10) = %s order by id limit 1", (digits,)).fetchone()
+        if row:
+            return row
+    url = instagram_url(handle)
+    if url:
+        row = db.execute("select id, business from leads where lower(page_url) = lower(%s) order by id limit 1", (url,)).fetchone()
+        if row:
+            return row
+    if business:
+        return db.execute("select id, business from leads where lower(business) = lower(%s) order by id limit 1", (business,)).fetchone()
+    return None
+
+
+def contact_words(db, lead_id: int) -> str:
+    """How far we got with a lead, in a few words for a text: "texted Dec 12", "not contacted yet"."""
+    # Days as the owner counts them (Phoenix), not UTC: a lead found at 8 PM is not "found tomorrow".
+    status, found, texted, called = db.execute(
+        """select status, (found_at at time zone %(tz)s)::date,
+             (select max(created_at) from texts where lead_id = l.id and direction = 'out') at time zone %(tz)s,
+             (select max(created_at) from activities where lead_id = l.id and outcome <> 'note') at time zone %(tz)s
+           from leads l where id = %(id)s""",
+        {"tz": TZ, "id": lead_id},
+    ).fetchone()
+    day = lambda t: f"{t:%b} {t.day}"  # noqa: E731
+    done = []
+    if texted:
+        done.append(f"texted {day(texted)}")
+    if called:
+        done.append(f"called {day(called)}")
+    words = ", ".join(done) or "not contacted yet"
+    if status in STATUS_WORDS:
+        words += f", {STATUS_WORDS[status]}"
+    return f"found {day(found)}, {words}"
+
+
+def add_lead(db, f: Found, *, shot_id: int, n: int, media_id: int, lookup=maps_phone) -> tuple[int | None, str, str]:
+    """Adds one business. Returns (lead id or None, one plain sentence on what happened, the short
+    NEW / DUPLICATE line texted back to the owner so he can block accounts he already sent)."""
+    phone, source = valid_phone(f.phone), "screenshot"
+    old = existing_lead(db, digits=digits10(phone), handle=f.handle, business=f.business)
+    if not old and not phone:
+        phone, source = valid_phone(lookup(f.business, f.city or "Arizona")), "google maps"
+        old = existing_lead(db, digits=digits10(phone)) if phone else None
+    digits = digits10(phone)
     if old:
-        return old[0], f"{f.business} is already a lead ({old[1]}), so it was not added twice."
+        return old[0], f"{f.business} is already a lead ({old[1]}), so it was not added twice.", f"DUPLICATE: {f.business} ({contact_words(db, old[0])})"
     kind = "call" if phone else "message"
     reasons = ", ".join(f.problems) or None
     row = db.execute(
@@ -188,7 +241,7 @@ def add_lead(db, f: Found, *, shot_id: int, n: int, media_id: int, lookup=maps_p
         ),
     ).fetchone()
     if not row:
-        return None, f"{f.business} could not be added (it is already here)."
+        return None, f"{f.business} could not be added (it is already here).", f"DUPLICATE: {f.business} (already here)"
     # The lead keeps its own copy of the screenshot, under a random token, so clearing the texts it
     # came in never breaks the Call card's link, and the address cannot be guessed.
     pic = db.execute(
@@ -203,11 +256,11 @@ def add_lead(db, f: Found, *, shot_id: int, n: int, media_id: int, lookup=maps_p
         (row[0], f"Added from your screenshot. Phone {'from ' + ('the ad' if source == 'screenshot' else 'Google Maps') if phone else 'not found on the ad or on Google Maps'}."),
     )
     if not phone:
-        return row[0], f"Added {f.business} to No phone: no number on the ad or on Google Maps."
+        return row[0], f"Added {f.business} to No phone: no number on the ad or on Google Maps.", f"NEW: {f.business} (no phone found, on No phone list)"
     where = "from the ad" if source == "screenshot" else "from Google Maps"
     if not is_local(phone):
-        return row[0], f"Added {f.business} ({phone}, {where}) to Call today, marked Outside area codes."
-    return row[0], f"Added {f.business} ({phone}, {where}) to Call today."
+        return row[0], f"Added {f.business} ({phone}, {where}) to Call today, marked Outside area codes.", f"NEW: {f.business} ({phone}, outside area codes)"
+    return row[0], f"Added {f.business} ({phone}, {where}) to Call today.", f"NEW: {f.business} ({phone})"
 
 
 def instagram_url(handle: str) -> str | None:
@@ -224,10 +277,11 @@ def pictures_of(db, media_ids: list[int]) -> list[tuple[int, bytes, str]]:
     return out
 
 
-def work(db, *, read=read_pictures, lookup=maps_phone, stats: dict | None = None) -> list[str]:
+def work(db, *, read=read_pictures, lookup=maps_phone, stats: dict | None = None, answer=None) -> list[str]:
     """Reads every new screenshot, including ones texted in while it runs (so one run handles a
     burst of pictures). Returns the page ids of the leads it added. ``stats`` gets the counts the
-    run records: shots (texts read), added, unreadable (Claude failed) and no_ad."""
+    run records: shots (texts read), added, unreadable (Claude failed) and no_ad. ``answer`` is
+    called after each batch, so the NEW / DUPLICATE texts go out without waiting for the whole run."""
     stats = stats if stats is not None else {}
     for k in ("shots", "added", "unreadable", "no_ad", "no_pictures"):
         stats.setdefault(k, 0)
@@ -239,6 +293,8 @@ def work(db, *, read=read_pictures, lookup=maps_phone, stats: dict | None = None
             break
         log.info("%d screenshot text(s) to read", len(shots))
         _work(db, shots, read, lookup, stats, added, seen)
+        if answer:
+            answer()
     stats["added"] = len(added)
     return added
 
@@ -250,35 +306,38 @@ def _work(db, shots, read, lookup, stats, added, seen) -> None:
         pics = pictures_of(db, media_ids or [])
         if not pics:
             stats["no_pictures"] += 1
-            finish(db, shot_id, "failed", "The pictures were not saved, so there was nothing to read. Please text them again.", [])
+            finish(db, shot_id, "failed", "The pictures were not saved, so there was nothing to read. Please text them again.", [], "Could not open your screenshot. Please send it again.")
             continue
         found = read([(d, mt) for _, d, mt in pics])
         if found is None:
             stats["unreadable"] += 1
-            finish(db, shot_id, "failed", "The screenshot could not be read this time. Please text it again.", [])
+            finish(db, shot_id, "failed", "The screenshot could not be read this time. Please text it again.", [], "Could not read your screenshot this time. Please send it again.")
             continue
         if not found:
             stats["no_ad"] += 1
-            finish(db, shot_id, "failed", "No ad with a business name was found in the picture.", [])
+            finish(db, shot_id, "failed", "No ad with a business name was found in the picture.", [], "No business name found in your screenshot.")
             continue
         names = {f"shot-{i}.{EXT.get(mt, 'jpg')}": mid for i, (mid, _, mt) in enumerate(pics, 1)}
-        ids, lines = [], []
+        ids, lines, answers = [], [], []
         for n, f in enumerate(found, 1):
             media_id = next((names[p.lstrip("./")] for p in f.pictures if p.lstrip("./") in names), pics[0][0])
-            lead_id, line = add_lead(db, f, shot_id=shot_id, n=n, media_id=media_id, lookup=lookup)
+            lead_id, line, answer = add_lead(db, f, shot_id=shot_id, n=n, media_id=media_id, lookup=lookup)
             log.info("  %s", line)
             lines.append(line)
+            answers.append(answer)
             if lead_id:
                 ids.append(lead_id)
                 if line.startswith("Added"):
                     added.append(db.execute("select page_id from leads where id = %s", (lead_id,)).fetchone()[0])
-        finish(db, shot_id, "done", " ".join(lines), ids)
+        finish(db, shot_id, "done", " ".join(lines), ids, "\n".join(answers))
 
 
-def finish(db, shot_id: int, status: str, result: str, lead_ids: list[int]) -> None:
+def finish(db, shot_id: int, status: str, result: str, lead_ids: list[int], answer: str = "") -> None:
+    """Saves what a screenshot gave. ``answer`` is texted back to the phone it came from by the calling
+    app (web/lib/adShots.js sendShotAnswers), so the owner learns at once whether it was a duplicate."""
     db.execute(
-        "update ad_shots set status = %s, result = %s, lead_ids = %s, done_at = now() where id = %s",
-        (status, result[:2000], lead_ids or None, shot_id),
+        "update ad_shots set status = %s, result = %s, lead_ids = %s, answer = %s, done_at = now() where id = %s",
+        (status, result[:2000], lead_ids or None, answer[:600] or None, shot_id),
     )
 
 
@@ -308,7 +367,14 @@ def main() -> None:
         write_summary(args.summary, {"paused": True})
         return
     stats: dict = {}
-    added = work(store.db, stats=stats)
+    app = os.environ.get("CALLING_APP_URL", "").strip()
+
+    def answer() -> None:
+        # The calling app texts each screenshot's NEW / DUPLICATE answer to the phone it came from (Twilio is set up there).
+        if app:
+            tell_app(store.db, app, "/api/bot/shot-answers")
+
+    added = work(store.db, stats=stats, answer=answer)
     log.info("Done: %d lead(s) added", len(added))
     write_summary(args.summary, stats)
     if stats["unreadable"]:

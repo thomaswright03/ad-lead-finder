@@ -32,10 +32,13 @@ test('a daily lead run recorded as a success with no lead count is never OK', ()
   assert.equal(jobState('daily-leads', [{ ...crashed[0], leads: 2, counts: { limit: 5 } }], now).status, 'ok');
 });
 
-test('the hourly text bot is only expected 8 AM to 7 PM Phoenix', () => {
-  const night = at('2026-12-08T10:00:00Z'); // 3 AM in Phoenix: the last run was at 7:07 PM
-  const last = [{ result: 'success', started_at: at('2026-12-08T02:07:00Z'), finished_at: at('2026-12-08T02:08:00Z') }];
+test('the text bot is expected hourly 8 AM to 7 PM Phoenix and every two hours at night', () => {
+  const night = at('2026-12-08T10:00:00Z'); // 3 AM in Phoenix: the last run was the 1:37 AM night run
+  const last = [{ result: 'success', started_at: at('2026-12-08T08:37:00Z'), finished_at: at('2026-12-08T08:38:00Z') }];
   assert.equal(jobState('text-bot', last, night).status, 'ok');
+  // No run since 7:07 PM: by 3 AM the 9 PM, 11 PM and 1 AM night runs are missing.
+  const evening = [{ result: 'success', started_at: at('2026-12-08T02:07:00Z'), finished_at: at('2026-12-08T02:08:00Z') }];
+  assert.equal(jobState('text-bot', evening, night).status, 'down');
   const midday = at('2026-12-08T19:30:00Z'); // 12:30 PM: runs at 15:07..19:07 UTC should be on record
   assert.equal(jobState('text-bot', last, midday).status, 'down');
 });

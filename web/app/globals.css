@@ -1219,6 +1219,28 @@ main.inbox {
 .tag.good {
   color: var(--good);
 }
+/* Where a lead came from (SourceTag): Facebook blue, Craigslist purple. */
+.src-tag {
+  display: inline-block;
+  vertical-align: middle;
+  margin-right: var(--space-2);
+  font-size: var(--fs-2xs);
+  font-weight: 700;
+  padding: var(--space-half) var(--space-2);
+  border-radius: 999px;
+  background: var(--soft);
+  color: var(--muted);
+  white-space: nowrap;
+}
+.src-tag.src-facebook {
+  color: #1877f2;
+}
+.src-tag.src-craigslist {
+  color: #7b2ff7;
+}
+.src-tag.src-maps {
+  color: #188038;
+}
 .tag.bad {
   color: var(--bad);
 }
@@ -3103,6 +3125,25 @@ a.cc-ads:hover {
 /* The intro waits for their answer: shown lighter. */
 .know-text.later {
   opacity: 0.72;
+}
+.know-pick {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: var(--space-2);
+}
+.know-choice {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-1);
+  height: auto;
+  padding: var(--space-3);
+  text-align: left;
+  white-space: normal;
+}
+.know-choice:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
 }
 .know-actions {
   display: flex;
