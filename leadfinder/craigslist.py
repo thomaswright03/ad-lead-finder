@@ -42,8 +42,23 @@ AREAS = {
     "sierravista": "Sierra Vista",
 }
 POST_LINK = re.compile(r"/view/d/[^/]+/([A-Za-z0-9]+)")
-# Ad words that mean it is not a business offering a service.
-NOT_A_SERVICE = re.compile(r"\b(wanted|looking for|need(ed)? (a|an|someone)|hiring|job|apply|resume|seeking work)\b", re.I)
+# Ad words that mean it is not a business offering a service: a job ad ("Technician needed", "Now hiring",
+# "great pay"), or someone looking for a service. "No job too small" is a service ad, so that "job" is let through.
+NOT_A_SERVICE = re.compile(
+    r"\b(wanted|looking for|need(ed)? (a|an|someone)(?![^?]*\?)|\w+ needed(?!\s*\?)|hiring|great pay|weekly pay|paid (weekly|daily)"
+    r"|(?<!no )(?<!any )jobs?\b(?! (too|is too|size|sites?|big or small))|apply|resume|seeking work|employment"
+    r"|(full|part)[ -]time|position (open|available))\b",
+    re.I,
+)
+# Businesses the flyer offer is wrong for (Thomas, 2026-12-15, bot audit item 15): massage and bodywork ads,
+# people who sell the same thing we do (marketing, web design, SEO, video, flyers), and real estate and loan
+# agents, who answered as people rather than as a local service business.
+NOT_FOR_US = re.compile(
+    r"\b(massages?|bodywork|body rubs?|masseuse|web ?(site)? ?design\w*|websites?|seo|marketing|advertising|social media"
+    r"|graphic design\w*|logo design\w*|flyers?|video ?(editing|production|grapher)|digital agency"
+    r"|realtors?|real estate|mortgages?|home loans?|loan officer|we buy houses|cash for (your )?(house|home)s?)\b",
+    re.I,
+)
 
 
 @dataclass
@@ -85,6 +100,8 @@ def why_not(post: Post) -> str:
         return "no phone number in the ad"
     if NOT_A_SERVICE.search(post.title):
         return "not a service offered"
+    if NOT_FOR_US.search(post.title):
+        return "not a business the flyers are for"
     return ""
 
 

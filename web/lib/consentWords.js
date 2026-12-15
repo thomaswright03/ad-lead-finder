@@ -22,10 +22,23 @@ const SUFFIX = /[\s,]+(?:l\.?l\.?c\.?|p\.?l\.?l\.?c\.?|inc\.?|incorporated|corp\
 
 /** The business name as a person would say it in a text: no "LLC" or "Inc." on the end, and a long
  *  name cut at a whole word, never mid-word (short_name in leadfinder/textbot.py is the same). */
-export const shortName = (business, limit = 40) => {
+/** A scraped page name without its leftovers (the audit, 2026-12-15: "is this got screens? az llc |
+ *  screen repair?", "remmy remodeling & design l", "v & h landscaping&harsdcaping" went out as written):
+ *  only what stands before a " | " tagline, no half word left by a name cut off with "...", and a space
+ *  on each side of "&". tidy_name in leadfinder/textbot.py is the same.
+ *  @param {string | null | undefined} business */
+export const tidyName = (business) => {
   let name = String(business || '')
     .trim()
     .replace(/\s+/g, ' ');
+  name = name.split(/\s+\|\s+|\s+[\u2013\u2014]\s+/)[0].trim() || name;
+  if (/(\.{3}|\u2026)$/.test(name)) name = name.replace(/\s*\S*(\.{3}|\u2026)$/, '').trim() || name.replace(/(\.{3}|\u2026)$/, '');
+  name = name.replace(/\s*&\s*/g, ' & ');
+  return name.replace(/(?:\s+(?:and|&|of|the|for|-))+$/i, '').replace(/^[\s,.|&-]+|[\s,.|&-]+$/g, '') || name;
+};
+
+export const shortName = (business, limit = 40) => {
+  let name = tidyName(business);
   name = name.replace(SUFFIX, '').replace(/^[\s,.-]+|[\s,.-]+$/g, '') || name;
   if (name.length > limit) {
     const words = name.split(' ');
@@ -174,8 +187,9 @@ export const AD2_EXAMPLE = 'intro-1.mp4';
  *  3 carries the three with AD3_SAMPLES_TEXT and the stop line; the bot then takes the order. Flyers for
  *  a business that has not paid are made only here, only after their yes, and always stamped. */
 export const AD3_CAMPAIGN = 'fbad3';
-export const AD3_SAMPLES_TEXT = "Hey, I made this flyer for you. Is all the information on it right? Which of the 3 do you like best? (if you say stop, I'll leave you alone)";
-export const AD3_SAMPLES_TEXT_ES = 'Le hice este volante. ¿Está correcta toda la información? ¿Cuál de los 3 le gusta más? (si dice alto o stop, lo dejo en paz)';
+export const AD3_SAMPLES_TEXT =
+  "Hey, it's Thomas. I made this flyer for you. Is all the information on it right? Which of the 3 do you like best? (if you say stop, I'll leave you alone)";
+export const AD3_SAMPLES_TEXT_ES = 'Hola, soy Thomas. Le hice este volante. ¿Está correcta toda la información? ¿Cuál de los 3 le gusta más? (si dice alto o stop, lo dejo en paz)';
 /** When the three could not be made: the three made-up examples instead, so nobody waits for nothing. */
 export const AD3_FALLBACK_TEXT =
   "Here are a few I've made for other businesses. I'd make yours the same way. Which of these do you like best? (if you say stop, I'll leave you alone)";

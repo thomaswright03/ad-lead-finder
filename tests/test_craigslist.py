@@ -39,3 +39,17 @@ def test_saves_a_craigslist_lead_once_per_phone_number():
     finally:
         store.db.execute("delete from leads where page_id like 'cl:zz%%'")
         store.db.close()
+
+
+def test_job_ads_and_wrong_businesses_are_not_leads():
+    """Bot audit, item 15: job ads, massage, people who sell marketing, and real estate agents were texted."""
+
+    def why(title):
+        return why_not(Post("x", "u", "phoenix", title=title, body="602-555-0100"))
+
+    for title in ["HVAC Technician needed - great pay", "Now hiring cleaners", "Experienced roofers needed", "Help wanted"]:
+        assert why(title) == "not a service offered", title
+    for title in ["Swedish massage by Lily", "Affordable web design & SEO", "Realtor - list your home", "Marketing for contractors"]:
+        assert why(title) == "not a business the flyers are for", title
+    for title in ["No job too small handyman", "Moving help needed? Call us", "Need a plumber? Call us", "Job site cleanup", "Tree service free estimates"]:
+        assert why(title) == "", title

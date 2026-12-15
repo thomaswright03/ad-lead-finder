@@ -46,7 +46,25 @@ from pathlib import Path
 from typing import Any
 
 from . import usage
-from .botprompts import AD2_EXAMPLES, AD3_EXAMPLES, AD3_WAIT, FACTS, FB_AD, FIRST_ANSWER, HANDOFF_CHECK, INTRO_EXAMPLES, REVIEW, SYSTEM, TEXT_2_EXAMPLES, TRAINING, TWO_EXAMPLES, WARM_UP
+from .botprompts import (
+    AD2_EXAMPLES,
+    AD3_EXAMPLES,
+    AD3_RULES,
+    AD3_WAIT,
+    FACTS,
+    FB_AD,
+    FIRST_ANSWER,
+    HANDOFF_CHECK,
+    HEADLINE_NAME,
+    INTRO_EXAMPLES,
+    NO_ANSWER_ORDER,
+    REVIEW,
+    SYSTEM,
+    TEXT_2_EXAMPLES,
+    TRAINING,
+    TWO_EXAMPLES,
+    WARM_UP,
+)
 from .botsql import (
     DIGITS,
     NEED_HELLO,
@@ -112,10 +130,23 @@ HELLO = "Hey is this {business} or the owner of {business}?"
 SUFFIX = re.compile(r"[\s,]+(?:l\.?l\.?c\.?|p\.?l\.?l\.?c\.?|inc\.?|incorporated|corp\.?|corporation|co\.?|ltd\.?|company)$", re.I)
 
 
+def tidy_name(business: str | None) -> str:
+    """A scraped page name without its leftovers (the audit, 2026-12-15: "is this got screens? az llc |
+    screen repair?", "remmy remodeling & design l", "v & h landscaping&harsdcaping" went out as written):
+    only what stands before a " | " tagline, no half word left by a name cut off with "...", and a space
+    on each side of "&". tidyName in web/lib/consentWords.js is the same."""
+    name = re.sub(r"\s+", " ", (business or "").strip())
+    name = re.split(r"\s+\|\s+|\s+[\u2013\u2014]\s+", name)[0].strip() or name
+    if re.search(r"(\.{3}|\u2026)$", name):  # cut off: drop the dots and the half word before them
+        name = re.sub(r"\s*\S*(\.{3}|\u2026)$", "", name).strip() or re.sub(r"(\.{3}|\u2026)$", "", name)
+    name = re.sub(r"\s*&\s*", " & ", name)
+    return re.sub(r"(?:\s+(?:and|&|of|the|for|-))+$", "", name, flags=re.I).strip(" ,.-|&") or name
+
+
 def short_name(business: str | None, limit: int = 40) -> str:
     """The business name as a person would say it in a text: no "LLC" or "Inc." on the end, and a
     long name cut at a whole word, never mid-word (shortName in web/lib/consentWords.js is the same)."""
-    name = re.sub(r"\s+", " ", (business or "").strip())
+    name = tidy_name(business)
     name = SUFFIX.sub("", name).strip(" ,.-") or name
     if len(name) > limit:
         words, out = name.split(" "), ""
@@ -150,8 +181,8 @@ AD_ASK = re.compile(r"is this your (?:facebook|craigslist) ad|es este su anuncio
 # to a person; Thomas wanted the bot to email an intro there itself. Fixed wording, mine; the app adds
 # the postal address and unsubscribe link under it (CAN-SPAM, web/lib/emailWords.js footer).
 EMAIL_ADDRESS = re.compile(r"[^\s@<>()\[\],;:\"]+@[a-z0-9-]+(\.[a-z0-9-]+)*\.[a-z]{2,}", re.I)
-REDIRECT_THANKS = "Thanks, I'll reach out there!"
-REDIRECT_THANKS_ES = "¡Gracias, les escribo ahí!"
+REDIRECT_THANKS = "Thanks, I'll reach out there."  # no exclamation points (Thomas, 2026-12-12)
+REDIRECT_THANKS_ES = "Gracias, les escribo ahí."
 
 
 def redirect_email(business: str, name: str) -> tuple[str, str]:
@@ -331,19 +362,33 @@ STOP_WORDS = {
     "do not text",
     "dont text",
     "leave me alone",
+    "blocked",
+    "block",
 }
 STOP_PHRASES = re.compile(
     r"\b(stop (texting|messaging|contacting|sending)|do(n'?t| not) (text|message|contact)|remove me|take me off|"
-    r"leave me alone|lose (this|my) number|unsubscribe|opt(ed)? ?out)\b",
+    r"leave me alone|lose (this|my) number|unsubscribe|opt(ed)? ?out|"
+    # The audit, 2026-12-15: "Blocked" and "Please if you are not looking for services stay out of my
+    # messages please" went to Needs you and the numbers stayed textable.
+    r"(stay|keep) out of my (messages|texts|phone|inbox|dms?)|(quit|stop) (bothering|bugging|spamming|harassing)|"
+    r"(you'?re|you are|ur|consider yourself) blocked|block(ed|ing) (you|u|this number|your number|ur number)|reported as spam)\b",
     re.I,
 )
 # Not a stop request: they may still text, but the nudges must end.
 SAYS_NO = re.compile(
-    r"\b(not interested|no thanks?|no thank you|we'?re (all )?(good|set)|i'?m (all )?(good|set)|don'?t need (it|this|any)|"
+    r"\b(not interested|no thanks?|no thank you|(we'?re|i'?m) (all )?(good|set)(?! (at|with|to|if|on|up)\b)|don'?t need (it|this|any)|"
     r"no need to (follow up|reach out|check in)|already have (someone|somebody|a guy|one))\b|"
+    # Not "we're good at what we do" (3 Point Moving, 2026-12-12: that answer to "how long in business?"
+    # was read as a no and their nudges were stopped) or "I'm good with that".
     # "Im ok thanks" (Arboristically Speaking Tree Service, 2026-12-14): the bot said goodbye but a nudge
     # still went a day later. Not "I'm ok with that" / "we're fine to", which say yes.
-    r"\b(i'?m|we'?re|were) (all )?(ok|okay|fine|alright|all right)\b(?! (with|to|if|for)\b)",
+    r"\b(i'?m|we'?re|were) (all )?(ok|okay|fine|alright|all right)\b(?! (with|to|if|for)\b)|"
+    # The audit, 2026-12-15: "Not at this time. Thanks tho" (Playground for the Soul) got a goodbye and
+    # then a nudge the next day; "declining at this time", "probably not at this time" the same.
+    r"\b(not at (this|the) (time|moment)|not right now|not for (me|us)|(i|we)( will| would|'ll|'d| have to| must| respectfully)* declin(e|ing)|declining at this|"
+    r"(i'?ll|we'?ll|gonna|going to) pass|"
+    r"maybe (later|another time|some other time)|probably not|(do not|don'?t) waste (your|ur) time|no need(?! to (worry|apologi[sz]e|rush|be)\b)|"
+    r"not (looking|in the market) for)\b",
     re.I,
 )
 
@@ -378,10 +423,15 @@ PLAIN_NO = re.compile(
     r"(i'?m|we'?re|were) (all )?(ok|okay|good|fine|set|all set|alright)( thanks?| thank you)?)[\s.!,🙏👍]*$",
     re.I,
 )
-BARE_ACK = re.compile(
-    r"^\W*(ok(ay)?|k+|cool|thanks?|thank you|thx|ty|sounds good|got it|will do|gracias|est[aá] bien|perfecto)?[\s.!,]*[👍🙏🙂😊👌✌️]*[\s.!,]*$",
-    re.I,
+# One or more of these and nothing else (the audit, 2026-12-15: "You as well" got "Thanks, talk to you
+# in the spring." and "Sounds good. Thanks" got "Anytime, take care.").
+_ACK = (
+    r"ok(ay)?|k+|cool|thanks?( so much| a lot)?|thank you( so much)?|thx|ty|sounds good|got it|will do|you too|u too|you as well|"
+    # "All good have a good eving" (Stevens Moving, 2026-12-14) was closed as Not interested: an okay, typo and all.
+    r"all good|no problem|no worries|np|same to you|likewise|take care|appreciate (it|you|that)|have a (good|great|nice|blessed) \w+( of your \w+)?|"
+    r"gracias|est[aá] bien|perfecto|igualmente"
 )
+BARE_ACK = re.compile(rf"^\W*((?:{_ACK})[\s.!,]*)*[👍🙏🙂😊👌✌️\s.!,]*$", re.I)
 # Our text offered something (the examples, a flyer) or was a nudge: a plain no to it is a no to us.
 OFFERED = re.compile(
     r"mind if i send|want me to send|send (you |over )?(a few|some|them)|checking back|which (of these|one) do you like|"
@@ -540,11 +590,13 @@ PARAPHRASE = (
 # code): exactly the promo's percent off, nothing else, in English or Spanish. The same in web/lib/safety.js.
 PROMO_PERCENT = f"{PRICE_LIST['promo']['percent']:g}"
 OUR_PERCENT_OFF = re.compile(rf"\b{PROMO_PERCENT} ?(?:%|percent) (?:off|de descuento)\b", re.I)
-PROMISE = re.compile(rf"\b(guarantee|guaranteed|promise|refund|free\b|discount|sale\b|% ?off|percent off|today only|within \d+ (hours?|days?)|{PARAPHRASE})", re.I)
+PROMISE = re.compile(
+    rf"\b(guarantee|guaranteed|promise|refund|free\b|discount|(?<!for )(?<!house )(?<!home )(?<!the )sale\b(?!s)|% ?off|percent off|today only|within \d+ (hours?|days?)|{PARAPHRASE})", re.I
+)
 # "I can't guarantee more customers" is the honest answer, not a promise: these words are fine when a
 # negation comes just before them (the same rule as web/lib/safety.js, which checks sent texts). The
 # deal words (free, discount, percent off) stay blocked either way: we only ever say "promo code".
-NEGATED_OK = {"guarantee", "guaranteed", "promise", "refund"}
+NEGATED_OK = {"guarantee", "guaranteed", "promise", "refund", "free"}  # "No, it is not free" is the honest answer
 NEGATION_BEFORE = re.compile(r"\b(?:no|not|never|nobody|no one|can'?t|cannot|won'?t|don'?t|doesn'?t|isn'?t|aren'?t|unable\s+to|without)\s+(?:\w+\s+){0,4}$", re.I)
 
 
@@ -578,7 +630,7 @@ def _amount(a: str) -> float:
     return float(a.replace(",", "").rstrip("."))
 
 
-def problem(text: str, lead_texts=(), most: int = MAX_LEN) -> str | None:
+def problem(text: str, lead_texts=(), most: int = MAX_LEN, business: str = "") -> str | None:
     """Why this draft must not be sent, or None when it is fine. `lead_texts` are the lead's own
     texts: a dollar amount or a deal they stated (for their flyer) may be repeated back to them."""
     t = OUR_PERCENT_OFF.sub("our promo", straight(text).strip())
@@ -590,7 +642,12 @@ def problem(text: str, lead_texts=(), most: int = MAX_LEN) -> str | None:
         return f"too long ({len(t)} characters)"
     host_of = lambda link: re.sub(r"^(https?://)?(www\.)?", "", link.lower()).split("/")[0].rstrip(".,!?)")  # noqa: E731
     their_sites = {host_of(link) for said in lead_texts for link in LINK.findall(EMAIL.sub(" ", said or ""))}
-    for link in LINK.findall(EMAIL.sub(" ", t)):  # an email address they gave is not a link
+    # A business called "mint.carpetcleaning" or "MoveAssist.pro" is a name, not a link (the audit,
+    # 2026-12-15: the intro to mint.carpetcleaning was refused and waited seven hours for a person).
+    named = t
+    for name in {n.lower() for n in (business.strip(), tidy_name(business), short_name(business)) if n and "." in n}:
+        named = re.sub(re.escape(name), " ", named, flags=re.I)
+    for link in LINK.findall(EMAIL.sub(" ", named)):  # an email address they gave is not a link
         host = host_of(link)
         if host != SITE.lower() and host not in their_sites:  # their own website, repeated back, is fine
             return f"link to {host}"
@@ -628,6 +685,7 @@ class Reply:
     pitch: bool = False  # the text is the "I know them" pitch: the three example videos go with it
     offer: bool = False  # the "I know them" text asking if we may send examples; nothing attached (2026-12-12)
     redirect: str | None = None  # an email address they told us to use instead: we email an intro there (2026-12-12)
+    later: int = 0  # they asked to be contacted in this many days: the text agrees, the follow-up date is set (2026-12-15)
 
 
 def website(said: str) -> str:
@@ -688,7 +746,7 @@ def read_order(raw: str) -> tuple[dict | None, str]:
 NO_ANSWER = "the bot gave no usable answer"  # none of the three output forms
 
 
-def read_reply(raw: str, lead_texts=()) -> Reply:
+def read_reply(raw: str, lead_texts=(), business: str = "") -> Reply:
     raw = (raw or "").strip()
     m = re.search(r"<order>(.*?)</order>", raw, re.S)
     if m:
@@ -700,10 +758,15 @@ def read_reply(raw: str, lead_texts=()) -> Reply:
         if EMAIL_ADDRESS.fullmatch(address) and any(address in str(t).lower() for t in lead_texts):
             return Reply(redirect=address)
         return Reply(handoff="they pointed us to an email address the bot could not read")
+    m = re.search(r"<later\s+days=[\"']?(\d+)[\"']?\s*>(.*?)</later>", raw, re.S)
+    if m:
+        text = re.sub(r"\s+", " ", m.group(2)).strip()
+        why = problem(text, lead_texts, business=business)
+        return Reply(handoff=f"the bot's draft was blocked: {why}") if why else Reply(text=text, later=min(max(int(m.group(1)), 1), 180))
     m = re.search(r"<(text|pitch|offer)>(.*?)</\1>", raw, re.S)
     if m:
         text = re.sub(r"\s+", " ", m.group(2)).strip()
-        why = problem(text, lead_texts)
+        why = problem(text, lead_texts, business=business)
         return Reply(handoff=f"the bot's draft was blocked: {why}") if why else Reply(text=text, pitch=m.group(1) == "pitch", offer=m.group(1) == "offer")
     m = re.search(r"HANDOFF:\s*(.+)", raw)
     if m:
@@ -802,8 +865,10 @@ def instructions(
     phone: str | None = None,
     warm: bool = False,
     campaign: str | None = None,
+    headline: bool = False,
 ) -> str:
-    """Everything the bot is told before it writes a reply. intro: the lead got the owner's "I know them" intro.
+    """Everything the bot is told before it writes a reply. headline: a Craigslist lead, whose name on
+    file is only the headline of its ad. intro: the lead got the owner's "I know them" intro.
     two: the lead got the older two examples. warm: an "I know them" lead still in the warm-up chat."""
     if warm and campaign == "fbad3":  # their sample flyers are being made: a short answer while they wait
         return AD3_WAIT.format(name=first_name(SENDER) or "Thomas", business=business, known=known(trade, ad, phone))
@@ -811,7 +876,7 @@ def instructions(
         return FB_AD.format(sender=SENDER, name=first_name(SENDER) or "Thomas", business=business, known=known(trade, ad, phone))
     if warm:
         return WARM_UP.format(sender=SENDER, name=first_name(SENDER) or "Thomas", business=business, known=known(trade, ad, phone))
-    return SYSTEM.format(
+    system = SYSTEM.format(
         sender=SENDER,
         name=first_name(SENDER) or "Thomas",
         business=business,
@@ -821,6 +886,11 @@ def instructions(
         code=code or PROMO_CODE,
         percent=PROMO_PERCENT,
     )
+    if campaign == "fbad3":  # this campaign's own rules go last, so they win
+        system += AD3_RULES.format(animated=PACKAGES["animated"][1], percent=PROMO_PERCENT)
+    if headline:
+        system += HEADLINE_NAME.format(business=business)
+    return system
 
 
 # ---- Training: the owner's own replies as examples (Thomas, 2026-12-12) ----------------------------
@@ -902,19 +972,20 @@ def ask_claude(
     phone: str | None = None,
     examples: list[dict] | None = None,
     campaign: str | None = None,
+    headline: bool = False,
     **kw,
 ) -> Reply:
     """The reply to a lead's latest text. `system` swaps in other instructions (the test page uses it).
     `examples`: the owner's saved replies from the Training tab (training_for), a few of which are added."""
     prompt = f"Conversation so far:\n{transcript(texts)}\n\nWrite the output now for their most recent message."
     warm = intro and warming(texts)
-    system = system or instructions(business, code, trade, ad, intro, two=got_two(texts), phone=phone, warm=warm, campaign=campaign)
+    system = system or instructions(business, code, trade, ad, intro, two=got_two(texts), phone=phone, warm=warm, campaign=campaign, headline=headline)
     system = with_training(system, examples, warm=warm, spanish=is_spanish(" ".join(b for d, b in texts if d == "in")))
     theirs = [b for d, b in texts if d == "in"]
     out = claude(prompt, system, **kw)
     if out is None:
         return Reply(handoff=COULD_NOT_RUN)
-    r = read_reply(out, theirs)
+    r = read_reply(out, theirs, business)
     r.raw = out.strip()
     if r.handoff == NO_ANSWER:
         # A good answer written without its tags must not stall an order: it is asked for once more.
@@ -927,7 +998,7 @@ def ask_claude(
             **kw,
         )
         if again is not None:
-            r = read_reply(again, theirs)
+            r = read_reply(again, theirs, business)
             r.raw = f"{out.strip()}\n(asked again, because the output form was missing)\n{again.strip()}"
     return r
 
@@ -962,6 +1033,7 @@ def order_text(business: str, order: dict, order_id: str, code: str | None = Non
     order is their own sample flyer as they saw it, so the one-hour promise goes with it (GUARANTEE)."""
     name, price = PACKAGES[order["package"]]
     three = order["package"].endswith("-3")
+    business = (order.get("businessName") or "").strip() or business  # the name they gave for the flyer, when they gave one
     if guarantee and spanish:
         return (
             f"{'Sus volantes están hechos y listos' if three else 'Su volante está hecho y listo'}: {name} para {short_name(business, 60)}, "
@@ -1109,6 +1181,33 @@ NUDGES = {
         "Sin prisa. ¿Quiere que le mande unos ejemplos?",
         "No se preocupe si está ocupado. Si algún día quiere contenido nuevo para su página, contésteme aquí.",
     ),
+    # They saw their own three sample flyers (Facebook Campaign 3.0) and have not picked one. Mine, 2026-12-15.
+    ("en", "samples"): (
+        "Hey just checking back, which of the 3 flyers did you like best?",
+        "No rush at all. Whenever you want one of those flyers, just reply here.",
+    ),
+    ("es", "samples"): (
+        "Hola, solo quería saber cuál de los 3 volantes le gustó más.",
+        "Sin prisa. Cuando quiera uno de esos volantes, contésteme aquí.",
+    ),
+    # Facebook Campaign 2.0: one example and "Would this be a good phone number to put on it?", then quiet. Mine, 2026-12-15.
+    ("en", "ad2"): (
+        "Hey no rush. Want me to make one for your business?",
+        "No worries if you're busy. If you ever want one, just reply here.",
+    ),
+    ("es", "ad2"): (
+        "Sin prisa. ¿Quiere que le haga uno para su negocio?",
+        "No se preocupe si está ocupado. Si algún día quiere uno, contésteme aquí.",
+    ),
+    # They asked us to come back another day, and we agreed (<later>, 2026-12-15). Mine.
+    ("en", "later"): (
+        "Hey it's {name}, checking back like you asked. Is now a better time?",
+        "No worries if it's still a bad time. Whenever you're ready, just reply here.",
+    ),
+    ("es", "later"): (
+        "Hola, soy {name}, le escribo como quedamos. ¿Es mejor momento ahora?",
+        "No se preocupe si sigue ocupado. Cuando guste, contésteme aquí.",
+    ),
     ("en", "intro"): (
         "Hey just checking back, did any of those flyer styles catch your eye?",
         "No rush at all. Whenever you want a flyer for your business, just reply here and I'll get one going.",
@@ -1152,24 +1251,98 @@ def nudge_name(asked_by: str | None, owner: str | None) -> str:
     return first_name(asked_by) or first_name(owner) or first_name(SENDER) or COMPANY
 
 
-def fixed_nudge(texts: list[tuple[str, str]], stage: int, name: str | None = None, intro: bool = False) -> Nudge:
-    """Nudge 1 or 2. ``texts`` is the conversation (thread()): whether they ever answered and which
-    language it is in decide the wording."""
+# Our text that offered the examples (the stop line goes with it) before any were shown.
+OFFER_SENT = re.compile(r"mind if i send|want me to send|le puedo mandar|quiere que le mande", re.I)
+
+
+def nudge_kind(texts: list[tuple[str, str]], intro: bool = False, later: bool = False):
+    """Which pair of nudges fits where the conversation stopped (the audit, 2026-12-15: leads who had
+    only seen the examples got "checking back on your flyer. Want to pick up where we left off?", and
+    leads already asked "Mind if I send you a few?" got "just curious about your business")."""
     replied = any(d == "in" for d, _ in texts)
+    if later:
+        return "later"
+    if not intro:
+        return replied
+    videos = any(INTRO_PICTURES_SENT in b or PICTURES_SENT in b for d, b in texts if d == "out")
+    if not replied:
+        return "intro" if videos else "ask"
+    shown = next((i for i, (d, b) in enumerate(texts) if d == "out" and not warming([(d, b)])), None)
+    if shown is None:  # the warm-up: asked about their business, or already offered the examples
+        offered = any(d == "out" and (OFFER_SENT.search(b) or AD_STOP_LINE in b or AD_STOP_LINE_ES in b) for d, b in texts[1:])
+        return "ad" if offered else "warm"
+    if any(d == "in" for d, _ in texts[shown + 1 :]):
+        return True  # they answered the examples, so an order is under way: "checking back on your flyer"
+    if SAMPLES_SENT in texts[shown][1]:
+        return "samples"
+    return "ad2" if ONE_EXAMPLE_SENT in texts[shown][1] else "intro"
+
+
+def fixed_nudge(texts: list[tuple[str, str]], stage: int, name: str | None = None, intro: bool = False, later: bool = False) -> Nudge:
+    """Nudge 1 or 2. ``texts`` is the conversation (thread()): where it stopped (nudge_kind) and which
+    language it is in decide the wording."""
     spanish = (bool(texts) and texts[0][0] == "out" and texts[0][1].startswith(("Hola, ¿es usted ", "¿Es usted ", "¿Es este su anuncio"))) or is_spanish(
         " ".join(b for d, b in texts if d == "in")
     )
-    ad = bool(texts) and texts[0][0] == "out" and bool(AD_ASK.search(texts[0][1]))
-    videos = any(INTRO_PICTURES_SENT in b or PICTURES_SENT in b for d, b in texts if d == "out")
-    lang = "es" if spanish else "en"
-    if intro and not replied:
-        pair = NUDGES[(lang, "intro" if videos else "ask")]
-    else:
-        # Facebook ad: once the offer to send examples went (it carries the stop line), the nudge asks
-        # about the examples again; before it, the plain warm-up nudge.
-        offered = ad and any(d == "out" and (AD_STOP_LINE in b or AD_STOP_LINE_ES in b) for d, b in texts[1:])
-        pair = NUDGES[(lang, "ad" if offered else "warm")] if intro and warming(texts) else NUDGES[(lang, replied)]
+    pair = NUDGES[("es" if spanish else "en", nudge_kind(texts, intro, later))]
     return Nudge(text=pair[min(max(stage, 1), 2) - 1].replace("{name}", name or nudge_name(None, None)))
+
+
+def fresh_nudge(texts: list[tuple[str, str]], stage: int, name: str | None = None, intro: bool = False, later: bool = False) -> Nudge:
+    """The nudge for this stage, or the pair's other one when they already got this very text (the
+    audit, 2026-12-15: Alex Taverna and State 48 Water got "Hey no rush, just curious about your
+    business whenever you get a sec." two days running, because their answer starts the count over).
+    Both already sent: no nudge, and the drip ends."""
+    ours = [b for d, b in texts if d == "out"]
+    for st in (stage, 3 - min(max(stage, 1), 2)):
+        n = fixed_nudge(texts, st, name, intro=intro, later=later)
+        if n.text and not any(b.startswith(n.text) for b in ours):
+            return n
+    return Nudge(skip="repeat", why="they already got both nudges for this point of the conversation")
+
+
+# ---- small talk has an end (the audit, 2026-12-15) -------------------------------------------------
+# After a soft no the bot asks ONE friendly question (Thomas, 2026-12-12). Nothing ended it: 2nd Home
+# Dog Boarding got 22 questions in a row, and a woman collecting votes for a park 20. The instructions
+# now say one; this is the backstop in code.
+SMALL_TALK_MAX = 2  # questions of the bot's own in an ad chat before the examples (it has no warm-up questions)
+SMALL_TALK_MAX_WARM = 5  # the "I know them" warm-up has three questions of its own
+
+
+def small_talk_used(texts: list[tuple[str, str]], campaign: str | None = None) -> bool:
+    """True when the bot has asked all the questions it may ask before the examples are shown."""
+    if not warming(texts):
+        return False
+    asked = [b for d, b in texts[1:] if d == "out" and "?" in b.replace("¿", "") and not OFFER_SENT.search(b) and AD_STOP_LINE not in b and AD_STOP_LINE_ES not in b]
+    # A no counts only once they knew what we offer: before that it answers one of our questions about
+    # their business (3 Point Moving's "we're good at what we do" must not end the warm-up).
+    offered = next(
+        (i for i, (d, b) in enumerate(texts) if d == "out" and (OFFER_SENT.search(b) or AD_STOP_LINE in b or AD_STOP_LINE_ES in b or PITCH_STOP_LINE in b or PITCH_STOP_LINE_ES in b)), None
+    )
+    declined = next((i for i, (d, b) in enumerate(texts) if offered is not None and i > offered and d == "in" and SAYS_NO.search(b)), None)
+    after_no = [b for d, b in texts[declined + 1 :] if d == "out" and "?" in b and not OFFER_SENT.search(b)] if declined is not None else []
+    return len(after_no) >= 1 or len(asked) >= (SMALL_TALK_MAX if campaign in ("fbad", "fbad2", "fbad3") else SMALL_TALK_MAX_WARM)
+
+
+def without_questions(text: str) -> str:
+    """The reply without its question sentences: what is left of a small-talk text once the questions are used up."""
+    kept = [x.strip() for x in re.split(r"(?<=[.!?])\s+", text or "") if x.strip() and "?" not in x]
+    return " ".join(kept)
+
+
+# Our last text asked "one flyer or three?" (SYSTEM step 5, AD3_RULES d): a question that names both one
+# and three and no price. Checked against every such text the bot really sent (the audit, 2026-12-15):
+# "are you good with the 1 animated flyer, or do you want 3 different ones?" and "do you want all 3
+# animated ones, or just 1?" are; a price answer that ends "or 3 different ones for (price). Did any of the
+# three stick out to you?" is not.
+_ONE = re.compile(r"\b(1|one|un|uno|una)\b", re.I)
+_THREE = re.compile(r"\b(3|three|tres)\b", re.I)
+
+
+def pack_ask(text: str) -> bool:
+    """True when this text of ours ends on the one-or-three question."""
+    asks = [x for x in re.split(r"(?<=[.!?])\s+", (text or "").split("\n[")[0]) if "?" in x]
+    return bool(asks) and bool(_ONE.search(asks[-1]) and _THREE.search(asks[-1]) and "$" not in asks[-1])
 
 
 def without_auto_replies(db, lead_id: int, texts: list[tuple[str, str]]) -> list[tuple[str, str]]:
@@ -1305,10 +1478,13 @@ def code_for(db, lead_id: int) -> str | None:
 def known_for(db, lead_id: int) -> dict:
     """What the lead's row says they do: {"trade": ..., "ad": ...}, only the ones that are filled in."""
     try:
-        row = db.execute("select trade, post_text from leads where id = %s", (lead_id,)).fetchone()
+        row = db.execute("select trade, post_text, source from leads where id = %s", (lead_id,)).fetchone()
     except Exception:  # noqa: BLE001  an older database without these columns: just less to go on
         return {}
-    return {k: v for k, v in zip(("trade", "ad"), row or (), strict=False) if isinstance(v, str) and v.strip()}
+    out: dict = {k: v for k, v in zip(("trade", "ad"), row or (), strict=False) if isinstance(v, str) and v.strip()}
+    if row and len(row) > 2 and row[2] == "craigslist":  # its name on file is the ad's headline, not a business name
+        out["headline"] = True
+    return out
 
 
 def phone_for(db, lead_id: int) -> dict:
@@ -1463,6 +1639,95 @@ def read_answers(db, *, read=ask_reading, phone: str = "") -> int:
     return n
 
 
+def about_for(db, lead_id: int, code: str | None, trained: list[dict] | None) -> dict:
+    """What the bot is told about this lead when it writes (ask_claude's keyword arguments)."""
+    return {
+        **({"code": code} if code else {}),
+        **known_for(db, lead_id),
+        **({"intro": True} if intro_for(db, lead_id) else {}),
+        **campaign_for(db, lead_id),
+        **phone_for(db, lead_id),
+        **({"examples": trained} if trained else {}),
+    }
+
+
+def agreed_later(db, lead_id: int) -> str:
+    """'' unless our newest reply agreed to come back another day (<later>): then "due" once that day is
+    here (the nudge says "checking back like you asked") and "wait" before it (no nudge yet)."""
+    row = db.execute(
+        f"""select d.after->>'later', l.next_follow_up > (now() at time zone '{TZ}')::date from bot_drafts d join leads l on l.id = d.lead_id
+            where d.lead_id = %s and d.kind = 'reply' and d.status = 'sent' order by d.id desc limit 1""",
+        (lead_id,),
+    ).fetchone()
+    if not row or not row[0]:
+        return ""
+    return "wait" if row[1] else "due"
+
+
+def agree_later(db, lead_id: int, r: Reply, status: str, last_id: int, last: str) -> None:
+    """They asked us to come back another day: the text agrees, the lead's follow-up date is set, and
+    nothing is pitched now. The drip waits for that day (send_nudges), then its nudge is the follow-up
+    ("checking back like you asked"). The date also shows on the lead for a person."""
+    db.execute(
+        f"update leads set next_follow_up = (now() at time zone '{TZ}')::date + %s, updated_at = now() where id = %s and status not in ('do_not_call', 'sold')",
+        (r.later, lead_id),
+    )
+    days = f"{r.later} day{'' if r.later == 1 else 's'}"
+    after = {"later": r.later, "note": f'They asked to be contacted later ("{last[:200]}"). Follow-up date set {days} out; the bot checks back that day.'}
+    save_draft(db, lead_id, "reply", no_exclamation_points(r.text or ""), status, last_id, after)
+
+
+def end_small_talk(db, lead_id: int, r: Reply, status: str, last_id: int, last: str) -> str:
+    """The bot's own questions are used up: what it wrote goes without another question, and the
+    conversation is closed quietly (they can always text again). Returns the count it belongs to."""
+    said = without_questions(r.text or "")
+    if not said:
+        close_quietly(db, lead_id, last_id, last, "closed")
+        return "no_answer_needed"
+    note_ = "The bot had asked all the small-talk questions it may ask, so it answered without another one and closed the conversation. If they text again with a question, the bot answers."
+    save_draft(db, lead_id, "reply", no_exclamation_points(said), status, last_id, {"tags": [{"tag": "ai-closed"}, {"tag": "ai-followups-stopped"}], "note": note_})
+    return "replies"
+
+
+def quiet_order(db, lead_id: int, business: str, texts: list[tuple[str, str]], status: str, last_id: int, ask) -> bool:
+    """Quiet for a day on "one flyer or three?": the order goes ahead as one flyer, and the pay link is
+    the nudge (Harris Framing Co. gave everything else and never got one). False when it could not."""
+    code = code_for(db, lead_id)
+    about = about_for(db, lead_id, code, None)
+    r = ask(business, [*texts, ("in", NO_ANSWER_ORDER)], **about)
+    if not r.order:
+        return False
+    with atomic(db):
+        picks = bought_samples(db, lead_id, r.order, texts, about.get("campaign"))  # their own sample, as they saw it
+        oid = make_order(db, lead_id, r.order, code=code, samples=picks)
+        note_ = f"No answer to one flyer or three for a day, so the AI took the order as one flyer: {order_summary(r.order, oid, code)}. Waiting for payment."
+        body = order_text(business, r.order, oid, code, said_spanish(db, lead_id), guarantee=bool(picks))
+        save_draft(db, lead_id, "followup1", body, status, last_id, {"tags": [{"tag": "ai-order-link-sent"}], "note": note_})
+    return True
+
+
+def send_nudges(db, done: dict, status: str, *, phone: str = "", nudge=None, ask=ask_claude) -> None:
+    """The drip: a nudge for every lead that went quiet (NEED_NUDGE), counted into `done`."""
+    for lead_id, business, last_id, stage in db.execute(NEED_NUDGE, {"phone": phone, "limit": MAX_NUDGES}).fetchall():
+        stage = int(stage)
+        texts = without_auto_replies(db, lead_id, thread(db, lead_id))
+        ours = [b for d, b in texts if d == "out"]
+        if stage == 1 and ours and texts[-1][0] == "out" and pack_ask(ours[-1]) and not nudge and quiet_order(db, lead_id, business, texts, status, last_id, ask):
+            done["orders"] += 1
+            continue
+        later = "" if nudge else agreed_later(db, lead_id)
+        if later == "wait":  # they named a day and it is not here yet (NEED_NUDGE leaves these out; kept as a backstop)
+            continue
+        n = nudge(business, texts, stage) if nudge else fresh_nudge(texts, stage, name_for(db, lead_id), intro=intro_for(db, lead_id), later=bool(later))
+        if n.text:
+            save_draft(db, lead_id, f"followup{stage}", n.text, status, last_id)
+            done["nudges"] += 1
+        elif n.skip:
+            tag(db, lead_id, "ai-followups-stopped")
+            note(db, lead_id, f"AI stopped follow-ups, so follow-up #{stage} wasn't sent{f' ({n.why})' if n.why else ''}.")
+            done["nudges_skipped"] += 1
+
+
 def work(db, *, ask=ask_claude, nudge=None, check=ask_handoff, phone: str = "", read=None) -> dict:
     """Writes every draft that is due. Returns counts for the log. `phone` (ten digits) limits it to one lead."""
     m = mode(db)
@@ -1514,14 +1779,7 @@ def work(db, *, ask=ask_claude, nudge=None, check=ask_handoff, phone: str = "", 
         code = code_for(db, lead_id)
         if trained is None:
             trained = training_for(db)
-        about = {
-            **({"code": code} if code else {}),
-            **known_for(db, lead_id),
-            **({"intro": True} if intro_for(db, lead_id) else {}),
-            **campaign_for(db, lead_id),
-            **phone_for(db, lead_id),
-            **({"examples": trained} if trained else {}),
-        }
+        about = about_for(db, lead_id, code, trained)
         r = decide(business, texts, ask=(lambda b, t, about=about: ask(b, t, **about)) if about else ask, known_them=bool(about.get("intro")))
         # Facebook Campaign 3.0 before their three samples go out (Thomas, 2026-12-14 7:24 PM): the bot says
         # NOTHING. A stop or a text a person must read is still acted on (below); any ordinary reply is dropped,
@@ -1569,11 +1827,21 @@ def work(db, *, ask=ask_claude, nudge=None, check=ask_handoff, phone: str = "", 
                 )
             done["orders"] += 1
             continue
+        if r.later:
+            agree_later(db, lead_id, r, status, last_id, last)
+            done["later"] = done.get("later", 0) + 1
+            continue
+        if r.text and not (r.pitch or r.offer) and "?" in r.text and about.get("intro") and small_talk_used(texts, about.get("campaign")):
+            counted = end_small_talk(db, lead_id, r, status, last_id, last)
+            done[counted] = done.get(counted, 0) + 1
+            continue
         if stops_nudges(last, r):  # they may still text, but no more nudges
             tag(db, lead_id, "ai-followups-stopped")
             note(db, lead_id, f'AI stopped follow-ups: the lead said no ("{last[:300]}"). The bot still answers if they text.')
         # Does the reply hand them to a person, or promise that one will do something? Recorded when it is sent.
         after = after_reply(check(r.text), last, examples=r.offer or r.pitch)
+        if after and {"tag": "ai-closed"} in after.get("tags", []) and BARE_ACK.match(last.strip()) and not SAYS_NO.search(last):
+            after = None  # an okay is not a no: the reply goes, and the lead is not marked Not interested
         after = closed_by_code(after, last, r)
         body = r.text or ""
         body, pictures = warm_up_extras(r, texts, said_spanish(db, lead_id)) if about.get("intro") else (body, False)
@@ -1582,17 +1850,7 @@ def work(db, *, ask=ask_claude, nudge=None, check=ask_handoff, phone: str = "", 
         save_draft(db, lead_id, "reply", body, status, last_id, after)
         done["replies"] += 1
 
-    for lead_id, business, last_id, stage in db.execute(NEED_NUDGE, {"phone": phone, "limit": MAX_NUDGES}).fetchall():
-        stage = int(stage)
-        texts = without_auto_replies(db, lead_id, thread(db, lead_id))
-        n = nudge(business, texts, stage) if nudge else fixed_nudge(texts, stage, name_for(db, lead_id), intro=intro_for(db, lead_id))
-        if n.text:
-            save_draft(db, lead_id, f"followup{stage}", n.text, status, last_id)
-            done["nudges"] += 1
-        elif n.skip:
-            tag(db, lead_id, "ai-followups-stopped")
-            note(db, lead_id, f"AI stopped follow-ups, so follow-up #{stage} wasn't sent{f' ({n.why})' if n.why else ''}.")
-            done["nudges_skipped"] += 1
+    send_nudges(db, done, status, phone=phone, nudge=nudge, ask=ask)
     return done
 
 
