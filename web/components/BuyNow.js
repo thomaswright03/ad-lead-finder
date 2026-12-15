@@ -28,6 +28,8 @@ export default function BuyNow({ leadId, packages, code, service, email, busines
   const state = /** @type {any} */ (got);
   // Which sample they bought ('1'-'3'), or 'none' for a newly made flyer. Their pick from the texts comes first.
   const [from, setFrom] = useState(samples.length ? String(picked || samples[0].n) : 'none');
+  // The radios are uncontrolled (defaultChecked follows these): React resets the form after each try, and
+  // a reset then lands on what was picked, not on the first choice.
   const [pkgId, setPkgId] = useState('');
   // A box left empty is named here, under the button, instead of the browser's own bubble (which
   // could sit under the sticky top bar); the empty box is scrolled to and gets the focus.
@@ -92,7 +94,7 @@ export default function BuyNow({ leadId, packages, code, service, email, busines
   const fromSample = from !== 'none';
   // Their samples are Animated flyers: bought from them, only the Animated packages can be picked.
   const shown = fromSample ? packages.filter((p) => p.id.startsWith('animated')) : packages;
-  const chosen = shown.some((p) => p.id === (pkgId || v.package)) ? pkgId || v.package : shown.find((p) => p.id === 'animated')?.id || shown[0]?.id;
+  const chosen = shown.some((p) => p.id === (pkgId || v.package)) ? pkgId || v.package : (fromSample && shown.find((p) => p.id === 'animated')?.id) || shown[0]?.id;
   const pack = chosen === 'animated-3';
   return (
     <form
@@ -150,7 +152,7 @@ export default function BuyNow({ leadId, packages, code, service, email, busines
               <label key={s.n} className={`cc-sample${String(s.n) === from ? ' on' : ''}${pack && fromSample ? ' all' : ''}`}>
                 <video src={s.url} muted loop playsInline preload="metadata" controls aria-label={`Sample flyer ${s.n}`} />
                 <span>
-                  <input type="radio" name="sample" value={String(s.n)} checked={String(s.n) === from} onChange={() => setFrom(String(s.n))} />
+                  <input type="radio" name="sample" value={String(s.n)} defaultChecked={String(s.n) === from} onChange={() => setFrom(String(s.n))} />
                   Sample {s.n}
                   {picked === s.n && <em className="cc-said"> they picked it</em>}
                 </span>
@@ -158,7 +160,7 @@ export default function BuyNow({ leadId, packages, code, service, email, busines
             ))}
           </div>
           <label className="cc-tick">
-            <input type="radio" name="sample" value="none" checked={!fromSample} onChange={() => setFrom('none')} />
+            <input type="radio" name="sample" value="none" defaultChecked={!fromSample} onChange={() => setFrom('none')} />
             <span>None of these: make a new flyer from what I type below</span>
           </label>
           <p className="muted small">
@@ -176,7 +178,7 @@ export default function BuyNow({ leadId, packages, code, service, email, busines
         </legend>
         {shown.map((p) => (
           <label key={p.id} className="cc-pkg">
-            <input type="radio" name="package" value={p.id} checked={chosen === p.id} onChange={() => setPkgId(p.id)} required />
+            <input type="radio" name="package" value={p.id} defaultChecked={chosen === p.id} onChange={() => setPkgId(p.id)} required />
             <span>
               <b>{p.name}</b>
               <small>${p.price}</small>
