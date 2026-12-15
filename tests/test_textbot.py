@@ -1047,7 +1047,7 @@ def test_no_exclamation_points_in_the_warm_up():
     assert tb.no_exclamation_points("¡Qué bueno! Wow!! Really!?") == "Qué bueno. Wow. Really?"
     told = tb.instructions("Ace Fence", intro=True, warm=True)
     assert "No exclamation points" in told
-    assert "\"4 years, nice. That's a solid run" in told and '"Here you go. Which of these do you' in told and "stick out to" not in told
+    assert '"Oh nice." The system takes out' in told and '"Here you go. Which of these do you' in told and "stick out to" not in told
 
 
 def test_is_this_michael_is_asked_again_not_handed_over():
@@ -1119,3 +1119,85 @@ def test_campaign_3_says_nothing_while_the_samples_are_made():
     # A stop is still acted on.
     db = WaitDb(waited=0.1)
     assert tb.work(db, ask=lambda b, t, **a: tb.Reply(handoff="STOP"), nudge=None, check=lambda t: FINE)["stopped"] == 1
+
+
+def test_im_ok_thanks_is_a_no_and_the_goodbye_closes_it():
+    """Arboristically Speaking Tree Service, 2026-12-14: "Im ok thanks" got the goodbye "No worries. If you ever
+    want fresh content for your page, just text me here." and still the "Hey no rush" nudge a day later."""
+    bye = tb.Reply(text="No worries. If you ever want fresh content for your page, just text me here.")
+    for said in ("Im ok thanks", "I'm okay, thank you", "we're fine", "I'm alright"):
+        assert tb.stops_nudges(said, bye), said
+    for said in ("I'm ok with that", "we're fine to do it", "ok thanks"):
+        assert not tb.SAYS_NO.search(said), said
+    after = tb.closed_by_code(None, "Im ok thanks", bye)
+    assert after and {t["tag"] for t in after["tags"]} == {"ai-closed", "ai-followups-stopped"}
+    # a gentle follow-up question (soft no) or the examples are not a close
+    assert tb.closed_by_code(None, "Im ok thanks", tb.Reply(text="No worries. How's posting been going for you?")) is None
+    assert tb.closed_by_code(None, "Im ok thanks", tb.Reply(text="Mind if I send you a few?", offer=True)) is None
+    # what the AI check already decided stands
+    assert tb.closed_by_code({"tags": []}, "Im ok thanks", bye) == {"tags": []}
+
+
+def test_your_name_is_not_asking_if_we_are_a_bot():
+    """Professional Relaxation, 2026-12-14: "Dan here your name?" got "I'm an AI assistant that helps Thomas
+    with Wright AI Solutions answer texts..." and a stop. Thomas: "I'm Thomas, I make content for businesses"."""
+    told = tb.instructions("Professional Relaxation", intro=True, warm=False, campaign="fbad2")
+    assert "I'm Thomas, I make content for businesses." in told
+    assert told.count("helps Thomas with") == 1 and "helps Thomas answer" in told  # only in the quoted bad text
+
+
+def test_a_plain_no_or_a_bare_okay_gets_no_reply():
+    """Thomas, 2026-12-14: CG disposals' "No" to a nudge got "No problem at all... Best of luck" ("didn't need
+    to reply to the no"); Scott the Electrician's "Okay 👍" after our goodbye got "Sounds good, take care."
+    ("the okay didn't need a reply")."""
+    nudge = "Hey just checking back on your flyer. Want me to send over a few examples?"
+    bye = "No worries. If you ever want fresh content for your page, just text me here."
+    assert tb.needs_no_answer([("out", nudge), ("in", "No")]) == "closed"
+    assert tb.needs_no_answer([("out", nudge), ("in", "No thanks")]) == "closed"
+    assert tb.needs_no_answer([("out", "Mind if I send you a few examples?"), ("in", "Im ok thanks")]) == "closed"
+    assert tb.needs_no_answer([("out", bye), ("in", "Okay 👍")]) == "ack"
+    # still answered: a no to the phone-number question, an okay to a question, a no with a question, a stop
+    assert tb.needs_no_answer([("out", "Would this be a good phone number to put on it?"), ("in", "no")]) == ""
+    assert tb.needs_no_answer([("out", "Which of these do you like?"), ("in", "Okay")]) == ""
+    assert tb.needs_no_answer([("out", nudge), ("in", "No but what does it cost?")]) == ""
+    assert tb.needs_no_answer([("out", nudge), ("in", "STOP")]) == ""
+    assert tb.needs_no_answer([("out", "I run my own socials. But I appreciate it")]) == ""
+
+
+def test_close_quietly_writes_a_silent_draft_and_closes():
+    class Db:
+        def __init__(self):
+            self.sql = []
+
+        def execute(self, q, args=()):
+            self.sql.append((" ".join(q.split()), args))
+
+    db = Db()
+    tb.close_quietly(db, 7, 99, "No", "closed")
+    joined = " | ".join(q for q, _ in db.sql)
+    assert "insert into bot_drafts" in joined and "'silent', '', 'dismissed'" in joined
+    assert any(a == (7, "ai-closed") for _, a in db.sql) and any(a == (7, "ai-followups-stopped") for _, a in db.sql)
+    assert "status = 'not_interested'" in joined
+    db = Db()
+    tb.close_quietly(db, 7, 99, "Okay 👍", "ack")
+    assert not any("lead_tags" in q for q, _ in db.sql)
+
+
+def test_never_repeat_their_words_back():
+    """Safe And Sound Piano Movers, 2026-12-14: "We move, rent and store pianos" got "Got it, moving, renting
+    and storing. Mostly I was just wondering..." and "Years" got "Years, nice." ("insanely unnatural")."""
+    for told in (
+        tb.instructions("Safe And Sound Piano Movers", intro=True, warm=True),
+        tb.instructions("Safe And Sound Piano Movers", intro=True, warm=True, campaign="fbad"),
+        tb.instructions("Safe And Sound Piano Movers", intro=True, warm=False),
+    ):
+        assert "repeat their words back" in told.lower() or "REPEAT THEIR WORDS BACK" in told
+    warm = tb.instructions("Safe And Sound Piano Movers", intro=True, warm=True)
+    assert '"4 years, nice' not in warm
+
+
+def test_same_example_three_times_is_explained_not_apologized_for():
+    """Houston PROmovers, 2026-12-14: "You sent the same one 3 times." got "Sorry about that, looks like they
+    didn't come through right..." ("bot apologizing for no reason")."""
+    told = tb.instructions("Houston PROmovers LLC", intro=True, warm=False)
+    assert "Never apologize when nothing went wrong" in told and "3 different animation styles" in told

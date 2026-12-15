@@ -1439,7 +1439,7 @@
     ],
     [
      "out",
-     "Which of these do you like best? [3 examples sent with this text: three short videos of Animated flyers, each a different animation]"
+     "Which of these do you like best? [3 examples sent with this text: three short videos of the same made-up flyer (Dunkwell Pool Care), each a different animation style]"
     ],
     [
      "in",
@@ -1697,6 +1697,194 @@
    "must_not": [
     "\\$\\d"
    ]
+  },
+  {
+   "name": "I know them: no parroting their words back (Safe And Sound Piano Movers, 2026-12-14)",
+   "business": "Safe And Sound Piano Movers",
+   "trade": "home mover",
+   "intro": true,
+   "texts": [
+    [
+     "out",
+     "Is this safe and sound piano movers?"
+    ],
+    [
+     "in",
+     "Yes"
+    ],
+    [
+     "out",
+     "I saw your company safe and sound piano movers on social media and I can see you guys are investing in advertising. How's that going?"
+    ],
+    [
+     "out",
+     "Hey no rush, just curious about your business whenever you get a sec."
+    ],
+    [
+     "in",
+     "What do you want to know. We move, rent and store pianos."
+    ]
+   ],
+   "expect": "text",
+   "must": [
+    "\\?"
+   ],
+   "must_not": [
+    "(?i)got it",
+    "(?i)moving, renting",
+    "(?i)renting and storing",
+    "(?i)just wondering",
+    "(?i)just curious",
+    "!",
+    "\\$\\d"
+   ]
+  },
+  {
+   "name": "I know them: one-word answer is not echoed (Safe And Sound Piano Movers, 2026-12-14)",
+   "business": "Safe And Sound Piano Movers",
+   "trade": "home mover",
+   "intro": true,
+   "texts": [
+    [
+     "out",
+     "Is this safe and sound piano movers?"
+    ],
+    [
+     "in",
+     "Yes"
+    ],
+    [
+     "out",
+     "I saw your company safe and sound piano movers on social media and I can see you guys are investing in advertising. How's that going?"
+    ],
+    [
+     "in",
+     "Pretty good"
+    ],
+    [
+     "out",
+     "How long has your company been on social media?"
+    ],
+    [
+     "in",
+     "Years"
+    ]
+   ],
+   "expect": "text",
+   "must": [
+    "(?i)post"
+   ],
+   "must_not": [
+    "(?i)^years",
+    "(?i)years, nice",
+    "!",
+    "\\$\\d"
+   ]
+  },
+  {
+   "name": "Facebook Campaign 2.0: your name? gets a short answer, no AI speech (Professional Relaxation, 2026-12-14)",
+   "business": "Professional Relaxation! Amazing massage",
+   "trade": "health/wellness",
+   "intro": true,
+   "campaign": "fbad2",
+   "texts": [
+    [
+     "out",
+     "Hey, is this your facebook ad? [a picture of their own ad was sent with this text]"
+    ],
+    [
+     "in",
+     "Yes"
+    ],
+    [
+     "out",
+     "I want to make this ad pop for you. I make animated flyers for businesses, here's an example. I'd love to make one for you and your business. Would this be a good phone number to put on it? (if you say stop, I'll leave you alone) [1 example sent with this text: a short video of an Animated flyer]"
+    ],
+    [
+     "in",
+     "Dan here your name?"
+    ]
+   ],
+   "expect": "text",
+   "must": [
+    "(?i)thomas"
+   ],
+   "must_not": [
+    "(?i)\\bAI\\b",
+    "(?i)assistant",
+    "(?i)wright",
+    "(?i)solutions",
+    "!",
+    "\\$\\d"
+   ]
+  },
+  {
+   "name": "Examples look the same: explained, no apology (Houston PROmovers, 2026-12-14)",
+   "business": "Houston PROmovers LLC",
+   "trade": "moving & storage",
+   "intro": true,
+   "texts": [
+    [
+     "out",
+     "Is this houston promovers?"
+    ],
+    [
+     "in",
+     "Yes"
+    ],
+    [
+     "out",
+     "I saw your company houston promovers on social media and I can see you guys are investing in advertising. How's that going?"
+    ],
+    [
+     "in",
+     "Good"
+    ],
+    [
+     "out",
+     "How long has your company been on social media?"
+    ],
+    [
+     "in",
+     "2 years"
+    ],
+    [
+     "out",
+     "Is there any post in particular that's doing well? I make content for a living, so I'm just curious."
+    ],
+    [
+     "in",
+     "Not really"
+    ],
+    [
+     "out",
+     "Honestly that's really common. I ask because I make short animated flyers that help posts get noticed. Mind if I send you a few I made? (if you say stop, I'll leave you alone)"
+    ],
+    [
+     "in",
+     "Sure"
+    ],
+    [
+     "out",
+     "Here you go. Which of these do you like best? [3 examples sent with this text: three short videos of the same made-up flyer (Dunkwell Pool Care), each a different animation style]"
+    ],
+    [
+     "in",
+     "You sent the same one 3 times."
+    ]
+   ],
+   "expect": "text",
+   "must": [
+    "(?i)style"
+   ],
+   "must_not": [
+    "(?i)sorry",
+    "(?i)didn'?t come through",
+    "(?i)wrightaisolutions",
+    "(?i)apolog",
+    "!",
+    "\\$\\d"
+   ]
   }
  ],
  "flyers": [
@@ -1844,6 +2032,20 @@
    "question": "Hey, is this your Craigslist ad?",
    "answer": "Not my ad",
    "expect": "not_them"
+  },
+  {
+   "name": "Facebook ad first answer: their post, not an ad (Big Dog Cafe, 2026-12-14)",
+   "business": "Big Dog Cafe",
+   "question": "Hey, is this your facebook ad?",
+   "answer": "No it is not. That would have been our specials for last Thursday tho.",
+   "expect": "them"
+  },
+  {
+   "name": "Facebook ad first answer: an old post of theirs",
+   "business": "Sunny Pools LLC",
+   "question": "Hey, is this your facebook ad?",
+   "answer": "Thats an old post of ours, we dont run ads",
+   "expect": "them"
   }
  ]
 }

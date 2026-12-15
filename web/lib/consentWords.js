@@ -121,6 +121,25 @@ export const askAgain = (question, from, owner, { spanish = false } = {}) => {
   return `${spanish ? `No, soy ${name}.` : `No, it's ${name}.`} ${again}`;
 };
 
+/** A first answer that only says they don't follow ("?", "what", "huh", "which ad"), Mobile Mechanic,
+ *  2026-12-14: "?" to "Hey, is this your Craigslist ad?" went to a person. They get ONE text that says
+ *  who we are and asks again (confusedAgain); a second one still goes to a person. */
+export const CONFUSED = /^[\s?!.¿¡]*$|^\W*(what|what ad|which ad|what do you mean|wdym|huh|hm+|no veo nada|qu[eé]|cu[aá]l anuncio|qu[eé] anuncio)\W*$/i;
+
+/**
+ * Our one text to a confused first answer: an ad campaign names where the ad is and its title (the ad
+ * picture goes again with it); "I know them" says our name and asks again. Wording from the Campaign
+ * 3.0 test page (2026-12-14).
+ * @param {string} question text 1 as sent @param {string} business @param {string | null | undefined} from @param {string | null | undefined} owner @param {{ spanish?: boolean }} [o]
+ */
+export const confusedAgain = (question, business, from, owner, { spanish = false } = {}) => {
+  const name = firstName(from) || firstName(owner) || firstName(process.env.TEXT_SENDER || 'Thomas') || 'Thomas';
+  if (!isAdAsk(question)) return withName(String(question || '').trim(), from, owner, { spanish });
+  const where = /craigslist/i.test(String(question || '')) ? 'Craigslist' : 'Facebook';
+  const ad = shortName(business, 60);
+  return spanish ? `Soy ${name}. Vi su anuncio en ${where}, el que dice "${ad}". ¿Es suyo?` : `It's ${name}. I saw your ad on ${where}, the one that says "${ad}". Is that yours?`;
+};
+
 /** The Facebook ad campaign (Thomas, 2026-12-12), next to "I know them": text 1 is a picture of the
  *  business's own Facebook ad (lib/adPicture.js) with his question, "facebook" in lower case. When they
  *  say it is theirs, text 2 says animated words would help that ad and asks to send examples, with the
