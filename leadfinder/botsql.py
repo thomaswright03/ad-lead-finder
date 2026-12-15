@@ -56,7 +56,13 @@ order by l.id limit %(limit)s"""
 
 # "I know them": their answer to "Is this ...?" waits for the AI to read it (web/lib/inbound.js).
 NEED_READING = """
-select c.phone, l.id, l.business, c.wording, t.body from text_consents c
+select c.phone, l.id, l.business, c.wording,
+  -- Everything they wrote since our last text, not only the newest one (the audit, 2026-12-15: "Yes, do
+  -- you know what color that is?" then "?" was read as just "?").
+  coalesce((select string_agg(i.body, E'\n' order by i.id) from texts i
+             where i.phone = c.phone and i.direction = 'in' and i.id <= t.id
+               and i.id > coalesce((select max(o.id) from texts o where o.phone = c.phone and o.direction = 'out' and o.id < t.id), 0)), t.body)
+from text_consents c
 join leads l on l.id = c.lead_id join texts t on t.id = c.reading_text_id
 where c.reading = 'pending' and c.yes_at is null and (%(phone)s = '' or c.phone = %(phone)s)
 order by t.id limit %(limit)s"""
@@ -92,11 +98,17 @@ FIRST_TEXT_ARRIVED = """not exists (select 1 from (select t.status from texts t 
 AUTO_REPLY_LAST = f"""exists (select 1 from text_consents c where c.phone = right({DIGITS}, 10)
   and c.reading = 'done:auto' and c.reading_text_id = last.id and c.yes_at is null)"""
 
+# They asked us to come back another day and our reply agreed (<later>, textbot.agree_later): no nudge
+# before that day. In the query, so leads that wait months never fill a run's 25 nudges.
+WAITS_FOR_ITS_DAY = f"""(l.next_follow_up > (now() at time zone 'America/Phoenix')::date and exists (select 1 from bot_drafts d
+  where d.lead_id = l.id and d.kind = 'reply' and d.status = 'sent' and d.after->>'later' is not null and d.sent_at > {THEIR_LAST}))"""
+
 NEED_NUDGE = f"""
 select l.id, l.business, last.id, {NUDGES_SENT} + 1 as stage from leads l {LAST}
 where {MINE} and {TEXT_1_SENT} and (last.direction = 'out' or {AUTO_REPLY_LAST}) and {FIRST_TEXT_ARRIVED}
   and not exists (select 1 from lead_tags g where g.lead_id = l.id and g.tag in {DRIP_DONE})
   and {NUDGES_SENT} < 2
+  and not {WAITS_FOR_ITS_DAY}
   and last.created_at < now() - make_interval(hours => case when {NUDGES_SENT} = 1
                                                          then {NUDGE_2_AFTER_HOURS} else {NUDGE_1_AFTER_HOURS} end)
   and not exists (select 1 from bot_drafts d where d.lead_id = l.id and (d.status in ('draft', 'queued', 'sending') or d.reply_to = last.id))

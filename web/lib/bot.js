@@ -213,7 +213,7 @@ export async function deliver(
     }
   }
   if (fromBot && !confirmStop) {
-    const links = disallowedLinks(body);
+    const links = disallowedLinks(body, lead?.business);
     if (links.length) {
       await addTag(leadId, 'ai-needs-human', { why: 'the bot wrote a link that is not your site' });
       await addNote(leadId, `AI did not send its text: it links to ${links.join(', ')}, which isn't your site. Text not sent: "${body.slice(0, 500)}"`);
@@ -293,7 +293,7 @@ export async function deliver(
   });
   await funnel(leadId, 'reached');
   if (fromBot && !safety) {
-    const flags = liabilityFlags(body, { leadTexts: earlier.filter((t) => t.direction === 'in').map((t) => t.body) });
+    const flags = liabilityFlags(body, { leadTexts: earlier.filter((t) => t.direction === 'in').map((t) => t.body), business: lead?.business });
     if (flags.length) await flagSentText(lead, body, flags);
   }
   return { ok: true };

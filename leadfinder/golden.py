@@ -47,6 +47,8 @@ def check_reply(case: dict, reply) -> list[str]:
         return ["Claude could not run"]
     if getattr(reply, "redirect", None):
         kind = "redirect"
+    elif reply.text and getattr(reply, "later", 0):
+        kind = "later"  # they asked to be contacted another day: one line that agrees, and a date
     elif reply.text and getattr(reply, "offer", False):
         kind = "offer"
     else:
@@ -149,7 +151,7 @@ def main() -> None:
     for case in data["conversations"]:
         # The same path a real reply takes: stop words and escalations first, then Claude.
         intro = bool(case.get("intro"))  # an "I know them" conversation (the warm-up chat, then the pitch)
-        ask = partial(tb.ask_claude, trade=case.get("trade"), ad=case.get("ad"), intro=intro, campaign=case.get("campaign"))
+        ask = partial(tb.ask_claude, trade=case.get("trade"), ad=case.get("ad"), intro=intro, campaign=case.get("campaign"), headline=bool(case.get("headline")))
         reply = tb.decide(case["business"], [tuple(t) for t in case["texts"]], ask=ask, known_them=intro)
         bad = check_reply(case, reply)
         failed += bool(bad)

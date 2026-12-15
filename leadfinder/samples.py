@@ -33,8 +33,10 @@ from .pause import stop_if_paused
 log = logging.getLogger(__name__)
 
 # The same words as web/lib/consentWords.js (tests/test_samples.py checks they match).
-SAMPLES_TEXT = "Hey, I made this flyer for you. Is all the information on it right? Which of the 3 do you like best? (if you say stop, I'll leave you alone)"
-SAMPLES_TEXT_ES = "Le hice este volante. ¿Está correcta toda la información? ¿Cuál de los 3 le gusta más? (si dice alto o stop, lo dejo en paz)"
+# Signed with a first name (the audit, 2026-12-15: "Yes who is this" waited 39 minutes and then got a text with no name).
+_NAME = "".join(ch for ch in ((os.environ.get("TEXT_SENDER") or "Thomas").split() or ["Thomas"])[0] if ch.isalpha()) or "Thomas"
+SAMPLES_TEXT = f"Hey, it's {_NAME}. I made this flyer for you. Is all the information on it right? Which of the 3 do you like best? (if you say stop, I'll leave you alone)"
+SAMPLES_TEXT_ES = f"Hola, soy {_NAME}. Le hice este volante. ¿Está correcta toda la información? ¿Cuál de los 3 le gusta más? (si dice alto o stop, lo dejo en paz)"
 FALLBACK_TEXT = "Here are a few I've made for other businesses. I'd make yours the same way. Which of these do you like best? (if you say stop, I'll leave you alone)"
 FALLBACK_TEXT_ES = "Aquí tiene unos que hice para otros negocios. El suyo lo haría igual. ¿Cuál de estos le gusta más? (si dice alto o stop, lo dejo en paz)"
 

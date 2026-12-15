@@ -58,6 +58,12 @@ const OTHER_OPT_OUT_KEYWORDS = [
   "don't contact",
   'no more please',
   'no more pls',
+  // The audit, 2026-12-15: "Blocked" went to Needs you and the number stayed textable.
+  'blocked',
+  'block',
+  'you are blocked',
+  "you're blocked",
+  'youre blocked',
   'no more thanks',
   'no more thank you',
   'no more texts please',
@@ -131,6 +137,9 @@ const OPT_OUT_PHRASES = [
     'u',
   ),
   /\bbuzz\s+off\b/,
+  // "Please if you are not looking for services stay out of my messages please" (the audit, 2026-12-15)
+  /\b(?:stay|keep)\s+out\s+of\s+my\s+(?:messages|texts|phone|inbox|dms?)\b/,
+  /\b(?:i'?m|i\s+am)\s+blocking\s+(?:you|u|this\s+number)\b|\b(?:i\s+)?blocked\s+(?:you|u|this\s+number|your\s+number)\b/,
   /^stop\s+wasting\b/,
   // "don't text me", "do not call or text this number", "Please DO NOT
   // TEXT.", but not "don't text me before 9am", "don't text and drive",
@@ -696,12 +705,24 @@ const okHost = (host) => {
   return h === SITE || h.endsWith(`.${SITE}`);
 };
 
-/** Links in a text that point anywhere other than our own site. Empty means none. */
-export function disallowedLinks(text) {
+/** Links in a text that point anywhere other than our own site. Empty means none.
+ *  `business`: the lead's name, which is a name and not a link even when it looks like one
+ *  ("mint.carpetcleaning", "MoveAssist.pro": the audit, 2026-12-15, the intro to mint.carpetcleaning
+ *  was refused and waited seven hours for a person).
+ *  @param {string | null | undefined} text @param {string | null | undefined} [business] */
+export function disallowedLinks(text, business = '') {
   const found = new Set();
-  const clean = String(text ?? '')
+  let clean = String(text ?? '')
     .normalize('NFKC')
     .replace(EMAIL_RE, ' ');
+  const name = String(business || '')
+    .normalize('NFKC')
+    .trim();
+  if (name.includes('.')) {
+    for (const n of new Set([name, name.replace(/[\s,]+(?:llc|inc|co|corp|ltd)\.?$/i, '')])) {
+      if (n.length > 2) clean = clean.replace(new RegExp(n.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'gi'), ' ');
+    }
+  }
   for (const m of clean.matchAll(SCHEME_URL_RE)) {
     const raw = m[0].replace(/[.,!?;:)\]]+$/, '');
     let url = null;
@@ -763,7 +784,7 @@ const RULES = [
     why: "offers a discount or free work that isn't on the price list",
     unlessNegated: true,
     pattern:
-      /\b(?:discount(?:ed|s)?|(?:on\s+)?sale|\d+\s?%\s+off|percent\s+off|half\s+(?:off|price)|waiv(?:e|ed|ing)|price\s+match|we'?ll\s+match|for\s+free|free\s+(?:flyer|ad|one|sample|trial)|on\s+the\s+house|no\s+charge|you(?:'ll|\s+will)?\s+save|saves?\s+you|save\s+\$?\d|reduced\s+(?:from|to|price)|marked?\s?down|markdown|on\s+special|special\s+(?:price|offer|deal)|knock(?:ed)?\s+(?:\$?\d+\s+)?off|\d+\s?%\s+(?:less|cheaper)|cheaper)\b/i,
+      /\b(?:discount(?:ed|s)?|on\s+sale|sale\s+(?:price|ends|today|this\s+week)|(?:big|holiday|special)\s+sale|\d+\s?%\s+off|percent\s+off|half\s+(?:off|price)|waiv(?:e|ed|ing)|price\s+match|we'?ll\s+match|for\s+free|free\s+(?:flyer|ad|one|sample|trial)|on\s+the\s+house|no\s+charge|you(?:'ll|\s+will)?\s+save|saves?\s+you|save\s+\$?\d|reduced\s+(?:from|to|price)|marked?\s?down|markdown|on\s+special|special\s+(?:price|offer|deal)|knock(?:ed)?\s+(?:\$?\d+\s+)?off|\d+\s?%\s+(?:less|cheaper)|cheaper)\b/i,
   },
   { code: 'refund_promise', why: 'talks about a refund', unlessNegated: true, pattern: /\b(?:refund(?:s|ed|able)?|money\s+back)\b/i },
   {
@@ -872,7 +893,7 @@ const aboutTheirDeal = (text, match, leadTexts) => {
  * Every flag for one text the bot sent. Empty when the text is fine. At most one flag per rule.
  * `leadTexts` are the lead's own texts: a dollar amount they brought up first may be repeated back.
  */
-export function liabilityFlags(rawText, { leadTexts = [] } = {}) {
+export function liabilityFlags(rawText, { leadTexts = [], business = '' } = {}) {
   const text = straight(rawText).replace(OUR_PERCENT_OFF, 'our promo');
   if (!text.trim()) return [];
   const flags = [];
@@ -919,7 +940,7 @@ export function liabilityFlags(rawText, { leadTexts = [] } = {}) {
       .replace(/^www\./, '')
       .split('/')[0];
   const theirs = new Set(leadTexts.flatMap((t) => disallowedLinks(t).map(host)));
-  const links = disallowedLinks(text).filter((l) => !theirs.has(host(l)));
+  const links = disallowedLinks(text, business).filter((l) => !theirs.has(host(l)));
   if (links.length) flags.push({ code: 'link_not_ours', why: "contains a link that isn't your own site", quote: links[0] });
   return flags;
 }

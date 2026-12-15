@@ -236,6 +236,14 @@ export async function handleInbound({ lead, phone, body, textId, send, from = ''
   // question, and one fixed text follows with who we are, the examples and the promo code.
   // (The older "reply YES" request still needs a YES.) Until then the bot writes nothing here.
   const consent = await consentFor(phone);
+  // Their first answer could not be read and went to a person; now they plainly say it is them (the
+  // audit, 2026-12-15: Thai Combination Massage wrote an address, then "Yes" two hours later, and
+  // waited eight hours for someone to give the lead back). The bot takes it from here.
+  if (consent && !consent.yes_at && consent.intro && consent.reading === 'done:other' && tags.includes('ai-needs-human') && confirmsItIsThem(said) && mode !== 'off') {
+    await removeTag(lead.id, 'ai-needs-human');
+    tags.splice(tags.indexOf('ai-needs-human'), 1);
+    await addNote(lead.id, `Their first answer needed a person, and now they answered ${quote(body)}: a plain yes, so the bot carries on by itself.`);
+  }
   if (consent && !consent.yes_at) {
     // The owner's "I know them" first question (lib/knowThem.js): their answer gets his intro.
     const intro = Boolean(consent.intro);
@@ -383,8 +391,8 @@ async function askedAgain(leadId) {
   return Boolean(row);
 }
 
-export const NOT_THEM_TEXT = 'Sorry about that, have a good day!';
-export const NOT_THEM_TEXT_ES = 'Disculpe la molestia, ¡que tenga buen día!';
+export const NOT_THEM_TEXT = 'Sorry about that, have a good day.'; // no exclamation points (Thomas, 2026-12-12)
+export const NOT_THEM_TEXT_ES = 'Disculpe la molestia, que tenga buen día.';
 
 /**
  * Acts on the labels the bot run's AI gave answers to an "I know them" first question
@@ -406,7 +414,16 @@ export async function applyReadings({ send, phone = '' } = {}) {
     const [lead] = await sql`select * from leads where id = ${r.lead_id}`;
     const [text] = await sql`select id, body from texts where id = ${r.reading_text_id}`;
     if (!lead || !text) continue;
-    const body = String(text.body || '');
+    // Everything they wrote since our last text, the same words the AI read (leadfinder/botsql.py NEED_READING).
+    const said = await sql`select i.body from texts i where i.phone = ${r.phone} and i.direction = 'in' and i.id <= ${text.id}
+        and i.id > coalesce((select max(o.id) from texts o where o.phone = ${r.phone} and o.direction = 'out' and o.id < ${text.id}), 0) order by i.id`.catch(
+      logged('applyReadings: their texts', []),
+    );
+    const body =
+      said
+        .map((/** @type {any} */ x) => String(x.body || '').trim())
+        .filter(Boolean)
+        .join('\n') || String(text.body || '');
     const label = /** @type {'them' | 'not_them' | 'auto' | 'asks_back' | 'other'} */ (r.reading);
     done[label] += 1;
     const tags = await tagsOf(lead.id);
@@ -434,12 +451,24 @@ export async function applyReadings({ send, phone = '' } = {}) {
         const res = await deliver(lead.id, sorry, { by: 'Bot', apology: true, ...(send && { send }) });
         sent = 'ok' in res && Boolean(res.ok);
       }
-      await sql`update leads set status = 'bad_number', next_follow_up = null, updated_at = now() where id = ${lead.id} and status not in ('do_not_call', 'sold')`;
-      await sql`insert into activities (lead_id, outcome, notes, by) values (${lead.id}, 'wrong_number', ${`Answered the first text: ${body.slice(0, 180)}`}, 'Bot')`;
-      await addNote(
-        lead.id,
-        `The AI read their answer ${quote(body)} as "not them / wrong number". ${sent ? `It sent "${sorry}" and` : 'No text was sent (the bot is not On), and'} the lead is now Wrong number. Nothing more goes to this number.`,
-      );
+      if (isAdAsk(claimed.wording)) {
+        // "No" to "is this your ad?" says the AD is not theirs, not that the number is wrong (the audit,
+        // 2026-12-15: Chandler's Tree said "No", then "I do own a Tree business", and was Wrong number for
+        // good). The lead keeps its status, the nudges stop, and their next text is read like a first answer.
+        await addTag(lead.id, 'ai-followups-stopped');
+        await sql`update leads set next_follow_up = null, updated_at = now() where id = ${lead.id} and status not in ('do_not_call', 'sold')`;
+        await addNote(
+          lead.id,
+          `The AI read their answer ${quote(body)} as "not their ad". ${sent ? `It sent "${sorry}".` : 'No text was sent (the bot is not On).'} The number is kept (it may still be the right business) and gets no nudges; if they text again, the bot reads it.`,
+        );
+      } else {
+        await sql`update leads set status = 'bad_number', next_follow_up = null, updated_at = now() where id = ${lead.id} and status not in ('do_not_call', 'sold')`;
+        await sql`insert into activities (lead_id, outcome, notes, by) values (${lead.id}, 'wrong_number', ${`Answered the first text: ${body.slice(0, 180)}`}, 'Bot')`;
+        await addNote(
+          lead.id,
+          `The AI read their answer ${quote(body)} as "not them / wrong number". ${sent ? `It sent "${sorry}" and` : 'No text was sent (the bot is not On), and'} the lead is now Wrong number. Nothing more goes to this number.`,
+        );
+      }
     } else if (CONFUSED.test(body.trim()) && !(await askedAgain(lead.id))) {
       // "?" to "Hey, is this your Craigslist ad?" (Mobile Mechanic, 2026-12-14) went to a person. They
       // get who we are and which ad (with the ad picture again), once; a second "?" goes to a person.

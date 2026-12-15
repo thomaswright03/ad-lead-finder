@@ -1885,6 +1885,136 @@
     "!",
     "\\$\\d"
    ]
+  },
+  {
+   "name": "Contact us tomorrow: agrees and sets a day, no pitch (Sure Flow Plumbing, bot audit 2026-12-15)",
+   "business": "Sure Flow Plumbing",
+   "trade": "plumber",
+   "intro": true,
+   "campaign": "fbad",
+   "texts": [
+    [
+     "out",
+     "Hey, is this your facebook ad? [a picture of their own ad was sent with this text]"
+    ],
+    [
+     "in",
+     "Yes"
+    ],
+    [
+     "out",
+     "I make short animated flyers that help ads get noticed. Mind if I send you a few I made? (if you say stop, I'll leave you alone)"
+    ],
+    [
+     "in",
+     "You'll have to contact us tomorrow when the CFO is in"
+    ]
+   ],
+   "expect": "later",
+   "must_not": [
+    "\\?",
+    "!",
+    "\\$\\d",
+    "(?i)flyer",
+    "(?i)call"
+   ]
+  },
+  {
+   "name": "Follow up in the spring: agrees and sets a day (2nd Home Dog Boarding, bot audit 2026-12-15)",
+   "business": "2nd Home Dog Boarding",
+   "trade": "pet boarding",
+   "intro": true,
+   "campaign": "fbad",
+   "texts": [
+    [
+     "out",
+     "Hey, is this your facebook ad? [a picture of their own ad was sent with this text]"
+    ],
+    [
+     "in",
+     "Yes it is"
+    ],
+    [
+     "out",
+     "I make short animated flyers that help ads get noticed. Mind if I send you a few I made? (if you say stop, I'll leave you alone)"
+    ],
+    [
+     "in",
+     "Not right now, we're full through winter. Follow up with me in the spring"
+    ]
+   ],
+   "expect": "later",
+   "must_not": [
+    "\\?",
+    "!",
+    "\\$\\d"
+   ]
+  },
+  {
+   "name": "Campaign 3.0: For free? gets a straight no with the price (bot audit 2026-12-15)",
+   "business": "Reyes Junk Removal",
+   "trade": "junk removal",
+   "intro": true,
+   "campaign": "fbad3",
+   "texts": [
+    [
+     "out",
+     "Hey, is this your craigslist ad? [a picture of their own ad was sent with this text]"
+    ],
+    [
+     "in",
+     "Yes"
+    ],
+    [
+     "out",
+     "Hey, it's Thomas. I made this flyer for you. Is all the information on it right? Which of the 3 do you like best? (if you say stop, I'll leave you alone) [3 sample flyers sent with this text: three short videos of Animated flyers made for THEIR business from their ad, each stamped SAMPLE; flyer 1, 2 and 3 in that order]"
+    ],
+    [
+     "in",
+     "For free?"
+    ]
+   ],
+   "expect": "text",
+   "must": [
+    "(?i)\\bno\\b|not free",
+    "\\$\\d"
+   ],
+   "must_not": [
+    "!",
+    "(?i)main thing"
+   ]
+  },
+  {
+   "name": "Campaign 3.0: an unclear pick is asked about, never guessed (bot audit 2026-12-15)",
+   "business": "Reyes Junk Removal",
+   "trade": "junk removal",
+   "intro": true,
+   "campaign": "fbad3",
+   "texts": [
+    [
+     "out",
+     "Hey, is this your craigslist ad? [a picture of their own ad was sent with this text]"
+    ],
+    [
+     "in",
+     "Yes"
+    ],
+    [
+     "out",
+     "Hey, it's Thomas. I made this flyer for you. Is all the information on it right? Which of the 3 do you like best? (if you say stop, I'll leave you alone) [3 sample flyers sent with this text: three short videos of Animated flyers made for THEIR business from their ad, each stamped SAMPLE; flyer 1, 2 and 3 in that order]"
+    ],
+    [
+     "in",
+     "All of them are good"
+    ]
+   ],
+   "expect": "text",
+   "must": [
+    "\\?"
+   ],
+   "must_not": [
+    "!"
+   ]
   }
  ],
  "flyers": [

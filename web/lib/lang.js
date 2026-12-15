@@ -30,6 +30,7 @@ export function isSpanish(text) {
     if (SPANISH.has(w)) es += 1;
     if (ENGLISH.has(w)) en += 1;
   }
+  // A bare "Si" with no accent does not switch the chat to Spanish (bot audit, item 25); "sí" still does.
   // "si", "no", "me", "es", "a" overlap other words, so a single hit is not enough unless nothing is English.
-  return es > en && (es >= 2 || (es === 1 && en === 0 && /\b(?:hola|sí|si|claro|gracias|dale|buenas)\b/.test(t)));
+  return es > en && (es >= 2 || (es === 1 && en === 0 && (/\b(?:hola|claro|gracias|dale|buenas)\b/.test(t) || /(?:^|[^\p{L}])sí(?:$|[^\p{L}])/u.test(raw))));
 }
