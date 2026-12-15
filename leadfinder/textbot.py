@@ -996,7 +996,7 @@ def ask_claude(
         # Our own check refused the draft. That is the bot's mistake, not a reason for a person (Thomas,
         # 2026-12-15: most leads in Needs you did not need him). It is told why and writes it once more;
         # a second refusal still goes to a person, so nothing unchecked is ever sent.
-        why = r.handoff[len(BLOCKED) :]
+        why = (r.handoff or "")[len(BLOCKED) :]
         again = claude(
             f"{prompt}\n\nYou answered:\n{out.strip()[:1500]}\n\nThat text was not sent, because it breaks a rule: {why}. "
             "Write it again so it says the same thing without that: no dollar amounts except our own prices and "
@@ -1810,7 +1810,7 @@ def work(db, *, ask=ask_claude, nudge=None, check=ask_handoff, phone: str = "", 
         # A draft our own check refused, or no usable answer, would have been dropped here anyway: it is no
         # reason for a person (Needs you, 2026-12-15: four businesses said "yes", the dropped draft was
         # refused, they went to Needs you, and their samples then waited as a draft instead of going out).
-        own_fault = bool(r.handoff) and (r.handoff.startswith(BLOCKED) or r.handoff in (NO_ANSWER, COULD_NOT_RUN))
+        own_fault = (r.handoff or "").startswith(BLOCKED) or r.handoff in (NO_ANSWER, COULD_NOT_RUN)
         if quiet and (not r.handoff or own_fault):
             log.info("lead %s waits for its sample flyers: no reply", lead_id)
             done["waiting_for_samples"] = done.get("waiting_for_samples", 0) + 1
