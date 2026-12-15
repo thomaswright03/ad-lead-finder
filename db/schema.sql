@@ -885,3 +885,14 @@ create table if not exists sample_flyers (
   created_at timestamptz not null default now()
 );
 create index if not exists sample_flyers_lead_idx on sample_flyers (lead_id);
+
+-- 2026-12-14: the first run on the list marked 165 ads as checked, but for the last 51 Facebook had stopped
+-- showing the company's ads, so they were never really checked. Every ad marked by that run goes back on
+-- the list (the ones that became leads are skipped at once as already checked). Runs once, by name.
+do $$
+begin
+  if not exists (select 1 from schema_fixes where name = 'relist-ads-2026-12-14') then
+    update ad_candidates set checked_at = null where checked_at < '2026-12-15 03:30:00+00';
+    insert into schema_fixes (name) values ('relist-ads-2026-12-14');
+  end if;
+end $$;

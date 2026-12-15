@@ -134,7 +134,7 @@ async def scrape_query(
     try:
         url = search_url(query, country, start_window_days=start_window_days)
         meta.BUDGET.check()
-        log.info("Searching %r", query)
+        log.info("Searching %r", publiclog.search(query))
         await page.goto(url, wait_until="domcontentloaded", timeout=60000)
         await _wait(page, random.uniform(3.0, 5.0))
         await _dismiss_cookie_banner(page)
@@ -164,8 +164,8 @@ async def scrape_query(
             content = (await page.content()).lower()
             if "log in" in content and "ad library" not in content:
                 raise LoginWallError("Login wall shown instead of results")
-            log.warning("No ads found for %r (no results, or the page layout changed)", query)
-        log.info("  %d ads for %r", len(ads), query)
+            log.warning("No ads found for %r (no results, or the page layout changed)", publiclog.search(query))
+        log.info("  %d ads for %r", len(ads), publiclog.search(query))
         return ads[:max_ads]
     finally:
         page.remove_listener("response", on_response)
@@ -357,7 +357,7 @@ async def scrape_all(
                 log.error("Facebook blocked the session (%s). Stopping early; try again in a few hours, and raise scrape.pause_between_searches / page_lookup_pause in config.yaml.", e)
                 break
             except Exception as e:  # keep going on a single bad search
-                log.exception("Search %r failed: %s", q, e)
+                log.exception("Search %r failed: %s", publiclog.search(q), e)
             finally:
                 meta.BUDGET.save()
             if i < len(queries) - 1:
