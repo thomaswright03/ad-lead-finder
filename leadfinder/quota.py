@@ -17,6 +17,7 @@ from __future__ import annotations
 import argparse
 import asyncio
 import logging
+import os
 from pathlib import Path
 
 log = logging.getLogger("leadfinder.quota")
@@ -41,9 +42,14 @@ def fill(store, cfg: dict, craigslist_run=None, maps_run=None) -> dict:
     target = int(q.get("daily_leads", 200))
     have = found_last_24h(store.db)
     out = {"target": target, "had": have, "craigslist": 0, "maps": 0}
+    # QUOTA_MAX_ADD: a test run adds at most this many (the workflow's "limit" box).
+    cap = int(os.environ.get("QUOTA_MAX_ADD") or 0)
     need = target - have
     if need <= 0:
         return out
+    if cap:
+        target = min(target, have + cap)
+        need = target - have
     sources = q.get("sources") or ["craigslist", "maps"]
     if "craigslist" in sources:
         if craigslist_run is None:
