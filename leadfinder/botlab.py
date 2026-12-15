@@ -227,7 +227,7 @@ class Lab:
 
     # ---- what can happen -----------------------------------------------------------------------
 
-    def say(self, body: str, picture: bool = False) -> None:
+    def say(self, body: str, picture: bool = False) -> None:  # noqa: C901
         """The lead texts something, or a picture. Same order as handleInbound in web/lib/inbound.js."""
         body = " ".join((body or "").split())[:1000]
         if not body and not picture:
