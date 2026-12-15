@@ -24,6 +24,7 @@ import { runDaily } from './daily';
 import { sql, today } from './db';
 import { parseList } from './importLeads';
 import { callOrderData, callOrderSummary, callPackage, newOrderId, orderNo, payLink, payLinkText, readCallOrder } from './callOrder';
+import { samplesFor } from './phoneSignup.js';
 import { callOrderMail, mailCustomer, mailOwner, mailPerson, payLinkMail } from './mail';
 import { cleanEmail, isEmail } from './emailWords.js';
 import { domainTakesMail, noMailWords } from './emailCheck.js';
@@ -252,17 +253,31 @@ export async function settleOutcome() {
 export async function buyNow(_prev, form) {
   await requireAuth();
   const id = Number(form.get('lead_id'));
-  const values = Object.fromEntries(['package', 'email', 'service', 'priceInfo', 'deal', 'notes'].map((k) => [k, String(form.get(k) || '')]));
+  const values = Object.fromEntries(['package', 'email', 'service', 'priceInfo', 'deal', 'notes', 'sample'].map((k) => [k, String(form.get(k) || '')]));
   const wantsEmail = form.get('email_link') === 'yes'; // "Send via email too"
   values.email_link = wantsEmail ? 'yes' : 'no';
+  // "Signed up on the phone" on the Messages page (lib/phoneSignup.js): owner and partners only.
+  const phoneSignup = form.get('phone_signup') === 'yes';
+  if (phoneSignup && (await acting()).level === 'sales') return { error: 'Only the owner or a partner can sign a business up here.', values };
   const guard = id ? await leadGuard(id, { call: true }) : '';
   if (guard) return { error: guard, values };
   // The master switch: no new order and no pay-link email while everything is paused (round 2, issue 2).
   if (await paused().catch(() => true)) return { error: PAUSED_WORDS, values };
   if (!id) return { error: 'This lead could not be found. Reload the page.', values };
+  const fromSamples = phoneSignup && values.sample && values.sample !== 'none';
+  // Bought from their samples: the flyer is already made, so "what it advertises" is not asked.
+  if (fromSamples && !String(form.get('service') || '').trim()) form.set('service', 'As on the sample flyer they picked');
   const read = readCallOrder(form);
   if (!read.order) return { error: read.error, field: read.field, values };
   await botTables();
+  /** @type {number[]} */
+  let samples = [];
+  if (fromSamples) {
+    const kept = (await sql`select n from sample_flyers where lead_id = ${id} and clean is not null order by n`).map((/** @type {any} */ r) => Number(r.n));
+    const chose = samplesFor({ package: read.order.package, sample: values.sample, kept });
+    if (chose.error) return { error: chose.error, field: 'sample', values };
+    samples = chose.samples || [];
+  }
   const [lead] = await sql`select id, ref, business, phone, city, page_url, kind, status from leads where id = ${id}`;
   if (!lead) return { error: 'This lead could not be found. Reload the page.', values };
   if (lead.status === 'do_not_call') return { error: 'This business asked not to be contacted, so no order was made.', values };
@@ -274,6 +289,11 @@ export async function buyNow(_prev, form) {
       and data->>'package' = ${read.order.package} and data->>'email' = ${read.order.email}
       and created_at > now() - interval '2 minutes' order by created_at desc limit 1`;
   const data = recent?.data || callOrderData({ id: newOrderId(), lead, order: read.order, code: await codeOf(by), by });
+  if (!recent && phoneSignup) {
+    data.phoneSignup = true;
+    // The flyer run delivers these samples unstamped instead of making new ones (leadfinder/orders.py from_samples).
+    if (samples.length) data.samples = samples;
+  }
   let number = recent?.number ?? null;
   if (!recent) {
     [{ number }] = await sql`insert into orders (id, status, data) values (${data.id}, 'unpaid', ${sql.json(data)}) returning number`;
@@ -312,7 +332,10 @@ export async function buyNow(_prev, form) {
   ]
     .filter(Boolean)
     .join(' ');
-  await addNote(id, `Took an order on the call: ${summary}. ${sentHow} Waiting for payment.`, { by });
+  const fromWhat = data.samples?.length
+    ? ` Made from their sample flyer${data.samples.length > 1 ? 's' : ''} ${data.samples.join(', ')}: paying sends ${data.samples.length > 1 ? 'those' : 'that one'} without the stamp, nothing is made again.`
+    : '';
+  await addNote(id, `${data.phoneSignup ? 'Signed up on the phone' : 'Took an order on the call'}: ${summary}.${fromWhat} ${sentHow} Waiting for payment.`, { by });
   // Kept under their name now, before any payment: a sale paid after this counts for them.
   await worked(id, by, 'call');
   await addTag(id, 'ai-order-link-sent', { by }); // shows under Pay until the payment arrives

@@ -885,3 +885,10 @@ create table if not exists sample_flyers (
   created_at timestamptz not null default now()
 );
 create index if not exists sample_flyers_lead_idx on sample_flyers (lead_id);
+-- "Signed up on the phone" (Thomas, 2026-12-15): a business that buys one of its samples gets that same
+-- flyer without the stamp, never a newly made one. So each sample also keeps the flyer before its stamp
+-- (gzip of the page, photo inside), the animation it moves with and its caption. The flyer run delivers
+-- from these (leadfinder/orders.py from_samples); kept 14 days unless an order was made from them.
+alter table sample_flyers add column if not exists clean bytea;
+alter table sample_flyers add column if not exists motion text;
+alter table sample_flyers add column if not exists caption text;

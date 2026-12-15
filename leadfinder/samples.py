@@ -16,6 +16,7 @@ after their own yes, and only stamped. The run's log is public: counts and times
 from __future__ import annotations
 
 import argparse
+import gzip
 import json
 import logging
 import os
@@ -91,19 +92,30 @@ def for_text(video: bytes) -> bytes:
         return out.read_bytes() if r.returncode == 0 and out.is_file() and out.stat().st_size else video
 
 
-def make_three(lead: dict, picture: bytes | None, *, build_all=None, own_photos=None) -> list[bytes]:
-    """The three stamped videos, or [] when they could not all be made."""
+def make_three(lead: dict, picture: bytes | None, *, build_all=None, own_photos=None) -> list[dict]:
+    """The three stamped videos, each with the flyer before its stamp, the animation it moves with and its
+    caption (kept so a sale delivers that same flyer unstamped, without making it again), or [] when they
+    could not all be made."""
     build_all = build_all or orders.build_all
     own_photos = own_photos or orders.own_photos
     order = order_for(lead)
     d, _ = orders.details(order, None, ad=picture)
     d["post_text"] = (lead.get("post_text") or "")[:2000]
     status, flyers = build_all(order, d, None, sample=True, site_photos=own_photos(order, None))
-    videos = [for_text(f.video) for f in flyers if f is not None and getattr(f, "video", None)]
-    if status != "done" or len(videos) != 3:
-        log.warning("  the three could not all be made (%s, %d videos)", status, len(videos))
+    made = [
+        {
+            "video": for_text(f.video),
+            "clean": getattr(f, "clean_html", "") or "",
+            "motion": getattr(f, "motion", "") or "",
+            "caption": getattr(f, "caption", "") or "",
+        }
+        for f in flyers
+        if f is not None and getattr(f, "video", None)
+    ]
+    if status != "done" or len(made) != 3:
+        log.warning("  the three could not all be made (%s, %d videos)", status, len(made))
         return []
-    return videos
+    return made
 
 
 def queue_text(db, lead_id: int, *, made: bool, spanish: bool) -> None:
@@ -129,12 +141,15 @@ def run_one(db, lead_id: int, **kw) -> bool:
     pic = db.execute("select data from lead_pictures where lead_id = %s order by created_at limit 1", (lead_id,)).fetchone()
     videos = make_three(lead, bytes(pic[0]) if pic else None, **kw)
     db.execute("delete from sample_flyers where lead_id = %s", (lead_id,))
-    for n, video in enumerate(videos, 1):
-        db.execute("insert into sample_flyers (lead_id, n, media_type, data) values (%s, %s, 'video/mp4', %s)", (lead_id, n, video))
+    for n, one in enumerate(videos, 1):
+        db.execute(
+            "insert into sample_flyers (lead_id, n, media_type, data, clean, motion, caption) values (%s, %s, 'video/mp4', %s, %s, %s, %s)",
+            (lead_id, n, one["video"], gzip.compress(one["clean"].encode()) if one["clean"] else None, one["motion"] or None, one["caption"] or None),
+        )
     queue_text(db, lead_id, made=bool(videos), spanish=is_spanish(lead.get("post_text")))
     seconds = int(time.monotonic() - started)
     db.execute("update sample_jobs set status = %s, done_at = now(), seconds = %s where lead_id = %s", ("sent" if videos else "failed", seconds, lead_id))
-    log.info("  %s in %d s (%d KB)", "made" if videos else "not made, the examples go instead", seconds, sum(len(v) for v in videos) // 1024)
+    log.info("  %s in %d s (%d KB)", "made" if videos else "not made, the examples go instead", seconds, sum(len(v["video"]) for v in videos) // 1024)
     return bool(videos)
 
 
@@ -150,15 +165,26 @@ def waiting(db, older: int = 0) -> int:
     )
 
 
+# Orders that will be delivered from a lead's samples ("Signed up on the phone", web/lib/phoneSignup.js):
+# their samples are kept whatever the clocks below say.
+ORDERED = """exists (select 1 from orders o where o.data->>'leadId' = f.lead_id::text
+                              and jsonb_typeof(o.data->'samples') = 'array')"""
+# The unstamped copy of a sample (with its photo, about 1 MB) is kept this long for a business that
+# answered; one that buys within it gets it, one that buys later gets a newly made flyer.
+CLEAN_DAYS = 14
+
+
 def cleanup(db, hours: int = 24) -> int:
     """Delete the sample videos of a business that hasn't answered within ``hours`` of getting them.
 
     Thomas, 2026-12-14: videos that don't get a response within 24 hours can be deleted. The clock
     starts when the samples text went out (a draft still waiting to be sent keeps its videos). Any text
-    back from them after that keeps the videos. The job row stays, so nobody gets a second set.
+    back from them after that keeps the videos, and so does an order made from them (one they signed up
+    for on the phone may have no text back at all). The job row stays, so nobody gets a second set.
+    The unstamped copies are let go after CLEAN_DAYS unless an order was made from them.
     """
     rows = db.execute(
-        """delete from sample_flyers f
+        f"""delete from sample_flyers f
            using (select t.lead_id, min(t.created_at) as sent_at
                     from texts t
                    where t.direction = 'out' and t.pictures::text like %s
@@ -167,10 +193,50 @@ def cleanup(db, hours: int = 24) -> int:
              and s.sent_at < now() - make_interval(hours => %s)
              and not exists (select 1 from texts r
                               where r.lead_id = s.lead_id and r.direction = 'in' and r.created_at > s.sent_at)
+             and not {ORDERED}
            returning f.token""",
         ("%/api/sample/%", hours),
     ).fetchall()
+    db.execute(
+        f"""update sample_flyers f set clean = null
+            where f.clean is not null and f.created_at < now() - make_interval(days => %s) and not {ORDERED}""",
+        (CLEAN_DAYS,),
+    )
     return len(rows)
+
+
+def clean_flyers(db, lead_id: int, numbers: list[int], *, animate=None, render=None) -> list | None:
+    """The samples a customer bought, unstamped: the same flyers they were sent (the same words, photo and
+    look, nothing made again by AI), each animated the same way and shown as a still too. None when any of
+    them is no longer kept, so the order is made the usual way instead."""
+    from . import tiers
+    from .remake import Flyer
+    from .remake import render as render_png
+
+    animate = animate or tiers.animate
+    render = render or render_png
+    rows = {
+        int(n): (bytes(c), m, cap)
+        for n, c, m, cap in db.execute("select n, clean, motion, caption from sample_flyers where lead_id = %s and n = any(%s) and clean is not null", (lead_id, list(numbers))).fetchall()
+    }
+    if not numbers or any(n not in rows for n in numbers):
+        return None
+    flyers = []
+    for n in numbers:
+        blob, motion, caption = rows[n]
+        html = gzip.decompress(blob).decode()
+        video = animate(html, motion=motion or None) or animate(html, motion=motion or None)
+        png = None
+        with tempfile.TemporaryDirectory(prefix="sample-clean-") as tmp:
+            page, shot = Path(tmp) / "flyer.html", Path(tmp) / "flyer.png"
+            page.write_text(html)
+            if render(page, shot) and shot.is_file():
+                png = shot.read_bytes()
+        notes = f"Sample flyer {n} they picked, delivered without the SAMPLE stamp. Not made again: the same flyer they were sent."
+        if not video:
+            notes += "\n\nThe animation could not be made (tried twice), so the flyer was held."
+        flyers.append(Flyer(html, notes, png=png, caption=caption or "", video=video, review="sample flyer they picked"))
+    return flyers
 
 
 def main() -> None:

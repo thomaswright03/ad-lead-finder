@@ -11,6 +11,10 @@ import TagsBox from '@/components/TagsBox';
 import TextBox from '@/components/TextBox';
 import TakeLead from '@/components/TakeLead';
 import TakenCareOf from '@/components/TakenCareOf';
+import PhoneSignup from '@/components/PhoneSignup';
+import { CALL_PACKAGES } from '@/lib/callOrder';
+import { guessPick } from '@/lib/phoneSignup';
+import { sampleUrl } from '@/lib/samples';
 import { botHandles } from '@/lib/myLeads';
 import { addLeadNote, addLeadTag, answerNow, approveDraft, moveToNamedLead, releaseHold, removeLeadTag, rereadLastText, toggleStar } from '@/lib/actions';
 import { isPartner, mayCallAfterHours, requireAuth, who } from '@/lib/auth';
@@ -22,7 +26,7 @@ import { OUTCOMES, STATUSES } from '@/lib/outcomes';
 import { leadsAt, pipelineCounts } from '@/lib/pipeline';
 import { STEP_NAMES } from '@/lib/pipelineWords';
 import { CARED_TAG, inNeedsYou, NEEDS_PERSON, tagsOf } from '@/lib/tags';
-import { filled } from '@/lib/templates';
+import { CODE, filled } from '@/lib/templates';
 import { codeOf } from '@/lib/people';
 import { tenDigits, twilioOn } from '@/lib/twilio';
 import Who from '@/components/Who';
@@ -183,6 +187,11 @@ export default async function TextsPage({ searchParams }) {
   // "Not a lead", but their text names a business we just texted: they answered from another number.
   const named = open && !lead && level === 'owner' ? await leadForStranger(open).catch(() => null) : null;
   const textNo = lead ? needsYouRefusal({ level, me: me.name, lead, tags }, 'text') : '';
+  // "Signed up on the phone" (Thomas, 2026-12-15): owner and partners record an order taken on a call.
+  // Their sample flyers, when we made them some (tokens only, never the videos: one small read).
+  const signup = Boolean(lead) && !ro && !blocked && (level === 'owner' || partner);
+  const kept = signup ? await sql`select n, token from sample_flyers where lead_id = ${lead.id} and clean is not null order by n` : [];
+  const samples = kept.map((/** @type {any} */ r) => ({ n: Number(r.n), url: sampleUrl(String(r.token)) }));
   let lastDay = '';
 
   return (
@@ -345,7 +354,8 @@ export default async function TextsPage({ searchParams }) {
                             </a>
                           ))}
                           {(m.pictures || []).map((url) =>
-                            /\.mp4$/.test(url) ? (
+                            // Videos: the example .mp4s, and the sample flyers made for this business (app/api/sample).
+                            /\.mp4$|\/api\/sample\//.test(url) ? (
                               <video key={url} className="bubble-pic ours" src={url} controls muted loop playsInline preload="metadata" />
                             ) : (
                               <a key={url} href={url} target="_blank" rel="noreferrer">
@@ -545,6 +555,20 @@ export default async function TextsPage({ searchParams }) {
                     </>
                   )}
                 </dl>
+                {signup && (
+                  <PhoneSignup
+                    key={`p${lead.id}`}
+                    leadId={Number(lead.id)}
+                    packages={[...CALL_PACKAGES].sort((a, b) => a.qty - b.qty).map((p) => ({ id: p.id, name: p.name, price: p.price, qty: p.qty }))}
+                    code={(await codeOf(await who())) || CODE}
+                    service={lead.trade || ''}
+                    email={lead.email || ''}
+                    business={lead.business || ''}
+                    phone={lead.phone || ''}
+                    samples={samples}
+                    picked={samples.length ? guessPick(msgs) : null}
+                  />
+                )}
                 {lead && !ro && <EditDetails key={`e${lead.id}`} lead={lead} />}
 
                 {lead && (

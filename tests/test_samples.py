@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import gzip
 import json
 import os
 from pathlib import Path
@@ -41,10 +42,13 @@ def test_make_three_stamps_and_needs_all_three(monkeypatch):
 
     def build_all(order, d, photo, **kw):
         seen.update(kw, order=order, d=d)
-        return "done", [SimpleNamespace(video=b"v1"), SimpleNamespace(video=b"v2"), SimpleNamespace(video=b"v3")]
+        return "done", [SimpleNamespace(video=b"v%d" % n, clean_html=f"<p>{n}</p>", motion="a3", caption="c") for n in (1, 2, 3)]
 
     lead = {"business": "Sunny Pools", "phone": "6025550100", "post_text": "Pool cleaning $99"}
-    assert samples.make_three(lead, b"\xff\xd8\xff", build_all=build_all, own_photos=lambda o, p: []) == [b"v1", b"v2", b"v3"]
+    made = samples.make_three(lead, b"\xff\xd8\xff", build_all=build_all, own_photos=lambda o, p: [])
+    assert [m["video"] for m in made] == [b"v1", b"v2", b"v3"]
+    # The flyer before its stamp is kept with each, so a sale can deliver that same flyer unstamped.
+    assert made[1] == {"video": b"v2", "clean": "<p>2</p>", "motion": "a3", "caption": "c"}
     assert seen["sample"] is True and seen["d"]["post_text"] == "Pool cleaning $99" and "ad_image" in seen["d"]
     two = lambda *a, **k: ("failed", [SimpleNamespace(video=b"v1"), None])
     assert samples.make_three(lead, None, build_all=two, own_photos=lambda o, p: []) == []
@@ -86,7 +90,7 @@ def test_a_job_end_to_end_against_a_real_database(monkeypatch):
         for lead_id in ids:
             db.execute("insert into sample_jobs (lead_id) values (%s)", (lead_id,))
         assert samples.waiting(db) >= 2 and samples.waiting(db, older=15) == 0
-        made = lambda *a, **k: ("done", [SimpleNamespace(video=b"mp4-%d" % n) for n in (1, 2, 3)])
+        made = lambda *a, **k: ("done", [SimpleNamespace(video=b"mp4-%d" % n, clean_html=f"<b>{n}</b>", motion="c3", caption="") for n in (1, 2, 3)])
         failed = lambda *a, **k: ("needs_photo", [None])
         got = []
         while (lead_id := samples.claim(db)) is not None and lead_id in ids:
@@ -96,6 +100,8 @@ def test_a_job_end_to_end_against_a_real_database(monkeypatch):
         rows = db.execute("select lead_id, status, seconds from sample_jobs where lead_id = any(%s) order by lead_id", (ids,)).fetchall()
         assert [(r[0], r[1]) for r in rows] == [(ids[0], "sent"), (ids[1], "failed")] and all(r[2] is not None for r in rows)
         assert [bytes(r[0]) for r in db.execute("select data from sample_flyers where lead_id = %s order by n", (ids[0],))] == [b"mp4-1", b"mp4-2", b"mp4-3"]
+        kept = db.execute("select clean, motion from sample_flyers where lead_id = %s and n = 2", (ids[0],)).fetchone()
+        assert gzip.decompress(bytes(kept[0])) == b"<b>2</b>" and kept[1] == "c3"
         drafts = dict(db.execute("select lead_id, body from bot_drafts where kind = 'samples' and status = 'queued' and lead_id = any(%s)", (ids,)).fetchall())
         assert drafts[ids[0]] == samples.SAMPLES_TEXT_ES  # their ad is in Spanish
         assert drafts[ids[1]] == samples.FALLBACK_TEXT  # theirs could not be made: the examples instead
@@ -129,7 +135,8 @@ def test_cleanup_deletes_only_unanswered_samples_after_24_hours():
     db = PgStore(url).db
     db.execute("delete from leads where page_id like 'cleanup-%'")
     # quiet 25 h (deleted), answered (kept), quiet 2 h (kept), samples still a draft (kept)
-    cases = [("quiet", 25, False), ("answered", 25, True), ("recent", 2, False), ("unsent", None, False)]
+    # ...and quiet 25 h but signed up on the phone from its samples (kept, Thomas 2026-12-15)
+    cases = [("quiet", 25, False), ("answered", 25, True), ("recent", 2, False), ("unsent", None, False), ("ordered", 25, False)]
     ids = {}
     try:
         for name, hours, answered in cases:
@@ -138,7 +145,12 @@ def test_cleanup_deletes_only_unanswered_samples_after_24_hours():
                 (f"cleanup-{name}",),
             ).fetchone()[0]
             ids[name] = lead_id
-            token = db.execute("insert into sample_flyers (lead_id, n, media_type, data) values (%s, 1, 'video/mp4', 'x') returning token", (lead_id,)).fetchone()[0]
+            token = db.execute(
+                "insert into sample_flyers (lead_id, n, media_type, data, clean, created_at) values (%s, 1, 'video/mp4', 'x', 'c', now() - interval '20 days') returning token",
+                (lead_id,),
+            ).fetchone()[0]
+            if name == "ordered":
+                db.execute("insert into orders (id, status, data) values (%s, 'unpaid', %s)", (f"cleanup-{lead_id}", json.dumps({"leadId": str(lead_id), "samples": [1]})))
             if hours is not None:
                 db.execute(
                     "insert into texts (lead_id, phone, direction, body, pictures, created_at) values (%s, '6025550124', 'out', 'samples', %s, now() - make_interval(hours => %s))",
@@ -148,7 +160,71 @@ def test_cleanup_deletes_only_unanswered_samples_after_24_hours():
                 db.execute("insert into texts (lead_id, phone, direction, body, created_at) values (%s, '6025550124', 'in', 'the second', now() - interval '20 hours')", (lead_id,))
         assert samples.cleanup(db) >= 1
         left = {name: db.execute("select count(*) from sample_flyers where lead_id = %s", (i,)).fetchone()[0] for name, i in ids.items()}
-        assert left == {"quiet": 0, "answered": 1, "recent": 1, "unsent": 1}
+        assert left == {"quiet": 0, "answered": 1, "recent": 1, "unsent": 1, "ordered": 1}
+        # The unstamped copies go after 14 days, except the ones an order was made from.
+        clean = {name: db.execute("select clean is not null from sample_flyers where lead_id = %s", (i,)).fetchone() for name, i in ids.items() if left[name]}
+        assert clean == {"answered": (False,), "recent": (False,), "unsent": (False,), "ordered": (True,)}
     finally:
+        db.execute("delete from orders where id like 'cleanup-%'")
         db.execute("delete from texts where lead_id = any(%s)", (list(ids.values()),))
         db.execute("delete from leads where page_id like 'cleanup-%'")
+
+
+class FakeDb:
+    """Answers clean_flyers' one select with the rows given."""
+
+    def __init__(self, rows):
+        self.rows = rows
+        self.asked = None
+
+    def execute(self, query, args=()):
+        self.asked = args
+        return SimpleNamespace(fetchall=lambda: [r for r in self.rows if r[0] in args[1]])
+
+
+def test_a_bought_sample_is_delivered_unstamped_and_never_made_again(tmp_path):
+    """Signed up on the phone (Thomas, 2026-12-15): the sample they picked, without the stamp, same animation."""
+    clean = "<html><body><div id=flyer>Sunny Pools</div></body></html>"
+    db = FakeDb([(2, gzip.compress(clean.encode()), "b5", "Caption 2")])
+    seen = []
+
+    def animate(html, motion=None):
+        seen.append((html, motion))
+        return b"clean-video"
+
+    def render(page, shot):
+        Path(shot).write_bytes(b"png")
+        return True
+
+    flyers = samples.clean_flyers(db, 7, [2], animate=animate, render=render)
+    assert flyers is not None and len(flyers) == 1
+    f = flyers[0]
+    assert f.html == clean and "sample-stamp" not in f.html and f.video == b"clean-video" and f.png == b"png" and f.caption == "Caption 2"
+    assert seen == [(clean, "b5")]  # animated the way the sample moved, from the unstamped page
+    assert "Not made again" in f.notes
+    # One of them no longer kept: None, so the order is made the usual way.
+    assert samples.clean_flyers(FakeDb([]), 7, [2], animate=animate, render=render) is None
+    assert samples.clean_flyers(db, 7, [1, 2], animate=animate, render=render) is None
+
+
+def test_only_orders_from_samples_use_them():
+    from leadfinder import orders
+
+    calls = []
+    fake = lambda db, lead, numbers: calls.append((lead, numbers)) or ["flyer"]
+    assert orders.from_samples(None, {"package": "animated"}, clean=fake) is None
+    assert orders.from_samples(None, {"samples": [2], "leadId": "x"}, clean=fake) is None
+    assert orders.from_samples(None, {"samples": [9], "leadId": "5"}, clean=fake) is None
+    assert orders.from_samples(None, {"samples": [1, 2, 3], "leadId": "5"}, clean=fake) == ["flyer"]
+    assert calls == [(5, [1, 2, 3])]
+
+
+def test_a_stamped_build_keeps_the_page_before_its_stamp(monkeypatch):
+    from leadfinder import orders, remake, tiers
+
+    flyer = remake.Flyer("<html><body><div id=flyer>Pools</div></body></html>", "notes", png=b"p")
+    monkeypatch.setattr(orders, "remake", lambda d, **kw: flyer)
+    monkeypatch.setattr(tiers, "animate", lambda html, motion=None: b"video:" + (motion or "").encode())
+    got = orders.build({"package": "animated", "styles": ["a3"]}, {}, None, 1, sample=True)
+    assert "sample-stamp" in got.html and "sample-stamp" not in got.clean_html and "Pools" in got.clean_html
+    assert got.video == b"video:" + got.motion.encode()  # the motion it moved with is kept for the clean video
