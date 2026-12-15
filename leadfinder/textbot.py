@@ -756,7 +756,7 @@ def instructions(
         sender=SENDER, business=business, site=SITE, facts=facts(code, intro=intro, two=two, campaign=campaign), known=known(trade, ad, phone), code=code or PROMO_CODE, percent=PROMO_PERCENT
     )
     if campaign == "fbad3":  # this campaign's own rules go last, so they win (trial, Thomas 2026-12-14)
-        system += AD3_RULES.format(animated=PACKAGES["animated"][1], percent=PROMO_PERCENT)
+        system += AD3_RULES.format(animated=PACKAGES["animated"][1], percent=PROMO_PERCENT, name=first_name(SENDER) or "Thomas")
     return system
 
 
