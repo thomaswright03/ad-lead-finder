@@ -87,6 +87,16 @@ test('Facebook Campaign 3.0: their yes gets no text back, a sample job, then the
     const pic = await get(tokens[0]);
     assert.equal(pic.status, 200);
     assert.equal(pic.headers.get('content-type'), 'video/mp4');
+    assert.deepEqual([...new Uint8Array(await pic.arrayBuffer())], [...mp4]);
+    // iPhone Safari (Locks & Keys, 2026-12-15) asks for byte ranges and plays nothing without them.
+    assert.equal(pic.headers.get('accept-ranges'), 'bytes');
+    const probe = await GET(new Request(`https://x/api/sample/${tokens[0]}`, { headers: { range: 'bytes=0-1' } }), { params: Promise.resolve({ token: tokens[0] }) });
+    assert.equal(probe.status, 206);
+    assert.equal(probe.headers.get('content-range'), `bytes 0-1/${mp4.length}`);
+    assert.deepEqual([...new Uint8Array(await probe.arrayBuffer())], [0, 0]);
+    const tail = await GET(new Request(`https://x/api/sample/${tokens[0]}`, { headers: { range: 'bytes=4-' } }), { params: Promise.resolve({ token: tokens[0] }) });
+    assert.equal(tail.status, 206);
+    assert.deepEqual([...new Uint8Array(await tail.arrayBuffer())], [0x66, 0x74, 0x79, 0x70]);
     await sql`update leads set campaign = 'fbad2' where id = ${fb}`;
     assert.equal((await get(tokens[0])).status, 404);
     await sql`update leads set campaign = 'fbad3' where id = ${fb}`;
