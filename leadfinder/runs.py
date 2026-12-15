@@ -212,15 +212,10 @@ def main() -> None:
 
     try:
         db = PgStore().db
-    except Exception as e:  # noqa: BLE001  the database itself is the problem: tell the owner without it
-        detail, *_ = describe(args.job, result, summary, final=final)
+    except Exception as e:  # noqa: BLE001  the database itself is the problem
         log.error("The run could not be recorded: the database did not answer (%s).", str(e).splitlines()[0][:300])
-        email_owner_directly(
-            f"{args.job}: the database did not answer",
-            f"The {args.job} run at {now.isoformat(timespec='minutes')} UTC ended in {result}, and it could not reach the database "
-            f"to record itself, so the status page and the usual alert emails know nothing about it.\n\n{detail}\n\n"
-            f"Database error: {str(e).splitlines()[0][:300]}\n\nCheck Neon (is the database up, is DATABASE_URL right?).{f' {url}' if url else ''}",
-        )
+        # No email to the owner (Thomas, 2026-12-15: email only when somebody pays). The job fails, so
+        # GitHub shows it as failed and the status page shows the run as missing.
         raise SystemExit(1) from e
     earlier = leads_earlier_today(db, started) if args.job == "daily-leads" else 0
     detail, *_ = describe(args.job, result, summary, earlier=earlier, final=final)
@@ -232,33 +227,9 @@ def main() -> None:
     record(db, job=args.job, result=result, started=args.started, run_id=run_id or None, url=url, summary=summary, claude=claude, earlier=earlier, final=final)
     app = os.environ.get("CALLING_APP_URL", "").strip()
     if app:
-        tell_app(db, app, "/api/watchdog")  # emails the owner about this run or any missed run
+        tell_app(db, app, "/api/watchdog")  # notes this run or any missed run (no owner email since 2026-12-15)
     else:
         log.info("No CALLING_APP_URL, so no alert email can be asked for.")
-
-
-def email_owner_directly(subject: str, text: str, post=None) -> bool:
-    """Email the owner through Resend's API, with no database (RESEND_API_KEY, EMAIL_FROM and
-    BOT_ALERT_TO as repository secrets). False, with a log line, when it can't."""
-    key, sender, to = (os.environ.get(k, "").strip() for k in ("RESEND_API_KEY", "EMAIL_FROM", "BOT_ALERT_TO"))
-    if not (key and sender and to):
-        log.error("No RESEND_API_KEY, EMAIL_FROM and BOT_ALERT_TO secrets, so the owner could not be emailed; GitHub's failure email is the alert.")
-        return False
-    import urllib.request
-
-    body = json.dumps({"from": sender, "to": [a.strip() for a in to.split(",") if a.strip()], "subject": subject[:200], "text": text}).encode()
-    headers = {"Authorization": f"Bearer {key}", "Content-Type": "application/json", "User-Agent": "leadfinder"}
-    req = urllib.request.Request("https://api.resend.com/emails", data=body, method="POST", headers=headers)
-    try:
-        if post:
-            post(req)
-        else:
-            urllib.request.urlopen(req, timeout=20).read()
-        log.info("The owner was emailed directly: %s", subject)
-        return True
-    except Exception as e:  # noqa: BLE001
-        log.error("The direct email to the owner failed too: %s", e)
-        return False
 
 
 if __name__ == "__main__":

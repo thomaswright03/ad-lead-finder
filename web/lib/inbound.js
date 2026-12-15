@@ -226,6 +226,7 @@ export async function handleInbound({ lead, phone, body, textId, send, from = ''
       `AI escalated to human: ${CRISIS_REASON}. Lead said: ${quote(body)}. ${sent ? 'The fixed text with 988 and 911 was sent.' : earlier ? 'They already got the fixed text with 988 and 911 in the last day, so it was not sent again.' : 'The fixed text with 988 and 911 was NOT sent.'} Please read this one now.`,
     );
     await mailOwner({
+      kind: 'crisis',
       subject: `READ NOW: ${lead.business} sent a text that reads like a crisis`,
       text: `${body}\n\n${sent ? 'They were sent the fixed text with 988 and 911.' : earlier ? 'They already got the fixed text with 988 and 911 in the last day.' : 'No text was sent to them.'}`,
     });

@@ -1,6 +1,9 @@
-// Emails to you: a lead agreed to buy by text (orderAgreedMail, sent from lib/bot.js when the
-// pay-link text goes out) or on a call (callOrderMail), a text that reads like a crisis, the daily
-// report and the monthly records reminder. One email goes to a customer: the pay link for an order
+// Emails to you (Thomas, 2026-12-15: "I only want to get an email to my personal email if somebody
+// pays"). The paid-order email comes from the order site, not from here. From this app only two still
+// go out: your sign-in code (you can't sign in without it) and a text that reads like a crisis.
+// Every other owner email (order agreed / pay link sent, daily report, records reminder, scheduled-job
+// alerts) is built but NOT sent: mailOwner drops any email whose kind is not in OWNER_KINDS. Those
+// things are still on the Bot page, the inbox and the status page. One email goes to a customer: the pay link for an order
 // they just placed on a call (payLinkMail, mailCustomer), because they asked for it. Not for ordinary replies or flagged bot texts: those are in
 // the inbox and on the Bot page. The "paid" email comes from the website, not from here.
 // Settings, real environment variables on this app:
@@ -18,10 +21,13 @@ const to = () =>
 
 export const mailOn = () => Boolean(process.env.RESEND_API_KEY && process.env.EMAIL_FROM && to().length);
 
-/** Sends one email to you. Never throws: an alert that fails must not undo what it reports. */
-/** @param {{ subject: string, text: string, html?: string }} mail */
-export async function mailOwner({ subject, text, html }, post = fetch) {
-  if (!mailOn()) return false;
+/** The only owner emails this app still sends. Anything else passed to mailOwner is dropped. */
+export const OWNER_KINDS = new Set(['sign-in', 'crisis']);
+
+/** Sends one email to you, only when its kind is in OWNER_KINDS. Never throws: an alert that fails must not undo what it reports. */
+/** @param {{ subject: string, text: string, html?: string, kind?: string }} mail */
+export async function mailOwner({ subject, text, html, kind = '' }, post = fetch) {
+  if (!OWNER_KINDS.has(kind) || !mailOn()) return false;
   try {
     const res = await post('https://api.resend.com/emails', {
       method: 'POST',

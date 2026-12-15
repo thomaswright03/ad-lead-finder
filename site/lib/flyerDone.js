@@ -94,7 +94,7 @@ export async function flyerDone(id, deps = {}) {
       told = `The customer could not be told about the delay (${order.email ? 'email is not set up' : 'no email address'}).`;
     }
     ({ subject, text } = urgentMail(order, told));
-    return { sent: await alert(subject, text), delivered: false };
+    return { sent: await alert(subject, text, 'paid-order-stuck'), delivered: false };
   }
 
   if (status === 'done') {
@@ -125,7 +125,8 @@ export async function flyerDone(id, deps = {}) {
       }
     }
   }
-  const sent = await alert(subject, `${text}\n\n${orders}`);
+  // Only a paid order that needs you is emailed; "it was emailed to the customer" is not (Thomas, 2026-12-15).
+  const sent = delivered || order.status !== 'paid' ? false : await alert(subject, `${text}\n\n${orders}`, 'paid-order-stuck');
   // What happened, in one line, for the flyer run's log (leadfinder/orders.py tell_site).
   return { sent, delivered, said: text.split('\n')[0].slice(0, 300) };
 }

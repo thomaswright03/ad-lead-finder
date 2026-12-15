@@ -37,6 +37,7 @@ export async function POST(req) {
         `Second payment for order ${orderNo(order)}: ${order.business}`,
         `Stripe says ${amount} was paid (checkout ${s.id}) for order ${orderNo(order)} (${order.business}), but that order was already paid${order.paidSession ? ` by checkout ${order.paidSession}` : order.paidBy ? ` (${order.paidBy})` : ''}.\n\n` +
           `The customer may have paid twice. Check both payments in Stripe and refund the extra one.\n\n${process.env.SITE_URL || ''}/orders`,
+        'payment-problem',
       );
       if (!told) return unsent('second payment', s.id);
     } else if (!order || (order.status !== 'paid' && order.checkoutId && !isOrdersCheckout(order, s.id))) {
@@ -44,6 +45,7 @@ export async function POST(req) {
       const told = await alertOwner(
         'Stripe payment not matched to an order',
         `Stripe says ${amount} was paid (checkout ${s.id}) for order "${id || '(none)'}", but ${order ? 'that order is waiting on a different checkout' : 'no such order was found'}, so nothing was marked paid and no flyer was started.\n\nOpen the payment in Stripe and the order on the Orders page, then use "Mark paid" if it is right.`,
+        'payment-problem',
       );
       if (!told) return unsent('payment not matched', s.id);
     }

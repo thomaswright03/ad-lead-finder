@@ -48,9 +48,10 @@ export async function orderPaid(order, paidBy, deps = {}) {
       `${[order.name, showPhone(order.phone), order.email].filter(Boolean).join(' · ')}${order.source === 'text' ? ' · ordered by text' : order.source === 'email' ? ' · ordered by email' : ''}\n` +
       `Sells: ${order.service}\n\n` +
       (started
-        ? 'The flyer is being made now. It is emailed to the customer as soon as it is made, and you get an email when that happens (or if it needs you).'
+        ? 'The flyer is being made now. It is emailed to the customer as soon as it is made, and you only get another email if it needs you.'
         : 'The flyer is made on the next daily run.') +
       `\n\n${site()}/orders`,
+    'paid',
   );
   return paid;
 }
