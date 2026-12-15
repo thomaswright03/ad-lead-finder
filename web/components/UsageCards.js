@@ -1,21 +1,68 @@
 import Link from 'next/link';
 import { fmtTime } from '@/lib/db';
-import { metaMaxAction } from '@/lib/settingsActions';
+import { claudeLoginAction, metaMaxAction } from '@/lib/settingsActions';
 import { PERIODS, featureName, roomAgainAt, short } from '@/lib/usageRules';
 
 /** @param {number | string | null | undefined} v */
 const n = (v) => Number(v || 0).toLocaleString('en-US');
 
 /**
- * Claude tokens used on the setup token, per period (Settings, "Usage").
- * @param {{ usage: Awaited<ReturnType<typeof import('@/lib/usage').claudeUsage>> | null, p: string }} props
+ * Which Claude login the scheduled jobs use: the setup token (default) or the Anthropic API key (owner only,
+ * Thomas 2026-12-12: "when I'm needing more usage, I can switch to the Anthropic key").
+ * @param {{ login: 'token' | 'api_key', saved: boolean }} props
  */
-export function ClaudeTokens({ usage, p }) {
+export function ClaudeLogin({ login, saved }) {
+  const key = login === 'api_key';
+  return (
+    <div className={`claude-login${key ? ' paid' : ''}`} id="claude-login">
+      <div className="claude-login-head">
+        <p>
+          <span className="muted">Claude runs on</span> <b>{key ? 'the Anthropic API key' : 'the setup token'}</b>
+          {saved ? <span className="muted"> · saved</span> : null}
+        </p>
+        <div className="seg" role="group" aria-label="Which Claude login to use">
+          <form action={claudeLoginAction}>
+            <input type="hidden" name="login" value="token" />
+            <button className={`btn${key ? '' : ' primary'}`} aria-pressed={!key} disabled={!key}>
+              Setup token
+            </button>
+          </form>
+          <form action={claudeLoginAction}>
+            <input type="hidden" name="login" value="api_key" />
+            <button className={`btn${key ? ' primary' : ''}`} aria-pressed={key} disabled={key}>
+              API key
+            </button>
+          </form>
+        </div>
+      </div>
+      <p className="muted">
+        {key ? (
+          <>
+            <b>Pay per use.</b> Every bot reply, flyer, screenshot read and Ask AI question is billed to your Anthropic account (the &ldquo;Paid on the API key&rdquo; figure
+            below). Switch back to the setup token when your Claude plan has room again.
+          </>
+        ) : (
+          <>
+            Uses your Claude plan&apos;s limits, no bill per call. If the plan runs out, switch to the API key: it needs the <code>ANTHROPIC_API_KEY</code> secret in GitHub
+            (ad-lead-finder, Settings, Secrets and variables, Actions).
+          </>
+        )}{' '}
+        The change applies from each job&apos;s next run. If the key is missing, runs stay on the setup token and say so in their log.
+      </p>
+    </div>
+  );
+}
+
+/**
+ * Claude tokens used, per period (Settings, "Usage"), with the login switch on top.
+ * @param {{ usage: Awaited<ReturnType<typeof import('@/lib/usage').claudeUsage>> | null, p: string, login?: 'token' | 'api_key', saved?: boolean }} props
+ */
+export function ClaudeTokens({ usage, p, login = 'token', saved = false }) {
   const label = PERIODS.find(([k]) => k === p)?.[1] ?? 'This month';
   return (
     <section className="card usage" id="tokens">
       <div className="usage-head">
-        <h2>Claude tokens</h2>
+        <h2>Claude</h2>
         <nav className="rs-range" aria-label="Period shown">
           {PERIODS.map(([k, name]) => (
             <Link
@@ -30,6 +77,7 @@ export function ClaudeTokens({ usage, p }) {
           ))}
         </nav>
       </div>
+      <ClaudeLogin login={login} saved={saved} />
       {!usage ? (
         <p className="notice">The token count could not be read just now. Reload the page.</p>
       ) : (
@@ -47,11 +95,21 @@ export function ClaudeTokens({ usage, p }) {
                 {short(usage.total.tokensIn)} in · {short(usage.total.tokensOut)} out
               </small>
             </div>
-            <div className="rs-kpi">
-              <span>Value at API prices</span>
-              <b>${usage.total.cost.toFixed(2)}</b>
-              <small>Claude Code&apos;s own figure, not a bill</small>
-            </div>
+            {usage.total.paidCalls ? (
+              <div className="rs-kpi">
+                <span>Paid on the API key</span>
+                <b>${usage.total.paid.toFixed(2)}</b>
+                <small>
+                  {n(usage.total.paidCalls)} calls billed · all use ${usage.total.cost.toFixed(2)} at API prices
+                </small>
+              </div>
+            ) : (
+              <div className="rs-kpi">
+                <span>Value at API prices</span>
+                <b>${usage.total.cost.toFixed(2)}</b>
+                <small>Claude Code&apos;s own figure, not a bill</small>
+              </div>
+            )}
           </div>
           {usage.rows.length ? (
             <table className="usage-table">
@@ -87,7 +145,7 @@ export function ClaudeTokens({ usage, p }) {
             <p className="empty">No Claude use recorded {p === 'all' ? 'yet' : `for ${label.toLowerCase()}`}.</p>
           )}
           <p className="muted">
-            Everything the setup token does: the text bot, making flyers, reading ad screenshots and Ask AI. Tokens in include the parts Claude re-reads from its cache.
+            Everything Claude does: the text bot, making flyers, reading ad screenshots and Ask AI. Tokens in include the parts Claude re-reads from its cache.
             {usage.since ? ` Counting since ${fmtTime(usage.since)}.` : ' Counting starts with the next run after this update.'}
           </p>
         </>

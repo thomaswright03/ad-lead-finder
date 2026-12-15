@@ -171,6 +171,8 @@ def record(
 
 
 def main() -> None:
+    from .pins import has_login
+
     ap = argparse.ArgumentParser(prog="leadfinder.runs")
     ap.add_argument("--job", required=True, choices=sorted(JOBS))
     ap.add_argument("--result", required=True, help="success, failure or cancelled (GitHub's job.status)")
@@ -179,8 +181,8 @@ def main() -> None:
     ap.add_argument(
         "--claude",
         choices=["set", "missing"],
-        default="set" if os.environ.get("CLAUDE_CODE_OAUTH_TOKEN", "").strip() else "missing",
-        help="whether the run had the Claude Code token (the status page's Claude row)",
+        default="set" if has_login() else "missing",
+        help="whether the run had a Claude login, the setup token or the API key (the status page's Claude row)",
     )
     args = ap.parse_args()
     logging.basicConfig(level=logging.INFO, format="%(message)s")

@@ -25,12 +25,26 @@ def test_a_json_answer_is_noted_and_handed_back_as_plain_text(monkeypatch):
     assert plain.stdout == "PROBLEMS: A\nnot json"
     assert usage.USAGE["flyer"] == {"calls": 2, "tokens_in": 2000, "tokens_out": 80, "cost_usd": 1.0}
     assert usage.pending() == {
-        "flyer": {"calls": 2, "tokens_in": 2000, "tokens_out": 80, "cost_usd": 1.0},
-        "reply": {"calls": 1, "tokens_in": 1000, "tokens_out": 40, "cost_usd": 0.5},
+        ("flyer", "token"): {"calls": 2, "tokens_in": 2000, "tokens_out": 80, "cost_usd": 1.0},
+        ("reply", "token"): {"calls": 1, "tokens_in": 1000, "tokens_out": 40, "cost_usd": 0.5},
     }
     with usage.path().open("a") as f:
         f.write('{"feature": "flyer", "calls": 1, "tok')  # a process killed mid-line
-    assert usage.pending()["flyer"]["calls"] == 2
+    assert usage.pending()[("flyer", "token")]["calls"] == 2
+
+
+def test_calls_on_the_api_key_are_noted_apart_from_the_setup_token(monkeypatch):
+    monkeypatch.setattr(usage, "USAGE", {})
+    monkeypatch.setenv("CLAUDE_LOGIN", "api_key")
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "sk-ant-test")
+    usage.note("reply", ANSWER)
+    monkeypatch.setenv("CLAUDE_LOGIN", "token")
+    usage.note("reply", ANSWER)
+    with usage.path().open("a") as f:
+        f.write('{"feature": "reply", "calls": 1, "cost_usd": 0.25}\n')  # noted before this change: the setup token
+    got = usage.pending()
+    assert got[("reply", "api_key")]["calls"] == 1 and got[("reply", "api_key")]["cost_usd"] == 0.5
+    assert got[("reply", "token")]["calls"] == 2
 
 
 @pytest.fixture

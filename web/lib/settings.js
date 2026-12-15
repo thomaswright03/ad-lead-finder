@@ -35,3 +35,18 @@ export const flyerHold = async () => (await read('flyer_email_hold')) === 'on';
 export const setFlyerHold = (on) => write('flyer_email_hold', on ? 'on' : 'off');
 export const restoreTested = () => read('backup_restore_tested');
 export const setRestoreTested = (day) => write('backup_restore_tested', `${day}T12:00:00-07:00`);
+
+// claude_login  which Claude login the scheduled jobs use (Settings > Usage, owner only):
+//               'token'   the Claude Code setup token (CLAUDE_CODE_OAUTH_TOKEN, the Claude plan's limits). The default.
+//               'api_key' the Anthropic API key (ANTHROPIC_API_KEY GitHub secret), pay per use, for more usage.
+//               Anything else counts as the setup token. Each job reads it at its start (leadfinder/pins.py).
+/** @param {unknown} value */
+export const claudeLoginValue = (value) =>
+  String(value ?? '')
+    .trim()
+    .toLowerCase() === 'api_key'
+    ? 'api_key'
+    : 'token';
+export const claudeLogin = async () => claudeLoginValue(await read('claude_login'));
+/** @param {'token' | 'api_key'} login */
+export const setClaudeLogin = (login) => write('claude_login', claudeLoginValue(login));

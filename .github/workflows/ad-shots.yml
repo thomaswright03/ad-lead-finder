@@ -38,6 +38,7 @@ jobs:
     env:
       DATABASE_URL: ${{ secrets.DATABASE_URL }}
       CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+      ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}  # only used when Settings > Usage says "API key" (pay per use)
       CALLING_APP_URL: https://lead-calls-parkless.vercel.app
     steps:
       - name: Note the start time
@@ -56,8 +57,8 @@ jobs:
           pip install -q --require-hashes -r requirements.txt
           waiting=$(python -m leadfinder.shots --check)
           echo "waiting=$waiting" >> "$GITHUB_OUTPUT"
-          if [ "$waiting" != "0" ] && [ -z "$CLAUDE_CODE_OAUTH_TOKEN" ]; then
-            echo "::error::$waiting screenshot text(s) are waiting, but the CLAUDE_CODE_OAUTH_TOKEN secret is missing, so they cannot be read."
+          if [ "$waiting" != "0" ] && [ -z "$CLAUDE_CODE_OAUTH_TOKEN$ANTHROPIC_API_KEY" ]; then
+            echo "::error::$waiting screenshot text(s) are waiting, but neither CLAUDE_CODE_OAUTH_TOKEN nor ANTHROPIC_API_KEY is set, so they cannot be read."
             exit 1
           fi
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
@@ -71,7 +72,7 @@ jobs:
           docker pull -q "$(python -c 'from leadfinder.enrich import MAPS_IMAGE; print(MAPS_IMAGE)')" \
             || echo "::warning::The Google Maps scraper image could not be pulled; screenshots without a phone go to No phone."
           python -m playwright install --with-deps chromium
-          env -u DATABASE_URL -u CLAUDE_CODE_OAUTH_TOKEN -u RESEND_API_KEY -u PEXELS_API_KEY npm install -g --silent "@anthropic-ai/claude-code@$(python -m leadfinder.pins cli)"   # pinned in claude.json
+          env -u DATABASE_URL -u CLAUDE_CODE_OAUTH_TOKEN -u ANTHROPIC_API_KEY -u RESEND_API_KEY -u PEXELS_API_KEY npm install -g --silent "@anthropic-ai/claude-code@$(python -m leadfinder.pins cli)"   # pinned in claude.json
       - name: Read the screenshots and add the leads
         if: steps.check.outputs.waiting != '0'
         run: python -m leadfinder.shots --summary output/shots-summary.json   # no flyers before payment (owner, 2026-12-08)

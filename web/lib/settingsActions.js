@@ -4,7 +4,7 @@ import { revalidatePath } from 'next/cache';
 import { endSessions, isPartner, requireAuth, requireOwner } from './auth';
 import { logPartner } from './partner';
 import { redirect } from 'next/navigation';
-import { setFlyerHold, setPaused, setRestoreTested } from './settings';
+import { setClaudeLogin, setFlyerHold, setPaused, setRestoreTested } from './settings';
 import { setMetaMax } from './usage';
 import { parseMax } from './usageRules';
 import { saveEmailTemplates } from './emailScripts';
@@ -128,4 +128,15 @@ export async function autoKnowAction(_prev, form) {
   await setAutoKnow(on, /** @type {any} */ (me)?.name || 'the owner');
   revalidatePath('/settings');
   return { ok: on ? 'Switched on.' : 'Paused.' };
+}
+
+/**
+ * Settings > Usage: which Claude login the bot, flyers, screenshots and Ask AI use from their next run.
+ * @param {FormData} form
+ */
+export async function claudeLoginAction(form) {
+  await requireOwner();
+  await setClaudeLogin(form.get('login') === 'api_key' ? 'api_key' : 'token');
+  revalidatePath('/settings');
+  redirect('/settings?login=saved#tokens');
 }

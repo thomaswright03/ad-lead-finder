@@ -32,6 +32,7 @@ jobs:
     env:
       DATABASE_URL: ${{ secrets.DATABASE_URL }}
       CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+      ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}  # only used when Settings > Usage says "API key" (pay per use)
       CALLING_APP_URL: https://lead-calls-parkless.vercel.app
     steps:
       - name: Note the start time
@@ -49,7 +50,7 @@ jobs:
             echo "::warning::The DATABASE_URL secret is missing, so there is no report."; exit 0
           fi
           pip install -q --require-hashes -r requirements.txt
-          if [ -n "$CLAUDE_CODE_OAUTH_TOKEN" ]; then env -u DATABASE_URL -u CLAUDE_CODE_OAUTH_TOKEN -u RESEND_API_KEY -u PEXELS_API_KEY npm install -g --silent "@anthropic-ai/claude-code@$(python -m leadfinder.pins cli)"; fi
+          if [ -n "$CLAUDE_CODE_OAUTH_TOKEN$ANTHROPIC_API_KEY" ]; then env -u DATABASE_URL -u CLAUDE_CODE_OAUTH_TOKEN -u ANTHROPIC_API_KEY -u RESEND_API_KEY -u PEXELS_API_KEY npm install -g --silent "@anthropic-ai/claude-code@$(python -m leadfinder.pins cli)"; fi
           python -m leadfinder.textbot --daily
       - name: Record the run (and email the owner if it failed)
         if: always()

@@ -1751,6 +1751,38 @@ main > section.rs-funnel {
   color: var(--ink);
   box-shadow: var(--shadow-sm);
 }
+/* Settings > Usage: which Claude login the jobs use (setup token or the pay-per-use API key). */
+.claude-login {
+  margin: var(--space-4) 0 0;
+  padding: var(--space-4);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+}
+.claude-login.paid {
+  border-color: var(--warn);
+  background: color-mix(in srgb, var(--warn) 8%, var(--card));
+}
+.claude-login-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+.claude-login-head p {
+  margin: 0;
+}
+.claude-login .seg {
+  display: flex;
+  gap: var(--space-2);
+}
+.claude-login .seg form {
+  margin: 0;
+}
+.claude-login > p.muted {
+  margin: var(--space-3) 0 0;
+  font-size: var(--fs-sm);
+}
 .usage-pair {
   display: grid;
   grid-template-columns: 1fr;
