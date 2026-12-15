@@ -109,8 +109,12 @@ def make_three(lead: dict, picture: bytes | None, *, build_all=None, own_photos=
 def queue_text(db, lead_id: int, *, made: bool, spanish: bool) -> None:
     """The text that carries the three (or the made-up examples), queued when the bot is On, else a draft."""
     body = (SAMPLES_TEXT_ES if spanish else SAMPLES_TEXT) if made else (FALLBACK_TEXT_ES if spanish else FALLBACK_TEXT)
+    tags = {t for (t,) in db.execute("select tag from lead_tags where lead_id = %s", (lead_id,)).fetchall()}
+    if "ai-opted-out" in tags:  # they said stop while the three were being made: nothing goes
+        return
     row = db.execute("select value from bot_settings where key = 'mode'").fetchone()
-    status = "queued" if row and row[0] == "on" else "draft"
+    # A person has this conversation (they said something the bot must not answer): a draft for them to send or not.
+    status = "queued" if row and row[0] == "on" and "ai-needs-human" not in tags else "draft"
     after = {"sampleFlyers": True} if made else {"pictures": True}
     db.execute(
         "insert into bot_drafts (lead_id, kind, body, status, after) values (%s, 'samples', %s, %s, %s::jsonb)",

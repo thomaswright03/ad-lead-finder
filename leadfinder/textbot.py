@@ -1368,6 +1368,14 @@ def work(db, *, ask=ask_claude, nudge=None, check=ask_handoff, phone: str = "", 
             **({"examples": trained} if trained else {}),
         }
         r = decide(business, texts, ask=(lambda b, t, about=about: ask(b, t, **about)) if about else ask, known_them=bool(about.get("intro")))
+        # Facebook Campaign 3.0 before their three samples go out (Thomas, 2026-12-14 7:24 PM): the bot says
+        # NOTHING. A stop or a text a person must read is still acted on (below); any ordinary reply is dropped,
+        # and the samples text that comes next answers them.
+        quiet = about.get("campaign") == "fbad3" and bool(about.get("intro")) and warming(texts)
+        if quiet and not r.handoff:
+            log.info("lead %s waits for its sample flyers: no reply", lead_id)
+            done["waiting_for_samples"] = done.get("waiting_for_samples", 0) + 1
+            continue
         if r.handoff == COULD_NOT_RUN and float(waited or 0) < GIVE_UP_AFTER_HOURS:
             # Our own breakdown, not something the lead said: the next run tries again.
             log.warning("reply for lead %s not written this time; the next run tries again", lead_id)

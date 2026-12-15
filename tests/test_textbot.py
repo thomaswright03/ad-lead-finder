@@ -1096,3 +1096,26 @@ def test_tapbacks_made_up_facts_and_where_from():
         assert "Arizona, in Tempe" in told
     for told in (tb.instructions("Pizza Station Co.", intro=True, warm=True), tb.instructions("Pizza Station Co.", intro=True, warm=True, campaign="fbad")):
         assert "A tapback" in told and "Never make up facts about them" in told
+
+
+class WaitDb(WarmDb):
+    """A Facebook Campaign 3.0 lead that said yes and texted "?" while its sample flyers are made."""
+
+    def execute(self, q, params=None):
+        if "from text_media m where m.text_id" in q:
+            rows = [("out", f"Hey, is this your facebook ad? {tb.AD_PICTURE_SENT}", 0), ("in", "Yes", 0), ("in", "?", 0)]
+            return type("Rows", (), {"fetchall": lambda s: rows, "fetchone": lambda s: rows[0]})()
+        if "select campaign from leads" in q:
+            return type("Rows", (), {"fetchall": lambda s: [("fbad3",)], "fetchone": lambda s: ("fbad3",)})()
+        return super().execute(q, params)
+
+
+def test_campaign_3_says_nothing_while_the_samples_are_made():
+    # Thomas, 2026-12-14 7:24 PM: no "This is Thomas, I'm making a few flyers" (or any question) before the three.
+    db = WaitDb(waited=0.1)
+    done = tb.work(db, ask=lambda b, t, **a: tb.Reply(text="This is Thomas. They'll be there in a few minutes."), nudge=None, check=lambda t: FINE)
+    assert done["replies"] == 0 and done["waiting_for_samples"] == 1
+    assert not [p for p in db.params if p and len(p) == 6 and p[1] == "reply"]
+    # A stop is still acted on.
+    db = WaitDb(waited=0.1)
+    assert tb.work(db, ask=lambda b, t, **a: tb.Reply(handoff="STOP"), nudge=None, check=lambda t: FINE)["stopped"] == 1
