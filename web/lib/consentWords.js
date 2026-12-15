@@ -148,8 +148,25 @@ export const AD2_OFFER_TEXT_ES =
   'Quiero que este anuncio llame la atención. Hago volantes animados para negocios, aquí tiene un ejemplo. Me encantaría hacerle uno para usted y su negocio. ¿Este sería un buen número de teléfono para ponerle? (si dice alto o stop, lo dejo en paz)';
 /** The one example that goes with that text 2: the Poster video (the first of the three). */
 export const AD2_EXAMPLE = 'intro-1.mp4';
-/** The ad campaigns (both start with a picture of the lead's own ad). @param {unknown} campaign */
-export const isAdCampaign = (campaign) => campaign === AD_CAMPAIGN || campaign === AD2_CAMPAIGN;
+
+/** Facebook Campaign 3.0 (Thomas, 2026-12-14): the same text 1. When they say the ad is theirs, text 2
+ *  says a flyer is being made (AD3_HOLD_TEXT, his OK 5:43 PM) and a run makes three Animated flyers for
+ *  THEIR business from their ad, each stamped SAMPLE (leadfinder/samples.py). About ten minutes later text
+ *  3 carries the three with AD3_SAMPLES_TEXT and the stop line; the bot then takes the order. Flyers for
+ *  a business that has not paid are made only here, only after their yes, and always stamped. */
+export const AD3_CAMPAIGN = 'fbad3';
+export const AD3_HOLD_TEXT = "Nice. Give me a few minutes, I'm making something for you.";
+export const AD3_HOLD_TEXT_ES = 'Qué bien. Deme unos minutos, le estoy preparando algo.';
+export const AD3_SAMPLES_TEXT = "Hey, I made this flyer for you. Is all the information on it right? Which of the 3 do you like best? (if you say stop, I'll leave you alone)";
+export const AD3_SAMPLES_TEXT_ES = 'Le hice este volante. ¿Está correcta toda la información? ¿Cuál de los 3 le gusta más? (si dice alto o stop, lo dejo en paz)';
+/** When the three could not be made: the three made-up examples instead, so nobody waits for nothing. */
+export const AD3_FALLBACK_TEXT =
+  "Here are a few I've made for other businesses. I'd make yours the same way. Which of these do you like best? (if you say stop, I'll leave you alone)";
+export const AD3_FALLBACK_TEXT_ES = 'Aquí tiene unos que hice para otros negocios. El suyo lo haría igual. ¿Cuál de estos le gusta más? (si dice alto o stop, lo dejo en paz)';
+/** Where a lead's own sample flyers are served for Twilio (app/api/sample). */
+export const SAMPLE_PATH = '/api/sample/';
+/** The ad campaigns (all start with a picture of the lead's own ad). @param {unknown} campaign */
+export const isAdCampaign = (campaign) => campaign === AD_CAMPAIGN || campaign === AD2_CAMPAIGN || campaign === AD3_CAMPAIGN;
 /** Text 1 of an ad campaign for a lead from this place ('craigslist' or anything else for Facebook). @param {string} platform @param {boolean} [spanish] */
 export const adFirstText = (platform, spanish = false) => {
   const cl = platform === 'craigslist';

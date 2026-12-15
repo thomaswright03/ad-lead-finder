@@ -40,7 +40,7 @@ export default async function CantText() {
         <h1>Can&apos;t text</h1>
         <p className="muted">
           Texts can&apos;t reach these numbers (a landline, an office internet phone, or a text to it bounced), so they are kept out of Call today. If you get a cell number for
-          one, put it in the lead&apos;s details and the lead goes back to Call today.
+          one, put it in the lead&apos;s details and the lead goes back to Call today once the line check says cell phone (within the hour).
         </p>
         {leads.length === 0 ? (
           <p className="empty">No open leads with a number texts can&apos;t reach.</p>

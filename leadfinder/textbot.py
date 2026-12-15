@@ -45,7 +45,7 @@ from pathlib import Path
 from typing import Any
 
 from . import usage
-from .botprompts import AD2_EXAMPLES, FACTS, FB_AD, FIRST_ANSWER, HANDOFF_CHECK, INTRO_EXAMPLES, REVIEW, SYSTEM, TEXT_2_EXAMPLES, TRAINING, TWO_EXAMPLES, WARM_UP
+from .botprompts import AD2_EXAMPLES, AD3_EXAMPLES, AD3_WAIT, FACTS, FB_AD, FIRST_ANSWER, HANDOFF_CHECK, INTRO_EXAMPLES, REVIEW, SYSTEM, TEXT_2_EXAMPLES, TRAINING, TWO_EXAMPLES, WARM_UP
 from .botsql import (
     DIGITS,
     NEED_HELLO,
@@ -245,6 +245,8 @@ AD_PICTURE_SENT = "[a picture of their own ad was sent with this text]"
 INTRO_PICTURES_SENT = "[3 examples sent with this text: three short videos of Animated flyers, each a different animation]"
 # Text 2 of Facebook Campaign 2.0 (Thomas, 2026-12-14) carries ONE example: the first video, the Poster.
 ONE_EXAMPLE_SENT = "[1 example sent with this text: a short video of an Animated flyer]"
+# Facebook Campaign 3.0 (Thomas, 2026-12-14): the three sample flyers made for THEIR business (web/app/api/sample).
+SAMPLES_SENT = "[3 sample flyers sent with this text: three short videos of Animated flyers made for THEIR business from their ad, each stamped SAMPLE; flyer 1, 2 and 3 in that order]"
 
 
 def after_hello(name: str | None = None) -> str:
@@ -271,6 +273,15 @@ def got_two(texts) -> bool:
     return any(d == "out" and (PICTURES_SENT in b or "two examples of what we make" in b or "dos ejemplos de lo que hacemos" in b) for d, b in texts)
 
 
+def examples_for(campaign: str | None, intro: bool, two: bool) -> str:
+    """What the bot is told about the examples (or sample flyers) this lead was sent."""
+    if campaign == "fbad3":
+        return AD3_EXAMPLES
+    if campaign == "fbad2":
+        return AD2_EXAMPLES
+    return INTRO_EXAMPLES if intro else TWO_EXAMPLES if two else TEXT_2_EXAMPLES
+
+
 def facts(code: str | None = None, intro: bool = False, two: bool = False, campaign: str | None = None) -> str:
     """code: the promo code this lead was given (the own code of the person whose lead it is).
     intro: their first text was the owner's "I know them" intro with three Animated examples.
@@ -281,7 +292,7 @@ def facts(code: str | None = None, intro: bool = False, two: bool = False, campa
         code=code or PROMO_CODE,
         percent=PROMO_PERCENT,
         help=HELP_EMAIL,
-        examples=(AD2_EXAMPLES if campaign == "fbad2" else INTRO_EXAMPLES if intro else TWO_EXAMPLES if two else TEXT_2_EXAMPLES).format(sender=SENDER, site=SITE),
+        examples=examples_for(campaign, intro, two).format(sender=SENDER, site=SITE),
         **{key(k): price for k, (_, price) in PACKAGES.items()},
         **{"f_" + key(k): full for k, (_, full) in FULL.items()},
     )
@@ -703,7 +714,7 @@ SHOWED_EXAMPLES = re.compile(r"which of these|do you like best|sticks? out|stand
 def warming(texts: list[tuple[str, str]]) -> bool:
     """True while an "I know them" conversation is still in its warm-up (Thomas, 2026-12-12): none of
     our texts has shown the three examples yet. Leads that got the older intro with videos never are."""
-    return not any(d == "out" and (INTRO_PICTURES_SENT in b or PICTURES_SENT in b or ONE_EXAMPLE_SENT in b or SHOWED_EXAMPLES.search(b)) for d, b in texts)
+    return not any(d == "out" and (INTRO_PICTURES_SENT in b or PICTURES_SENT in b or ONE_EXAMPLE_SENT in b or SAMPLES_SENT in b or SHOWED_EXAMPLES.search(b)) for d, b in texts)
 
 
 def instructions(
@@ -719,6 +730,8 @@ def instructions(
 ) -> str:
     """Everything the bot is told before it writes a reply. intro: the lead got the owner's "I know them" intro.
     two: the lead got the older two examples. warm: an "I know them" lead still in the warm-up chat."""
+    if warm and campaign == "fbad3":  # their sample flyers are being made: a short answer while they wait
+        return AD3_WAIT.format(name=first_name(SENDER) or "Thomas", business=business, known=known(trade, ad, phone))
     if warm and campaign == "fbad":
         return FB_AD.format(sender=SENDER, name=first_name(SENDER) or "Thomas", business=business, known=known(trade, ad, phone))
     if warm:
@@ -1153,6 +1166,8 @@ def sent_marker(pictures) -> str:
     pictures = pictures if isinstance(pictures, list) else [pictures]
     if all("/api/adpic/" in str(p) for p in pictures):  # text 1 of the Facebook ad campaign: their own ad, not our examples
         return AD_PICTURE_SENT
+    if all("/api/sample/" in str(p) for p in pictures):  # Facebook Campaign 3.0: their own three, stamped
+        return SAMPLES_SENT
     if len(pictures) == 1 and str(pictures[0]).endswith("/intro-1.mp4"):  # Facebook Campaign 2.0's one example
         return ONE_EXAMPLE_SENT
     return INTRO_PICTURES_SENT if any("/intro-" in str(p) for p in pictures) else PICTURES_SENT
@@ -1191,12 +1206,12 @@ def phone_for(db, lead_id: int) -> dict:
 
 
 def campaign_for(db, lead_id: int) -> dict:
-    """{"campaign": "fbad"} or "fbad2" for a lead in a Facebook ad campaign (leads.campaign, Thomas 2026-12-12 and 12-14), else {}."""
+    """{"campaign": "fbad"}, "fbad2" or "fbad3" for a lead in a Facebook ad campaign (leads.campaign, Thomas 2026-12-12 and 12-14), else {}."""
     try:
         row = db.execute("select campaign from leads where id = %s", (lead_id,)).fetchone()
     except Exception:  # noqa: BLE001  an older database without the column: the usual campaign
         return {}
-    return {"campaign": row[0]} if row and row[0] in ("fbad", "fbad2") else {}
+    return {"campaign": row[0]} if row and row[0] in ("fbad", "fbad2", "fbad3") else {}
 
 
 def intro_for(db, lead_id: int) -> bool:
@@ -1548,6 +1563,15 @@ def main() -> None:
     done.update(work_emails(db, ask=lambda b, e, **about: ask_email(b, e, **about, **kw)) if not phone else {})
     log.info("%s", done)
     log.info("Claude use: %s", usage_line())
+    if app and not ref and not phone:
+        # The hourly run also line-checks leads added since (imports, screenshots, anything the searches
+        # missed), so they reach Call today within the hour: only confirmed cell phones go there (2026-12-14).
+        from .refill import look_up_lines
+
+        try:
+            look_up_lines(db, app, rounds=2)
+        except Exception as e:  # noqa: BLE001
+            log.warning("line check: %s", e)
     queued_email = db.execute("select 1 from emails where direction = 'out' and status = 'queued' limit 1").fetchone()
     # Checked again here: the run may have taken a while, and the switch may have been pressed meanwhile.
     # What was written stays queued; the app sends nothing while paused either (web/lib/bot.js).

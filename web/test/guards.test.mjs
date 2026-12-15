@@ -28,6 +28,7 @@ test('the proxy lets through only the public list without a sign-in cookie', () 
     '/icon.png',
     '/examples/intro-1.mp4', // the videos texted to leads: Twilio fetches them with no sign-in
     '/api/adpic/abc', // a lead's own Facebook ad picture, texted to them: Twilio fetches it with no sign-in
+    '/api/sample/abc', // a Facebook Campaign 3.0 lead's own sample flyer, texted to them: the same
   ]) {
     assert.equal(gate(p, undefined), 'pass', p);
   }
@@ -71,8 +72,9 @@ test('every page and route that is not public checks the sign-in itself', () => 
 const DELEGATES = { '/': 'components/Queue.js', '/messages': 'components/Queue.js' };
 // Public pages that only show a form: the action behind each form does the checking. And the picture
 // of a lead's own Facebook ad for Twilio (app/api/adpic): only by its long random token, only for a lead
-// in the Facebook ad campaign, and it is the ad the business itself shows the public.
-const OPEN_PAGES = ['/login', '/owner', '/forgot', '/admin/login', '/api/adpic/x'];
+// in the Facebook ad campaign, and it is the ad the business itself shows the public. And a sample flyer
+// made for one Facebook Campaign 3.0 lead (app/api/sample): the same, by token, that campaign only, stamped.
+const OPEN_PAGES = ['/login', '/owner', '/forgot', '/admin/login', '/api/adpic/x', '/api/sample/x'];
 
 test('every server action checks who is calling before it does anything', () => {
   const files = [...walk(join(root, 'app')), ...walk(join(root, 'lib'))].filter((f) => f.endsWith('.js') && /^\s*'use server';/.test(readFileSync(f, 'utf8')));

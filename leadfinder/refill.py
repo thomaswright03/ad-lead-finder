@@ -149,6 +149,37 @@ def ask(db, app: str) -> dict | None:
         return None
 
 
+def look_up_lines(db, app: str, rounds: int = 5) -> int:
+    """Asks the calling app to line-check new leads now (web/lib/refill.js, 60 numbers a call, $0.008 each,
+    once ever), so a lead found by this run reaches Call today within minutes: only confirmed cell phones go
+    there (Thomas, 2026-12-14). Asks again while a call used its whole batch, at most `rounds` times. Never
+    raises: leads not checked now are checked by the next run. Returns how many numbers were checked."""
+    total = 0
+    for _ in range(max(rounds, 0)):
+        answer = ask(db, app)
+        if not answer or answer.get("paused"):
+            break
+        n = int(answer.get("looked_up") or 0)
+        total += n
+        if n < 60:
+            break
+    log.info("Line check: %d new numbers checked with Twilio Lookup.", total)
+    return total
+
+
+def look_up_after_run() -> None:
+    """For the end of a lead search: line-check what it found, when the calling app can be reached."""
+    app = os.environ.get("CALLING_APP_URL", "").strip()
+    if not app or not os.environ.get("DATABASE_URL", "").strip():
+        return
+    try:
+        from .pgstore import Reconnecting, database_url
+
+        look_up_lines(Reconnecting(database_url()), app)
+    except Exception as e:  # noqa: BLE001  the leads are saved; the next run checks them
+        log.warning("line check after the run: %s", e)
+
+
 def main() -> None:
     import argparse
 
