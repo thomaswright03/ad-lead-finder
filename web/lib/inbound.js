@@ -482,6 +482,19 @@ export async function applyReadings({ send, phone = '' } = {}) {
         lead.id,
         `They answered the first text with ${quote(body)}, so they did not follow it. ${res && 'ok' in res && res.ok ? `The bot answered "${again}"${pictures.length ? ' with the ad picture again' : ''}` : `The bot would answer "${again}" (not sent: the bot is not On)`} and reads their next answer the same way.`,
       );
+    } else if (CONFUSED.test(body.trim()) && !(await askedAgain(lead.id))) {
+      // "?" to "Hey, is this your Craigslist ad?" (Mobile Mechanic, 2026-12-14) went to a person. They
+      // get who we are and which ad (with the ad picture again), once; a second "?" goes to a person.
+      const [own] = await sql`select owner from leads where id = ${lead.id}`.catch(logged('applyReadings: owner', []));
+      const spanish = isSpanish(body) || isSpanishAsk(claimed.wording);
+      const again = confusedAgain(claimed.wording, lead.business, claimed.asked_by, own?.owner, { spanish });
+      const token = isAdAsk(claimed.wording) ? await adPictureToken(lead).catch(logged('applyReadings: adPictureToken', '')) : '';
+      const pictures = token ? [adPictureUrl(token)] : [];
+      const res = mode === 'on' ? await deliver(lead.id, again, { by: 'Bot', apology: true, pictures, ...(send && { send }) }) : null;
+      await addNote(
+        lead.id,
+        `They answered the first text with ${quote(body)}, so they did not follow it. ${res && 'ok' in res && res.ok ? `The bot answered "${again}"${pictures.length ? ' with the ad picture again' : ''}` : `The bot would answer "${again}" (not sent: the bot is not On)`} and reads their next answer the same way.`,
+      );
     } else if (label === 'asks_back' && !(await askedAgain(lead.id))) {
       // "Is this Michael?" (California Custom Electric, 2026-12-12): our first name and the question
       // again, once. Their next answer is read like the first one.
