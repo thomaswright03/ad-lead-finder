@@ -56,6 +56,12 @@ AD3_SAMPLES_TRIAL = (
 )
 AD3_SAMPLES_TRIAL_ES = "Hola, soy {name}. Hago volantes animados para negocios locales, así que le hice estos 3 con su anuncio. ¿Cuál le gusta más? (si dice alto o stop, lo dejo en paz)"
 AD3_SAMPLES = [f"/api/sample/{n}" for n in (1, 2, 3)]  # stand-ins on this page: the three example videos
+# Trial (Thomas's screenshot, 2026-12-14 10:17 PM: "?" to text 1 was left for a person): a confused first
+# answer gets ONE fixed text that says who is texting and which ad, with the picture again. A second
+# confused answer still goes to a person.
+CONFUSED = re.compile(r"^\W*$|^\W*(what|what ad|which ad|what do you mean|wdym|huh|hm+|no veo nada|qu[eé]|cu[aá]l anuncio|qu[eé] anuncio)\W*$", re.I)
+AD_AGAIN = 'It\'s {name}. I saw your ad on {where}, the one that says "{ad}". Is that yours?'
+AD_AGAIN_ES = 'Soy {name}. Vi su anuncio en {where}, el que dice "{ad}". ¿Es suyo?'
 TEST_PHONE = "4805550101"  # the pretend number this lead texts from
 SOFT_NO = re.compile(r"\bi'?m (alright|all right|ok|okay|fine)\b|\bno,? (thanks|thank you)\b|\bneither\b", re.I)
 ASKS_WHO = re.compile(r"\bwho('?s| is| are| dis| this)?\b|\bqui[eé]n\b", re.I)
@@ -275,6 +281,22 @@ class Lab:
                 why = other[0] if other and not tb.says_no(body) else "answered the first text with a no or wrong number"
                 self.hand_over(why, body)
                 self.event(f"Handed to you: {why}. Nothing more is sent. Decided by fixed rules, no AI.", "warn")
+                return
+            if self.flow == "ad3" and CONFUSED.match(body) and not getattr(self, "asked_again", False):
+                self.asked_again = True
+                name = tb.first_name(os.environ.get("TEXT_SENDER") or "Thomas") or "Thomas"
+                spanish = self.spanish_first or is_spanish(body)
+                again = (AD_AGAIN_ES if spanish else AD_AGAIN).format(name=name, where="Craigslist" if self.source == "craigslist" else "Facebook", ad=tb.short_name(self.business))
+                self.items.append(
+                    {
+                        "kind": "out",
+                        "body": again,
+                        "label": "They did not understand text 1: who is texting and which ad, with the picture again. Trial wording, fixed, no AI.",
+                        "seconds": None,
+                        "pictures": [],
+                        "adpic": True,
+                    }
+                )
                 return
             if self.flow in ("know", "ad3") and not self.read_answer(body):
                 return
