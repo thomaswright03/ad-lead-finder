@@ -5,19 +5,20 @@ from __future__ import annotations
 from collections import Counter
 from dataclasses import dataclass, field
 
-from .enrich import ALLOWED_CATEGORIES, BLOCKED_CATEGORIES, check_category
+from .enrich import ALLOWED_CATEGORIES, BLOCKED_CATEGORIES, _matches, check_category
 from .names import BUSINESS_WORDS, PERSONAL_CATEGORIES, looks_like_person
 from .parse import Ad
 
 
 @dataclass
 class FilterConfig:
-    min_days_running: int = 7  # longest-running active ad must be up this long (a week: it is paying)
-    max_active_ads_per_page: int = 9  # fewer than 10 active ads; dropped at 10+
+    # 0 and 0 = no check on how long the ad has been running (Thomas, 2026-12-14: filter removed).
+    min_days_running: int = 0  # longest-running active ad must be up this long
+    max_active_ads_per_page: int = 14  # fewer than 15 active ads; dropped at 15+
     allow_video: bool = True  # owner, 2026-12-08: a company running video ads still qualifies (False skips them)
-    max_page_likes: int = 5000
+    max_page_likes: int = 15000
     require_image: bool = True
-    max_days_running: int = 730  # skip companies whose longest ad is older than this (two years)
+    max_days_running: int = 0  # skip companies whose longest ad is older than this (0 = no limit)
     skip_personal_pages: bool = True  # drop pages named only a person's name ("Liz Garcia")
     # Added to the built-in lists in leadfinder/names.py, to tune the person check.
     extra_person_categories: list[str] = field(default_factory=list)
@@ -43,6 +44,12 @@ class FilterConfig:
     recheck_after_days: int = 30
 
     def is_person(self, ad: Ad) -> bool:
+        # A page named like a person but filed under a service trade ("Mike Johnson", category "Plumbing
+        # service") is a one-man business, not a person: kept (2026-12-14: 135 of 680 ads were dropped as
+        # a person's name, the second biggest loss after companies already checked).
+        allowed = ALLOWED_CATEGORIES + self.extra_allowed_categories
+        if any(_matches(c.strip().lower(), allowed) for c in ad.page_categories or [] if c):
+            return False
         return looks_like_person(
             ad.page_name,
             ad.page_categories,
@@ -85,10 +92,10 @@ def prefilter(ads: list[Ad], cfg: FilterConfig, all_ads: list[Ad] | None = None,
                 reasons["video only, video ads off" if ad.has_video else "no image"] += 1
                 continue
         days = ad.days_running
-        if days is None or days < cfg.min_days_running:
+        if cfg.min_days_running and (days is None or days < cfg.min_days_running):
             reasons[f"running < {cfg.min_days_running} days"] += 1
             continue
-        if days > cfg.max_days_running:
+        if cfg.max_days_running and days is not None and days > cfg.max_days_running:
             reasons[f"running > {cfg.max_days_running} days"] += 1
             continue
         if counts.get(ad.page_id, 1) > cfg.max_active_ads_per_page:
@@ -132,7 +139,7 @@ def check_page(page_ads: list[Ad], cfg: FilterConfig) -> tuple[str, str] | None:
     longest = max(a.days_running or 0 for a in active)
     if longest < cfg.min_days_running:
         return "ads too new", f"longest ad up {longest} days"
-    if longest > cfg.max_days_running:
+    if cfg.max_days_running and longest > cfg.max_days_running:
         return f"running > {cfg.max_days_running} days", f"longest ad up {longest} days"
     return None
 
