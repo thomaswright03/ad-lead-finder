@@ -5,7 +5,7 @@ from __future__ import annotations
 from collections import Counter
 from dataclasses import dataclass, field
 
-from .enrich import ALLOWED_CATEGORIES, BLOCKED_CATEGORIES, check_category
+from .enrich import ALLOWED_CATEGORIES, BLOCKED_CATEGORIES, _matches, check_category
 from .names import BUSINESS_WORDS, PERSONAL_CATEGORIES, looks_like_person
 from .parse import Ad
 
@@ -13,9 +13,9 @@ from .parse import Ad
 @dataclass
 class FilterConfig:
     min_days_running: int = 7  # longest-running active ad must be up this long (a week: it is paying)
-    max_active_ads_per_page: int = 9  # fewer than 10 active ads; dropped at 10+
+    max_active_ads_per_page: int = 14  # fewer than 15 active ads; dropped at 15+
     allow_video: bool = True  # owner, 2026-12-08: a company running video ads still qualifies (False skips them)
-    max_page_likes: int = 5000
+    max_page_likes: int = 15000
     require_image: bool = True
     max_days_running: int = 730  # skip companies whose longest ad is older than this (two years)
     skip_personal_pages: bool = True  # drop pages named only a person's name ("Liz Garcia")
@@ -43,6 +43,12 @@ class FilterConfig:
     recheck_after_days: int = 30
 
     def is_person(self, ad: Ad) -> bool:
+        # A page named like a person but filed under a service trade ("Mike Johnson", category "Plumbing
+        # service") is a one-man business, not a person: kept (2026-12-14: 135 of 680 ads were dropped as
+        # a person's name, the second biggest loss after companies already checked).
+        allowed = ALLOWED_CATEGORIES + self.extra_allowed_categories
+        if any(_matches(c.strip().lower(), allowed) for c in ad.page_categories or [] if c):
+            return False
         return looks_like_person(
             ad.page_name,
             ad.page_categories,

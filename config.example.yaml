@@ -442,12 +442,13 @@ filters:
   # long without a change is exactly the tired ad we sell a new one against; 300 days dropped them.
   min_days_running: 7           # its longest-running ad has been up this many days (it's paying)
   max_days_running: 730         # ...but not longer than this
-  max_active_ads_per_page: 9    # it runs fewer than 10 ads (was fewer than 5; Thomas, 2026-12-08)
+  max_active_ads_per_page: 14   # it runs fewer than 15 ads (was 10, before that 5; Thomas, 2026-12-14: more Meta leads)
   allow_video: true             # video ads are fine (false: skip companies running any video ad)
-  max_page_likes: 5000
+  max_page_likes: 15000         # was 5000 (2026-12-14: 81 of 680 ads dropped for > 5000 likes)
   require_image: true           # an ad needs a picture (a video's preview frame counts); with allow_video a video-only ad is kept anyway
   # Pages named only a person's name, like "Liz Garcia" or "Mike Johnson" (lists in leadfinder/names.py).
   # A name that looks like a business is kept: "Mike's Plumbing", "Johnson Pool Care", "Mike Johnson LLC".
+  # So is a person-named page filed under a service trade ("Mike Johnson", category "Plumbing service").
   skip_personal_pages: true
   extra_person_categories: []   # more Facebook categories that mean "a person"
   extra_business_words: []      # more words that mean "a business" (e.g. "lashes")

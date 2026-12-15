@@ -165,7 +165,7 @@ def _page(*specs):
 def test_page_check_rules():
     from leadfinder.filters import check_page
 
-    cfg = FilterConfig()  # fewer than 10 ads, no video, longest ad up 7-730 days
+    cfg = FilterConfig(max_active_ads_per_page=9)  # fewer than 10 ads, no video, longest ad up 7-730 days
     assert check_page(_page((30, False, 1), (5, False, 1)), cfg) is None  # 2 ads, oldest 30 days
     assert check_page(_page((30, False, 1), (20, False, 2), (15, False, 2)), cfg) is None  # 5 ads: now fine
     assert check_page(_page((30, False, 4), (20, False, 3), (15, False, 2)), cfg) is None  # 9 ads: the most allowed
@@ -179,6 +179,9 @@ def test_page_check_rules():
     assert check_page(_page((730, False, 1)), cfg) is None  # two years is the most
     assert check_page(_page((731, False, 1)), cfg) == ("running > 730 days", "longest ad up 731 days")
     assert check_page([], cfg)[0] == "couldn't load its ads"
+    # Since 2026-12-14 the default allows up to 14 ads.
+    assert check_page(_page((30, False, 4), (20, False, 4), (15, False, 2)), FilterConfig()) is None
+    assert check_page(_page((30, False, 15)), FilterConfig())[0] == "too many ads"
 
 
 def test_no_ai_run_lists_page_check_passes_and_remembers_failures(tmp_path, monkeypatch):
@@ -1346,3 +1349,16 @@ def test_area_code_searches_written_as_numbers_stay_text():
     assert city_of(480.0, ["Phoenix"]) == ""
     prod = build_queries(yaml.safe_load((Path(__file__).parent.parent / "config.example.yaml").read_text()))
     assert "480." in prod and "480-" in prod and "(480)" in prod and "480.0" not in prod
+
+
+def test_a_person_named_page_filed_under_a_trade_is_a_business():
+    """2026-12-14: 135 of 680 ads were dropped as a person's name; a one-man plumber is a lead."""
+    from dataclasses import replace
+
+    from leadfinder.filters import FilterConfig as FC
+
+    base = ads()[0]
+    plumber = replace(base, page_name="Mike Johnson", page_categories=["Plumbing Service"])
+    person = replace(base, page_name="Mike Johnson", page_categories=["Public figure"])
+    assert not FC().is_person(plumber)
+    assert FC().is_person(person)
