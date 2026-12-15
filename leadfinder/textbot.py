@@ -28,6 +28,7 @@ saved; the lead is handed to you instead.
 from __future__ import annotations
 
 import argparse
+import gzip
 import hashlib
 import json
 import logging
@@ -1011,13 +1012,34 @@ def pay_link(order_id: str) -> str:
     return f"{SITE}/pay/{order_id}"
 
 
-def order_text(business: str, order: dict, order_id: str, code: str | None = None, spanish: bool = False) -> str:
+# The speed guarantee (Thomas, 2026-12-15): only on the pay-link text of a Facebook Campaign 3.0 order bought
+# as one (or all three) of the sample flyers that business was sent, unchanged (bought_samples). That flyer
+# is already made, so paying only takes the stamp off and emails it: minutes. Any other order is made after
+# payment and can wait hours for a photo, so it never carries this line.
+GUARANTEE = "Pay today and it's in your inbox within the hour, or your money back"
+GUARANTEE_3 = "Pay today and they're in your inbox within the hour, or your money back"
+GUARANTEE_ES = "Pague hoy y lo tiene en su correo en menos de una hora, o le devolvemos su dinero"
+GUARANTEE_3_ES = "Pague hoy y los tiene en su correo en menos de una hora, o le devolvemos su dinero"
+
+
+def order_text(business: str, order: dict, order_id: str, code: str | None = None, spanish: bool = False, guarantee: bool = False) -> str:
     """The text that goes out once an order is taken: what, how much, and where to pay. Short, with no
     code and no tax (Thomas, 2026-12-11): the pay page shows the tax before they pay, and the promo
-    (the person's own code too, ``code``) is already on the order. Thomas's wording."""
+    (the person's own code too, ``code``) is already on the order. Thomas's wording. ``guarantee``: the
+    order is their own sample flyer as they saw it, so the one-hour promise goes with it (GUARANTEE)."""
     name, price = PACKAGES[order["package"]]
     three = order["package"].endswith("-3")
     business = (order.get("businessName") or "").strip() or business  # the name they gave for the flyer, when they gave one
+    if guarantee and spanish:
+        return (
+            f"{'Sus volantes están hechos y listos' if three else 'Su volante está hecho y listo'}: {name} para {short_name(business, 60)}, "
+            f"${price} ({PROMO_PERCENT}% de descuento). {'Van' if three else 'Va'} a {order['email']}. {GUARANTEE_3_ES if three else GUARANTEE_ES}: {pay_link(order_id)}"
+        )
+    if guarantee:
+        return (
+            f"{'Your flyers are' if three else 'Your flyer is'} made and ready to go: {name} for {short_name(business, 60)}, ${price} ({PROMO_PERCENT}% off). "
+            f"{'They go' if three else 'It goes'} to {order['email']}. {GUARANTEE_3 if three else GUARANTEE}: {pay_link(order_id)}"
+        )
     if spanish:
         return (
             f"{'Sus volantes están hechos y listos' if three else 'Su volante está hecho y listo'}: {name} para {short_name(business, 60)}, "
@@ -1475,9 +1497,42 @@ def intro_for(db, lead_id: int) -> bool:
 EXT = {"image/jpeg": "jpg", "image/png": "png", "image/webp": "webp", "image/gif": "gif"}
 
 
-def make_order(db, lead_id: int, order: dict, *, download=None, code: str | None = None, source: str = "text") -> str:
+def bought_samples(db, lead_id: int, order: dict, texts: list[tuple[str, str]], campaign: str | None) -> list[int]:
+    """Which of their own sample flyers a Facebook Campaign 3.0 text order buys AS THEY SAW THEM: [n] for the
+    one they picked, [1, 2, 3] for the 3-pack, [] when the order must be made the usual way. The flyer run
+    then delivers those unstamped, never made again (orders.from_samples), which is what makes the one-hour
+    promise safe to give (GUARANTEE).
+
+    [] whenever the order says anything the samples may not show: another flyer phone, another business
+    name, a deal, a price, a note, or a website that is not on the flyer. Then the flyer is made with it."""
+    if campaign != "fbad3" or not any(d == "out" and SAMPLES_SENT in b for d, b in texts):
+        return []
+    package, styles = order.get("package"), order.get("styles") or []
+    if package == "animated-3":
+        picks = [1, 2, 3]
+    elif package == "animated" and len(styles) == 1 and styles[0] in BOT_STYLES:
+        picks = [BOT_STYLES.index(styles[0]) + 1]
+    else:
+        return []
+    business, phone = db.execute("select business, phone from leads where id = %s", (lead_id,)).fetchone()
+    same = lambda a, b: re.sub(r"\W", "", str(a or "").lower()) == re.sub(r"\W", "", str(b or "").lower())
+    if flyer_phone(order.get("flyerPhone", ""), phone or "") != re.sub(r"\D", "", phone or "")[-10:]:
+        return []
+    if (order.get("businessName") and not same(order["businessName"], business)) or any(str(order.get(k) or "").strip() for k in ("deal", "priceInfo", "notes")):
+        return []
+    kept = {int(n): bytes(c) for n, c in db.execute("select n, clean from sample_flyers where lead_id = %s and clean is not null", (lead_id,)).fetchall()}
+    if any(n not in kept for n in picks):
+        return []
+    site = re.sub(r"^(https?://)?(www\.)?", "", str(order.get("website") or "").strip().lower()).rstrip("/")
+    if site and any(site not in gzip.decompress(kept[n]).decode(errors="replace").lower() for n in picks):
+        return []
+    return picks
+
+
+def make_order(db, lead_id: int, order: dict, *, download=None, code: str | None = None, source: str = "text", samples: list[int] | None = None) -> str:
     """Saves an order taken by text (or by email: source "email") as an unpaid order, the same shape the website's order form
-    saves, with the pictures they texted and (when we have it) their current ad. Returns its id."""
+    saves, with the pictures they texted and (when we have it) their current ad. Returns its id.
+    ``samples``: the sample flyers it is bought as (bought_samples); the flyer run delivers those unstamped."""
     business, phone, city, ad_url = db.execute("select business, phone, city, ad_image_url from leads where id = %s", (lead_id,)).fetchone()
     oid = new_order_id()
     name, price = PACKAGES[order["package"]]
@@ -1509,6 +1564,8 @@ def make_order(db, lead_id: int, order: dict, *, download=None, code: str | None
         "leadId": str(lead_id),
         "adFiles": [],
         "photoFiles": [],
+        # Their own sample flyer(s), delivered unstamped and never made again; with them goes the one-hour promise.
+        **({"samples": samples, "guarantee": "1 hour"} if samples else {}),
     }
     db.execute("insert into orders (id, status, data) values (%s, 'unpaid', %s)", (oid, json.dumps(data)))
     files = [("photo", mt, bytes(blob)) for mt, blob in db.execute("select media_type, data from text_media where lead_id = %s order by id desc limit 4", (lead_id,)).fetchall()]
@@ -1616,13 +1673,16 @@ def quiet_order(db, lead_id: int, business: str, texts: list[tuple[str, str]], s
     """Quiet for a day on "one flyer or three?": the order goes ahead as one flyer, and the pay link is
     the nudge (Harris Framing Co. gave everything else and never got one). False when it could not."""
     code = code_for(db, lead_id)
-    r = ask(business, [*texts, ("in", NO_ANSWER_ORDER)], **about_for(db, lead_id, code, None))
+    about = about_for(db, lead_id, code, None)
+    r = ask(business, [*texts, ("in", NO_ANSWER_ORDER)], **about)
     if not r.order:
         return False
     with atomic(db):
-        oid = make_order(db, lead_id, r.order, code=code)
+        picks = bought_samples(db, lead_id, r.order, texts, about.get("campaign"))  # their own sample, as they saw it
+        oid = make_order(db, lead_id, r.order, code=code, samples=picks)
         note_ = f"No answer to one flyer or three for a day, so the AI took the order as one flyer: {order_summary(r.order, oid, code)}. Waiting for payment."
-        save_draft(db, lead_id, "followup1", order_text(business, r.order, oid, code, said_spanish(db, lead_id)), status, last_id, {"tags": [{"tag": "ai-order-link-sent"}], "note": note_})
+        body = order_text(business, r.order, oid, code, said_spanish(db, lead_id), guarantee=bool(picks))
+        save_draft(db, lead_id, "followup1", body, status, last_id, {"tags": [{"tag": "ai-order-link-sent"}], "note": note_})
     return True
 
 
@@ -1734,12 +1794,13 @@ def work(db, *, ask=ask_claude, nudge=None, check=ask_handoff, phone: str = "", 
             # One transaction: a run that dies in between leaves neither, so the next run does not
             # make a second order for the same conversation.
             with atomic(db):
-                oid = make_order(db, lead_id, r.order, code=code)
+                picks = bought_samples(db, lead_id, r.order, texts, about.get("campaign"))
+                oid = make_order(db, lead_id, r.order, code=code, samples=picks)
                 save_draft(
                     db,
                     lead_id,
                     "reply",
-                    order_text(business, r.order, oid, code, said_spanish(db, lead_id)),
+                    order_text(business, r.order, oid, code, said_spanish(db, lead_id), guarantee=bool(picks)),
                     status,
                     last_id,
                     {"tags": [{"tag": "ai-order-link-sent"}], "note": f"AI took an order by text: {order_summary(r.order, oid, code)}. Waiting for payment."},
