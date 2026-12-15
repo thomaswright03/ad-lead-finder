@@ -3,6 +3,7 @@ import { ensureSchema } from './schema';
 import { addNote, addTag, NEEDS_PERSON, notCaredFor } from './tags';
 import { reassign } from './people';
 import { ALMOST_DAYS, TAKEN_TAG, almostDue } from './closerRules.js';
+import { HAND_TAGS } from './handTestRules.js';
 
 // "Interested, never bought" (Thomas, 2026-12-11): the list under Messages (Order by text stage) that Drew works.
 // Which leads are on it is the database function closer_listed() (db/schema.sql), with the rules in
@@ -12,9 +13,11 @@ import { ALMOST_DAYS, TAKEN_TAG, almostDue } from './closerRules.js';
 
 /** SQL: true when this lead (alias l) is closed to anyone but the owner. */
 export const lockedSql = () => sql`public.closer_locked(l.id)`;
-/** SQL (alias l): an "I know them" lead. It never goes to the Call section, for anyone, the owner
- *  included: the texts work it from here (Thomas, 2026-12-11). */
-export const knownSql = () => sql`public.closer_intro(l.id)`;
+/** SQL (alias l): an "I know them" lead, or one set aside for the owner's hand test (lib/handTestRules.js).
+ *  It never goes to the Call section, for anyone, the owner included, and the auto "I know them"
+ *  sender passes it over: the texts work it from here (Thomas, 2026-12-11), or the owner texts it by
+ *  hand from his own phone (Thomas, 2026-12-15). */
+export const knownSql = () => sql`(public.closer_intro(l.id) or exists (select 1 from public.lead_tags h where h.lead_id = l.id and h.tag in ${sql(HAND_TAGS)}))`;
 
 /** Is this one lead closed to anyone but the owner? @param {number} id */
 export async function isLocked(id) {

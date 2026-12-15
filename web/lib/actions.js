@@ -1430,3 +1430,21 @@ export async function textPointPeople(key, days, period = null, campaign = 'warm
     return { error: 'Could not load the list. Try again in a minute.' };
   }
 }
+
+/** Thomas's hand test (2026-12-15): sets aside 30 random Call today leads for him (lib/handTest.js). Owner only. */
+export async function setAsideHandTest() {
+  await requireOwner();
+  const { handLeads, setAside } = await import('./handTest');
+  if ((await handLeads()).length) return; // one test at a time: put the last one back first
+  await setAside(await who());
+  revalidatePath('/', 'layout');
+}
+
+/** Takes one lead (lead_id) or every lead out of the hand test, back into Call today. Owner only. @param {FormData} form */
+export async function putBackHandTest(form) {
+  await requireOwner();
+  const { putBack } = await import('./handTest');
+  const id = Number(form.get('lead_id')) || null;
+  await putBack(id, await who());
+  revalidatePath('/', 'layout');
+}
