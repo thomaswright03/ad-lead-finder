@@ -131,6 +131,26 @@ test('Facebook ad: text 1 is a picture of their own ad; their yes gets the offer
     const jpeg = Buffer.from([0xff, 0xd8, 0xff, 0xe0, 1, 2, 3]);
     await sql`insert into lead_pictures (lead_id, media_type, data) values (${saved}, 'image/jpeg', ${jpeg})`;
 
+    // The Call card offers the Facebook campaigns only when the picture really loads (Thomas, 2026-12-14).
+    const { hasAdPicture } = await import('../lib/adPicture.js');
+    const live = `https://scontent.xx.fbcdn.net/v/t39/live.jpg?oe=${Math.floor(Date.now() / 1000 + 86400).toString(16)}`;
+    const refused = async () => new Response('no', { status: 403, headers: { 'content-type': 'text/html' } });
+    const works = async () => new Response(jpeg, { status: 200, headers: { 'content-type': 'image/jpeg' } });
+    const card = async (/** @type {string} */ k) =>
+      (
+        await sql`insert into leads (page_id, business, kind, status, ad_image_url) values (${`${tag}-card-${k}`}, 'Card Co', 'message', 'new', ${live}) returning id, ad_image_url`
+      )[0];
+    assert.equal(await hasAdPicture({ id: saved, ad_image_url: null }), true);
+    assert.equal(await hasAdPicture({ id: none, ad_image_url: null }), false);
+    const bad = await card('bad');
+    ids.push(bad.id);
+    assert.equal(await hasAdPicture(bad, { fetcher: /** @type {any} */ (refused) }), false);
+    assert.equal((await sql`select ad_image_url from leads where id = ${bad.id}`)[0].ad_image_url, null);
+    const good = await card('good');
+    ids.push(good.id);
+    assert.equal(await hasAdPicture(good, { fetcher: /** @type {any} */ (works) }), true);
+    assert.equal((await sql`select count(*)::int as n from lead_pictures where lead_id = ${good.id}`)[0].n, 1);
+
     // Before the tap the picture is not served: Twilio may fetch it only for a lead in the campaign.
     const [{ token }] = await sql`select token from lead_pictures where lead_id = ${saved}`;
     const get = (/** @type {string} */ t) => GET(new Request(`https://x/api/adpic/${t}`), { params: Promise.resolve({ token: t }) });
@@ -202,4 +222,16 @@ test('Facebook ad wording: lower-case facebook, the stop line on text 2 (the off
   assert.ok(isFacebookPicture('https://scontent.xx.fbcdn.net/v/a.jpg?oe=1'));
   for (const bad of ['http://scontent.xx.fbcdn.net/a.jpg', 'https://fbcdn.net.evil.com/a.jpg', 'https://example.com/a.jpg', '', null, '/api/pictures/abc'])
     assert.ok(!isFacebookPicture(bad), String(bad));
+  // Facebook's addresses end at `oe` (seconds, hex): an expired one is no picture to send (Thomas, 2026-12-14).
+  const { liveFacebookPicture, isAdPicture } = await import('../lib/adPicture.js');
+  const now = Date.UTC(2026, 11, 14);
+  const at = (/** @type {number} */ ms) =>
+    `https://scontent.xx.fbcdn.net/v/a.jpg?stp=x&oe=${Math.floor(ms / 1000)
+      .toString(16)
+      .toUpperCase()}`;
+  assert.ok(liveFacebookPicture(at(now + 86400000), now));
+  assert.ok(!liveFacebookPicture(at(now - 86400000), now));
+  assert.ok(!isAdPicture(at(now - 86400000)));
+  assert.ok(liveFacebookPicture('https://scontent.xx.fbcdn.net/v/a.jpg', now));
+  assert.ok(!liveFacebookPicture('https://example.com/a.jpg', now));
 });

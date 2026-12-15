@@ -858,6 +858,10 @@ create table if not exists ad_candidates (
 );
 create index if not exists ad_candidates_waiting_idx on ad_candidates (added_at) where checked_at is null;
 
+-- Ad pictures again (Thomas, 2026-12-14): when the lead search last tried to get a copy of the ad
+-- picture of a lead that had none (leadfinder/adpics.py). Tried at most once a week.
+alter table leads add column if not exists ad_picture_tried_at timestamptz;
+
 -- Facebook Campaign 3.0 (Thomas, 2026-12-14): a business that said its ad is theirs gets three Animated
 -- flyers made for it from that ad, each stamped SAMPLE (leadfinder/samples.py). One job per lead: the
 -- calling app adds it when their yes arrives (web/lib/inbound.js) and starts the sample run; the run makes
