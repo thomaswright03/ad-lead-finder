@@ -144,6 +144,11 @@ class Run:
         self.failed: Counter[str] = Counter()
         self.by_query: dict[str, Counter] = defaultdict(Counter)  # per search: ads, looked up, leads, hand
         self.candidates_done: set[str] = set()  # ads from the Import page's list that were opened this run
+        self.candidates_retry: set[str] = set()  # ...whose company's ads would not load: opened again next run
+        # Companies in a row whose own ad list came back empty. Facebook does this to a session it has
+        # seen enough of (2026-12-14: 51 in a row from the 55th minute), so the run stops instead.
+        self.load_fail_streak = 0
+        self.stop_after_load_fails = int(cfg.get("scrape", {}).get("stop_after_load_fails") or 8)
 
     def note_search(self, query: str) -> None:
         """A search loaded. Recorded even when it showed no ads, so the store can rest a search that
@@ -314,6 +319,9 @@ class Run:
         if self.stop_after_empty and self.empty_streak >= self.stop_after_empty:
             log.info("%d searches in a row brought no new company to look up; stopping.", self.empty_streak)
             return True
+        if self.load_fail_streak >= self.stop_after_load_fails:
+            log.info("%d companies in a row showed no ads on their own page: Facebook has stopped answering this session; stopping.", self.load_fail_streak)
+            return True
         if self.search_seconds and time.monotonic() - self.started > self.search_seconds:
             log.info("Used the %d minutes of search time; stopping.", self.search_seconds // 60)
             return True
@@ -390,8 +398,13 @@ class Run:
             retry = fail[0] == "couldn't load its ads"
             if retry:
                 self.seen_pages.discard(ad.page_id)  # try again on a later run
+                self.candidates_retry.add(ad.search_query)  # a listed ad stays on the list
+                self.load_fail_streak += 1
+            else:
+                self.load_fail_streak = 0
             self._fail(ad, fail[0], f"{fail[0]} ({fail[1]})", remember=not retry)
             return None
+        self.load_fail_streak = 0
         n_ads = sum(max(a.collation_count, 1) for a in page_ads if a.is_active)
         longest = max(a.days_running or 0 for a in page_ads if a.is_active)
         phone, source, email = await self.find_contact(page, ad, page_ads)
@@ -605,7 +618,7 @@ def main() -> None:
     if not args.dry_run and hasattr(store, "record_searches"):
         store.record_searches({q: c for q, c in run.by_query.items() if not q.startswith("id:")})
         if hasattr(store, "candidates_checked"):
-            store.candidates_checked(run.candidates_done)
+            store.candidates_checked(run.candidates_done - run.candidates_retry)
     if not args.dry_run:
         save_ideas(cfg, store, run, ads)
     Path("output").mkdir(exist_ok=True)
@@ -631,7 +644,7 @@ def main() -> None:
     log.info("Per search (delete keywords that never produce leads):")
     log.info("  %-40s %5s %10s %6s %6s", "search", "ads", "looked up", "leads", "hand")
     for q in queries:
-        if q in run.by_query:
+        if q in run.by_query and not q.startswith("id:"):
             c = run.by_query[q]
             log.info("  %-40s %5d %10d %6d %6d", q, c["ads"], c["looked up"], c["leads"], c["message by hand"])
     log.info("Where the ads went (before any company was looked up): %s", ", ".join(f"{n} {why}" for why, n in run.funnel.most_common()) or "no ads")

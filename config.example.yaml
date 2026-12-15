@@ -414,6 +414,9 @@ scrape:
   # 0 = never stop for this. On 2026-12-10 the afternoon run spent its full 70 minutes on 195
   # searches, 148 of which showed no ads, and saved no lead to call.
   stop_after_empty_searches: 40
+  # Stop when this many companies in a row show no ads on their own Ad Library page: Facebook has stopped
+  # answering the session, and going on only wastes the Meta limit.
+  stop_after_load_fails: 8
   # After 10 searches in a row with no ads, search this one (it always has ads). If it shows none too,
   # Facebook is serving blank pages: the run stops and that blank stretch is not remembered as empty
   # (2026-12-14 4:34 AM: 134 blank searches in a row were saved as "no ads" and rested good searches).

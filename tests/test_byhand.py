@@ -35,3 +35,35 @@ def test_one_ad_by_its_library_id_is_its_own_search_address():
     url = search_url("id:1046087111096518 Gilbert AZ")
     assert "id=1046087111096518" in url and "q=" not in url and "search_type" not in url
     assert "q=fence+Mesa" in search_url("fence Mesa")
+
+
+def test_a_run_stops_when_facebook_stops_showing_companies_ads_and_keeps_those_ads_listed(tmp_path, monkeypatch):
+    import asyncio
+    from dataclasses import replace
+    from types import SimpleNamespace
+
+    from leadfinder.__main__ import Run
+    from leadfinder.store import Store
+    from tests.test_pipeline import STRICT, boosted_ads
+
+    monkeypatch.chdir(tmp_path)
+
+    async def nothing(page, page_id, **kw):
+        return []
+
+    run = Run({"filters": STRICT, "scrape": {"stop_after_load_fails": 3}}, SimpleNamespace(limit=None, dry_run=True), Store(tmp_path / "leads.db"), fetch_page_ads=nothing)
+    one = boosted_ads()[0]
+    listed = [replace(one, page_id=f"p{i}", ad_archive_id=f"a{i}", search_query=f"id:10000000000{i} Mesa AZ") for i in range(5)]
+    for ad in listed:
+        run.note_search(ad.search_query)
+    assert asyncio.run(run.handle(listed)) is True
+    assert run.load_fail_streak == 3 and run.failed["couldn't load its ads"] == 3
+    assert len(run.candidates_done - run.candidates_retry) == 2  # the three that would not load stay on the list
+
+
+def test_a_public_log_never_shows_a_listed_ads_id(monkeypatch):
+    from leadfinder import publiclog
+
+    monkeypatch.setenv("PUBLIC_LOG", "1")
+    assert publiclog.search("id:1046087111096518 Gilbert AZ") == "a listed ad Gilbert AZ"
+    assert publiclog.search("fence Mesa") == "fence Mesa"
