@@ -30,7 +30,7 @@ import KnowThem from './KnowThem';
 import { firstTemplate, introTemplate } from '@/lib/knowThem';
 import { AD2_OFFER_TEXT, AD_FIRST_TEXT, AD_OFFER_TEXT, adFirstText, introMessage, introText, isAdAsk } from '@/lib/consentWords';
 import { leadSource } from '@/lib/leadSource';
-import { isAdPicture, liveFacebookPicture } from '@/lib/adPicture';
+import { hasAdPicture, isAdPicture } from '@/lib/adPicture';
 import { textingHours } from '@/lib/hours';
 import Who from './Who';
 import { seenLevel } from '@/lib/access';
@@ -96,8 +96,8 @@ export default async function CallCard({ lead }) {
   // number that can be texted and has had no first text yet (lib/knowThem.js checks it all again).
   let intro = null;
   let introSent = '';
-  // The Facebook ad campaign (Thomas, 2026-12-12): a choice under the same button, for a lead whose ad picture we
-  // have (a saved copy, or Facebook's own address, which may have expired: the tap says so if it has).
+  // The Facebook ad campaign (Thomas, 2026-12-12): a choice under the same button, only for a lead whose ad
+  // picture we really have (a saved copy, made now from Facebook's address when it still works: hasAdPicture).
   let adAsk = false;
   // Facebook Campaign 2.0 (Thomas, 2026-12-14): the same, but a Craigslist lead can have it too, with or without a picture.
   const craigslist = leadSource(lead)?.key === 'craigslist';
@@ -114,8 +114,7 @@ export default async function CallCard({ lead }) {
         introTemplate().catch(logged('CallCard: introTemplate()', { text: '' })),
       ]);
       intro = { first: introText(q1, lead.business), text: introMessage(q2, lead.business), late: !textingHours(new Date(), ten) };
-      const [saved] = await sql`select 1 from lead_pictures where lead_id = ${lead.id} limit 1`.catch(logged('CallCard: lead_pictures', []));
-      adAsk = Boolean(saved) || liveFacebookPicture(lead.ad_image_url);
+      adAsk = await hasAdPicture(lead).catch(logged('CallCard: hasAdPicture()', false));
     } else if (consent?.intro) {
       const two = lead.campaign === 'fbad2';
       introSent = isAdAsk(consent.wording)

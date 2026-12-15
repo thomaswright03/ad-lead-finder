@@ -50,14 +50,14 @@ export const isAdPicture = (url) => liveFacebookPicture(url) || isCraigslistPict
 /**
  * The lead's saved ad picture, or a new copy from its ad address. '' when there is none.
  * @param {{ id: number, ad_image_url?: string | null }} lead
- * @param {{ fetcher?: typeof fetch }} [o]
+ * @param {{ fetcher?: typeof fetch, timeoutMs?: number }} [o]
  */
-export async function adPictureToken(lead, { fetcher = fetch } = {}) {
+export async function adPictureToken(lead, { fetcher = fetch, timeoutMs = 10_000 } = {}) {
   const [have] = await sql`select token from lead_pictures where lead_id = ${lead.id} order by created_at limit 1`;
   if (have) return String(have.token);
   if (!isAdPicture(lead.ad_image_url)) return '';
   try {
-    const res = await fetcher(String(lead.ad_image_url), { redirect: 'error', signal: AbortSignal.timeout(10_000) });
+    const res = await fetcher(String(lead.ad_image_url), { redirect: 'error', signal: AbortSignal.timeout(timeoutMs) });
     const type = String(res.headers.get('content-type') || '')
       .split(';')[0]
       .trim()
@@ -71,6 +71,23 @@ export async function adPictureToken(lead, { fetcher = fetch } = {}) {
     console.error(`Ad picture for lead ${lead.id} not fetched:`, /** @type {Error} */ (e).message);
     return '';
   }
+}
+
+/**
+ * For the Call card (Thomas, 2026-12-14: "why was the button Facebook Campaign 2.0 even an option at
+ * all then?"): is there a picture of this lead's ad to send? A lead with only Facebook's address gets
+ * its copy made now, once, so the campaign buttons show only when the text really can carry it. When
+ * Facebook refuses the address, it is cleared, so no later card tries it again; the lead search then
+ * gets a new picture from the Ad Library (leadfinder/adpics.py).
+ * @param {{ id: number, ad_image_url?: string | null }} lead @param {{ fetcher?: typeof fetch }} [o]
+ */
+export async function hasAdPicture(lead, { fetcher = fetch } = {}) {
+  const [have] = await sql`select 1 from lead_pictures where lead_id = ${lead.id} limit 1`;
+  if (have) return true;
+  if (!isFacebookPicture(lead.ad_image_url)) return false;
+  if (liveFacebookPicture(lead.ad_image_url) && (await adPictureToken(lead, { fetcher, timeoutMs: 5_000 }))) return true;
+  await sql`update leads set ad_image_url = null where id = ${lead.id} and ad_image_url = ${String(lead.ad_image_url)}`;
+  return false;
 }
 
 /** Where Twilio fetches the picture (app/api/adpic/[token]). @param {string} token */
