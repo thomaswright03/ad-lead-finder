@@ -290,6 +290,16 @@ class Lab:
         texts = self.texts()
         last = texts[-1][1]
         system = self.system.replace("{business}", self.business) if self.system else None
+        how = tb.needs_no_answer(texts)
+        if how == "closed":
+            self.tag("ai-closed")
+            self.tag("ai-followups-stopped")
+            self.note(f'They said no ("{last[:300]}"), so the bot closed the conversation without a reply.')
+            self.event("A plain no to our offer: closed with no reply, no more nudges. Fixed rule, no AI.", "info")
+            return
+        if how == "ack":
+            self.event("A bare okay or thanks after a text that asked nothing: no reply. Fixed rule, no AI.", "info")
+            return
         began = time.monotonic()
         r = tb.decide(self.business, texts, ask=lambda b, t: self._ask(b, t, system), known_them=self.flow == "know")
         if r.handoff == "STOP":
@@ -332,6 +342,7 @@ class Lab:
             self.tag("ai-followups-stopped")
             self.note(f'AI stopped follow-ups: the lead said no ("{last[:300]}"). The bot still answers if they text.')
         after = tb.after_reply(self._check(r.text), last, examples=r.offer or r.pitch)
+        after = tb.closed_by_code(after, last, r)
         body, videos = tb.warm_up_extras(r, texts, is_spanish(" ".join(b for d, b in texts if d == "in"))) if self.flow == "know" else (r.text or "", False)
         label = "Written by Claude"
         if self.flow == "know" and r.offer:

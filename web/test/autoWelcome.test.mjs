@@ -32,6 +32,8 @@ test('"I know them": the business\'s automatic opt-in welcome is not a STOP; the
   let peronPhone = '';
   let cceId = 0;
   let ccePhone = '';
+  let mmId = 0;
+  let mmPhone = '';
   try {
     await sql`delete from bot_settings where key in ('test_phones', 'intro_text', 'intro_warmup_text', 'intro_first_text')`;
     await sql`insert into bot_settings (key, value) values ('pause_all', 'off') on conflict (key) do update set value = 'off'`;
@@ -135,6 +137,32 @@ test('"I know them": the business\'s automatic opt-in welcome is not a STOP; the
     assert.equal(sent.length, asked);
     assert.ok((await tagsOf(cceId)).includes('ai-needs-human'));
 
+    // Mobile Mechanic, 12-14: "?" to text 1 went to a person. Now: who we are and the question again, once
+    // (here a plain "Is this X?" lead: "It's Thomas. Is this X?"); a second "?" goes to a person.
+    const mm = `951714${String(Date.now()).slice(-4)}`;
+    mmPhone = mm;
+    [{ id: mmId }] =
+      await sql`insert into leads (page_id, business, kind, phone, status, trade) values (${`${tag}-m`}, 'Mobile Mechanic', 'call', ${mm}, 'new', 'auto repair') returning id`;
+    await sql`insert into dnc_checks (phone, listed) values (${mm}, false) on conflict (phone) do update set listed = false, checked_at = now()`;
+    assert.deepEqual(await knowThem(mmId, 'Thomas Wright', { now: NOON, send }), { ok: true, sent: true });
+    const mmSays = async (/** @type {string} */ body) => {
+      const [{ id: t }] = await sql`insert into texts (lead_id, phone, direction, body) values (${mmId}, ${mm}, 'in', ${body}) returning id`;
+      const [l] = await sql`select * from leads where id = ${mmId}`;
+      return handleInbound({ lead: l, phone: mm, body, textId: t, send });
+    };
+    assert.equal(await mmSays('?'), 'reading_answer');
+    await sql`update text_consents set reading = 'other' where phone = ${mm}`;
+    await applyReadings({ send, phone: mm });
+    assert.equal(sent.at(-1).to, mm);
+    assert.equal(sent.at(-1).body, "It's Thomas. Is this mobile mechanic?");
+    assert.ok(!(await tagsOf(mmId)).includes('ai-needs-human'));
+    assert.equal(await mmSays('??'), 'reading_answer');
+    await sql`update text_consents set reading = 'other' where phone = ${mm}`;
+    const mmSent = sent.length;
+    await applyReadings({ send, phone: mm });
+    assert.equal(sent.length, mmSent);
+    assert.ok((await tagsOf(mmId)).includes('ai-needs-human'));
+
     // Shade Tree Landscapes, 12-11 6:09 PM: they said no, the bot said a polite goodbye (tag ai-closed),
     // then "Thanks so much, Thomas! Take care". No reply, no person, Not interested.
     await addTag(nikiId, 'ai-closed');
@@ -157,12 +185,14 @@ test('"I know them": the business\'s automatic opt-in welcome is not a STOP; the
     await sql`delete from text_optouts where phone = ${phone}`;
     await sql`delete from texts where phone = ${phone}`;
     await sql`delete from text_consents where phone = ${nikiPhone}`;
+    await sql`delete from text_consents where phone = ${mmPhone}`;
+    await sql`delete from texts where phone = ${mmPhone}`;
     await sql`delete from texts where phone = ${nikiPhone}`;
     await sql`delete from text_consents where phone = ${peronPhone}`;
     await sql`delete from texts where phone = ${peronPhone}`;
     await sql`delete from text_consents where phone = ${ccePhone}`;
     await sql`delete from texts where phone = ${ccePhone}`;
-    await sql`delete from leads where id in ${sql([id, nikiId, peronId, cceId])}`;
+    await sql`delete from leads where id in ${sql([id, nikiId, peronId, cceId, mmId])}`;
     await sql.end();
   }
 });

@@ -243,7 +243,7 @@ PICTURES_SENT = "[2 examples sent with this text: first a picture of the Quality
 AD_PICTURE_SENT = "[a picture of their own ad was sent with this text]"
 # What the bot reads in place of the three examples that go with the owner's "I know them" intro
 # (introPictures in web/lib/consentWords.js; files web/public/examples/intro-*.mp4).
-INTRO_PICTURES_SENT = "[3 examples sent with this text: three short videos of Animated flyers, each a different animation]"
+INTRO_PICTURES_SENT = "[3 examples sent with this text: three short videos of the same made-up flyer (Dunkwell Pool Care), each a different animation style]"
 # Text 2 of Facebook Campaign 2.0 (Thomas, 2026-12-14) carries ONE example: the first video, the Poster.
 ONE_EXAMPLE_SENT = "[1 example sent with this text: a short video of an Animated flyer]"
 # Facebook Campaign 3.0 (Thomas, 2026-12-14): the three sample flyers made for THEIR business (web/app/api/sample).
@@ -340,7 +340,10 @@ STOP_PHRASES = re.compile(
 # Not a stop request: they may still text, but the nudges must end.
 SAYS_NO = re.compile(
     r"\b(not interested|no thanks?|no thank you|we'?re (all )?(good|set)|i'?m (all )?(good|set)|don'?t need (it|this|any)|"
-    r"no need to (follow up|reach out|check in)|already have (someone|somebody|a guy|one))\b",
+    r"no need to (follow up|reach out|check in)|already have (someone|somebody|a guy|one))\b|"
+    # "Im ok thanks" (Arboristically Speaking Tree Service, 2026-12-14): the bot said goodbye but a nudge
+    # still went a day later. Not "I'm ok with that" / "we're fine to", which say yes.
+    r"\b(i'?m|we'?re|were) (all )?(ok|okay|fine|alright|all right)\b(?! (with|to|if|for)\b)",
     re.I,
 )
 
@@ -350,6 +353,77 @@ def stops_nudges(last: str, r) -> bool:
     they said yes to seeing them (3 Point Moving, 2026-12-13: "we already have someone ... but sure" got
     the examples and "No more nudges", so the drip never followed up on the examples)."""
     return bool(SAYS_NO.search(last)) and not (getattr(r, "offer", False) or getattr(r, "pitch", False))
+
+
+def closed_by_code(after: dict | None, last: str, r) -> dict | None:
+    """They said no and our reply is a goodbye (no question, no examples): closed like after_reply's
+    polite close even when the AI check did not call it one (Arboristically Speaking Tree Service,
+    2026-12-14: "Im ok thanks" got "No worries. If you ever want fresh content for your page, just text
+    me here." and still a nudge the next day)."""
+    if after or not stops_nudges(last, r) or "?" in (r.text or "") or r.order or r.redirect:
+        return after
+    return {
+        "tags": [{"tag": "ai-closed"}, {"tag": "ai-followups-stopped"}],
+        "note": f'AI closed the conversation politely (they said no). Marked Not interested; no one needs to read it. Lead said: "{last[:300]}".',
+    }
+
+
+# Texts that need no answer (Thomas, 2026-12-14). A plain no to our offer or a nudge closes the lead
+# with NO goodbye (CG disposals: "No" to "Hey just checking back on your flyer" got "No problem at all,
+# thanks for letting me know. Best of luck..."; "didn't need to reply to the no"). A bare "Okay 👍" or
+# "thanks" after a text of ours that asked nothing gets nothing (Scott the Electrician: "Okay 👍" after
+# our goodbye got "Sounds good, take care."; "the okay didn't need a reply").
+PLAIN_NO = re.compile(
+    r"^\W*(no|nope|nah|no thanks?|no thank you|no gracias|not interested|no estoy interesad[oa]|"
+    r"(i'?m|we'?re|were) (all )?(ok|okay|good|fine|set|all set|alright)( thanks?| thank you)?)[\s.!,🙏👍]*$",
+    re.I,
+)
+BARE_ACK = re.compile(
+    r"^\W*(ok(ay)?|k+|cool|thanks?|thank you|thx|ty|sounds good|got it|will do|gracias|est[aá] bien|perfecto)?[\s.!,]*[👍🙏🙂😊👌✌️]*[\s.!,]*$",
+    re.I,
+)
+# Our text offered something (the examples, a flyer) or was a nudge: a plain no to it is a no to us.
+OFFERED = re.compile(
+    r"mind if i send|want me to send|send (you |over )?(a few|some|them)|checking back|which (of these|one) do you like|"
+    r"do you like best|want one|le puedo mandar|cu[aá]l de est",
+    re.I,
+)
+# ...but a no to these is an answer, not a no to us (the phone number on the flyer, the details on it).
+ASKED_DETAIL = re.compile(r"phone number|number to put|information|email|website|n[uú]mero|correo", re.I)
+
+
+def needs_no_answer(texts: list[tuple[str, str]]) -> str:
+    """'closed' for a plain no to our offer or nudge, 'ack' for a bare okay or thanks after a text of ours
+    that asked nothing, else ''. The lead's own text is the last one."""
+    if not texts or texts[-1][0] != "in":
+        return ""
+    last = texts[-1][1].strip()
+    ours = next((b for d, b in reversed(texts[:-1]) if d == "out"), "")
+    if not last or is_stop(last) or not ours:
+        return ""
+    if PLAIN_NO.match(last) and OFFERED.search(ours) and not ASKED_DETAIL.search(ours):
+        return "closed"
+    if BARE_ACK.match(last) and any(ch.isalnum() or ch in "👍🙏👌" for ch in last) and "?" not in ours and "¿" not in ours:
+        return "ack"
+    return ""
+
+
+def close_quietly(db, lead_id: int, last_id: int, last: str, how: str) -> None:
+    """Records that the lead's text needs no answer, so no reply is ever written to it (NEED_REPLY looks
+    for a draft with reply_to = their text): a 'silent' draft that is never sent."""
+    db.execute("insert into bot_drafts (lead_id, kind, body, status, reply_to) values (%s, 'silent', '', 'dismissed', %s)", (lead_id, last_id))
+    db.execute("update texts set seen = true where id = %s", (last_id,))
+    if how == "closed":
+        tag(db, lead_id, "ai-closed")
+        tag(db, lead_id, "ai-followups-stopped")
+        db.execute("update leads set status = 'not_interested', next_follow_up = null, updated_at = now() where id = %s and status not in ('do_not_call', 'sold')", (lead_id,))
+        note(
+            db,
+            lead_id,
+            f'They said no ("{last[:300]}"), so the bot closed the conversation without a reply: Not interested, no more nudges. If they text again with a question, the bot answers.',
+        )
+    else:
+        note(db, lead_id, f'They texted "{last[:300]}" after a text of ours that asked nothing. Nothing to answer, so nothing was sent.')
 
 
 PAY_DETAILS = re.compile(r"\b(card number|card details|card info|cvv|routing number|social security)\b", re.I)
@@ -738,7 +812,14 @@ def instructions(
     if warm:
         return WARM_UP.format(sender=SENDER, name=first_name(SENDER) or "Thomas", business=business, known=known(trade, ad, phone))
     return SYSTEM.format(
-        sender=SENDER, business=business, site=SITE, facts=facts(code, intro=intro, two=two, campaign=campaign), known=known(trade, ad, phone), code=code or PROMO_CODE, percent=PROMO_PERCENT
+        sender=SENDER,
+        name=first_name(SENDER) or "Thomas",
+        business=business,
+        site=SITE,
+        facts=facts(code, intro=intro, two=two, campaign=campaign),
+        known=known(trade, ad, phone),
+        code=code or PROMO_CODE,
+        percent=PROMO_PERCENT,
     )
 
 
@@ -1091,6 +1172,18 @@ def fixed_nudge(texts: list[tuple[str, str]], stage: int, name: str | None = Non
     return Nudge(text=pair[min(max(stage, 1), 2) - 1].replace("{name}", name or nudge_name(None, None)))
 
 
+def without_auto_replies(db, lead_id: int, texts: list[tuple[str, str]]) -> list[tuple[str, str]]:
+    """The conversation without their texting system's automatic answer to text 1 (reading 'auto'), so a
+    nudge reads it as "never answered" (Brazilian Flavor Bakery Quincy, 2026-12-14)."""
+    rows = db.execute(
+        """select t.body from texts t join text_consents c on c.reading_text_id = t.id
+           where t.lead_id = %s and t.direction = 'in' and c.reading = 'done:auto'""",
+        (lead_id,),
+    ).fetchall()
+    autos = {hide_card_numbers((b or "").strip()) for (b,) in rows}
+    return [(d, b) for d, b in texts if not (d == "in" and any(b == a or b.startswith(a + " [") for a in autos))]
+
+
 def name_for(db, lead_id: int) -> str:
     """Who text 1 came from (text_consents.asked_by), else whose lead it is."""
     row = db.execute(
@@ -1413,6 +1506,11 @@ def work(db, *, ask=ask_claude, nudge=None, check=ask_handoff, phone: str = "", 
     for lead_id, business, last_id, waited in db.execute(NEED_REPLY, {"phone": phone, "limit": MAX_REPLIES}).fetchall():
         texts = thread(db, lead_id)
         last = texts[-1][1]
+        quiet_how = needs_no_answer(texts)
+        if quiet_how:
+            close_quietly(db, lead_id, last_id, last, quiet_how)
+            done["no_answer_needed"] = done.get("no_answer_needed", 0) + 1
+            continue
         code = code_for(db, lead_id)
         if trained is None:
             trained = training_for(db)
@@ -1476,6 +1574,7 @@ def work(db, *, ask=ask_claude, nudge=None, check=ask_handoff, phone: str = "", 
             note(db, lead_id, f'AI stopped follow-ups: the lead said no ("{last[:300]}"). The bot still answers if they text.')
         # Does the reply hand them to a person, or promise that one will do something? Recorded when it is sent.
         after = after_reply(check(r.text), last, examples=r.offer or r.pitch)
+        after = closed_by_code(after, last, r)
         body = r.text or ""
         body, pictures = warm_up_extras(r, texts, said_spanish(db, lead_id)) if about.get("intro") else (body, False)
         if pictures:
@@ -1485,7 +1584,7 @@ def work(db, *, ask=ask_claude, nudge=None, check=ask_handoff, phone: str = "", 
 
     for lead_id, business, last_id, stage in db.execute(NEED_NUDGE, {"phone": phone, "limit": MAX_NUDGES}).fetchall():
         stage = int(stage)
-        texts = thread(db, lead_id)
+        texts = without_auto_replies(db, lead_id, thread(db, lead_id))
         n = nudge(business, texts, stage) if nudge else fixed_nudge(texts, stage, name_for(db, lead_id), intro=intro_for(db, lead_id))
         if n.text:
             save_draft(db, lead_id, f"followup{stage}", n.text, status, last_id)

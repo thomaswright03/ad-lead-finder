@@ -25,9 +25,13 @@ import {
   AD_OFFER_TEXT,
   AD_OFFER_TEXT_ES,
   AD_PICTURE_PATH,
+  CONFUSED,
+  confusedAgain,
   introPictures,
+  isAdAsk,
   isSpanishAsk,
 } from './consentWords.js';
+import { adPictureToken, adPictureUrl } from './adPicture';
 import { introTemplate } from './knowThem';
 import { sql, today } from './db';
 import { mailOwner } from './mail';
@@ -373,7 +377,9 @@ async function afterFirst({ lead, body, tags, mode, eligible, consent }) {
 /** The one text a business that says "not us" or "wrong number" gets (Thomas, 2026-12-11). */
 /** We already asked again once ("No, it's Thomas. Is this ...?"): a second ask-back goes to a person. @param {number} leadId */
 async function askedAgain(leadId) {
-  const [row] = await sql`select 1 from texts where lead_id = ${leadId} and direction = 'out' and body ~ ${"^No, (it's|soy) "} limit 1`;
+  // "No, it's Thomas. ..." (an ask-back) or "It's Thomas. I saw your ad on ..." / "It's Thomas. Is this ...?" (a confused answer)
+  const again = "^(No, (it's|soy) |(It's|Soy) [^ .]+\\. (I saw your ad on|Vi su anuncio en|Is this |¿Es ))";
+  const [row] = await sql`select 1 from texts where lead_id = ${leadId} and direction = 'out' and body ~ ${again} limit 1`;
   return Boolean(row);
 }
 
@@ -433,6 +439,19 @@ export async function applyReadings({ send, phone = '' } = {}) {
       await addNote(
         lead.id,
         `The AI read their answer ${quote(body)} as "not them / wrong number". ${sent ? `It sent "${sorry}" and` : 'No text was sent (the bot is not On), and'} the lead is now Wrong number. Nothing more goes to this number.`,
+      );
+    } else if (CONFUSED.test(body.trim()) && !(await askedAgain(lead.id))) {
+      // "?" to "Hey, is this your Craigslist ad?" (Mobile Mechanic, 2026-12-14) went to a person. They
+      // get who we are and which ad (with the ad picture again), once; a second "?" goes to a person.
+      const [own] = await sql`select owner from leads where id = ${lead.id}`.catch(logged('applyReadings: owner', []));
+      const spanish = isSpanish(body) || isSpanishAsk(claimed.wording);
+      const again = confusedAgain(claimed.wording, lead.business, claimed.asked_by, own?.owner, { spanish });
+      const token = isAdAsk(claimed.wording) ? await adPictureToken(lead).catch(logged('applyReadings: adPictureToken', '')) : '';
+      const pictures = token ? [adPictureUrl(token)] : [];
+      const res = mode === 'on' ? await deliver(lead.id, again, { by: 'Bot', apology: true, pictures, ...(send && { send }) }) : null;
+      await addNote(
+        lead.id,
+        `They answered the first text with ${quote(body)}, so they did not follow it. ${res && 'ok' in res && res.ok ? `The bot answered "${again}"${pictures.length ? ' with the ad picture again' : ''}` : `The bot would answer "${again}" (not sent: the bot is not On)`} and reads their next answer the same way.`,
       );
     } else if (label === 'asks_back' && !(await askedAgain(lead.id))) {
       // "Is this Michael?" (California Custom Electric, 2026-12-12): our first name and the question
