@@ -591,7 +591,9 @@ PARAPHRASE = (
 PROMO_PERCENT = f"{PRICE_LIST['promo']['percent']:g}"
 OUR_PERCENT_OFF = re.compile(rf"\b{PROMO_PERCENT} ?(?:%|percent) (?:off|de descuento)\b", re.I)
 PROMISE = re.compile(
-    rf"\b(guarantee|guaranteed|promise|refund|(?<!feel )free\b|discount|(?<!for )(?<!house )(?<!home )(?<!the )sale\b(?!s)|% ?off|percent off|today only|within \d+ (hours?|days?)|{PARAPHRASE})", re.I
+    rf"\b(guarantee|guaranteed|promise|refund|(?<!feel )free\b"
+    rf"|discount|(?<!for )(?<!house )(?<!home )(?<!the )sale\b(?!s)|% ?off|percent off|today only|within \d+ (hours?|days?)|{PARAPHRASE})",
+    re.I,
 )
 # "I can't guarantee more customers" is the honest answer, not a promise: these words are fine when a
 # negation comes just before them (the same rule as web/lib/safety.js, which checks sent texts). The
