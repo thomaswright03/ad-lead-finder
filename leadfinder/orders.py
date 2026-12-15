@@ -131,11 +131,14 @@ def build(order: dict, d: dict, photo: bytes | None, version: int = 1, **kw):
     asked = {"looks": looks, "roll": (target or "a3") == "a3" and "a3" in styles} if looks else {}
     flyer = remake({**d, "version": version, **asked}, customer_photo=photo, **kw)
     if sample and flyer is not None and _status(flyer) == "done":
+        # The unstamped flyer is kept too (samples.py saves it): if they buy this one, it is what they get.
+        flyer.clean_html = flyer.html
         flyer.html = stamp.add(flyer.html)
     if which == "animated" and flyer is not None and _status(flyer) == "done":
         if styles:
-            fits = target and motions.MOTIONS[target][0] == motions.look_of(flyer.html) and motions.fits(target, flyer.html)
-            pick = target if fits else motions.choose(flyer.html, allowed=styles)
+            fits = target and motions.MOTIONS[target][0] == motions.look_of(flyer.clean_html or flyer.html) and motions.fits(target, flyer.clean_html or flyer.html)
+            pick = target if fits else motions.choose(flyer.clean_html or flyer.html, allowed=styles)
+            flyer.motion = pick or ""
             flyer.video = tiers.animate(flyer.html, motion=pick) or tiers.animate(flyer.html, motion=pick)
         else:
             flyer.video = tiers.animate(flyer.html) or tiers.animate(flyer.html)  # one more try before giving up
@@ -339,17 +342,42 @@ def waiting(db, older: int = 0) -> int:
     return int(row[0])
 
 
+def from_samples(db, order: dict, clean=None) -> list | None:
+    """The unstamped sample flyers an order was bought from ("Signed up on the phone" in the calling app
+    saves which in ``samples``), or None for an ordinary order, or when they are no longer kept (then the
+    order is made the usual way, from what the form says)."""
+    numbers = [int(n) for n in order.get("samples") or [] if str(n).isdigit() and 1 <= int(n) <= 3]
+    lead = str(order.get("leadId") or "")
+    if not numbers or not lead.isdigit():
+        return None
+    if clean is None:
+        from .samples import clean_flyers as clean
+    flyers = clean(db, int(lead), numbers)
+    if flyers is None:
+        log.warning("  the sample flyer(s) it was bought from are no longer kept: made the usual way")
+    return flyers
+
+
 def _make_one(db, oid: str, order: dict, kw: dict, number: int | None = None) -> str:
     """Make and save one claimed order's flyer. Returns its status."""
     files = {
         kind: bytes(data) for kind, data in db.execute("select distinct on (kind) kind, data from order_files where order_id = %s order by kind, name", (oid,)) if _media_type(bytes(data))
     }
     log.info("Order %s", label(oid, number))  # never the business name: this log is public
-    d, photo = details(order, None, files.get("ad"), files.get("photo"))
-    status, flyers = build_all(order, d, photo, **{"site_photos": own_photos(order, photo), **kw})
+    picked = from_samples(db, order)
+    if picked is not None:
+        # Bought from the sample flyers they were sent (Thomas, 2026-12-15): that same flyer, unstamped,
+        # not a new one. They saw it and picked it, so it is not fact-checked against the order again.
+        log.info("  from the sample flyer(s) they picked: %d", len(picked))
+        flyers = picked
+        status = "done" if all(getattr(f, "video", None) for f in flyers) else "failed"
+        check = None
+    else:
+        d, photo = details(order, None, files.get("ad"), files.get("photo"))
+        status, flyers = build_all(order, d, photo, **{"site_photos": own_photos(order, photo), **kw})
+        check = fact_check(order, status, flyers)
     done = status == "done"
     first = flyers[0] if flyers else None
-    check = fact_check(order, status, flyers)
     db.execute("delete from order_flyers where order_id = %s", (oid,))
     for n, extra in enumerate(flyers[1:] if done else [], 2):  # versions 2 and 3 of a 3-pack
         db.execute("insert into order_flyers (order_id, n, html, png, video, caption) values (%s, %s, %s, %s, %s, %s)", (oid, n, extra.html, extra.png, extra.video, extra.caption))

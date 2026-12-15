@@ -193,6 +193,8 @@ class Flyer:
     needs_photo: bool = False  # no candidate passed: a person has to pick the photo
     video: bytes | None = None  # animated orders only: the flyer as a short looping MP4
     fixes: str = ""  # the look-and-fix passes' own words alone (factcheck reads it for a changed fact)
+    clean_html: str = ""  # sample flyers only: the flyer before the SAMPLE stamp, kept so a sale delivers it unstamped
+    motion: str = ""  # the animation the video was made with (samples keep it, so the clean video moves the same way)
 
 
 def available(command: str = "claude") -> bool:

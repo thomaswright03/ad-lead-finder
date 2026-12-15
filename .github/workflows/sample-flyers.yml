@@ -18,9 +18,9 @@ jobs:
   samples:
     runs-on: ubuntu-latest
     timeout-minutes: 75
-    concurrency:
-      group: sample-flyers
-      cancel-in-progress: false
+    # No concurrency group (Thomas, 2026-12-14 7:26 PM): each yes starts its own run, and runs make their
+    # jobs side by side (claim() takes each job once). One run at a time made yes number 3 wait 30+ minutes,
+    # and GitHub dropped the queued starts.
     env:
       DATABASE_URL: ${{ secrets.DATABASE_URL }}
       CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
@@ -56,4 +56,4 @@ jobs:
           bash scripts/fetch-skills.sh   # design skill at the commit pinned in claude.json
       - name: Make the sample flyers and send them
         if: steps.check.outputs.n != '0'
-        run: python -m leadfinder.samples
+        run: python -m leadfinder.samples --limit 2

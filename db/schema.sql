@@ -887,12 +887,21 @@ create table if not exists sample_flyers (
 create index if not exists sample_flyers_lead_idx on sample_flyers (lead_id);
 
 -- 2026-12-14: the first run on the list marked 165 ads as checked, but for the last 51 Facebook had stopped
--- showing the company's ads, so they were never really checked. Every ad marked by that run goes back on
--- the list (the ones that became leads are skipped at once as already checked). Runs once, by name.
+-- showing the company's ads, so they were never really checked, and the runs after it had the same fault.
+-- Every ad marked before this fix goes back on the list (the ones that became leads are skipped at once as
+-- already checked). Runs once, by name.
 do $$
 begin
   if not exists (select 1 from schema_fixes where name = 'relist-ads-2026-12-14') then
-    update ad_candidates set checked_at = null where checked_at < '2026-12-15 03:30:00+00';
+    update ad_candidates set checked_at = null where checked_at is not null;
     insert into schema_fixes (name) values ('relist-ads-2026-12-14');
   end if;
 end $$;
+
+-- "Signed up on the phone" (Thomas, 2026-12-15): a business that buys one of its samples gets that same
+-- flyer without the stamp, never a newly made one. So each sample also keeps the flyer before its stamp
+-- (gzip of the page, photo inside), the animation it moves with and its caption. The flyer run delivers
+-- from these (leadfinder/orders.py from_samples); kept 14 days unless an order was made from them.
+alter table sample_flyers add column if not exists clean bytea;
+alter table sample_flyers add column if not exists motion text;
+alter table sample_flyers add column if not exists caption text;

@@ -19,10 +19,18 @@ function Done() {
 // never taken on the phone. The card stays on this lead until "Done" so the link can be copied.
 // With `fresh` it is the New client page (Thomas, 2026-12-11): the business name and number are typed
 // in too, and the lead is made from them (lib/actions.js newClient).
-/** @param {{ leadId: number, packages: { id: string, name: string, price: string, qty: number }[], code: string, service: string, email: string, business: string, phone: string, onBack: () => void, fresh?: boolean }} props */
-export default function BuyNow({ leadId, packages, code, service, email, business, phone, onBack, fresh = false }) {
+// With `phoneSignup` it is "Signed up on the phone" on the Messages page (Thomas, 2026-12-15; lib/phoneSignup.js):
+// when we made them three SAMPLE flyers, the form asks which one they bought, and that same flyer is
+// what they get, without the stamp, never a new one.
+/** @param {{ leadId: number, packages: { id: string, name: string, price: string, qty: number }[], code: string, service: string, email: string, business: string, phone: string, onBack: () => void, fresh?: boolean, phoneSignup?: boolean, samples?: { n: number, url: string }[], picked?: number | null }} props */
+export default function BuyNow({ leadId, packages, code, service, email, business, phone, onBack, fresh = false, phoneSignup = false, samples = [], picked = null }) {
   const [got, action, pending] = useActionState(/** @type {any} */ (fresh ? newClient : buyNow), null);
   const state = /** @type {any} */ (got);
+  // Which sample they bought ('1'-'3'), or 'none' for a newly made flyer. Their pick from the texts comes first.
+  const [from, setFrom] = useState(samples.length ? String(picked || samples[0].n) : 'none');
+  // The radios are uncontrolled (defaultChecked follows these): React resets the form after each try, and
+  // a reset then lands on what was picked, not on the first choice.
+  const [pkgId, setPkgId] = useState('');
   // A box left empty is named here, under the button, instead of the browser's own bubble (which
   // could sit under the sticky top bar); the empty box is scrolled to and gets the focus.
   const [missing, setMissing] = useState('');
@@ -83,6 +91,11 @@ export default function BuyNow({ leadId, packages, code, service, email, busines
     );
   }
   const v = state?.values || { package: '', email, service, priceInfo: '', deal: '', notes: '', email_link: 'no', business: '', phone: '', city: '' };
+  const fromSample = from !== 'none';
+  // Their samples are Animated flyers: bought from them, only the Animated packages can be picked.
+  const shown = fromSample ? packages.filter((p) => p.id.startsWith('animated')) : packages;
+  const chosen = shown.some((p) => p.id === (pkgId || v.package)) ? pkgId || v.package : (fromSample && shown.find((p) => p.id === 'animated')?.id) || shown[0]?.id;
+  const pack = chosen === 'animated-3';
   return (
     <form
       action={action}
@@ -98,6 +111,7 @@ export default function BuyNow({ leadId, packages, code, service, email, busines
       onSubmit={() => setMissing('')}
     >
       <input type="hidden" name="lead_id" value={leadId} />
+      {phoneSignup && <input type="hidden" name="phone_signup" value="yes" />}
       {fresh ? (
         <div className="cc-fields">
           <label>
@@ -120,21 +134,51 @@ export default function BuyNow({ leadId, packages, code, service, email, busines
       ) : (
         <div className="cc-buy-head">
           <div>
-            <p className="cc-kicker">Wants to buy now</p>
-            <h3>Take the order</h3>
+            <p className="cc-kicker">{phoneSignup ? 'Signed up on the phone' : 'Wants to buy now'}</p>
+            <h3>{phoneSignup ? 'Record their order' : 'Take the order'}</h3>
           </div>
           <button type="button" className="link" onClick={onBack} disabled={pending}>
             Back
           </button>
         </div>
       )}
+      {samples.length > 0 && (
+        <fieldset className="cc-samples">
+          <legend>
+            Which sample did they buy? <span className="muted">{picked ? `They said ${picked} in their texts.` : 'Their texts do not say: ask them.'}</span>
+          </legend>
+          <div className="cc-sample-row">
+            {samples.map((s) => (
+              <label key={s.n} className={`cc-sample${String(s.n) === from ? ' on' : ''}${pack && fromSample ? ' all' : ''}`}>
+                <video src={s.url} muted loop playsInline preload="metadata" controls aria-label={`Sample flyer ${s.n}`} />
+                <span>
+                  <input type="radio" name="sample" value={String(s.n)} defaultChecked={String(s.n) === from} onChange={() => setFrom(String(s.n))} />
+                  Sample {s.n}
+                  {picked === s.n && <em className="cc-said"> they picked it</em>}
+                </span>
+              </label>
+            ))}
+          </div>
+          <label className="cc-tick">
+            <input type="radio" name="sample" value="none" defaultChecked={!fromSample} onChange={() => setFrom('none')} />
+            <span>None of these: make a new flyer from what I type below</span>
+          </label>
+          <p className="muted small">
+            {fromSample
+              ? pack
+                ? 'The 3-pack is all three samples. When they pay, they get them without the stamp. Nothing is made again.'
+                : `When they pay, they get sample ${from} without the stamp. Nothing is made again.`
+              : 'A new flyer is made after they pay, from the answers below. Pick this when something on their sample must change.'}
+          </p>
+        </fieldset>
+      )}
       <fieldset className="cc-pkgs">
         <legend>
           Which flyer? <span className="muted">Prices with promo code {code}</span>
         </legend>
-        {packages.map((p) => (
+        {shown.map((p) => (
           <label key={p.id} className="cc-pkg">
-            <input type="radio" name="package" value={p.id} defaultChecked={(v.package || packages[0]?.id) === p.id} required />
+            <input type="radio" name="package" value={p.id} defaultChecked={chosen === p.id} onChange={() => setPkgId(p.id)} required />
             <span>
               <b>{p.name}</b>
               <small>${p.price}</small>
@@ -149,25 +193,31 @@ export default function BuyNow({ leadId, packages, code, service, email, busines
           </span>
           <input name="email" type="email" required autoComplete="off" defaultValue={v.email} placeholder="owner@business.com" />
         </label>
-        <label>
-          <span>What should the flyer advertise?</span>
-          <input name="service" required maxLength={300} defaultValue={v.service} placeholder="Weekly pool cleaning" />
-        </label>
-        <label>
-          <span>
-            Price to show <em className="muted">(optional)</em>
-          </span>
-          <input name="priceInfo" maxLength={200} defaultValue={v.priceInfo} placeholder="From $99 a month" />
-        </label>
-        <label>
-          <span>
-            Deal to show <em className="muted">(optional)</em>
-          </span>
-          <input name="deal" maxLength={200} defaultValue={v.deal} placeholder="First clean half price" />
-        </label>
+        {!fromSample && (
+          <label>
+            <span>What should the flyer advertise?</span>
+            <input name="service" required maxLength={300} defaultValue={v.service} placeholder="Weekly pool cleaning" />
+          </label>
+        )}
+        {!fromSample && (
+          <>
+            <label>
+              <span>
+                Price to show <em className="muted">(optional)</em>
+              </span>
+              <input name="priceInfo" maxLength={200} defaultValue={v.priceInfo} placeholder="From $99 a month" />
+            </label>
+            <label>
+              <span>
+                Deal to show <em className="muted">(optional)</em>
+              </span>
+              <input name="deal" maxLength={200} defaultValue={v.deal} placeholder="First clean half price" />
+            </label>
+          </>
+        )}
         <label className="wide">
           <span>
-            Anything else they asked for <em className="muted">(optional)</em>
+            {fromSample ? 'Notes for us' : 'Anything else they asked for'} <em className="muted">{fromSample ? '(optional; the flyer goes out as they saw it)' : '(optional)'}</em>
           </span>
           <input name="notes" maxLength={600} defaultValue={v.notes} />
         </label>

@@ -28,7 +28,7 @@ import TagsBox from './TagsBox';
 import WorkedBy from './WorkedBy';
 import KnowThem from './KnowThem';
 import { firstTemplate, introTemplate } from '@/lib/knowThem';
-import { AD2_OFFER_TEXT, AD3_HOLD_TEXT, AD3_SAMPLES_TEXT, AD_FIRST_TEXT, AD_OFFER_TEXT, adFirstText, introMessage, introText, isAdAsk } from '@/lib/consentWords';
+import { AD2_OFFER_TEXT, AD3_SAMPLES_TEXT, AD_FIRST_TEXT, AD_OFFER_TEXT, adFirstText, introMessage, introText, isAdAsk } from '@/lib/consentWords';
 import { leadSource } from '@/lib/leadSource';
 import { hasAdPicture, isAdPicture } from '@/lib/adPicture';
 import { textingHours } from '@/lib/hours';
@@ -235,7 +235,7 @@ export default async function CallCard({ lead }) {
               ? { first: adFirstText(craigslist ? 'craigslist' : 'facebook'), text: AD2_OFFER_TEXT, craigslist, picture: adAsk || isAdPicture(lead.ad_image_url) }
               : null
           }
-          ad3={adAsk || craigslist ? { hold: AD3_HOLD_TEXT, samples: AD3_SAMPLES_TEXT } : null}
+          ad3={adAsk || craigslist ? { samples: AD3_SAMPLES_TEXT } : null}
         />
       )}
       {introSent && <p className="know-them done">{introSent}</p>}

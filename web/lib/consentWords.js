@@ -155,8 +155,6 @@ export const AD2_EXAMPLE = 'intro-1.mp4';
  *  3 carries the three with AD3_SAMPLES_TEXT and the stop line; the bot then takes the order. Flyers for
  *  a business that has not paid are made only here, only after their yes, and always stamped. */
 export const AD3_CAMPAIGN = 'fbad3';
-export const AD3_HOLD_TEXT = "Nice. Give me a few minutes, I'm making something for you.";
-export const AD3_HOLD_TEXT_ES = 'Qué bien. Deme unos minutos, le estoy preparando algo.';
 export const AD3_SAMPLES_TEXT = "Hey, I made this flyer for you. Is all the information on it right? Which of the 3 do you like best? (if you say stop, I'll leave you alone)";
 export const AD3_SAMPLES_TEXT_ES = 'Le hice este volante. ¿Está correcta toda la información? ¿Cuál de los 3 le gusta más? (si dice alto o stop, lo dejo en paz)';
 /** When the three could not be made: the three made-up examples instead, so nobody waits for nothing. */
