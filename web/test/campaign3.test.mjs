@@ -91,6 +91,19 @@ test('Facebook Campaign 3.0: their yes gets no text back, a sample job, then the
     assert.equal((await get(tokens[0])).status, 404);
     await sql`update leads set campaign = 'fbad3' where id = ${fb}`;
 
+    // They said no (the bot closed it) or stop while a second set was being made: it is never sent
+    // (Thomas, 2026-12-14 7:46 PM), and a too-big set's words never go alone.
+    for (const tag of ['ai-closed', 'ai-opted-out']) {
+      const [d] =
+        await sql`insert into bot_drafts (lead_id, kind, body, status, after) values (${fb}, 'samples', ${AD3_SAMPLES_TEXT}, 'queued', ${sql.json({ sampleFlyers: true })}) returning id`;
+      await sql`insert into lead_tags (lead_id, tag, added_by) values (${fb}, ${tag}, 'test')`;
+      const before = sent.length;
+      await sendQueued(send, 0);
+      assert.equal(sent.length, before);
+      assert.equal((await sql`select status from bot_drafts where id = ${d.id}`)[0].status, 'dismissed');
+      await sql`delete from lead_tags where lead_id = ${fb} and tag = ${tag}`;
+    }
+
     // Its own funnel: ask, their samples, then the order.
     const three = await textSteps(1, 'fbad3');
     assert.ok(three);
