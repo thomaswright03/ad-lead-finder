@@ -1238,6 +1238,9 @@ main.inbox {
 .src-tag.src-craigslist {
   color: #7b2ff7;
 }
+.src-tag.src-maps {
+  color: #188038;
+}
 .tag.bad {
   color: var(--bad);
 }
