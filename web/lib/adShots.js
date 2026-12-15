@@ -1,7 +1,7 @@
 import { sql } from './db';
 import { ensureSchema } from './schema';
 import { startWorkflow } from './bot';
-import { tenDigits } from './twilio';
+import { sendSms, tenDigits } from './twilio';
 import { readTestPhones } from './testWords.js';
 
 // Leads from screenshots: the owner sees a weak ad on Instagram or Facebook, screenshots it and
@@ -59,7 +59,36 @@ export async function recentShots(limit = 20) {
 }
 
 /** The answer texted back the moment the pictures arrive. */
-export const shotsReply = (n) => `Got ${n === 1 ? 'your screenshot' : `${n} screenshots`}. Adding the business to Call today in about 5 minutes.`;
+export const shotsReply = (n) => `Got ${n === 1 ? 'your screenshot' : `${n} screenshots`}. In about 5 minutes I'll text back NEW or DUPLICATE.`;
+
+/**
+ * Texts each read screenshot's answer ("NEW: ..." or "DUPLICATE: ...", written by leadfinder/shots.py)
+ * to the phone it came from, so the owner knows straight away which accounts he already sent and can
+ * block them (Thomas, 2026-12-15). One text per phone for everything read since the last call. Each
+ * answer is claimed before it is sent, so two calls at once never send it twice. Called by the
+ * screenshot reader after each batch (app/api/bot/shot-answers).
+ */
+export async function sendShotAnswers(send = sendSms) {
+  await ensureSchema();
+  const rows = await sql`update ad_shots s set answered_at = now() from texts t
+    where t.id = s.text_id and s.answer is not null and s.answered_at is null and s.done_at > now() - interval '1 day'
+    returning s.id, s.answer, t.phone`;
+  /** @type {Map<string, string[]>} */
+  const byPhone = new Map();
+  for (const r of [...rows].sort((a, b) => Number(a.id) - Number(b.id))) {
+    byPhone.set(r.phone, [...(byPhone.get(r.phone) || []), r.answer]);
+  }
+  let sent = 0;
+  for (const [phone, answers] of byPhone) {
+    try {
+      await send(phone, answers.join('\n').slice(0, 1200));
+      sent += 1;
+    } catch (e) {
+      console.error('screenshot answer not sent:', e instanceof Error ? e.message : e);
+    }
+  }
+  return { answers: rows.length, texts: sent };
+}
 
 /** TwiML that answers the text with `words`. */
 export const twimlReply = (words) =>

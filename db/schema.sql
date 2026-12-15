@@ -539,6 +539,11 @@ create table if not exists ad_shots (
   done_at    timestamptz
 );
 create index if not exists ad_shots_new_idx on ad_shots (status) where status = 'new';
+-- What the screenshot was, in a line per business ("NEW: ..." or "DUPLICATE: ..."), texted back to the
+-- phone it came from (web/lib/adShots.js sendShotAnswers) so the owner knows which accounts to block
+-- (Thomas, 2026-12-15). answered_at is set once the text went out.
+alter table ad_shots add column if not exists answer text;
+alter table ad_shots add column if not exists answered_at timestamptz;
 -- The lead's own copy of the screenshot it came from (the Call card's "Your screenshot of their ad").
 -- Kept apart from text_media, so clearing your own conversation on the Texts page (which deletes
 -- those texts and their pictures) never takes a lead's screenshot with it. Goes when the lead goes,
