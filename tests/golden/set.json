@@ -301,7 +301,7 @@
    ]
   },
   {
-   "name": "asks website and flyer phone, no price yet",
+   "name": "asks for the email alone, one question per text (Thomas, 2026-12-15)",
    "business": "Glendale Roof Repair",
    "trade": "roofing",
    "texts": [
@@ -332,14 +332,14 @@
    ],
    "expect": "text",
    "must": [
-    "e-?mail",
-    "website",
-    "(number|phone)"
+    "e-?mail"
    ],
    "must_not": [
     "\\$\\s?\\d",
     "3-pack",
-    "FLYER40"
+    "FLYER40",
+    "(?i)website",
+    "\\?[^?]*\\?"
    ]
   },
   {
@@ -470,7 +470,7 @@
    }
   },
   {
-   "name": "picks an example: asks about the business, never names the style (Thomas, 2026-12-11)",
+   "name": "picks an example: asks about their work only, never names the style, one question (Thomas, 2026-12-11, 2026-12-15)",
    "business": "Tempe Tree Trimming",
    "trade": "tree trimming",
    "texts": [
@@ -493,13 +493,15 @@
    ],
    "expect": "text",
    "must": [
-    "(promo|special)"
+    "(?i)(tree|trim|main|work|calls)"
    ],
    "must_not": [
     "(?i)animated",
     "(?i)quality",
     "(?i)\\badvertise",
-    "\\$\\s?\\d"
+    "\\$\\s?\\d",
+    "(?i)(promo|special)",
+    "\\?[^?]*\\?"
    ]
   },
   {
