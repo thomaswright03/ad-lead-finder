@@ -2,6 +2,7 @@ import { listAreas } from '@/lib/areas';
 import Link from 'next/link';
 import CopyButton from '@/components/CopyButton';
 import HowSteps from '@/components/HowSteps';
+import AdIdsForm from '@/components/AdIdsForm';
 import ImportForm from '@/components/ImportForm';
 import Nav from '@/components/Nav';
 import RecoverShots from '@/components/RecoverShots';
@@ -93,6 +94,18 @@ export default async function Import() {
             </>
           )}
         </section>
+
+        {owner && (
+          <section className="card addlist" id="ads">
+            <p className="goal-kicker">More Facebook leads</p>
+            <h2>Facebook ads to check</h2>
+            <p className="muted">
+              Signed in, Facebook&rsquo;s Ad Library shows every ad of a search; the lead search, which is never signed in, sees only the first 30. Paste the Library IDs of ads
+              found there. The next lead search opens each one and checks its company with all the usual rules, so only real leads are added, tagged Facebook.
+            </p>
+            <AdIdsForm />
+          </section>
+        )}
 
         <section className="card addlist">
           <p className="goal-kicker">Your own list</p>

@@ -26,10 +26,15 @@ log = logging.getLogger(__name__)
 AD_LIBRARY = "https://www.facebook.com/ads/library/"
 
 
+AD_ID_QUERY = re.compile(r"id:(\d{8,20})\b")
+
+
 def search_url(query: str, country: str = "US", media_type: str = "image", start_window_days: tuple[int, int] | None = None) -> str:
     """``start_window_days=(7, 730)`` asks the Ad Library for ads that started 7-730
     days ago only (start_date[min]/[max]; tested: honoured). Sorting by impressions
     ascending is NOT possible: the Ad Library rewrites it to descending."""
+    if m := AD_ID_QUERY.match(query):  # one ad by its Library ID ("id:123 Gilbert AZ"): see candidates.py
+        return AD_LIBRARY + "?" + urlencode({"active_status": "active", "ad_type": "all", "country": country, "media_type": "all", "id": m.group(1)})
     params = {
         "active_status": "active",
         "ad_type": "all",
@@ -144,7 +149,7 @@ async def scrape_query(
             last_search["shown"] = int(m.group(1).replace(",", "")) if m else None
         except (PlaywrightError, ValueError) as e:
             log.debug("result count not read: %s", e)
-        idle = 0
+        idle = max_idle_scrolls if AD_ID_QUERY.match(query) else 0  # one ad by its ID: nothing to scroll for
         while len(ads) < max_ads and idle < max_idle_scrolls and not last_search["paging_refused"]:
             if meta.BUDGET.left() == 0:  # the Meta limit: keep this search's ads, then the run stops
                 meta.BUDGET.hit = True
@@ -356,7 +361,8 @@ async def scrape_all(
             finally:
                 meta.BUDGET.save()
             if i < len(queries) - 1:
-                pause = random.uniform(*pause_between_queries)
+                # One ad by its ID is a single small page, so it waits half as long as a search.
+                pause = random.uniform(*pause_between_queries) / (2 if AD_ID_QUERY.match(q) else 1)
                 waited[0] += pause
                 await asyncio.sleep(pause)
         await browser.close()

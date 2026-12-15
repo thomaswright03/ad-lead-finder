@@ -505,7 +505,7 @@ min_score: 5
 # to the owner (leadfinder/runs.py, web/lib/watchdog.js), and the /admin status pages show it.
 daily_target: 20
 # Stop a run once it has found this many leads (above the target, so a good run is not cut short).
-target_leads: 40
+target_leads: 150
 
 # Extra searches to keep textable leads ready (Thomas, 2026-12-11; leadfinder/refill.py). Every 20 minutes
 # the public repo ad-lead-search asks the calling app how many untouched leads a text could reach (not
@@ -538,6 +538,12 @@ ad_pictures:
 # memory go to that Postgres (Neon) database, which the calling app in web/ reads. Without
 # one (a local try-out), they go to the SQLite file below and to CSV files in output/.
 db_path: data/leads.db
+
+# Ads added on the calling app's Import page ("Facebook ads to check": Library IDs collected while signed in,
+# where the Ad Library shows every ad of a search, not the first 30). Each run opens up to per_run of them,
+# one by one and logged out, before its own searches; each company then goes through every usual rule.
+candidates:
+  per_run: 400
 
 # Leads from Craigslist service ads in Arizona (leadfinder/craigslist.py, Thomas 2026-12-14). Each run opens
 # the newest ads it has not seen and keeps those with a phone number typed in the ad.

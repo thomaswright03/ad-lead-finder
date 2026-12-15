@@ -143,15 +143,20 @@ class Run:
         self.judged = 0
         self.failed: Counter[str] = Counter()
         self.by_query: dict[str, Counter] = defaultdict(Counter)  # per search: ads, looked up, leads, hand
+        self.candidates_done: set[str] = set()  # ads from the Import page's list that were opened this run
 
     def note_search(self, query: str) -> None:
         """A search loaded. Recorded even when it showed no ads, so the store can rest a search that
         keeps finding nothing (before, those were never recorded and were tried first on every run)."""
+        if query.startswith("id:"):  # one ad from the Import page's list (ad_candidates), not a search
+            self.candidates_done.add(query)
+            return
         self.by_query[query]  # noqa: B018 -- touching the defaultdict creates the entry
 
     def forget_search(self, query: str) -> None:
         """A search that showed nothing because Facebook served a blank page: not recorded at all."""
         self.by_query.pop(query, None)
+        self.candidates_done.discard(query)
 
     def skip_search(self, query: str) -> bool:
         """True for a keyword's non-probe search when its probe search showed no ads: in this run, or on
@@ -364,7 +369,7 @@ class Run:
         # showed no ads and stopped the run after 26 minutes, before it reached any town search).
         if kept:
             self.empty_streak = 0
-        elif new_ads:
+        elif new_ads and not all(a.search_query.startswith("id:") for a in new_ads):  # a listed ad is not a search
             self.empty_streak += 1
         return kept
 
@@ -480,6 +485,16 @@ def save_ideas(cfg: dict, store, run, ads) -> None:
         log.warning("Could not save the new search ideas: %s", str(e).splitlines()[0][:200] if str(e) else e)
 
 
+def listed_ads(cfg: dict, store) -> list[str]:
+    """Ads waiting on the Import page's list (table ad_candidates), as "id:<Library ID> <town>" searches."""
+    if not hasattr(store, "ad_candidates"):
+        return []
+    waiting = store.ad_candidates(int(cfg.get("candidates", {}).get("per_run", 400)))
+    if waiting:
+        log.info("%d ads from the Import page's list are checked first", len(waiting))
+    return waiting
+
+
 def ad_pictures_hook(cfg: dict, store, dry_run: bool, country: str, pause):
     """The lead search's first step: ad pictures again for leads that have none (Thomas, 2026-12-14).
     None when it is off (ad_pictures.per_run 0), on a dry run, or without the database."""
@@ -554,6 +569,8 @@ def main() -> None:
     if hasattr(store, "order_queries"):  # the searches run longest ago go first
         queries = store.order_queries(queries, rest_days=float(cfg.get("scrape", {}).get("rest_days_when_nothing_new") or 0))
     sc = cfg.get("scrape", {})
+    # Ads added on the Import page (found signed in, where the Ad Library shows every ad) are checked first.
+    queries = [*listed_ads(cfg, store), *queries]
     log.info(
         "Up to %d searches (%s minutes of search time); %d accounts not to check again; target %d leads; AI judging %s",
         len(queries),
@@ -586,7 +603,9 @@ def main() -> None:
     )
     run.write_leads()
     if not args.dry_run and hasattr(store, "record_searches"):
-        store.record_searches(run.by_query)
+        store.record_searches({q: c for q, c in run.by_query.items() if not q.startswith("id:")})
+        if hasattr(store, "candidates_checked"):
+            store.candidates_checked(run.candidates_done)
     if not args.dry_run:
         save_ideas(cfg, store, run, ads)
     Path("output").mkdir(exist_ok=True)

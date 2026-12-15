@@ -847,6 +847,17 @@ create index if not exists bot_training_used_idx on bot_training (stage, updated
 alter table leads add column if not exists campaign text;
 alter table text_funnel_history add column if not exists campaign text;
 
+-- Facebook ads to check (Thomas, 2026-12-14): Ad Library IDs collected in a signed-in browser, where a
+-- search shows every ad (logged out, the lead search sees only the first 30). Added on the Import page;
+-- the lead search opens each one logged out, then checks its company with every usual rule.
+create table if not exists ad_candidates (
+  library_id text primary key,
+  found_by   text,                                       -- the search that showed it ("Gilbert AZ"): names the lead's town
+  added_at   timestamptz not null default now(),
+  checked_at timestamptz                                 -- when a lead search opened it
+);
+create index if not exists ad_candidates_waiting_idx on ad_candidates (added_at) where checked_at is null;
+
 -- Ad pictures again (Thomas, 2026-12-14): when the lead search last tried to get a copy of the ad
 -- picture of a lead that had none (leadfinder/adpics.py). Tried at most once a week.
 alter table leads add column if not exists ad_picture_tried_at timestamptz;

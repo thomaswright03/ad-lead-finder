@@ -188,6 +188,17 @@ class PgStore:
                 (q, c.get("ads", 0), c.get("leads", 0) + c.get("message by hand", 0), c.get("looked up", 0)),
             )
 
+    def ad_candidates(self, limit: int) -> list[str]:
+        """Ads waiting to be checked (table ad_candidates, added on the Import page), oldest first, each
+        as the search "id:<Library ID> <the search that showed it>" (leadfinder/scraper.py search_url)."""
+        rows = self.db.execute("select library_id, coalesce(found_by, '') from ad_candidates where checked_at is null order by added_at, library_id limit %s", (limit,))
+        return [f"id:{i} {by}".strip() for i, by in rows]
+
+    def candidates_checked(self, queries) -> None:
+        ids = [m.group(1) for q in queries if (m := re.match(r"id:(\d+)", q))]
+        if ids:
+            self.db.execute("update ad_candidates set checked_at = now() where library_id = any(%s)", (ids,))
+
     def lead_with_phone(self, digits: str, page_id: str) -> str | None:
         """The business name of a saved lead on another page with this phone number (last 10 digits)."""
         row = self.db.execute(
