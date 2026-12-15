@@ -534,6 +534,73 @@ db_path: data/leads.db
 # the newest ads it has not seen and keeps those with a phone number typed in the ad.
 craigslist:
   areas: [phoenix, tucson, flagstaff, prescott, yuma, mohave, showlow, sierravista]
-  ads_per_area: 120        # newest ads read from each area's services list
+  ads_per_area: 300        # newest ads read from each area's services list
   max_ads_opened: 80       # new ads opened per run (about 4 to 5 minutes)
   pause_between_ads: [2.0, 4.0]
+
+# At least this many new call leads every 24 hours, from all sources together (leadfinder/quota.py, Thomas
+# 2026-12-14). While under it, each hourly run adds Craigslist leads, then Google Maps leads. Arizona only.
+quota:
+  daily_leads: 200
+  sources: [craigslist, maps]
+  craigslist_max_opened: 400
+
+# Leads from Google Maps listings (leadfinder/mapsleads.py): "<trade> in <Town>, AZ" for every trade here
+# and every town in `towns:` above plus the ones here.
+maps:
+  minutes: 20                    # most time one run spends on Google Maps
+  searches_per_start: 8
+  max_reviews: 150               # skip listings with more reviews (big, established firms)
+  rest_days_when_nothing_new: 14
+  towns: [Phoenix, Mesa, Scottsdale, Tempe, Chandler, Gilbert, Glendale, Peoria, Surprise, Tucson]
+  trades:
+    - plumber
+    - electrician
+    - handyman
+    - landscaper
+    - lawn care service
+    - tree service
+    - pool cleaning service
+    - pool repair
+    - house cleaning service
+    - carpet cleaning service
+    - window cleaning service
+    - pressure washing service
+    - junk removal service
+    - moving company
+    - painter
+    - roofing contractor
+    - fence contractor
+    - concrete contractor
+    - flooring contractor
+    - tile contractor
+    - drywall contractor
+    - garage door repair
+    - appliance repair
+    - air conditioning repair
+    - pest control service
+    - auto detailing
+    - mobile mechanic
+    - auto repair shop
+    - towing service
+    - locksmith
+    - mobile dog groomer
+    - barber shop
+    - hair salon
+    - nail salon
+    - tattoo shop
+    - personal trainer
+    - photographer
+    - DJ service
+    - party rental
+    - caterer
+    - food truck
+    - taco shop
+    - bakery
+    - upholstery shop
+    - welder
+    - paving contractor
+    - irrigation repair
+    - gutter service
+    - remodeling contractor
+    - cabinet maker

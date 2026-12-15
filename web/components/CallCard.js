@@ -204,6 +204,10 @@ export default async function CallCard({ lead }) {
           <a className="cc-ads" href={lead.ad_library_url} target="_blank" rel="noreferrer">
             {lead.source === 'craigslist' ? 'See their Craigslist ad' : 'See their ads'} <span aria-hidden="true">↗</span>
           </a>
+        ) : lead.source === 'maps' && lead.page_url ? (
+          <a className="cc-ads" href={lead.page_url} target="_blank" rel="noreferrer">
+            See their Google Maps listing <span aria-hidden="true">↗</span>
+          </a>
         ) : lead.source === 'screenshot' && lead.ad_image_url ? (
           <a className="cc-ads" href={lead.ad_image_url} target="_blank" rel="noreferrer">
             Your screenshot of their ad <span aria-hidden="true">↗</span>
