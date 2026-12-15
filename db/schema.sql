@@ -606,6 +606,22 @@ begin
   end if;
 end $$;
 
+-- 2026-12-14, owner's request (more Meta leads): the same again for the looser filters of Dec 14 (no ad-age
+-- check, up to 14 ads, up to 15,000 likes, person-named pages filed under a trade kept). Every Facebook
+-- company that was turned down is forgotten, so the next runs check it again. Leads stay marked, and
+-- Craigslist and Google Maps entries (cl:, gm:) are left alone. Runs once, by name.
+do $$
+begin
+  if not exists (select 1 from schema_fixes where name = 'recheck-rejected-2026-12-14') then
+    delete from checked_pages c
+      where not c.listed and c.page_id not like 'cl:%' and c.page_id not like 'gm:%'
+        and not exists (select 1 from leads l where l.page_id = c.page_id);
+    -- Searches resting because they showed only companies already checked have new ones to check now.
+    update lead_searches set last_new = null where last_new = 0 and query not like 'gm:%';
+    insert into schema_fixes (name) values ('recheck-rejected-2026-12-14');
+  end if;
+end $$;
+
 -- "Ask AI" on Results (web/lib/ask.js, leadfinder/ask.py): one row per question. The calling app saves
 -- the chat so far with the numbers and conversations Claude may read (pack); a GitHub run answers it
 -- with Claude Code (the setup token), saves the answer and empties the pack. Rows go after 30 days.
