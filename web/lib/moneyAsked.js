@@ -1,11 +1,11 @@
 // "Money asked for" at the top of Results (Thomas, 2026-12-15): every dollar we have ever asked a
 // lead to pay, all time. Only an outgoing text that names a price counts ("do you want this flyer for
-// $25.79?"), never a plain "do you want this flyer?". Each ask is counted once:
+// $X.XX?"), never a plain "do you want this flyer?". Each ask is counted once:
 //   1. Each order whose pay link we texted counts once, at the order's own price. A second text with the
 //      same link (a reminder) adds nothing, and nor do the prices the bot named on the way to that order:
 //      they were the same ask.
 //   2. A number that was named a price but never sent a pay link counts once, at the FIRST price from our
-//      price list that we texted it. Listing choices ("$25.79, or 3 for $52.19") is one ask, not two.
+//      price list that we texted it. Listing choices ("one for $X, or 3 for $Y") is one ask, not two.
 // Only amounts on the price list (full or promo price) count, so a lead's own "$50 off" that the bot
 // repeats back is not money we asked for. Orders made on the website alone (no text from us) do not count.
 // One query, read once per page load (no polling): only one row comes back from the database.
