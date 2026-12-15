@@ -282,3 +282,48 @@ def test_three_that_stay_too_big_are_not_sent(monkeypatch):
     monkeypatch.setattr(samples, "for_text", lambda v: b"x" * (samples.MAX_VIDEO_BYTES + 1))
     big = lambda *a, **k: ("done", [SimpleNamespace(video=b"v") for _ in range(3)])
     assert samples.make_three({"business": "X", "phone": "6025550123"}, None, build_all=big, own_photos=lambda o, p: []) == []
+
+
+def test_a_text_order_for_their_own_sample_is_delivered_from_it():
+    """Needs a throwaway Postgres: TEST_DATABASE_URL=postgresql://... pytest
+    Thomas, 2026-12-15: the bot's Campaign 3.0 order for the sample they picked is that sample, unstamped,
+    never made again, so the one-hour promise on its pay-link text can be kept."""
+    import gzip
+
+    url = os.environ.get("TEST_DATABASE_URL")
+    if not url:
+        pytest.skip("TEST_DATABASE_URL not set")
+    from leadfinder import orders
+    from leadfinder.pgstore import PgStore
+
+    db = PgStore(url).db
+    db.execute("delete from leads where page_id = 'hour-1'")
+    lead_id = db.execute(
+        "insert into leads (page_id, business, kind, phone, status, campaign) values ('hour-1', 'Sunny Pools', 'call', '(602) 555-0177', 'new', 'fbad3') returning id"
+    ).fetchone()[0]
+    oids = []
+    try:
+        for n in (1, 2, 3):
+            db.execute(
+                "insert into sample_flyers (lead_id, n, media_type, data, clean, motion, caption) values (%s, %s, 'video/mp4', 'v', %s, 'b5', 'cap')",
+                (lead_id, n, gzip.compress(f"<p>Sunny Pools flyer {n}</p>".encode())),
+            )
+        texts = [("out", "Hey, is this your facebook ad?"), ("in", "yes"), ("out", f"{samples.SAMPLES_TEXT} {tb.SAMPLES_SENT}"), ("in", "3")]
+        order = {"package": "animated", "styles": ["c3"], "email": "a@b.co", "service": "pool cleaning", "priceInfo": "", "deal": "", "notes": "", "flyerPhone": "yes"}
+        picks = tb.bought_samples(db, lead_id, order, texts, "fbad3")
+        assert picks == [3]
+        oids.append(tb.make_order(db, lead_id, order, samples=picks, download=lambda u: None))
+        data = db.execute("select data from orders where id = %s", (oids[0],)).fetchone()[0]
+        assert data["samples"] == [3] and data["guarantee"] == "1 hour" and data["leadId"] == str(lead_id)
+        # The flyer run delivers exactly that sample, unstamped: nothing is written again by AI.
+        flyers = orders.from_samples(db, data, clean=lambda d, lead, numbers: samples.clean_flyers(d, lead, numbers, animate=lambda html, motion=None: b"mp4", render=lambda p, s: False))
+        assert flyers and len(flyers) == 1 and flyers[0].html == "<p>Sunny Pools flyer 3</p>" and flyers[0].video == b"mp4"
+        # An order with a change is an ordinary order: made after payment, no promise.
+        changed = {**order, "deal": "First clean free"}
+        assert tb.bought_samples(db, lead_id, changed, texts, "fbad3") == []
+        oids.append(tb.make_order(db, lead_id, changed, samples=[], download=lambda u: None))
+        plain = db.execute("select data from orders where id = %s", (oids[1],)).fetchone()[0]
+        assert "samples" not in plain and "guarantee" not in plain and orders.from_samples(db, plain) is None
+    finally:
+        db.execute("delete from orders where id = any(%s)", (oids,))
+        db.execute("delete from leads where page_id = 'hour-1'")
