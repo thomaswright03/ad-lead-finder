@@ -119,6 +119,17 @@ export const withName = (text, from, owner, { spanish = false } = {}) => {
 };
 
 /**
+ * Who we are, when their yes asked who this is in Facebook Campaign 3.0 (Thomas, 2026-12-15, Faithful Hands
+ * Garage Door Service: "who is this" got nothing back, then the examples text, which "doesn't make any sense").
+ * His words for "who is this": "I'm Thomas, I make content for businesses." First name only, never a company.
+ * @param {string | null | undefined} from @param {string | null | undefined} owner @param {{ spanish?: boolean }} [o]
+ */
+export const whoWeAre = (from, owner, { spanish = false } = {}) => {
+  const name = firstName(from) || firstName(owner) || firstName(process.env.TEXT_SENDER || 'Thomas') || 'Thomas';
+  return spanish ? `Soy ${name}, hago contenido para negocios.` : `I'm ${name}, I make content for businesses.`;
+};
+
+/**
  * Their answer to "Is this ...?" asked back whether we are someone they expect ("Is this Michael?",
  * California Custom Electric, 2026-12-12): our first name, then the same question again. Once only.
  * @param {string} question text 1 as sent @param {string | null | undefined} from @param {string | null | undefined} owner @param {{ spanish?: boolean }} [o]

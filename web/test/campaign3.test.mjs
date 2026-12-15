@@ -114,6 +114,22 @@ test('Facebook Campaign 3.0: their yes gets no text back, a sample job, then the
       await sql`delete from lead_tags where lead_id = ${fb} and tag = ${tag}`;
     }
 
+    // Faithful Hands Garage Door Service (2026-12-15): "who is this" got nothing back, then the examples text.
+    // Now their answer is read as a yes, they get who we are at once, and their three are still made.
+    const [clLead] = await sql`select * from leads where id = ${cl}`;
+    const [{ id: who }] = await sql`insert into texts (lead_id, phone, direction, body) values (${cl}, ${phones[1]}, 'in', 'who is this') returning id`;
+    assert.equal(await handleInbound({ lead: clLead, phone: phones[1], body: 'who is this', textId: who, send }), 'reading_answer');
+    await sql`update text_consents set reading = 'them' where phone = ${phones[1]}`;
+    const { applyReadings } = await import('../lib/inbound.js');
+    const sentBefore = sent.length;
+    await applyReadings({ send, phone: phones[1] });
+    assert.equal(sent.length, sentBefore + 1);
+    assert.equal(sent[sent.length - 1].body, "I'm Thomas, I make content for businesses.");
+    assert.deepEqual(
+      (await sql`select status from sample_jobs where lead_id = ${cl}`).map((/** @type {any} */ j) => j.status),
+      ['waiting'],
+    );
+
     // Its own funnel: ask, their samples, then the order.
     const three = await textSteps(1, 'fbad3');
     assert.ok(three);
