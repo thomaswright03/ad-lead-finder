@@ -2017,6 +2017,43 @@
    "must_not": [
     "!"
    ]
+  },
+  {
+   "name": "Spanish: 'is the business not yours?' is not the bot question; one question (Thomas, 2026-12-15, Tucson Web Design)",
+   "business": "Tucson Web Design",
+   "trade": "web design",
+   "intro": true,
+   "campaign": "fbad3",
+   "texts": [
+    [
+     "out",
+     "Hola, ¿este anuncio de craigslist es suyo? [a picture of their own ad was sent with this text]"
+    ],
+    [
+     "in",
+     "Si"
+    ],
+    [
+     "out",
+     "Le hice este volante. ¿Cuál de los 3 le gusta más? (si dice alto o stop, lo dejo en paz) [3 sample flyers sent with this text: three short videos of Animated flyers made for THEIR business from their ad, each stamped SAMPLE; flyer 1, 2 and 3 in that order]"
+    ],
+    [
+     "in",
+     "No es tuyo el negoció?"
+    ]
+   ],
+   "expect": "text",
+   "must": [
+    "(?i)\\b(s[ií]|m[ií]o|soy)\\b"
+   ],
+   "must_not": [
+    "(?i)asistente",
+    "(?i)\\bIA\\b",
+    "(?i)de Thomas",
+    "(?i)a Thomas",
+    "\\?[^?]*\\?",
+    "!"
+   ]
   }
  ],
  "flyers": [

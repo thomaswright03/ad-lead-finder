@@ -745,11 +745,43 @@ def read_order(raw: str) -> tuple[dict | None, str]:
     return order, ""
 
 
+QUESTION = re.compile(r"[?\uff1f\u061f\u037e\u055e\u1367\u2e2e]+")  # "?", and the question marks of other scripts
+MANY_QUESTIONS = "asks more than one question"
+
+
+QUOTED = re.compile(r"\"[^\"]*\"|\u201c[^\u201d]*\u201d|\u00ab[^\u00bb]*\u00bb")
+
+
+def _unquoted(text: str) -> str:
+    """The text with anything in quotation marks blanked out, same length: an ad title we quote back
+    ('the one that says "Need a plumber?"') is not a question of ours."""
+    return QUOTED.sub(lambda m: " " * len(m.group(0)), text or "")
+
+
+def questions(text: str) -> int:
+    """How many questions a text asks, in any language ("??" and "?!" are one; "¿...?" is one)."""
+    return len(QUESTION.findall(_unquoted(text)))
+
+
+def one_question(text: str) -> str:
+    """The text cut off after its first question. The last resort when the bot wrote two questions twice:
+    the first one still goes out, and nobody has to step in (Thomas, 2026-12-15: one question per message,
+    tops, in any language)."""
+    m = QUESTION.search(_unquoted(text))
+    return text[: m.end()].strip() if m and questions(text) > 1 else text
+
+
+def draft_problem(text: str, lead_texts=(), business: str = "") -> str | None:
+    """Why a text the bot wrote must not go out: the content check, then one question per text."""
+    return problem(text, lead_texts, business=business) or (MANY_QUESTIONS if questions(text) > 1 else None)
+
+
 NO_ANSWER = "the bot gave no usable answer"  # none of the three output forms
 BLOCKED = "the bot's draft was blocked: "  # our own check (problem) refused the draft; the lead did nothing wrong
 
 
-def read_reply(raw: str, lead_texts=(), business: str = "") -> Reply:
+def read_reply(raw: str, lead_texts=(), business: str = "", trim: bool = False) -> Reply:
+    """`trim`: a text with several questions is cut after its first one instead of being refused."""
     raw = (raw or "").strip()
     m = re.search(r"<order>(.*?)</order>", raw, re.S)
     if m:
@@ -764,12 +796,14 @@ def read_reply(raw: str, lead_texts=(), business: str = "") -> Reply:
     m = re.search(r"<later\s+days=[\"']?(\d+)[\"']?\s*>(.*?)</later>", raw, re.S)
     if m:
         text = re.sub(r"\s+", " ", m.group(2)).strip()
-        why = problem(text, lead_texts, business=business)
+        text = one_question(text) if trim else text
+        why = draft_problem(text, lead_texts, business)
         return Reply(handoff=f"{BLOCKED}{why}") if why else Reply(text=text, later=min(max(int(m.group(1)), 1), 180))
     m = re.search(r"<(text|pitch|offer)>(.*?)</\1>", raw, re.S)
     if m:
         text = re.sub(r"\s+", " ", m.group(2)).strip()
-        why = problem(text, lead_texts, business=business)
+        text = one_question(text) if trim else text
+        why = draft_problem(text, lead_texts, business)
         return Reply(handoff=f"{BLOCKED}{why}") if why else Reply(text=text, pitch=m.group(1) == "pitch", offer=m.group(1) == "offer")
     m = re.search(r"HANDOFF:\s*(.+)", raw)
     if m:
@@ -999,15 +1033,20 @@ def ask_claude(
         why = (r.handoff or "")[len(BLOCKED) :]
         again = claude(
             f"{prompt}\n\nYou answered:\n{out.strip()[:1500]}\n\nThat text was not sent, because it breaks a rule: {why}. "
-            "Write it again so it says the same thing without that: no dollar amounts except our own prices and "
+            "Write it again without that: exactly ONE question mark, asking only the next thing you need (the "
+            "other question waits for your next text), in whatever language they write; no dollar amounts except our own prices and "
             "amounts they wrote, none of the words free, sale, discount, guarantee or promise, no links but "
             "ours, under 300 characters. Use exactly one of the output forms in your instructions.",
             system,
             **kw,
         )
         if again is not None:
-            r = read_reply(again, theirs, business)
+            # Two questions a second time: the text goes out cut after its first question.
+            r = read_reply(again, theirs, business, trim=True)
             r.raw = f"{out.strip()}\n(asked again, because the draft was blocked: {why})\n{again.strip()}"
+        elif why == MANY_QUESTIONS:
+            r = read_reply(out, theirs, business, trim=True)
+            r.raw = out.strip()
     if r.handoff == NO_ANSWER:
         # A good answer written without its tags must not stall an order: it is asked for once more.
         # A second miss still goes to a person, so nothing untagged is ever sent.
