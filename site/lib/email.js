@@ -48,9 +48,16 @@ export function draftMessage(order) {
   return `Hi ${first},\n\nYour new ad for ${order.business} is attached${order.flyer?.hasVideo ? ' as a video, with a still picture of it too' : ''}. Post it as a Story or Reel, or boost it in place of your current ad.\n\nCaption to paste with it:\n\n${order.flyer?.caption || ''}\n\nWant anything changed? Reply to this email and tell us what.\n\n${BUSINESS}`;
 }
 
-/** Tell the owner something happened (ORDER_ALERT_TO). Never throws: an alert must not break an order. */
-export async function alertOwner(subject, text) {
-  if (!emailOn() || !process.env.ORDER_ALERT_TO) return false;
+/**
+ * The only owner emails the site still sends (Thomas, 2026-12-15: email him only when somebody pays):
+ * a paid order, a payment Stripe reports that needs a look (paid twice, or not matched to an order),
+ * and a paid order that is stuck (no photo found, flyer failed or held back). Anything else is dropped.
+ */
+export const OWNER_KINDS = new Set(['paid', 'payment-problem', 'paid-order-stuck']);
+
+/** Tell the owner something happened (ORDER_ALERT_TO), only for a kind in OWNER_KINDS. Never throws: an alert must not break an order. */
+export async function alertOwner(subject, text, kind = '') {
+  if (!OWNER_KINDS.has(kind) || !emailOn() || !process.env.ORDER_ALERT_TO) return false;
   try {
     await sendEmail({ to: process.env.ORDER_ALERT_TO, subject, text });
     return true;

@@ -395,7 +395,13 @@ The rules are in `web/lib/payoutRules.js` (tested in `web/test/payoutRules.test.
   `/admin/status.json` gives the same as JSON; send `Authorization: Bearer <ADMIN_STATUS_TOKEN>`
   to read it from a monitor. With the same `ADMIN_STATUS_TOKEN` in both apps, each page also shows
   the other app.
-- **Missed or weak runs email you.** Every workflow records its run in the `job_runs` table
+- **Owner emails: only when somebody pays** (Thomas, 2026-12-15). The order site emails you a paid
+  order, a Stripe payment that needs a look (paid twice, not matched) and a paid order that is stuck
+  (no photo, flyer failed or held). The calling app emails only your sign-in code and a text that
+  reads like a crisis. Everything else (order agreed / pay link sent, daily report, records
+  reminder, the run checks below) is shown in the apps but not emailed: see `OWNER_KINDS` in
+  `web/lib/mail.js` and `site/lib/email.js`.
+- **Missed or weak runs are checked (no longer emailed).** Every workflow records its run in the `job_runs` table
   (`python -m leadfinder.runs`) and then asks the calling app to check. A failed run, a day whose
   two lead runs together saved fewer than `daily_target` leads (judged once the 2:17 PM run is in, so
   a slow morning alone is never emailed), or a job that did not run at all sends one email (to
