@@ -126,7 +126,7 @@ test('auto "I know them" sends as the bot, off by default, counts only its own, 
     assert.equal(sent[0].body, 'Hey, is this your facebook ad?');
     assert.match(sent[0].pictures[0], /\/api\/adpic\/[0-9a-f]{32}$/);
     const [{ campaign }] = await sql`select campaign from leads where id = ${ids[0]}`;
-    assert.equal(campaign, 'fbad2');
+    assert.equal(campaign, 'fbad3');
     const [act] = await sql`select by from activities where lead_id = ${ids[0]} and outcome = 'know_them'`;
     assert.match(act.by, /^Bot/);
     const [t] = await sql`select sent_by from texts where lead_id = ${ids[0]}`;
@@ -168,7 +168,7 @@ test('auto "I know them" sends as the bot, off by default, counts only its own, 
     assert.equal(last.body, 'Hey, is this your Craigslist ad?');
     assert.equal((last.pictures || []).length, 0);
     const [clRow] = await sql`select campaign from leads where id = ${cl.id}`;
-    assert.equal(clRow.campaign, 'fbad2');
+    assert.equal(clRow.campaign, 'fbad3');
     // Paused with the switch: nothing.
     await setAutoKnow(false, 'test');
     assert.equal((await autoKnowStep({ now: new Date(`${day}T09:16:05-07:00`), send })).on, false);

@@ -12,7 +12,7 @@ export async function GET(_req, { params }) {
   const token = String((await params).token || '');
   if (!/^[0-9a-f]{32}$/.test(token)) return new Response('Not found', { status: 404 });
   const [pic] = await sql`select p.media_type, p.data from lead_pictures p join leads l on l.id = p.lead_id
-                          where p.token = ${token} and l.campaign in ('fbad', 'fbad2') limit 1`;
+                          where p.token = ${token} and l.campaign in ('fbad', 'fbad2', 'fbad3') limit 1`;
   if (!pic) return new Response('Not found', { status: 404 });
   return new Response(pic.data, { headers: { 'content-type': pic.media_type, 'cache-control': 'public, max-age=86400', 'x-content-type-options': 'nosniff' } });
 }

@@ -846,3 +846,27 @@ create index if not exists bot_training_used_idx on bot_training (stage, updated
 -- each campaign's own funnel and Bottleneck history (web/lib/textSteps.js); the bot reads it too.
 alter table leads add column if not exists campaign text;
 alter table text_funnel_history add column if not exists campaign text;
+
+-- Facebook Campaign 3.0 (Thomas, 2026-12-14): a business that said its ad is theirs gets three Animated
+-- flyers made for it from that ad, each stamped SAMPLE (leadfinder/samples.py). One job per lead: the
+-- calling app adds it when their yes arrives (web/lib/inbound.js) and starts the sample run; the run makes
+-- the three, keeps them here, and queues the text that carries them. Twilio fetches each video by its
+-- long random token (web/app/api/sample), only for a lead in that campaign.
+create table if not exists sample_jobs (
+  lead_id      bigint primary key references leads(id) on delete cascade,
+  status       text not null default 'waiting',          -- waiting, making, sent, failed
+  asked_at     timestamptz not null default now(),
+  claimed_at   timestamptz,
+  done_at      timestamptz,
+  attempts     int not null default 0,
+  seconds      int                                       -- how long the three took to make
+);
+create table if not exists sample_flyers (
+  token      text primary key default replace(gen_random_uuid()::text, '-', ''),
+  lead_id    bigint not null references leads(id) on delete cascade,
+  n          int not null,
+  media_type text not null,
+  data       bytea not null,
+  created_at timestamptz not null default now()
+);
+create index if not exists sample_flyers_lead_idx on sample_flyers (lead_id);
