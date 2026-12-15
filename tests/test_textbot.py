@@ -126,11 +126,11 @@ def test_the_fixed_nudges():
     assert n1.text == "Hey it's Dave, we spoke on the phone about your Facebook ads. Want me to send over a couple of flyer examples? (if you say stop, we'll leave you alone)"
     assert tb.fixed_nudge(hello, 2, "Dave").text.startswith("Hey it's Dave again. No rush at all")
     talked = hello + [("in", "yes"), ("out", "It's Dave ... Which style do you like best?")]
-    assert tb.fixed_nudge(talked, 1).text == "Hey just checking back on your flyer. Want to pick up where we left off?"
+    assert tb.fixed_nudge(talked, 1).text == "Just checking back on your flyer. Want to pick up where we left off?"
     assert tb.fixed_nudge(talked, 2).text.startswith("No pressure at all.")
     hola = [("out", "Hola, ¿es usted Ace Fence o el dueño de Ace Fence?")]
     assert tb.fixed_nudge(hola, 1, "Dave").text.startswith("Hola, soy Dave, hablamos por teléfono")
-    assert tb.fixed_nudge(hello + [("in", "¿cuánto cuesta el volante?")], 1).text.startswith("Hola, solo quería saber")
+    assert tb.fixed_nudge(hello + [("in", "¿cuánto cuesta el volante?")], 1).text.startswith("Solo quería saber")
     # "I know them" in Spanish: the Spanish pair for an unanswered "¿Es usted ...?" (Thomas, 2026-12-11).
     es_ask = [("out", "¿Es usted techos garcía?")]
     assert tb.fixed_nudge(es_ask, 1, "Thomas", intro=True).text.startswith("Hola, soy Thomas. Hago volantes")
@@ -728,7 +728,7 @@ def test_the_text_drip_nudges_twice_and_resets():
         text("out", "Which style do you like best?")
         age(23.5)
         assert run()["nudges"] == 1
-        assert send_last_draft().startswith("Hey just checking back")
+        assert send_last_draft().startswith("Just checking back")
         age(72.5)
         assert run()["nudges"] == 1
         send_last_draft()
@@ -757,10 +757,10 @@ def test_the_i_know_them_intro():
     assert tb.fixed_nudge(ask, 2, intro=True).text.startswith("No rush at all. Whenever you want to see the flyer examples")
     # An earlier intro that went with its videos as text 1.
     intro = [("out", "Hey Ace Fence I make flyers for businesses to post on social media. Which of these do you like best? " + tb.INTRO_PICTURES_SENT)]
-    assert tb.fixed_nudge(intro, 1, "Dave", intro=True).text == "Hey just checking back, did any of those flyer styles catch your eye?"
+    assert tb.fixed_nudge(intro, 1, "Dave", intro=True).text == "Just checking back, did any of those flyer styles catch your eye?"
     assert tb.fixed_nudge(intro, 2, intro=True).text.startswith("No rush at all. Whenever you want a flyer")
     # Once they answered, the usual stalled-conversation pair.
-    assert tb.fixed_nudge(intro + [("in", "the first")], 1, intro=True).text.startswith("Hey just checking back on your flyer.")
+    assert tb.fixed_nudge(intro + [("in", "the first")], 1, intro=True).text.startswith("Just checking back on your flyer.")
     assert tb.sent_marker(["https://x/examples/intro-1.mp4", "https://x/examples/intro-2.mp4", "https://x/examples/intro-3.mp4"]) == tb.INTRO_PICTURES_SENT
     assert tb.sent_marker('["https://x/examples/quality.jpg", "https://x/examples/animated.mp4"]') == tb.PICTURES_SENT
     assert tb.sent_marker(None) == ""
@@ -846,9 +846,9 @@ def test_the_i_know_them_warm_up():
     assert tb.decide("Ace Fence", chat[:3] + [("in", "STOP")], ask=lambda b, t: tb.Reply(text="ok"), known_them=True).handoff == "STOP"
     assert tb.decide("Ace Fence", chat[:3] + [("in", "can you call me")], ask=lambda b, t: tb.Reply(text="ok"), known_them=True).handoff
     # Quiet during the warm-up: a nudge that fits it, not "your flyer".
-    assert tb.fixed_nudge(chat, 1, intro=True).text.startswith("Hey no rush, just curious about your business")
+    assert tb.fixed_nudge(chat, 1, intro=True).text.startswith("No rush, just curious about your business")
     assert tb.fixed_nudge(chat, 2, intro=True).text.startswith("No worries if you're busy.")
-    assert tb.fixed_nudge(pitched + [("in", "the first")], 1, intro=True).text.startswith("Hey just checking back on your flyer.")
+    assert tb.fixed_nudge(pitched + [("in", "the first")], 1, intro=True).text.startswith("Just checking back on your flyer.")
     es = [("out", "¿Es usted limpieza rosa?"), ("in", "Sí, soy yo"), ("out", "Vi su empresa limpieza rosa en redes sociales"), ("in", "5 años")]
     assert tb.fixed_nudge(es, 1, intro=True).text.startswith("Sin prisa, solo tengo curiosidad")
 

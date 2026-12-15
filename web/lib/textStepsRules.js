@@ -114,7 +114,7 @@ export const AD3_POINTS = [
   {
     key: 'examples',
     label: 'Their 3 sample flyers',
-    what: '"Hey, it\'s Thomas. I made this flyer for you. Is all the information on it right? Which of the 3 do you like best?" with three flyers made for their business, stamped SAMPLE',
+    what: '"I made this flyer for you. Is all the information on it right? Which of the 3 do you like best?" with three flyers made for their business, stamped SAMPLE',
     next: 'answered',
     match: 'made this flyer for you|le hice este volante|a few i.ve made for other|unos que hice para otros',
   },

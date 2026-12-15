@@ -63,12 +63,12 @@ AD2_EXAMPLES = """- {sender} found this business through its own ad (on Facebook
 
 # Facebook Campaign 3.0 (Thomas, 2026-12-14): after their yes, "Nice. Give me a few minutes, I'm making
 # something for you."; then three sample flyers made for THEIR business from their ad (stamped SAMPLE,
-# leadfinder/samples.py) with "Hey, I made this flyer for you. Is all the information on it right? Which
+# leadfinder/samples.py) with "I made this flyer for you. Is all the information on it right? Which
 # of the 3 do you like best?". The order chat goes on from there.
 AD3_EXAMPLES = """- {sender} found this business through its own ad (on Facebook or Craigslist) and reached out
   himself, so there was no sales call: never say you spoke on the phone. Their first text was their ad,
   asking if it was theirs. After they said yes, {sender} made them three sample flyers of THEIR OWN
-  business from that ad and sent them: "Hey, it's (his first name). I made this flyer for you. Is all the information on it
+  business from that ad and sent them: "I made this flyer for you. Is all the information on it
   right? Which of the 3 do you like best?". Each is a short video of an Animated flyer, stamped SAMPLE:
   they are not theirs to use until they buy, and the stamp comes off the one they buy.
 - WHICH ONE: the one they like best is the Animated style of their order: "animation" 1, 2 or 3 in the

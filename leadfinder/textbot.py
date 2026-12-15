@@ -1142,7 +1142,8 @@ def after_reply(check: dict, last: str, examples: bool = False) -> dict | None:
 
 
 # ---- nudges for leads who went quiet (the drip) ------------------------------------------------
-# Fixed wording, no AI (Thomas approved it 2026-12-10). One pair for a lead who never answered text 1
+# Fixed wording, no AI (Thomas approved it 2026-12-10). A nudge to a lead who already answered never opens with
+# "Hey"/"Hola" or our name again (Thomas, 2026-12-15: "You don't say hey in the middle of a conversation"). One pair for a lead who never answered text 1
 # ("Hey is this ...?") and one for a lead who answered and then went quiet. {name} is whoever sent
 # text 1 (the same first name text 2 is signed with, afterHello in web/lib/consentWords.js).
 # The Spanish pair goes to a lead whose text 1 was in Spanish or who writes in Spanish.
@@ -1153,7 +1154,7 @@ NUDGES = {
         "Hey it's {name} again. No rush at all, whenever you want to see the flyer examples just reply here and I'll send them over.",
     ),
     ("en", True): (
-        "Hey just checking back on your flyer. Want to pick up where we left off?",
+        "Just checking back on your flyer. Want to pick up where we left off?",
         "No pressure at all. Whenever you're ready for your flyer, just reply here and we'll finish it up.",
     ),
     # The owner's "I know them" first question ("Is this ...?"), not answered yet: no examples went
@@ -1165,7 +1166,7 @@ NUDGES = {
     # An "I know them" intro sent with its videos as the first text (before 10:45 AM 2026-12-11), not answered.
     # An "I know them" lead that answered, then went quiet during the warm-up chat (no examples yet), 2026-12-12, mine.
     ("en", "warm"): (
-        "Hey no rush, just curious about your business whenever you get a sec.",
+        "No rush, just curious about your business whenever you get a sec.",
         "No worries if you're busy. If you ever want some fresh content for your social media, just reply here.",
     ),
     ("es", "warm"): (
@@ -1174,7 +1175,7 @@ NUDGES = {
     ),
     # The Facebook ad campaign (Thomas, 2026-12-12): they said the ad is theirs, got the offer, went quiet. Mine.
     ("en", "ad"): (
-        "Hey no rush. Want me to send over a few examples?",
+        "No rush. Want me to send over a few examples?",
         "No worries if you're busy. If you ever want fresh content for your page, just reply here.",
     ),
     ("es", "ad"): (
@@ -1183,16 +1184,16 @@ NUDGES = {
     ),
     # They saw their own three sample flyers (Facebook Campaign 3.0) and have not picked one. Mine, 2026-12-15.
     ("en", "samples"): (
-        "Hey just checking back, which of the 3 flyers did you like best?",
+        "Just checking back, which of the 3 flyers did you like best?",
         "No rush at all. Whenever you want one of those flyers, just reply here.",
     ),
     ("es", "samples"): (
-        "Hola, solo quería saber cuál de los 3 volantes le gustó más.",
+        "Solo quería saber cuál de los 3 volantes le gustó más.",
         "Sin prisa. Cuando quiera uno de esos volantes, contésteme aquí.",
     ),
     # Facebook Campaign 2.0: one example and "Would this be a good phone number to put on it?", then quiet. Mine, 2026-12-15.
     ("en", "ad2"): (
-        "Hey no rush. Want me to make one for your business?",
+        "No rush. Want me to make one for your business?",
         "No worries if you're busy. If you ever want one, just reply here.",
     ),
     ("es", "ad2"): (
@@ -1201,15 +1202,15 @@ NUDGES = {
     ),
     # They asked us to come back another day, and we agreed (<later>, 2026-12-15). Mine.
     ("en", "later"): (
-        "Hey it's {name}, checking back like you asked. Is now a better time?",
+        "Checking back like you asked. Is now a better time?",
         "No worries if it's still a bad time. Whenever you're ready, just reply here.",
     ),
     ("es", "later"): (
-        "Hola, soy {name}, le escribo como quedamos. ¿Es mejor momento ahora?",
+        "Le escribo como quedamos. ¿Es mejor momento ahora?",
         "No se preocupe si sigue ocupado. Cuando guste, contésteme aquí.",
     ),
     ("en", "intro"): (
-        "Hey just checking back, did any of those flyer styles catch your eye?",
+        "Just checking back, did any of those flyer styles catch your eye?",
         "No rush at all. Whenever you want a flyer for your business, just reply here and I'll get one going.",
     ),
     ("es", False): (
@@ -1222,11 +1223,11 @@ NUDGES = {
         "Sin prisa. Cuando quiera ver los ejemplos de volantes, contésteme aquí y se los mando.",
     ),
     ("es", "intro"): (
-        "Hola, solo quería saber si alguno de esos estilos de volante le gustó.",
+        "Solo quería saber si alguno de esos estilos de volante le gustó.",
         "Sin prisa. Cuando quiera un volante para su negocio, contésteme aquí y lo empiezo.",
     ),
     ("es", True): (
-        "Hola, solo quería saber cómo va lo de su volante. ¿Seguimos donde nos quedamos?",
+        "Solo quería saber cómo va lo de su volante. ¿Seguimos donde nos quedamos?",
         "Sin ninguna presión. Cuando esté listo para su volante, contésteme aquí y lo terminamos.",
     ),
 }
