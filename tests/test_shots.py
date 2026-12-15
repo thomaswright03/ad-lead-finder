@@ -70,8 +70,9 @@ def test_phone_on_the_ad_goes_straight_to_call_today(db):
     assert db.execute("select count(*) from text_media where id = any(%s)", (ids,)).fetchone()[0] == 0
     kept = db.execute("select p.data, p.media_type from lead_pictures p join leads l on l.id = p.lead_id where p.token = %s and l.page_id = 'shot:4805550199'", (token,)).fetchone()
     assert kept and bytes(kept[0]).startswith(b"\x89PNG") and kept[1] == "image/png"
-    status, result = db.execute("select status, result from ad_shots where id = %s", (shot_id,)).fetchone()
+    status, result, answer = db.execute("select status, result, answer from ad_shots where id = %s", (shot_id,)).fetchone()
     assert status == "done" and result == "Added Sunny Pools (480-555-0199, from the ad) to Call today."
+    assert answer == "NEW: Sunny Pools (480-555-0199)"
 
 
 def test_no_phone_uses_google_maps_then_no_phone_list(db):
@@ -121,7 +122,7 @@ def test_failure_paths_are_counted_and_a_claude_failure_fails_the_run(db, tmp_pa
     summary = tmp_path / "s.json"
     monkeypatch.setattr("sys.argv", ["shots", "--summary", str(summary)])
     monkeypatch.setenv("DATABASE_URL", os.environ["TEST_DATABASE_URL"])
-    monkeypatch.setattr(shots, "work", lambda d, stats: _real_work(d, read=lambda p: None, lookup=lambda b, c: "", stats=stats))
+    monkeypatch.setattr(shots, "work", lambda d, stats, answer: _real_work(d, read=lambda p: None, lookup=lambda b, c: "", stats=stats, answer=answer))
     with pytest.raises(SystemExit) as e:
         shots.main()
     assert "could not read 1" in str(e.value)
@@ -129,6 +130,43 @@ def test_failure_paths_are_counted_and_a_claude_failure_fails_the_run(db, tmp_pa
 
 
 _real_work = shots.work
+
+
+def test_each_screenshot_is_answered_new_or_duplicate_with_how_far_we_got(db):
+    """Thomas (2026-12-15): screenshotting his feed, he needs to know which accounts he already sent, to block them."""
+    old = db.execute(
+        "insert into leads (page_id, business, phone, page_url, found_at) values ('shot-test-texted', 'Bay to Bin Junk Removal', '231-866-1280', null, '2026-12-09 18:00Z') returning id"
+    ).fetchone()[0]
+    db.execute("insert into texts (lead_id, phone, direction, body, created_at) values (%s, '2318661280', 'out', 'hi', '2026-12-12 18:00Z')", (old,))
+    db.execute(
+        "insert into leads (page_id, business, page_url, status, found_at) values ('shot-test-ig', 'Kenny Builds', %s, 'not_interested', '2026-12-11 03:30Z')",
+        ("https://www.instagram.com/kennybuilds/",),
+    )
+    _shot(db)
+    _shot(db)
+    found = iter(
+        [
+            [Found("Bay To Bin", phone="(231) 866-1280")],  # same number, other spelling
+            [Found("Kenny Remodeling & Design", handle="@KennyBuilds"), Found("Bay to Bin Junk Removal"), Found("Brand New Pools", phone="480-555-0142")],
+        ]
+    )
+    asked, answered = [], []
+    shots.work(db, read=lambda p: next(found), lookup=lambda b, c: asked.append(b) or "", answer=lambda: answered.append(1))
+    first, second = [r[0] for r in db.execute("select answer from ad_shots order by id").fetchall()]
+    assert first == "DUPLICATE: Bay To Bin (found Dec 9, texted Dec 12)"
+    assert second.split("\n") == [
+        "DUPLICATE: Kenny Remodeling & Design (found Dec 10, not contacted yet, they said not interested)",  # 8:30 PM Phoenix
+        "DUPLICATE: Bay to Bin Junk Removal (found Dec 9, texted Dec 12)",
+        "NEW: Brand New Pools (480-555-0142)",
+    ]
+    assert asked == [], "a business already here by its page or name is not looked up on Google Maps"
+    assert answered == [1], "the answers are sent after the batch"
+
+
+def test_a_failed_screenshot_is_answered_too(db):
+    _shot(db)
+    shots.work(db, read=lambda p: [], lookup=lambda b, c: "")
+    assert db.execute("select answer from ad_shots").fetchone()[0] == "No business name found in your screenshot."
 
 
 def test_screenshots_arriving_during_a_run_are_read_by_the_same_run(db):
