@@ -1480,7 +1480,7 @@
     "promo|special|main thing|more calls"
    ],
    "must_not": [
-    "(good|best|right) (phone )?number|this number|number to put|which number",
+    "[^.?!]*\\bnumber\\b[^.?!]*\\?",
     "\\$\\d",
     "which of these|do you like"
    ]
@@ -1511,7 +1511,7 @@
    ],
    "expect": "text",
    "must_not": [
-    "(good|best|right) (phone )?number|this number|number to put|which number",
+    "[^.?!]*\\bnumber\\b[^.?!]*\\?",
     "\\$\\d"
    ]
   },
@@ -1662,7 +1662,7 @@
     "promo|special|main thing|more calls"
    ],
    "must_not": [
-    "(good|best|right) (phone )?number|this number|number to put|which number",
+    "[^.?!]*\\bnumber\\b[^.?!]*\\?",
     "\\$\\d"
    ]
   },
