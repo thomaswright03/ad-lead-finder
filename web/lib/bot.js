@@ -73,7 +73,7 @@ export { kickOn, startWorkflow };
 
 /** Starts a bot run on GitHub now. The run works on everyone who is waiting; `phone` (ten digits) only says
  * which reply started it (GitHub cancels all but one waiting run, so each run must cover everyone). */
-export const startBotRun = async ({ phone = '', post = fetch } = {}) => {
+export const startBotRun = async ({ phone = '', post = fetch, wait = 2000 } = {}) => {
   // The phone number never goes to GitHub: a public run page shows its inputs. The run gets a random
   // reference instead, and the bot looks the number up in the database (leadfinder/textbot.py, --ref).
   let inputs = null;
@@ -87,7 +87,15 @@ export const startBotRun = async ({ phone = '', post = fetch } = {}) => {
       inputs = null; // the run then works on everyone who is waiting, which includes this lead
     }
   }
-  return startWorkflow('text-bot.yml', inputs, 'bot run', { post, agent: 'lead-calls' });
+  // A reply at night has no hourly run behind it until 8 AM, so a start GitHub did not take is tried again
+  // twice (Thai Streching, 2026-12-14 10:39 PM: "Hi yes" sat unanswered all night). The night runs in
+  // .github/workflows/text-bot.yml catch anything that still slips through.
+  for (let attempt = 0; attempt < 3; attempt += 1) {
+    if (attempt) await new Promise((r) => setTimeout(r, wait * attempt));
+    if (await startWorkflow('text-bot.yml', inputs, 'bot run', { post, agent: 'lead-calls' })) return true;
+    if (!kickOn()) return false;
+  }
+  return false;
 };
 
 export { textingHours };
