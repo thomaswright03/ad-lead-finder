@@ -208,7 +208,7 @@ test('each text campaign has its own points; the picture of their own ad is not 
   const { AD_POINTS, CAMPAIGNS, campaignOf, examplesAt, warmAt } = await import('../lib/textStepsRules.js');
   assert.deepEqual(
     CAMPAIGNS.map((c) => c.key),
-    ['warm', 'fbad', 'fbad2'],
+    ['warm', 'fbad', 'fbad2', 'fbad3'],
   );
   assert.equal(campaignOf('fbad').label, 'Facebook ad');
   assert.equal(campaignOf('nonsense').key, 'warm');

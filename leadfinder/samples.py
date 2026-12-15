@@ -1,0 +1,192 @@
+"""Facebook Campaign 3.0 (Thomas, 2026-12-14): three sample flyers for a business that said its ad is theirs.
+
+Their yes (web/lib/inbound.js) got "Nice. Give me a few minutes, I'm making something for you." and a
+job in sample_jobs, and started this run (.github/workflows/sample-flyers.yml). For each waiting job it
+makes three Animated flyers for that business from its own ad, the way a 3-pack order is made
+(orders.build_all: the three looks and the three animations the bot's examples show), lays the SAMPLE
+stamp over each (stamp.py), keeps the three videos in sample_flyers and queues the text that carries
+them: "Hey, I made this flyer for you. Is all the information on it right? Which of the 3 do you like
+best?". If the three can't be made, the three made-up examples go instead, so nobody waits for nothing.
+
+This overrides two older rules only here, on purpose (Thomas, 2026-12-14): flyers are otherwise made
+only for paid orders, and a business never sees its own flyer before paying. Here they do, but only
+after their own yes, and only stamped. The run's log is public: counts and times only, no names.
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import logging
+import os
+import shutil
+import subprocess
+import tempfile
+import time
+from pathlib import Path
+
+from . import orders
+from .lang import is_spanish
+from .pause import stop_if_paused
+
+log = logging.getLogger(__name__)
+
+# The same words as web/lib/consentWords.js (tests/test_samples.py checks they match).
+SAMPLES_TEXT = "Hey, I made this flyer for you. Is all the information on it right? Which of the 3 do you like best? (if you say stop, I'll leave you alone)"
+SAMPLES_TEXT_ES = "Le hice este volante. ¿Está correcta toda la información? ¿Cuál de los 3 le gusta más? (si dice alto o stop, lo dejo en paz)"
+FALLBACK_TEXT = "Here are a few I've made for other businesses. I'd make yours the same way. Which of these do you like best? (if you say stop, I'll leave you alone)"
+FALLBACK_TEXT_ES = "Aquí tiene unos que hice para otros negocios. El suyo lo haría igual. ¿Cuál de estos le gusta más? (si dice alto o stop, lo dejo en paz)"
+
+# The three animations the bot's own examples show (textbot.BOT_STYLES: a3 Word roll, b5 Caught on
+# camera, c3 Drop and stamp), one per look, so their three flyers look as different as the examples.
+STYLES = ["a3", "b5", "c3"]
+# A run cut off mid-job (the job's time limit) leaves it 'making': after this long another run may take it.
+STALE_MINUTES = 45
+MAX_ATTEMPTS = 2
+
+
+def claim(db) -> int | None:
+    """Takes the oldest waiting job (or one a cut-off run left), once: two runs never make the same one."""
+    row = db.execute(
+        """update sample_jobs set status = 'making', claimed_at = now(), attempts = attempts + 1
+           where lead_id = (
+             select lead_id from sample_jobs
+             where (status = 'waiting' or (status = 'making' and claimed_at < now() - make_interval(mins => %s)))
+               and attempts < %s
+             order by asked_at limit 1 for update skip locked)
+           returning lead_id""",
+        (STALE_MINUTES, MAX_ATTEMPTS),
+    ).fetchone()
+    return int(row[0]) if row else None
+
+
+def order_for(lead: dict) -> dict:
+    """The lead as an Animated 3-pack order: what the flyer maker needs to make their three."""
+    phone = lead.get("phone") or ""
+    return {
+        "package": "animated-3",
+        "styles": STYLES,
+        "business": lead.get("business") or "",
+        "service": lead.get("trade") or "",
+        "area": lead.get("city") or "",
+        "phone": phone,
+        "flyerPhone": phone,
+        "website": "",
+    }
+
+
+def for_text(video: bytes) -> bytes:
+    """The video made small enough for a picture text: 540x960, about 130 KB like the examples (the full
+    1080x1920 flyer is about 700 KB, and phones get a large video late or not at all). The original when
+    ffmpeg is missing or fails."""
+    ffmpeg = shutil.which("ffmpeg")
+    if not ffmpeg:
+        return video
+    with tempfile.TemporaryDirectory(prefix="sample-") as tmp:
+        src, out = Path(tmp) / "in.mp4", Path(tmp) / "out.mp4"
+        src.write_bytes(video)
+        cmd = [ffmpeg, "-y", "-loglevel", "error", "-i", str(src), "-vf", "scale=540:960", "-c:v", "libx264", "-pix_fmt", "yuv420p"]
+        cmd += ["-crf", "28", "-preset", "slow", "-an", "-movflags", "+faststart", str(out)]
+        r = subprocess.run(cmd, capture_output=True, timeout=180, check=False)
+        return out.read_bytes() if r.returncode == 0 and out.is_file() and out.stat().st_size else video
+
+
+def make_three(lead: dict, picture: bytes | None, *, build_all=None, own_photos=None) -> list[bytes]:
+    """The three stamped videos, or [] when they could not all be made."""
+    build_all = build_all or orders.build_all
+    own_photos = own_photos or orders.own_photos
+    order = order_for(lead)
+    d, _ = orders.details(order, None, ad=picture)
+    d["post_text"] = (lead.get("post_text") or "")[:2000]
+    status, flyers = build_all(order, d, None, sample=True, site_photos=own_photos(order, None))
+    videos = [for_text(f.video) for f in flyers if f is not None and getattr(f, "video", None)]
+    if status != "done" or len(videos) != 3:
+        log.warning("  the three could not all be made (%s, %d videos)", status, len(videos))
+        return []
+    return videos
+
+
+def queue_text(db, lead_id: int, *, made: bool, spanish: bool) -> None:
+    """The text that carries the three (or the made-up examples), queued when the bot is On, else a draft."""
+    body = (SAMPLES_TEXT_ES if spanish else SAMPLES_TEXT) if made else (FALLBACK_TEXT_ES if spanish else FALLBACK_TEXT)
+    row = db.execute("select value from bot_settings where key = 'mode'").fetchone()
+    status = "queued" if row and row[0] == "on" else "draft"
+    after = {"sampleFlyers": True} if made else {"pictures": True}
+    db.execute(
+        "insert into bot_drafts (lead_id, kind, body, status, after) values (%s, 'samples', %s, %s, %s::jsonb)",
+        (lead_id, body, status, json.dumps(after)),
+    )
+
+
+def run_one(db, lead_id: int, **kw) -> bool:
+    """Makes one lead's three and queues their text. True when the three were made."""
+    started = time.monotonic()
+    row = db.execute("select business, phone, trade, city, post_text from leads where id = %s", (lead_id,)).fetchone()
+    if not row:
+        db.execute("delete from sample_jobs where lead_id = %s", (lead_id,))
+        return False
+    lead = dict(zip(("business", "phone", "trade", "city", "post_text"), row, strict=True))
+    pic = db.execute("select data from lead_pictures where lead_id = %s order by created_at limit 1", (lead_id,)).fetchone()
+    videos = make_three(lead, bytes(pic[0]) if pic else None, **kw)
+    db.execute("delete from sample_flyers where lead_id = %s", (lead_id,))
+    for n, video in enumerate(videos, 1):
+        db.execute("insert into sample_flyers (lead_id, n, media_type, data) values (%s, %s, 'video/mp4', %s)", (lead_id, n, video))
+    queue_text(db, lead_id, made=bool(videos), spanish=is_spanish(lead.get("post_text")))
+    seconds = int(time.monotonic() - started)
+    db.execute("update sample_jobs set status = %s, done_at = now(), seconds = %s where lead_id = %s", ("sent" if videos else "failed", seconds, lead_id))
+    log.info("  %s in %d s (%d KB)", "made" if videos else "not made, the examples go instead", seconds, sum(len(v) for v in videos) // 1024)
+    return bool(videos)
+
+
+def waiting(db, older: int = 0) -> int:
+    """Jobs a run could take now; with ``older``, only those asked at least that many minutes ago."""
+    return int(
+        db.execute(
+            """select count(*) from sample_jobs
+               where (status = 'waiting' or (status = 'making' and claimed_at < now() - make_interval(mins => %s)))
+                 and attempts < %s and asked_at <= now() - make_interval(mins => %s)""",
+            (STALE_MINUTES, MAX_ATTEMPTS, older),
+        ).fetchone()[0]
+    )
+
+
+def main() -> None:
+    ap = argparse.ArgumentParser(prog="leadfinder.samples")
+    ap.add_argument("--waiting", action="store_true", help="only print how many jobs wait")
+    ap.add_argument("--older", type=int, default=0, help="with --waiting: only jobs asked at least this many minutes ago")
+    ap.add_argument("--limit", type=int, default=6, help="most jobs this run")
+    args = ap.parse_args()
+    logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s", datefmt="%H:%M:%S")
+    from .pgstore import PgStore
+
+    db = PgStore().db
+    if args.waiting:
+        print(waiting(db, args.older))
+        return
+    if stop_if_paused(db, "the sample flyer run"):
+        return
+    from .textbot import tell_app
+
+    app = os.environ.get("CALLING_APP_URL", "").strip()
+    made = 0
+    for i in range(args.limit):
+        if i and stop_if_paused(db, "the rest of the sample flyer run"):
+            break
+        lead_id = claim(db)
+        if lead_id is None:
+            break
+        log.info("Job %d", i + 1)  # never the business: this log is public
+        try:
+            made += run_one(db, lead_id)
+        except Exception as e:  # noqa: BLE001  one job's crash must not stop the others
+            log.error("  crashed: %s", type(e).__name__)
+            db.execute("update sample_jobs set status = 'waiting', claimed_at = null where lead_id = %s", (lead_id,))
+            continue
+        # Sent as soon as each is ready, not at the end of the run.
+        if app and not stop_if_paused(db, "sending the sample flyers"):
+            tell_app(db, app)
+    log.info("%d made", made)
+
+
+if __name__ == "__main__":
+    main()

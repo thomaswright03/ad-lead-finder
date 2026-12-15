@@ -18,6 +18,7 @@ import { testPhones } from './testNumbers';
 import { capWords, firstTextCap, firstTextsToday } from './firstCap';
 import { logged } from './log.js';
 import { kickOn, startWorkflow } from './dispatch';
+import { askSamples, samplePictures } from './samples';
 
 // The texting bot's side of the calling app. The bot itself (leadfinder/textbot.py, a GitHub
 // Actions run on your Claude plan) only writes drafts into the database. Everything that actually
@@ -293,7 +294,7 @@ export async function deliver(
 /** What sending each kind of bot text records on the lead. */
 const SENT_TAG = { opener: 'ai-outreach-sent', followup1: 'ai-followup-1-sent', followup2: 'ai-followup-2-sent', paid: 'ai-order-placed' };
 /** Texts that answer something the lead just did, so they go out at any hour. */
-const ANSWERS = ['reply', 'paid'];
+const ANSWERS = ['reply', 'paid', 'samples'];
 
 /** A draft is out of date once anything was texted, either way, after the text it was written for. */
 async function stale(draft) {
@@ -302,6 +303,7 @@ async function stale(draft) {
   if (draft.kind === 'consent' || draft.kind === 'hello' || draft.kind === 'intro') return false; // deliver() refuses a second one by itself
   if (draft.kind === 'opener') return Boolean(last);
   if (draft.kind === 'paid') return false; // they paid: true whatever was texted since
+  if (draft.kind === 'samples') return false; // their sample flyers: they are waiting for them, whatever was texted since
   if (!last || String(last.id) !== String(draft.reply_to)) return true;
   return draft.kind === 'reply' ? last.direction !== 'in' : last.direction !== 'out';
 }
@@ -335,13 +337,16 @@ export async function sendDraft(id, body, { by = /** @type {string | null} */ (n
     hello: draft.kind === 'hello',
     intro: draft.kind === 'intro',
     // The examples, or for text 1 of the Facebook ad campaign the picture of their own ad (lib/knowThem.js).
-    pictures: draft.after?.pictures
-      ? examplePictures()
-      : draft.after?.example
-        ? examplePictures().filter((/** @type {string} */ u) => u.endsWith(`/${draft.after.example}`))
-        : draft.after?.adPicture
-          ? [String(draft.after.adPicture)]
-          : [],
+    // Facebook Campaign 3.0: the three sample flyers made for them (leadfinder/samples.py queues that text).
+    pictures: draft.after?.sampleFlyers
+      ? await samplePictures(draft.lead_id)
+      : draft.after?.pictures
+        ? examplePictures()
+        : draft.after?.example
+          ? examplePictures().filter((/** @type {string} */ u) => u.endsWith(`/${draft.after.example}`))
+          : draft.after?.adPicture
+            ? [String(draft.after.adPicture)]
+            : [],
   });
   if (!res.ok) {
     // Over the day's first-text ceiling: it stays as it was, and a queued one goes on a later run.
@@ -354,6 +359,8 @@ export async function sendDraft(id, body, { by = /** @type {string | null} */ (n
   // The tags and note that go with this text are written only now that it has really gone out.
   if (SENT_TAG[draft.kind]) await addTag(draft.lead_id, SENT_TAG[draft.kind]);
   const after = draft.after || {};
+  // Facebook Campaign 3.0: "I'm making something for you" went out, so their three sample flyers are made now.
+  if (after.samples) await askSamples(draft.lead_id);
   for (const t of after.tags || []) await addTag(draft.lead_id, t.tag, { why: t.why });
   if (after.note) await addNote(draft.lead_id, `${after.note} ${draft.kind === 'paid' ? 'Text' : 'Reply'} sent: "${text}"`);
   // The text with the total and the pay link just went out: they agreed to buy. One email to you.

@@ -87,6 +87,19 @@ jobs:
             echo "::warning::$n paid order(s) have waited 15+ minutes for their flyer with no run making it; starting the flyer run."
             gh workflow run daily-leads.yml --ref main -f orders=yes
           fi
+      # Safety net for Facebook Campaign 3.0: a business that said yes 15+ minutes ago whose sample flyers no
+      # run is making (the app's start failed) gets the sample run now.
+      - name: Start the sample flyer run for a yes still waiting
+        if: env.DATABASE_URL != '' && env.ONE_PHONE == '' && env.ONE_REF == ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          pip install -q --require-hashes -r requirements.txt
+          n=$(python -m leadfinder.samples --waiting --older 15)
+          if [ "$n" != "0" ]; then
+            echo "::warning::$n sample flyer job(s) have waited 15+ minutes with no run making them; starting the sample run."
+            gh workflow run sample-flyers.yml --ref main
+          fi
       # Every run is recorded, even one with nothing to do, so the status page knows the bot is alive.
       - name: Record the run (and email the owner if it failed)
         if: always()

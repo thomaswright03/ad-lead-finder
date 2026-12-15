@@ -109,8 +109,13 @@ def versions(order: dict) -> int:
 def build(order: dict, d: dict, photo: bytes | None, version: int = 1, **kw):
     """Make one flyer for the tier that was ordered. Basic is the plain template filled in from
     the form; Quality is written by Claude; Animated is a Quality flyer with motion added.
-    ``version`` is 1, 2 or 3 for a 3-pack: each version is told to look and read differently."""
-    from . import tiers
+    ``version`` is 1, 2 or 3 for a 3-pack: each version is told to look and read differently.
+    ``sample``: a flyer for a business that has not paid (Facebook Campaign 3.0, samples.py): the
+    SAMPLE stamp is laid over it before it is animated, so every frame of the video carries it
+    (only the video is ever sent; the still is not stamped and never leaves the run)."""
+    from . import stamp, tiers
+
+    sample = bool(kw.pop("sample", False))
 
     which = tier(order)
     if which == "basic":
@@ -125,6 +130,8 @@ def build(order: dict, d: dict, photo: bytes | None, version: int = 1, **kw):
     looks = [motions.MOTIONS[target][0]] if target else motions.looks_for(styles) if versions(order) == 1 else []
     asked = {"looks": looks, "roll": (target or "a3") == "a3" and "a3" in styles} if looks else {}
     flyer = remake({**d, "version": version, **asked}, customer_photo=photo, **kw)
+    if sample and flyer is not None and _status(flyer) == "done":
+        flyer.html = stamp.add(flyer.html)
     if which == "animated" and flyer is not None and _status(flyer) == "done":
         if styles:
             fits = target and motions.MOTIONS[target][0] == motions.look_of(flyer.html) and motions.fits(target, flyer.html)
