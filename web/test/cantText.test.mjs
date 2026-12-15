@@ -37,9 +37,10 @@ test("numbers texts can't reach stay out of Call today and its count, and are li
     // leads at the same moment, so a try that another file disturbed is measured again.
     const deltas = [];
     for (let i = 0; i < 5 && deltas.at(-1) !== 1; i += 1) {
-      await sql`insert into text_bad_numbers (phone, code) values (${n.bounced}, '30006') on conflict do nothing`;
+      // The unchecked number is confirmed a cell phone: it comes into the count.
+      await sql`delete from line_checks where phone = ${n.unchecked}`;
       const before = (await pipelineCounts({ owner: true, name: `a${stamp}${i}` })).toCall;
-      await sql`delete from text_bad_numbers where phone = ${n.bounced}`;
+      await sql`insert into line_checks (phone, line_type) values (${n.unchecked}, 'mobile')`;
       const after = (await pipelineCounts({ owner: true, name: `b${stamp}${i}` })).toCall;
       deltas.push(after - before);
     }
