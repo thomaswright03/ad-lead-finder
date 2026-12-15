@@ -7,7 +7,7 @@ test("numbers texts can't reach stay out of Call today and its count, and are li
   process.env.DATABASE_URL = url;
   const { sql } = await import('../lib/db.js');
   const { ensureSchema } = await import('../lib/schema.js');
-  const { cantTextSql } = await import('../lib/lineCheck.js');
+  const { cantTextSql, textableSql, uncheckedSql } = await import('../lib/lineCheck.js');
   const stamp = String(Date.now()).slice(-7);
   // Thomas, 2026-12-12: All Terrain Landscape Creations (an internet phone) was still in Call today.
   const n = {
@@ -24,8 +24,12 @@ test("numbers texts can't reach stay out of Call today and its count, and are li
     await sql`insert into text_bad_numbers (phone, code) values (${n.bounced}, '30006')`;
     await sql`insert into line_checks (phone, line_type) values (${n.voip}, 'nonFixedVoip'), (${n.cell}, 'mobile'), (${n.proven}, 'landline')`;
     await sql`insert into texts (phone, direction, body) values (${n.proven}, 'in', 'yes text me')`;
-    const rows = await sql`select l.business, ${cantTextSql()} as cant from leads l where l.page_id like ${`ct:${stamp}:%`} order by l.business`;
+    const rows = await sql`select l.business, ${cantTextSql()} as cant, ${textableSql()} as ok, ${uncheckedSql()} as wait
+      from leads l where l.page_id like ${`ct:${stamp}:%`} order by l.business`;
     assert.deepEqual(Object.fromEntries(rows.map((r) => [r.business, r.cant])), { bounced: true, voip: true, cell: false, unchecked: false, proven: false });
+    // Thomas, 2026-12-14: only CONFIRMED numbers go to Call today; one not checked yet waits.
+    assert.deepEqual(Object.fromEntries(rows.map((r) => [r.business, r.ok])), { bounced: false, voip: false, cell: true, unchecked: false, proven: true });
+    assert.deepEqual(Object.fromEntries(rows.map((r) => [r.business, r.wait])), { bounced: false, voip: false, cell: false, unchecked: true, proven: false });
 
     // The menu's "to call" count leaves them out too.
     const { pipelineCounts } = await import('../lib/pipeline.js');

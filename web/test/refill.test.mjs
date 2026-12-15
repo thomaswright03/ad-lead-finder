@@ -34,18 +34,21 @@ test('refill check: looks up new leads once, then counts only untouched textable
 
     const got = await refillCheck({ lookup, max: 1000 });
     assert.equal(got.paused, false);
-    assert.equal(asked, 2, 'only the untouched, reachable numbers are looked up: the cell and the landline');
+    // Every open call lead's number not checked or proven yet (2026-12-14: only confirmed cell phones
+    // are in Call today): the cell, the landline, the called lead and the one texted with no delivery
+    // report. Not the Do Not Call number.
+    assert.equal(asked, 4, 'every open, unproven, reachable number is looked up');
     assert.equal(got.ready - before.ready, 1, 'the cell phone');
     assert.equal(got.landlines - before.landlines, 1);
     assert.equal(got.unchecked - before.unchecked, 1, 'the number Twilio did not answer for');
     // Asked again: nothing is looked up twice.
     await refillCheck({ lookup, max: 1000 });
-    assert.equal(asked, 2);
+    assert.equal(asked, 4);
     // Paused: nothing is looked up (it costs money) and the search is told.
     await sql`update bot_settings set value = 'on' where key = 'pause_all'`;
     types[unknown] = 'mobile';
     assert.equal((await refillCheck({ lookup, max: 1000 })).paused, true);
-    assert.equal(asked, 2);
+    assert.equal(asked, 4);
   } finally {
     await sql`update bot_settings set value = 'off' where key = 'pause_all'`;
     await sql`delete from leads where page_id like ${`rf:${stamp}:%`}`;
