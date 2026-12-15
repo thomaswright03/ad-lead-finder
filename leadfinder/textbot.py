@@ -376,15 +376,18 @@ STOP_PHRASES = re.compile(
 )
 # Not a stop request: they may still text, but the nudges must end.
 SAYS_NO = re.compile(
-    r"\b(not interested|no thanks?|no thank you|we'?re (all )?(good|set)|i'?m (all )?(good|set)|don'?t need (it|this|any)|"
+    r"\b(not interested|no thanks?|no thank you|(we'?re|i'?m) (all )?(good|set)(?! (at|with|to|if|on|up)\b)|don'?t need (it|this|any)|"
     r"no need to (follow up|reach out|check in)|already have (someone|somebody|a guy|one))\b|"
+    # Not "we're good at what we do" (3 Point Moving, 2026-12-12: that answer to "how long in business?"
+    # was read as a no and their nudges were stopped) or "I'm good with that".
     # "Im ok thanks" (Arboristically Speaking Tree Service, 2026-12-14): the bot said goodbye but a nudge
     # still went a day later. Not "I'm ok with that" / "we're fine to", which say yes.
     r"\b(i'?m|we'?re|were) (all )?(ok|okay|fine|alright|all right)\b(?! (with|to|if|for)\b)|"
     # The audit, 2026-12-15: "Not at this time. Thanks tho" (Playground for the Soul) got a goodbye and
     # then a nudge the next day; "declining at this time", "probably not at this time" the same.
-    r"\b(not at (this|the) (time|moment)|not right now|not for (me|us)|declin(e|ing)|(i'?ll|we'?ll|gonna|going to) pass|"
-    r"maybe (later|another time|some other time)|probably not|(do not|don'?t) waste (your|ur) time|no need|"
+    r"\b(not at (this|the) (time|moment)|not right now|not for (me|us)|(i|we)( will| would|'ll|'d| have to| must| respectfully)* declin(e|ing)|declining at this|"
+    r"(i'?ll|we'?ll|gonna|going to) pass|"
+    r"maybe (later|another time|some other time)|probably not|(do not|don'?t) waste (your|ur) time|no need(?! to (worry|apologi[sz]e|rush|be)\b)|"
     r"not (looking|in the market) for)\b",
     re.I,
 )
@@ -424,7 +427,8 @@ PLAIN_NO = re.compile(
 # in the spring." and "Sounds good. Thanks" got "Anytime, take care.").
 _ACK = (
     r"ok(ay)?|k+|cool|thanks?( so much| a lot)?|thank you( so much)?|thx|ty|sounds good|got it|will do|you too|u too|you as well|"
-    r"same to you|likewise|take care|appreciate (it|you|that)|have a (good|great|nice|blessed) (one|day|night|evening|weekend|rest of your day)|"
+    # "All good have a good eving" (Stevens Moving, 2026-12-14) was closed as Not interested: an okay, typo and all.
+    r"all good|no problem|no worries|np|same to you|likewise|take care|appreciate (it|you|that)|have a (good|great|nice|blessed) \w+( of your \w+)?|"
     r"gracias|est[aá] bien|perfecto|igualmente"
 )
 BARE_ACK = re.compile(rf"^\W*((?:{_ACK})[\s.!,]*)*[👍🙏🙂😊👌✌️\s.!,]*$", re.I)
@@ -1310,7 +1314,12 @@ def small_talk_used(texts: list[tuple[str, str]], campaign: str | None = None) -
     if not warming(texts):
         return False
     asked = [b for d, b in texts[1:] if d == "out" and "?" in b.replace("¿", "") and not OFFER_SENT.search(b) and AD_STOP_LINE not in b and AD_STOP_LINE_ES not in b]
-    declined = next((i for i, (d, b) in enumerate(texts) if d == "in" and SAYS_NO.search(b)), None)
+    # A no counts only once they knew what we offer: before that it answers one of our questions about
+    # their business (3 Point Moving's "we're good at what we do" must not end the warm-up).
+    offered = next(
+        (i for i, (d, b) in enumerate(texts) if d == "out" and (OFFER_SENT.search(b) or AD_STOP_LINE in b or AD_STOP_LINE_ES in b or PITCH_STOP_LINE in b or PITCH_STOP_LINE_ES in b)), None
+    )
+    declined = next((i for i, (d, b) in enumerate(texts) if offered is not None and i > offered and d == "in" and SAYS_NO.search(b)), None)
     after_no = [b for d, b in texts[declined + 1 :] if d == "out" and "?" in b and not OFFER_SENT.search(b)] if declined is not None else []
     return len(after_no) >= 1 or len(asked) >= (SMALL_TALK_MAX if campaign in ("fbad", "fbad2", "fbad3") else SMALL_TALK_MAX_WARM)
 
@@ -1321,8 +1330,19 @@ def without_questions(text: str) -> str:
     return " ".join(kept)
 
 
-# Our last text asked "one flyer or three?" (SYSTEM step 5, AD3_RULES d).
-PACK_ASK = re.compile(r"flyer, or do you want 3|3 different ones|just that one, or all 3|all 3, or just one|the 1 flyer, or|un volante o|los 3\?", re.I)
+# Our last text asked "one flyer or three?" (SYSTEM step 5, AD3_RULES d): a question that names both one
+# and three and no price. Checked against every such text the bot really sent (the audit, 2026-12-15):
+# "are you good with the 1 animated flyer, or do you want 3 different ones?" and "do you want all 3
+# animated ones, or just 1?" are; a price answer that ends "or 3 different ones for (price). Did any of the
+# three stick out to you?" is not.
+_ONE = re.compile(r"\b(1|one|un|uno|una)\b", re.I)
+_THREE = re.compile(r"\b(3|three|tres)\b", re.I)
+
+
+def pack_ask(text: str) -> bool:
+    """True when this text of ours ends on the one-or-three question."""
+    asks = [x for x in re.split(r"(?<=[.!?])\s+", (text or "").split("\n[")[0]) if "?" in x]
+    return bool(asks) and bool(_ONE.search(asks[-1]) and _THREE.search(asks[-1]) and "$" not in asks[-1])
 
 
 def without_auto_replies(db, lead_id: int, texts: list[tuple[str, str]]) -> list[tuple[str, str]]:
@@ -1692,7 +1712,7 @@ def send_nudges(db, done: dict, status: str, *, phone: str = "", nudge=None, ask
         stage = int(stage)
         texts = without_auto_replies(db, lead_id, thread(db, lead_id))
         ours = [b for d, b in texts if d == "out"]
-        if stage == 1 and ours and texts[-1][0] == "out" and PACK_ASK.search(ours[-1]) and not nudge and quiet_order(db, lead_id, business, texts, status, last_id, ask):
+        if stage == 1 and ours and texts[-1][0] == "out" and pack_ask(ours[-1]) and not nudge and quiet_order(db, lead_id, business, texts, status, last_id, ask):
             done["orders"] += 1
             continue
         later = "" if nudge else agreed_later(db, lead_id)
@@ -1820,6 +1840,8 @@ def work(db, *, ask=ask_claude, nudge=None, check=ask_handoff, phone: str = "", 
             note(db, lead_id, f'AI stopped follow-ups: the lead said no ("{last[:300]}"). The bot still answers if they text.')
         # Does the reply hand them to a person, or promise that one will do something? Recorded when it is sent.
         after = after_reply(check(r.text), last, examples=r.offer or r.pitch)
+        if after and {"tag": "ai-closed"} in after.get("tags", []) and BARE_ACK.match(last.strip()) and not SAYS_NO.search(last):
+            after = None  # an okay is not a no: the reply goes, and the lead is not marked Not interested
         after = closed_by_code(after, last, r)
         body = r.text or ""
         body, pictures = warm_up_extras(r, texts, said_spanish(db, lead_id)) if about.get("intro") else (body, False)

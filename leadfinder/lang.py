@@ -26,10 +26,11 @@ def is_spanish(text: str | None) -> bool:
         return False
     if re.search("[¿¡ñ]", raw):
         return True
-    # A bare "Si" with no accent is too often an English speaker's typo or joke to switch the whole chat to
-    # Spanish (bot audit, item 25); "sí" with its accent still does.
+    # A message that is only "Si", with no accent, is too often an English speaker's typo or joke to switch
+    # the whole chat to Spanish (bot audit, item 25). "Sí" with its accent still does, and so does "Si"
+    # with other Spanish beside it ("Si dígame?", Perfectbrows).
     t = plain(raw)
     words = [w for w in re.split(r"[^a-z]+", t) if w]
     es = sum(w in SPANISH_WORDS for w in words)
     en = sum(w in ENGLISH_WORDS for w in words)
-    return es > en and (es >= 2 or (es == 1 and en == 0 and bool(re.search(r"\b(?:hola|claro|gracias|dale|buenas)\b", t) or re.search(r"\bsí\b", raw))))
+    return es > en and (es >= 2 or (es == 1 and en == 0 and bool(re.search(r"\b(?:hola|si|claro|gracias|dale|buenas)\b", t)) and (words != ["si"] or "sí" in raw)))

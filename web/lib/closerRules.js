@@ -24,7 +24,7 @@ export const NEVER_STATUSES = ['sold', 'do_not_call', 'not_interested', 'bad_num
 // Their last text says no (the bot's SAYS_NO in leadfinder/textbot.py, plus stop words). Written
 // for Postgres (\y is its word edge) and turned into a JS RegExp below, so both read alike.
 export const SAYS_NO_PG =
-  "\\y(not interested|no thanks?|no thank you|we'?re (all )?(good|set)|i'?m (all )?(good|set)|don'?t need (it|this|any)|" +
+  "\\y(not interested|no thanks?|no thank you|(we'?re|i'?m) (all )?(good|set)(?! (at|with|to|if|on|up)\\y)|don'?t need (it|this|any)|" +
   'no need to (follow up|reach out|check in)|already have (someone|somebody|a guy|one)|wrong number|unsubscribe|remove me|leave me alone)\\y';
 const SAYS_NO = new RegExp(SAYS_NO_PG.replaceAll('\\y', '\\b'), 'i');
 export const saysNo = (/** @type {unknown} */ text) => SAYS_NO.test(String(text || ''));

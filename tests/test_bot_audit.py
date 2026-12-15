@@ -105,6 +105,7 @@ def test_the_samples_text_says_who_it_is_and_a_bare_si_is_not_spanish():
     """17 of 40 Campaign 3.0 leads got three videos from a number that had never said its name."""
     assert SAMPLES_TEXT.startswith("Hey, it's Thomas.") and "!" not in SAMPLES_TEXT
     assert not is_spanish("Si") and is_spanish("Sí") and is_spanish("Si, es mi anuncio")
+    assert is_spanish("Si dígame?") and not is_spanish("si.") and not is_spanish("Si that's mine")
 
 
 def test_come_back_later_and_the_small_talk_cap_in_a_real_run():
@@ -161,3 +162,88 @@ def test_come_back_later_and_the_small_talk_cap_in_a_real_run():
             db.execute("delete from text_consents where phone = %s", (phone,))
         db.execute("insert into bot_settings (key, value) values ('mode', 'off') on conflict (key) do update set value = 'off'")
         db.close()
+
+
+def test_were_good_at_what_we_do_is_not_a_no_and_does_not_end_the_warm_up():
+    """3 Point Moving, 2026-12-12, found by replaying the real conversations through this change: their
+    answer to "how long in business?" was read as a no (nudges stopped), and the small-talk cap would
+    have cut the warm-up short after it."""
+    said = "Yes of course, And we can assure that we're good at what we do. We've been in the business for a little bit over a year now."
+    assert not tb.SAYS_NO.search(said)
+    assert not tb.SAYS_NO.search("I'm good with that, send it") and not tb.SAYS_NO.search("Business is declining lately")
+    assert tb.SAYS_NO.search("We're good thanks") and tb.SAYS_NO.search("I'm good for now") and tb.SAYS_NO.search("We will have to decline")
+    warm = [
+        ("out", "Is this 3 point moving?"),
+        ("in", "Hi, Yes this is Kaleab"),
+        ("out", "I saw your company on social media. How long have you guys been in business?"),
+        ("in", "Not right now but we've been around a little over a year"),  # a "no" word before any offer
+        ("out", "And how long has your company been on social media?"),
+        ("in", "we've just got into social media this past year."),
+    ]
+    assert not tb.small_talk_used(warm, None)
+
+
+def test_an_order_that_stalls_on_one_or_three_gets_its_pay_link_after_a_day():
+    """Harris Framing Co. gave the flyer, the email and the details, was asked "one or three?", never
+    answered, and never got a pay link. Needs a throwaway Postgres (CI starts one)."""
+    url = os.environ.get("TEST_DATABASE_URL")
+    if not url:
+        pytest.skip("TEST_DATABASE_URL not set")
+    from leadfinder.pgstore import connect
+
+    db = connect(url)
+    phone = f"617557{os.getpid() % 10000:04d}"
+    lead = None
+    asked_with = []
+
+    def ask(business, texts, **about):
+        asked_with.append(texts[-1])
+        return tb.Reply(order={"package": "animated", "service": "Framing", "email": "harris@example.com", "priceInfo": "", "deal": "", "notes": "", "styles": ["a3"]})
+
+    try:
+        db.execute("insert into bot_settings (key, value) values ('mode', 'drafts') on conflict (key) do update set value = 'drafts'")
+        lead = db.execute(
+            "insert into leads (page_id, business, phone, owner, campaign) values (%s, 'Harris Framing Co', %s, 'Thomas Wright', 'fbad') returning id", (f"stall-{os.getpid()}", phone)
+        ).fetchone()[0]
+        db.execute("insert into lead_tags (lead_id, tag) values (%s, 'ai-outreach-eligible')", (lead,))
+        db.execute("delete from text_consents where phone = %s", (phone,))
+        db.execute("insert into text_consents (phone, lead_id, wording, asked_by, intro, yes_at) values (%s, %s, %s, 'Thomas Wright', true, now())", (phone, lead, ASK))
+        chat = [
+            ("out", ASK),
+            ("in", "Yes"),
+            ("out", OFFER),
+            ("in", "sure"),
+            ("out", SHOWN),
+            ("in", "The first. harris@example.com"),
+            ("out", "Got it. Do you want just the 1 flyer, or 3 different ones?"),
+        ]
+        for d, b in chat:
+            db.execute("insert into texts (lead_id, phone, direction, body, status) values (%s, %s, %s, %s, %s)", (lead, phone, d, b, "delivered" if d == "out" else None))
+        assert tb.work(db, ask=ask, check=None, phone=phone)["orders"] == 0  # asked a minute ago: nothing yet
+        db.execute("update texts set created_at = created_at - interval '24 hours' where lead_id = %s", (lead,))
+        done = tb.work(db, ask=ask, check=None, phone=phone)
+        assert done["orders"] == 1 and done["nudges"] == 0
+        assert asked_with[-1] == ("in", tb.NO_ANSWER_ORDER)
+        kind, body, after = db.execute("select kind, body, after from bot_drafts where lead_id = %s order by id desc limit 1", (lead,)).fetchone()
+        assert kind == "followup1" and "/pay/" in body and after["tags"] == [{"tag": "ai-order-link-sent"}]
+        assert db.execute("select count(*) from orders where data->>'leadId' = %s", (str(lead),)).fetchone()[0] == 1
+        assert tb.work(db, ask=ask, check=None, phone=phone)["orders"] == 0  # and never a second order
+    finally:
+        if lead:
+            db.execute("delete from orders where data->>'leadId' = %s", (str(lead),))
+            db.execute("delete from leads where id = %s", (lead,))
+        db.execute("delete from text_consents where phone = %s", (phone,))
+        db.execute("insert into bot_settings (key, value) values ('mode', 'off') on conflict (key) do update set value = 'off'")
+        db.close()
+
+
+def test_all_good_is_an_okay_and_one_or_three_is_spotted_in_every_real_wording():
+    """Both found by replaying all 160 answered conversations through this change (2026-12-15)."""
+    quiet = [("out", ASK), ("in", "Yes"), ("out", "Nice. Give me a few minutes, I'm making something for you."), ("in", "All good have a good eving")]
+    assert tb.needs_no_answer(quiet) == "ack"  # Stevens Moving: was closed as Not interested
+    assert not tb.BARE_ACK.match("no problem send it") and not tb.BARE_ACK.match("Have a good look at our site first")
+    assert tb.pack_ask("Thanks. Last thing: are you good with the 1 animated flyer, or do you want 3 different ones? It's just more content to post.")
+    assert tb.pack_ask("Thanks. Last thing: since you liked all of them, do you want all 3 animated ones, or just 1? Three is just more content to post.")
+    one, three = tb.PACKAGES["animated"][1], tb.PACKAGES["animated-3"][1]
+    assert not tb.pack_ask(f"For one like these it's ${one} with the code, or 3 different ones for ${three}. Did any of the three stick out to you?")
+    assert not tb.pack_ask("Which of the 3 do you like best?")

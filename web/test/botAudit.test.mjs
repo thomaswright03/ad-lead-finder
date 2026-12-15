@@ -21,6 +21,8 @@ test('audit: their own name with a dot is not a link, a house "for sale" is not 
   assert.equal(isSpanish('Si'), false);
   assert.equal(isSpanish('Sí'), true);
   assert.equal(isSpanish('Si, es mi anuncio'), true);
+  assert.equal(isSpanish('Si dígame?'), true);
+  assert.equal(isSpanish("Si that's mine"), false);
 });
 
 test('audit: business names are tidied, and the samples text says who it is from', () => {
