@@ -591,7 +591,9 @@ PARAPHRASE = (
 PROMO_PERCENT = f"{PRICE_LIST['promo']['percent']:g}"
 OUR_PERCENT_OFF = re.compile(rf"\b{PROMO_PERCENT} ?(?:%|percent) (?:off|de descuento)\b", re.I)
 PROMISE = re.compile(
-    rf"\b(guarantee|guaranteed|promise|refund|free\b|discount|(?<!for )(?<!house )(?<!home )(?<!the )sale\b(?!s)|% ?off|percent off|today only|within \d+ (hours?|days?)|{PARAPHRASE})", re.I
+    rf"\b(guarantee|guaranteed|promise|refund|(?<!feel )free\b"
+    rf"|discount|(?<!for )(?<!house )(?<!home )(?<!the )sale\b(?!s)|% ?off|percent off|today only|within \d+ (hours?|days?)|{PARAPHRASE})",
+    re.I,
 )
 # "I can't guarantee more customers" is the honest answer, not a promise: these words are fine when a
 # negation comes just before them (the same rule as web/lib/safety.js, which checks sent texts). The
@@ -744,6 +746,7 @@ def read_order(raw: str) -> tuple[dict | None, str]:
 
 
 NO_ANSWER = "the bot gave no usable answer"  # none of the three output forms
+BLOCKED = "the bot's draft was blocked: "  # our own check (problem) refused the draft; the lead did nothing wrong
 
 
 def read_reply(raw: str, lead_texts=(), business: str = "") -> Reply:
@@ -762,12 +765,12 @@ def read_reply(raw: str, lead_texts=(), business: str = "") -> Reply:
     if m:
         text = re.sub(r"\s+", " ", m.group(2)).strip()
         why = problem(text, lead_texts, business=business)
-        return Reply(handoff=f"the bot's draft was blocked: {why}") if why else Reply(text=text, later=min(max(int(m.group(1)), 1), 180))
+        return Reply(handoff=f"{BLOCKED}{why}") if why else Reply(text=text, later=min(max(int(m.group(1)), 1), 180))
     m = re.search(r"<(text|pitch|offer)>(.*?)</\1>", raw, re.S)
     if m:
         text = re.sub(r"\s+", " ", m.group(2)).strip()
         why = problem(text, lead_texts, business=business)
-        return Reply(handoff=f"the bot's draft was blocked: {why}") if why else Reply(text=text, pitch=m.group(1) == "pitch", offer=m.group(1) == "offer")
+        return Reply(handoff=f"{BLOCKED}{why}") if why else Reply(text=text, pitch=m.group(1) == "pitch", offer=m.group(1) == "offer")
     m = re.search(r"HANDOFF:\s*(.+)", raw)
     if m:
         return Reply(handoff=m.group(1).strip()[:200].rstrip(". "))  # notes add their own full stop
@@ -981,12 +984,30 @@ def ask_claude(
     warm = intro and warming(texts)
     system = system or instructions(business, code, trade, ad, intro, two=got_two(texts), phone=phone, warm=warm, campaign=campaign, headline=headline)
     system = with_training(system, examples, warm=warm, spanish=is_spanish(" ".join(b for d, b in texts if d == "in")))
-    theirs = [b for d, b in texts if d == "in"]
+    # Their own ad counts as their words: a price or deal it states may be said back to them (Needs you,
+    # 2026-12-15: "price $80 is not on the price list" was the massage price in their own ad).
+    theirs = [b for d, b in texts if d == "in"] + ([ad] if ad else [])
     out = claude(prompt, system, **kw)
     if out is None:
         return Reply(handoff=COULD_NOT_RUN)
     r = read_reply(out, theirs, business)
     r.raw = out.strip()
+    if (r.handoff or "").startswith(BLOCKED):
+        # Our own check refused the draft. That is the bot's mistake, not a reason for a person (Thomas,
+        # 2026-12-15: most leads in Needs you did not need him). It is told why and writes it once more;
+        # a second refusal still goes to a person, so nothing unchecked is ever sent.
+        why = (r.handoff or "")[len(BLOCKED) :]
+        again = claude(
+            f"{prompt}\n\nYou answered:\n{out.strip()[:1500]}\n\nThat text was not sent, because it breaks a rule: {why}. "
+            "Write it again so it says the same thing without that: no dollar amounts except our own prices and "
+            "amounts they wrote, none of the words free, sale, discount, guarantee or promise, no links but "
+            "ours, under 300 characters. Use exactly one of the output forms in your instructions.",
+            system,
+            **kw,
+        )
+        if again is not None:
+            r = read_reply(again, theirs, business)
+            r.raw = f"{out.strip()}\n(asked again, because the draft was blocked: {why})\n{again.strip()}"
     if r.handoff == NO_ANSWER:
         # A good answer written without its tags must not stall an order: it is asked for once more.
         # A second miss still goes to a person, so nothing untagged is ever sent.
@@ -1786,7 +1807,11 @@ def work(db, *, ask=ask_claude, nudge=None, check=ask_handoff, phone: str = "", 
         # NOTHING. A stop or a text a person must read is still acted on (below); any ordinary reply is dropped,
         # and the samples text that comes next answers them.
         quiet = about.get("campaign") == "fbad3" and bool(about.get("intro")) and warming(texts)
-        if quiet and not r.handoff:
+        # A draft our own check refused, or no usable answer, would have been dropped here anyway: it is no
+        # reason for a person (Needs you, 2026-12-15: four businesses said "yes", the dropped draft was
+        # refused, they went to Needs you, and their samples then waited as a draft instead of going out).
+        own_fault = (r.handoff or "").startswith(BLOCKED) or r.handoff in (NO_ANSWER, COULD_NOT_RUN)
+        if quiet and (not r.handoff or own_fault):
             log.info("lead %s waits for its sample flyers: no reply", lead_id)
             done["waiting_for_samples"] = done.get("waiting_for_samples", 0) + 1
             continue

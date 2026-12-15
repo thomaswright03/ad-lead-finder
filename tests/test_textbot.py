@@ -1245,3 +1245,55 @@ def test_an_automatic_answer_to_text_1_does_not_stop_the_drip():
         db.execute("delete from text_consents where phone = %s", (phone,))
         db.execute("insert into bot_settings (key, value) values ('mode', 'off') on conflict (key) do update set value = 'off'")
         db.close()
+
+
+def test_a_blocked_draft_is_written_once_more_before_a_person_gets_it(monkeypatch):
+    """Needs you, 2026-12-15 (Thomas: about one in five needed him). The Luxury Homes Group: a polite no got a
+    draft our own check refused, which our own check refused, so it went to a person. Now the bot is told why
+    and writes it again; only a second refusal goes to a person."""
+    answers = ["<text>Understood, it was a free idea anyway. Good luck with it.</text>", "<text>Understood, good luck with it.</text>"]
+    prompts = []
+
+    def fake(prompt, system, **kw):
+        prompts.append(prompt)
+        return answers.pop(0)
+
+    monkeypatch.setattr(tb, "claude", fake)
+    said = "It's a $3.6 million property. Animations are not something I do with my marketing. Good luck to you."
+    r = tb.ask_claude("The Luxury Homes Group", [("out", "x"), ("in", said)])
+    assert r.text == "Understood, good luck with it." and r.handoff is None and len(prompts) == 2
+    assert 'breaks a rule: promises something ("free")' in prompts[1] and "draft was blocked" in r.raw
+    assert tb.problem("Feel free to text me here anytime.") is None  # "feel free" promises nothing
+    # A second refusal still goes to a person: nothing our check refused is ever sent.
+    answers[:] = ["<text>It's free.</text>", "<text>Still free.</text>"]
+    r = tb.ask_claude("Ace Fence", [("out", "x"), ("in", "how much")])
+    assert r.text is None and r.handoff.startswith(tb.BLOCKED)
+
+
+def test_a_price_from_their_own_ad_may_be_said_back(monkeypatch):
+    """Cedar & Silk Massage, Skin Beautiful, Splattedby BG (2026-12-15): "price $80 is not on the price list"
+    was the price in their own ad."""
+    monkeypatch.setattr(tb, "claude", lambda prompt, system, **kw: "<text>Is the $80 special still on?</text>")
+    r = tb.ask_claude("Cedar & Silk Massage", [("out", "x"), ("in", "Yes")], ad="60 minute massage $80 this week")
+    assert r.text == "Is the $80 special still on?" and r.handoff is None
+    r = tb.ask_claude("Cedar & Silk Massage", [("out", "x"), ("in", "Yes")], ad="60 minute massage")
+    assert r.handoff and r.handoff.startswith(tb.BLOCKED)  # an amount from nowhere is still refused (after one more try)
+
+
+def test_campaign_3_a_refused_draft_while_the_samples_are_made_needs_no_one():
+    """Just Woodworks, Cedar & Silk Massage, Splattedby BG, Skin Beautiful (2026-12-15): they said yes, the reply
+    that is dropped anyway was refused by our check, the lead went to Needs you, and the samples never went out."""
+    for why in (tb.BLOCKED + 'promises something ("free")', tb.NO_ANSWER, tb.COULD_NOT_RUN):
+        db = WaitDb(waited=0.1)
+        done = tb.work(db, ask=lambda b, t, why=why, **a: tb.Reply(handoff=why), nudge=None, check=lambda t: FINE)
+        assert done["handed_over"] == 0 and done["waiting_for_samples"] == 1, why
+    # Something they said that a person must read still goes to a person.
+    db = WaitDb(waited=0.1)
+    assert tb.work(db, ask=lambda b, t, **a: tb.Reply(handoff="they want a call"), nudge=None, check=lambda t: FINE)["handed_over"] == 1
+
+
+def test_the_checks_know_what_is_not_a_promise_and_who_is_selling_to_us():
+    from leadfinder.botprompts import FIRST_ANSWER, HANDOFF_CHECK
+
+    assert "we can go over it after" in HANDOFF_CHECK and "pass that along" in HANDOFF_CHECK
+    assert "SELLING TO US" in FIRST_ANSWER and "what are you interested in getting?" in FIRST_ANSWER
