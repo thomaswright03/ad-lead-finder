@@ -54,10 +54,11 @@ test(
     const ids = [];
     const phones = [];
     /** A lead that got the ad question. @param {number} n @param {string} business */
+    // kind 'message', so these leads never move the shared Call today count another test file measures (cantText).
     const asked = async (n, business) => {
       const phone = `48077${n}${stamp}`;
       const [{ id }] =
-        await sql`insert into leads (page_id, business, kind, phone, status, campaign) values (${`audit-${n}-${stamp}`}, ${business}, 'call', ${phone}, 'messaged', 'fbad') returning id`;
+        await sql`insert into leads (page_id, business, kind, phone, status, campaign) values (${`audit-${n}-${stamp}`}, ${business}, 'message', ${phone}, 'messaged', 'fbad') returning id`;
       ids.push(id);
       phones.push(phone);
       await sql`delete from text_consents where phone = ${phone}`;
