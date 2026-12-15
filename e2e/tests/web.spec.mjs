@@ -201,6 +201,9 @@ test('Results is about texts only, with one period control', async ({ page }) =>
   const main = page.locator('main');
   await expect(main).toContainText('first texts sent');
   await expect(main).toContainText('Ready to text');
+  // Thomas, 2026-12-15: "Money asked for" (all time) is the first thing on the page.
+  await expect(page.locator('main > .rs-asked')).toContainText('Money asked for');
+  await expect(page.locator('main > *').first()).toHaveClass(/rs-asked/);
   await expect(page.locator('.callstats')).toHaveCount(0);
   for (const gone of ['Calling', 'calls today', 'Call outcomes', 'Calls per day', 'call or text']) await expect(main).not.toContainText(gone);
   await page.locator('.rs-range').getByRole('link', { name: 'Last 7 days', exact: true }).click();

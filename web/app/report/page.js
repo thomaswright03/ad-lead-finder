@@ -12,6 +12,7 @@ import FunnelReset from '@/components/FunnelReset';
 import FunnelHistory from '@/components/FunnelHistory';
 import { funnelHistory, textSteps } from '@/lib/textSteps';
 import { CAMPAIGNS, campaignOf, share } from '@/lib/textStepsRules';
+import { moneyAsked } from '@/lib/moneyAsked';
 
 export const dynamic = 'force-dynamic';
 export const metadata = { title: 'Results' };
@@ -96,6 +97,11 @@ export default async function Report({ searchParams }) {
            (select count(*) from lead_tags g where g.tag = 'ai-order-link-sent' and (g.created_at at time zone ${TZ})::date >= ${from})::int as links`,
     [],
   );
+  // Money asked for (Thomas, 2026-12-15): all time, whatever days are picked. One query (lib/moneyAsked.js).
+  const asked = await moneyAsked().catch((e) => {
+    console.error('Money asked for not counted:', e.message);
+    return null;
+  });
   // The same statuses as everywhere else, without the calling word.
   const standing = { ...STATUSES, callback: 'Follow up' };
 
@@ -103,6 +109,16 @@ export default async function Report({ searchParams }) {
     <>
       <Nav current="report" />
       <main id="main" tabIndex={-1}>
+        {asked && (
+          <div className="rs-asked">
+            <span>Money asked for</span>
+            <b>{money(asked.total)}</b>
+            <small>
+              All time · {asked.orders} pay {asked.orders === 1 ? 'link' : 'links'} sent, plus {asked.offers} {asked.offers === 1 ? 'business' : 'businesses'} texted a price with
+              no pay link yet. Each ask counts once.
+            </small>
+          </div>
+        )}
         <div className="rs-top">
           <div>
             <h1>Results</h1>
