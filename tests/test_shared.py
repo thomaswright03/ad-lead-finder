@@ -33,7 +33,7 @@ def test_area_codes_copy_is_exact():
 
 
 def test_urls_and_dispatch_copies_are_exact():
-    for name in ("urls.js", "dispatch.js"):
+    for name in ("urls.js", "dispatch.js", "videoResponse.js"):
         text = (ROOT / "shared" / name).read_text()
         for app in ("web", "site"):
             assert (ROOT / app / "lib" / name).read_text().endswith(text), f"{app}/lib/{name} is out of date: run node scripts/sync-shared.mjs"

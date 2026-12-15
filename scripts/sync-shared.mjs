@@ -6,7 +6,7 @@
 //   shared/StatusView.js -> web/components/StatusView.js, site/app/admin/StatusView.js  (how that page looks)
 //   shared/eslint.config.mjs -> web/eslint.config.mjs, site/eslint.config.mjs  (the lint rules)
 //   area-codes.json -> web/lib/areaCodes.js  (the area codes we call and text)
-//   shared/urls.js, shared/dispatch.js -> web/lib, site/lib  (the apps' addresses; starting a GitHub run)
+//   shared/urls.js, shared/dispatch.js, shared/videoResponse.js -> web/lib, site/lib  (the apps' addresses; starting a GitHub run; videos phones can play)
 // Run after changing either file:   node scripts/sync-shared.mjs
 // Tests (tests/test_prices.py, tests/test_schema.py, tests/test_shared.py) fail when a copy differs.
 import { createHash } from 'node:crypto';
@@ -25,7 +25,7 @@ const core = readFileSync(join(root, 'shared', 'statusCore.js'), 'utf8');
 const view = readFileSync(join(root, 'shared', 'StatusView.js'), 'utf8');
 const lint = readFileSync(join(root, 'shared', 'eslint.config.mjs'), 'utf8');
 const areas = JSON.parse(readFileSync(join(root, 'area-codes.json'), 'utf8'));
-const plain = ['urls.js', 'dispatch.js'].map((f) => [f, readFileSync(join(root, 'shared', f), 'utf8')]);
+const plain = ['urls.js', 'dispatch.js', 'videoResponse.js'].map((f) => [f, readFileSync(join(root, 'shared', f), 'utf8')]);
 writeFileSync(join(root, 'web', 'lib', 'areaCodes.js'), `${HEAD('area-codes.json')}export const CALL_AREA_CODES = ${JSON.stringify(areas.call_area_codes)};\n`);
 const VIEW = { web: 'web/components/StatusView.js', site: 'site/app/admin/StatusView.js' };
 for (const app of ['web', 'site']) {
@@ -40,4 +40,4 @@ for (const app of ['web', 'site']) {
     `${HEAD('db/schema.sql')}export const SCHEMA_VERSION = '${version}';\nexport const SCHEMA_SQL = ${JSON.stringify(schema)};\n`,
   );
 }
-console.log(`copied prices.json, area-codes.json, shared/statusCore.js, urls.js, dispatch.js and db/schema.sql (version ${version}) into web/lib and site/lib`);
+console.log(`copied prices.json, area-codes.json, shared/statusCore.js, urls.js, dispatch.js, videoResponse.js and db/schema.sql (version ${version}) into web/lib and site/lib`);

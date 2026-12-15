@@ -30,6 +30,7 @@ import {
   introPictures,
   isAdAsk,
   isSpanishAsk,
+  whoWeAre,
 } from './consentWords.js';
 import { adPictureToken, adPictureUrl } from './adPicture';
 import { introTemplate } from './knowThem';
@@ -329,6 +330,12 @@ async function openFirst({ lead, phone, consent, body, textId, tags, mode, send,
       if (intro && own?.campaign === AD3_CAMPAIGN) {
         await askSamples(lead.id);
         await addNote(lead.id, 'Facebook Campaign 3.0: their three sample flyers are being made. They go out by text in about ten minutes.');
+        // "who is this?" is a question: it gets who we are now, and the three follow as usual (Faithful Hands, 2026-12-15).
+        if (asksWhoThisIs(body)) {
+          const who = whoWeAre(consent.asked_by, own?.owner, { spanish });
+          if (mode === 'on') await deliver(lead.id, who, { by: 'Bot', ...(send && { send }) });
+          else await sql`insert into bot_drafts (lead_id, kind, body, status, reply_to) values (${lead.id}, 'reply', ${who}, 'draft', ${textId})`;
+        }
         return 'consent_recorded';
       }
       const adOffer = two ? (spanish ? AD2_OFFER_TEXT_ES : AD2_OFFER_TEXT) : spanish ? AD_OFFER_TEXT_ES : AD_OFFER_TEXT;
