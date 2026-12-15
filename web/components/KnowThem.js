@@ -15,7 +15,7 @@ import { knowThemAction } from '@/lib/actions';
 /**
  * @typedef {{ first: string, text: string }} Words
  * @param {{ leadId: number, business: string, late: boolean, usual: Words, ad: Words | null, adWhy?: string,
- *   ad2?: (Words & { craigslist: boolean, picture: boolean }) | null, ad3?: { hold: string, samples: string } | null }} props
+ *   ad2?: (Words & { craigslist: boolean, picture: boolean }) | null, ad3?: { samples: string } | null }} props
  */
 export default function KnowThem({ leadId, business, late, usual, ad, adWhy = '', ad2 = null, ad3 = null }) {
   const [step, setStep] = useState(/** @type {'' | 'pick' | 'warm' | 'fbad' | 'fbad2' | 'fbad3'} */ (''));
@@ -89,7 +89,7 @@ export default function KnowThem({ leadId, business, late, usual, ad, adWhy = ''
       </div>
     );
   }
-  const words = isAd3 && ad2 && ad3 ? { first: ad2.first, text: ad3.hold } : isAd2 && ad2 ? ad2 : isAd && ad ? ad : usual;
+  const words = isAd2 && ad2 ? ad2 : isAd && ad ? ad : usual;
   return (
     <form className="know-them confirm" action={action}>
       <input type="hidden" name="lead_id" value={leadId} />
@@ -101,20 +101,14 @@ export default function KnowThem({ leadId, business, late, usual, ad, adWhy = ''
       <blockquote className="know-text">{words.first}</blockquote>
       <p className="muted">
         {isAd3
-          ? `${ad2?.picture ? 'With a picture of their ad (the one shown on this card).' : 'Their ad has no picture, so the question goes alone.'} When they say it is theirs, this goes next:`
+          ? `${ad2?.picture ? 'With a picture of their ad (the one shown on this card).' : 'Their ad has no picture, so the question goes alone.'} When they say it is theirs, nothing goes back until their three are ready. About ten minutes later, with three Animated flyers made for their business from their ad, each stamped SAMPLE:`
           : isAd2
             ? `${ad2?.picture ? 'With a picture of their ad (the one shown on this card).' : 'Their ad has no picture, so the question goes alone.'} When they say it is theirs, this goes next, with one example video (the Poster), and the bot takes the order from there:`
             : isAd
               ? 'With a picture of their ad (the one shown on this card). When they say it is theirs, this goes next, and the bot sends the 3 Animated example videos on their yes:'
               : 'When they answer, the bot sends this, chats about their business (how long on social media, which post does well), then sends 3 Animated example videos:'}
       </p>
-      <blockquote className="know-text later">{words.text}</blockquote>
-      {isAd3 && (
-        <>
-          <p className="muted">About ten minutes later, with three Animated flyers made for their business from their ad, each stamped SAMPLE:</p>
-          <blockquote className="know-text later">{ad3?.samples}</blockquote>
-        </>
-      )}
+      <blockquote className="know-text later">{isAd3 ? ad3?.samples : words.text}</blockquote>
       <p className="muted">
         {late ? 'It is after hours where they are, so the first text waits for 8 AM their time. ' : ''}
         {isAd || isAd2 ? (

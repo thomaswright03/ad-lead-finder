@@ -359,7 +359,7 @@ export async function sendDraft(id, body, { by = /** @type {string | null} */ (n
   // The tags and note that go with this text are written only now that it has really gone out.
   if (SENT_TAG[draft.kind]) await addTag(draft.lead_id, SENT_TAG[draft.kind]);
   const after = draft.after || {};
-  // Facebook Campaign 3.0: "I'm making something for you" went out, so their three sample flyers are made now.
+  // Facebook Campaign 3.0's old hold text (until 2026-12-14 7 PM): a draft of it, once sent, still asks for the three.
   if (after.samples) await askSamples(draft.lead_id);
   for (const t of after.tags || []) await addTag(draft.lead_id, t.tag, { why: t.why });
   if (after.note) await addNote(draft.lead_id, `${after.note} ${draft.kind === 'paid' ? 'Text' : 'Reply'} sent: "${text}"`);

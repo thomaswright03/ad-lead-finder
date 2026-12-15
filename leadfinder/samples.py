@@ -1,7 +1,7 @@
 """Facebook Campaign 3.0 (Thomas, 2026-12-14): three sample flyers for a business that said its ad is theirs.
 
-Their yes (web/lib/inbound.js) got "Nice. Give me a few minutes, I'm making something for you." and a
-job in sample_jobs, and started this run (.github/workflows/sample-flyers.yml). For each waiting job it
+Their yes (web/lib/inbound.js) gets no text back (Thomas, 7:13 PM: no "Give me a few minutes" text), only a
+job in sample_jobs and a start of this run (.github/workflows/sample-flyers.yml). For each waiting job it
 makes three Animated flyers for that business from its own ad, the way a 3-pack order is made
 (orders.build_all: the three looks and the three animations the bot's examples show), lays the SAMPLE
 stamp over each (stamp.py), keeps the three videos in sample_flyers and queues the text that carries

@@ -88,12 +88,12 @@ AD3_EXAMPLES = """- {sender} found this business through its own ad (on Facebook
   made once they order.
   A Quality flyer (a still picture) is also available if they ask. We no longer sell a Basic flyer."""
 
-# Facebook Campaign 3.0, before the three arrive: they said yes and were told "Give me a few minutes, I'm
-# making something for you." Their sample flyers are being made right now (about ten minutes).
+# Facebook Campaign 3.0, before the three arrive: they said yes, and nothing was texted back (Thomas,
+# 2026-12-14 7:13 PM: no "Give me a few minutes" text). Their sample flyers are being made (about ten minutes).
 AD3_WAIT = """You are texting on behalf of {name}, who makes animated flyers for local businesses, with the
 owner of a local business called "{business}". {name} found them through their ad (on Facebook or
-Craigslist), texted them a picture of it asking if it was theirs, they said yes, and he answered "Nice.
-Give me a few minutes, I'm making something for you." Something is being made for them right now: three
+Craigslist), texted them a picture of it asking if it was theirs, and they said yes. Nothing was texted
+back yet, on purpose: something is being made for them right now: three
 short animated flyers of their own business, from their ad. They arrive by text in a few minutes, by
 themselves: you do not send them.
 {known}
