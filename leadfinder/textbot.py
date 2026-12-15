@@ -1150,6 +1150,18 @@ def fixed_nudge(texts: list[tuple[str, str]], stage: int, name: str | None = Non
     return Nudge(text=pair[min(max(stage, 1), 2) - 1].replace("{name}", name or nudge_name(None, None)))
 
 
+def without_auto_replies(db, lead_id: int, texts: list[tuple[str, str]]) -> list[tuple[str, str]]:
+    """The conversation without their texting system's automatic answer to text 1 (reading 'auto'), so a
+    nudge reads it as "never answered" (Brazilian Flavor Bakery Quincy, 2026-12-14)."""
+    rows = db.execute(
+        """select t.body from texts t join text_consents c on c.reading_text_id = t.id
+           where t.lead_id = %s and t.direction = 'in' and c.reading = 'done:auto'""",
+        (lead_id,),
+    ).fetchall()
+    autos = {hide_card_numbers((b or "").strip()) for (b,) in rows}
+    return [(d, b) for d, b in texts if not (d == "in" and any(b == a or b.startswith(a + " [") for a in autos))]
+
+
 def name_for(db, lead_id: int) -> str:
     """Who text 1 came from (text_consents.asked_by), else whose lead it is."""
     row = db.execute(
@@ -1514,7 +1526,7 @@ def work(db, *, ask=ask_claude, nudge=None, check=ask_handoff, phone: str = "", 
 
     for lead_id, business, last_id, stage in db.execute(NEED_NUDGE, {"phone": phone, "limit": MAX_NUDGES}).fetchall():
         stage = int(stage)
-        texts = thread(db, lead_id)
+        texts = without_auto_replies(db, lead_id, thread(db, lead_id))
         n = nudge(business, texts, stage) if nudge else fixed_nudge(texts, stage, name_for(db, lead_id), intro=intro_for(db, lead_id))
         if n.text:
             save_draft(db, lead_id, f"followup{stage}", n.text, status, last_id)

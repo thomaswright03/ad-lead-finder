@@ -86,9 +86,15 @@ FIRST_TEXT_ARRIVED = """not exists (select 1 from (select t.status from texts t 
                                 order by t.created_at, t.id limit 1) f where f.status in ('failed', 'undelivered'))"""
 
 # Quiet since our last text: 23 hours for nudge 1, 3 more days for nudge 2, then nothing until they text.
+# Their last text is the automatic answer of their texting system to text 1 (the first-answer reading
+# 'auto'): not a person, so the drip goes on as if nothing came (Brazilian Flavor Bakery Quincy,
+# 2026-12-14: a Christmas-menu auto text, then nothing, ever).
+AUTO_REPLY_LAST = f"""exists (select 1 from text_consents c where c.phone = right({DIGITS}, 10)
+  and c.reading = 'done:auto' and c.reading_text_id = last.id and c.yes_at is null)"""
+
 NEED_NUDGE = f"""
 select l.id, l.business, last.id, {NUDGES_SENT} + 1 as stage from leads l {LAST}
-where {MINE} and {TEXT_1_SENT} and last.direction = 'out' and {FIRST_TEXT_ARRIVED}
+where {MINE} and {TEXT_1_SENT} and (last.direction = 'out' or {AUTO_REPLY_LAST}) and {FIRST_TEXT_ARRIVED}
   and not exists (select 1 from lead_tags g where g.lead_id = l.id and g.tag in {DRIP_DONE})
   and {NUDGES_SENT} < 2
   and last.created_at < now() - make_interval(hours => case when {NUDGES_SENT} = 1

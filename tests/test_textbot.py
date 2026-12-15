@@ -1201,3 +1201,45 @@ def test_same_example_three_times_is_explained_not_apologized_for():
     didn't come through right..." ("bot apologizing for no reason")."""
     told = tb.instructions("Houston PROmovers LLC", intro=True, warm=False)
     assert "Never apologize when nothing went wrong" in told and "3 different animation styles" in told
+
+
+def test_an_automatic_answer_to_text_1_does_not_stop_the_drip():
+    """Brazilian Flavor Bakery Quincy, 2026-12-14: their texting system answered "¿Es este su anuncio de
+    facebook?" with a Christmas-menu message; it was read as 'auto' and nothing ever followed.
+    Needs a throwaway Postgres: TEST_DATABASE_URL=postgresql://... pytest (CI starts one)."""
+    import os
+
+    url = os.environ.get("TEST_DATABASE_URL")
+    if not url:
+        pytest.skip("TEST_DATABASE_URL not set")
+    from leadfinder.pgstore import connect
+
+    db = connect(url)
+    phone = f"617555{os.getpid() % 10000:04d}"
+    lead = None
+    try:
+        db.execute("insert into bot_settings (key, value) values ('mode', 'drafts') on conflict (key) do update set value = 'drafts'")
+        lead = db.execute(
+            "insert into leads (page_id, business, phone, owner, campaign) values (%s, 'Brazilian Flavor Bakery', %s, 'Thomas Wright', 'fbad') returning id",
+            (f"auto-{os.getpid()}", phone),
+        ).fetchone()[0]
+        db.execute("insert into lead_tags (lead_id, tag) values (%s, 'ai-outreach-eligible')", (lead,))
+        db.execute("delete from text_consents where phone = %s", (phone,))
+        db.execute("insert into text_consents (phone, lead_id, wording, asked_by, intro) values (%s, %s, '¿Es este su anuncio de facebook?', 'Thomas Wright', true)", (phone, lead))
+        db.execute("insert into texts (lead_id, phone, direction, body, status) values (%s, %s, 'out', '¿Es este su anuncio de facebook?', 'delivered')", (lead, phone))
+        auto = db.execute(
+            "insert into texts (lead_id, phone, direction, body) values (%s, %s, 'in', '¡Buenas tardes! Para obtener más información sobre el menú de Navidad') returning id",
+            (lead, phone),
+        ).fetchone()[0]
+        db.execute("update text_consents set reading = 'done:auto', reading_text_id = %s where phone = %s", (auto, phone))
+        db.execute("update texts set created_at = created_at - interval '24 hours' where lead_id = %s", (lead,))
+        assert tb.work(db, ask=None, check=None, phone=phone)["nudges"] == 1
+        body = db.execute("select body from bot_drafts where lead_id = %s and kind = 'followup1' order by id desc limit 1", (lead,)).fetchone()[0]
+        nudges = tb.NUDGES[("es", "ask")]
+        assert body == nudges[0].replace("{name}", "Thomas")  # the "never answered" Spanish nudge
+    finally:
+        if lead:
+            db.execute("delete from leads where id = %s", (lead,))
+        db.execute("delete from text_consents where phone = %s", (phone,))
+        db.execute("insert into bot_settings (key, value) values ('mode', 'off') on conflict (key) do update set value = 'off'")
+        db.close()
