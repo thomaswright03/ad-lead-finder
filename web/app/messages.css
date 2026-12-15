@@ -155,6 +155,12 @@
 
 /* "Signed up on the phone" in the Details panel (components/PhoneSignup.js): the order form, one column,
    with their three sample flyers to pick from when we made them some. */
+/* Every row of the Details panel keeps its full height. The panel scrolls, and when its content is
+   taller than the panel the grid shrank rows down to their minimum, which for a button is 0 (buttons
+   hide overflow for the ripple), so "Signed up on the phone" was cut in half (Thomas, 2026-12-15). */
+.inbox-info .info {
+  grid-auto-rows: max-content;
+}
 .inbox-info .phone-signup {
   margin: var(--space-3) 0;
 }
