@@ -1,0 +1,113 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+
+// Facebook Campaign 3.0 (Thomas, 2026-12-14): text 1 as in 2.0; on a yes, "Give me a few minutes, I'm making
+// something for you." and a job for their three sample flyers (leadfinder/samples.py makes them and queues the
+// text that carries them); that text goes out with the three; its own funnel. Needs a throwaway Postgres
+// (CI starts one): TEST_DATABASE_URL=postgresql://... npm test
+const url = process.env.TEST_DATABASE_URL;
+const NOON = new Date('2026-12-11T19:00:00Z'); // noon in Phoenix
+
+test(
+  'Facebook Campaign 3.0: their yes gets the "making something" text, a sample job, then their three stamped flyers',
+  { skip: !url && 'TEST_DATABASE_URL not set' },
+  async () => {
+    process.env.DATABASE_URL = url;
+    for (const k of ['TWILIO_ACCOUNT_SID', 'TWILIO_AUTH_TOKEN', 'TWILIO_FROM']) process.env[k] = 'test-not-real';
+    const { sql } = await import('../lib/db.js');
+    const { ensureSchema } = await import('../lib/schema.js');
+    const { knowThem } = await import('../lib/knowThem.js');
+    const { handleInbound } = await import('../lib/inbound.js');
+    const { sendQueued } = await import('../lib/bot.js');
+    const { textSteps } = await import('../lib/textSteps.js');
+    const { AD3_HOLD_TEXT, AD3_SAMPLES_TEXT } = await import('../lib/consentWords.js');
+    const { GET } = await import('../app/api/sample/[token]/route.js');
+    await ensureSchema();
+    const tag = `fbad3-${Date.now()}`;
+    const end = String(Date.now()).slice(-3);
+    const phones = [`602588${end}1`, `602588${end}2`];
+    const sent = [];
+    const send = async (/** @type {string} */ to, /** @type {string} */ body, /** @type {any} */ _post, /** @type {string[]} */ pictures) => {
+      sent.push({ to, body, pictures });
+      return { sid: `SM${tag}${sent.length}`, status: 'queued' };
+    };
+    const ids = [];
+    try {
+      await sql`delete from bot_settings where key = 'test_phones'`;
+      await sql`insert into bot_settings (key, value) values ('pause_all', 'off') on conflict (key) do update set value = 'off'`;
+      await sql`insert into bot_settings (key, value) values ('mode', 'on') on conflict (key) do update set value = 'on'`;
+      for (const [i, [page, business, source]] of [
+        [`${tag}-fb`, 'Sunny Pools LLC', null],
+        [`cl:${tag}`, 'Tile Install Pro', 'craigslist'],
+      ].entries()) {
+        const [row] =
+          await sql`insert into leads (page_id, business, kind, phone, status, source) values (${page}, ${business}, 'call', ${phones[i]}, 'new', ${source}) returning id`;
+        ids.push(row.id);
+      }
+      const [fb, cl] = ids;
+      await sql`insert into dnc_checks (phone, listed) values ${sql(phones.map((p) => [p, false]))} on conflict (phone) do update set listed = false, checked_at = now()`;
+      await sql`insert into lead_pictures (lead_id, media_type, data) values (${fb}, 'image/jpeg', ${Buffer.from([0xff, 0xd8, 0xff])})`;
+
+      // Text 1: the same as 2.0, marked fbad3.
+      assert.deepEqual(await knowThem(fb, 'Thomas Wright', { now: NOON, send, campaign: 'fbad3' }), { ok: true, sent: true });
+      assert.equal(sent[0].body, 'Hey, is this your facebook ad?');
+      assert.match(sent[0].pictures[0], /\/api\/adpic\/[0-9a-f]{32}$/);
+      assert.equal((await sql`select campaign from leads where id = ${fb}`)[0].campaign, 'fbad3');
+      assert.deepEqual(await knowThem(cl, 'Thomas Wright', { now: NOON, send, campaign: 'fbad3' }), { ok: true, sent: true });
+      assert.equal(sent[1].body, 'Hey, is this your Craigslist ad?');
+
+      // "Yes": the hold text, no pictures, and one job for their three (a second yes adds no second job).
+      const [lead] = await sql`select * from leads where id = ${fb}`;
+      const [{ id: yes }] = await sql`insert into texts (lead_id, phone, direction, body) values (${fb}, ${phones[0]}, 'in', 'Yes') returning id`;
+      await handleInbound({ lead, phone: phones[0], body: 'Yes', textId: yes, send });
+      assert.equal(sent[2].body, AD3_HOLD_TEXT);
+      assert.ok(!sent[2].pictures?.length);
+      const jobs = await sql`select status from sample_jobs where lead_id = ${fb}`;
+      assert.deepEqual(
+        jobs.map((/** @type {any} */ j) => j.status),
+        ['waiting'],
+      );
+
+      // Before they are made, no sample is served.
+      const get = (/** @type {string} */ t) => GET(new Request(`https://x/api/sample/${t}`), { params: Promise.resolve({ token: t }) });
+      assert.equal((await get('a'.repeat(32))).status, 404);
+
+      // The sample run made the three and queued the text (leadfinder/samples.py does exactly this).
+      const mp4 = Buffer.from([0, 0, 0, 24, 0x66, 0x74, 0x79, 0x70]);
+      for (const n of [1, 2, 3]) await sql`insert into sample_flyers (lead_id, n, media_type, data) values (${fb}, ${n}, 'video/mp4', ${mp4})`;
+      await sql`insert into bot_drafts (lead_id, kind, body, status, after) values (${fb}, 'samples', ${AD3_SAMPLES_TEXT}, 'queued', ${sql.json({ sampleFlyers: true })})`;
+      // They texted meanwhile: the three still go (they are waiting for them).
+      await sql`insert into texts (lead_id, phone, direction, body) values (${fb}, ${phones[0]}, 'in', 'cool thanks')`;
+      await sendQueued(send, 0);
+      const last = sent[sent.length - 1];
+      assert.equal(last.body, AD3_SAMPLES_TEXT);
+      assert.equal(last.pictures.length, 3);
+      const tokens = (await sql`select token from sample_flyers where lead_id = ${fb} order by n`).map((/** @type {any} */ r) => String(r.token));
+      assert.deepEqual(
+        last.pictures.map((/** @type {string} */ p) => p.split('/').pop()),
+        tokens,
+      );
+      // Twilio fetches each by its token, only for a lead in this campaign.
+      const pic = await get(tokens[0]);
+      assert.equal(pic.status, 200);
+      assert.equal(pic.headers.get('content-type'), 'video/mp4');
+      await sql`update leads set campaign = 'fbad2' where id = ${fb}`;
+      assert.equal((await get(tokens[0])).status, 404);
+      await sql`update leads set campaign = 'fbad3' where id = ${fb}`;
+
+      // Its own funnel: ask, "making something", their samples, then the order.
+      const three = await textSteps(1, 'fbad3');
+      assert.ok(three);
+      assert.deepEqual(
+        three.rows.map((/** @type {any} */ r) => r.key),
+        ['ask', 'making', 'examples', 'work', 'email', 'pack'],
+      );
+      assert.ok(three.rows[2].reached >= 1);
+    } finally {
+      await sql`delete from text_consents where phone in ${sql(phones)}`;
+      await sql`delete from texts where phone in ${sql(phones)}`;
+      await sql`delete from leads where id in ${sql(ids.length ? ids : [0])}`;
+      await sql.end();
+    }
+  },
+);

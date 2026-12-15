@@ -107,6 +107,29 @@ export const AD2_POINTS = [
   same('pack'),
 ].map((p) => ({ ...p, warm: false }));
 
+// Facebook Campaign 3.0 (Thomas, 2026-12-14): the same text 1; on a yes, "Give me a few minutes, I'm making
+// something for you", then three sample flyers made for their business; then the order chat.
+export const AD3_POINTS = [
+  { key: 'ask', label: 'Is this your ad?', what: 'Text 1: a picture of their own Facebook (or Craigslist) ad, asking if it is theirs', next: 'answered', match: '' },
+  {
+    key: 'making',
+    label: '"Making something for you"',
+    what: 'They said yes: "Nice. Give me a few minutes, I\'m making something for you." while their three sample flyers are made',
+    next: 'answered',
+    match: 'making something for you|le estoy preparando algo',
+  },
+  {
+    key: 'examples',
+    label: 'Their 3 sample flyers',
+    what: '"Hey, I made this flyer for you. Is all the information on it right? Which of the 3 do you like best?" with three flyers made for their business, stamped SAMPLE',
+    next: 'answered',
+    match: 'made this flyer for you|le hice este volante|a few i.ve made for other|unos que hice para otros',
+  },
+  same('work'),
+  same('email'),
+  same('pack'),
+].map((p) => ({ ...p, warm: false }));
+
 /** The text campaigns, each with its own funnel and Bottleneck history on Results. 'warm' is the usual one. */
 export const CAMPAIGNS = [
   { key: 'warm', label: 'Is this COMPANY?', what: '"Is this COMPANY NAME?", a short chat about their business, then the examples', points: POINTS },
@@ -116,6 +139,12 @@ export const CAMPAIGNS = [
     label: 'Facebook Campaign 2.0',
     what: 'A picture of their own ad, "Is this your facebook (or Craigslist) ad?", then one example and "Would this be a good phone number to put on it?"',
     points: AD2_POINTS,
+  },
+  {
+    key: 'fbad3',
+    label: 'Facebook Campaign 3.0',
+    what: 'A picture of their own ad, "Is this your facebook (or Craigslist) ad?", then three sample flyers made for their business',
+    points: AD3_POINTS,
   },
 ];
 /** The campaign for a key from a link or form; anything unknown is the usual one. @param {unknown} key */

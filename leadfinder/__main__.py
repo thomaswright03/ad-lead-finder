@@ -661,6 +661,11 @@ def main() -> None:
             ", ".join(lead.lazy_reasons) or "-",
             publiclog.link(lead.ad.ad_library_url),
         )
+    if not args.dry_run:
+        # Only confirmed cell phones go to Call today (Thomas, 2026-12-14): check this run's numbers now.
+        from .refill import look_up_after_run
+
+        look_up_after_run()
 
 
 if __name__ == "__main__":

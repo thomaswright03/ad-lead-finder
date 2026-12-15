@@ -45,6 +45,26 @@ export const cantTextSql = () => sql`(exists (select 1 from text_bad_numbers b w
   or (exists (select 1 from line_checks k where k.phone = ${LEAD_DIGITS()} and not k.line_type = any(${TEXTABLE}))
       and not exists (select 1 from texts t where t.phone = ${LEAD_DIGITS()})))`;
 
+/**
+ * SQL: true only when texts are CONFIRMED to reach the lead `l`'s number (Thomas, 2026-12-14: "No
+ * numbers should go from the find leads page to the call page if the phone number cannot be
+ * texted"). Call today and its counts take only these: Twilio's line check said cell phone, or the
+ * number has proven it (it texted us, or a text to it was delivered), and it is not on
+ * text_bad_numbers. A number not looked up yet waits outside the queue until the line check runs
+ * (lib/refill.js, called by the lead search when it finishes and by the hourly bot run).
+ */
+export const textableSql = () => sql`(not exists (select 1 from text_bad_numbers b where b.phone = ${LEAD_DIGITS()})
+  and (exists (select 1 from line_checks k where k.phone = ${LEAD_DIGITS()} and k.line_type = any(${TEXTABLE}))
+    or exists (select 1 from texts t where t.phone = ${LEAD_DIGITS()} and (t.direction = 'in' or t.status in ('delivered', 'read')))))`;
+
+/**
+ * SQL: the lead `l`'s number has not been line-checked yet and is not proven or known bad either:
+ * it waits for the line check before it can enter Call today.
+ */
+export const uncheckedSql = () => sql`(not exists (select 1 from line_checks k where k.phone = ${LEAD_DIGITS()})
+  and not exists (select 1 from text_bad_numbers b where b.phone = ${LEAD_DIGITS()})
+  and not exists (select 1 from texts t where t.phone = ${LEAD_DIGITS()} and (t.direction = 'in' or t.status in ('delivered', 'read'))))`;
+
 export const notTextableCode = (type) => (TEXTABLE.includes(type) ? null : /** @type {Record<string, string>} */ (NOT_TEXTABLE)[type] || 'lookup_other');
 
 /** What deliver() says for each code. */

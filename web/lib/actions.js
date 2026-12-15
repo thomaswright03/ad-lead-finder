@@ -1305,9 +1305,9 @@ export async function knowThemAction(_prev, form) {
   const id = Number(form.get('lead_id'));
   if (!id) return { error: 'No lead.' };
   await botTables();
-  // The Facebook ad campaigns send campaign=fbad or fbad2 (Thomas, 2026-12-12 and 12-14); "I know them" sends none.
+  // The Facebook ad campaigns send campaign=fbad, fbad2 or fbad3 (Thomas, 2026-12-12 and 12-14); "I know them" sends none.
   const asked = String(form.get('campaign') || '');
-  const res = await knowThem(id, await who(), { campaign: asked === 'fbad' || asked === 'fbad2' ? asked : '' });
+  const res = await knowThem(id, await who(), { campaign: ['fbad', 'fbad2', 'fbad3'].includes(asked) ? asked : '' });
   revalidatePath('/', 'layout');
   return res;
 }

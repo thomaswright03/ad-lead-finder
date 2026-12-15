@@ -2,6 +2,7 @@ import { sql } from './db';
 import { TEXTABLE, lookupLine } from './lineCheck.js';
 import { logged } from './log.js';
 import { paused } from './settings';
+import { OPEN } from './outcomes';
 
 // "Always keep 200 textable leads ready" (Thomas, 2026-12-11). The lead search in the public repo
 // thomaswright03/ad-lead-search asks this every 20 minutes (leadfinder/refill.py, through
@@ -41,6 +42,26 @@ const READY = (/** @type {typeof sql} */ s) => s`
     and not exists (select 1 from no_contact x where x.phone = n.d)
     and not exists (select 1 from dnc_checks k where k.phone = n.d and k.listed)`;
 
+// Every OPEN call lead whose number has no line check yet and is not proven or known bad: since
+// 2026-12-14 only confirmed cell phones are in Call today (lib/lineCheck.js textableSql), so a lead
+// called or followed up before the check existed needs one too. Newest first. Same exclusions as READY
+// for numbers nobody may text anyway (opted out, Do Not Call, our no-contact list).
+const TO_LOOK_UP = (/** @type {typeof sql} */ s) => s`
+  with n as (
+    select right(regexp_replace(coalesce(l.phone, ''), '\\D', '', 'g'), 10) as d, max(l.found_at) as at
+    from leads l where l.status in ${s(OPEN)} and l.kind = 'call' and l.phone is not null
+    group by 1
+  )
+  select n.d from n
+  where length(n.d) = 10
+    and not exists (select 1 from line_checks c where c.phone = n.d)
+    and not exists (select 1 from texts t where t.phone = n.d and (t.direction = 'in' or t.status in ('delivered', 'read')))
+    and not exists (select 1 from text_optouts o where o.phone = n.d)
+    and not exists (select 1 from text_bad_numbers b where b.phone = n.d)
+    and not exists (select 1 from no_contact x where x.phone = n.d)
+    and not exists (select 1 from dnc_checks k where k.phone = n.d and k.listed)
+  order by n.at desc`;
+
 /** { ready, unchecked, landlines } (ready: a cell phone, lib/lineCheck.js TEXTABLE; landlines: every other checked line): the counts, in one small read. */
 export async function readyCounts() {
   const [r] = await sql`select
@@ -52,13 +73,13 @@ export async function readyCounts() {
 }
 
 /**
- * Looks up the line type of untouched leads not looked up yet (at most `max`), and keeps the answers.
+ * Looks up the line type of open call leads not looked up yet (at most `max`), and keeps the answers.
  * Returns how many were looked up. A failed lookup keeps nothing, so the next check asks again.
  * @param {{ max?: number, lookup?: typeof lookupLine }} [opts]
  */
 export async function lookUpNewLeads({ max = LOOKUPS_PER_CHECK, lookup = lookupLine } = {}) {
   if (max <= 0) return 0;
-  const todo = await sql`select d from (${READY(sql)}) q where line_type is null order by d limit ${max}`;
+  const todo = await sql`${TO_LOOK_UP(sql)} limit ${max}`;
   let done = 0;
   for (let i = 0; i < todo.length; i += AT_ONCE) {
     const batch = todo.slice(i, i + AT_ONCE);

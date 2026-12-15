@@ -226,6 +226,11 @@ def main() -> None:
         counts["outside_area"],
         counts["failed"] or "none",
     )
+    if counts["saved"]:
+        # Only confirmed cell phones go to Call today (Thomas, 2026-12-14): check the new numbers now.
+        from .refill import look_up_after_run
+
+        look_up_after_run()
 
 
 if __name__ == "__main__":

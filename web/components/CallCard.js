@@ -28,7 +28,7 @@ import TagsBox from './TagsBox';
 import WorkedBy from './WorkedBy';
 import KnowThem from './KnowThem';
 import { firstTemplate, introTemplate } from '@/lib/knowThem';
-import { AD2_OFFER_TEXT, AD_FIRST_TEXT, AD_OFFER_TEXT, adFirstText, introMessage, introText, isAdAsk } from '@/lib/consentWords';
+import { AD2_OFFER_TEXT, AD3_HOLD_TEXT, AD3_SAMPLES_TEXT, AD_FIRST_TEXT, AD_OFFER_TEXT, adFirstText, introMessage, introText, isAdAsk } from '@/lib/consentWords';
 import { leadSource } from '@/lib/leadSource';
 import { isAdPicture, isFacebookPicture } from '@/lib/adPicture';
 import { textingHours } from '@/lib/hours';
@@ -118,12 +118,15 @@ export default async function CallCard({ lead }) {
       adAsk = Boolean(saved) || isFacebookPicture(lead.ad_image_url);
     } else if (consent?.intro) {
       const two = lead.campaign === 'fbad2';
+      const three = lead.campaign === 'fbad3';
       introSent = isAdAsk(consent.wording)
         ? consent.yes_at
           ? 'They answered your ad text. The bot has the conversation.'
-          : two
-            ? `Your Facebook Campaign 2.0 text went out ${fmtTime(consent.asked_at)}. When they say the ad is theirs, they get one example video and "Would this be a good phone number to put on it?".`
-            : `Your Facebook ad text (a picture of their ad) went out ${fmtTime(consent.asked_at)}. When they say it is theirs, they are asked if you can send three Animated examples.`
+          : three
+            ? `Your Facebook Campaign 3.0 text went out ${fmtTime(consent.asked_at)}. When they say the ad is theirs, three sample flyers are made for their business and sent about ten minutes later.`
+            : two
+              ? `Your Facebook Campaign 2.0 text went out ${fmtTime(consent.asked_at)}. When they say the ad is theirs, they get one example video and "Would this be a good phone number to put on it?".`
+              : `Your Facebook ad text (a picture of their ad) went out ${fmtTime(consent.asked_at)}. When they say it is theirs, they are asked if you can send three Animated examples.`
         : consent.yes_at
           ? 'They answered your "I know them" text. The bot has the conversation.'
           : `Your "I know them" first text went out ${fmtTime(consent.asked_at)}. When they answer, the bot starts a short chat about their business, then sends the three videos.`;
@@ -229,6 +232,7 @@ export default async function CallCard({ lead }) {
               ? { first: adFirstText(craigslist ? 'craigslist' : 'facebook'), text: AD2_OFFER_TEXT, craigslist, picture: adAsk || isAdPicture(lead.ad_image_url) }
               : null
           }
+          ad3={adAsk || craigslist ? { hold: AD3_HOLD_TEXT, samples: AD3_SAMPLES_TEXT } : null}
         />
       )}
       {introSent && <p className="know-them done">{introSent}</p>}

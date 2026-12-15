@@ -21,6 +21,11 @@ export default async function setup() {
     await sql`insert into leads (page_id, business, kind, phone, trade, city, found_at, status, next_follow_up)
               values ('e2e-out-1', 'E2E Faraway Pools', 'call', '505-555-0101', 'pool cleaning', 'Albuquerque', now(), 'new', current_date + 30),
                      ('e2e-out-2', 'E2E Big Apple Plumbing', 'call', '212-555-0102', 'plumbing', 'New York', now(), 'new', current_date + 30)`;
+    // Only numbers Twilio's line check says are cell phones come into Call today (Thomas, 2026-12-14).
+    await sql`insert into line_checks (phone, line_type)
+              select '602555' || lpad(g::text, 4, '0'), 'mobile' from generate_series(1, 30) g
+              union all values ('5055550101', 'mobile'), ('2125550102', 'mobile')
+              on conflict (phone) do nothing`;
   } finally {
     await sql.end();
   }
