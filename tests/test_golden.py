@@ -75,7 +75,7 @@ def test_order_fields_and_the_held_out_set():
     held = json.loads(golden.HOLDOUT.read_text())["conversations"]
     names = {c["name"] for c in json.loads(golden.SET.read_text())["conversations"]}
     assert held and not names & {c["name"] for c in held}
-    assert "asks website and flyer phone, no price yet" in names
+    assert "asks for the email alone, one question per text (Thomas, 2026-12-15)" in names
 
 
 def test_golden_flyers_get_the_paid_flyer_fact_check():

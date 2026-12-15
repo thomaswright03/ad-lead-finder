@@ -71,7 +71,7 @@ def test_the_stop_line_goes_on_text_2_not_text_1():
 def test_the_campaign_has_its_own_nudge():
     texts = [("out", f"{AD_TEXT} {tb.AD_PICTURE_SENT}"), ("in", "yes"), ("out", OFFER)]
     n = tb.fixed_nudge(texts, 1, "Thomas", intro=True)
-    assert n.text == "Hey no rush. Want me to send over a few examples?"
+    assert n.text == "No rush. Want me to send over a few examples?"
     assert "!" not in n.text
     # Not answered at all: the usual "want me to send over a few examples?" nudge.
     assert "examples" in tb.fixed_nudge(texts[:1], 1, "Thomas", intro=True).text

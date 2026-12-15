@@ -25,12 +25,13 @@ test('audit: their own name with a dot is not a link, a house "for sale" is not 
   assert.equal(isSpanish("Si that's mine"), false);
 });
 
-test('audit: business names are tidied, and the samples text says who it is from', () => {
+test('audit: business names are tidied, and the samples text opens with no greeting', () => {
   assert.equal(tidyName('Desert Sun Pools | Weekly Service & Repairs'), 'Desert Sun Pools');
   assert.equal(shortName('A&B Hauling'), 'A & B Hauling');
   assert.ok(!/servi$|\.\.\.$/.test(shortName('Junk removal same day servi...')));
-  assert.ok(AD3_SAMPLES_TEXT.startsWith("Hey, it's Thomas.") && !AD3_SAMPLES_TEXT.includes('!'));
-  assert.ok(AD3_SAMPLES_TEXT_ES.startsWith('Hola, soy Thomas.') && !/[!¡]/.test(AD3_SAMPLES_TEXT_ES));
+  // Thomas, 2026-12-15: "You don't say hey in the middle of a conversation." Who we are goes when they ask (whoWeAre).
+  assert.ok(AD3_SAMPLES_TEXT.startsWith('I made this flyer for you.') && !AD3_SAMPLES_TEXT.includes('!'));
+  assert.ok(AD3_SAMPLES_TEXT_ES.startsWith('Le hice este volante.') && !/[!¡]/.test(AD3_SAMPLES_TEXT_ES));
 });
 
 test(

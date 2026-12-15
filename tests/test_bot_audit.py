@@ -89,7 +89,7 @@ def test_contact_me_later_sets_a_day_and_pitches_nothing():
     r = tb.read_reply('<later days="1">Sure, talk tomorrow.</later>')
     assert r.later == 1 and r.text == "Sure, talk tomorrow."
     assert tb.read_reply('<later days="900">Will do.</later>').later == 180
-    assert "{name}" in tb.NUDGES[("en", "later")][0] and "like you asked" in tb.NUDGES[("en", "later")][0]
+    assert tb.NUDGES[("en", "later")][0].startswith("Checking back like you asked")  # no "Hey it's Thomas" mid-conversation
 
 
 def test_campaign_3_keeps_to_the_flyers_and_a_headline_is_not_a_name():
@@ -101,9 +101,10 @@ def test_campaign_3_keeps_to_the_flyers_and_a_headline_is_not_a_name():
     assert "Reyes Hauling" in tb.order_text("Junk Removal Same Day", order, "o1")
 
 
-def test_the_samples_text_says_who_it_is_and_a_bare_si_is_not_spanish():
-    """17 of 40 Campaign 3.0 leads got three videos from a number that had never said its name."""
-    assert SAMPLES_TEXT.startswith("Hey, it's Thomas.") and "!" not in SAMPLES_TEXT
+def test_the_samples_text_has_no_greeting_and_a_bare_si_is_not_spanish():
+    """No "Hey, it's Thomas." in the middle of a conversation (Thomas, 2026-12-15). Who we are goes when they ask
+    (web/lib/inbound.js whoWeAre), not in front of every samples text."""
+    assert SAMPLES_TEXT.startswith("I made this flyer for you.") and "!" not in SAMPLES_TEXT and "Hey" not in SAMPLES_TEXT
     assert not is_spanish("Si") and is_spanish("Sí") and is_spanish("Si, es mi anuncio")
     assert is_spanish("Si dígame?") and not is_spanish("si.") and not is_spanish("Si that's mine")
 
