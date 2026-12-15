@@ -22,6 +22,18 @@ export function isFacebookPicture(url) {
   }
 }
 
+/**
+ * A Facebook picture address that has not expired yet. Facebook's addresses carry their end time
+ * (`oe`, seconds in hex); after it Facebook refuses them, so a lead with only such an address has no
+ * picture to send until the lead search gets a new one (leadfinder/adpics.py). An address with no
+ * end time counts as live. @param {unknown} url @param {number} [now]
+ */
+export function liveFacebookPicture(url, now = Date.now()) {
+  if (!isFacebookPicture(url)) return false;
+  const oe = new URL(String(url)).searchParams.get('oe') || '';
+  return !/^[0-9a-f]{6,10}$/i.test(oe) || parseInt(oe, 16) * 1000 > now;
+}
+
 /** True for a picture address on Craigslist's picture server (a Craigslist lead's ad picture, Facebook Campaign 2.0). @param {unknown} url */
 export function isCraigslistPicture(url) {
   try {
@@ -33,7 +45,7 @@ export function isCraigslistPicture(url) {
 }
 
 /** A picture address we may fetch a lead's ad picture from. @param {unknown} url */
-export const isAdPicture = (url) => isFacebookPicture(url) || isCraigslistPicture(url);
+export const isAdPicture = (url) => liveFacebookPicture(url) || isCraigslistPicture(url);
 
 /**
  * The lead's saved ad picture, or a new copy from its ad address. '' when there is none.

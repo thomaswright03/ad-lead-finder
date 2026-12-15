@@ -202,4 +202,16 @@ test('Facebook ad wording: lower-case facebook, the stop line on text 2 (the off
   assert.ok(isFacebookPicture('https://scontent.xx.fbcdn.net/v/a.jpg?oe=1'));
   for (const bad of ['http://scontent.xx.fbcdn.net/a.jpg', 'https://fbcdn.net.evil.com/a.jpg', 'https://example.com/a.jpg', '', null, '/api/pictures/abc'])
     assert.ok(!isFacebookPicture(bad), String(bad));
+  // Facebook's addresses end at `oe` (seconds, hex): an expired one is no picture to send (Thomas, 2026-12-14).
+  const { liveFacebookPicture, isAdPicture } = await import('../lib/adPicture.js');
+  const now = Date.UTC(2026, 11, 14);
+  const at = (/** @type {number} */ ms) =>
+    `https://scontent.xx.fbcdn.net/v/a.jpg?stp=x&oe=${Math.floor(ms / 1000)
+      .toString(16)
+      .toUpperCase()}`;
+  assert.ok(liveFacebookPicture(at(now + 86400000), now));
+  assert.ok(!liveFacebookPicture(at(now - 86400000), now));
+  assert.ok(!isAdPicture(at(now - 86400000)));
+  assert.ok(liveFacebookPicture('https://scontent.xx.fbcdn.net/v/a.jpg', now));
+  assert.ok(!liveFacebookPicture('https://example.com/a.jpg', now));
 });

@@ -830,3 +830,7 @@ create index if not exists bot_training_used_idx on bot_training (stage, updated
 -- each campaign's own funnel and Bottleneck history (web/lib/textSteps.js); the bot reads it too.
 alter table leads add column if not exists campaign text;
 alter table text_funnel_history add column if not exists campaign text;
+
+-- Ad pictures again (Thomas, 2026-12-14): when the lead search last tried to get a copy of the ad
+-- picture of a lead that had none (leadfinder/adpics.py). Tried at most once a week.
+alter table leads add column if not exists ad_picture_tried_at timestamptz;

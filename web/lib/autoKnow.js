@@ -8,6 +8,7 @@ import { knowThem } from './knowThem';
 import { cantTextSql } from './lineCheck';
 import { logged } from './log.js';
 import { paused } from './settings';
+import { liveFacebookPicture } from './adPicture';
 import { AUTO_BY, AUTO_CAMPAIGN, AUTO_KEY, autoOnValue, autoStep, howMany } from './autoKnowRules.js';
 
 // Auto "I know them" (Thomas, 2026-12-12): the bot presses "I know them" by itself, one lead every five
@@ -67,7 +68,7 @@ async function candidates(now, limit = 40) {
   const owner = cleanName(process.env.OWNER_NAME || '').toLowerCase();
   const digits = sql`right(regexp_replace(coalesce(l.phone, ''), '\\D', '', 'g'), 10)`;
   const rows = await sql`
-    select l.id, l.phone from leads l
+    select l.id, l.phone, l.source, l.page_id, l.ad_image_url, exists (select 1 from lead_pictures p where p.lead_id = l.id) as pic from leads l
     where l.kind = 'call' and l.status = 'new' and length(${digits}) = 10
       and (l.next_follow_up is null or l.next_follow_up <= (now() at time zone 'America/Phoenix')::date)
       and (l.owner is null or lower(trim(l.owner)) = ${owner})
@@ -80,7 +81,9 @@ async function candidates(now, limit = 40) {
         or exists (select 1 from lead_pictures p where p.lead_id = l.id) or coalesce(l.ad_image_url, '') ~ '^https://[^/]*\\.fbcdn\\.net/')
     order by exists (select 1 from lead_pictures p where p.lead_id = l.id) desc, l.local_number desc, l.lazy_score desc, l.found_at asc
     limit ${limit}`;
-  return rows.filter((/** @type {any} */ l) => textingHours(now, l.phone));
+  // A Facebook picture address past its end time can't be fetched: pass over that lead, no try spent on it.
+  const usable = (/** @type {any} */ l) => l.pic || l.source === 'craigslist' || String(l.page_id).startsWith('cl:') || liveFacebookPicture(l.ad_image_url, now.getTime());
+  return rows.filter((/** @type {any} */ l) => usable(l) && textingHours(now, l.phone));
 }
 
 /**

@@ -548,6 +548,14 @@ def main() -> None:
         "on" if scorer else "off",
     )
 
+    pics = cfg.get("ad_pictures") or {}
+    first = None
+    if hasattr(store, "db") and not args.dry_run and int(pics.get("per_run") or 0) > 0:
+        from . import adpics
+
+        async def first(page):  # ad pictures again for leads that have none (Thomas, 2026-12-14)
+            return await adpics.refresh(page, store, limit=int(pics["per_run"]), country=sc.get("country", "US"), pause=run.lookup_pause)
+
     started = time.monotonic()
     ads = asyncio.run(
         scrape_all(
@@ -565,6 +573,7 @@ def main() -> None:
             scroll_delay=tuple(sc.get("scroll_delay") or (1.2, 2.5)),
             start_window_days=tuple(sc["start_date_window_days"]) if sc.get("start_date_window_days") else None,
             slices=[tuple(w) for w in sc.get("date_slices") or []],
+            first=first,
         )
     )
     run.write_leads()

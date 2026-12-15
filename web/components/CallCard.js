@@ -30,7 +30,7 @@ import KnowThem from './KnowThem';
 import { firstTemplate, introTemplate } from '@/lib/knowThem';
 import { AD2_OFFER_TEXT, AD_FIRST_TEXT, AD_OFFER_TEXT, adFirstText, introMessage, introText, isAdAsk } from '@/lib/consentWords';
 import { leadSource } from '@/lib/leadSource';
-import { isAdPicture, isFacebookPicture } from '@/lib/adPicture';
+import { isAdPicture, liveFacebookPicture } from '@/lib/adPicture';
 import { textingHours } from '@/lib/hours';
 import Who from './Who';
 import { seenLevel } from '@/lib/access';
@@ -115,7 +115,7 @@ export default async function CallCard({ lead }) {
       ]);
       intro = { first: introText(q1, lead.business), text: introMessage(q2, lead.business), late: !textingHours(new Date(), ten) };
       const [saved] = await sql`select 1 from lead_pictures where lead_id = ${lead.id} limit 1`.catch(logged('CallCard: lead_pictures', []));
-      adAsk = Boolean(saved) || isFacebookPicture(lead.ad_image_url);
+      adAsk = Boolean(saved) || liveFacebookPicture(lead.ad_image_url);
     } else if (consent?.intro) {
       const two = lead.campaign === 'fbad2';
       introSent = isAdAsk(consent.wording)

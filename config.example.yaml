@@ -525,6 +525,13 @@ refill:
   # rolling 24 hours (a run uses about 1,000 to 2,500); else wait until enough age out.
   meta_reserve: 2500
 
+# Ad pictures again (leadfinder/adpics.py, Thomas 2026-12-14): at the start of each search, open the Ad
+# Library for this many open leads that have no picture of their ad (old Facebook addresses expire;
+# deleted screenshots), so the Facebook ad campaigns can text it. About 5 to 10 Meta requests each; each
+# lead is tried at most once a week. 0 turns it off.
+ad_pictures:
+  per_run: 25
+
 # Storage: if a DATABASE_URL is set in the environment, leads and the "never repeat"
 # memory go to that Postgres (Neon) database, which the calling app in web/ reads. Without
 # one (a local try-out), they go to the SQLite file below and to CSV files in output/.
