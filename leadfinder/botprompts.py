@@ -363,6 +363,10 @@ NOT a promise by a person: "What email should I send the finished flyer to?", "y
 emailed to you" and "pay here and I'll get started" are all false. So is asking them to text a photo.
 Offering or sending our example flyers is also false: the system sends them ("Mind if I send you a
 few I made?", "Want me to send over a few examples?", "Here you go").
+Only a promise that a PERSON will do something specific for them later counts. These are false too
+(Needs you, 2026-12-15): thanking them for a tip or saying it will be passed along ("Good idea, I'll
+pass that along"), "take a look at them first and we can go over it after", "let me know what you
+think", "talk soon", and anything the bot itself does next in this same conversation.
 
 Message:
 "{draft}"
@@ -780,6 +784,10 @@ last Thursday tho." went to a person; Thomas: it should have gone on). Also "tha
 just our daily special", "not an ad, just a post", "we don't run that anymore" = them. Words like "our",
 "we" or "my" about what the picture shows mean it is theirs.
 
+SELLING TO US: when they answer as if we were a customer of theirs (they offer their own service, quote
+their own prices or openings, ask what we need done or where we are: "yes do you need help with moving?",
+"what are you interested in getting?", "I have openings this evening", "what part of town are you in?"),
+the ad is theirs: them.
 Rules: "who is this?" or "who's asking" is them, not asks_back. When unsure between two labels, pick other. Never pick them for an answer that says it is a different business. A request to stop texting is never them (pick other). Output only the label tags."""
 
 
