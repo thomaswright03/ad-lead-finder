@@ -53,7 +53,7 @@ def test_make_three_stamps_and_needs_all_three(monkeypatch):
 def test_the_bot_reads_the_three_as_their_own_samples():
     urls = [f"https://app/api/sample/{c * 32}" for c in "abc"]
     assert tb.sent_marker(urls) == tb.SAMPLES_SENT
-    texts = [("out", "Hey, is this your facebook ad?"), ("in", "yes"), ("out", "Nice. Give me a few minutes, I'm making something for you.")]
+    texts = [("out", "Hey, is this your facebook ad?"), ("in", "yes")]  # no text back until the three are ready
     assert tb.warming(texts)  # still waiting for them: the short "while you wait" instructions
     wait = tb.instructions("Sunny Pools", intro=True, warm=True, campaign="fbad3")
     assert "being made" in wait and "Never give a\n    price now" in wait

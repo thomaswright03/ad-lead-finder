@@ -18,8 +18,6 @@ import {
 import {
   AD2_CAMPAIGN,
   AD3_CAMPAIGN,
-  AD3_HOLD_TEXT,
-  AD3_HOLD_TEXT_ES,
   AD2_EXAMPLE,
   AD2_OFFER_TEXT,
   AD2_OFFER_TEXT_ES,
@@ -313,13 +311,18 @@ async function openFirst({ lead, phone, consent, body, textId, tags, mode, send,
       // Facebook Campaign 2.0 (Thomas, 2026-12-14): text 2 is his wording with ONE example video, the
       // Poster, and asks if this number goes on their flyer; the bot then takes the order.
       const two = intro && own?.campaign === AD2_CAMPAIGN;
-      // Facebook Campaign 3.0 (Thomas, 2026-12-14): text 2 says a flyer is being made, and their three sample
-      // flyers are asked for (lib/samples.js); the sample run sends them with text 3 about ten minutes later.
-      const three = intro && own?.campaign === AD3_CAMPAIGN;
-      const adOffer = three ? (spanish ? AD3_HOLD_TEXT_ES : AD3_HOLD_TEXT) : two ? (spanish ? AD2_OFFER_TEXT_ES : AD2_OFFER_TEXT) : spanish ? AD_OFFER_TEXT_ES : AD_OFFER_TEXT;
+      // Facebook Campaign 3.0 (Thomas, 2026-12-14): their yes gets no text back (Thomas, 7:13 PM: no "Give me a
+      // few minutes" text). Their three sample flyers are asked for (lib/samples.js), and the sample run sends
+      // them, with the question, as text 2 about ten minutes later.
+      if (intro && own?.campaign === AD3_CAMPAIGN) {
+        await askSamples(lead.id);
+        await addNote(lead.id, 'Facebook Campaign 3.0: their three sample flyers are being made. They go out by text in about ten minutes.');
+        return 'consent_recorded';
+      }
+      const adOffer = two ? (spanish ? AD2_OFFER_TEXT_ES : AD2_OFFER_TEXT) : spanish ? AD_OFFER_TEXT_ES : AD_OFFER_TEXT;
       const example = two ? introPictures().filter((u) => u.endsWith(`/${AD2_EXAMPLE}`)) : [];
       const next =
-        intro && (own?.campaign === AD_CAMPAIGN || two || three)
+        intro && (own?.campaign === AD_CAMPAIGN || two)
           ? asksWhoThisIs(body)
             ? withName(adOffer, consent.asked_by, own?.owner, { spanish })
             : adOffer
@@ -332,13 +335,10 @@ async function openFirst({ lead, phone, consent, body, textId, tags, mode, send,
               : afterYes({ spanish });
       if (mode === 'on') {
         const res = await deliver(lead.id, next, { by: 'Bot', pictures: two ? example : first && !intro ? examplePictures() : [], ...(send && { send }) });
-        if (res.ok) {
-          await addTag(lead.id, 'ai-outreach-sent');
-          if (three) await askSamples(lead.id);
-        }
+        if (res.ok) await addTag(lead.id, 'ai-outreach-sent');
       } else {
         await sql`insert into bot_drafts (lead_id, kind, body, status, reply_to, after)
-                  values (${lead.id}, 'reply', ${next}, 'draft', ${textId}, ${three ? sql.json({ samples: true }) : two ? sql.json({ example: AD2_EXAMPLE }) : first && !intro ? sql.json({ pictures: true }) : null})`;
+                  values (${lead.id}, 'reply', ${next}, 'draft', ${textId}, ${two ? sql.json({ example: AD2_EXAMPLE }) : first && !intro ? sql.json({ pictures: true }) : null})`;
       }
       return 'consent_recorded';
     }
