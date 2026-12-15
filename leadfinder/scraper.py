@@ -26,10 +26,15 @@ log = logging.getLogger(__name__)
 AD_LIBRARY = "https://www.facebook.com/ads/library/"
 
 
+AD_ID_QUERY = re.compile(r"id:(\d{8,20})\b")
+
+
 def search_url(query: str, country: str = "US", media_type: str = "image", start_window_days: tuple[int, int] | None = None) -> str:
     """``start_window_days=(7, 730)`` asks the Ad Library for ads that started 7-730
     days ago only (start_date[min]/[max]; tested: honoured). Sorting by impressions
     ascending is NOT possible: the Ad Library rewrites it to descending."""
+    if m := AD_ID_QUERY.match(query):  # one ad by its Library ID ("id:123 Gilbert AZ"): see candidates.py
+        return AD_LIBRARY + "?" + urlencode({"active_status": "active", "ad_type": "all", "country": country, "media_type": "all", "id": m.group(1)})
     params = {
         "active_status": "active",
         "ad_type": "all",
