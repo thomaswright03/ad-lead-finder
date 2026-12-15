@@ -320,9 +320,18 @@ export async function sendDraft(id, body, { by = /** @type {string | null} */ (n
   const [lead] = await sql`select bot_hold, business, phone from leads where id = ${draft.lead_id}`;
   const tags = await tagsOf(draft.lead_id);
   const nudge = draft.kind.startsWith('followup');
-  if (lead?.bot_hold || (await stale(draft)) || (nudge && tags.some((t) => DRIP_DONE.includes(t)))) {
+  // Facebook Campaign 3.0's sample flyers never go to a business that said no or stop while they were being
+  // made (Thomas, 2026-12-14 7:46 PM: 2 Movers said "I'm alright thanks" and still got them).
+  const gone = draft.kind === 'samples' && (tags.includes('ai-closed') || tags.includes('ai-opted-out'));
+  if (gone || lead?.bot_hold || (await stale(draft)) || (nudge && tags.some((t) => DRIP_DONE.includes(t)))) {
     await sql`update bot_drafts set status = 'dismissed' where id = ${id}`;
-    return { error: nudge ? 'Things changed since this nudge was written, so it was not sent.' : 'They texted again since this was written, so it was not sent.' };
+    return {
+      error: gone
+        ? 'They said no since their sample flyers were asked for, so they were not sent.'
+        : nudge
+          ? 'Things changed since this nudge was written, so it was not sent.'
+          : 'They texted again since this was written, so it was not sent.',
+    };
   }
   const text = String(body || draft.body)
     .trim()

@@ -76,20 +76,38 @@ def order_for(lead: dict) -> dict:
     }
 
 
-def for_text(video: bytes) -> bytes:
-    """The video made small enough for a picture text: 540x960, about 130 KB like the examples (the full
-    1080x1920 flyer is about 700 KB, and phones get a large video late or not at all). The original when
-    ffmpeg is missing or fails."""
+# The most one sample video may weigh. The three go in ONE picture text, and phone companies refuse a
+# text over about 600 KB to 1 MB in all (Twilio error 30019: on 2026-12-14 the first real samples, made
+# from real photos, were refused as too big). The three example videos are about 145 KB each and arrive.
+MAX_VIDEO_BYTES = 150_000
+# Tried in order until one fits: (width, height, crf, frames a second). Smaller and rougher each step.
+SHRINK_STEPS = ((540, 960, 28, 0), (540, 960, 32, 0), (540, 960, 36, 0), (432, 768, 36, 20), (432, 768, 40, 15), (360, 640, 40, 12), (270, 480, 42, 10))
+
+
+def for_text(video: bytes, limit: int = MAX_VIDEO_BYTES) -> bytes:
+    """The video made small enough for a picture text: at most ``limit`` bytes (the full 1080x1920 flyer
+    is about 700 KB). Each step of SHRINK_STEPS is tried until one fits; if none does, the smallest made.
+    The original when ffmpeg is missing or fails."""
     ffmpeg = shutil.which("ffmpeg")
     if not ffmpeg:
         return video
+    best = b""
     with tempfile.TemporaryDirectory(prefix="sample-") as tmp:
         src, out = Path(tmp) / "in.mp4", Path(tmp) / "out.mp4"
         src.write_bytes(video)
-        cmd = [ffmpeg, "-y", "-loglevel", "error", "-i", str(src), "-vf", "scale=540:960", "-c:v", "libx264", "-pix_fmt", "yuv420p"]
-        cmd += ["-crf", "28", "-preset", "slow", "-an", "-movflags", "+faststart", str(out)]
-        r = subprocess.run(cmd, capture_output=True, timeout=180, check=False)
-        return out.read_bytes() if r.returncode == 0 and out.is_file() and out.stat().st_size else video
+        for width, height, crf, fps in SHRINK_STEPS:
+            look = f"scale={width}:{height}" + (f",fps={fps}" if fps else "")
+            cmd = [ffmpeg, "-y", "-loglevel", "error", "-i", str(src), "-vf", look, "-c:v", "libx264", "-pix_fmt", "yuv420p"]
+            cmd += ["-crf", str(crf), "-preset", "slow", "-an", "-movflags", "+faststart", str(out)]
+            r = subprocess.run(cmd, capture_output=True, timeout=180, check=False)
+            if r.returncode != 0 or not out.is_file() or not out.stat().st_size:
+                break
+            made = out.read_bytes()
+            if not best or len(made) < len(best):
+                best = made
+            if len(best) <= limit:
+                break
+    return best or video
 
 
 def make_three(lead: dict, picture: bytes | None, *, build_all=None, own_photos=None) -> list[dict]:
@@ -115,14 +133,30 @@ def make_three(lead: dict, picture: bytes | None, *, build_all=None, own_photos=
     if status != "done" or len(made) != 3:
         log.warning("  the three could not all be made (%s, %d videos)", status, len(made))
         return []
+    log.info("  the three weigh %s KB", ", ".join(str(len(m["video"]) // 1000) for m in made))
+    if any(len(m["video"]) > MAX_VIDEO_BYTES for m in made):  # a phone company would refuse the text: the examples go instead
+        log.warning("  a sample video is still over %d KB after shrinking", MAX_VIDEO_BYTES // 1000)
+        return []
     return made
+
+
+# Tags of a lead that said stop, or no thanks (the bot closed it): no sample flyers for them.
+GONE = {"ai-opted-out", "ai-closed"}
+
+
+def said_no(db, lead_id: int) -> bool:
+    return bool(db.execute("select 1 from lead_tags where lead_id = %s and tag = any(%s) limit 1", (lead_id, sorted(GONE))).fetchone())
 
 
 def queue_text(db, lead_id: int, *, made: bool, spanish: bool) -> None:
     """The text that carries the three (or the made-up examples), queued when the bot is On, else a draft."""
     body = (SAMPLES_TEXT_ES if spanish else SAMPLES_TEXT) if made else (FALLBACK_TEXT_ES if spanish else FALLBACK_TEXT)
+    tags = {t for (t,) in db.execute("select tag from lead_tags where lead_id = %s", (lead_id,)).fetchall()}
+    if tags & GONE:  # they said stop or no while the three were being made: nothing goes
+        return
     row = db.execute("select value from bot_settings where key = 'mode'").fetchone()
-    status = "queued" if row and row[0] == "on" else "draft"
+    # A person has this conversation (they said something the bot must not answer): a draft for them to send or not.
+    status = "queued" if row and row[0] == "on" and "ai-needs-human" not in tags else "draft"
     after = {"sampleFlyers": True} if made else {"pictures": True}
     db.execute(
         "insert into bot_drafts (lead_id, kind, body, status, after) values (%s, 'samples', %s, %s, %s::jsonb)",
@@ -136,6 +170,10 @@ def run_one(db, lead_id: int, **kw) -> bool:
     row = db.execute("select business, phone, trade, city, post_text from leads where id = %s", (lead_id,)).fetchone()
     if not row:
         db.execute("delete from sample_jobs where lead_id = %s", (lead_id,))
+        return False
+    if said_no(db, lead_id):  # no thanks, or stop, before we got to them: nothing is made or sent
+        db.execute("update sample_jobs set status = 'failed', done_at = now() where lead_id = %s", (lead_id,))
+        log.info("  they said no meanwhile: nothing made")
         return False
     lead = dict(zip(("business", "phone", "trade", "city", "post_text"), row, strict=True))
     pic = db.execute("select data from lead_pictures where lead_id = %s order by created_at limit 1", (lead_id,)).fetchone()

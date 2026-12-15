@@ -105,6 +105,20 @@ def test_a_job_end_to_end_against_a_real_database(monkeypatch):
         drafts = dict(db.execute("select lead_id, body from bot_drafts where kind = 'samples' and status = 'queued' and lead_id = any(%s)", (ids,)).fetchall())
         assert drafts[ids[0]] == samples.SAMPLES_TEXT_ES  # their ad is in Spanish
         assert drafts[ids[1]] == samples.FALLBACK_TEXT  # theirs could not be made: the examples instead
+
+        # They said no thanks (the bot closed it) or stop before a run got to them: nothing is made, nothing queued.
+        def never(*a, **k):
+            raise AssertionError("nothing may be made for a lead that said no")
+
+        for tag in ("ai-closed", "ai-opted-out"):
+            db.execute("delete from bot_drafts where lead_id = %s", (ids[0],))
+            db.execute("delete from sample_flyers where lead_id = %s", (ids[0],))
+            db.execute("insert into lead_tags (lead_id, tag, added_by) values (%s, %s, 'test')", (ids[0], tag))
+            assert samples.run_one(db, ids[0], build_all=never, own_photos=lambda o, p: []) is False
+            assert not db.execute("select 1 from bot_drafts where lead_id = %s", (ids[0],)).fetchone()
+            samples.queue_text(db, ids[0], made=True, spanish=False)  # even when the no came during the making
+            assert not db.execute("select 1 from bot_drafts where lead_id = %s", (ids[0],)).fetchone()
+            db.execute("delete from lead_tags where lead_id = %s and tag = %s", (ids[0], tag))
     finally:
         db.execute("delete from leads where page_id like 'samples-%'")
 
@@ -228,3 +242,43 @@ def test_a_stamped_build_keeps_the_page_before_its_stamp(monkeypatch):
     got = orders.build({"package": "animated", "styles": ["a3"]}, {}, None, 1, sample=True)
     assert "sample-stamp" in got.html and "sample-stamp" not in got.clean_html and "Pools" in got.clean_html
     assert got.video == b"video:" + got.motion.encode()  # the motion it moved with is kept for the clean video
+
+
+def test_for_text_keeps_a_busy_video_under_the_picture_text_limit():
+    """Thomas, 2026-12-14 7:44 PM: the first real samples were refused by the phone company as too big."""
+    import shutil
+    import subprocess
+
+    if not shutil.which("ffmpeg"):
+        pytest.skip("ffmpeg not installed")
+    # Eight seconds of a moving, detailed picture: far busier than any flyer.
+    busy = subprocess.run(
+        [
+            "ffmpeg",
+            "-loglevel",
+            "error",
+            "-f",
+            "lavfi",
+            "-i",
+            "mandelbrot=size=1080x1920:rate=30",
+            "-t",
+            "8",
+            "-pix_fmt",
+            "yuv420p",
+            "-f",
+            "mp4",
+            "-movflags",
+            "frag_keyframe+empty_moov",
+            "-",
+        ],
+        capture_output=True,
+        check=True,
+    ).stdout
+    assert len(busy) > samples.MAX_VIDEO_BYTES
+    assert 0 < len(samples.for_text(busy)) <= samples.MAX_VIDEO_BYTES
+
+
+def test_three_that_stay_too_big_are_not_sent(monkeypatch):
+    monkeypatch.setattr(samples, "for_text", lambda v: b"x" * (samples.MAX_VIDEO_BYTES + 1))
+    big = lambda *a, **k: ("done", [SimpleNamespace(video=b"v") for _ in range(3)])
+    assert samples.make_three({"business": "X", "phone": "6025550123"}, None, build_all=big, own_photos=lambda o, p: []) == []
