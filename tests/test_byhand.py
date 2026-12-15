@@ -27,3 +27,11 @@ def test_look_up_says_why_nothing_was_found():
     assert look_up("Cactus Jack Hauling", "", lambda *a: [{"title": "Other Co", "phone": "480-555-0142"}]) == ("", "no listing with this name")
     assert look_up("Cactus Jack Hauling", "", lambda *a: [{"title": "Cactus Jack Hauling", "phone": ""}]) == ("", "listing has no phone")
     assert look_up("Cactus Jack Hauling", "", lambda *a: None) == ("", "no scraper")
+
+
+def test_one_ad_by_its_library_id_is_its_own_search_address():
+    from leadfinder.scraper import search_url
+
+    url = search_url("id:1046087111096518 Gilbert AZ")
+    assert "id=1046087111096518" in url and "q=" not in url and "search_type" not in url
+    assert "q=fence+Mesa" in search_url("fence Mesa")

@@ -2,6 +2,7 @@
 
 import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
+import { parseAdIds } from './adIds';
 import { botMode, botTables, deliver, sendDraft, setMode, startBotRun } from './bot';
 import {
   cleanName,
@@ -576,6 +577,26 @@ export async function importLeads(_prev, form) {
   if (ok && (await botMode()) !== 'off') await startBotRun();
   revalidatePath('/', 'layout');
   return { added, already, ok, skipped, outside };
+}
+
+/**
+ * Adds Facebook Ad Library IDs to the list the lead search checks first (table ad_candidates). The ads
+ * are collected in a signed-in browser, where a search shows every ad; the search then opens each one
+ * logged out and puts its company through every usual rule. Nothing is texted or called from here.
+ * @param {unknown} _prev
+ * @param {FormData} form
+ */
+export async function addAdIds(_prev, form) {
+  await requireOwner();
+  const { ids, foundBy } = parseAdIds(String(form.get('ads') || ''));
+  if (!ids.length) return { error: 'No Library ID found. Paste the numbers shown as "Library ID" on the ads.' };
+  if (ids.length > 5000) return { error: 'That is over 5,000 ads. Add them in smaller lists.' };
+  await botTables();
+  const made = await sql`insert into ad_candidates (library_id, found_by)
+    select x, ${foundBy || null} from unnest(${ids}::text[]) as x on conflict (library_id) do nothing returning library_id`;
+  const [w] = await sql`select count(*)::int as n from ad_candidates where checked_at is null`;
+  revalidatePath('/import');
+  return { added: made.length, already: ids.length - made.length, waiting: w.n };
 }
 
 // ---- the texting bot ----

@@ -149,7 +149,7 @@ async def scrape_query(
             last_search["shown"] = int(m.group(1).replace(",", "")) if m else None
         except (PlaywrightError, ValueError) as e:
             log.debug("result count not read: %s", e)
-        idle = 0
+        idle = max_idle_scrolls if AD_ID_QUERY.match(query) else 0  # one ad by its ID: nothing to scroll for
         while len(ads) < max_ads and idle < max_idle_scrolls and not last_search["paging_refused"]:
             if meta.BUDGET.left() == 0:  # the Meta limit: keep this search's ads, then the run stops
                 meta.BUDGET.hit = True
@@ -353,7 +353,8 @@ async def scrape_all(
             finally:
                 meta.BUDGET.save()
             if i < len(queries) - 1:
-                pause = random.uniform(*pause_between_queries)
+                # One ad by its ID is a single small page, so it waits half as long as a search.
+                pause = random.uniform(*pause_between_queries) / (2 if AD_ID_QUERY.match(q) else 1)
                 waited[0] += pause
                 await asyncio.sleep(pause)
         await browser.close()
