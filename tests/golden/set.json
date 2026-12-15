@@ -1976,7 +1976,7 @@
    ],
    "expect": "text",
    "must": [
-    "(?i)\\bno\\b|not free",
+    "(?i)\\bno\\b|not free|costs nothing",
     "\\$\\d"
    ],
    "must_not": [
