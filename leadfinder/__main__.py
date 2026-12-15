@@ -485,6 +485,16 @@ def save_ideas(cfg: dict, store, run, ads) -> None:
         log.warning("Could not save the new search ideas: %s", str(e).splitlines()[0][:200] if str(e) else e)
 
 
+def listed_ads(cfg: dict, store) -> list[str]:
+    """Ads waiting on the Import page's list (table ad_candidates), as "id:<Library ID> <town>" searches."""
+    if not hasattr(store, "ad_candidates"):
+        return []
+    waiting = store.ad_candidates(int(cfg.get("candidates", {}).get("per_run", 400)))
+    if waiting:
+        log.info("%d ads from the Import page's list are checked first", len(waiting))
+    return waiting
+
+
 def main() -> None:
     ap = argparse.ArgumentParser(prog="leadfinder")
     ap.add_argument("--config", default="config.yaml")
@@ -545,10 +555,7 @@ def main() -> None:
         queries = store.order_queries(queries, rest_days=float(cfg.get("scrape", {}).get("rest_days_when_nothing_new") or 0))
     sc = cfg.get("scrape", {})
     # Ads added on the Import page (found signed in, where the Ad Library shows every ad) are checked first.
-    waiting = store.ad_candidates(int(cfg.get("candidates", {}).get("per_run", 400))) if hasattr(store, "ad_candidates") else []
-    if waiting:
-        log.info("%d ads from the Import page's list are checked first", len(waiting))
-        queries = [*waiting, *queries]
+    queries = [*listed_ads(cfg, store), *queries]
     log.info(
         "Up to %d searches (%s minutes of search time); %d accounts not to check again; target %d leads; AI judging %s",
         len(queries),
