@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { createHmac } from 'node:crypto';
 import test from 'node:test';
-import { isStart, isStop, sendSms, tenDigits, validSignature } from '../lib/twilio.js';
+import { fetchMedia, fetchMediaPatiently, isStart, isStop, sendSms, tenDigits, validSignature } from '../lib/twilio.js';
 import { fill, TEMPLATES } from '../lib/templates.js';
 
 test('phone numbers are reduced to ten digits', () => {
@@ -63,4 +63,56 @@ test('scripts are filled in for the lead', () => {
   assert.match(t, /There's no call button on it, so people have to hunt for your number\. I made these/);
   assert.doesNotMatch(t, /[{}]/);
   assert.doesNotMatch(fill(TEMPLATES[0].text, { business: 'X' }), / {2}/);
+});
+
+const MEDIA = 'https://api.twilio.com/2010-04-01/Accounts/ACtest/Messages/MM1/Media/ME1';
+const answer = (status, type = 'image/jpeg', bytes = 10) => ({
+  ok: status < 400,
+  status,
+  headers: new Headers(type ? { 'content-type': type } : {}),
+  arrayBuffer: async () => new Uint8Array(bytes).buffer,
+});
+const noWait = async () => {};
+
+test('a texted picture that is not ready yet (404) is fetched again instead of asking for it again', async () => {
+  const replies = [answer(404), answer(404), answer(200)];
+  let calls = 0;
+  const get = async () => replies[calls++];
+  const pic = await fetchMediaPatiently(MEDIA, { get, wait: noWait, deadline: Date.now() + 60_000 });
+  assert.equal(calls, 3);
+  assert.equal(pic.type, 'image/jpeg');
+  assert.equal(pic.data.length, 10);
+});
+
+test('a network hiccup or busy Twilio is tried again, a refusal or a non-picture is not', async () => {
+  let calls = 0;
+  const flaky = async () => {
+    calls += 1;
+    if (calls === 1) throw Object.assign(new Error('reset'), { cause: { code: 'ECONNRESET' } });
+    return calls === 2 ? answer(503) : answer(200, 'image/png');
+  };
+  assert.equal((await fetchMediaPatiently(MEDIA, { get: flaky, wait: noWait, deadline: Date.now() + 60_000 })).type, 'image/png');
+  for (const a of [answer(401), answer(200, 'video/mp4'), answer(200, 'image/png', 6 * 1024 * 1024)]) {
+    let n = 0;
+    const get = async () => (n++, a);
+    assert.equal(await fetchMediaPatiently(MEDIA, { get, wait: noWait, deadline: Date.now() + 60_000 }), null);
+    assert.equal(n, 1, 'no second try when waiting cannot help');
+  }
+});
+
+test('retries stop after the last pause and never pass the deadline', async () => {
+  let n = 0;
+  const get = async () => (n++, answer(404));
+  assert.equal(await fetchMediaPatiently(MEDIA, { get, wait: noWait, pauses: [1, 1], deadline: Date.now() + 60_000 }), null);
+  assert.equal(n, 3);
+  n = 0;
+  assert.equal(await fetchMediaPatiently(MEDIA, { get, wait: noWait, pauses: [30_000], deadline: Date.now() + 5_000 }), null);
+  assert.equal(n, 1, 'a pause that would run past the deadline is not taken');
+});
+
+test('image/jpg is kept as a JPEG, and the password only goes to Twilio', async () => {
+  assert.equal((await fetchMedia(MEDIA, async () => answer(200, 'image/jpg'))).type, 'image/jpeg');
+  let asked = false;
+  assert.equal(await fetchMedia('https://evil.example/x.jpg', async () => ((asked = true), answer(200))), null);
+  assert.equal(asked, false);
 });

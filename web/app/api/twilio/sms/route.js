@@ -6,10 +6,13 @@ import { hideCardNumbers } from '@/lib/safety';
 import { addNote, addTag } from '@/lib/tags';
 import { leadByPhone } from '@/lib/texts';
 import { fromOtherNumber, leadNamedIn } from '@/lib/otherNumber';
-import { fetchMedia, tenDigits, validSignature } from '@/lib/twilio';
+import { fetchMediaPatiently, sendSms, tenDigits, validSignature } from '@/lib/twilio';
+import { after } from 'next/server';
 import { logged } from '@/lib/log';
 
 export const dynamic = 'force-dynamic';
+// A screenshot Twilio cannot hand over yet is tried again for up to a minute after we answer.
+export const maxDuration = 60;
 
 // Twilio calls this when someone texts your number. In the Twilio console, on the number (or its
 // Messaging Service), set "A message comes in" to: https://<this app>/api/twilio/sms  (HTTP POST)
@@ -50,24 +53,46 @@ export async function POST(req) {
   if (!added.length) return EMPTY.clone(); // Twilio sent the same message twice
 
   // Pictures they texted (a photo of their work for an order, say): up to four are kept.
+  /** @type {number[]} */
   const mediaIds = [];
   // Total picture bytes are capped, and a number that is not a known lead or a screenshot phone keeps one picture
   // at most, so strangers cannot fill the database with picture texts (security check round 2, issue 6).
   const [{ bytes }] = pictures ? await sql`select coalesce(sum(length(data)), 0)::bigint as bytes from text_media` : [{ bytes: 0 }];
   const room = Number(bytes) < 100 * 1024 * 1024;
-  for (let i = 0; i < (lead || shot ? pictures : Math.min(pictures, 1)); i += 1) {
-    if (!room) break;
-    const pic = await fetchMedia(params[`MediaUrl${i}`]);
-    if (pic) {
-      const [m] = await sql`insert into text_media (text_id, lead_id, media_type, data) values (${added[0].id}, ${lead?.id ?? null}, ${pic.type}, ${pic.data}) returning id`;
-      mediaIds.push(m.id);
-    }
-  }
+  const urls = room ? Array.from({ length: lead || shot ? pictures : Math.min(pictures, 1) }, (_, i) => params[`MediaUrl${i}`]) : [];
+  /** @param {{ type: string, data: Buffer }} pic */
+  const keep = async (pic) => {
+    const [m] = await sql`insert into text_media (text_id, lead_id, media_type, data) values (${added[0].id}, ${lead?.id ?? null}, ${pic.type}, ${pic.data}) returning id`;
+    mediaIds.push(m.id);
+  };
+  // Twilio can call before a picture is ready to download (a 404 for a second or two), so each one is
+  // tried a few times, all at once, and well inside the 15 seconds Twilio waits for our answer.
+  const deadline = Date.now() + 11_000;
+  const got = await Promise.all(urls.map((url) => fetchMediaPatiently(url, { deadline })));
+  for (const pic of got) if (pic) await keep(pic);
+  const missing = urls.filter((_, i) => !got[i]);
 
   if (shot) {
-    if (!mediaIds.length) return xml(twimlReply('Your screenshot came through but could not be opened. Please send it again.'));
-    await queueShots({ textId: added[0].id, mediaIds, note: body });
-    return xml(twimlReply(shotsReply(mediaIds.length)));
+    if (!room) return xml(twimlReply('Your screenshot came through, but picture storage is full, so it was not saved. Old screenshots clear out after 10 days.'));
+    if (!missing.length) {
+      await queueShots({ textId: added[0].id, mediaIds, note: body });
+      return xml(twimlReply(shotsReply(mediaIds.length)));
+    }
+    // Still not ready: answer Twilio now and keep trying for up to 50 more seconds, then text the
+    // answer, so the owner never has to send the same screenshot again (Thomas, 2026-12-15).
+    after(async () => {
+      try {
+        const later = await Promise.all(missing.map((url) => fetchMediaPatiently(url, { pauses: [3000, 5000, 8000, 12000], deadline: Date.now() + 50_000 })));
+        for (const pic of later) if (pic) await keep(pic);
+        const words = mediaIds.length
+          ? (await queueShots({ textId: added[0].id, mediaIds, note: body }), shotsReply(mediaIds.length))
+          : 'Your screenshot came through but could not be opened. Please send it again.';
+        await sendSms(phone, words);
+      } catch (e) {
+        console.error('text webhook: late screenshot failed:', e.message);
+      }
+    });
+    return EMPTY.clone();
   }
 
   if (other) await fromOtherNumber(other, phone, body);
