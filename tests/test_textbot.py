@@ -401,7 +401,8 @@ def test_the_bot_is_told_that_our_price_comes_last():
     told = tb.instructions("Ace Fence")
     assert "OUR PRICE COMES DEAD LAST" in told and "5. One flyer or the 3-pack" in told
     assert told.index("4. A good email for them") < told.index("5. One flyer or the 3-pack")
-    assert "Are fence installs and repairs your main thing\n    right now, or something else? And is your company running any promos or specials?" in told
+    # One question per text (Thomas, 2026-12-15): the work question no longer carries the promos question.
+    assert "ONE QUESTION PER TEXT" in told and "And is your company running any promos" not in told
     # Thomas, 2026-12-11: ask about the business, never announce the style.
     assert "ASK ABOUT THEIR BUSINESS, NOT ABOUT THE FLYER" in told and '("Animated it is" is wrong)' in told
 
@@ -522,7 +523,8 @@ def test_an_honest_no_guarantee_answer_can_be_sent():
 
 def test_the_bot_asks_for_a_website_and_whether_this_number_goes_on_the_flyer():
     told = tb.instructions("Ace Fence")
-    assert "website" in told and "What's a good email for\n     you? And just making sure, is Ace Fence a good name to put on it" in told
+    assert "website" in told and "What's a good email for you?" in told and "Do you have a website too?" in told
+    assert "And just making sure" not in told  # one question per text (Thomas, 2026-12-15)
     # Thomas, 2026-12-11: the bot reads their number back, and a different name goes on the flyer.
     assert "(480) 555-0100" in tb.instructions("Ace Fence", phone="4805550100") and "(480) 555-0100" not in told
     named = tb.read_reply('<order>{"package": "quality", "service": "fence repair", "email": "a@b.co", "businessName": "Ace Fence & Gates"}</order>')

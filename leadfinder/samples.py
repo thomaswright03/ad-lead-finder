@@ -5,7 +5,7 @@ job in sample_jobs and a start of this run (.github/workflows/sample-flyers.yml)
 makes three Animated flyers for that business from its own ad, the way a 3-pack order is made
 (orders.build_all: the three looks and the three animations the bot's examples show), lays the SAMPLE
 stamp over each (stamp.py), keeps the three videos in sample_flyers and queues the text that carries
-them: "I made this flyer for you. Is all the information on it right? Which of the 3 do you like
+them: "I made this flyer for you. Which of the 3 do you like
 best?". If the three can't be made, the three made-up examples go instead, so nobody waits for nothing.
 
 This overrides two older rules only here, on purpose (Thomas, 2026-12-14): flyers are otherwise made
@@ -33,10 +33,11 @@ from .pause import stop_if_paused
 log = logging.getLogger(__name__)
 
 # The same words as web/lib/consentWords.js (tests/test_samples.py checks they match).
+# One question only (Thomas, 2026-12-15): the bot asks if everything on it is right in its next text.
 # No "Hey, it's Thomas." in front (Thomas, 2026-12-15: "You don't say hey in the middle of a conversation").
 # A yes that asked who this is gets who we are at once instead (web/lib/inbound.js, whoWeAre).
-SAMPLES_TEXT = "I made this flyer for you. Is all the information on it right? Which of the 3 do you like best? (if you say stop, I'll leave you alone)"
-SAMPLES_TEXT_ES = "Le hice este volante. ¿Está correcta toda la información? ¿Cuál de los 3 le gusta más? (si dice alto o stop, lo dejo en paz)"
+SAMPLES_TEXT = "I made this flyer for you. Which of the 3 do you like best? (if you say stop, I'll leave you alone)"
+SAMPLES_TEXT_ES = "Le hice este volante. ¿Cuál de los 3 le gusta más? (si dice alto o stop, lo dejo en paz)"
 FALLBACK_TEXT = "Here are a few I've made for other businesses. I'd make yours the same way. Which of these do you like best? (if you say stop, I'll leave you alone)"
 FALLBACK_TEXT_ES = "Aquí tiene unos que hice para otros negocios. El suyo lo haría igual. ¿Cuál de estos le gusta más? (si dice alto o stop, lo dejo en paz)"
 
