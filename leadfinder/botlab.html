@@ -111,6 +111,7 @@
     <div class="stack">
       <h2>New conversation</h2>
       <select id="newflow">
+        <option value="ad3">Facebook Campaign 3.0 trial (Is this your ad? then their 3 samples)</option>
         <option value="know">"I know them" (Is this ...? then the warm-up)</option>
         <option value="call">Call lead (said yes to texts on a call)</option>
       </select>
@@ -151,7 +152,7 @@ const STATUS = {
 function draw(pending) {
   const s = state;
   $('business').textContent = s.business;
-  $('flowname').textContent = s.flow === 'know' ? 'A pretend "I know them" lead. Nothing is texted for real.' : 'A pretend lead who said yes to texts on a call. Nothing is texted for real.';
+  $('flowname').textContent = s.flow === 'ad3' ? 'A pretend Campaign 3.0 lead, with the trial changes. Nothing is texted for real.' : s.flow === 'know' ? 'A pretend "I know them" lead. Nothing is texted for real.' : 'A pretend lead who said yes to texts on a call. Nothing is texted for real.';
   if (document.activeElement !== $('newflow')) $('newflow').value = s.flow;
   $('avatar').textContent = s.business.slice(0, 1).toUpperCase();
   const t = $('thread');
@@ -163,10 +164,12 @@ function draw(pending) {
       t.append(e);
     } else {
       const m = el('div', 'msg ' + i.kind);
+      if (i.adpic) m.append(el('span', 'pic', 'A picture of their own ad (pretend)'));
       if (i.picture) m.append(el('span', 'pic', 'A picture (pretend)'));
       for (const src of i.pictures || []) {
-        const pic = el(src.endsWith('.mp4') ? 'video' : 'img', 'sentpic'); pic.src = src;
-        if (src.endsWith('.mp4')) { pic.controls = true; pic.muted = true; pic.loop = true; pic.autoplay = true; pic.playsInline = true; } else pic.alt = 'Example flyer sent with this text';
+        const vid = src.endsWith('.mp4') || src.startsWith('/api/sample/');
+        const pic = el(vid ? 'video' : 'img', 'sentpic'); pic.src = src;
+        if (vid) { pic.controls = true; pic.muted = true; pic.loop = true; pic.autoplay = true; pic.playsInline = true; } else pic.alt = 'Example flyer sent with this text';
         m.append(pic);
       }
       if (i.body) m.append(el('p', '', i.body));

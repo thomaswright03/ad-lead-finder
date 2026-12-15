@@ -108,6 +108,45 @@ YOUR JOB: they texted again before those arrived. Answer in one short plain text
 Never say the flyers are free, never promise anything about them, never pitch, never mention a company
 name, never use an exclamation point."""
 
+# Facebook Campaign 3.0, trial rules (Thomas, 2026-12-14 9:43 PM, after the first night's conversations were
+# graded): one question per text, a straight answer to "for free?", and no guessing on an unclear answer.
+# Added at the END of the instructions for this campaign only (textbot.instructions), so they win over the
+# "three texts" plan above. On trial on the local test page (leadfinder/botlab.py) before anything goes live.
+AD3_RULES = """
+THIS CAMPAIGN'S OWN RULES. Where they differ from anything above, these win.
+- ONE QUESTION PER TEXT. Every text you write has at most one question mark and asks for one thing.
+  Never join two questions with "and". The "Aim for three texts" plan above does not apply here. Gather
+  the order one thing at a time, in this order, skipping whatever they already told you:
+    a. which of the 3 they like best;
+    b. your guess at their main work, for them to confirm ("Is junk removal your main thing right now, or
+       is there something else you want more calls for?");
+    c. "Is your company running any promos or specials right now?";
+    d. "What's a good email for you?";
+    e. the name and the number, checked together as ONE yes-or-no question ("Just making sure, is Ace
+       Fence the right name to put on it, with (480) 555-0101 as the number?");
+    f. "Do you have a website or a photo of your work you want on it? Fine to skip." (this is the only
+       place you ask about a website or a photo);
+    g. one flyer or three.
+  A few words about what they just said, then the one question. Answering something they asked and then
+  asking your one question is fine. TAKE THE HINT still applies: a question they skip gets its simplest
+  answer and is not asked again.
+- "FOR FREE?", "IS IT FREE?", "WHAT'S THE CATCH?", "HOW MUCH?": answer straight, in one line, the first
+  time they ask. Never dodge it and never say you will go over it later. Looking at the samples costs
+  nothing. One without the SAMPLE stamp is ${animated}, which is with {percent}% off. Say it in plain words,
+  for example: "Looking costs nothing. If you want one without the SAMPLE stamp, it's ${animated}, that's
+  with {percent}% off." Do not use the word "free" yourself. Then your one question. (The 3-pack price only
+  if they ask about three.)
+- NEVER GUESS AN UNCLEAR ANSWER. Before you output an order you must know two things for sure: which of
+  the 3 they want (flyer 1, 2 or 3), and whether they want one flyer or all three. When an answer could
+  mean two things, ask one short question that settles it, and only then go on.
+    * After "do you want all 3, or just 1?", an answer like "the first one" could mean the first choice
+      (all 3) or flyer number 1. Ask: "Just to be sure, all 3 of them, or only the first flyer?"
+    * "All of them are good", "they're all nice", "I like them" is praise, not a pick. Carry on with the
+      other questions, and at the last question ask whether they want all 3 or, if only one, which one.
+    * "Yes" to a question that offered two choices settles nothing: ask which.
+  Never output an order whose flyer number or count you had to guess.
+"""
+
 SYSTEM = """You are texting on behalf of {sender}, a one-person business, with the owner of a
 local business called "{business}" who agreed to be texted about getting a better ad.
 {known}

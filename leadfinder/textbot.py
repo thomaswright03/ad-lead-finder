@@ -45,7 +45,23 @@ from pathlib import Path
 from typing import Any
 
 from . import usage
-from .botprompts import AD2_EXAMPLES, AD3_EXAMPLES, AD3_WAIT, FACTS, FB_AD, FIRST_ANSWER, HANDOFF_CHECK, INTRO_EXAMPLES, REVIEW, SYSTEM, TEXT_2_EXAMPLES, TRAINING, TWO_EXAMPLES, WARM_UP
+from .botprompts import (
+    AD2_EXAMPLES,
+    AD3_EXAMPLES,
+    AD3_RULES,
+    AD3_WAIT,
+    FACTS,
+    FB_AD,
+    FIRST_ANSWER,
+    HANDOFF_CHECK,
+    INTRO_EXAMPLES,
+    REVIEW,
+    SYSTEM,
+    TEXT_2_EXAMPLES,
+    TRAINING,
+    TWO_EXAMPLES,
+    WARM_UP,
+)
 from .botsql import (
     DIGITS,
     NEED_HELLO,
@@ -736,9 +752,12 @@ def instructions(
         return FB_AD.format(sender=SENDER, name=first_name(SENDER) or "Thomas", business=business, known=known(trade, ad, phone))
     if warm:
         return WARM_UP.format(sender=SENDER, name=first_name(SENDER) or "Thomas", business=business, known=known(trade, ad, phone))
-    return SYSTEM.format(
+    system = SYSTEM.format(
         sender=SENDER, business=business, site=SITE, facts=facts(code, intro=intro, two=two, campaign=campaign), known=known(trade, ad, phone), code=code or PROMO_CODE, percent=PROMO_PERCENT
     )
+    if campaign == "fbad3":  # this campaign's own rules go last, so they win (trial, Thomas 2026-12-14)
+        system += AD3_RULES.format(animated=PACKAGES["animated"][1], percent=PROMO_PERCENT)
+    return system
 
 
 # ---- Training: the owner's own replies as examples (Thomas, 2026-12-12) ----------------------------

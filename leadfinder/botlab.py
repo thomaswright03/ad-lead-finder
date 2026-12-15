@@ -47,6 +47,17 @@ FIRST_TEXT = "Is this COMPANY NAME?"
 FIRST_TEXT_ES = "¿Es usted COMPANY NAME?"
 INTRO_TEXT = "I saw your company COMPANY NAME on social media and I can see you guys are investing in advertising. How's that going?"
 INTRO_TEXT_ES = "Vi su empresa COMPANY NAME en redes sociales y veo que están invirtiendo en publicidad. ¿Cómo les está yendo?"
+# Facebook Campaign 3.0 on this page (flow "ad3"). Text 1 is the live one (AD_FIRST_TEXT in
+# web/lib/consentWords.js). The samples text is the TRIAL wording (Thomas, 2026-12-14 9:43 PM): it says who
+# is texting and why, and asks one thing. The live wording is SAMPLES_TEXT in leadfinder/samples.py.
+AD_FIRST = {"facebook": ("Hey, is this your facebook ad?", "¿Es este su anuncio de facebook?"), "craigslist": ("Hey, is this your Craigslist ad?", "¿Es este su anuncio de Craigslist?")}
+AD3_SAMPLES_TRIAL = (
+    "Hey, it's {name}. I make animated flyers for local businesses, so I made these 3 for you from your ad. Which one do you like best? (if you say stop, I'll leave you alone)"
+)
+AD3_SAMPLES_TRIAL_ES = "Hola, soy {name}. Hago volantes animados para negocios locales, así que le hice estos 3 con su anuncio. ¿Cuál le gusta más? (si dice alto o stop, lo dejo en paz)"
+AD3_SAMPLES = [f"/api/sample/{n}" for n in (1, 2, 3)]  # stand-ins on this page: the three example videos
+TEST_PHONE = "4805550101"  # the pretend number this lead texts from
+SOFT_NO = re.compile(r"\bi'?m (alright|all right|ok|okay|fine)\b|\bno,? (thanks|thank you)\b|\bneither\b", re.I)
 ASKS_WHO = re.compile(r"\bwho('?s| is| are| dis| this)?\b|\bqui[eé]n\b", re.I)
 
 
@@ -108,7 +119,15 @@ class Lab:
 
     def __init__(self, *, ask=None, nudge=None, check=None, rules=app_rules, read=None, flow: str = "call"):
         self.flow = flow  # "know": an "I know them" lead; "call": said yes to texts on a call
-        self._ask = ask or (lambda business, texts, system: tb.ask_claude(business, texts, system=system, model=MODEL, intro=self.flow == "know"))
+        self._ask = ask or (
+            lambda business, texts, system: tb.ask_claude(
+                business, texts, system=system, model=MODEL, intro=self.flow in ("know", "ad3"), **({"campaign": "fbad3", "phone": TEST_PHONE} if self.flow == "ad3" else {})
+            )
+        )
+        self.source = "facebook"  # for flow "ad3": where their ad runs ("facebook" or "craigslist")
+        self.spanish_first = False  # for flow "ad3": text 1 in Spanish (a Spanish ad)
+        self.hold_samples = False  # for flow "ad3": True keeps the samples back until samples_arrive() (the replay uses it)
+        self.making = False
         # How the bot run's AI reads their answer to "Is this ...?" (them / not_them / auto / other).
         self._read = read or (lambda business, question, answer: tb.ask_reading(business, question, answer, model=MODEL))
         self._nudge = nudge or (lambda business, texts, stage: tb.fixed_nudge(texts, stage))
@@ -121,7 +140,8 @@ class Lab:
     # ---- the pieces --------------------------------------------------------------------------
 
     def start(self, business: str = "", flow: str | None = None) -> None:
-        self.flow = flow if flow in ("know", "call") else self.flow
+        self.flow = flow if flow in ("know", "call", "ad3") else self.flow
+        self.making = False
         self.business = (business or "").strip()[:60] or "Ace Fence"
         self.items: list[dict] = []
         self.tags: list[str] = []
@@ -130,7 +150,19 @@ class Lab:
         self.tag("ai-outreach-eligible")
         # As live: text 1 goes out and nothing else happens until you (the lead) answer it.
         self.awaiting = True
-        if self.flow == "know":
+        if self.flow == "ad3":
+            en, es = AD_FIRST.get(self.source, AD_FIRST["facebook"])
+            self.items.append(
+                {
+                    "kind": "out",
+                    "body": es if self.spanish_first else en,
+                    "label": "Campaign 3.0 first text, with a picture of their own ad. Fixed wording, no AI.",
+                    "seconds": None,
+                    "pictures": [],
+                    "adpic": True,
+                }
+            )
+        elif self.flow == "know":
             self.send(fill(FIRST_TEXT, self.business), '"I know them" first text, sent by the owner. Fixed wording, no AI.')
         else:
             self.send(tb.hello(self.business), "First text, after they said yes on a call. Fixed wording, no AI.")
@@ -138,7 +170,9 @@ class Lab:
     def texts(self) -> list[tuple[str, str]]:
         # A picture reads as "[picture]" to the bot, exactly as in the live conversation.
         return [
-            (i["kind"], " ".join(x for x in (i["body"], "[picture]" if i.get("picture") else "", tb.sent_marker(i.get("pictures"))) if x)) for i in self.items if i["kind"] in ("in", "out")
+            (i["kind"], " ".join(x for x in (i["body"], "[picture]" if i.get("picture") else "", tb.AD_PICTURE_SENT if i.get("adpic") else "", tb.sent_marker(i.get("pictures"))) if x))
+            for i in self.items
+            if i["kind"] in ("in", "out")
         ]
 
     def tag(self, name: str) -> None:
@@ -242,10 +276,17 @@ class Lab:
                 self.hand_over(why, body)
                 self.event(f"Handed to you: {why}. Nothing more is sent. Decided by fixed rules, no AI.", "warn")
                 return
-            if self.flow == "know" and not self.read_answer(body):
+            if self.flow in ("know", "ad3") and not self.read_answer(body):
                 return
             self.awaiting = False
             self.note(f'Texting is open for this number: they answered "{body[:500]}" to the first text.')
+            if self.flow == "ad3":
+                self.tag("ai-outreach-sent")
+                self.making = True
+                self.event("They said the ad is theirs. Nothing is texted back: their three sample flyers are being made (the aim is 10 to 15 minutes).", "time")
+                if not self.hold_samples:
+                    self.samples_arrive()
+                return
             if self.flow == "know":
                 self.send(intro_message(self.business, body), "Text 2, the warm-up question. Fixed wording (Settings > Text scripts), no AI, no videos.")
                 self.tag("ai-outreach-sent")
@@ -261,12 +302,44 @@ class Lab:
             self.hand_over("; ".join(v["escalate"]), body)
             self.event(f"Handed to you: {'; '.join(v['escalate'])}. Decided by fixed rules, before any AI.", "warn")
             return
+        if self.making:
+            # Campaign 3.0: total silence until the samples go out. A no still counts: then they never go.
+            if tb.SAYS_NO.search(body) or SOFT_NO.search(body):
+                self.tag("ai-closed")
+                self.tag("ai-followups-stopped")
+                self.event("That is a no, so their samples will not be sent. Still no text back.", "stop")
+            else:
+                self.event("Still silent: the bot says nothing until their samples go out. The samples text answers them.", "info")
+            return
         self.reply()
+
+    def samples_arrive(self) -> None:
+        """Campaign 3.0: the three sample flyers are ready and go out with the samples text (trial wording)."""
+        if not self.making:
+            return
+        self.making = False
+        if "ai-opted-out" in self.tags or "ai-closed" in self.tags:
+            self.event("Their samples are ready, but they said stop or no in the meantime: nothing is sent.", "stop")
+            return
+        if "ai-needs-human" in self.tags:
+            self.event("Their samples are ready, but you have this conversation: live, the samples text waits for you as a draft.", "warn")
+            return
+        name = tb.first_name(os.environ.get("TEXT_SENDER") or "Thomas") or "Thomas"
+        spanish = self.spanish_first or is_spanish(" ".join(i["body"] for i in self.items if i["kind"] == "in"))
+        self.send(
+            (AD3_SAMPLES_TRIAL_ES if spanish else AD3_SAMPLES_TRIAL).format(name=name),
+            "Their three sample flyers. Trial wording, fixed, no AI. On this page the videos are stand-ins: live they are flyers of their own business, stamped SAMPLE.",
+            pictures=AD3_SAMPLES,
+        )
 
     def read_answer(self, body: str) -> bool:
         """An "I know them" answer to "Is this ...?": the AI labels it, as the bot run does (read_answers),
         and the app acts on the label (applyReadings in web/lib/inbound.js). True when it is them."""
         label = self._read(self.business, self.items[0]["body"], body)
+        if self.flow == "ad3" and label == "asks_back":
+            # "Who's this?" to "is this your ad?": live this opens the conversation too; the samples text says who.
+            self.event("They asked who this is. Taken as theirs; the samples text gives the name.", "info")
+            return True
         if label == "them":
             self.event("The AI read their answer as: it is them. Live this takes about a minute, or no time for a plain yes.", "info")
             return True
@@ -291,7 +364,7 @@ class Lab:
         last = texts[-1][1]
         system = self.system.replace("{business}", self.business) if self.system else None
         began = time.monotonic()
-        r = tb.decide(self.business, texts, ask=lambda b, t: self._ask(b, t, system), known_them=self.flow == "know")
+        r = tb.decide(self.business, texts, ask=lambda b, t: self._ask(b, t, system), known_them=self.flow in ("know", "ad3"))
         if r.handoff == "STOP":
             self.opt_out("opt-out phrase", last, "the bot, before writing a reply")
             self.event("Stop request. Opted out, and texts to this number are now blocked.", "stop")
@@ -394,6 +467,8 @@ class Lab:
     def default_instructions(self) -> str:
         if self.flow == "know" and tb.warming(self.texts()):
             return tb.instructions(intro=True, warm=True)
+        if self.flow == "ad3":
+            return tb.instructions(intro=True, campaign="fbad3", phone=TEST_PHONE)
         return tb.instructions(intro=self.flow == "know")
 
     def give_back(self) -> None:
@@ -442,7 +517,7 @@ class Lab:
 PAGE = Path(__file__).resolve().parent / "botlab.html"
 
 
-def handler(lab: Lab, port: int):
+def handler(lab: Lab, port: int):  # noqa: C901
     lock = threading.Lock()
     hosts = {f"localhost:{port}", f"127.0.0.1:{port}"}
 
@@ -472,6 +547,8 @@ def handler(lab: Lab, port: int):
             name = self.path.removeprefix("/examples/")
             if self.path.startswith("/examples/") and name in EXAMPLES:
                 return self.answer(200, (PICTURES / name).read_bytes(), "video/mp4" if name.endswith(".mp4") else "image/jpeg")
+            if self.path in AD3_SAMPLES:  # stand-ins for their own three samples
+                return self.answer(200, (PICTURES / EXAMPLES[int(self.path[-1]) - 1]).read_bytes(), "video/mp4")
             self.answer(404, b"{}")
 
         def do_POST(self):
@@ -485,7 +562,11 @@ def handler(lab: Lab, port: int):
                 return self.answer(400, b"{}")
             with lock:  # one thing at a time, in order
                 if self.path == "/api/start":
+                    if data.get("source") in AD_FIRST:
+                        lab.source = str(data["source"])
                     lab.start(str(data.get("business") or ""), str(data.get("flow") or "") or None)
+                elif self.path == "/api/samples":
+                    lab.samples_arrive()
                 elif self.path == "/api/say":
                     lab.say(str(data.get("body") or ""))
                 elif self.path == "/api/picture":
@@ -509,9 +590,10 @@ def handler(lab: Lab, port: int):
 def main() -> None:
     p = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     p.add_argument("--port", type=int, default=3077)
+    p.add_argument("--flow", default="know", choices=("know", "call", "ad3"), help="the kind of conversation the page opens with")
     p.add_argument("--no-browser", action="store_true", help="don't open the page by itself")
     args = p.parse_args()
-    server = ThreadingHTTPServer(("127.0.0.1", args.port), handler(Lab(flow="know"), args.port))
+    server = ThreadingHTTPServer(("127.0.0.1", args.port), handler(Lab(flow=args.flow), args.port))
     url = f"http://localhost:{args.port}"
     print(f"Bot test page: {url}   (Ctrl+C here to stop it)")
     if not shutil.which("claude"):
