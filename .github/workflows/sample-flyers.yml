@@ -24,6 +24,7 @@ jobs:
     env:
       DATABASE_URL: ${{ secrets.DATABASE_URL }}
       CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+      ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}  # only used when Settings > Usage says "API key" (pay per use)
       PEXELS_API_KEY: ${{ secrets.PEXELS_API_KEY }}   # optional, free: flyer photo search on Pexels
       SITE_URL: https://wrightaisolutions.org
       CALLING_APP_URL: https://lead-calls-parkless.vercel.app
@@ -36,8 +37,8 @@ jobs:
       - name: Anything to make?
         id: check
         run: |
-          if [ -z "$DATABASE_URL" ] || [ -z "$CLAUDE_CODE_OAUTH_TOKEN" ]; then
-            echo "::warning::DATABASE_URL or CLAUDE_CODE_OAUTH_TOKEN secret is missing, so no sample flyers were made."
+          if [ -z "$DATABASE_URL" ] || [ -z "$CLAUDE_CODE_OAUTH_TOKEN$ANTHROPIC_API_KEY" ]; then
+            echo "::warning::DATABASE_URL secret or a Claude login (CLAUDE_CODE_OAUTH_TOKEN or ANTHROPIC_API_KEY) is missing, so no sample flyers were made."
             echo "n=0" >> "$GITHUB_OUTPUT"; exit 0
           fi
           pip install -q --require-hashes -r requirements.txt
@@ -51,7 +52,7 @@ jobs:
         run: |
           sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg   # for animated flyers
           python -m playwright install --with-deps chromium
-          env -u DATABASE_URL -u CLAUDE_CODE_OAUTH_TOKEN -u RESEND_API_KEY -u PEXELS_API_KEY npm install -g --silent "@anthropic-ai/claude-code@$(python -m leadfinder.pins cli)"   # pinned in claude.json
+          env -u DATABASE_URL -u CLAUDE_CODE_OAUTH_TOKEN -u ANTHROPIC_API_KEY -u RESEND_API_KEY -u PEXELS_API_KEY npm install -g --silent "@anthropic-ai/claude-code@$(python -m leadfinder.pins cli)"   # pinned in claude.json
           echo "Using $(python -m leadfinder.pins)"
           bash scripts/fetch-skills.sh   # design skill at the commit pinned in claude.json
       - name: Make the sample flyers and send them
