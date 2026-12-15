@@ -332,8 +332,10 @@ async function openFirst({ lead, phone, consent, body, textId, tags, mode, send,
               : afterYes({ spanish });
       if (mode === 'on') {
         const res = await deliver(lead.id, next, { by: 'Bot', pictures: two ? example : first && !intro ? examplePictures() : [], ...(send && { send }) });
-        if (res.ok) await addTag(lead.id, 'ai-outreach-sent');
-        if (res.ok && three) await askSamples(lead.id);
+        if (res.ok) {
+          await addTag(lead.id, 'ai-outreach-sent');
+          if (three) await askSamples(lead.id);
+        }
       } else {
         await sql`insert into bot_drafts (lead_id, kind, body, status, reply_to, after)
                   values (${lead.id}, 'reply', ${next}, 'draft', ${textId}, ${three ? sql.json({ samples: true }) : two ? sql.json({ example: AD2_EXAMPLE }) : first && !intro ? sql.json({ pictures: true }) : null})`;

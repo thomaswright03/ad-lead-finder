@@ -150,11 +150,35 @@ def waiting(db, older: int = 0) -> int:
     )
 
 
+def cleanup(db, hours: int = 24) -> int:
+    """Delete the sample videos of a business that hasn't answered within ``hours`` of getting them.
+
+    Thomas, 2026-12-14: videos that don't get a response within 24 hours can be deleted. The clock
+    starts when the samples text went out (a draft still waiting to be sent keeps its videos). Any text
+    back from them after that keeps the videos. The job row stays, so nobody gets a second set.
+    """
+    rows = db.execute(
+        """delete from sample_flyers f
+           using (select t.lead_id, min(t.created_at) as sent_at
+                    from texts t
+                   where t.direction = 'out' and t.pictures::text like %s
+                   group by t.lead_id) s
+           where f.lead_id = s.lead_id
+             and s.sent_at < now() - make_interval(hours => %s)
+             and not exists (select 1 from texts r
+                              where r.lead_id = s.lead_id and r.direction = 'in' and r.created_at > s.sent_at)
+           returning f.token""",
+        ("%/api/sample/%", hours),
+    ).fetchall()
+    return len(rows)
+
+
 def main() -> None:
     ap = argparse.ArgumentParser(prog="leadfinder.samples")
     ap.add_argument("--waiting", action="store_true", help="only print how many jobs wait")
     ap.add_argument("--older", type=int, default=0, help="with --waiting: only jobs asked at least this many minutes ago")
     ap.add_argument("--limit", type=int, default=6, help="most jobs this run")
+    ap.add_argument("--cleanup", action="store_true", help="only delete sample videos with no answer in 24 hours")
     args = ap.parse_args()
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s", datefmt="%H:%M:%S")
     from .pgstore import PgStore
@@ -162,6 +186,9 @@ def main() -> None:
     db = PgStore().db
     if args.waiting:
         print(waiting(db, args.older))
+        return
+    if args.cleanup:
+        log.info("%d sample videos deleted (no answer in 24 hours)", cleanup(db))
         return
     if stop_if_paused(db, "the sample flyer run"):
         return

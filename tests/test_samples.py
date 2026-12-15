@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import os
 from pathlib import Path
 from types import SimpleNamespace
@@ -116,3 +117,38 @@ def test_for_text_shrinks_a_real_video():
     small = samples.for_text(big)
     assert 0 < len(small) < len(big)
     assert samples.for_text(b"not a video") == b"not a video"
+
+
+def test_cleanup_deletes_only_unanswered_samples_after_24_hours():
+    """Needs a throwaway Postgres: TEST_DATABASE_URL=postgresql://... pytest"""
+    url = os.environ.get("TEST_DATABASE_URL")
+    if not url:
+        pytest.skip("TEST_DATABASE_URL not set")
+    from leadfinder.pgstore import PgStore
+
+    db = PgStore(url).db
+    db.execute("delete from leads where page_id like 'cleanup-%'")
+    # quiet 25 h (deleted), answered (kept), quiet 2 h (kept), samples still a draft (kept)
+    cases = [("quiet", 25, False), ("answered", 25, True), ("recent", 2, False), ("unsent", None, False)]
+    ids = {}
+    try:
+        for name, hours, answered in cases:
+            lead_id = db.execute(
+                "insert into leads (page_id, business, kind, phone, status, campaign) values (%s, 'X', 'call', '6025550124', 'new', 'fbad3') returning id",
+                (f"cleanup-{name}",),
+            ).fetchone()[0]
+            ids[name] = lead_id
+            token = db.execute("insert into sample_flyers (lead_id, n, media_type, data) values (%s, 1, 'video/mp4', 'x') returning token", (lead_id,)).fetchone()[0]
+            if hours is not None:
+                db.execute(
+                    "insert into texts (lead_id, phone, direction, body, pictures, created_at) values (%s, '6025550124', 'out', 'samples', %s, now() - make_interval(hours => %s))",
+                    (lead_id, json.dumps([f"https://x/api/sample/{token}"]), hours),
+                )
+            if answered:
+                db.execute("insert into texts (lead_id, phone, direction, body, created_at) values (%s, '6025550124', 'in', 'the second', now() - interval '20 hours')", (lead_id,))
+        assert samples.cleanup(db) >= 1
+        left = {name: db.execute("select count(*) from sample_flyers where lead_id = %s", (i,)).fetchone()[0] for name, i in ids.items()}
+        assert left == {"quiet": 0, "answered": 1, "recent": 1, "unsent": 1}
+    finally:
+        db.execute("delete from texts where lead_id = any(%s)", (list(ids.values()),))
+        db.execute("delete from leads where page_id like 'cleanup-%'")
