@@ -282,6 +282,7 @@ async def scrape_all(
     forget: Callable[[str], None] | None = None,
     canary: str = "",
     canary_after: int = 10,
+    first: Callable[[Page], Awaitable[object]] | None = None,
 ) -> list[Ad]:
     """Run searches in one browser session, pausing between them.
 
@@ -297,7 +298,9 @@ async def scrape_all(
     ``canary``: after ``canary_after`` searches in a row with no ads, search this one, which always shows
     ads. If it shows none too, Facebook is serving blank pages (2026-12-14 4:34 AM: 134 searches in a row
     showed nothing, even "auto glass Phoenix"): the run stops, and ``forget`` is told each search of that
-    blank stretch, so none is remembered as empty (which would rest it, and skip its trade's other cities)."""
+    blank stretch, so none is remembered as empty (which would rest it, and skip its trade's other cities).
+    ``first`` runs once with the browser page before the searches (ad pictures again, adpics.py); a
+    failure there is logged and the searches still run."""
     all_ads: dict[str, Ad] = {}
     async with async_playwright() as p:
         browser = await p.chromium.launch(headless=headless, executable_path=chromium_path or None)
@@ -308,6 +311,11 @@ async def scrape_all(
         # Every page load and data request to facebook.com counts against the owner's Meta limit (meta.py).
         context.on("request", lambda req: meta.BUDGET.count() if is_meta_request(req.url, req.resource_type) else None)
         page = await context.new_page()
+        if first:
+            try:
+                await first(page)
+            except Exception as e:  # noqa: BLE001  never let it stop the searches
+                log.warning("Before the searches: %s", type(e).__name__)
         blank: list[str] = []  # this run's latest searches in a row that showed no ads
         for i, q in enumerate(queries):
             if skip and skip(q):

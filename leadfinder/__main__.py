@@ -480,6 +480,21 @@ def save_ideas(cfg: dict, store, run, ads) -> None:
         log.warning("Could not save the new search ideas: %s", str(e).splitlines()[0][:200] if str(e) else e)
 
 
+def ad_pictures_hook(cfg: dict, store, dry_run: bool, country: str, pause):
+    """The lead search's first step: ad pictures again for leads that have none (Thomas, 2026-12-14).
+    None when it is off (ad_pictures.per_run 0), on a dry run, or without the database."""
+    pics = cfg.get("ad_pictures") or {}
+    limit = int(pics.get("per_run") or 0)
+    if not hasattr(store, "db") or dry_run or limit <= 0:
+        return None
+    from . import adpics
+
+    async def first(page):
+        return await adpics.refresh(page, store, limit=limit, country=country, pause=pause)
+
+    return first
+
+
 def main() -> None:
     ap = argparse.ArgumentParser(prog="leadfinder")
     ap.add_argument("--config", default="config.yaml")
@@ -548,6 +563,7 @@ def main() -> None:
         "on" if scorer else "off",
     )
 
+    first = ad_pictures_hook(cfg, store, args.dry_run, sc.get("country", "US"), run.lookup_pause)
     started = time.monotonic()
     ads = asyncio.run(
         scrape_all(
@@ -565,6 +581,7 @@ def main() -> None:
             scroll_delay=tuple(sc.get("scroll_delay") or (1.2, 2.5)),
             start_window_days=tuple(sc["start_date_window_days"]) if sc.get("start_date_window_days") else None,
             slices=[tuple(w) for w in sc.get("date_slices") or []],
+            first=first,
         )
     )
     run.write_leads()

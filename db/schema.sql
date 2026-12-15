@@ -847,6 +847,10 @@ create index if not exists bot_training_used_idx on bot_training (stage, updated
 alter table leads add column if not exists campaign text;
 alter table text_funnel_history add column if not exists campaign text;
 
+-- Ad pictures again (Thomas, 2026-12-14): when the lead search last tried to get a copy of the ad
+-- picture of a lead that had none (leadfinder/adpics.py). Tried at most once a week.
+alter table leads add column if not exists ad_picture_tried_at timestamptz;
+
 -- Facebook Campaign 3.0 (Thomas, 2026-12-14): a business that said its ad is theirs gets three Animated
 -- flyers made for it from that ad, each stamped SAMPLE (leadfinder/samples.py). One job per lead: the
 -- calling app adds it when their yes arrives (web/lib/inbound.js) and starts the sample run; the run makes
