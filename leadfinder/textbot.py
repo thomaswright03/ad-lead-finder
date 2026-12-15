@@ -1548,6 +1548,15 @@ def main() -> None:
     done.update(work_emails(db, ask=lambda b, e, **about: ask_email(b, e, **about, **kw)) if not phone else {})
     log.info("%s", done)
     log.info("Claude use: %s", usage_line())
+    if app and not ref and not phone:
+        # The hourly run also line-checks leads added since (imports, screenshots, anything the searches
+        # missed), so they reach Call today within the hour: only confirmed cell phones go there (2026-12-14).
+        from .refill import look_up_lines
+
+        try:
+            look_up_lines(db, app, rounds=2)
+        except Exception as e:  # noqa: BLE001
+            log.warning("line check: %s", e)
     queued_email = db.execute("select 1 from emails where direction = 'out' and status = 'queued' limit 1").fetchone()
     # Checked again here: the run may have taken a while, and the switch may have been pressed meanwhile.
     # What was written stays queued; the app sends nothing while paused either (web/lib/bot.js).

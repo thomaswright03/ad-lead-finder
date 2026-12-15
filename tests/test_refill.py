@@ -98,3 +98,22 @@ def test_meta_budget_finds_when_enough_ages_out():
     b = meta_budget(DB(), 2500)
     assert (b.max, b.used) == (10000, 9000)
     assert b.frees_at == t0 + timedelta(hours=24)  # 1,500 must age out: the first 3,000 does it
+
+
+def test_line_check_after_a_run_asks_again_only_while_a_whole_batch_was_used(monkeypatch):
+    import leadfinder.refill as refill
+
+    answers = iter([{"looked_up": 60}, {"looked_up": 60}, {"looked_up": 7}, {"looked_up": 60}])
+    calls = []
+    monkeypatch.setattr(refill, "ask", lambda db, app: calls.append(app) or next(answers))
+    assert refill.look_up_lines(None, "https://app") == 127
+    assert len(calls) == 3
+    # Paused or no answer: stops at once; never more than `rounds` asks.
+    monkeypatch.setattr(refill, "ask", lambda db, app: {"paused": True, "looked_up": 0})
+    assert refill.look_up_lines(None, "https://app") == 0
+    monkeypatch.setattr(refill, "ask", lambda db, app: None)
+    assert refill.look_up_lines(None, "https://app") == 0
+    calls.clear()
+    monkeypatch.setattr(refill, "ask", lambda db, app: calls.append(1) or {"looked_up": 60})
+    assert refill.look_up_lines(None, "https://app", rounds=2) == 120
+    assert len(calls) == 2
