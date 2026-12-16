@@ -25,8 +25,9 @@ test('marking stops what was written and leaves every list; Undo puts it back; a
   await sql`insert into bot_settings (key, value) values ('pause_all', 'off') on conflict (key) do update set value = 'off'`;
   await setMode('off');
   const phone = `480558${String(Date.now()).slice(-4)}`;
+  // A message lead, not a call lead: the refill test (run at the same time on the same database) counts open call leads.
   const [lead] = await sql`insert into leads (page_id, business, kind, phone, text_ok, status, next_follow_up)
-                           values (${`noint-${Date.now()}`}, 'No Thanks Pools', 'call', ${phone}, true, 'messaged', current_date + 2) returning *`;
+                           values (${`noint-${Date.now()}`}, 'No Thanks Pools', 'message', ${phone}, true, 'messaged', current_date + 2) returning *`;
   try {
     await addTag(lead.id, 'ai-outreach-eligible');
     await addTag(lead.id, 'ai-needs-human', { why: 'test' });
