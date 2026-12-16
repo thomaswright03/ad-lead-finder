@@ -209,7 +209,9 @@ export default async function TextsPage({ searchParams }) {
   // marked by hand, the bot's polite goodbye (ai-closed), or the call card's Not Interested outcome
   // (status not_interested). The open conversation stays so it does not vanish while you read it.
   const notInterested = (/** @type {any} */ r) => r.lead_status === 'not_interested' || r.tags.includes(NOT_INTERESTED_TAG) || r.tags.includes('ai-closed');
-  if (ranked) rows.splice(0, rows.length, ...rows.filter((/** @type {any} */ r) => !notInterested(r) || r.phone === open));
+  // Asked to stop (the "Asked to stop" tag, or a lead marked Do Not Call) is off the Priority rank too (Thomas, 2026-12-16).
+  const askedToStop = (/** @type {any} */ r) => r.tags.includes('ai-opted-out') || r.lead_status === 'do_not_call';
+  if (ranked) rows.splice(0, rows.length, ...rows.filter((/** @type {any} */ r) => (!notInterested(r) && !askedToStop(r)) || r.phone === open));
   if (ranked) rows.sort((/** @type {any} */ a, /** @type {any} */ b) => b.replies - a.replies || new Date(b.replied_at || 0).getTime() - new Date(a.replied_at || 0).getTime());
   const href = (over) => {
     const p = new URLSearchParams({

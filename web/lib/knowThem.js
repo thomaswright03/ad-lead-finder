@@ -4,6 +4,7 @@ import { adPictureToken, adPictureUrl } from './adPicture';
 import {
   AD2_CAMPAIGN,
   AD3_CAMPAIGN,
+  AD5_CAMPAIGN,
   AD_CAMPAIGN,
   AD_FIRST_TEXT,
   AD_FIRST_TEXT_ES,
@@ -116,7 +117,7 @@ export async function knowThem(leadId, by, { now = new Date(), send, auto = fals
   if (!lead) return { error: 'That lead is gone.' };
   const why = await introRefusal(lead);
   if (why) return { error: why };
-  const three = campaign === AD3_CAMPAIGN;
+  const three = campaign === AD3_CAMPAIGN || campaign === AD5_CAMPAIGN;
   // 2.0 and 3.0 share text 1 (a Craigslist lead's names Craigslist).
   const two = campaign === AD2_CAMPAIGN || three;
   const ad = campaign === AD_CAMPAIGN || two;
@@ -139,7 +140,7 @@ export async function knowThem(leadId, by, { now = new Date(), send, auto = fals
   const phone = tenDigits(lead.phone) || '';
   const now8 = textingHours(now, phone) || (await isTestPhone(phone));
   // Marked before the text goes: Twilio fetches the ad picture only for a lead in the campaign.
-  await sql`update leads set campaign = ${three ? AD3_CAMPAIGN : two ? AD2_CAMPAIGN : ad ? AD_CAMPAIGN : null} where id = ${leadId}`;
+  await sql`update leads set campaign = ${three ? campaign : two ? AD2_CAMPAIGN : ad ? AD_CAMPAIGN : null} where id = ${leadId}`;
   const mark = async () => {
     await addTag(leadId, 'ai-outreach-eligible', { by });
     // The bot's own sends are dated by the step that sent them, so its count per hour (lib/autoKnow.js) matches its clock.

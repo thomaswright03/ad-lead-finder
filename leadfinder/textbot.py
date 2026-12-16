@@ -174,6 +174,11 @@ PITCH_STOP_LINE_ES = "(tengo que decirlo, pero si dice alto o stop, lo dejo en p
 # Either way the bot's offer and pitch need none of their own.
 AD_STOP_LINE = "(if you say stop, I'll leave you alone)"
 AD_STOP_LINE_ES = "(si dice alto o stop, lo dejo en paz)"
+# Facebook Campaigns 3.0 and 5.0 (Thomas, 2026-12-16) send the three sample flyers on a yes.
+SAMPLES_CAMPAIGNS = ("fbad3", "fbad5")
+# Campaign 3.0 samples text ends with this plain sentence, no parentheses (Thomas, 2026-12-16).
+SAMPLES_STOP_SENTENCE = "If you say stop, I'll leave you alone."
+SAMPLES_STOP_SENTENCE_ES = "Si dice alto o stop, lo dejo en paz."
 # Text 1 of the Facebook ad campaign, in either language.
 AD_ASK = re.compile(r"is this your (?:facebook|craigslist) ad|es este su anuncio de (?:facebook|craigslist)|do you have an ad on craigslist|tiene un anuncio en craigslist", re.I)
 
@@ -238,7 +243,8 @@ def no_exclamation_points(text: str) -> str:
 
 def stop_line_given(texts: list[tuple[str, str]]) -> bool:
     """One of our texts already carried the pitch stop line."""
-    return any(d == "out" and (PITCH_STOP_LINE in b or PITCH_STOP_LINE_ES in b or AD_STOP_LINE in b or AD_STOP_LINE_ES in b) for d, b in texts)
+    lines = (PITCH_STOP_LINE, PITCH_STOP_LINE_ES, AD_STOP_LINE, AD_STOP_LINE_ES, SAMPLES_STOP_SENTENCE, SAMPLES_STOP_SENTENCE_ES)
+    return any(d == "out" and any(line in b for line in lines) for d, b in texts)
 
 
 def warm_up_extras(r: Reply, texts: list[tuple[str, str]], spanish: bool = False) -> tuple[str, bool]:
@@ -310,7 +316,7 @@ def got_two(texts) -> bool:
 
 def examples_for(campaign: str | None, intro: bool, two: bool) -> str:
     """What the bot is told about the examples (or sample flyers) this lead was sent."""
-    if campaign == "fbad3":
+    if campaign in SAMPLES_CAMPAIGNS:
         return AD3_EXAMPLES
     if campaign == "fbad2":
         return AD2_EXAMPLES
@@ -910,7 +916,7 @@ def instructions(
     """Everything the bot is told before it writes a reply. headline: a Craigslist lead, whose name on
     file is only the headline of its ad. intro: the lead got the owner's "I know them" intro.
     two: the lead got the older two examples. warm: an "I know them" lead still in the warm-up chat."""
-    if warm and campaign == "fbad3":  # their sample flyers are being made: a short answer while they wait
+    if warm and campaign in SAMPLES_CAMPAIGNS:  # their sample flyers are being made: a short answer while they wait
         return AD3_WAIT.format(name=first_name(SENDER) or "Thomas", business=business, known=known(trade, ad, phone))
     if warm and campaign == "fbad":
         return FB_AD.format(sender=SENDER, name=first_name(SENDER) or "Thomas", business=business, known=known(trade, ad, phone))
@@ -926,7 +932,7 @@ def instructions(
         code=code or PROMO_CODE,
         percent=PROMO_PERCENT,
     )
-    if campaign == "fbad3":  # this campaign's own rules go last, so they win
+    if campaign in SAMPLES_CAMPAIGNS:  # this campaign's own rules go last, so they win
         system += AD3_RULES.format(animated=PACKAGES["animated"][1], percent=PROMO_PERCENT)
     if headline:
         system += HEADLINE_NAME.format(business=business)
@@ -1385,7 +1391,7 @@ def small_talk_used(texts: list[tuple[str, str]], campaign: str | None = None) -
     )
     declined = next((i for i, (d, b) in enumerate(texts) if offered is not None and i > offered and d == "in" and SAYS_NO.search(b)), None)
     after_no = [b for d, b in texts[declined + 1 :] if d == "out" and "?" in b and not OFFER_SENT.search(b)] if declined is not None else []
-    return len(after_no) >= 1 or len(asked) >= (SMALL_TALK_MAX if campaign in ("fbad", "fbad2", "fbad3") else SMALL_TALK_MAX_WARM)
+    return len(after_no) >= 1 or len(asked) >= (SMALL_TALK_MAX if campaign in ("fbad", "fbad2", "fbad3", "fbad5") else SMALL_TALK_MAX_WARM)
 
 
 def polite_no_question(texts: list[tuple[str, str]], r) -> bool:
@@ -1577,7 +1583,7 @@ def campaign_for(db, lead_id: int) -> dict:
         row = db.execute("select campaign from leads where id = %s", (lead_id,)).fetchone()
     except Exception:  # noqa: BLE001  an older database without the column: the usual campaign
         return {}
-    return {"campaign": row[0]} if row and row[0] in ("fbad", "fbad2", "fbad3") else {}
+    return {"campaign": row[0]} if row and row[0] in ("fbad", "fbad2", "fbad3", "fbad5") else {}
 
 
 def intro_for(db, lead_id: int) -> bool:
@@ -1600,7 +1606,7 @@ def bought_samples(db, lead_id: int, order: dict, texts: list[tuple[str, str]], 
 
     [] whenever the order says anything the samples may not show: another flyer phone, another business
     name, a deal, a price, a note, or a website that is not on the flyer. Then the flyer is made with it."""
-    if campaign != "fbad3" or not any(d == "out" and SAMPLES_SENT in b for d, b in texts):
+    if campaign not in SAMPLES_CAMPAIGNS or not any(d == "out" and SAMPLES_SENT in b for d, b in texts):
         return []
     package, styles = order.get("package"), order.get("styles") or []
     if package == "animated-3":
@@ -1932,7 +1938,7 @@ def work(db, *, ask=ask_claude, nudge=None, check=ask_handoff, phone: str = "", 
         # Facebook Campaign 3.0 before their three samples go out (Thomas, 2026-12-14 7:24 PM): the bot says
         # NOTHING. A stop or a text a person must read is still acted on (below); any ordinary reply is dropped,
         # and the samples text that comes next answers them.
-        quiet = about.get("campaign") == "fbad3" and bool(about.get("intro")) and warming(texts)
+        quiet = about.get("campaign") in SAMPLES_CAMPAIGNS and bool(about.get("intro")) and warming(texts)
         # A draft our own check refused, or no usable answer, would have been dropped here anyway: it is no
         # reason for a person (Needs you, 2026-12-15: four businesses said "yes", the dropped draft was
         # refused, they went to Needs you, and their samples then waited as a draft instead of going out).

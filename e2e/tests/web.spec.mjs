@@ -624,7 +624,7 @@ test('inbox: Today shows only leads texted today, Priority rank puts the most re
 });
 
 // Thomas, 2026-12-16: a lead that is not interested in any way never shows in Priority rank, even with the most replies.
-test('inbox: Priority rank leaves out every Not interested lead', async ({ page }) => {
+test('inbox: Priority rank leaves out every Not interested and Asked to stop lead', async ({ page }) => {
   const sql = db();
   const stamp = Date.now();
   const add = async (/** @type {string} */ key, /** @type {string} */ name, /** @type {string} */ phone, status = 'new') =>
@@ -633,14 +633,16 @@ test('inbox: Priority rank leaves out every Not interested lead', async ({ page 
   const status = await add('status', 'E2E Rank Status', '6025557814', 'not_interested');
   const closed = await add('closed', 'E2E Rank Closed', '6025557815');
   const marked = await add('marked', 'E2E Rank Marked', '6025557816');
-  const ids = [keep, status, closed, marked];
+  const stopped = await add('stopped', 'E2E Rank Stopped', '6025557818');
+  const ids = [keep, status, closed, marked, stopped];
   try {
-    await sql`insert into lead_tags (lead_id, tag, added_by) values (${closed}, 'ai-closed', 'e2e'), (${marked}, 'marked-not-interested', 'e2e')`;
+    await sql`insert into lead_tags (lead_id, tag, added_by) values (${closed}, 'ai-closed', 'e2e'), (${marked}, 'marked-not-interested', 'e2e'), (${stopped}, 'ai-opted-out', 'e2e')`;
     for (const [id, phone] of [
       [keep, '6025557813'],
       [status, '6025557814'],
       [closed, '6025557815'],
       [marked, '6025557816'],
+      [stopped, '6025557818'],
     ]) {
       await sql`insert into texts (lead_id, phone, direction, body) values (${id}, ${phone}, 'out', 'Hi'),
         (${id}, ${phone}, 'in', 'a'), (${id}, ${phone}, 'in', 'b'), (${id}, ${phone}, 'in', 'c'), (${id}, ${phone}, 'in', 'd'), (${id}, ${phone}, 'in', 'e')`;
@@ -649,10 +651,11 @@ test('inbox: Priority rank leaves out every Not interested lead', async ({ page 
     await page.goto(`${WEB}/texts?sort=rank`);
     const list = page.locator('ul.convos');
     await expect(list).toContainText('E2E Rank Keep');
-    for (const name of ['E2E Rank Status', 'E2E Rank Closed', 'E2E Rank Marked']) await expect(list).not.toContainText(name);
+    for (const name of ['E2E Rank Status', 'E2E Rank Closed', 'E2E Rank Marked', 'E2E Rank Stopped']) await expect(list).not.toContainText(name);
     // The plain list still shows them.
     await page.goto(`${WEB}/texts`);
     await expect(list).toContainText('E2E Rank Marked');
+    await expect(list).toContainText('E2E Rank Stopped');
   } finally {
     await sql`delete from lead_tags where lead_id in ${sql(ids)}`;
     await sql`delete from texts where lead_id in ${sql(ids)}`;

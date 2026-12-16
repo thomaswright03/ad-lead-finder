@@ -369,3 +369,11 @@ def test_a_still_is_taken_from_a_real_video(tmp_path):
     png = orders._last_frame(out.read_bytes())
     assert png and png[:8] == b"\x89PNG\r\n\x1a\n"
     assert orders._last_frame(b"not a video") is None
+
+
+def test_campaign_5_is_a_samples_campaign_and_the_spanish_text_matches():
+    from leadfinder import textbot as tb
+
+    assert "fbad5" in tb.SAMPLES_CAMPAIGNS and "fbad3" in tb.SAMPLES_CAMPAIGNS
+    assert samples.SAMPLES_TEXT_ES == "Le hice este volante. ¿Cuál de los 3 le gusta más? Si dice alto o stop, lo dejo en paz."
+    assert tb.stop_line_given([("out", samples.SAMPLES_TEXT)]) and tb.stop_line_given([("out", samples.SAMPLES_TEXT_ES)])

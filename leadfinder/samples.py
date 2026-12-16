@@ -37,8 +37,8 @@ log = logging.getLogger(__name__)
 # One question only (Thomas, 2026-12-15): the bot asks if everything on it is right in its next text.
 # No "Hey, it's Thomas." in front (Thomas, 2026-12-15: "You don't say hey in the middle of a conversation").
 # A yes that asked who this is gets who we are at once instead (web/lib/inbound.js, whoWeAre).
-SAMPLES_TEXT = "I made this flyer for you. Which of the 3 do you like best? (if you say stop, I'll leave you alone)"
-SAMPLES_TEXT_ES = "Le hice este volante. ¿Cuál de los 3 le gusta más? (si dice alto o stop, lo dejo en paz)"
+SAMPLES_TEXT = "I made this flyer for you. Which of the 3 do you like best? If you say stop, I'll leave you alone."
+SAMPLES_TEXT_ES = "Le hice este volante. ¿Cuál de los 3 le gusta más? Si dice alto o stop, lo dejo en paz."
 # No longer sent (Thomas, 2026-12-16): kept only so older conversations that got it are still recognised.
 FALLBACK_TEXT = "Here are a few I've made for other businesses. I'd make yours the same way. Which of these do you like best? (if you say stop, I'll leave you alone)"
 FALLBACK_TEXT_ES = "Aquí tiene unos que hice para otros negocios. El suyo lo haría igual. ¿Cuál de estos le gusta más? (si dice alto o stop, lo dejo en paz)"

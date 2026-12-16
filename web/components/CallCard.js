@@ -117,12 +117,13 @@ export default async function CallCard({ lead }) {
       adAsk = await hasAdPicture(lead).catch(logged('CallCard: hasAdPicture()', false));
     } else if (consent?.intro) {
       const two = lead.campaign === 'fbad2';
-      const three = lead.campaign === 'fbad3';
+      const three = lead.campaign === 'fbad3' || lead.campaign === 'fbad5';
+      const cname = lead.campaign === 'fbad5' ? '5.0' : '3.0';
       introSent = isAdAsk(consent.wording)
         ? consent.yes_at
           ? 'They answered your ad text. The bot has the conversation.'
           : three
-            ? `Your Facebook Campaign 3.0 text went out ${fmtTime(consent.asked_at)}. When they say the ad is theirs, three sample flyers are made for their business and sent about ten minutes later.`
+            ? `Your Facebook Campaign ${cname} text went out ${fmtTime(consent.asked_at)}. When they say the ad is theirs, three sample flyers are made for their business and sent about ten minutes later.`
             : two
               ? `Your Facebook Campaign 2.0 text went out ${fmtTime(consent.asked_at)}. When they say the ad is theirs, they get one example video and "Would this be a good phone number to put on it?".`
               : `Your Facebook ad text (a picture of their ad) went out ${fmtTime(consent.asked_at)}. When they say it is theirs, they are asked if you can send three Animated examples.`

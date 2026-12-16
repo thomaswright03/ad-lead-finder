@@ -14,7 +14,7 @@ export async function GET(req, { params }) {
   const token = String((await params).token || '');
   if (!/^[0-9a-f]{32}$/.test(token)) return new Response('Not found', { status: 404 });
   const [f] = await sql`select f.media_type, octet_length(f.data) as size from sample_flyers f join leads l on l.id = f.lead_id
-                        where f.token = ${token} and l.campaign = 'fbad3' limit 1`;
+                        where f.token = ${token} and l.campaign in ('fbad3', 'fbad5') limit 1`;
   if (!f) return new Response('Not found', { status: 404 });
   /** @param {number} start @param {number} length */
   const read = async (start, length) => {
