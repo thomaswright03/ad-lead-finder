@@ -32,6 +32,7 @@ import {
   confusedAgain,
   introPictures,
   isAdAsk,
+  explicitInterest,
   isSpanishAsk,
   whoWeAre,
 } from './consentWords.js';
@@ -285,6 +286,10 @@ export async function handleInbound({ lead, phone, body, textId, send, from = ''
       await addNote(lead.id, `They answered the first text with ${quote(body)} (${why}). Nothing more was sent. Please read it.`);
       return notThem ? 'first_text_not_them' : 'escalated';
     }
+    if (tags.includes(NOT_THEIR_AD_TAG) && !explicitInterest(said) && !confirmsItIsThem(said)) {
+      await addNote(lead.id, `They said the ad is not theirs, and then wrote ${quote(body)}. That is not a yes, so nothing was sent and no sample flyers were asked for.`);
+      return 'not_their_ad_quiet';
+    }
     const opened = (first || saysYes(said)) && (await recordYes(phone, { body, textId }));
     return openFirst({ lead, phone, consent, body, textId, tags, mode, send, opened, intro, first, eligible });
   }
@@ -426,6 +431,8 @@ async function askedAgain(leadId) {
   return Boolean(row);
 }
 
+/** Set when a lead says the ad is not theirs; only an explicit yes (explicitInterest) opens the pitch after it. */
+export const NOT_THEIR_AD_TAG = 'ai-not-their-ad';
 export const NOT_THEM_TEXT = 'Sorry about that, have a good day.'; // no exclamation points (Thomas, 2026-12-12)
 export const NOT_THEM_TEXT_ES = 'Disculpe la molestia, que tenga buen día.';
 
@@ -463,7 +470,10 @@ export async function applyReadings({ send, phone = '' } = {}) {
     done[label] += 1;
     const tags = await tagsOf(lead.id);
     const mode = await botMode().catch(logged('applyReadings: botMode()', 'off'));
-    if (label === 'them') {
+    if (label === 'them' && tags.includes(NOT_THEIR_AD_TAG) && !explicitInterest(body) && !confirmsItIsThem(body)) {
+      // They said the ad is not theirs. "Who is this" and "Gotcha" afterwards are not a yes: no samples, no pitch.
+      await addNote(lead.id, `They said the ad is not theirs, and then wrote ${quote(body)}. That is not a yes, so nothing was sent and no sample flyers were asked for.`);
+    } else if (label === 'them') {
       const opened = await recordYes(r.phone, { body, textId: text.id });
       await openFirst({
         lead,
@@ -491,6 +501,7 @@ export async function applyReadings({ send, phone = '' } = {}) {
         // 2026-12-15: Chandler's Tree said "No", then "I do own a Tree business", and was Wrong number for
         // good). The lead keeps its status, the nudges stop, and their next text is read like a first answer.
         await addTag(lead.id, 'ai-followups-stopped');
+        await addTag(lead.id, NOT_THEIR_AD_TAG);
         await sql`update leads set next_follow_up = null, updated_at = now() where id = ${lead.id} and status not in ('do_not_call', 'sold')`;
         await addNote(
           lead.id,

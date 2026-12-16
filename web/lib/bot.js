@@ -402,8 +402,8 @@ export async function sendDraft(id, body, { by = /** @type {string | null} */ (n
 export async function sendQueued(send = sendSms, wait = 1200) {
   await botTables();
   const stuck = await rescueStuck();
-  if ((await botMode()) !== 'on') return { sent: 0, why: 'the bot is not switched on', ...(stuck && { stuck }) };
   if (await paused().catch(() => true)) return { sent: 0, why: 'everything is paused', ...(stuck && { stuck }) };
+  if ((await botMode()) !== 'on') return { sent: 0, why: 'the bot is not switched on', ...(stuck && { stuck }) };
   const now = new Date();
   const queued = await sql`select d.id, d.kind, d.after, l.phone from bot_drafts d join leads l on l.id = d.lead_id
                            where d.status = 'queued' order by d.id limit 60`;
