@@ -9,7 +9,7 @@ on:
     paths: [".github/workflows/model-compare.yml", "compare/**"]
 
 permissions:
-  contents: read
+  contents: write   # the results are committed to this test branch (artifact downloads are blocked where they are looked at)
 
 jobs:
   compare:
@@ -40,6 +40,14 @@ jobs:
           bash scripts/fetch-skills.sh
       - name: Make the three sample flyers
         run: python compare/model_compare.py --model ${{ matrix.model }} --case ${{ matrix.case }} --out out
+      - name: Commit the results to this test branch
+        if: always()
+        run: |
+          dest="model-compare-results/run-${{ github.run_number }}/${{ matrix.model }}-${{ matrix.case }}"
+          mkdir -p "$dest" && cp -r out/. "$dest/" && rm -f "$dest"/*-full.mp4
+          git config user.name "model-compare" && git config user.email "actions@users.noreply.github.com"
+          git add model-compare-results && git commit -qm "Test results: ${{ matrix.model }} ${{ matrix.case }}"
+          for i in 1 2 3 4 5 6; do git pull -q --rebase origin "${GITHUB_REF_NAME}" && git push -q origin "HEAD:${GITHUB_REF_NAME}" && break; sleep $((i*5)); done
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         if: always()
         with:
