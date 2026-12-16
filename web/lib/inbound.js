@@ -52,7 +52,7 @@ import {
   stopRequestReason,
   withoutSenderFinePrint,
 } from './safety';
-import { addNote, addTag, CARED_TAG, funnel, removeTag, tagsOf, TEXT_DRIP_ROUND } from './tags';
+import { addNote, addTag, CARED_TAG, funnel, PAUSED_TAG, removeTag, tagsOf, TEXT_DRIP_ROUND } from './tags';
 import { twilioOn } from './twilio';
 import { logged } from './log.js';
 import { askSamples } from './samples';
@@ -241,7 +241,16 @@ export async function handleInbound({ lead, phone, body, textId, send, from = ''
   // Their first answer could not be read and went to a person; now they plainly say it is them (the
   // audit, 2026-12-15: Thai Combination Massage wrote an address, then "Yes" two hours later, and
   // waited eight hours for someone to give the lead back). The bot takes it from here.
-  if (consent && !consent.yes_at && consent.intro && consent.reading === 'done:other' && tags.includes('ai-needs-human') && confirmsItIsThem(said) && mode !== 'off') {
+  if (
+    consent &&
+    !consent.yes_at &&
+    consent.intro &&
+    consent.reading === 'done:other' &&
+    tags.includes('ai-needs-human') &&
+    !tags.includes(PAUSED_TAG) &&
+    confirmsItIsThem(said) &&
+    mode !== 'off'
+  ) {
     await removeTag(lead.id, 'ai-needs-human');
     tags.splice(tags.indexOf('ai-needs-human'), 1);
     await addNote(lead.id, `Their first answer needed a person, and now they answered ${quote(body)}: a plain yes, so the bot carries on by itself.`);

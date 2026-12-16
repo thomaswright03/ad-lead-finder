@@ -320,12 +320,13 @@ const GUIDE = [
         what: 'To read and answer every text conversation.',
         how: [
           'Open Messages in the menu, then All conversations.',
-          'Use the tabs Unread, All, Starred and Needs you, the search box, or “Filter by tag” to find one.',
+          'Use the tabs Unread, All, Starred, Needs you and Call now, the search box, or “Filter by tag” to find one.',
+          'Call now lists who texted the bot back in the last day, most replies first. Open one, press Pause conversation, then Call.',
           'Tap a conversation. The Details panel on the right shows the business and its tags.',
           'Type in the box at the bottom and tap Send text, or start from “Use one of your scripts”.',
           'Salespeople text only their own leads, once the bot has handed them over (Needs you).',
         ],
-        tip: 'A green Bot chip means the bot is handling that conversation. The owner or a partner can text into it with Step in? Their text stops the bot there.',
+        tip: 'A green Bot chip means the bot is handling that conversation. The owner or a partner can text into it with Step in? Their text stops the bot there. Pause conversation stops it at once without a text; Resume bot hands it back.',
         only: ['owner', 'partner'],
       },
       {
