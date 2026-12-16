@@ -40,9 +40,9 @@ def test_the_campaign_gets_its_own_instructions():
     assert "is this your facebook ad?" in fb
     assert "animated words on it" in fb
     assert "Which of these do you" in fb
-    # The usual "I know them" warm-up is unchanged.
+    # The older "I know them" warm-up keeps its own instructions (retired 2026-12-16: it goes straight to the offer).
     usual = tb.instructions("Sunny Pools LLC", intro=True, warm=True)
-    assert "investing in advertising" in usual and "How's that going?" in usual
+    assert "investing in advertising" in usual and "this older campaign is retired" in usual
     assert "facebook ad" not in usual.lower()
     # Once the examples went, it is the same order chat as everyone else.
     assert tb.instructions("Sunny Pools LLC", intro=True, warm=False, campaign="fbad") == tb.instructions("Sunny Pools LLC", intro=True, warm=False)
@@ -143,6 +143,7 @@ def test_campaign_2_order_chat_knows_the_number_was_asked():
 
 def test_a_craigslist_ad_question_is_an_ad_question():
     assert tb.AD_ASK.search("Hey, is this your Craigslist ad?")
+    assert tb.AD_ASK.search("Hey, do you have an ad on Craigslist?") and tb.AD_ASK.search("¿Tiene un anuncio en Craigslist?")  # no picture to send (Thomas, 2026-12-16)
     assert tb.AD_ASK.search("¿Es este su anuncio de Craigslist?")
     from leadfinder.botprompts import FIRST_ANSWER
 

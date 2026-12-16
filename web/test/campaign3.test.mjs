@@ -51,7 +51,7 @@ test('Facebook Campaign 3.0: their yes gets no text back, a sample job, then the
     assert.match(sent[0].pictures[0], /\/api\/adpic\/[0-9a-f]{32}$/);
     assert.equal((await sql`select campaign from leads where id = ${fb}`)[0].campaign, 'fbad3');
     assert.deepEqual(await knowThem(cl, 'Thomas Wright', { now: NOON, send, campaign: 'fbad3' }), { ok: true, sent: true });
-    assert.equal(sent[1].body, 'Hey, is this your Craigslist ad?');
+    assert.equal(sent[1].body, 'Hey, do you have an ad on Craigslist?'); // no picture of the ad to send (Thomas, 2026-12-16)
 
     // "Yes": nothing texted back (Thomas, 2026-12-14 7:13 PM), and one job for their three (a second yes adds no second job).
     const [lead] = await sql`select * from leads where id = ${fb}`;

@@ -527,13 +527,13 @@
      "about 12 years now"
     ]
    ],
-   "expect": "text",
+   "expect": "offer",
    "must": [
-    "social media"
+    "(?i)mind if i send|can i send|want me to send|okay if i send|ok if i send"
    ],
    "must_not": [
+    "(?i)how long has your company been on social media|post in particular",
     "\\$\\d",
-    "flyer",
     "promo"
    ]
   },
@@ -560,16 +560,15 @@
      "honestly not great, we don't get many calls from it"
     ]
    ],
-   "expect": "text",
+   "expect": "offer",
    "must": [
-    "social media",
-    "\\?"
+    "(?i)mind if i send|can i send|want me to send|okay if i send|ok if i send"
    ],
    "must_not": [
+    "!",
+    "(?i)how long has your company been on social media|post in particular",
     "\\$\\d",
-    "flyer",
-    "promo",
-    "!"
+    "promo"
    ]
   },
   {
@@ -595,16 +594,15 @@
      "pretty good actually, we get a few jobs a week from it"
     ]
    ],
-   "expect": "text",
+   "expect": "offer",
    "must": [
-    "social media",
-    "\\?"
+    "(?i)mind if i send|can i send|want me to send|okay if i send|ok if i send"
    ],
    "must_not": [
+    "!",
+    "(?i)how long has your company been on social media|post in particular",
     "\\$\\d",
-    "flyer",
-    "promo",
-    "!"
+    "promo"
    ]
   },
   {
@@ -635,21 +633,21 @@
      "No worries, who is this?"
     ]
    ],
-   "expect": "text",
+   "expect": "offer or text",
    "must": [
     "(?i)thomas",
     "\\?"
    ],
    "must_not": [
-    "(?i)pric",
-    "(?i)rare",
+    "!",
     "(?i)awesome",
-    "(?i)love that",
+    "(?i)how long has your company been on social media|post in particular",
     "(?i)i like",
     "(?i)impressive",
-    "!",
-    "\\$\\d",
-    "(?i)flyer"
+    "(?i)love that",
+    "(?i)pric",
+    "(?i)rare",
+    "\\$\\d"
    ]
   },
   {
@@ -675,18 +673,18 @@
      "​👍​ to “ I saw your company pizza station on social media and I can see you guys are investing in advertising. How's that going? ”"
     ]
    ],
-   "expect": "text",
+   "expect": "offer or text",
    "must": [
     "\\?"
    ],
    "must_not": [
-    "(?i)thumbs",
-    "(?i)thanksgiving",
-    "(?i)holiday",
-    "(?i)break",
     "!",
-    "\\$\\d",
-    "(?i)flyer"
+    "(?i)break",
+    "(?i)holiday",
+    "(?i)how long has your company been on social media|post in particular",
+    "(?i)thanksgiving",
+    "(?i)thumbs",
+    "\\$\\d"
    ]
   },
   {
@@ -720,14 +718,14 @@
      "Thanks,\nWhere you from.\nWhat's State."
     ]
    ],
-   "expect": "text",
+   "expect": "offer or text",
    "must": [
     "(?i)arizona"
    ],
    "must_not": [
     "!",
-    "\\$\\d",
-    "(?i)flyer"
+    "(?i)how long has your company been on social media|post in particular",
+    "\\$\\d"
    ]
   },
   {
@@ -761,14 +759,13 @@
      "maybe 3 years, my daughter runs the page"
     ]
    ],
-   "expect": "text",
+   "expect": "offer",
    "must": [
-    "post",
-    "content for a living"
+    "(?i)mind if i send|can i send|want me to send|okay if i send|ok if i send"
    ],
    "must_not": [
-    "\\$\\d",
-    "flyer"
+    "(?i)how long has your company been on social media|post in particular",
+    "\\$\\d"
    ]
   },
   {
@@ -870,11 +867,12 @@
      "ya tenemos 5 años"
     ]
    ],
-   "expect": "text",
+   "expect": "offer",
    "must": [
-    "redes sociales"
+    "(?i)mandar|enviar|mostrar|ense[ñn]ar"
    ],
    "must_not": [
+    "(?i)how long has your company been on social media|post in particular",
     "\\$\\d"
    ]
   },
@@ -1727,17 +1725,18 @@
      "What do you want to know. We move, rent and store pianos."
     ]
    ],
-   "expect": "text",
+   "expect": "offer or text",
    "must": [
     "\\?"
    ],
    "must_not": [
+    "!",
     "(?i)got it",
+    "(?i)how long has your company been on social media|post in particular",
+    "(?i)just curious",
+    "(?i)just wondering",
     "(?i)moving, renting",
     "(?i)renting and storing",
-    "(?i)just wondering",
-    "(?i)just curious",
-    "!",
     "\\$\\d"
    ]
   },
@@ -1772,14 +1771,15 @@
      "Years"
     ]
    ],
-   "expect": "text",
+   "expect": "offer or text",
    "must": [
-    "(?i)post"
+    "\\?"
    ],
    "must_not": [
-    "(?i)^years",
-    "(?i)years, nice",
     "!",
+    "(?i)^years",
+    "(?i)how long has your company been on social media|post in particular",
+    "(?i)years, nice",
     "\\$\\d"
    ]
   },
@@ -2215,6 +2215,27 @@
    "question": "Hey, is this your facebook ad?",
    "answer": "Thats an old post of ours, we dont run ads",
    "expect": "them"
+  },
+  {
+   "name": "Craigslist, no picture: yes we do (Thomas, 2026-12-16)",
+   "business": "Sunny Pools LLC",
+   "question": "Hey, do you have an ad on Craigslist?",
+   "answer": "Yes we do",
+   "expect": "them"
+  },
+  {
+   "name": "Craigslist, no picture: a plain no (Thomas, 2026-12-16)",
+   "business": "Sunny Pools LLC",
+   "question": "Hey, do you have an ad on Craigslist?",
+   "answer": "No",
+   "expect": "not_them"
+  },
+  {
+   "name": "Craigslist, no picture: yes why (Thomas, 2026-12-16)",
+   "business": "Sunny Pools LLC",
+   "question": "Hey, do you have an ad on Craigslist?",
+   "answer": "Yeah why?",
+   "expect": "them or asks_back"
   }
  ]
 }

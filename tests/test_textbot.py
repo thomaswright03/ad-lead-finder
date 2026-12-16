@@ -829,7 +829,10 @@ def test_the_i_know_them_warm_up():
     chat = [("out", "Is this ace fence?"), ("in", "Yes it is"), ("out", WARM_2), ("in", "12 years")]
     assert tb.warming(chat)
     told = tb.instructions("Ace Fence", intro=True, warm=True)
-    assert "how long has your company been on social media" in told and "I make content for a living" in told and "<pitch>" in told
+    # Retired (Thomas, 2026-12-16: every text is Campaign 3.0): the two warm-up questions are never asked again,
+    # and a chat already on this campaign goes straight to the offer.
+    assert "are never asked again" in told and "straight to the offer" in told and "<offer>" in told and "<pitch>" in told
+    assert "I make content for a living" not in told and "And how long has your company been on social media" not in told
     assert "TAKING AN ORDER" not in told and "FLYER40" not in told
     # Once the examples went (the pitch with its videos, or an older intro), it is the order flow again.
     pitched = chat + [("out", "Well that's good! I make social media flyers for companies. Do any of these three stick out to you? " + tb.INTRO_PICTURES_SENT)]

@@ -232,7 +232,12 @@ export default async function CallCard({ lead }) {
           adWhy={craigslist ? 'Not for Craigslist leads: use Facebook Campaign 2.0.' : 'Not for this lead: there is no picture of their Facebook ad to send.'}
           ad2={
             adAsk || craigslist
-              ? { first: adFirstText(craigslist ? 'craigslist' : 'facebook'), text: AD2_OFFER_TEXT, craigslist, picture: adAsk || isAdPicture(lead.ad_image_url) }
+              ? {
+                  first: adFirstText(craigslist ? 'craigslist' : 'facebook', false, adAsk || isAdPicture(lead.ad_image_url)),
+                  text: AD2_OFFER_TEXT,
+                  craigslist,
+                  picture: adAsk || isAdPicture(lead.ad_image_url),
+                }
               : null
           }
           ad3={adAsk || craigslist ? { samples: AD3_SAMPLES_TEXT } : null}

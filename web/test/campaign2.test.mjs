@@ -69,7 +69,7 @@ test('Facebook Campaign 2.0: their yes gets his text 2 with one example; Craigsl
 
     // A Craigslist lead with no ad picture: the question names Craigslist and goes alone.
     assert.deepEqual(await knowThem(cl, 'Thomas Wright', { now: NOON, send, campaign: 'fbad2' }), { ok: true, sent: true });
-    assert.equal(sent[2].body, 'Hey, is this your Craigslist ad?');
+    assert.equal(sent[2].body, 'Hey, do you have an ad on Craigslist?'); // no picture of the ad to send (Thomas, 2026-12-16)
     assert.ok(!sent[2].pictures?.length);
     // The first Facebook ad campaign is not for Craigslist leads, and needs a picture for Facebook leads.
     assert.match((await knowThem(cl1, 'Thomas Wright', { now: NOON, send, campaign: 'fbad' })).error, /Craigslist/);
