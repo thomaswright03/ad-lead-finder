@@ -106,6 +106,19 @@ BLOCKED_CATEGORIES = [
     "video creator",
     "public figure",
     "sports",
+    # Thomas, 2026-12-15 (bot review item 9): realtors, massage and spas, people who sell what we sell, and
+    # dealers of goods answered as people or as sellers, never as a local service wanting calls.
+    "real estate*",
+    "realtor",
+    "mortgage*",
+    "massage*",
+    "advertising*",
+    "marketing*",
+    "web design*",
+    "graphic design*",
+    "collectibles*",
+    "car dealership",
+    "dealership",
 ]
 # Categories that say nothing about the business; a page with only these counts as uncategorized.
 # "Profile" is what Facebook shows for a personal profile in professional mode, which many one-person

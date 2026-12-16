@@ -18,6 +18,9 @@ import {
 import {
   AD2_CAMPAIGN,
   AD3_CAMPAIGN,
+  AD3_NOT_A_CUSTOMER,
+  AD3_NOT_A_CUSTOMER_ES,
+  asksWhatWeWant,
   AD2_EXAMPLE,
   AD2_OFFER_TEXT,
   AD2_OFFER_TEXT_ES,
@@ -56,6 +59,7 @@ import { addNote, addTag, CARED_TAG, funnel, PAUSED_TAG, removeTag, tagsOf, TEXT
 import { twilioOn } from './twilio';
 import { logged } from './log.js';
 import { askSamples } from './samples';
+import { buyingSign, BUYING_TAG } from './buyingSign.js';
 
 // What happens the moment a reply arrives, before any AI. Same order as the Kaizen bot's reply
 // handler: do-not-contact, not the bot's lead, already opted out, a stop request, a person
@@ -341,8 +345,10 @@ async function openFirst({ lead, phone, consent, body, textId, tags, mode, send,
         await askSamples(lead.id);
         await addNote(lead.id, 'Facebook Campaign 3.0: their three sample flyers are being made. They go out by text in about ten minutes.');
         // "who is this?" is a question: it gets who we are now, and the three follow as usual (Faithful Hands, 2026-12-15).
-        if (asksWhoThisIs(body)) {
-          const who = whoWeAre(consent.asked_by, own?.owner, { spanish });
+        // A question about what we want ("How can I help you?", "Do you need service?") gets one plain line now
+        // (the 12-15 bot review: 3 of 5 stops came right after the samples, from businesses that asked it).
+        if (asksWhoThisIs(body) || asksWhatWeWant(body)) {
+          const who = asksWhoThisIs(body) ? whoWeAre(consent.asked_by, own?.owner, { spanish }) : spanish ? AD3_NOT_A_CUSTOMER_ES : AD3_NOT_A_CUSTOMER;
           if (mode === 'on') await deliver(lead.id, who, { by: 'Bot', ...(send && { send }) });
           else await sql`insert into bot_drafts (lead_id, kind, body, status, reply_to) values (${lead.id}, 'reply', ${who}, 'draft', ${textId})`;
         }
@@ -377,6 +383,13 @@ async function openFirst({ lead, phone, consent, body, textId, tags, mode, send,
 
 /** Every later text, once the first text is answered: nudge rules, escalations, then the bot. @param {any} a */
 async function afterFirst({ lead, body, tags, mode, eligible, consent }) {
+  // A buying sign puts them at the top of Call now (lib/buyingSign.js), whoever has the conversation:
+  // Eternal Beauty Aesthetic's "¿Cuánto cobras?" (2026-12-15) came while a person had her and sat 7 hours.
+  const sign = buyingSign(body);
+  if (sign && !tags.includes(BUYING_TAG)) {
+    await addTag(lead.id, BUYING_TAG);
+    await addNote(lead.id, `Ready to buy: they ${sign} (${quote(body)}). Call them now: press Pause conversation, then Call.`);
+  }
   // Not the bot's lead: you answer it yourself.
   if (!eligible) return 'skipped_not_eligible';
   // No answer to a first text on file (they texted first, say): a person reads this one.

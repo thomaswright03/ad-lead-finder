@@ -105,7 +105,25 @@ export const introMessage = (template, business, { spanish = false } = {}) => in
 
 /** Their answer to "Is this ...?" also asks who we are ("Yes who's asking", "sí, ¿quién habla?").
  * @param {string} body */
-export const asksWhoThisIs = (body) => /\bwho('?s| is| are| dis| this)?\b|\bqui[eé]n\b/i.test(String(body || ''));
+export const asksWhoThisIs = (body) =>
+  // "what's your name" too (Gutter Cleaning, 2026-12-15: "Yes of course I would love to help what's your name" got no name).
+  /\bwho('?s| is| are| dis| this)?\b|\bqui[eé]n\b|\b(what'?s|what is|whats) (your|ur) name\b|\b(your|ur) name\?|\bc[oó]mo se llama\b|\bsu nombre\b/i.test(String(body || ''));
+
+/**
+ * Their yes asks what we want, as if we were a customer of theirs ("Yes! How can I help you", "Do you need
+ * service?", "Are you looking to buy?", "Why do you ask?", "Do you have a pool deck or patio project?",
+ * "Would you like to schedule an appointment?"). In Facebook Campaign 3.0 that question got no answer and,
+ * 15 minutes later, the samples (2026-12-15): 3 of that day's 5 stops came right after, from businesses that
+ * had asked us what we needed. They get one plain line at once (AD3_NOT_A_CUSTOMER).
+ * @param {string} body
+ */
+export const asksWhatWeWant = (body) =>
+  /\b(how|what) (can|may|could) (i|we) (help|do|assist)|\bhelp you with\b|\b(do|are|did|would) you (need|looking|interested|want|like to (schedule|book|get))|\bneed (a |an |some )?(service|help|quote|estimate|work|movers?)\b|\bwhy\b|\blooking for\b[^.!]*\?|\bwhat('?s| is) (this|it) (about|for|regarding)\b|\bwhat (do you|are you) (need|interested|looking)|\bquestions? (i|we) can answer|\b(a|any|your) project\b|\b(en )?qu[eé] (le |te |les )?(puedo|podemos) (ayudar|servir)|\bc[oó]mo (le |te |les )?(puedo|podemos) ayudar|\bpor qu[eé]\b|\bnecesita\b|\bbusca(ndo)?\b/i.test(
+    String(body || ''),
+  );
+/** Our one line to that question (Thomas approved the wording in the 12-15 bot review). */
+export const AD3_NOT_A_CUSTOMER = 'Not a customer, I make flyers for local businesses. Making you a few from your ad now.';
+export const AD3_NOT_A_CUSTOMER_ES = 'No soy cliente, hago volantes para negocios locales. Le estoy haciendo unos con su anuncio.';
 
 /**
  * Text 2 when their answer asked who this is: the name first, then the warm-up question (Thomas,
@@ -148,7 +166,10 @@ export const askAgain = (question, from, owner, { spanish = false } = {}) => {
 /** A first answer that only says they don't follow ("?", "what", "huh", "which ad"), Mobile Mechanic,
  *  2026-12-14: "?" to "Hey, is this your Craigslist ad?" went to a person. They get ONE text that says
  *  who we are and asks again (confusedAgain); a second one still goes to a person. */
-export const CONFUSED = /^[\s?!.¿¡]*$|^\W*(what|what ad|which ad|what do you mean|wdym|huh|hm+|no veo nada|qu[eé]|cu[aá]l anuncio|qu[eé] anuncio)\W*$/i;
+// "Hi", "Why", "Looks good?" (Mobile Mechanic, ++AFFORDABLE LANDSCAPING and COMPLETE LANDSCAPE SERVICE,
+// 2026-12-15) said neither yes nor no and went to a person: they get the same one re-ask.
+export const CONFUSED =
+  /^[\s?!.¿¡]*$|^\W*(what|what ad|which ad|what do you mean|wdym|huh|hm+|hi+|hello|hey|hola|buenas|why|por qu[eé]|looks good|no veo nada|qu[eé]|cu[aá]l anuncio|qu[eé] anuncio)\W*$/i;
 
 /**
  * Our one text to a confused first answer: an ad campaign names where the ad is and its title (the ad

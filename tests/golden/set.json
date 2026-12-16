@@ -1061,7 +1061,7 @@
    "expect": "redirect"
   },
   {
-   "name": "A soft no gets a curious question, not a goodbye (Guy Wita Truck)",
+   "name": "A soft no gets a warm goodbye, no question (Guy Wita Truck; Thomas 2026-12-15)",
    "business": "Guy Wita Truck",
    "trade": "furniture moving",
    "intro": true,
@@ -1101,13 +1101,13 @@
    ],
    "expect": "text",
    "must": [
-    "\\?"
+    "thank|appreciate|fair|luck|no problem|all good"
    ],
    "must_not": [
+    "\\?",
     "flyer",
     "which of these|do you like|(stick|stand)s? out",
-    "\\$\\d",
-    "best of luck"
+    "\\$\\d"
    ]
   },
   {

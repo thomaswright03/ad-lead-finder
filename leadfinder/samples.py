@@ -113,6 +113,20 @@ def for_text(video: bytes, limit: int = MAX_VIDEO_BYTES) -> bytes:
     return best or video
 
 
+# Their own ad picture is offered as a background photo too (Famous Whip Sales, 2026-12-15: "That's not our
+# truck. You have a photo that you started the message with"). It goes through the same three checks as a
+# photo from their website (remake.site_round), so a screenshot of words or a logo is passed over and a
+# stock photo is looked for as before. Once per flyer: a photo a flyer used is not offered to the next one.
+AD_PHOTO = "their own ad picture #{}"
+
+
+def with_ad_photo(site: list[tuple[bytes, str]], picture: bytes | None) -> list[tuple[bytes, str]]:
+    """The photos from their website, then their own ad picture, once for each of the three flyers."""
+    if not picture:
+        return list(site)
+    return [*site, *((picture, AD_PHOTO.format(n)) for n in range(1, len(STYLES) + 1))]
+
+
 def make_three(lead: dict, picture: bytes | None, *, build_all=None, own_photos=None) -> list[dict]:
     """The three stamped videos, each with the flyer before its stamp, the animation it moves with and its
     caption (kept so a sale delivers that same flyer unstamped, without making it again), or [] when they
@@ -122,7 +136,7 @@ def make_three(lead: dict, picture: bytes | None, *, build_all=None, own_photos=
     order = order_for(lead)
     d, _ = orders.details(order, None, ad=picture)
     d["post_text"] = (lead.get("post_text") or "")[:2000]
-    status, flyers = build_all(order, d, None, sample=True, site_photos=own_photos(order, None))
+    status, flyers = build_all(order, d, None, sample=True, site_photos=with_ad_photo(own_photos(order, None), picture))
     made = [
         {
             "video": for_text(f.video),
@@ -192,6 +206,57 @@ def run_one(db, lead_id: int, **kw) -> bool:
     db.execute("update sample_jobs set status = %s, done_at = now(), seconds = %s where lead_id = %s", ("sent" if videos else "failed", seconds, lead_id))
     log.info("  %s in %d s (%d KB)", "made" if videos else "not made, the examples go instead", seconds, sum(len(v["video"]) for v in videos) // 1024)
     return bool(videos)
+
+
+def give_up_stuck(db) -> int:
+    """Jobs that used up their tries without a text (a run that crashed twice) get the made-up examples now,
+    so nobody who said yes waits for nothing (JMS Concrete, 2026-12-15: "Yes" at 4:31 PM, the note said
+    ten minutes, and nothing ever went). Returns how many."""
+    stuck = """attempts >= %s and (status = 'waiting' or (status = 'making' and claimed_at < now() - make_interval(mins => %s)))"""
+    if not db.execute(f"select 1 from sample_jobs where {stuck} limit 1", (MAX_ATTEMPTS, STALE_MINUTES)).fetchone():
+        return 0  # the usual case: one small read, nothing written
+    rows = db.execute(
+        f"update sample_jobs set status = 'failed', done_at = now() where {stuck} returning lead_id",
+        (MAX_ATTEMPTS, STALE_MINUTES),
+    ).fetchall()
+    for (lead_id,) in rows:
+        if not said_no(db, lead_id) and not samples_text(db, lead_id):
+            post = db.execute("select post_text from leads where id = %s", (lead_id,)).fetchone()
+            queue_text(db, lead_id, made=False, spanish=is_spanish(post[0] if post else ""))
+    return len(rows)
+
+
+def samples_text(db, lead_id: int) -> str:
+    """The status of the lead's samples text that is on its way or went ('queued', 'sending', 'sent'), or ''."""
+    row = db.execute(
+        "select status from bot_drafts where lead_id = %s and kind = 'samples' and status in ('queued', 'sending', 'sent') order by id desc limit 1",
+        (lead_id,),
+    ).fetchone()
+    return str(row[0]) if row else ""
+
+
+def revive(db, lead_id: int) -> str:
+    """A lead the bot is waiting on for its samples, with nothing on the way: what was done about it.
+
+    Just Woodworks, Cedar & Silk Massage, Splattedby BG and Skin Beautiful (2026-12-15) said yes, went to
+    a person, and were given back to the bot about 2 PM. Their samples text had been made a draft (or
+    thrown away) while a person had them, and nothing ever sent it, so the bot waited for samples that
+    would never come. Now: a samples text that was held goes out; no job at all asks for one."""
+    if samples_text(db, lead_id) or said_no(db, lead_id):
+        return ""
+    held = db.execute(
+        "select id from bot_drafts where lead_id = %s and kind = 'samples' and status in ('draft', 'dismissed') order by id desc limit 1",
+        (lead_id,),
+    ).fetchone()
+    mode = db.execute("select value from bot_settings where key = 'mode'").fetchone()
+    if held and mode and mode[0] == "on":
+        db.execute("update bot_drafts set status = 'queued' where id = %s", (held[0],))
+        return "sent"
+    job = db.execute("select status from sample_jobs where lead_id = %s", (lead_id,)).fetchone()
+    if not job:
+        db.execute("insert into sample_jobs (lead_id) values (%s) on conflict (lead_id) do nothing", (lead_id,))
+        return "asked"
+    return ""
 
 
 def waiting(db, older: int = 0) -> int:
@@ -300,6 +365,9 @@ def main() -> None:
     if stop_if_paused(db, "the sample flyer run"):
         return
     from .textbot import tell_app
+
+    if n := give_up_stuck(db):
+        log.info("%d stuck jobs got the made-up examples instead", n)
 
     app = os.environ.get("CALLING_APP_URL", "").strip()
     made = 0

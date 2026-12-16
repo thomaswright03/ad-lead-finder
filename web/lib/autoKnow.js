@@ -68,7 +68,7 @@ async function candidates(now, limit = 40) {
   const owner = cleanName(process.env.OWNER_NAME || '').toLowerCase();
   const digits = sql`right(regexp_replace(coalesce(l.phone, ''), '\\D', '', 'g'), 10)`;
   const rows = await sql`
-    select l.id, l.phone, l.source, l.page_id, l.ad_image_url, exists (select 1 from lead_pictures p where p.lead_id = l.id) as pic from leads l
+    select l.id, l.phone, l.source, l.page_id, l.ad_image_url, l.business, exists (select 1 from lead_pictures p where p.lead_id = l.id) as pic from leads l
     where l.kind = 'call' and l.status = 'new' and length(${digits}) = 10
       and (l.next_follow_up is null or l.next_follow_up <= (now() at time zone 'America/Phoenix')::date)
       and (l.owner is null or lower(trim(l.owner)) = ${owner})
@@ -83,8 +83,14 @@ async function candidates(now, limit = 40) {
     limit ${limit}`;
   // A Facebook picture address past its end time can't be fetched: pass over that lead, no try spent on it.
   const usable = (/** @type {any} */ l) => l.pic || l.source === 'craigslist' || String(l.page_id).startsWith('cl:') || liveFacebookPicture(l.ad_image_url, now.getTime());
-  return rows.filter((/** @type {any} */ l) => usable(l) && textingHours(now, l.phone));
+  return rows.filter((/** @type {any} */ l) => usable(l) && !NOT_FOR_US.test(String(l.business || '')) && textingHours(now, l.phone));
 }
+
+/** Businesses the flyer offer is wrong for, by name: the same list as leadfinder/craigslist.py NOT_FOR_US
+ * (Thomas, 2026-12-15, bot review item 9: realtors, massage, people who sell what we sell). Leads found
+ * before the lead finder dropped them are passed over here. */
+export const NOT_FOR_US =
+  /\b(massages?|bodywork|body rubs?|masseuse|web ?(site)? ?design\w*|websites?|seo|marketing|advertising|social media|graphic design\w*|logo design\w*|flyers?|video ?(editing|production|grapher)|digital agency|realtors?|real estate|mortgages?|home loans?|loan officer|we buy houses|cash for (your )?(house|home)s?)\b/i;
 
 /**
  * Sends up to `n` "I know them" first texts, trying leads in order until that many went out.

@@ -60,6 +60,12 @@ class FilterConfig:
     def business_type_problem(self, ad: Ad) -> str | None:
         if not self.check_business_type:
             return None
+        # The page's NAME too, with the Craigslist list (Thomas, 2026-12-15: "Heather Saline, AZ Realtor",
+        # "Cedar & Silk Massage" and "Tucson Web Design" came through with generic categories).
+        from .craigslist import NOT_FOR_US
+
+        if NOT_FOR_US.search(ad.page_name or ""):
+            return "blocked business type"
         allowed = ALLOWED_CATEGORIES + self.extra_allowed_categories
         blocked = BLOCKED_CATEGORIES + self.extra_blocked_categories
         return check_category(ad.page_categories, allowed, blocked, self.allow_uncategorized, self.require_allowed_category)

@@ -359,7 +359,10 @@ def test_business_type_categories():
     assert check_category(["Clothing (Brand)"], A, B) == "blocked business type"
     assert check_category(["Media/news company"], A, B) == "blocked business type"
     assert check_category(["Digital creator"], A, B, require_allowed=False) == "blocked business type"
-    for kept in (["Restaurant"], ["Insurance agent"], ["Apartment & condo building"], ["Church"], ["Real estate agent"]):
+    # Thomas, 2026-12-15 (bot review item 9): realtors and massage are blocked now too.
+    for gone in (["Real estate agent"], ["Massage service"], ["Advertising/marketing"], ["Car dealership"]):
+        assert check_category(gone, A, B, require_allowed=False) == "blocked business type"
+    for kept in (["Restaurant"], ["Insurance agent"], ["Apartment & condo building"], ["Church"]):
         assert check_category(kept, A, B, require_allowed=False) is None  # owner's list: only the blocked types drop
     assert check_category(["Space Station"], A, B) == "not a local service business"  # "spa" is a whole word
     assert (
