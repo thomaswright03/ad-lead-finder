@@ -192,8 +192,11 @@ export default async function TextsPage({ searchParams }) {
         Number(a.paused) - Number(b.paused) || Number(b.ready) - Number(a.ready) || b.replies - a.replies || new Date(b.replied_at).getTime() - new Date(a.replied_at).getTime(),
     );
   // Priority rank: the most texts they sent the bot first, then the newest reply (both counted in the list's one read).
-  // Marked Not interested by hand: off the Priority rank (it is a list of who to call).
-  if (ranked) rows.splice(0, rows.length, ...rows.filter((/** @type {any} */ r) => !r.tags.includes(NOT_INTERESTED_TAG) || r.phone === open));
+  // Not interested in any way is off the Priority rank (it is a list of who to call; Thomas, 2026-12-16):
+  // marked by hand, the bot's polite goodbye (ai-closed), or the call card's Not Interested outcome
+  // (status not_interested). The open conversation stays so it does not vanish while you read it.
+  const notInterested = (/** @type {any} */ r) => r.lead_status === 'not_interested' || r.tags.includes(NOT_INTERESTED_TAG) || r.tags.includes('ai-closed');
+  if (ranked) rows.splice(0, rows.length, ...rows.filter((/** @type {any} */ r) => !notInterested(r) || r.phone === open));
   if (ranked) rows.sort((/** @type {any} */ a, /** @type {any} */ b) => b.replies - a.replies || new Date(b.replied_at || 0).getTime() - new Date(a.replied_at || 0).getTime());
   const href = (over) => {
     const p = new URLSearchParams({
