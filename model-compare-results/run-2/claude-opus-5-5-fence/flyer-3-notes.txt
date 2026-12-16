@@ -1,0 +1,71 @@
+MOTION: c3
+CAPTION: Fence repair in Chandler. That's what we do.
+
+Leaning panels, snapped boards, a block wall that cracked or shifted.
+Ace Fence fixes wood and block fences across Chandler.
+Your fence keeps the dog in and the neighbors out. Let's get it standing straight again.
+
+Tap Call now: (480) 555-0199
+
+The link below goes to our website. The link with the promo code is in our bio.
+
+#ChandlerAZ #Chandler #EastValley #FenceRepair #WoodFence #BlockWall #BlockFence #LeaningFence #BrokenFence #ArizonaHomes #WinterHomeRepair
+
+REVIEW: website: none of 3 passed: All three crops are the same blue text graphic (business name, 'free estimates', phone number), so none shows a fence problem or finished fence work.; round 1: picked 2 of 3 (https://wordpress.org/photos/photo/75168d1085/): Crop 2 is a clear, real photo of a broken wooden fence, which is the problem the ad is about; crop 3 is only a generic fence post, and crop 1 is an antique framed print.; pass 1: REVIEW: OK. I changed nothing; the only gap is that the Tape look's price/deal block is missing, and I didn't add one because the flyer has no price, deal or deadline to put in it.
+
+NOTES: PROBLEMS: A1, A5, B3, C1, D1, D2, E2, E3, F3
+
+I saved three files: `flyer.html` (built in the Tape look), `caption.txt` and `photos.json`. I haven't rendered the flyer, so I haven't checked the fitted headline or the final spacing by eye. No photo is chosen yet: `photo.jpg` gets picked from the candidates in the next step.
+
+### ASK THE CUSTOMER
+- **Price:** their form left it blank, so the flyer shows no price.
+- **Deal:** also blank, so the flyer has no deal block and no deadline. Their old ad says "Free estimates", but the form doesn't, so I didn't use it. Ask if they want it.
+- **Website:** blank, so the footer only shows "Chandler". The required caption line "The link below goes to our website" won't fit unless they have a website.
+- **Promo code:** blank, but the required caption line says the promo code link is in their bio. Ask for a code or drop that line.
+
+### 1. Problem and photos
+**The customer's problem is:** "My fence is leaning into the yard and a couple of boards just snapped off."
+**The one picture that shows that moment is:** a backyard wood fence leaning over, with a gap or a broken board.
+
+The original ad had no photo at all, just white text on a navy background. Web searches found almost no usable free photos of a damaged home fence. So `photos.json` starts with four Openverse searches and has one extra candidate:
+- Search terms: "leaning wood fence", "broken backyard fence", "fence repair backyard", "cracked block wall"
+- https://www.pexels.com/photo/wooden-fence-post-17752535/ (a weathered wooden fence post). This is a fallback: it shows a fence, not the problem.
+
+None is marked as used yet. The best one the searches find becomes `photo.jpg`.
+
+### 2. Tags fixed
+- **A1:** The old ad's phone number was as big as everything else. On the new flyer it's a small line under "Tap Call now".
+- **A5:** Five stacked text blocks of the same size are now one headline, one supporting line and a footer.
+- **B3:** "Wood & Block Fence Repair" and "Family owned since 2009" ran off both edges. The new headline is sized to fit inside the 64px margins.
+- **C1:** Not fixed. There was no price or deal, and the form gave none, so none was added (see ASK THE CUSTOMER).
+- **D1:** The ad opened with the company name. Now it opens with the service and the area: "Fence repair. Chandler."
+- **D2:** "Family owned since 2009" is gone. The supporting line says what they actually fix: leaning, broken or blown-over wood and block fences.
+- **E2 / E3:** The flat navy background is replaced by a real photo of a fence filling the whole flyer. There's no before/after, because the ad had no real job photos.
+- **F3:** Business name and area are now in the orange footer bar.
+- **F1 / F2 (page, not flyer):** Nothing to fix. The page name "Ace Fence" matches the brand. Remind the owner to keep a clear logo as the profile picture.
+
+### 3. Hook ideas
+This version had to lead with the service and the area, like a sign on a truck, so it uses the plain one:
+1. **"Fence repair. Chandler."** ← used
+2. "Not a fence. A suggestion." (funny)
+3. "Your dog has an exit strategy." (funny)
+4. "Your fence is waving at the neighbors." (odd)
+5. "Wood or block. Leaning or broken. Fixed."
+
+### 4. Caption (saved as caption.txt)
+Fence repair in Chandler. That's what we do.
+
+Leaning panels, snapped boards, a block wall that cracked or shifted.
+Ace Fence fixes wood and block fences across Chandler.
+Your fence keeps the dog in and the neighbors out. Let's get it standing straight again.
+
+Tap Call now: (480) 555-0199
+
+The link below goes to our website. The link with the promo code is in our bio.
+
+#ChandlerAZ #Chandler #EastValley #FenceRepair #WoodFence #BlockWall #BlockFence #LeaningFence #BrokenFence #ArizonaHomes #WinterHomeRepair
+
+### 5. What's made up or needs confirming
+- **No price, deal or deadline was invented.** Everything on the flyer comes from the ad and the form: the name, Chandler, wood and block fence repair, the phone number and the Call now button.
+- **"Blown over" and "cracked or shifted" block walls** are my own examples of the damage they fix. Check that the owner is happy with them.
+- **Colours:** orange (#FF8A1F) and the brand's navy (#1B3A8C). Make sure they differ from versions 1 and 2.

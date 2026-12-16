@@ -1,0 +1,82 @@
+MOTION: b5
+CAPTION: One bad post shouldn't cost you a whole new fence.
+
+A leaning post, a few broken boards or a cracked block wall usually means a repair, not a replacement.
+Ace Fence fixes wood and block fences in Chandler.
+Call us and we'll tell you what yours needs.
+
+Tap Call now: (480) 555-0199
+
+The link below goes to our website. The link with the promo code is in our bio.
+
+#Chandler #ChandlerFence #EastValley #FenceRepair #WoodFence #BlockWall #LeaningFence #BrokenFence #BackyardFence #HomeRepair
+
+REVIEW: website: none of 3 passed: None pass: all three crops are the same blue text banner (business name, 'FREE ESTIMATE', phone number), not a photo, so none shows the problem or their finished work.; round 1: picked 4 of 5 (https://www.pexels.com/photo/weathered-wooden-fence-in-rural-pennsylvania-31687892/): A loose, broken board hanging on an ordinary backyard wood privacy fence shows exactly the 'fix the part that broke' problem the ad is about, sharp and easy to read.; pass 1: REVIEW: OK
+
+NOTES: PROBLEMS: A1, A5, B2, B3, C1, D1, D2, E2, E3, F3
+
+The flyer is saved as `flyer.html` (Card look, version 2), with `photos.json` and `caption.txt` alongside. I haven't rendered or looked at the flyer, and `photo.jpg` isn't chosen yet, so it should be checked once the photo is in.
+
+**Notes**
+- **What I read from the ad:** a flat navy square with white text: "ACE FENCE / Wood & Block Fence Repair / FREE ESTIMATES / Family owned since 2009 / (480) 555-0199". It has no real photos and no before/after.
+- **Why there's no number on the card:** the order form gave no price and no deal. Version 2 should lead with the price, so the headline is the strongest reason to call instead: repair the broken part rather than replace the fence.
+
+### 1. Problem and photos
+**The customer's problem is:** "A post snapped and now my whole fence is leaning into the yard."
+**The picture that shows that moment:** wooden fence panels knocked over or leaning in a home's yard.
+
+The photo isn't picked yet. `photos.json` lists the candidates, best first, and they get graded in a separate step:
+- **Searches for Openverse:** "fence blown down", "leaning wood fence", "broken fence panel", "crooked backyard fence"
+- **Top pick:** [Hurricane Helene, Valdosta, wind blown fence panels](https://commons.wikimedia.org/wiki/File:Hurricane_Helene,_Valdosta,_wind_blown_fence_panels.jpg), by Mjrmtg, CC BY 4.0
+- [Storm Damage – Broken Fence](https://commons.wikimedia.org/wiki/File:Storm_Damage_-_Broken_Fence_(17464953456).jpg), by Tony Webster, CC BY 2.0
+- [Broken wooden fence on grass field](https://www.pexels.com/photo/broken-wooden-fence-on-grass-field-8807024/), Pexels
+- Also in the file: two more Commons photos, two more Pexels photos
+
+I dropped the Hurricane Irma fence photo because it is share-alike licensed.
+
+### 2. Tags fixed
+- **A1:** The phone number was one of the biggest lines; now it's small, under "Tap Call now".
+- **A5:** Five stacked text blocks become one headline, one line of copy and one card.
+- **B2:** The square image becomes a full 1080x1920 (9:16) canvas.
+- **B3:** "Wood & Block Fence Repair" and "Family owned since 2009" ran off the edges. The headline now auto-sizes inside 64px margins.
+- **C1:** There was nothing to act on. The card now says what they fix ("Wood & Block / Posts, boards & block walls / Call for your price"). A real offer still needs the owner (see 5).
+- **D1:** It opened with the business name. Now it opens with the customer's reason to call.
+- **D2:** "Family owned since 2009" is removed.
+- **E2 / E3:** A blank navy background showed no work. A real photo of a broken fence is now the whole background. There's no before/after because the ad had no real one.
+- **F3:** "Ace Fence · Chandler" is now in the footer.
+- **G1:** The button was already "Call now", so it was fine. The flyer keeps it as "Tap Call now".
+- **Page fixes (F1/F2):** none found. The page name "Ace Fence" matches the brand.
+
+### 3. Hook ideas
+1. Not a fence. A suggestion.
+2. Your fence is leaning. Your dog noticed.
+3. One bad post. Whole fence leaning.
+4. **Fix the post. Keep the fence.** ← used ("Keep" in orange). It's the clearest reason to call when there's no price to lead with.
+5. Your fence is doing the limbo. Badly.
+
+### 4. Caption
+> One bad post shouldn't cost you a whole new fence.
+>
+> A leaning post, a few broken boards or a cracked block wall usually means a repair, not a replacement.
+> Ace Fence fixes wood and block fences in Chandler.
+> Call us and we'll tell you what yours needs.
+>
+> Tap Call now: (480) 555-0199
+>
+> The link below goes to our website. The link with the promo code is in our bio.
+>
+> #Chandler #ChandlerFence #EastValley #FenceRepair #WoodFence #BlockWall #LeaningFence #BrokenFence #BackyardFence #HomeRepair
+
+### 5. To confirm with the owner
+**ASK THE CUSTOMER**
+- **Price to show:** not given, so the flyer has no price.
+- **Deal to show:** not given, so the flyer has no deal and no deadline. Their old ad says "Free estimates". I left it off because the form doesn't include it. If they still offer it, it's the obvious headline for this version.
+- **Website:** not given. The required caption line says "The link below goes to our website", but there is no website.
+- **Promo code:** not given. The required caption line also says "The link with the promo code is in our bio", but there is no code.
+
+**Made up / check**
+- **The "repair, don't replace" angle:** confirm they would rather repair than sell a new fence.
+- **"Call for your price":** confirm they quote by phone.
+- **#EastValley:** confirm they want this region tag next to Chandler.
+
+Nothing else on the flyer or caption was invented. "Family owned since 2009" was removed on purpose.
