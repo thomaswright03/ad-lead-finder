@@ -313,3 +313,22 @@
   background: var(--line);
   justify-self: center;
 }
+
+/* Log this call (components/LogCall.js): the call card's buttons, folded away until tapped. */
+.composer .log-call {
+  gap: var(--space-2);
+  align-items: center;
+}
+.composer .log-call.open {
+  border: 1px solid var(--line);
+  border-radius: var(--radius, 12px);
+  padding: var(--space-3);
+  display: grid;
+  gap: var(--space-2);
+}
+.composer .log-call .cc-outcome {
+  margin: 0;
+}
+.log-call-btn span {
+  margin-right: 4px;
+}

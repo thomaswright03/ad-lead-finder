@@ -13,6 +13,11 @@ import TakeLead from '@/components/TakeLead';
 import TakenCareOf from '@/components/TakenCareOf';
 import PhoneSignup from '@/components/PhoneSignup';
 import FlyerEdit from '@/components/FlyerEdit';
+import LogCall from '@/components/LogCall';
+import Undo from '@/components/Undo';
+import { EMAIL_TEMPLATES, filledEmails } from '@/lib/emailWords';
+import { emailTemplates } from '@/lib/emailScripts';
+import { lastFollowDay } from '@/lib/accessRules';
 import { isBusy, withVersion } from '@/lib/flyerEdit';
 import { CALL_PACKAGES } from '@/lib/callOrder';
 import { guessPick } from '@/lib/phoneSignup';
@@ -38,7 +43,7 @@ import LeadTime from '@/components/LeadTime';
 import { leadClock } from '@/lib/leadTime';
 import { botMode, botTables, kickOn, KINDS } from '@/lib/bot';
 import { fmtDate, leadCols, sql, TZ, today } from '@/lib/db';
-import { OUTCOMES, STATUSES } from '@/lib/outcomes';
+import { CALL_FLOW, CALL_HINTS, CLOSING, OUTCOMES, STATUSES } from '@/lib/outcomes';
 import { leadsAt, pipelineCounts } from '@/lib/pipeline';
 import { STEP_NAMES } from '@/lib/pipelineWords';
 import { CARED_TAG, inNeedsYou, NEEDS_PERSON, NOT_INTERESTED_TAG, PAUSED_TAG, tagsOf } from '@/lib/tags';
@@ -84,6 +89,14 @@ const clock = (/** @type {string | Date} */ d) => new Date(d).toLocaleTimeString
 const dayLabel = (/** @type {string} */ d) =>
   d === today() ? 'Today' : d === today(-1) ? 'Yesterday' : new Date(`${d}T12:00:00Z`).toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' });
 const when = (/** @type {string | Date} */ d) => (day(d) === today() ? clock(d) : dayLabel(day(d)));
+// The call card's buttons, for "Log this call" on a conversation (components/LogCall.js). Two hints
+// read differently here: the bot is already texting this lead, so Interested sends no first text.
+/** @type {Record<string, { label: string, tone: string, kind: string }>} */
+const OUTCOME_BY_KEY = OUTCOMES;
+/** @type {Record<string, string>} */
+const MESSAGES_HINTS = { ...CALL_HINTS, interested: 'They want it. Saved on the lead; no new first text', not_interested: 'Leaves the call queue and Priority rank' };
+const callButton = (/** @type {string} */ key) => ({ key, label: OUTCOME_BY_KEY[key].label, hint: MESSAGES_HINTS[key] || '', tone: OUTCOME_BY_KEY[key].tone });
+const CALL_KEYS = Object.keys(OUTCOME_BY_KEY).filter((k) => ['call', 'both'].includes(OUTCOME_BY_KEY[k].kind) && k !== 'note');
 
 // The texting inbox: every conversation on the left, the open one in the middle, the business on the right.
 export default async function TextsPage({ searchParams }) {
@@ -619,6 +632,34 @@ export default async function TextsPage({ searchParams }) {
                     bought.
                   </p>
                 )}
+                {/* Log this call (Thomas, 2026-12-16): what happened on a call made from this conversation, with the call card's own buttons. */}
+                {lead && !ro && !viewOnly && lead.status !== 'do_not_call' && (
+                  <LogCall
+                    key={`l${lead.id}`}
+                    leadId={Number(lead.id)}
+                    last={(() => {
+                      const h = history.find((/** @type {any} */ x) => CALL_KEYS.includes(x.outcome));
+                      return h ? { label: OUTCOME_BY_KEY[h.outcome].label, when: when(h.created_at) } : null;
+                    })()}
+                    flows={lateCall ? [] : CALL_FLOW.map((f) => ({ id: f.id, title: f.title, hint: f.hint, items: f.items.map(callButton) }))}
+                    closing={CLOSING.map(callButton)}
+                    buy={{
+                      packages: [...CALL_PACKAGES].sort((a, b) => a.qty - b.qty).map((p) => ({ id: p.id, name: p.name, price: p.price, qty: p.qty })),
+                      code: (await codeOf(await who())) || CODE,
+                      service: lead.trade || '',
+                      email: lead.email || '',
+                      business: lead.business,
+                      phone: lead.phone || '',
+                    }}
+                    ask={{
+                      email: lead.email || '',
+                      business: lead.business,
+                      subject: filledEmails(lead, (await codeOf(await who())) || CODE, me.name || '', await emailTemplates().catch(() => EMAIL_TEMPLATES))[0].subject,
+                    }}
+                    firstDay={today()}
+                    lastDay={lastFollowDay(today())}
+                  />
+                )}
                 {!viewOnly && !blocked && !cantText && lead && textNo && <p className="muted">{textNo}</p>}
                 {!viewOnly &&
                   !blocked &&
@@ -806,6 +847,7 @@ export default async function TextsPage({ searchParams }) {
           )}
         </aside>
       </main>
+      {open && lead && !ro && <Undo />}
     </>
   );
 }

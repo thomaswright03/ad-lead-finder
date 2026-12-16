@@ -57,8 +57,10 @@ function Choices({ items, onBuy, onEmail = () => {}, saving, lost }) {
 
 // "What happened?" on the call card: Answered or Didn't Answer first, then the few things that
 // can have happened. A lead that may not be called (flows is empty) can only be closed.
-/** @param {{ leadId: number, flows: Flow[], closing: Choice[], buy: any, ask: { email: string, business: string, subject: string }, firstDay?: string, lastDay?: string }} props */
-export default function CallOutcome({ leadId, flows, closing, buy, ask, firstDay, lastDay }) {
+// `extra` adds hidden fields to what is saved (the Messages page sends from=messages), and `onSaved`
+// runs after a tap was saved (components/LogCall.js folds the buttons away again).
+/** @param {{ leadId: number, flows: Flow[], closing: Choice[], buy: any, ask: { email: string, business: string, subject: string }, firstDay?: string, lastDay?: string, extra?: Record<string, string>, onSaved?: () => void }} props */
+export default function CallOutcome({ leadId, flows, closing, buy, ask, firstDay, lastDay, extra = {}, onSaved }) {
   const [open, setOpen] = useState(/** @type {string | null} */ (null));
   const [buying, setBuying] = useState(false);
   const [asking, setAsking] = useState(false);
@@ -124,6 +126,7 @@ export default function CallOutcome({ leadId, flows, closing, buy, ask, firstDay
           await new Promise((done) => setTimeout(done, 230));
         }
         router.refresh();
+        onSaved?.();
         // The next lead takes this card's place: bring its name and Call button back into view on
         // a phone, where the caller had scrolled down to the outcome buttons.
         const card = document.querySelector('.callcard');
@@ -166,6 +169,9 @@ export default function CallOutcome({ leadId, flows, closing, buy, ask, firstDay
   return (
     <form ref={form} action={logOutcome} onSubmit={submit} className="outcome cc-outcome">
       <input type="hidden" name="lead_id" value={leadId} />
+      {Object.entries(extra).map(([k, v]) => (
+        <input key={k} type="hidden" name={k} value={v} />
+      ))}
       {flows.length > 0 ? (
         <>
           <h3 className="cc-ask">What happened?</h3>
