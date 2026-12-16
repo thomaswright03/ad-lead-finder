@@ -206,7 +206,9 @@ async function saveOutcome(form, held = {}) {
   // Interested on a call: they are open to texts, so the lead goes to the bot. Its first text is
   // held for the ten seconds the tap can be undone, then goes out (settleUndo in lib/undo.js).
   const [lead] = await sql`select kind, business from leads where id = ${id}`;
-  const toBot = key === 'interested' && lead?.kind === 'call';
+  // Logged from a Messages conversation (components/LogCall.js), the bot is already texting them, so
+  // no first text is sent.
+  const toBot = key === 'interested' && lead?.kind === 'call' && form.get('from') !== 'messages';
   const taggedYes = toBot ? await markYes(id, by) : false;
   await rememberUndo(by, {
     activityId,
