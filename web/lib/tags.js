@@ -17,6 +17,7 @@ export const TAGS = {
   'ai-followup-1-sent': { label: 'First nudge sent', tone: '', what: 'First nudge sent, 23 hours with no reply. Removed when they text, so the drip starts over.' },
   'ai-followup-2-sent': { label: 'Last nudge sent', tone: '', what: 'Second nudge sent, 3 days after the first. No more nudges unless they text, which starts the drip over.' },
   'ai-followups-stopped': { label: 'No more nudges', tone: '', what: 'No more nudges (they said no, or asked not to be followed up). The bot still answers if they text.' },
+  'ai-not-their-ad': { label: 'Not their ad', tone: '', what: 'They said the ad is not theirs. Only an explicit yes or a buying question opens the pitch; "who is this" or "ok" does not.' },
   'ai-needs-human': { label: 'A person has this', tone: 'warn', what: 'A person has this conversation. The bot writes nothing for this lead until you remove the tag.' },
   'ai-follow-up-promised': { label: 'Follow-up promised', tone: 'warn', what: 'The bot told them a person would do something. Do it, then remove the tag.' },
   'ai-liability-flag': { label: 'Read this text', tone: 'warn', what: 'The bot sent a text you should read (see the note). Remove the tag once you have.' },

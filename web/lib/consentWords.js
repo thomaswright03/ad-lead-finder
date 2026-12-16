@@ -325,6 +325,20 @@ export const saysYes = (body) =>
       .trim(),
   );
 
+/** After a lead said the ad is not theirs, only an explicit yes or a question about buying counts as interest
+ *  (Elite Handyman, 2026-12-16: "Not me", then "Who is this", then "Gotcha" got the three sample flyers).
+ *  "Gotcha", "ok", "k", "thanks", "who is this" are not interest.
+ * @param {string} body */
+export const explicitInterest = (body) =>
+  /\b(yes|yeah|yea|yep|yup|sure|si|claro|interested|interesado|send (them|it|me|some|a few)|show me|let me see|go ahead|sounds good|i'?d like|i would like|how much|price|cost|cuanto|what do you (offer|make|do|charge))\b/.test(
+    String(body || '')
+      .toLowerCase()
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .replace(/[^a-z' ]/g, ' ')
+      .replace(/\s+/g, ' '),
+  );
+
 /** A plain "yes, that's us" to "Is this <business>?": "Yes.", "Yes it is", "yep this is", "speaking",
  *  "correct", "sí, soy yo". The whole message and nothing else, so it needs no AI reading and the intro
  *  goes out the moment it arrives (Thomas, 2026-12-11: Niki waited 6 minutes for a bot run). Anything
