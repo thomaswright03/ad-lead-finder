@@ -51,7 +51,7 @@ export default function FlyerEdit({ leadId, owner, samples, picked, last }) {
       <h4>Change their flyer</h4>
       {busy && (
         <p className="notice" role="status">
-          Changing it now. This takes about 3 minutes, and the new one shows here by itself.
+          Changing it now. This takes about 3 minutes, and the new one shows here by itself. No pay link can be made or paid until it is done.
         </p>
       )}
       {failed && (
