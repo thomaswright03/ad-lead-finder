@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 const url = process.env.TEST_DATABASE_URL;
 // lib/db.js reads DATABASE_URL when first loaded, so it is set before any import of it.
 if (url) process.env.DATABASE_URL = url;
-const { lineLabel, lineSaid, lookupLine, notTextableCode } = await import('../lib/lineCheck.js');
+const { freeLineAnswer, lineLabel, lineSaid, lookupLine, notTextableCode } = await import('../lib/lineCheck.js');
 
 const answer = (status, body) => async () => ({ ok: status === 200, status, json: async () => body });
 
@@ -156,4 +156,15 @@ test('before a first text: a landline is checked once, not texted, and its lead 
     await sql`delete from leads where page_id like ${`lc:${stamp}%`}`;
     await sql.end();
   }
+});
+
+test('toll-free and impossible numbers are answered for free, without asking Twilio', async () => {
+  const never = async () => {
+    throw new Error('Twilio was asked');
+  };
+  assert.deepEqual(await lookupLine('8005550123', /** @type {any} */ (never)), { type: 'tollFree', carrier: null });
+  assert.deepEqual(await lookupLine('6021234567', /** @type {any} */ (never)), { type: 'invalid', carrier: null });
+  assert.deepEqual(await lookupLine('1025550123', /** @type {any} */ (never)), { type: 'invalid', carrier: null });
+  assert.equal(freeLineAnswer('6025550123'), null);
+  assert.equal(notTextableCode('tollFree'), 'lookup_other');
 });

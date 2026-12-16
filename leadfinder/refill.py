@@ -5,12 +5,13 @@ there) before it starts a search:
 
     python -m leadfinder.refill            # prints the decision, writes search=true|false to $GITHUB_OUTPUT
 
-It asks the calling app (/api/bot/refill, web/lib/refill.js), which first looks up the line type of new
-leads with Twilio Lookup, then counts the untouched leads a text could reach: not called or texted yet, not
+It asks the calling app (/api/bot/refill, web/lib/refill.js), which first looks up the line type of just
+enough new leads with Twilio Lookup to keep `ready_target` cell phones waiting, then counts the untouched leads a text could reach: not called or texted yet, not
 on Do Not Call, not a landline. A search starts only when ALL of these hold (settings: `refill:` in
 config.example.yaml):
 
-  * that count is at or below `ready_target` (200);
+  * that count is at or below `ready_target` (200; web/lib/refill.js READY_TARGET is the same number);
+  * the app has no leads left that it is still line-checking (`more_to_check`);
   * it is between `first_hour` and `last_hour` in Phoenix. Since 2026-12-13 that is 8 PM to 8 AM (20 to 8,
     the window wraps past midnight): Thomas wants it searching overnight, stopping only for the Meta limit;
   * the last lead search did not fail within `cooldown_hours` (1), so a broken run does not repeat every
@@ -83,6 +84,10 @@ def decide(rules: Rules, answer: dict | None, *, now: datetime, last: LastRun | 
     counts = f"{ready} textable leads ready (target {rules.ready_target})" + (f", {unchecked} more not looked up yet" if unchecked else "")
     if ready > rules.ready_target:
         return False, f"{counts}: enough, no search."
+    if answer.get("more_to_check"):
+        # Leads already found are still being line-checked a batch at a time (web/lib/refill.js): they may
+        # hold enough cell phones, so finding more now would only pay to check leads nobody needs yet.
+        return False, f"{counts}: the leads already found are still being checked, so no search yet. The next check goes on."
     hour = now.astimezone(PHOENIX).hour
     if not in_hours(hour, rules.first_hour, rules.last_hour):
         return False, f"{counts}, but searches only start between {rules.first_hour}:00 and {rules.last_hour}:00 Phoenix time."

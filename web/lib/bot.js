@@ -12,7 +12,7 @@ import { optedOut } from './texts';
 import { badNumber, NEVER_TEXTABLE, textFailed } from './textFail';
 import { LINE_CHECK_HELD, checkLineBeforeText, lookupLine } from './lineCheck';
 import { paused, PAUSED_WORDS } from './settings';
-import { sendSms, tenDigits, twilioOn } from './twilio';
+import { sendSms, smsPlain, tenDigits, twilioOn } from './twilio';
 import { DNC_WHY, dncFor } from './dnc';
 import { testPhones } from './testNumbers';
 import { capWords, firstTextCap, firstTextsToday } from './firstCap';
@@ -172,6 +172,8 @@ export async function deliver(
   } = {},
 ) {
   if (!twilioOn()) return { error: 'Texting is not set up yet (the Twilio settings are missing).' };
+  // Curly quotes and long dashes as plain ones: fewer paid parts per text (lib/twilio.js). Kept as sent.
+  body = smsPlain(body);
   // The master switch: nothing is texted while everything is paused. A switch that cannot be read stops the text too.
   if (await paused().catch(() => true)) return { error: PAUSED_WORDS };
   const [lead] = await sql`select id, business, phone, status from leads where id = ${leadId}`;
