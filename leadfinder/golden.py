@@ -171,7 +171,12 @@ def main() -> None:
         from . import remake
 
         for case in data["flyers"]:
-            d = {"business": case["business"], "phone": case["phone"], "order": case["order"]}
+            # Built the way a real order is (orders.details), so the flyer maker gets the same facts a
+            # customer's order gives it: with only business, phone and order, the button was "none", and
+            # the prompt's rule "phone number only if the button is Call now" rightly left the phone off.
+            from .orders import details
+
+            d, _ = details({**case["order"], "business": case["business"], "phone": case["phone"]}, None)
             bad = check_flyer(case, remake.remake(d))
             failed += bool(bad)
             log.info("%s  flyer: %s%s", "FAIL" if bad else "ok  ", case["name"], f" ({'; '.join(bad)})" if bad else "")
