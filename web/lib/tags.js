@@ -57,6 +57,11 @@ export const TAGS = {
     tone: 'warn',
     what: 'Someone pressed "Pause conversation" to call them. The bot sends nothing to this lead (no replies, no nudges, no emails) until someone presses "Resume bot". Kept out of Needs you.',
   },
+  'ai-buying-sign': {
+    label: 'Ready to buy',
+    tone: 'good',
+    what: 'They asked the price or how it works, picked a flyer, asked to see theirs, or gave an email. They sit at the top of Call now: pause the conversation and call them. Remove the tag once you have.',
+  },
   'taken-care-of': {
     label: 'Taken care of',
     tone: '',

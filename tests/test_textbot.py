@@ -1058,12 +1058,13 @@ def test_is_this_michael_is_asked_again_not_handed_over():
     assert '"Is this Michael?"' in tb.FIRST_ANSWER and "is them, not asks_back" in tb.FIRST_ANSWER
 
 
-def test_a_soft_no_gets_a_curious_question_not_a_goodbye():
-    """Guy Wita Truck, 2026-12-12: "I run my own socials. But I appreciate you taking the time" got a
-    goodbye. Thomas: not a blunt no, ask something like "how's that going?" to keep it going."""
+def test_a_soft_no_gets_a_warm_goodbye_not_a_question():
+    """Guy Wita Truck, 2026-12-12, got a curious question after a soft no. Thomas changed that on 2026-12-15
+    (bot review item 8): the bot finds who is interested and he calls them, so a kind no is closed warmly
+    with no question (The UnSpa Skin Renewal Studio got "What kind of posts have they responded to best?")."""
     for warm in (True, False):
         told = tb.instructions("Guy Wita Truck", intro=True, warm=warm)
-        assert "A SOFT NO is different" in told and "how's that\nbeen going for you?" in told
+        assert "A SOFT NO is a no too" in told and "with NO question" in told and "how's that" not in told
 
 
 def test_offering_the_examples_is_not_a_promised_follow_up():

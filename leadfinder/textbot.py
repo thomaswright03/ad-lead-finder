@@ -1385,6 +1385,14 @@ def small_talk_used(texts: list[tuple[str, str]], campaign: str | None = None) -
     return len(after_no) >= 1 or len(asked) >= (SMALL_TALK_MAX if campaign in ("fbad", "fbad2", "fbad3") else SMALL_TALK_MAX_WARM)
 
 
+def polite_no_question(texts: list[tuple[str, str]], r) -> bool:
+    """Our reply to their no asks a question, and they had already been offered something (the examples,
+    the samples, a flyer): the question goes, so the no is closed instead of chatted on."""
+    if not r.text or r.order or r.redirect or r.later or r.offer or r.pitch or not QUESTION.search(r.text):
+        return False
+    return any(d == "out" and (OFFERED.search(b) or OFFER_SENT.search(b)) for d, b in texts[:-1])
+
+
 def without_questions(text: str) -> str:
     """The reply without its question sentences: what is left of a small-talk text once the questions are used up."""
     kept = [x.strip() for x in re.split(r"(?<=[.!?])\s+", text or "") if x.strip() and "?" not in x]
@@ -1776,6 +1784,14 @@ def send_nudges(db, done: dict, status: str, *, phone: str = "", nudge=None, ask
         if stage == 1 and ours and texts[-1][0] == "out" and pack_ask(ours[-1]) and not nudge and quiet_order(db, lead_id, business, texts, status, last_id, ask):
             done["orders"] += 1
             continue
+        said = next((b for d, b in reversed(texts) if d == "in"), "")
+        if said and SAYS_NO.search(said) and not BARE_ACK.match(said.strip()):
+            # Their last word was a no that came before this was caught (The Copper Phoenix said "probably not
+            # at this time" on 2026-12-14 and still got "Hey no rush. Want me to send over a few examples?").
+            tag(db, lead_id, "ai-followups-stopped")
+            note(db, lead_id, f'AI stopped follow-ups: their last text was a no ("{said[:300]}"), so no nudge was sent.')
+            done["nudges_skipped"] += 1
+            continue
         later = "" if nudge else agreed_later(db, lead_id)
         if later == "wait":  # they named a day and it is not here yet (NEED_NUDGE leaves these out; kept as a backstop)
             continue
@@ -1787,6 +1803,78 @@ def send_nudges(db, done: dict, status: str, *, phone: str = "", nudge=None, ask
             tag(db, lead_id, "ai-followups-stopped")
             note(db, lead_id, f"AI stopped follow-ups, so follow-up #{stage} wasn't sent{f' ({n.why})' if n.why else ''}.")
             done["nudges_skipped"] += 1
+
+
+def write_openers(db, done: dict, status: str, phone: str = "") -> None:
+    """Text 1 for every lead tagged as having said yes on a call and never texted (NEED_HELLO)."""
+    for lead_id, business in db.execute(NEED_HELLO, {"phone": phone, "limit": MAX_OPENERS}).fetchall():
+        save_draft(db, lead_id, "hello", hello(business), status)
+        done["openers"] += 1
+
+
+def write_paid(db, done: dict, status: str, phone: str = "") -> None:
+    """An order taken by text was paid: one fixed confirmation, and the lead is tagged when it goes out."""
+    for lead_id, oid, email, package in db.execute(NEED_PAID, {"phone": phone, "limit": MAX_REPLIES}).fetchall():
+        with atomic(db):  # the confirmation and the mark that it was written, or neither
+            db.execute(
+                "insert into bot_drafts (lead_id, kind, body, status, after) values (%s, 'paid', %s, %s, %s)",
+                (
+                    lead_id,
+                    paid_text(email, package, is_spanish(" ".join(b for d, b in thread(db, lead_id) if d == "in"))),
+                    status,
+                    json.dumps({"note": f"Order {oid} was paid on the pay link. The flyer is being made."}),
+                ),
+            )
+            db.execute("update orders set data = data || %s::jsonb where id = %s", (json.dumps({"textConfirmed": "written"}), oid))
+        done["paid"] += 1
+
+
+def give_up_stuck_samples(db, done: dict, phone: str = "") -> None:
+    """Sample jobs that crashed twice get the made-up examples now (samples.give_up_stuck). Not in a one-lead run."""
+    from . import samples  # not at the top: samples imports the flyer maker
+
+    if not phone and (n := samples.give_up_stuck(db)):
+        done["samples_given_up"] = n
+
+
+def answered_meanwhile(texts: list[tuple[str, str]], done: dict) -> bool:
+    """Our text went out after theirs since this run's list was read: the samples text, say (Eternal Beauty
+    Aesthetic, 2026-12-15: "Mucho gusto" at 2:38 PM, her samples at 2:40 PM, and the AI, shown the samples
+    as the last text, handed her to a person as "already answered". Her price question two minutes later
+    then sat for 7 hours. Martins Door Sales, Dulcea Slices AZ, TEMPE SALON STUDIOS and Tile and LVP
+    installations the same). Nothing to answer, so nothing is done."""
+    if texts and texts[-1][0] == "in":
+        return False
+    done["already_answered"] = done.get("already_answered", 0) + 1
+    return True
+
+
+def wait_for_samples(db, lead_id: int, done: dict) -> None:
+    """A Campaign 3.0 lead waits for its samples: no reply, but a samples text that was held, or never
+    asked for, is sent or asked for now (samples.revive)."""
+    from . import samples
+
+    log.info("lead %s waits for its sample flyers: no reply", lead_id)
+    done["waiting_for_samples"] = done.get("waiting_for_samples", 0) + 1
+    if how := samples.revive(db, lead_id):
+        note(db, lead_id, "Their sample flyers had not gone out, so " + ("the held samples text was sent." if how == "sent" else "they were asked for again."))
+        done["samples_revived"] = done.get("samples_revived", 0) + 1
+
+
+def closed_polite_no(db, lead_id: int, texts: list[tuple[str, str]], r: Reply, last_id: int, done: dict) -> bool:
+    """A no to what we offered gets one friendly line and no question (Thomas, 2026-12-15: the bot finds who
+    is interested and he calls them. The UnSpa Skin Renewal Studio: "No thank you. I'm sure they are great for
+    someone, they are not a fit for my brand" got "What kind of posts have they responded to best?"). The
+    question is cut from the reply; True when nothing was left, so the lead was closed with no reply."""
+    last = texts[-1][1]
+    if not (stops_nudges(last, r) and polite_no_question(texts, r)):
+        return False
+    r.text = without_questions(r.text or "")
+    if r.text:
+        return False
+    close_quietly(db, lead_id, last_id, last, "closed")
+    done["no_answer_needed"] = done.get("no_answer_needed", 0) + 1
+    return True
 
 
 def work(db, *, ask=ask_claude, nudge=None, check=ask_handoff, phone: str = "", read=None) -> dict:
@@ -1809,28 +1897,16 @@ def work(db, *, ask=ask_claude, nudge=None, check=ask_handoff, phone: str = "", 
     if read:
         done["first_answers"] = read_answers(db, read=read, phone=phone)
     status = "queued" if m == "on" else "draft"
-    for lead_id, business in db.execute(NEED_HELLO, {"phone": phone, "limit": MAX_OPENERS}).fetchall():
-        save_draft(db, lead_id, "hello", hello(business), status)
-        done["openers"] += 1
+    write_openers(db, done, status, phone)
 
-    # An order taken by text was paid: one fixed confirmation, and the lead is tagged when it goes out.
-    for lead_id, oid, email, package in db.execute(NEED_PAID, {"phone": phone, "limit": MAX_REPLIES}).fetchall():
-        with atomic(db):  # the confirmation and the mark that it was written, or neither
-            db.execute(
-                "insert into bot_drafts (lead_id, kind, body, status, after) values (%s, 'paid', %s, %s, %s)",
-                (
-                    lead_id,
-                    paid_text(email, package, is_spanish(" ".join(b for d, b in thread(db, lead_id) if d == "in"))),
-                    status,
-                    json.dumps({"note": f"Order {oid} was paid on the pay link. The flyer is being made."}),
-                ),
-            )
-            db.execute("update orders set data = data || %s::jsonb where id = %s", (json.dumps({"textConfirmed": "written"}), oid))
-        done["paid"] += 1
+    write_paid(db, done, status, phone)
 
+    give_up_stuck_samples(db, done, phone)
     trained = None  # the owner's Training replies, read once per run and only when there is a reply to write
     for lead_id, business, last_id, waited in db.execute(NEED_REPLY, {"phone": phone, "limit": MAX_REPLIES}).fetchall():
         texts = thread(db, lead_id)
+        if answered_meanwhile(texts, done):
+            continue
         last = texts[-1][1]
         quiet_how = needs_no_answer(texts)
         if quiet_how:
@@ -1851,8 +1927,7 @@ def work(db, *, ask=ask_claude, nudge=None, check=ask_handoff, phone: str = "", 
         # refused, they went to Needs you, and their samples then waited as a draft instead of going out).
         own_fault = (r.handoff or "").startswith(BLOCKED) or r.handoff in (NO_ANSWER, COULD_NOT_RUN)
         if quiet and (not r.handoff or own_fault):
-            log.info("lead %s waits for its sample flyers: no reply", lead_id)
-            done["waiting_for_samples"] = done.get("waiting_for_samples", 0) + 1
+            wait_for_samples(db, lead_id, done)
             continue
         if r.handoff == COULD_NOT_RUN and float(waited or 0) < GIVE_UP_AFTER_HOURS:
             # Our own breakdown, not something the lead said: the next run tries again.
@@ -1899,6 +1974,8 @@ def work(db, *, ask=ask_claude, nudge=None, check=ask_handoff, phone: str = "", 
         if r.text and not (r.pitch or r.offer) and "?" in r.text and about.get("intro") and small_talk_used(texts, about.get("campaign")):
             counted = end_small_talk(db, lead_id, r, status, last_id, last)
             done[counted] = done.get(counted, 0) + 1
+            continue
+        if closed_polite_no(db, lead_id, texts, r, last_id, done):
             continue
         if stops_nudges(last, r):  # they may still text, but no more nudges
             tag(db, lead_id, "ai-followups-stopped")

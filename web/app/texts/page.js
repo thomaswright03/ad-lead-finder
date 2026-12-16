@@ -38,6 +38,7 @@ import { OUTCOMES, STATUSES } from '@/lib/outcomes';
 import { leadsAt, pipelineCounts } from '@/lib/pipeline';
 import { STEP_NAMES } from '@/lib/pipelineWords';
 import { CARED_TAG, inNeedsYou, NEEDS_PERSON, PAUSED_TAG, tagsOf } from '@/lib/tags';
+import { BUYING_TAG } from '@/lib/buyingSign';
 import { CODE, filled } from '@/lib/templates';
 import { codeOf } from '@/lib/people';
 import { tenDigits, twilioOn } from '@/lib/twilio';
@@ -54,6 +55,8 @@ const TABS = { unread: 'Unread', all: 'All', starred: 'Starred', needs: 'Needs y
 // "Showing interest" (Thomas, 2026-12-16: text 20, wait 10 minutes, call the ones showing interest):
 // they answered the bot in the last day, and nothing says no, stop or already bought. Most replies first.
 const HOT_HOURS = 24;
+// A buying sign (lib/buyingSign.js) keeps them in Call now for a week, at the top, until called or sold.
+const READY_HOURS = 24 * 7;
 const NOT_HOT = ['ai-opted-out', 'ai-closed', 'ai-order-placed'];
 const DONE_STATUSES = ['sold', 'do_not_call', 'not_interested', 'bad_number'];
 
@@ -148,10 +151,11 @@ export default async function TextsPage({ searchParams }) {
   for (const r of all) {
     r.needs = sales ? inNeedsYou(r.tags.filter((t) => t === 'ai-needs-human' || t === CARED_TAG || t === PAUSED_TAG)) : inNeedsYou(r.tags);
     r.paused = r.tags.includes(PAUSED_TAG);
+    r.ready = r.tags.includes(BUYING_TAG);
     r.hot =
       Boolean(r.lead_id) &&
       r.replies > 0 &&
-      Date.now() - new Date(r.replied_at).getTime() < HOT_HOURS * 3_600_000 &&
+      Date.now() - new Date(r.replied_at).getTime() < (r.ready ? READY_HOURS : HOT_HOURS) * 3_600_000 &&
       !r.tags.some((/** @type {string} */ t) => NOT_HOT.includes(t)) &&
       !DONE_STATUSES.includes(r.lead_status);
     r.locked = locked.has(Number(r.lead_id));
@@ -173,7 +177,7 @@ export default async function TextsPage({ searchParams }) {
   if (tab === 'hot')
     rows.sort(
       (/** @type {any} */ a, /** @type {any} */ b) =>
-        Number(a.paused) - Number(b.paused) || b.replies - a.replies || new Date(b.replied_at).getTime() - new Date(a.replied_at).getTime(),
+        Number(a.paused) - Number(b.paused) || Number(b.ready) - Number(a.ready) || b.replies - a.replies || new Date(b.replied_at).getTime() - new Date(a.replied_at).getTime(),
     );
   const href = (over) => {
     const p = new URLSearchParams({
@@ -315,6 +319,11 @@ export default async function TextsPage({ searchParams }) {
                       {tab === 'hot' && r.hot && (
                         <span className="tag hot-chip" title="Texts they sent us">
                           {r.replies} {r.replies === 1 ? 'reply' : 'replies'} · {when(r.replied_at)}
+                        </span>
+                      )}
+                      {r.ready && !r.paused && (
+                        <span className="tag good" title="They asked the price or how it works, picked a flyer, or gave an email: call them">
+                          Ready to buy
                         </span>
                       )}
                       {r.paused && <span className="tag paused-chip">Paused</span>}
