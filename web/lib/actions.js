@@ -25,6 +25,7 @@ import { sql, today } from './db';
 import { parseList } from './importLeads';
 import { callOrderData, callOrderSummary, callPackage, newOrderId, orderNo, payLink, payLinkText, readCallOrder } from './callOrder';
 import { samplesFor } from './phoneSignup.js';
+import { ownFlyerProblem } from './ownFlyer.js';
 import { CHANGING_WORDS, isBusy } from './flyerEdit.js';
 import { callOrderMail, mailCustomer, mailOwner, mailPerson, payLinkMail } from './mail';
 import { cleanEmail, isEmail } from './emailWords.js';
@@ -268,7 +269,18 @@ export async function buyNow(_prev, form) {
   // The master switch: no new order and no pay-link email while everything is paused (round 2, issue 2).
   if (await paused().catch(() => true)) return { error: PAUSED_WORDS, values };
   if (!id) return { error: 'This lead could not be found. Reload the page.', values };
-  const fromSamples = phoneSignup && values.sample && values.sample !== 'none';
+  // A finished flyer picked from the owner's computer (lib/ownFlyer.js): delivered as it is when they pay.
+  const ownFile = phoneSignup && values.sample === 'file';
+  /** @type {Buffer | null} */
+  let ownData = null;
+  if (ownFile) {
+    const file = /** @type {any} */ (form.get('flyer_file'));
+    const bad = ownFlyerProblem(file, file && typeof file.slice === 'function' ? new Uint8Array(await file.slice(0, 12).arrayBuffer()) : new Uint8Array());
+    if (bad) return { error: bad, field: 'sample', values };
+    ownData = Buffer.from(await file.arrayBuffer());
+    if (!String(form.get('service') || '').trim()) form.set('service', 'As on the finished flyer');
+  }
+  const fromSamples = phoneSignup && !ownFile && values.sample && values.sample !== 'none';
   // Bought from their samples: the flyer is already made, so "what it advertises" is not asked.
   if (fromSamples && !String(form.get('service') || '').trim()) form.set('service', 'As on the sample flyer they picked');
   const read = readCallOrder(form);
@@ -300,10 +312,14 @@ export async function buyNow(_prev, form) {
     data.phoneSignup = true;
     // The flyer run delivers these samples unstamped instead of making new ones (leadfinder/orders.py from_samples).
     if (samples.length) data.samples = samples;
+    if (ownData) data.ownVideo = true;
   }
   let number = recent?.number ?? null;
   if (!recent) {
     [{ number }] = await sql`insert into orders (id, status, data) values (${data.id}, 'unpaid', ${sql.json(data)}) returning number`;
+    if (ownData) {
+      await sql`insert into order_files (order_id, kind, name, media_type, data) values (${data.id}, 'own', 'flyer.mp4', 'video/mp4', ${ownData})`;
+    }
     await sql`update leads set email = ${data.email}, updated_at = now() where id = ${id} and coalesce(email, '') = ''`;
   }
   const link = payLink(data.id);
