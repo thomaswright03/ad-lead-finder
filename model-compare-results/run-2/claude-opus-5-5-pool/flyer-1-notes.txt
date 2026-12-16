@@ -1,0 +1,74 @@
+MOTION: a3
+CAPTION: Your backyard has a swamp. Let's turn it back into a pool.
+
+Green water means the algae moved in.
+Desert Shade Pool Care does weekly pool cleaning in Mesa.
+Call or text for weekly service.
+
+Tap Call now: (602) 555-0142
+
+The link below goes to our website. The link with the promo code is in our bio.
+
+#MesaAZ #Mesa #PoolCleaning #PoolService #WeeklyPoolService #GreenPool #PoolAlgae #ArizonaPools #PoolCare #WinterPoolCare
+
+REVIEW: website: none of 3 passed: None of the three is a photo: each is the same green text graphic ('GREEN POOL? WE CAN HELP!'), so none shows the problem or their finished work.; round 1: picked 5 of 10 (https://www.pexels.com/photo/view-of-autumnal-leaves-floating-in-a-dirty-swimming-pool-15185306/): A real backyard pool with dark green-tinged water and dead leaves in it, which shows the neglected 'swamp' problem the headline jokes about, and the ladder and pool edge make it easy to read.; pass 1: REVIEW: FIXED — the bottom ~340px of the flyer was a flat black block hiding the green pool water (checklist point 1), so I changed only the dark gradient in `#shade`: it stays dark behind the text (about 48–80% down) and fades to 0.2 at the bottom so the photo shows again; I didn't re-render, so th; pass 2: REVIEW: OK. I checked the render against all ten checklist points and changed nothing: the green water shows clearly, the bold headline font loaded and its lines fill the width, there is no text in the top 250px or bottom 340px, nothing overlaps, and the facts and the "Call now" button with the phon
+
+NOTES: PROBLEMS: A1, A5, C1, D1, D2, E2, E3, F3
+
+I saved the flyer as `./flyer.html` in the Poster look, the photo candidates as `./photos.json` and the caption as `./caption.txt`. I haven't rendered the flyer and checked it by eye. The background photo hasn't been picked yet, so the flyer only works once a `photo.jpg` is in the folder.
+
+## 1. The problem and the photos
+**The customer's problem is:** "My pool turned green and murky, and nobody can swim in it."
+**The one picture that shows that moment is:** a backyard pool full of green, murky water.
+
+The ad had no real photos, so the flyer uses `photo.jpg`, which the grading step picks from these candidates (best first):
+- **Openverse searches:** "green swimming pool", "algae backyard pool", "murky pool water", "cloudy green pool"
+- **First choice for the background:** https://www.pexels.com/photo/view-of-autumnal-leaves-floating-in-a-dirty-swimming-pool-15185306/ (Arthur Shuraev): dirty backyard pool with dark water and floating leaves
+- https://www.pexels.com/photo/green-water-in-the-swimming-pool-8680882/ (Ksu Eli Studio): pool water with a green tint
+- https://www.pexels.com/photo/shadow-of-palm-trees-on-swimming-pool-surface-30137576/ (Tiarra Sorte): a clean turquoise pool with palm shadows, if a "fixed pool" shot is preferred
+- Also listed: 28114811 (Roy Musttang), 10119093 (Czapp Arpad), 5028848 (Neverland Photos)
+
+## 2. Tags it fixes
+- **A1** (phone number is the biggest thing): the phone is now a small line under "Tap Call now".
+- **A5** (five stacked text blocks of the same size): there's now a clear order of size: hook, then the WEEKLY tag, then the footer.
+- **C1** (no offer): this isn't fully fixed. The order form gave no price or deal, so the tag says **WEEKLY** ("Pool cleaning in Mesa"), which comes from their own ad. A real number still needs to come from the owner.
+- **D1** (weak hook): "GREEN POOL? WE CAN HELP!!" is replaced by a joke about the customer's green pool.
+- **D2** (empty slogan): "We can help!!" is replaced by a concrete line: "Green water means the algae moved in."
+- **E2** (nothing real shown): a flat green box is replaced by a real photo of a neglected pool.
+- **E3** (no picture of the problem): pool cleaning is a visual trade. There are no real before/after photos, so the single problem photo stands in for them.
+- **F3** (business name missing from the image): "Desert Shade Pool Care" and "Mesa" are now in the footer.
+- **G1** was already fine: the button is "Call now" and the flyer says "Tap Call now".
+- **F1/F2** (page fixes for the owner): I couldn't check the profile picture from the screenshot. The page name matches the brand.
+
+## 3. Hook ideas
+1. **Your backyard has a swamp.** ← USED. It's funny and clear in two seconds. The punch word "swamp" rolls through "LAKE?" and "BOG?" first.
+2. Nobody's cannonballing into that. (funny)
+3. Your pool is growing a side salad. (funny)
+4. The frogs signed a lease. (the unexpected one)
+5. Green water. Brown deck chairs. Blue nothing.
+
+## 4. Caption (saved to `caption.txt`)
+> Your backyard has a swamp. Let's turn it back into a pool.
+>
+> Green water means the algae moved in.
+> Desert Shade Pool Care does weekly pool cleaning in Mesa.
+> Call or text for weekly service.
+>
+> Tap Call now: (602) 555-0142
+>
+> The link below goes to our website. The link with the promo code is in our bio.
+>
+> #MesaAZ #Mesa #PoolCleaning #PoolService #WeeklyPoolService #GreenPool #PoolAlgae #ArizonaPools #PoolCare #WinterPoolCare
+
+## 5. To confirm with the owner
+**ASK THE CUSTOMER:**
+- **Price:** none was given, so the flyer shows no price. A real number like "from $X/week" would make the ad much stronger.
+- **Deal:** none was given, so there's no deal and no deadline on the flyer or in the caption.
+- **Website:** none was given, so the footer shows only the area. The required caption line still mentions "our website", which won't be true until they have one.
+- **Promo code:** none was given, but the caption line says "The link with the promo code is in our bio." They need a code, or that line should be cut.
+- **Notes:** none were given.
+
+**Made up or taken from their own ad:**
+- "WEEKLY" and "Call or text us" come from their caption ("Weekly service available, call or text").
+- The flyer says only "Mesa". Their original ad also listed Gilbert and Chandler, but the order form says Mesa only.
+- The sub-line "keeps it from coming back" is mild marketing copy and should be OK'd.
