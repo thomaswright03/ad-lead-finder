@@ -298,7 +298,7 @@ def render(html: str | Path, png: str | Path, wait_ms: int = 2500) -> bool:
 # The read, write and shell fence around a Claude process lives in leadfinder/fence.py (the screenshot
 # reader uses it too). Kept importable from here for the tests and older callers.
 def _claude(command: str, prompt: str, tmp: str, env: dict, model: str | None, timeout: int, feature: str = "flyer"):
-    from .pins import FLYER_MODEL
+    from .pins import FLYER_MODEL, PHOTO_MODEL
 
     cmd = [
         command,
@@ -311,7 +311,7 @@ def _claude(command: str, prompt: str, tmp: str, env: dict, model: str | None, t
         "--settings",
         deny_settings(),
         "--model",
-        model or FLYER_MODEL,
+        model or (PHOTO_MODEL if feature == "flyer photo" else FLYER_MODEL),
         "--output-format",
         "json",
     ]  # pinned in claude.json
