@@ -34,7 +34,7 @@ jobs:
     timeout-minutes: 15
     services:
       postgres:
-        image: postgres:16
+        image: public.ecr.aws/docker/library/postgres:16
         env: { POSTGRES_PASSWORD: postgres, POSTGRES_DB: test }
         ports: ["5432:5432"]
         options: --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 5s --health-retries 10
@@ -93,7 +93,7 @@ jobs:
         app: [web, site]
     services:
       postgres:
-        image: postgres:16
+        image: public.ecr.aws/docker/library/postgres:16
         env: { POSTGRES_PASSWORD: postgres, POSTGRES_DB: test }
         ports: ["5432:5432"]
         options: --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 5s --health-retries 10
@@ -131,7 +131,7 @@ jobs:
       image: mcr.microsoft.com/playwright:v1.65.2-noble
     services:
       postgres:
-        image: postgres:16
+        image: public.ecr.aws/docker/library/postgres:16
         env: { POSTGRES_PASSWORD: postgres, POSTGRES_DB: e2e }
         ports: ["5432:5432"]
         options: --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 5s --health-retries 10
