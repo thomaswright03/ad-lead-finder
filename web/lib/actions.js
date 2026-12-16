@@ -60,7 +60,7 @@ import { after } from 'next/server';
 import { checkPin } from './pin';
 import { VIEWING_BLOCKED } from './viewRules';
 import { deleteOld, GROUPS } from './records';
-import { addNote, addTag, CARED_TAG, cleanTag, NEEDS_PERSON, PAUSED_TAG, removeTag, tagFromLabel, tagsOf } from './tags';
+import { addNote, addTag, CARED_TAG, cleanTag, NEEDS_PERSON, NOT_INTERESTED_TAG, PAUSED_TAG, removeTag, tagFromLabel, tagsOf } from './tags';
 import { leadByPhone } from './texts';
 import { tenDigits } from './twilio';
 import { isTestPhone, MAX_TEST_PHONES, readTestPhones, saveTestPhones } from './testNumbers';
@@ -68,6 +68,7 @@ import { MAX_SHOT_PHONES, deleteOldScreenshots, readShotPhones, saveShotPhones }
 import { recoverLostScreenshots } from './recoverShots';
 import { knowThem } from './knowThem';
 import { logged } from './log.js';
+import { markNotInterested, unmarkNotInterested } from './notInterested';
 import { PAUSED_WORDS, paused } from './settings';
 import { acting, leadGuard, lockGuard, needsYouGuard, salesRefused } from './access';
 import { takeLead } from './closer';
@@ -760,6 +761,34 @@ export async function resumeConversation(/** @type {FormData} */ form) {
   revalidatePath('/', 'layout');
 }
 
+/**
+ * "Not interested" on a conversation (Thomas, 2026-12-16): whoever reads it sees they are not interested
+ * and marks it. Status Not interested, nothing more sent, out of Call now, Needs you and Call today
+ * (lib/notInterested.js). The owner and partners, like Pause conversation.
+ */
+export async function markNotInterestedAction(/** @type {FormData} */ form) {
+  const me = await requireAuth();
+  if (await salesRefused()) return;
+  const id = Number(form.get('lead_id'));
+  if (!id || (await lockGuard({ id }))) return;
+  const by = await who();
+  const done = await markNotInterested(id, by);
+  if (done === 'marked' && !me.viewing && (await acting()).level === 'partner') await logPartner(me.name, `Marked lead ${id} not interested`);
+  revalidatePath('/', 'layout');
+}
+
+/** Undo for "Not interested": the lead goes back to the status it had, nudges on again if they were on. */
+export async function undoNotInterestedAction(/** @type {FormData} */ form) {
+  const me = await requireAuth();
+  if (await salesRefused()) return;
+  const id = Number(form.get('lead_id'));
+  if (!id || (await lockGuard({ id }))) return;
+  const by = await who();
+  const undone = await unmarkNotInterested(id, by);
+  if (undone && !me.viewing && (await acting()).level === 'partner') await logPartner(me.name, `Took back Not interested on lead ${id}`);
+  revalidatePath('/', 'layout');
+}
+
 /** Gives a lead back to the bot after you dealt with whatever it stopped for. */
 export async function releaseHold(form) {
   await requireAuth();
@@ -948,6 +977,12 @@ export async function removeLeadTag(form) {
   // Lifting a number's STOP record is the owner's call, not a caller's (security check round 3, issue 11).
   if (tag === 'ai-opted-out') await requireOwner();
   const by = await who();
+  // Taking "Marked not interested" off by its tag is the same as Undo: the status goes back too.
+  if (tag === NOT_INTERESTED_TAG) {
+    await unmarkNotInterested(id, by);
+    revalidatePath('/', 'layout');
+    return;
+  }
   if ((await removeTag(id, tag)) && tag.startsWith('ai-')) await addNote(id, `${by} removed the ${tag} tag.`, { by });
   if (tag === 'ai-needs-human' && (await botMode()) !== 'off') await startBotRun();
   revalidatePath('/', 'layout');

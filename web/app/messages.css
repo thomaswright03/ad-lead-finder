@@ -258,3 +258,9 @@
 /* The business name keeps room beside Pause, Call and the lead's time: the row wraps instead. */
 .inbox-thread .pane-head { flex-wrap: wrap; row-gap: var(--space-2); }
 .inbox-thread .pane-head h2 { min-width: 8em; }
+
+/* Not interested (Thomas, 2026-12-16): mark a conversation as a no, with Undo on the note it leaves. */
+.btn.not-int-btn { border-color: var(--bad, #dc2626); color: var(--bad, #b91c1c); font-weight: 600; white-space: nowrap; }
+.btn.not-int-btn span { font-size: 0.8em; margin-right: 2px; }
+.btn.not-int-btn:hover { background: color-mix(in srgb, #dc2626 10%, transparent); }
+.notice.not-int-note { border-color: var(--bad, #dc2626); background: color-mix(in srgb, #dc2626 8%, transparent); }

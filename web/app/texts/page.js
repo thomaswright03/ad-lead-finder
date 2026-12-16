@@ -23,6 +23,8 @@ import {
   approveDraft,
   moveToNamedLead,
   pauseConversation,
+  markNotInterestedAction,
+  undoNotInterestedAction,
   releaseHold,
   removeLeadTag,
   rereadLastText,
@@ -37,7 +39,7 @@ import { fmtDate, leadCols, sql, TZ, today } from '@/lib/db';
 import { OUTCOMES, STATUSES } from '@/lib/outcomes';
 import { leadsAt, pipelineCounts } from '@/lib/pipeline';
 import { STEP_NAMES } from '@/lib/pipelineWords';
-import { CARED_TAG, inNeedsYou, NEEDS_PERSON, PAUSED_TAG, tagsOf } from '@/lib/tags';
+import { CARED_TAG, inNeedsYou, NEEDS_PERSON, NOT_INTERESTED_TAG, PAUSED_TAG, tagsOf } from '@/lib/tags';
 import { BUYING_TAG } from '@/lib/buyingSign';
 import { CODE, filled } from '@/lib/templates';
 import { codeOf } from '@/lib/people';
@@ -188,6 +190,8 @@ export default async function TextsPage({ searchParams }) {
         Number(a.paused) - Number(b.paused) || Number(b.ready) - Number(a.ready) || b.replies - a.replies || new Date(b.replied_at).getTime() - new Date(a.replied_at).getTime(),
     );
   // Priority rank: the most texts they sent the bot first, then the newest reply (both counted in the list's one read).
+  // Marked Not interested by hand: off the Priority rank (it is a list of who to call).
+  if (ranked) rows.splice(0, rows.length, ...rows.filter((/** @type {any} */ r) => !r.tags.includes(NOT_INTERESTED_TAG) || r.phone === open));
   if (ranked) rows.sort((/** @type {any} */ a, /** @type {any} */ b) => b.replies - a.replies || new Date(b.replied_at || 0).getTime() - new Date(a.replied_at || 0).getTime());
   const href = (over) => {
     const p = new URLSearchParams({
@@ -406,6 +410,23 @@ export default async function TextsPage({ searchParams }) {
                     </button>
                   </form>
                 )}
+                {/* Not interested (Thomas, 2026-12-16): they said no in the conversation, so mark it and stop everything. */}
+                {lead &&
+                  !ro &&
+                  !blocked &&
+                  (level === 'owner' || partner) &&
+                  !tags.includes(NOT_INTERESTED_TAG) &&
+                  !['not_interested', 'sold', 'do_not_call'].includes(lead.status) && (
+                    <form action={markNotInterestedAction}>
+                      <input type="hidden" name="lead_id" value={lead.id} />
+                      <button
+                        className="btn not-int-btn"
+                        title="Status Not interested: no more texts, nudges or emails, and out of Call now, Needs you and Call today. You can undo it."
+                      >
+                        <span aria-hidden="true">✕</span> Not interested
+                      </button>
+                    </form>
+                  )}
                 {!blocked && !lateCall && !viewOnly && (
                   <a className="btn" href={`tel:+1${open}`}>
                     Call
@@ -497,6 +518,16 @@ export default async function TextsPage({ searchParams }) {
                   </form>
                 )}
                 {!blocked && !lead && !named && <p className="muted">This number is not one of your leads, so you can read it but not reply from here.</p>}
+                {lead && tags.includes(NOT_INTERESTED_TAG) && (
+                  <form action={undoNotInterestedAction} className="notice row not-int-note">
+                    <input type="hidden" name="lead_id" value={lead.id} />
+                    <span className="grow">
+                      <b>Marked not interested.</b> Nothing more is sent to {lead.business}, and they are out of Call now, Needs you and Call today. If they text again the bot
+                      still answers.
+                    </span>
+                    {!ro && (level === 'owner' || partner) && <button className="btn">Undo</button>}
+                  </form>
+                )}
                 {!blocked && lead && tags.includes(PAUSED_TAG) && (
                   <form action={resumeConversation} className="notice row paused-note">
                     <input type="hidden" name="lead_id" value={lead.id} />

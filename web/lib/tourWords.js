@@ -327,7 +327,7 @@ const GUIDE = [
           'Type in the box at the bottom and tap Send text, or start from “Use one of your scripts”.',
           'Salespeople text only their own leads, once the bot has handed them over (Needs you).',
         ],
-        tip: 'A green Bot chip means the bot is handling that conversation. The owner or a partner can text into it with Step in? Their text stops the bot there. Pause conversation stops it at once without a text; Resume bot hands it back.',
+        tip: 'A green Bot chip means the bot is handling that conversation. The owner or a partner can text into it with Step in? Their text stops the bot there. Pause conversation stops it at once without a text; Resume bot hands it back. Not interested marks a no: nothing more is sent, and Undo takes it back.',
         only: ['owner', 'partner'],
       },
       {
