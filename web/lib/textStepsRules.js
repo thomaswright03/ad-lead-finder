@@ -139,6 +139,12 @@ export const CAMPAIGNS = [
     what: 'A picture of their own ad, "Is this your facebook (or Craigslist) ad?", then three sample flyers made for their business',
     points: AD3_POINTS,
   },
+  {
+    key: 'fbad5',
+    label: 'Facebook Campaign 5.0',
+    what: 'The same as 3.0 (their ad, "Is this your facebook (or Craigslist) ad?", then three sample flyers made for their business); the auto "I know them" sends it',
+    points: AD3_POINTS,
+  },
 ];
 /** The campaign for a key from a link or form; anything unknown is the usual one. @param {unknown} key */
 export const campaignOf = (key) => CAMPAIGNS.find((c) => c.key === key) || CAMPAIGNS[0];

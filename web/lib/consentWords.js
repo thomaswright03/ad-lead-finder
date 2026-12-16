@@ -232,8 +232,13 @@ export const AD2_EXAMPLE = 'intro-1.mp4';
  *  3 carries the three with AD3_SAMPLES_TEXT and the stop line; the bot then takes the order. Flyers for
  *  a business that has not paid are made only here, only after their yes, and always stamped. */
 export const AD3_CAMPAIGN = 'fbad3';
+/** Facebook Campaign 5.0 (Thomas, 2026-12-16): the same as 3.0 (their yes gets three sample flyers), with its own
+ *  Results funnel and Bottleneck history; the auto "I know them" sends it. 3.0 stays so its leads keep their funnel. */
+export const AD5_CAMPAIGN = 'fbad5';
+/** Campaigns that send the three sample flyers on a yes. @param {unknown} campaign */
+export const isSamplesCampaign = (campaign) => campaign === AD3_CAMPAIGN || campaign === AD5_CAMPAIGN;
 export const AD3_SAMPLES_TEXT = "I made this flyer for you. Which of the 3 do you like best? If you say stop, I'll leave you alone.";
-export const AD3_SAMPLES_TEXT_ES = 'Le hice este volante. ¿Cuál de los 3 le gusta más? (si dice alto o stop, lo dejo en paz)';
+export const AD3_SAMPLES_TEXT_ES = 'Le hice este volante. ¿Cuál de los 3 le gusta más? Si dice alto o stop, lo dejo en paz.';
 /** When the three could not be made: the three made-up examples instead, so nobody waits for nothing. */
 export const AD3_FALLBACK_TEXT =
   "Here are a few I've made for other businesses. I'd make yours the same way. Which of these do you like best? (if you say stop, I'll leave you alone)";
@@ -241,7 +246,7 @@ export const AD3_FALLBACK_TEXT_ES = 'Aquí tiene unos que hice para otros negoci
 /** Where a lead's own sample flyers are served for Twilio (app/api/sample). */
 export const SAMPLE_PATH = '/api/sample/';
 /** The ad campaigns (all start with a picture of the lead's own ad). @param {unknown} campaign */
-export const isAdCampaign = (campaign) => campaign === AD_CAMPAIGN || campaign === AD2_CAMPAIGN || campaign === AD3_CAMPAIGN;
+export const isAdCampaign = (campaign) => campaign === AD_CAMPAIGN || campaign === AD2_CAMPAIGN || isSamplesCampaign(campaign);
 /** Text 1 of an ad campaign for a lead from this place ('craigslist' or anything else for Facebook).
  *  `picture` false: no picture of their ad goes with it (only a Craigslist lead's can go without one).
  *  @param {string} platform @param {boolean} [spanish] @param {boolean} [picture] */

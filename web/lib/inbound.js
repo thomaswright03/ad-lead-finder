@@ -17,7 +17,7 @@ import {
 } from './consent';
 import {
   AD2_CAMPAIGN,
-  AD3_CAMPAIGN,
+  isSamplesCampaign,
   AD3_NOT_A_CUSTOMER,
   AD3_NOT_A_CUSTOMER_ES,
   asksWhatWeWant,
@@ -351,9 +351,12 @@ async function openFirst({ lead, phone, consent, body, textId, tags, mode, send,
       // Facebook Campaign 3.0 (Thomas, 2026-12-14): their yes gets no text back (Thomas, 7:13 PM: no "Give me a
       // few minutes" text). Their three sample flyers are asked for (lib/samples.js), and the sample run sends
       // them, with the question, as text 2 about ten minutes later.
-      if (intro && own?.campaign === AD3_CAMPAIGN) {
+      if (intro && isSamplesCampaign(own?.campaign)) {
         await askSamples(lead.id);
-        await addNote(lead.id, 'Facebook Campaign 3.0: their three sample flyers are being made. They go out by text in about ten minutes.');
+        await addNote(
+          lead.id,
+          `Facebook Campaign ${own?.campaign === 'fbad5' ? '5.0' : '3.0'}: their three sample flyers are being made. They go out by text in about ten minutes.`,
+        );
         // "who is this?" is a question: it gets who we are now, and the three follow as usual (Faithful Hands, 2026-12-15).
         // A question about what we want ("How can I help you?", "Do you need service?") gets one plain line now
         // (the 12-15 bot review: 3 of 5 stops came right after the samples, from businesses that asked it).

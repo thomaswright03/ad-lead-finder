@@ -15,11 +15,11 @@ export const FIRST_HOUR = 8; // 8 AM
 export const LAST_HOUR = 19; // the 7:01 to 7:59 PM window
 /** Who the bot's sends are from, on the text and the lead's history. Starts with "Bot", so the lead gets no owner. */
 export const AUTO_BY = 'Bot (auto I know them)';
-/** The text campaign the bot's own sends use (Thomas, 2026-12-14 5:45 PM: Facebook Campaign 3.0, three sample
+/** The text campaign the bot's own sends use (Thomas, 2026-12-16: Facebook Campaign 5.0, the same as 3.0 with its own funnel; 12-14 5:45 PM: 3.0, three sample
  *  flyers on their yes; before that 2.0,
  *  Craigslist leads included): text 1 is a picture of the lead's own ad, "Hey, is this your facebook ad?"
  *  or, for a Craigslist lead, "Hey, is this your Craigslist ad?" (lib/knowThem.js). Was 'fbad' from 2026-12-13. */
-export const AUTO_CAMPAIGN = 'fbad3';
+export const AUTO_CAMPAIGN = 'fbad5';
 const TZ = 'America/Phoenix';
 
 /** Only a plain 'on' means on: no row (as shipped), or anything else, is paused. @param {unknown} value */

@@ -1419,10 +1419,10 @@ export async function knowThemAction(_prev, form) {
   const id = Number(form.get('lead_id'));
   if (!id) return { error: 'No lead.' };
   await botTables();
-  // Only Facebook Campaign 3.0 can be started (Thomas, 2026-12-16: every text from here on is Campaign 3.0).
+  // Only Facebook Campaign 3.0 can be started (Thomas, 2026-12-16: every text from here on is Campaign 3.0; 5.0 from the same day, his follow-up).
   // The older campaigns ("Is this COMPANY?", fbad, fbad2) are refused, also from a page left open before the change.
-  if (String(form.get('campaign') || '') !== 'fbad3') return { error: 'Only Facebook Campaign 3.0 can be started now. Reload the page and try again.' };
-  const res = await knowThem(id, await who(), { campaign: 'fbad3' });
+  if (String(form.get('campaign') || '') !== 'fbad5') return { error: 'Only Facebook Campaign 5.0 can be started now. Reload the page and try again.' };
+  const res = await knowThem(id, await who(), { campaign: 'fbad5' });
   revalidatePath('/', 'layout');
   return res;
 }

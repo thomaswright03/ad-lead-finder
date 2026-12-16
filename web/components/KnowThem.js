@@ -3,7 +3,7 @@ import { useActionState, useState } from 'react';
 import { knowThemAction } from '@/lib/actions';
 
 // "I know them" on a lead's card, for the owner only (Thomas, 2026-12-11). Since 2026-12-16 it starts
-// Facebook Campaign 3.0 only (Thomas: "all messages sent from here on forward" are Campaign 3.0); the
+// Facebook Campaign 5.0 only (Thomas, 2026-12-16: 3.0 was "all messages from here on forward"; 5.0 now); the
 // three older campaigns ("Is this COMPANY?", Facebook ad, Facebook Campaign 2.0) can no longer be
 // started. Text 1 is a picture of their own ad with "Hey, is this your facebook ad?" (a Craigslist
 // lead's names Craigslist); on their yes, three sample flyers made for their business (lib/knowThem.js).
@@ -33,7 +33,7 @@ export default function KnowThem({ leadId, business, late, ad2 = null, ad3 = nul
         <button type="button" className="btn know-btn" disabled>
           I know them
         </button>
-        <span className="muted">Not for this lead: there is no picture of their ad to send, and every first text is now Facebook Campaign 3.0.</span>
+        <span className="muted">Not for this lead: there is no picture of their ad to send, and every first text is now Facebook Campaign 5.0.</span>
       </div>
     );
   }
@@ -43,16 +43,16 @@ export default function KnowThem({ leadId, business, late, ad2 = null, ad3 = nul
         <button type="button" className="btn know-btn" onClick={() => setOpen(true)}>
           I know them
         </button>
-        <span className="muted">Facebook Campaign 3.0: see the exact first text, then send it.</span>
+        <span className="muted">Facebook Campaign 5.0: see the exact first text, then send it.</span>
       </div>
     );
   }
   return (
     <form className="know-them confirm" action={action}>
       <input type="hidden" name="lead_id" value={leadId} />
-      <input type="hidden" name="campaign" value="fbad3" />
+      <input type="hidden" name="campaign" value="fbad5" />
       <p>
-        <b>Text {business} this?</b> <span className="muted">(Facebook Campaign 3.0)</span>
+        <b>Text {business} this?</b> <span className="muted">(Facebook Campaign 5.0)</span>
       </p>
       <blockquote className="know-text">{ad2.first}</blockquote>
       <p className="muted">
