@@ -165,8 +165,11 @@ def said_no(db, lead_id: int) -> bool:
     return bool(db.execute("select 1 from lead_tags where lead_id = %s and tag = any(%s) limit 1", (lead_id, sorted(GONE))).fetchone())
 
 
-def queue_text(db, lead_id: int, *, made: bool, spanish: bool) -> None:
-    """The text that carries the three (or the made-up examples), queued when the bot is On, else a draft."""
+def queue_text(db, lead_id: int, *, made: bool, spanish: bool, late: bool = False) -> None:
+    """The text that carries the three (or the made-up examples), queued when the bot is On, else a draft.
+
+    ``late``: it no longer answers something they just said, so it waits for their texting hours like a
+    nudge (web/lib/bot.js sendQueued). Thomas, 2026-12-15: held samples texts went out at 11:43 PM."""
     body = (SAMPLES_TEXT_ES if spanish else SAMPLES_TEXT) if made else (FALLBACK_TEXT_ES if spanish else FALLBACK_TEXT)
     tags = {t for (t,) in db.execute("select tag from lead_tags where lead_id = %s", (lead_id,)).fetchall()}
     if tags & GONE:  # they said stop or no while the three were being made: nothing goes
@@ -174,7 +177,9 @@ def queue_text(db, lead_id: int, *, made: bool, spanish: bool) -> None:
     row = db.execute("select value from bot_settings where key = 'mode'").fetchone()
     # A person has this conversation (they said something the bot must not answer): a draft for them to send or not.
     status = "queued" if row and row[0] == "on" and "ai-needs-human" not in tags else "draft"
-    after = {"sampleFlyers": True} if made else {"pictures": True}
+    after: dict = {"sampleFlyers": True} if made else {"pictures": True}
+    if late:
+        after["late"] = True
     db.execute(
         "insert into bot_drafts (lead_id, kind, body, status, after) values (%s, 'samples', %s, %s, %s::jsonb)",
         (lead_id, body, status, json.dumps(after)),
@@ -222,7 +227,7 @@ def give_up_stuck(db) -> int:
     for (lead_id,) in rows:
         if not said_no(db, lead_id) and not samples_text(db, lead_id):
             post = db.execute("select post_text from leads where id = %s", (lead_id,)).fetchone()
-            queue_text(db, lead_id, made=False, spanish=is_spanish(post[0] if post else ""))
+            queue_text(db, lead_id, made=False, spanish=is_spanish(post[0] if post else ""), late=True)
     return len(rows)
 
 
@@ -235,22 +240,29 @@ def samples_text(db, lead_id: int) -> str:
     return str(row[0]) if row else ""
 
 
-def revive(db, lead_id: int) -> str:
+def revive(db, lead_id: int, *, asked: bool = False) -> str:
     """A lead the bot is waiting on for its samples, with nothing on the way: what was done about it.
 
     Just Woodworks, Cedar & Silk Massage, Splattedby BG and Skin Beautiful (2026-12-15) said yes, went to
     a person, and were given back to the bot about 2 PM. Their samples text had been made a draft (or
     thrown away) while a person had them, and nothing ever sent it, so the bot waited for samples that
-    would never come. Now: a samples text that was held goes out; no job at all asks for one."""
+    would never come. Now: a held samples text is written again in today's words and sent in their texting
+    hours; no job at all asks for one. ``asked``: their last text asks us something (Just Woodworks: "Are you
+    interested in a handmade table currently?"), which the samples text does not answer, so nothing goes
+    and "question" comes back for a person to answer."""
     if samples_text(db, lead_id) or said_no(db, lead_id):
         return ""
     held = db.execute(
-        "select id from bot_drafts where lead_id = %s and kind = 'samples' and status in ('draft', 'dismissed') order by id desc limit 1",
+        "select id, coalesce(after, '{}'::jsonb) from bot_drafts where lead_id = %s and kind = 'samples' and status in ('draft', 'dismissed') order by id desc limit 1",
         (lead_id,),
     ).fetchone()
+    if held and asked:
+        return "question"
     mode = db.execute("select value from bot_settings where key = 'mode'").fetchone()
     if held and mode and mode[0] == "on":
-        db.execute("update bot_drafts set status = 'queued' where id = %s", (held[0],))
+        db.execute("update bot_drafts set status = 'dismissed' where id = %s", (held[0],))
+        post = db.execute("select post_text from leads where id = %s", (lead_id,)).fetchone()
+        queue_text(db, lead_id, made=bool((held[1] or {}).get("sampleFlyers")), spanish=is_spanish(post[0] if post else ""), late=True)
         return "sent"
     job = db.execute("select status from sample_jobs where lead_id = %s", (lead_id,)).fetchone()
     if not job:

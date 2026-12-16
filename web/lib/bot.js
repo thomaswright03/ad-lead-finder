@@ -396,14 +396,17 @@ export async function sendQueued(send = sendSms, wait = 1200) {
   if ((await botMode()) !== 'on') return { sent: 0, why: 'the bot is not switched on', ...(stuck && { stuck }) };
   if (await paused().catch(() => true)) return { sent: 0, why: 'everything is paused', ...(stuck && { stuck }) };
   const now = new Date();
-  const queued = await sql`select d.id, d.kind, l.phone from bot_drafts d join leads l on l.id = d.lead_id
+  const queued = await sql`select d.id, d.kind, d.after, l.phone from bot_drafts d join leads l on l.id = d.lead_id
                            where d.status = 'queued' order by d.id limit 60`;
   let sent = 0;
   let waiting = 0;
   const tests = queued.length ? await testPhones() : []; // your own phones do not wait for morning
   let capped = false;
   for (const d of queued) {
-    if (!ANSWERS.includes(d.kind) && !textingHours(now, d.phone) && !tests.includes(tenDigits(d.phone))) {
+    // A late samples text (held, sent again by the bot) answers nothing they just said: it waits for
+    // their texting hours like a nudge (Thomas, 2026-12-15: five went out at 11:43 PM).
+    const answer = ANSWERS.includes(d.kind) && !d.after?.late;
+    if (!answer && !textingHours(now, d.phone) && !tests.includes(tenDigits(d.phone))) {
       waiting += 1;
       continue;
     }

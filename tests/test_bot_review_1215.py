@@ -97,16 +97,29 @@ def test_in_a_real_run_answered_samples_held_samples_stuck_jobs_and_old_nos():
         # Given back to the bot (Just Woodworks): its samples text was held as a draft while a person had it.
         held, held_phone = lead_with(1, [("out", ASK), ("in", "Hi there. Yes it is.")])
         db.execute("insert into sample_jobs (lead_id, status, attempts) values (%s, 'sent', 1) on conflict (lead_id) do nothing", (held,))
-        db.execute("insert into bot_drafts (lead_id, kind, body, status) values (%s, 'samples', %s, 'draft')", (held, samples.SAMPLES_TEXT))
+        old = "Hey, it's Thomas. I made this flyer for you..."  # held in yesterday's words
+        db.execute("""insert into bot_drafts (lead_id, kind, body, status, after) values (%s, 'samples', %s, 'draft', '{"sampleFlyers": true}')""", (held, old))
         done = tb.work(db, ask=lambda *a, **k: tb.Reply(text="ok"), check=lambda *a, **k: {}, phone=held_phone)
         assert done.get("samples_revived") == 1
-        assert db.execute("select status from bot_drafts where lead_id = %s and kind = 'samples'", (held,)).fetchone()[0] == "queued"
+        body, after = db.execute("select body, after from bot_drafts where lead_id = %s and kind = 'samples' and status = 'queued'", (held,)).fetchone()
+        assert body == samples.SAMPLES_TEXT and after == {"sampleFlyers": True, "late": True}  # today's words, sent in their texting hours
+
+        # Thomas, 2026-12-15 11:54 PM: Parker at Just Woodworks asked "Are you interested in a handmade table
+        # currently?" and got the samples text at 11:43 PM. A question first goes to a person; nothing is sent.
+        asked, asked_phone = lead_with(5, [("out", ASK), ("in", "I'm Parker, the owner and lead craftsman at Just Woodworks. Are you interested in a handmade table currently?")])
+        db.execute("insert into sample_jobs (lead_id, status, attempts) values (%s, 'sent', 1) on conflict (lead_id) do nothing", (asked,))
+        db.execute("""insert into bot_drafts (lead_id, kind, body, status, after) values (%s, 'samples', %s, 'draft', '{"sampleFlyers": true}')""", (asked, old))
+        done = tb.work(db, ask=lambda *a, **k: tb.Reply(text="ok"), check=lambda *a, **k: {}, phone=asked_phone)
+        assert not done.get("samples_revived") and done["handed_over"] == 1
+        assert not db.execute("select 1 from bot_drafts where lead_id = %s and status = 'queued'", (asked,)).fetchone()
+        assert db.execute("select 1 from lead_tags where lead_id = %s and tag = 'ai-needs-human'", (asked,)).fetchone()
 
         # A job that crashed twice (JMS Concrete): the made-up examples go instead.
         stuck, _ = lead_with(2, [("out", ASK), ("in", "Yes")])
         db.execute("insert into sample_jobs (lead_id, status, attempts) values (%s, 'waiting', %s) on conflict (lead_id) do nothing", (stuck, samples.MAX_ATTEMPTS))
         assert samples.give_up_stuck(db) >= 1
-        assert db.execute("select body from bot_drafts where lead_id = %s and kind = 'samples'", (stuck,)).fetchone()[0] == samples.FALLBACK_TEXT
+        body, after = db.execute("select body, after from bot_drafts where lead_id = %s and kind = 'samples'", (stuck,)).fetchone()
+        assert body == samples.FALLBACK_TEXT and after.get("late") is True
         assert samples.give_up_stuck(db) == 0
 
         # Answered meanwhile (Eternal Beauty Aesthetic): their text is followed by ours, so nothing is asked.
