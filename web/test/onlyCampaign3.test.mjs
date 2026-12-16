@@ -30,3 +30,11 @@ test('a Craigslist lead with no ad picture is asked if they have an ad on Craigs
   assert.match(askAgain('Hey, do you have an ad on Craigslist?', 'Thomas Wright', null), /Do you have an ad on Craigslist\?$/);
   assert.match(confusedAgain('Hey, do you have an ad on Craigslist?', 'MOBILE MECHANIC', 'Thomas Wright', null), /I saw your ad on Craigslist/);
 });
+
+// Thomas, 2026-12-16: Campaign 3.0 sends their OWN company's flyers with the SAMPLE stamp, never the
+// made-up examples from the website.
+test('a samples text that would carry the made-up examples is never sent', () => {
+  const bot = readFileSync(new URL('../lib/bot.js', import.meta.url), 'utf8');
+  assert.match(bot, /const generic = draft\.kind === 'samples' && !draft\.after\?\.sampleFlyers;/);
+  assert.match(bot, /if \(generic\) \{\s+await sql`update bot_drafts set status = 'dismissed' where id = \$\{id\}`;/);
+});

@@ -114,12 +114,12 @@ def test_in_a_real_run_answered_samples_held_samples_stuck_jobs_and_old_nos():
         assert not db.execute("select 1 from bot_drafts where lead_id = %s and status = 'queued'", (asked,)).fetchone()
         assert db.execute("select 1 from lead_tags where lead_id = %s and tag = 'ai-needs-human'", (asked,)).fetchone()
 
-        # A job that crashed twice (JMS Concrete): the made-up examples go instead.
+        # A job that used up its tries (JMS Concrete): a person gets the lead; the made-up examples never go (Thomas, 2026-12-16).
         stuck, _ = lead_with(2, [("out", ASK), ("in", "Yes")])
         db.execute("insert into sample_jobs (lead_id, status, attempts) values (%s, 'waiting', %s) on conflict (lead_id) do nothing", (stuck, samples.MAX_ATTEMPTS))
         assert samples.give_up_stuck(db) >= 1
-        body, after = db.execute("select body, after from bot_drafts where lead_id = %s and kind = 'samples'", (stuck,)).fetchone()
-        assert body == samples.FALLBACK_TEXT and after.get("late") is True
+        assert not db.execute("select 1 from bot_drafts where lead_id = %s and kind = 'samples'", (stuck,)).fetchone()
+        assert db.execute("select bot_hold from leads where id = %s", (stuck,)).fetchone()[0] == samples.NOT_MADE
         assert samples.give_up_stuck(db) == 0
 
         # Answered meanwhile (Eternal Beauty Aesthetic): their text is followed by ours, so nothing is asked.

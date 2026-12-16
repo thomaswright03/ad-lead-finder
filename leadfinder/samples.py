@@ -38,6 +38,7 @@ log = logging.getLogger(__name__)
 # A yes that asked who this is gets who we are at once instead (web/lib/inbound.js, whoWeAre).
 SAMPLES_TEXT = "I made this flyer for you. Which of the 3 do you like best? (if you say stop, I'll leave you alone)"
 SAMPLES_TEXT_ES = "Le hice este volante. ¿Cuál de los 3 le gusta más? (si dice alto o stop, lo dejo en paz)"
+# No longer sent (Thomas, 2026-12-16): kept only so older conversations that got it are still recognised.
 FALLBACK_TEXT = "Here are a few I've made for other businesses. I'd make yours the same way. Which of these do you like best? (if you say stop, I'll leave you alone)"
 FALLBACK_TEXT_ES = "Aquí tiene unos que hice para otros negocios. El suyo lo haría igual. ¿Cuál de estos le gusta más? (si dice alto o stop, lo dejo en paz)"
 
@@ -46,7 +47,10 @@ FALLBACK_TEXT_ES = "Aquí tiene unos que hice para otros negocios. El suyo lo ha
 STYLES = ["a3", "b5", "c3"]
 # A run cut off mid-job (the job's time limit) leaves it 'making': after this long another run may take it.
 STALE_MINUTES = 45
-MAX_ATTEMPTS = 2
+MAX_ATTEMPTS = 3
+# Why a lead waits in Needs you when their three could not be made (Thomas, 2026-12-16: this campaign sends
+# them their OWN company's flyers with the SAMPLE stamp, never the made-up examples from the website).
+NOT_MADE = "their 3 sample flyers could not be made, so nothing was sent. They said yes and are waiting: text them yourself"
 
 
 def claim(db) -> int | None:
@@ -165,19 +169,33 @@ def said_no(db, lead_id: int) -> bool:
     return bool(db.execute("select 1 from lead_tags where lead_id = %s and tag = any(%s) limit 1", (lead_id, sorted(GONE))).fetchone())
 
 
+def hand_over(db, lead_id: int) -> None:
+    """Their three could not be made: nothing goes to them, and a person gets the lead (Needs you) with the reason."""
+    if said_no(db, lead_id):
+        return
+    from .textbot import hold
+
+    hold(db, lead_id, NOT_MADE)
+
+
 def queue_text(db, lead_id: int, *, made: bool, spanish: bool, late: bool = False) -> None:
-    """The text that carries the three (or the made-up examples), queued when the bot is On, else a draft.
+    """The text that carries their three, queued when the bot is On, else a draft. When they were not made
+    nothing is texted: the made-up examples never go in this campaign (Thomas, 2026-12-16), a person gets
+    the lead instead (hand_over).
 
     ``late``: it no longer answers something they just said, so it waits for their texting hours like a
     nudge (web/lib/bot.js sendQueued). Thomas, 2026-12-15: held samples texts went out at 11:43 PM."""
-    body = (SAMPLES_TEXT_ES if spanish else SAMPLES_TEXT) if made else (FALLBACK_TEXT_ES if spanish else FALLBACK_TEXT)
+    if not made:
+        hand_over(db, lead_id)
+        return
+    body = SAMPLES_TEXT_ES if spanish else SAMPLES_TEXT
     tags = {t for (t,) in db.execute("select tag from lead_tags where lead_id = %s", (lead_id,)).fetchall()}
     if tags & GONE:  # they said stop or no while the three were being made: nothing goes
         return
     row = db.execute("select value from bot_settings where key = 'mode'").fetchone()
     # A person has this conversation (they said something the bot must not answer): a draft for them to send or not.
     status = "queued" if row and row[0] == "on" and "ai-needs-human" not in tags else "draft"
-    after: dict = {"sampleFlyers": True} if made else {"pictures": True}
+    after: dict = {"sampleFlyers": True}
     if late:
         after["late"] = True
     db.execute(
@@ -206,17 +224,29 @@ def run_one(db, lead_id: int, **kw) -> bool:
             "insert into sample_flyers (lead_id, n, media_type, data, clean, motion, caption) values (%s, %s, 'video/mp4', %s, %s, %s, %s)",
             (lead_id, n, one["video"], gzip.compress(one["clean"].encode()) if one["clean"] else None, one["motion"] or None, one["caption"] or None),
         )
-    queue_text(db, lead_id, made=bool(videos), spanish=is_spanish(lead.get("post_text")))
     seconds = int(time.monotonic() - started)
-    db.execute("update sample_jobs set status = %s, done_at = now(), seconds = %s where lead_id = %s", ("sent" if videos else "failed", seconds, lead_id))
-    log.info("  %s in %d s (%d KB)", "made" if videos else "not made, the examples go instead", seconds, sum(len(v["video"]) for v in videos) // 1024)
-    return bool(videos)
+    if not videos:
+        # Not made (most often no photo fit, or a photo site was busy): tried again by a later run, up to
+        # MAX_ATTEMPTS in all; then a person gets the lead. Nothing is texted either way.
+        left = db.execute("select attempts < %s from sample_jobs where lead_id = %s", (MAX_ATTEMPTS, lead_id)).fetchone()
+        if left and left[0]:
+            db.execute("update sample_jobs set status = 'waiting', claimed_at = null where lead_id = %s", (lead_id,))
+            log.info("  not made in %d s: it is tried again", seconds)
+            return False
+        db.execute("update sample_jobs set status = 'failed', done_at = now(), seconds = %s where lead_id = %s", (seconds, lead_id))
+        hand_over(db, lead_id)
+        log.info("  not made in %d s, last try: handed to a person, nothing sent", seconds)
+        return False
+    queue_text(db, lead_id, made=True, spanish=is_spanish(lead.get("post_text")))
+    db.execute("update sample_jobs set status = 'sent', done_at = now(), seconds = %s where lead_id = %s", (seconds, lead_id))
+    log.info("  made in %d s (%d KB)", seconds, sum(len(v["video"]) for v in videos) // 1024)
+    return True
 
 
 def give_up_stuck(db) -> int:
-    """Jobs that used up their tries without a text (a run that crashed twice) get the made-up examples now,
-    so nobody who said yes waits for nothing (JMS Concrete, 2026-12-15: "Yes" at 4:31 PM, the note said
-    ten minutes, and nothing ever went). Returns how many."""
+    """Jobs that used up their tries without a text (runs that crashed) go to a person now, so nobody who
+    said yes waits for nothing (JMS Concrete, 2026-12-15: "Yes" at 4:31 PM, the note said ten minutes, and
+    nothing ever went). The made-up examples are never sent (Thomas, 2026-12-16). Returns how many."""
     stuck = """attempts >= %s and (status = 'waiting' or (status = 'making' and claimed_at < now() - make_interval(mins => %s)))"""
     if not db.execute(f"select 1 from sample_jobs where {stuck} limit 1", (MAX_ATTEMPTS, STALE_MINUTES)).fetchone():
         return 0  # the usual case: one small read, nothing written
@@ -226,8 +256,7 @@ def give_up_stuck(db) -> int:
     ).fetchall()
     for (lead_id,) in rows:
         if not said_no(db, lead_id) and not samples_text(db, lead_id):
-            post = db.execute("select post_text from leads where id = %s", (lead_id,)).fetchone()
-            queue_text(db, lead_id, made=False, spanish=is_spanish(post[0] if post else ""), late=True)
+            hand_over(db, lead_id)
     return len(rows)
 
 
@@ -259,10 +288,20 @@ def revive(db, lead_id: int, *, asked: bool = False) -> str:
     if held and asked:
         return "question"
     mode = db.execute("select value from bot_settings where key = 'mode'").fetchone()
+    if held and not (held[1] or {}).get("sampleFlyers"):
+        # A held text from before 2026-12-16 that carried the made-up examples: never sent now. Their own
+        # three are asked for again, with fresh tries.
+        db.execute("update bot_drafts set status = 'dismissed' where id = %s", (held[0],))
+        db.execute(
+            """insert into sample_jobs (lead_id) values (%s)
+               on conflict (lead_id) do update set status = 'waiting', attempts = 0, claimed_at = null, done_at = null, asked_at = now()""",
+            (lead_id,),
+        )
+        return "asked"
     if held and mode and mode[0] == "on":
         db.execute("update bot_drafts set status = 'dismissed' where id = %s", (held[0],))
         post = db.execute("select post_text from leads where id = %s", (lead_id,)).fetchone()
-        queue_text(db, lead_id, made=bool((held[1] or {}).get("sampleFlyers")), spanish=is_spanish(post[0] if post else ""), late=True)
+        queue_text(db, lead_id, made=True, spanish=is_spanish(post[0] if post else ""), late=True)
         return "sent"
     job = db.execute("select status from sample_jobs where lead_id = %s", (lead_id,)).fetchone()
     if not job:
@@ -379,7 +418,7 @@ def main() -> None:
     from .textbot import tell_app
 
     if n := give_up_stuck(db):
-        log.info("%d stuck jobs got the made-up examples instead", n)
+        log.info("%d stuck jobs were handed to a person", n)
 
     app = os.environ.get("CALLING_APP_URL", "").strip()
     made = 0

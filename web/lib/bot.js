@@ -333,6 +333,13 @@ export async function sendDraft(id, body, { by = /** @type {string | null} */ (n
   // Facebook Campaign 3.0's sample flyers never go to a business that said no or stop while they were being
   // made (Thomas, 2026-12-14 7:46 PM: 2 Movers said "I'm alright thanks" and still got them).
   const gone = draft.kind === 'samples' && (tags.includes('ai-closed') || tags.includes('ai-opted-out'));
+  // A samples text from before 2026-12-16 that would carry the made-up examples (their own three could not be
+  // made) is never sent (Thomas: this campaign sends their own flyers, stamped SAMPLE, never the template ones).
+  const generic = draft.kind === 'samples' && !draft.after?.sampleFlyers;
+  if (generic) {
+    await sql`update bot_drafts set status = 'dismissed' where id = ${id}`;
+    return { error: 'Their own sample flyers were not made, and the made-up examples are no longer sent in this campaign, so nothing was sent.' };
+  }
   if (gone || lead?.bot_hold || (await stale(draft)) || (nudge && tags.some((t) => DRIP_DONE.includes(t)))) {
     await sql`update bot_drafts set status = 'dismissed' where id = ${id}`;
     return {
