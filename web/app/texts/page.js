@@ -16,7 +16,19 @@ import { CALL_PACKAGES } from '@/lib/callOrder';
 import { guessPick } from '@/lib/phoneSignup';
 import { sampleUrl } from '@/lib/samples';
 import { botHandles } from '@/lib/myLeads';
-import { addLeadNote, addLeadTag, answerNow, approveDraft, moveToNamedLead, releaseHold, removeLeadTag, rereadLastText, toggleStar } from '@/lib/actions';
+import {
+  addLeadNote,
+  addLeadTag,
+  answerNow,
+  approveDraft,
+  moveToNamedLead,
+  pauseConversation,
+  releaseHold,
+  removeLeadTag,
+  rereadLastText,
+  resumeConversation,
+  toggleStar,
+} from '@/lib/actions';
 import { isPartner, mayCallAfterHours, requireAuth, who } from '@/lib/auth';
 import LeadTime from '@/components/LeadTime';
 import { leadClock } from '@/lib/leadTime';
@@ -25,7 +37,7 @@ import { fmtDate, leadCols, sql, TZ, today } from '@/lib/db';
 import { OUTCOMES, STATUSES } from '@/lib/outcomes';
 import { leadsAt, pipelineCounts } from '@/lib/pipeline';
 import { STEP_NAMES } from '@/lib/pipelineWords';
-import { CARED_TAG, inNeedsYou, NEEDS_PERSON, tagsOf } from '@/lib/tags';
+import { CARED_TAG, inNeedsYou, NEEDS_PERSON, PAUSED_TAG, tagsOf } from '@/lib/tags';
 import { CODE, filled } from '@/lib/templates';
 import { codeOf } from '@/lib/people';
 import { tenDigits, twilioOn } from '@/lib/twilio';
@@ -38,7 +50,12 @@ import { leadForStranger } from '@/lib/otherNumber';
 export const dynamic = 'force-dynamic';
 export const metadata = { title: 'All conversations' }; // the same words as its tab
 
-const TABS = { unread: 'Unread', all: 'All', starred: 'Starred', needs: 'Needs you' };
+const TABS = { unread: 'Unread', all: 'All', starred: 'Starred', needs: 'Needs you', hot: 'Call now' };
+// "Showing interest" (Thomas, 2026-12-16: text 20, wait 10 minutes, call the ones showing interest):
+// they answered the bot in the last day, and nothing says no, stop or already bought. Most replies first.
+const HOT_HOURS = 24;
+const NOT_HOT = ['ai-opted-out', 'ai-closed', 'ai-order-placed'];
+const DONE_STATUSES = ['sold', 'do_not_call', 'not_interested', 'bad_number'];
 
 const initials = (name) =>
   String(name || '?')
@@ -54,10 +71,10 @@ const Avatar = ({ name, id }) => (
     {initials(name)}
   </span>
 );
-const pretty = (d) => `(${d.slice(0, 3)}) ${d.slice(3, 6)}-${d.slice(6)}`;
-const day = (d) => new Intl.DateTimeFormat('en-CA', { timeZone: TZ }).format(new Date(d));
+const pretty = (/** @type {string} */ d) => `(${d.slice(0, 3)}) ${d.slice(3, 6)}-${d.slice(6)}`;
+const day = (/** @type {string | Date} */ d) => new Intl.DateTimeFormat('en-CA', { timeZone: TZ }).format(new Date(d));
 const clock = (/** @type {string | Date} */ d) => new Date(d).toLocaleTimeString('en-US', { timeZone: TZ, hour: 'numeric', minute: '2-digit' });
-const dayLabel = (d) =>
+const dayLabel = (/** @type {string} */ d) =>
   d === today() ? 'Today' : d === today(-1) ? 'Yesterday' : new Date(`${d}T12:00:00Z`).toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' });
 const when = (/** @type {string | Date} */ d) => (day(d) === today() ? clock(d) : dayLabel(day(d)));
 
@@ -99,6 +116,8 @@ export default async function TextsPage({ searchParams }) {
            l.id as lead_id, l.business, l.bot_hold, l.starred, l.text_ok, l.status as lead_status, l.owner,
            coalesce((select array_agg(g.tag) from lead_tags g where g.lead_id = l.id), '{}') as tags,
            (select count(*)::int from texts u where u.phone = t.phone and u.direction = 'in' and not u.seen) as unread,
+           (select count(*)::int from texts u where u.phone = t.phone and u.direction = 'in') as replies,
+           (select max(u.created_at) from texts u where u.phone = t.phone and u.direction = 'in') as replied_at,
            ${sales ? sql`false` : sql`coalesce(public.closer_listed(l.id), false)`} as listed
     from texts t
     left join lateral (select * from leads x where regexp_replace(coalesce(x.phone, ''), '\\D', '', 'g') = t.phone
@@ -127,7 +146,14 @@ export default async function TextsPage({ searchParams }) {
   if (open && !viewOnly) await sql`update texts set seen = true where phone = ${open} and direction = 'in' and not seen`;
   const mode = await botMode();
   for (const r of all) {
-    r.needs = sales ? inNeedsYou(r.tags.filter((t) => t === 'ai-needs-human' || t === 'taken-care-of')) : inNeedsYou(r.tags);
+    r.needs = sales ? inNeedsYou(r.tags.filter((t) => t === 'ai-needs-human' || t === CARED_TAG || t === PAUSED_TAG)) : inNeedsYou(r.tags);
+    r.paused = r.tags.includes(PAUSED_TAG);
+    r.hot =
+      Boolean(r.lead_id) &&
+      r.replies > 0 &&
+      Date.now() - new Date(r.replied_at).getTime() < HOT_HOURS * 3_600_000 &&
+      !r.tags.some((/** @type {string} */ t) => NOT_HOT.includes(t)) &&
+      !DONE_STATUSES.includes(r.lead_status);
     r.locked = locked.has(Number(r.lead_id));
     // Gold border (Thomas, 2026-12-11): a partner is needed here, in Needs you or Interested, never bought.
     r.gold = !sales && !r.locked && (r.needs || Boolean(r.listed));
@@ -136,13 +162,19 @@ export default async function TextsPage({ searchParams }) {
   }
   // The tab counts are for what the list can show: narrowed to the pipeline step when one is picked.
   const inStep = atStep ? all.filter((r) => atStep.has(Number(r.lead_id))) : all;
-  const counts = { unread: inStep.filter((r) => r.unread).length, needs: inStep.filter((r) => r.needs).length };
+  const counts = { unread: inStep.filter((r) => r.unread).length, needs: inStep.filter((r) => r.needs).length, hot: inStep.filter((r) => r.hot && !r.paused).length };
   const usedTags = [...new Set(all.flatMap((r) => r.tags))].sort();
   const needle = q.toLowerCase();
   const rows = inStep
-    .filter((r) => (tab === 'unread' ? r.unread || r.phone === open : tab === 'starred' ? r.starred : tab === 'needs' ? r.needs : true))
+    .filter((r) => (tab === 'unread' ? r.unread || r.phone === open : tab === 'starred' ? r.starred : tab === 'needs' ? r.needs : tab === 'hot' ? r.hot || r.phone === open : true))
     .filter((r) => !tagFilter || r.tags.includes(tagFilter))
     .filter((r) => !needle || `${r.business || ''} ${r.phone} ${r.body}`.toLowerCase().includes(needle));
+  // Showing interest: the ones not paused yet first, then most replies, then the newest reply.
+  if (tab === 'hot')
+    rows.sort(
+      (/** @type {any} */ a, /** @type {any} */ b) =>
+        Number(a.paused) - Number(b.paused) || b.replies - a.replies || new Date(b.replied_at).getTime() - new Date(a.replied_at).getTime(),
+    );
   const href = (over) => {
     const p = new URLSearchParams({
       ...(tab !== 'all' && { tab }),
@@ -280,6 +312,12 @@ export default async function TextsPage({ searchParams }) {
                           Not delivered
                         </span>
                       )}
+                      {tab === 'hot' && r.hot && (
+                        <span className="tag hot-chip" title="Texts they sent us">
+                          {r.replies} {r.replies === 1 ? 'reply' : 'replies'} · {when(r.replied_at)}
+                        </span>
+                      )}
+                      {r.paused && <span className="tag paused-chip">Paused</span>}
                       {r.needs && <span className="tag warn">Needs you</span>}
                       {!r.needs && r.gold && <span className="tag gold">Interested, never bought</span>}
                       {r.locked && <span className="tag">Read only</span>}
@@ -318,6 +356,15 @@ export default async function TextsPage({ searchParams }) {
                     <input type="hidden" name="lead_id" value={lead.id} />
                     <button className={`iconbtn star${lead.starred ? ' on' : ''}`} title={lead.starred ? 'Remove star' : 'Star this conversation'}>
                       {lead.starred ? '★' : '☆'}
+                    </button>
+                  </form>
+                )}
+                {/* Pause conversation (Thomas, 2026-12-16): stop the bot right now, then call them. */}
+                {lead && !ro && !blocked && (level === 'owner' || partner) && current?.bot && (
+                  <form action={pauseConversation}>
+                    <input type="hidden" name="lead_id" value={lead.id} />
+                    <button className="btn pause-btn" title="The bot stops texting them right now, even mid-conversation, until you resume it">
+                      <span aria-hidden="true">❚❚</span> Pause conversation
                     </button>
                   </form>
                 )}
@@ -412,7 +459,16 @@ export default async function TextsPage({ searchParams }) {
                   </form>
                 )}
                 {!blocked && !lead && !named && <p className="muted">This number is not one of your leads, so you can read it but not reply from here.</p>}
-                {!blocked && lead?.bot_hold && !ro && (
+                {!blocked && lead && tags.includes(PAUSED_TAG) && (
+                  <form action={resumeConversation} className="notice row paused-note">
+                    <input type="hidden" name="lead_id" value={lead.id} />
+                    <span className="grow">
+                      <b>Paused.</b> The bot sends nothing to {lead.business} (no replies, nudges or emails) until you resume it. Call them now.
+                    </span>
+                    {!ro && (level === 'owner' || partner) && <button className="btn">Resume bot</button>}
+                  </form>
+                )}
+                {!blocked && lead?.bot_hold && !ro && !tags.includes(PAUSED_TAG) && (
                   <form action={releaseHold} className="notice row">
                     <input type="hidden" name="lead_id" value={lead.id} />
                     <span className="grow">
@@ -536,13 +592,15 @@ export default async function TextsPage({ searchParams }) {
                           ? 'Off'
                           : blocked
                             ? 'Stopped: they opted out'
-                            : lead.bot_hold
-                              ? 'Waiting for you'
-                              : !lead.text_ok
-                                ? 'Not its lead (no eligible tag)'
-                                : mode === 'on'
-                                  ? 'Answering by itself'
-                                  : 'Writing drafts for you'}
+                            : tags.includes(PAUSED_TAG)
+                              ? 'Paused so you can call'
+                              : lead.bot_hold
+                                ? 'Waiting for you'
+                                : !lead.text_ok
+                                  ? 'Not its lead (no eligible tag)'
+                                  : mode === 'on'
+                                    ? 'Answering by itself'
+                                    : 'Writing drafts for you'}
                       </dd>
                     </>
                   )}
