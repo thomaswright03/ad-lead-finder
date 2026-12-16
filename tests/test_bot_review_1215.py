@@ -56,7 +56,8 @@ def test_realtors_massage_and_marketing_are_not_leads():
 
 
 def test_the_auto_sender_uses_the_same_not_for_us_list():
-    js = open(os.path.join(os.path.dirname(__file__), "..", "web", "lib", "autoKnow.js"), encoding="utf-8").read()
+    with open(os.path.join(os.path.dirname(__file__), "..", "web", "lib", "autoKnow.js"), encoding="utf-8") as f:
+        js = f.read()
     body = js.split("export const NOT_FOR_US =")[1].split("/i;")[0].strip().lstrip("/")
     assert body == NOT_FOR_US.pattern
 
