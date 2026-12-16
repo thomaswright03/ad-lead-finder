@@ -174,6 +174,8 @@ PITCH_STOP_LINE_ES = "(tengo que decirlo, pero si dice alto o stop, lo dejo en p
 # Either way the bot's offer and pitch need none of their own.
 AD_STOP_LINE = "(if you say stop, I'll leave you alone)"
 AD_STOP_LINE_ES = "(si dice alto o stop, lo dejo en paz)"
+# Campaign 3.0 samples text ends with this plain sentence, no parentheses (Thomas, 2026-12-16).
+SAMPLES_STOP_SENTENCE = "If you say stop, I'll leave you alone."
 # Text 1 of the Facebook ad campaign, in either language.
 AD_ASK = re.compile(r"is this your (?:facebook|craigslist) ad|es este su anuncio de (?:facebook|craigslist)|do you have an ad on craigslist|tiene un anuncio en craigslist", re.I)
 
@@ -238,7 +240,7 @@ def no_exclamation_points(text: str) -> str:
 
 def stop_line_given(texts: list[tuple[str, str]]) -> bool:
     """One of our texts already carried the pitch stop line."""
-    return any(d == "out" and (PITCH_STOP_LINE in b or PITCH_STOP_LINE_ES in b or AD_STOP_LINE in b or AD_STOP_LINE_ES in b) for d, b in texts)
+    return any(d == "out" and (PITCH_STOP_LINE in b or PITCH_STOP_LINE_ES in b or AD_STOP_LINE in b or AD_STOP_LINE_ES in b or SAMPLES_STOP_SENTENCE in b) for d, b in texts)
 
 
 def warm_up_extras(r: Reply, texts: list[tuple[str, str]], spanish: bool = False) -> tuple[str, bool]:
