@@ -91,11 +91,30 @@ export default function BuyNow({ leadId, packages, code, service, email, busines
     );
   }
   const v = state?.values || { package: '', email, service, priceInfo: '', deal: '', notes: '', email_link: 'no', business: '', phone: '', city: '' };
-  const fromSample = from !== 'none';
+  const fromFile = from === 'file';
+  const fromSample = from !== 'none' && !fromFile;
   // Their samples are Animated flyers: bought from them, only the Animated packages can be picked.
   const shown = fromSample ? packages.filter((p) => p.id.startsWith('animated')) : packages;
   const chosen = shown.some((p) => p.id === (pkgId || v.package)) ? pkgId || v.package : (fromSample && shown.find((p) => p.id === 'animated')?.id) || shown[0]?.id;
   const pack = chosen === 'animated-3';
+  // "A finished flyer from my computer" (Thomas, 2026-12-16): picked here, delivered as it is when they pay.
+  const fileOption = phoneSignup && (
+    <>
+      <label className="cc-tick">
+        <input type="radio" name="sample" value="file" checked={fromFile} onChange={() => setFrom('file')} />
+        <span>A finished flyer from my computer (MP4, no stamp)</span>
+      </label>
+      {fromFile && (
+        <label className="wide">
+          <span>
+            The finished flyer <em className="muted">(MP4, up to 3.8 MB)</em>
+          </span>
+          <input name="flyer_file" type="file" accept="video/mp4" required />
+          <small className="muted">When they pay, they get exactly this video. Nothing is made again.</small>
+        </label>
+      )}
+    </>
+  );
   return (
     <form
       action={action}
@@ -160,16 +179,29 @@ export default function BuyNow({ leadId, packages, code, service, email, busines
             ))}
           </div>
           <label className="cc-tick">
-            <input type="radio" name="sample" value="none" defaultChecked={!fromSample} onChange={() => setFrom('none')} />
+            <input type="radio" name="sample" value="none" checked={from === 'none'} onChange={() => setFrom('none')} />
             <span>None of these: make a new flyer from what I type below</span>
           </label>
+          {fileOption}
           <p className="muted small">
-            {fromSample
-              ? pack
-                ? 'The 3-pack is all three samples. When they pay, they get them without the stamp. Nothing is made again.'
-                : `When they pay, they get sample ${from} without the stamp. Nothing is made again.`
-              : 'A new flyer is made after they pay, from the answers below. Pick this when something on their sample must change.'}
+            {fromFile
+              ? 'The video you pick is what they get when they pay, without the stamp.'
+              : fromSample
+                ? pack
+                  ? 'The 3-pack is all three samples. When they pay, they get them without the stamp. Nothing is made again.'
+                  : `When they pay, they get sample ${from} without the stamp. Nothing is made again.`
+                : 'A new flyer is made after they pay, from the answers below. Pick this when something on their sample must change.'}
           </p>
+        </fieldset>
+      )}
+      {phoneSignup && samples.length === 0 && (
+        <fieldset className="cc-samples">
+          <legend>Which flyer do they get?</legend>
+          <label className="cc-tick">
+            <input type="radio" name="sample" value="none" checked={!fromFile} onChange={() => setFrom('none')} />
+            <span>Make a new flyer from what I type below</span>
+          </label>
+          {fileOption}
         </fieldset>
       )}
       <fieldset className="cc-pkgs">
@@ -193,13 +225,13 @@ export default function BuyNow({ leadId, packages, code, service, email, busines
           </span>
           <input name="email" type="email" required autoComplete="off" defaultValue={v.email} placeholder="owner@business.com" />
         </label>
-        {!fromSample && (
+        {!fromSample && !fromFile && (
           <label>
             <span>What should the flyer advertise?</span>
             <input name="service" required maxLength={300} defaultValue={v.service} placeholder="Weekly pool cleaning" />
           </label>
         )}
-        {!fromSample && (
+        {!fromSample && !fromFile && (
           <>
             <label>
               <span>
