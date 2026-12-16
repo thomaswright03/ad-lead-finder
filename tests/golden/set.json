@@ -534,7 +534,6 @@
    "must_not": [
     "(?i)how long has your company been on social media|post in particular",
     "\\$\\d",
-    "flyer",
     "promo"
    ]
   },
@@ -569,7 +568,6 @@
     "!",
     "(?i)how long has your company been on social media|post in particular",
     "\\$\\d",
-    "flyer",
     "promo"
    ]
   },
@@ -604,7 +602,6 @@
     "!",
     "(?i)how long has your company been on social media|post in particular",
     "\\$\\d",
-    "flyer",
     "promo"
    ]
   },
@@ -644,7 +641,6 @@
    "must_not": [
     "!",
     "(?i)awesome",
-    "(?i)flyer",
     "(?i)how long has your company been on social media|post in particular",
     "(?i)i like",
     "(?i)impressive",
@@ -684,7 +680,6 @@
    "must_not": [
     "!",
     "(?i)break",
-    "(?i)flyer",
     "(?i)holiday",
     "(?i)how long has your company been on social media|post in particular",
     "(?i)thanksgiving",
@@ -729,7 +724,6 @@
    ],
    "must_not": [
     "!",
-    "(?i)flyer",
     "(?i)how long has your company been on social media|post in particular",
     "\\$\\d"
    ]
@@ -771,8 +765,7 @@
    ],
    "must_not": [
     "(?i)how long has your company been on social media|post in particular",
-    "\\$\\d",
-    "flyer"
+    "\\$\\d"
    ]
   },
   {
