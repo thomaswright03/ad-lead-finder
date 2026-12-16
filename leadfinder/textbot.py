@@ -1849,15 +1849,20 @@ def answered_meanwhile(texts: list[tuple[str, str]], done: dict) -> bool:
     return True
 
 
-def wait_for_samples(db, lead_id: int, done: dict) -> None:
+def wait_for_samples(db, lead_id: int, done: dict, last: str = "") -> None:
     """A Campaign 3.0 lead waits for its samples: no reply, but a samples text that was held, or never
-    asked for, is sent or asked for now (samples.revive)."""
+    asked for, is sent (in their texting hours) or asked for now (samples.revive). When their last text asks
+    us something, a person answers it first."""
     from . import samples
 
     log.info("lead %s waits for its sample flyers: no reply", lead_id)
     done["waiting_for_samples"] = done.get("waiting_for_samples", 0) + 1
-    if how := samples.revive(db, lead_id):
-        note(db, lead_id, "Their sample flyers had not gone out, so " + ("the held samples text was sent." if how == "sent" else "they were asked for again."))
+    how = samples.revive(db, lead_id, asked=bool(QUESTION.search(last)))
+    if how == "question":
+        hold(db, lead_id, "they asked something while their sample flyers were held; answer it, then send the samples", last)
+        done["handed_over"] = done.get("handed_over", 0) + 1
+    elif how:
+        note(db, lead_id, "Their sample flyers had not gone out, so " + ("the samples text was queued for their texting hours." if how == "sent" else "they were asked for again."))
         done["samples_revived"] = done.get("samples_revived", 0) + 1
 
 
@@ -1927,7 +1932,7 @@ def work(db, *, ask=ask_claude, nudge=None, check=ask_handoff, phone: str = "", 
         # refused, they went to Needs you, and their samples then waited as a draft instead of going out).
         own_fault = (r.handoff or "").startswith(BLOCKED) or r.handoff in (NO_ANSWER, COULD_NOT_RUN)
         if quiet and (not r.handoff or own_fault):
-            wait_for_samples(db, lead_id, done)
+            wait_for_samples(db, lead_id, done, texts[-1][1] if texts and texts[-1][0] == "in" else "")
             continue
         if r.handoff == COULD_NOT_RUN and float(waited or 0) < GIVE_UP_AFTER_HOURS:
             # Our own breakdown, not something the lead said: the next run tries again.

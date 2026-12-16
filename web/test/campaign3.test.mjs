@@ -101,6 +101,20 @@ test('Facebook Campaign 3.0: their yes gets no text back, a sample job, then the
     assert.equal((await get(tokens[0])).status, 404);
     await sql`update leads set campaign = 'fbad3' where id = ${fb}`;
 
+    // A late samples text (held, then sent again by the bot) waits for their texting hours (Thomas,
+    // 2026-12-15: five went out at 11:43 PM). An ordinary one answers them, so it goes at any hour.
+    {
+      const { textingHours } = await import('../lib/hours.js');
+      const [d] =
+        await sql`insert into bot_drafts (lead_id, kind, body, status, after) values (${fb}, 'samples', ${AD3_SAMPLES_TEXT}, 'queued', ${sql.json({ sampleFlyers: true, late: true })}) returning id`;
+      const before = sent.length;
+      await sendQueued(send, 0);
+      const open = textingHours(new Date(), phones[0]);
+      assert.equal(sent.length, before + (open ? 1 : 0));
+      assert.equal((await sql`select status from bot_drafts where id = ${d.id}`)[0].status, open ? 'sent' : 'queued');
+      await sql`delete from bot_drafts where id = ${d.id} and status = 'queued'`;
+    }
+
     // They said no (the bot closed it) or stop while a second set was being made: it is never sent
     // (Thomas, 2026-12-14 7:46 PM), and a too-big set's words never go alone.
     for (const tag of ['ai-closed', 'ai-opted-out']) {
