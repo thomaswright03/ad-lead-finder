@@ -143,6 +143,7 @@ def test_campaign_2_order_chat_knows_the_number_was_asked():
 
 def test_a_craigslist_ad_question_is_an_ad_question():
     assert tb.AD_ASK.search("Hey, is this your Craigslist ad?")
+    assert tb.AD_ASK.search("Hey, do you have an ad on Craigslist?") and tb.AD_ASK.search("¿Tiene un anuncio en Craigslist?")  # no picture to send (Thomas, 2026-12-16)
     assert tb.AD_ASK.search("¿Es este su anuncio de Craigslist?")
     from leadfinder.botprompts import FIRST_ANSWER
 

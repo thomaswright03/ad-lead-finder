@@ -174,7 +174,7 @@ PITCH_STOP_LINE_ES = "(tengo que decirlo, pero si dice alto o stop, lo dejo en p
 AD_STOP_LINE = "(if you say stop, I'll leave you alone)"
 AD_STOP_LINE_ES = "(si dice alto o stop, lo dejo en paz)"
 # Text 1 of the Facebook ad campaign, in either language.
-AD_ASK = re.compile(r"is this your (?:facebook|craigslist) ad|es este su anuncio de (?:facebook|craigslist)", re.I)
+AD_ASK = re.compile(r"is this your (?:facebook|craigslist) ad|es este su anuncio de (?:facebook|craigslist)|do you have an ad on craigslist|tiene un anuncio en craigslist", re.I)
 
 
 # Lyons Roofing, 2026-12-12: "you can reach our marketing department directly at marketing@..." went

@@ -155,11 +155,15 @@ export const whoWeAre = (from, owner, { spanish = false } = {}) => {
 export const askAgain = (question, from, owner, { spanish = false } = {}) => {
   const name = firstName(from) || firstName(owner) || firstName(process.env.TEXT_SENDER || 'Thomas') || 'Thomas';
   const cl = /craigslist/i.test(String(question || ''));
-  const again = isAdAsk(question)
+  const again = isAdAskNoPicture(question)
     ? spanish
-      ? `¿Es este su anuncio de ${cl ? 'Craigslist' : 'facebook'}?`
-      : `Is this your ${cl ? 'Craigslist' : 'facebook'} ad?`
-    : String(question || '').trim();
+      ? AD_FIRST_TEXT_NO_PICTURE_ES
+      : 'Do you have an ad on Craigslist?'
+    : isAdAsk(question)
+      ? spanish
+        ? `¿Es este su anuncio de ${cl ? 'Craigslist' : 'facebook'}?`
+        : `Is this your ${cl ? 'Craigslist' : 'facebook'} ad?`
+      : String(question || '').trim();
   return `${spanish ? `No, soy ${name}.` : `No, it's ${name}.`} ${again}`;
 };
 
@@ -197,7 +201,16 @@ export const AD_OFFER_TEXT =
 export const AD_OFFER_TEXT_ES =
   'Qué bien. Ese anuncio llamaría mucho la atención con unas palabras animadas. Hago volantes animados para negocios. ¿Le puedo mandar unos ejemplos? (si dice alto o stop, lo dejo en paz)';
 /** True for text 1 of either Facebook ad campaign as sent (a Craigslist lead's names Craigslist). @param {unknown} wording */
-export const isAdAsk = (wording) => /is this your (facebook|craigslist) ad\?|es este su anuncio de (facebook|craigslist)/i.test(String(wording || ''));
+export const isAdAsk = (wording) =>
+  /is this your (facebook|craigslist) ad\?|es este su anuncio de (facebook|craigslist)|do you have an ad on craigslist\?|tiene un anuncio en craigslist/i.test(
+    String(wording || ''),
+  );
+/** Text 1 to a Craigslist lead whose ad has no picture to send (Thomas, 2026-12-16: "is this your Craigslist
+ *  ad?" with no ad shown "makes no sense"). His wording. */
+export const AD_FIRST_TEXT_NO_PICTURE = 'Hey, do you have an ad on Craigslist?';
+export const AD_FIRST_TEXT_NO_PICTURE_ES = '¿Tiene un anuncio en Craigslist?';
+/** True for that no-picture question. @param {unknown} wording */
+export const isAdAskNoPicture = (wording) => /do you have an ad on craigslist\?|tiene un anuncio en craigslist/i.test(String(wording || ''));
 /** The campaigns a first text can start (leads.campaign; null is the usual one). */
 export const AD_CAMPAIGN = 'fbad';
 
@@ -229,9 +242,12 @@ export const AD3_FALLBACK_TEXT_ES = 'Aquí tiene unos que hice para otros negoci
 export const SAMPLE_PATH = '/api/sample/';
 /** The ad campaigns (all start with a picture of the lead's own ad). @param {unknown} campaign */
 export const isAdCampaign = (campaign) => campaign === AD_CAMPAIGN || campaign === AD2_CAMPAIGN || campaign === AD3_CAMPAIGN;
-/** Text 1 of an ad campaign for a lead from this place ('craigslist' or anything else for Facebook). @param {string} platform @param {boolean} [spanish] */
-export const adFirstText = (platform, spanish = false) => {
+/** Text 1 of an ad campaign for a lead from this place ('craigslist' or anything else for Facebook).
+ *  `picture` false: no picture of their ad goes with it (only a Craigslist lead's can go without one).
+ *  @param {string} platform @param {boolean} [spanish] @param {boolean} [picture] */
+export const adFirstText = (platform, spanish = false, picture = true) => {
   const cl = platform === 'craigslist';
+  if (cl && !picture) return spanish ? AD_FIRST_TEXT_NO_PICTURE_ES : AD_FIRST_TEXT_NO_PICTURE;
   if (spanish) return cl ? '¿Es este su anuncio de Craigslist?' : AD_FIRST_TEXT_ES;
   return cl ? 'Hey, is this your Craigslist ad?' : AD_FIRST_TEXT;
 };
