@@ -102,7 +102,7 @@ export async function introRefusal(lead) {
  * is marked with its campaign, so Results can show each campaign's own funnel.
  * `campaign` 'fbad2' is Facebook Campaign 2.0 (Thomas, 2026-12-14): the same text 1, but a Craigslist
  * lead's names Craigslist ("Hey, is this your Craigslist ad?"), with its ad picture when it has one
- * (many Craigslist ads have none: then the question goes alone). Text 2 differs (lib/inbound.js).
+ * (many Craigslist ads have none: then it asks "Hey, do you have an ad on Craigslist?" instead). Text 2 differs (lib/inbound.js).
  * The first Facebook ad campaign stays for Facebook leads only.
  * `campaign` 'fbad3' is Facebook Campaign 3.0 (Thomas, 2026-12-14): text 1 the same as 2.0; their yes gets
  * three sample flyers made for their business (lib/inbound.js, leadfinder/samples.py).
@@ -128,7 +128,7 @@ export async function knowThem(leadId, by, { now = new Date(), send, auto = fals
   // A Spanish ad gets the Spanish question (and, when they answer, the Spanish intro: lib/inbound.js).
   const spanish = isSpanish(lead.post_text);
   const body = two
-    ? adFirstText(craigslist ? 'craigslist' : 'facebook', spanish)
+    ? adFirstText(craigslist ? 'craigslist' : 'facebook', spanish, { picture: Boolean(token) })
     : ad
       ? spanish
         ? AD_FIRST_TEXT_ES

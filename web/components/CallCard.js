@@ -140,6 +140,7 @@ export default async function CallCard({ lead }) {
     lead.page_likes != null && `${lead.page_likes.toLocaleString('en-US')} page likes`,
   ].filter(Boolean);
 
+  const adPicture = adAsk || isAdPicture(lead.ad_image_url); // a picture of their ad goes with text 1
   return (
     <article className={`card lead callcard${late ? ' after-hours' : ''}`}>
       <header className="cc-head">
@@ -232,7 +233,7 @@ export default async function CallCard({ lead }) {
           adWhy={craigslist ? 'Not for Craigslist leads: use Facebook Campaign 2.0.' : 'Not for this lead: there is no picture of their Facebook ad to send.'}
           ad2={
             adAsk || craigslist
-              ? { first: adFirstText(craigslist ? 'craigslist' : 'facebook'), text: AD2_OFFER_TEXT, craigslist, picture: adAsk || isAdPicture(lead.ad_image_url) }
+              ? { first: adFirstText(craigslist ? 'craigslist' : 'facebook', false, { picture: adPicture }), text: AD2_OFFER_TEXT, craigslist, picture: adPicture }
               : null
           }
           ad3={adAsk || craigslist ? { samples: AD3_SAMPLES_TEXT } : null}

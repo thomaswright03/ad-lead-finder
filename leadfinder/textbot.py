@@ -174,7 +174,7 @@ PITCH_STOP_LINE_ES = "(tengo que decirlo, pero si dice alto o stop, lo dejo en p
 AD_STOP_LINE = "(if you say stop, I'll leave you alone)"
 AD_STOP_LINE_ES = "(si dice alto o stop, lo dejo en paz)"
 # Text 1 of the Facebook ad campaign, in either language.
-AD_ASK = re.compile(r"is this your (?:facebook|craigslist) ad|es este su anuncio de (?:facebook|craigslist)", re.I)
+AD_ASK = re.compile(r"is this your (?:facebook|craigslist) ad|es este su anuncio de (?:facebook|craigslist)|have an ad on craigslist|tiene un anuncio en craigslist", re.I)
 
 
 # Lyons Roofing, 2026-12-12: "you can reach our marketing department directly at marketing@..." went
@@ -1342,7 +1342,7 @@ def nudge_kind(texts: list[tuple[str, str]], intro: bool = False, later: bool = 
 def fixed_nudge(texts: list[tuple[str, str]], stage: int, name: str | None = None, intro: bool = False, later: bool = False) -> Nudge:
     """Nudge 1 or 2. ``texts`` is the conversation (thread()): where it stopped (nudge_kind) and which
     language it is in decide the wording."""
-    spanish = (bool(texts) and texts[0][0] == "out" and texts[0][1].startswith(("Hola, ¿es usted ", "¿Es usted ", "¿Es este su anuncio"))) or is_spanish(
+    spanish = (bool(texts) and texts[0][0] == "out" and texts[0][1].startswith(("Hola, ¿es usted ", "¿Es usted ", "¿Es este su anuncio", "¿Tiene un anuncio"))) or is_spanish(
         " ".join(b for d, b in texts if d == "in")
     )
     pair = NUDGES[("es" if spanish else "en", nudge_kind(texts, intro, later))]

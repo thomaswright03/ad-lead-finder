@@ -56,8 +56,8 @@ export default function KnowThem({ leadId, business, late, ad2 = null, ad3 = nul
       </p>
       <blockquote className="know-text">{ad2.first}</blockquote>
       <p className="muted">
-        {ad2.picture ? 'With a picture of their ad (the one shown on this card).' : 'Their ad has no picture, so the question goes alone.'} When they say it is theirs, nothing goes
-        back until their three sample flyers are ready, about ten minutes later. Then this goes with them:
+        {ad2.picture ? 'With a picture of their ad (the one shown on this card).' : 'Their ad has no picture, so it asks if they have an ad.'} When they say it is theirs, nothing
+        goes back until their three sample flyers are ready, about ten minutes later. Then this goes with them:
       </p>
       <blockquote className="know-text later">{ad3.samples}</blockquote>
       <p className="muted">

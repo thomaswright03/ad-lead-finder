@@ -87,7 +87,7 @@ export const FIRST_KEY = 'intro_first_text';
 export const FIRST_TEXT_ES = '¿Es usted COMPANY NAME?';
 export const INTRO_TEXT_ES = 'Vi su empresa COMPANY NAME en redes sociales y veo que están invirtiendo en publicidad. ¿Cómo les está yendo?';
 /** True for the Spanish "I know them" first question (or the Facebook ad one) as sent. @param {unknown} wording */
-export const isSpanishAsk = (wording) => /^¿Es (usted |este su anuncio)/.test(String(wording || ''));
+export const isSpanishAsk = (wording) => /^¿(Es (usted |este su anuncio)|Tiene un anuncio)/.test(String(wording || ''));
 export const INTRO_MAX = 320;
 /** The intro with the business name filled in. @param {string} template @param {string} business */
 export const introText = (template, business) =>
@@ -155,11 +155,16 @@ export const whoWeAre = (from, owner, { spanish = false } = {}) => {
 export const askAgain = (question, from, owner, { spanish = false } = {}) => {
   const name = firstName(from) || firstName(owner) || firstName(process.env.TEXT_SENDER || 'Thomas') || 'Thomas';
   const cl = /craigslist/i.test(String(question || ''));
-  const again = isAdAsk(question)
+  const bare = /have an ad on|tiene un anuncio en/i.test(String(question || '')); // sent with no picture
+  const again = bare
     ? spanish
-      ? `¿Es este su anuncio de ${cl ? 'Craigslist' : 'facebook'}?`
-      : `Is this your ${cl ? 'Craigslist' : 'facebook'} ad?`
-    : String(question || '').trim();
+      ? NO_PICTURE_FIRST_TEXT_ES
+      : 'Do you have an ad on Craigslist?'
+    : isAdAsk(question)
+      ? spanish
+        ? `¿Es este su anuncio de ${cl ? 'Craigslist' : 'facebook'}?`
+        : `Is this your ${cl ? 'Craigslist' : 'facebook'} ad?`
+      : String(question || '').trim();
   return `${spanish ? `No, soy ${name}.` : `No, it's ${name}.`} ${again}`;
 };
 
@@ -197,7 +202,8 @@ export const AD_OFFER_TEXT =
 export const AD_OFFER_TEXT_ES =
   'Qué bien. Ese anuncio llamaría mucho la atención con unas palabras animadas. Hago volantes animados para negocios. ¿Le puedo mandar unos ejemplos? (si dice alto o stop, lo dejo en paz)';
 /** True for text 1 of either Facebook ad campaign as sent (a Craigslist lead's names Craigslist). @param {unknown} wording */
-export const isAdAsk = (wording) => /is this your (facebook|craigslist) ad\?|es este su anuncio de (facebook|craigslist)/i.test(String(wording || ''));
+export const isAdAsk = (wording) =>
+  /is this your (facebook|craigslist) ad\?|es este su anuncio de (facebook|craigslist)|have an ad on craigslist\?|tiene un anuncio en craigslist/i.test(String(wording || ''));
 /** The campaigns a first text can start (leads.campaign; null is the usual one). */
 export const AD_CAMPAIGN = 'fbad';
 
@@ -229,9 +235,18 @@ export const AD3_FALLBACK_TEXT_ES = 'Aquí tiene unos que hice para otros negoci
 export const SAMPLE_PATH = '/api/sample/';
 /** The ad campaigns (all start with a picture of the lead's own ad). @param {unknown} campaign */
 export const isAdCampaign = (campaign) => campaign === AD_CAMPAIGN || campaign === AD2_CAMPAIGN || campaign === AD3_CAMPAIGN;
-/** Text 1 of an ad campaign for a lead from this place ('craigslist' or anything else for Facebook). @param {string} platform @param {boolean} [spanish] */
-export const adFirstText = (platform, spanish = false) => {
+/** Text 1 for a Craigslist lead whose ad has no picture to send: "this" would point at nothing
+ *  (Thomas, 2026-12-16: "is this your craigslist ad with no ad displayed makes no sense"). His words. */
+export const NO_PICTURE_FIRST_TEXT = 'Hey, do you have an ad on Craigslist?';
+export const NO_PICTURE_FIRST_TEXT_ES = '¿Tiene un anuncio en Craigslist?';
+/**
+ * Text 1 of an ad campaign for a lead from this place ('craigslist' or anything else for Facebook).
+ * picture: a picture of their ad goes with it (a Facebook lead with none is never texted).
+ * @param {string} platform @param {boolean} [spanish] @param {{ picture?: boolean }} [o]
+ */
+export const adFirstText = (platform, spanish = false, { picture = true } = {}) => {
   const cl = platform === 'craigslist';
+  if (cl && !picture) return spanish ? NO_PICTURE_FIRST_TEXT_ES : NO_PICTURE_FIRST_TEXT;
   if (spanish) return cl ? '¿Es este su anuncio de Craigslist?' : AD_FIRST_TEXT_ES;
   return cl ? 'Hey, is this your Craigslist ad?' : AD_FIRST_TEXT;
 };

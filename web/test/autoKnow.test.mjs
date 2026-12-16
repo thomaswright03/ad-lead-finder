@@ -165,7 +165,7 @@ test('auto "I know them" sends as the bot, off by default, counts only its own, 
     assert.equal((await autoKnowStep({ now: new Date(`${day}T09:11:05-07:00`), send })).sent, 1);
     const last = sent[sent.length - 1];
     assert.equal(last.to, `6025${end}098`);
-    assert.equal(last.body, 'Hey, is this your Craigslist ad?');
+    assert.equal(last.body, 'Hey, do you have an ad on Craigslist?');
     assert.equal((last.pictures || []).length, 0);
     const [clRow] = await sql`select campaign from leads where id = ${cl.id}`;
     assert.equal(clRow.campaign, 'fbad3');

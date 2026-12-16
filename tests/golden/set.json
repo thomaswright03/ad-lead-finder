@@ -2203,6 +2203,20 @@
    "expect": "not_them"
   },
   {
+   "name": "Craigslist ad first answer, no picture: yes",
+   "business": "Sunny Pools LLC",
+   "question": "Hey, do you have an ad on Craigslist?",
+   "answer": "Yes I do",
+   "expect": "them"
+  },
+  {
+   "name": "Craigslist ad first answer, no picture: no",
+   "business": "Sunny Pools LLC",
+   "question": "Hey, do you have an ad on Craigslist?",
+   "answer": "No I don't",
+   "expect": "not_them"
+  },
+  {
    "name": "Facebook ad first answer: their post, not an ad (Big Dog Cafe, 2026-12-14)",
    "business": "Big Dog Cafe",
    "question": "Hey, is this your facebook ad?",

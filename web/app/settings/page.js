@@ -234,12 +234,13 @@ export default async function Settings({ searchParams }) {
           </p>
           <p className="muted">
             When on, the bot starts Facebook Campaign 3.0 (a picture of their own ad with &ldquo;Hey, is this your facebook ad?&rdquo;, or &ldquo;Hey, is this your Craigslist
-            ad?&rdquo; for a Craigslist lead) with one lead every 5 minutes until {AUTO_PER_WINDOW} have gone out in the hour. The hours are 8:00 to 8:59 AM, then 9:01 to 9:59,
-            10:01 to 10:59 and so on, the last 7:01 to 7:59 PM (Phoenix time). In the last 3 minutes of each hour it checks, and sends at once however many are missing to make{' '}
-            {AUTO_PER_WINDOW}. Only the bot&apos;s own sends count, not yours. It takes leads from the top of Call today that nobody has called or texted yet and that it has a
-            picture of their Facebook ad for (Craigslist leads always), and only ones it is 8 AM to 8 PM for. Everything the button checks still applies: Pause everything, Do Not
-            Call, stop requests, the line check and the first texts per day limit above ({AUTO_PER_WINDOW} an hour for 12 hours is 120, so raise that limit if you want every hour
-            filled). After you switch it on, it starts at the next start time of its job: 7:30 AM, 11:30 AM or 3:30 PM.
+            ad?&rdquo; for a Craigslist lead; one whose ad has no picture is asked &ldquo;Hey, do you have an ad on Craigslist?&rdquo;) with one lead every 5 minutes until{' '}
+            {AUTO_PER_WINDOW} have gone out in the hour. The hours are 8:00 to 8:59 AM, then 9:01 to 9:59, 10:01 to 10:59 and so on, the last 7:01 to 7:59 PM (Phoenix time). In the
+            last 3 minutes of each hour it checks, and sends at once however many are missing to make {AUTO_PER_WINDOW}. Only the bot&apos;s own sends count, not yours. It takes
+            leads from the top of Call today that nobody has called or texted yet and that it has a picture of their Facebook ad for (Craigslist leads always), and only ones it is
+            8 AM to 8 PM for. Everything the button checks still applies: Pause everything, Do Not Call, stop requests, the line check and the first texts per day limit above (
+            {AUTO_PER_WINDOW} an hour for 12 hours is 120, so raise that limit if you want every hour filled). After you switch it on, it starts at the next start time of its job:
+            7:30 AM, 11:30 AM or 3:30 PM.
           </p>
           <AutoKnowSwitch on={autoOn} />
         </section>
