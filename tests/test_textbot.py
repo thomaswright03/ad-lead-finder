@@ -1297,3 +1297,42 @@ def test_the_checks_know_what_is_not_a_promise_and_who_is_selling_to_us():
 
     assert "we can go over it after" in HANDOFF_CHECK and "pass that along" in HANDOFF_CHECK
     assert "SELLING TO US" in FIRST_ANSWER and "what are you interested in getting?" in FIRST_ANSWER
+
+
+def test_one_question_per_text_in_any_language(monkeypatch):
+    """Thomas, 2026-12-15, Tucson Web Design: the Spanish texts asked two and three questions each ("¿Está
+    bien toda la información en los volantes? ¿Y cuál de los 3 le gusta más?"). "Our rule in English,
+    Spanish, and any language on the planet would be 1 question per message, tops." The code counts."""
+    two = "¿Está bien toda la información en los volantes? ¿Y cuál de los 3 le gusta más?"
+    assert tb.questions(two) == 2 and tb.questions("Really?? Which one?!") == 2
+    assert tb.questions("どれが一番好きですか？ メールは？") == 2 and tb.questions("أي واحد تفضل؟") == 1
+    assert tb.questions('The one that says "Need a plumber?" Is that yours?') == 1  # their ad title, quoted
+    assert tb.read_reply(f"<text>{two}</text>").handoff == tb.BLOCKED + tb.MANY_QUESTIONS
+    assert tb.read_reply("<text>¿Cuál de los 3 le gusta más?</text>").text == "¿Cuál de los 3 le gusta más?"
+    texts = [("out", "Le hice este volante. ¿Cuál de los 3 le gusta más?"), ("in", "Me gustan los tres")]
+
+    # Told why, the bot writes it again with one question, and that goes out.
+    answers = [f"<text>{two}</text>", "<text>Qué bueno. ¿Está bien toda la información?</text>"]
+    asked = []
+    monkeypatch.setattr(tb, "claude", lambda prompt, system, **kw: (asked.append(prompt), answers.pop(0))[1])
+    r = tb.ask_claude("Tucson Web Design", texts)
+    assert r.text == "Qué bueno. ¿Está bien toda la información?" and not r.handoff
+    assert tb.MANY_QUESTIONS in asked[1] and "ONE question mark" in asked[1]
+
+    # Two questions a second time: cut after the first one. Never a person, never two questions.
+    monkeypatch.setattr(tb, "claude", lambda prompt, system, **kw: f"<text>Qué bueno. {two}</text>")
+    r = tb.ask_claude("Tucson Web Design", texts)
+    assert r.text == "Qué bueno. ¿Está bien toda la información en los volantes?" and not r.handoff
+    # The cut never lets anything else through: a refused price is still refused.
+    monkeypatch.setattr(tb, "claude", lambda prompt, system, **kw: "<text>It's $5 today? Want one? Or two?</text>")
+    assert tb.ask_claude("Tucson Web Design", texts).handoff.startswith(tb.BLOCKED)
+
+
+def test_the_bot_writes_as_the_owner_and_keeps_the_ai_line_for_the_bot_question():
+    """Tucson Web Design, 2026-12-15: "No es tuyo el negoció?" got "No, el negocio es de Thomas. Yo soy
+    un asistente de IA..." and later "se lo paso a Thomas"."""
+    from leadfinder import botprompts as bp
+
+    for prompt in (bp.SYSTEM, bp.WARM_UP, bp.FB_AD):
+        assert "YOU WRITE AS {name}, in the first person" in prompt
+        assert "is NOT the bot question" in prompt and "EVERY language" in prompt
