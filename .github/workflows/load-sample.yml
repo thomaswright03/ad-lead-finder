@@ -1,0 +1,38 @@
+name: Load a hand-made sample flyer
+
+# Thomas, 2026-12-16: stores the flyer in bundles/harris-framing.tar.gz.enc as that lead's sample, so
+# "Signed up on the phone" can sell it and the paid order delivers it without the stamp (leadfinder/loadsample.py).
+# Needs two secrets: DATABASE_URL and SAMPLE_BUNDLE_KEY (the key the bundle was encrypted with).
+# Costs about a minute of Actions time. Run it once by hand.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  load:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      DATABASE_URL: ${{ secrets.DATABASE_URL }}
+      SAMPLE_BUNDLE_KEY: ${{ secrets.SAMPLE_BUNDLE_KEY }}
+      PUBLIC_LOG: "1"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
+        with:
+          python-version: "3.12"
+      - name: Store the flyer
+        run: |
+          if [ -z "$DATABASE_URL" ] || [ -z "$SAMPLE_BUNDLE_KEY" ]; then
+            echo "::error::DATABASE_URL or SAMPLE_BUNDLE_KEY secret is missing, so nothing was stored."; exit 1
+          fi
+          pip install -q --require-hashes -r requirements.txt
+          mkdir "$RUNNER_TEMP/b"
+          openssl enc -d -aes-256-cbc -pbkdf2 -in bundles/harris-framing.tar.gz.enc -pass env:SAMPLE_BUNDLE_KEY | tar -xz -C "$RUNNER_TEMP/b"
+          python -m leadfinder.loadsample "$RUNNER_TEMP/b"
