@@ -80,6 +80,10 @@
   font-variant-numeric: tabular-nums;
   opacity: 0.8;
 }
+/* The Today and Priority rank chips, on a row under the stages. */
+.stagebar-more {
+  padding-top: var(--space-2);
+}
 /* Gold border (Thomas, 2026-12-11): a conversation that needs a partner (Needs you, or Interested, never bought). */
 .convo.gold { box-shadow: inset 0 0 0 2px #e0a526, 0 0 0 3px color-mix(in srgb, #f5c542 22%, transparent); background: color-mix(in srgb, #f5c542 8%, transparent); }
 .convo.gold.on { box-shadow: inset 0 0 0 2px #d4941a, 0 0 0 3px color-mix(in srgb, #f5c542 35%, transparent); }

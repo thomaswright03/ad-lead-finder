@@ -589,3 +589,36 @@ test('Needs you: "Taken care of" saves how it was handled and, ticked, takes the
     await sql.end();
   }
 });
+
+// Thomas, 2026-12-16: Today lists only the leads texted today; Priority rank puts the most replies first.
+test('inbox: Today shows only leads texted today, Priority rank puts the most replies on top', async ({ page }) => {
+  const sql = db();
+  const stamp = Date.now();
+  const [{ id: one }] = await sql`insert into leads (page_id, business, kind, phone) values (${`e2e-rank-a-${stamp}`}, 'E2E Rank One', 'call', '6025557811') returning id`;
+  const [{ id: three }] = await sql`insert into leads (page_id, business, kind, phone) values (${`e2e-rank-b-${stamp}`}, 'E2E Rank Three', 'call', '6025557812') returning id`;
+  try {
+    await sql`insert into texts (lead_id, phone, direction, body) values (${one}, '6025557811', 'out', 'Is this E2E Rank One?'), (${one}, '6025557811', 'in', 'Yes')`;
+    // Texted three days ago, three replies since: not in Today, but first in Priority rank.
+    await sql`insert into texts (lead_id, phone, direction, body, created_at) values
+      (${three}, '6025557812', 'out', 'Is this E2E Rank Three?', now() - interval '3 days'),
+      (${three}, '6025557812', 'in', 'Yes', now() - interval '3 days'),
+      (${three}, '6025557812', 'in', 'Who is this?', now() - interval '3 days'),
+      (${three}, '6025557812', 'in', 'Hello?', now() - interval '3 days')`;
+    await signIn(page);
+    await page.goto(`${WEB}/texts`);
+    await page.getByRole('link', { name: /^Today/ }).click();
+    await expect(page).toHaveURL(/when=today/);
+    const list = page.locator('ul.convos');
+    await expect(list).toContainText('E2E Rank One');
+    await expect(list).not.toContainText('E2E Rank Three');
+    await page.getByRole('link', { name: /^Today/ }).click(); // off again
+    await page.getByRole('link', { name: 'Priority rank' }).click();
+    await expect(page).toHaveURL(/sort=rank/);
+    await expect(list.locator('.convo b').first()).toHaveText('E2E Rank Three');
+    await expect(list.locator('.convo', { hasText: 'E2E Rank Three' })).toContainText('3 replies');
+  } finally {
+    await sql`delete from texts where lead_id in (${one}, ${three})`;
+    await sql`delete from leads where id in (${one}, ${three})`;
+    await sql.end();
+  }
+});

@@ -322,6 +322,7 @@ const GUIDE = [
           'Open Messages in the menu, then All conversations.',
           'Use the tabs Unread, All, Starred, Needs you and Call now, the search box, or “Filter by tag” to find one.',
           'Call now lists who texted the bot back in the last day, most replies first; "Ready to buy" ones (they asked the price, picked a flyer or gave an email) sit on top for a week. Open one, press Pause conversation, then Call.',
+          'Above the list, the Today chip shows only the leads texted today (Phoenix time), and Priority rank puts whoever has sent the bot the most texts at the top.',
           'Tap a conversation. The Details panel on the right shows the business and its tags.',
           'Type in the box at the bottom and tap Send text, or start from “Use one of your scripts”.',
           'Salespeople text only their own leads, once the bot has handed them over (Needs you).',
