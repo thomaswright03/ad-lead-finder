@@ -99,6 +99,10 @@ export default async function TextsPage({ searchParams }) {
   const tagFilter = String(sp.tag || '')
     .trim()
     .slice(0, 40);
+  // Two more chips on the stage row (Thomas, 2026-12-16): "Today" shows only the leads we texted today
+  // (Phoenix time), and "Priority rank" puts the lead who has sent the bot the most texts at the top.
+  const todayOnly = sp.when === 'today';
+  const ranked = sp.sort === 'rank';
   const asked = tenDigits(sp.c);
   // A stop on the pipeline strip opens this page narrowed to the leads at that step.
   const step = STEP_NAMES[sp.step] && sp.step !== 'new' ? sp.step : '';
@@ -121,6 +125,7 @@ export default async function TextsPage({ searchParams }) {
            (select count(*)::int from texts u where u.phone = t.phone and u.direction = 'in' and not u.seen) as unread,
            (select count(*)::int from texts u where u.phone = t.phone and u.direction = 'in') as replies,
            (select max(u.created_at) from texts u where u.phone = t.phone and u.direction = 'in') as replied_at,
+           (select max(u.created_at) from texts u where u.phone = t.phone and u.direction = 'out') as texted_at,
            ${sales ? sql`false` : sql`coalesce(public.closer_listed(l.id), false)`} as listed
     from texts t
     left join lateral (select * from leads x where regexp_replace(coalesce(x.phone, ''), '\\D', '', 'g') = t.phone
@@ -159,6 +164,7 @@ export default async function TextsPage({ searchParams }) {
       !r.tags.some((/** @type {string} */ t) => NOT_HOT.includes(t)) &&
       !DONE_STATUSES.includes(r.lead_status);
     r.locked = locked.has(Number(r.lead_id));
+    r.textedToday = Boolean(r.texted_at) && day(r.texted_at) === today();
     // Gold border (Thomas, 2026-12-11): a partner is needed here, in Needs you or Interested, never bought.
     r.gold = !sales && !r.locked && (r.needs || Boolean(r.listed));
     r.bot =
@@ -167,10 +173,12 @@ export default async function TextsPage({ searchParams }) {
   // The tab counts are for what the list can show: narrowed to the pipeline step when one is picked.
   const inStep = atStep ? all.filter((r) => atStep.has(Number(r.lead_id))) : all;
   const counts = { unread: inStep.filter((r) => r.unread).length, needs: inStep.filter((r) => r.needs).length, hot: inStep.filter((r) => r.hot && !r.paused).length };
+  const textedToday = inStep.filter((/** @type {any} */ r) => r.textedToday).length;
   const usedTags = [...new Set(all.flatMap((r) => r.tags))].sort();
   const needle = q.toLowerCase();
   const rows = inStep
     .filter((r) => (tab === 'unread' ? r.unread || r.phone === open : tab === 'starred' ? r.starred : tab === 'needs' ? r.needs : tab === 'hot' ? r.hot || r.phone === open : true))
+    .filter((/** @type {any} */ r) => !todayOnly || r.textedToday || r.phone === open)
     .filter((r) => !tagFilter || r.tags.includes(tagFilter))
     .filter((r) => !needle || `${r.business || ''} ${r.phone} ${r.body}`.toLowerCase().includes(needle));
   // Showing interest: the ones not paused yet first, then most replies, then the newest reply.
@@ -179,9 +187,13 @@ export default async function TextsPage({ searchParams }) {
       (/** @type {any} */ a, /** @type {any} */ b) =>
         Number(a.paused) - Number(b.paused) || Number(b.ready) - Number(a.ready) || b.replies - a.replies || new Date(b.replied_at).getTime() - new Date(a.replied_at).getTime(),
     );
+  // Priority rank: the most texts they sent the bot first, then the newest reply (both counted in the list's one read).
+  if (ranked) rows.sort((/** @type {any} */ a, /** @type {any} */ b) => b.replies - a.replies || new Date(b.replied_at || 0).getTime() - new Date(a.replied_at || 0).getTime());
   const href = (over) => {
     const p = new URLSearchParams({
       ...(tab !== 'all' && { tab }),
+      ...(todayOnly && { when: 'today' }),
+      ...(ranked && { sort: 'rank' }),
       ...(q && { q }),
       ...(tagFilter && { tag: tagFilter }),
       ...(step && { step }),
@@ -258,10 +270,27 @@ export default async function TextsPage({ searchParams }) {
               </Link>
             ))}
           </nav>
+          {/* Today and Priority rank (Thomas, 2026-12-16): their own row, so they are never scrolled out of sight. */}
+          <nav className="stagebar stagebar-more" aria-label="Today and priority">
+            <Link
+              href={href({ when: todayOnly ? '' : 'today' })}
+              title="Only the leads we texted today"
+              className={todayOnly ? 'on' : ''}
+              aria-current={todayOnly ? 'true' : undefined}
+            >
+              Today
+              <span className="n">{textedToday}</span>
+            </Link>
+            <Link href={href({ sort: ranked ? '' : 'rank' })} title="Most texts sent to the bot first" className={ranked ? 'on' : ''} aria-current={ranked ? 'true' : undefined}>
+              Priority rank
+            </Link>
+          </nav>
           <form className="inbox-search">
             {tab !== 'all' && <input type="hidden" name="tab" value={tab} />}
             {tagFilter && <input type="hidden" name="tag" value={tagFilter} />}
             {step && <input type="hidden" name="step" value={step} />}
+            {todayOnly && <input type="hidden" name="when" value="today" />}
+            {ranked && <input type="hidden" name="sort" value="rank" />}
             <input name="q" defaultValue={q} placeholder="Search name, number or message" />
           </form>
           {usedTags.length > 0 && (
@@ -316,7 +345,7 @@ export default async function TextsPage({ searchParams }) {
                           Not delivered
                         </span>
                       )}
-                      {tab === 'hot' && r.hot && (
+                      {((tab === 'hot' && r.hot) || (ranked && r.replies > 0)) && (
                         <span className="tag hot-chip" title="Texts they sent us">
                           {r.replies} {r.replies === 1 ? 'reply' : 'replies'} · {when(r.replied_at)}
                         </span>
