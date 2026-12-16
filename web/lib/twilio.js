@@ -15,6 +15,26 @@ export function tenDigits(phone) {
   return m ? m[1] : null;
 }
 
+// Look-alike characters that make the phone company send a whole text in its 70-character-a-part
+// alphabet (UCS-2) instead of the normal 160-character one (GSM-7): one curly apostrophe in a 150
+// character text makes it 3 paid parts instead of 1. Swapped for the plain ones before sending
+// (Thomas, 2026-12-16: shrink Twilio usage). Accents (Spanish), emoji and the rest are kept as written.
+const LOOK_ALIKES = /** @type {[RegExp, string][]} */ ([
+  [/[‘’ʼ`´]/g, "'"],
+  [/[“”„]/g, '"'],
+  [/[–—‒−]/g, '-'],
+  [/…/g, '...'],
+  [/[\u00a0\u2000-\u200a\u202f]/g, ' '],
+  [/\u200b|\u200c|\u200d|\u2060|\ufeff/g, ''],
+]);
+
+/** `body` with look-alike quotes, dashes, dots and spaces made plain, so the text costs fewer parts. @param {string} body */
+export function smsPlain(body) {
+  let out = String(body ?? '');
+  for (const [re, plain] of LOOK_ALIKES) out = out.replace(re, plain);
+  return out;
+}
+
 /** Sends one text. `pictures` are public web addresses of images to send with it (a picture text).
  *  Returns { sid, status } or throws an Error with Twilio's own explanation. */
 /** Twilio gets this long to take a text before the caller is told it was not sent. */
@@ -24,7 +44,7 @@ export async function sendSms(to, body, post = fetch, pictures = []) {
   const digits = tenDigits(to);
   if (!digits) throw new Error('That phone number is not a 10-digit US number.');
   const from = process.env.TWILIO_FROM || '';
-  const form = new URLSearchParams({ To: `+1${digits}`, Body: body });
+  const form = new URLSearchParams({ To: `+1${digits}`, Body: smsPlain(body) });
   form.set(from.startsWith('MG') ? 'MessagingServiceSid' : 'From', from);
   for (const url of (pictures || []).slice(0, 4)) form.append('MediaUrl', url);
   // Twilio reports back whether it arrived (app/api/twilio/status), when this app has a public address.

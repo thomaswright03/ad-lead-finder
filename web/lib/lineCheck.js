@@ -106,6 +106,21 @@ export function lineLabel(type) {
 
 const LOOKUP_TIMEOUT_MS = 6_000;
 
+/** Toll-free area codes: never a cell phone, so no paid lookup is needed to know it. */
+const TOLL_FREE = ['800', '833', '844', '855', '866', '877', '888'];
+
+/**
+ * What can be told about a ten-digit number for free, without asking Twilio (Thomas, 2026-12-16:
+ * shrink Twilio usage): a toll-free number is not a cell phone, and a number that breaks the North
+ * American rules (area code or exchange starting with 0 or 1) is not a real number. Null otherwise.
+ * @param {string} phone
+ */
+export function freeLineAnswer(phone) {
+  if (TOLL_FREE.includes(phone.slice(0, 3))) return { type: 'tollFree', carrier: null };
+  if (!/^[2-9]\d{2}[2-9]\d{6}$/.test(phone)) return { type: 'invalid', carrier: null };
+  return null;
+}
+
 /**
  * Asks Twilio Lookup about one ten-digit number. Returns { type, carrier } or null when Twilio
  * could not be asked or did not answer (nothing is kept then, so the next first text asks again).
@@ -113,6 +128,8 @@ const LOOKUP_TIMEOUT_MS = 6_000;
  * @param {typeof fetch} [get]
  */
 export async function lookupLine(phone, get = fetch) {
+  const free = freeLineAnswer(phone);
+  if (free) return free;
   const sid = process.env.TWILIO_ACCOUNT_SID;
   const token = process.env.TWILIO_AUTH_TOKEN;
   if (!sid || !token) return null;

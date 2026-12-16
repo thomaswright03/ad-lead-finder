@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { createHmac } from 'node:crypto';
 import test from 'node:test';
-import { fetchMedia, fetchMediaPatiently, isStart, isStop, sendSms, tenDigits, validSignature } from '../lib/twilio.js';
+import { fetchMedia, fetchMediaPatiently, isStart, isStop, sendSms, smsPlain, tenDigits, validSignature } from '../lib/twilio.js';
 import { fill, TEMPLATES } from '../lib/templates.js';
 
 test('phone numbers are reduced to ten digits', () => {
@@ -115,4 +115,16 @@ test('image/jpg is kept as a JPEG, and the password only goes to Twilio', async 
   let asked = false;
   assert.equal(await fetchMedia('https://evil.example/x.jpg', async () => ((asked = true), answer(200))), null);
   assert.equal(asked, false);
+});
+
+test('look-alike quotes, dashes and dots are made plain so a text costs fewer parts; accents and emoji stay', async () => {
+  assert.equal(smsPlain('It’s “great” — really… ok now'), 'It\'s "great" - really... ok now');
+  assert.equal(smsPlain('¿Cuánto tiempo lleva? 👍'), '¿Cuánto tiempo lleva? 👍');
+  /** @type {URLSearchParams | undefined} */ let sent;
+  process.env.TWILIO_ACCOUNT_SID ??= 'AC1';
+  await sendSms('6025550123', 'Can’t wait', async (_url, /** @type {any} */ init) => {
+    sent = init.body;
+    return new Response(JSON.stringify({ sid: 'SM1', status: 'queued' }), { status: 201 });
+  });
+  assert.equal(sent?.get('Body'), "Can't wait");
 });

@@ -117,3 +117,20 @@ def test_line_check_after_a_run_asks_again_only_while_a_whole_batch_was_used(mon
     monkeypatch.setattr(refill, "ask", lambda db, app: calls.append(1) or {"looked_up": 60})
     assert refill.look_up_lines(None, "https://app", rounds=2) == 120
     assert len(calls) == 2
+
+
+def test_no_search_while_found_leads_are_still_being_checked():
+    # The app stopped at its 60 lookups with leads left (web/lib/refill.js): they may hold enough cell
+    # phones, so no search and no paying to check more leads yet.
+    ok, why = decide(DAY, {**LOW, "more_to_check": True}, now=NOON, last=None, runs_today=0)
+    assert not ok and "still being checked" in why
+    assert decide(DAY, {**LOW, "more_to_check": False}, now=NOON, last=None, runs_today=0)[0]
+
+
+def test_the_app_keeps_the_same_number_of_cell_phones_waiting_as_the_search_target():
+    import re
+
+    js = (Path(__file__).parent.parent / "web/lib/refill.js").read_text()
+    cfg = yaml.safe_load((Path(__file__).parent.parent / "config.example.yaml").read_text())
+    m = re.search(r"export const READY_TARGET = (\d+);", js)
+    assert m and int(m.group(1)) == Rules.from_config(cfg).ready_target
