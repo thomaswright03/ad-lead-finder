@@ -40,9 +40,9 @@ def test_the_campaign_gets_its_own_instructions():
     assert "is this your facebook ad?" in fb
     assert "animated words on it" in fb
     assert "Which of these do you" in fb
-    # The usual "I know them" warm-up is unchanged.
+    # The older "I know them" warm-up keeps its own instructions (retired 2026-12-16: it goes straight to the offer).
     usual = tb.instructions("Sunny Pools LLC", intro=True, warm=True)
-    assert "investing in advertising" in usual and "How's that going?" in usual
+    assert "investing in advertising" in usual and "this older campaign is retired" in usual
     assert "facebook ad" not in usual.lower()
     # Once the examples went, it is the same order chat as everyone else.
     assert tb.instructions("Sunny Pools LLC", intro=True, warm=False, campaign="fbad") == tb.instructions("Sunny Pools LLC", intro=True, warm=False)
