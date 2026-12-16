@@ -62,6 +62,11 @@ export const TAGS = {
     tone: 'good',
     what: 'They asked the price or how it works, picked a flyer, asked to see theirs, or gave an email. They sit at the top of Call now: pause the conversation and call them. Remove the tag once you have.',
   },
+  'marked-not-interested': {
+    label: 'Marked not interested',
+    tone: 'bad',
+    what: 'Someone pressed "Not interested" on this conversation. It left Call now, Needs you and Call today, and nothing more is sent (no nudges, no emails). If they text again the bot still answers, and a buying sign puts them back. Undo on the conversation takes it back.',
+  },
   'taken-care-of': {
     label: 'Taken care of',
     tone: '',
@@ -86,11 +91,17 @@ export const CARED_TAG = 'taken-care-of';
  * paused it is already calling. "Resume bot" takes both tags off and the bot answers anything waiting.
  */
 export const PAUSED_TAG = 'ai-paused';
+/**
+ * "Not interested" (Thomas, 2026-12-16): someone reading a conversation saw they are not interested and
+ * marked it by hand (lib/notInterested.js). Status Not interested, no more nudges or emails, and out of
+ * Call now, Needs you and Call today. Undo takes it back.
+ */
+export const NOT_INTERESTED_TAG = 'marked-not-interested';
 /** Tags that take a lead with ai-needs-human out of Needs you. */
-const OUT_OF_NEEDS = [CARED_TAG, PAUSED_TAG];
+const OUT_OF_NEEDS = [CARED_TAG, PAUSED_TAG, NOT_INTERESTED_TAG];
 /** True when these tags put the lead in Needs you. */
 export const inNeedsYou = (/** @type {string[]} */ tags) => tags.some((t) => NEEDS_PERSON.includes(t)) && !tags.some((t) => OUT_OF_NEEDS.includes(t));
-/** SQL: the lead in this column (default g.lead_id) is not marked Taken care of or Paused to call. Goes beside a `g.tag in NEEDS_PERSON` check. */
+/** SQL: the lead in this column (default g.lead_id) is not marked Taken care of, Paused to call or Not interested. Goes beside a `g.tag in NEEDS_PERSON` check. */
 export const notCaredFor = (column = 'g.lead_id') => sql`not exists (select 1 from lead_tags c where c.lead_id = ${sql(column)} and c.tag in ${sql(OUT_OF_NEEDS)})`;
 /** With any of these the bot sends no more nudges, by text or by email (DRIP_DONE in leadfinder/botsql.py). */
 export const DRIP_DONE = ['ai-opted-out', 'ai-needs-human', 'ai-followups-stopped', 'ai-order-placed', 'ai-closed'];

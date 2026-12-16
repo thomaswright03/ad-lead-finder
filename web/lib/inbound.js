@@ -55,7 +55,8 @@ import {
   stopRequestReason,
   withoutSenderFinePrint,
 } from './safety';
-import { addNote, addTag, CARED_TAG, funnel, PAUSED_TAG, removeTag, tagsOf, TEXT_DRIP_ROUND } from './tags';
+import { addNote, addTag, CARED_TAG, funnel, NOT_INTERESTED_TAG, PAUSED_TAG, removeTag, tagsOf, TEXT_DRIP_ROUND } from './tags';
+import { unmarkNotInterested } from './notInterested';
 import { twilioOn } from './twilio';
 import { logged } from './log.js';
 import { askSamples } from './samples';
@@ -166,7 +167,11 @@ export async function handleInbound({ lead, phone, body, textId, send, from = ''
     await removeTag(lead.id, CARED_TAG);
     await addNote(lead.id, 'They texted again, so this lead is back in Needs you.');
   }
-  const tags = had.filter((/** @type {string} */ x) => !TEXT_DRIP_ROUND.includes(x) && x !== CARED_TAG);
+  // Marked Not interested by hand (lib/notInterested.js), but now they ask the price or pick a flyer
+  // (lib/buyingSign.js): the mark comes off, wherever the text goes next.
+  const changedMind = had.includes(NOT_INTERESTED_TAG) && !stopReason ? buyingSign(said) : '';
+  if (changedMind) await unmarkNotInterested(lead.id, 'Bot', { why: `Not interested taken off: they ${changedMind} (${quote(body)}).` });
+  const tags = had.filter((/** @type {string} */ x) => !TEXT_DRIP_ROUND.includes(x) && x !== CARED_TAG && !(changedMind && x === NOT_INTERESTED_TAG));
   const mode = await botMode().catch(logged('inbound: botMode()', 'off'));
   const usual = async () => {
     await sql`insert into activities (lead_id, outcome, notes) values (${lead.id}, 'text_reply', ${body.slice(0, 200) || '(a picture)'})`;
