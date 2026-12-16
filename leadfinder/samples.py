@@ -27,6 +27,7 @@ import time
 from pathlib import Path
 
 from . import orders
+from .botsql import PAUSED_TAG
 from .lang import is_spanish
 from .pause import stop_if_paused
 
@@ -191,6 +192,8 @@ def queue_text(db, lead_id: int, *, made: bool, spanish: bool, late: bool = Fals
     body = SAMPLES_TEXT_ES if spanish else SAMPLES_TEXT
     tags = {t for (t,) in db.execute("select tag from lead_tags where lead_id = %s", (lead_id,)).fetchall()}
     if tags & GONE:  # they said stop or no while the three were being made: nothing goes
+        return
+    if PAUSED_TAG in tags:  # a person paused the conversation to call them: the three wait for them, nothing is texted
         return
     row = db.execute("select value from bot_settings where key = 'mode'").fetchone()
     # A person has this conversation (they said something the bot must not answer): a draft for them to send or not.

@@ -1340,3 +1340,59 @@ def test_the_bot_writes_as_the_owner_and_keeps_the_ai_line_for_the_bot_question(
     for prompt in (bp.SYSTEM, bp.WARM_UP, bp.FB_AD):
         assert "YOU WRITE AS {name}, in the first person" in prompt
         assert "is NOT the bot question" in prompt and "EVERY language" in prompt
+
+
+def test_a_paused_lead_gets_no_drip_nudge_and_nothing_written_after_the_pause():
+    """Pause conversation (Thomas, 2026-12-16): drip texts and emails kept coming. The pause tag keeps a lead out of
+    the nudge queries, and a run that chose the lead before the pause saves nothing after it.
+    Needs a throwaway Postgres: TEST_DATABASE_URL=postgresql://... pytest (CI starts one)."""
+    import os
+
+    url = os.environ.get("TEST_DATABASE_URL")
+    if not url:
+        pytest.skip("TEST_DATABASE_URL not set")
+    from leadfinder import emailbot as eb
+    from leadfinder.pgstore import connect
+
+    db = connect(url)
+    phone = f"602556{os.getpid() % 10000:04d}"
+    lead = None
+    try:
+        db.execute("insert into bot_settings (key, value) values ('mode', 'on') on conflict (key) do update set value = 'on'")
+        lead = db.execute(
+            "insert into leads (page_id, business, phone, email, owner) values (%s, 'Paused Drip LLC', %s, 'p@d.co', 'Dave Smith') returning id",
+            (f"pdrip-{os.getpid()}", phone),
+        ).fetchone()[0]
+        db.execute("insert into lead_tags (lead_id, tag) values (%s, 'ai-outreach-eligible')", (lead,))
+        db.execute("delete from text_consents where phone = %s", (phone,))
+        db.execute("insert into text_consents (phone, lead_id, wording, asked_by) values (%s, %s, 'Hey is this Paused Drip or the owner of Paused Drip?', 'Bot')", (phone, lead))
+        db.execute(
+            "insert into texts (lead_id, phone, direction, body, created_at) values (%s, %s, 'out', 'Hey is this Paused Drip or the owner?', now() - interval '30 hours')",
+            (lead, phone),
+        )
+        db.execute(
+            "insert into emails (lead_id, address, direction, subject, body, status, created_at) values (%s, 'p@d.co', 'out', 'Hi', 'Hello', 'sent', now() - interval '30 hours')",
+            (lead,),
+        )
+        # Before the pause both drips are due.
+        assert db.execute(tb.NEED_NUDGE, {"phone": phone, "limit": 5}).fetchall()
+        assert db.execute(eb.NEED_EMAIL_NUDGE, {"limit": 5}).fetchall()
+        # Pause conversation: the tag, the lock and the hold (web/lib/tags.js addTag).
+        db.execute("insert into lead_tags (lead_id, tag) values (%s, 'ai-paused'), (%s, 'ai-needs-human')", (lead, lead))
+        db.execute("update leads set bot_hold = 'paused by Thomas to call them' where id = %s", (lead,))
+        assert db.execute(tb.NEED_NUDGE, {"phone": phone, "limit": 5}).fetchall() == []
+        assert db.execute(eb.NEED_EMAIL_NUDGE, {"limit": 5}).fetchall() == []
+        # A run that chose the lead before the pause: what it writes afterwards is thrown away.
+        tb.save_draft(db, lead, "followup1", "Hey just checking in", "queued", None)
+        assert db.execute("select count(*) from bot_drafts where lead_id = %s", (lead,)).fetchone()[0] == 0
+        assert eb.email_drip(db, "queued")["email_nudges"] == 0
+        assert db.execute("select count(*) from emails where lead_id = %s and status = 'queued'", (lead,)).fetchone()[0] == 0
+        # Resume bot: both tags and the hold come off, and the bot writes again.
+        db.execute("delete from lead_tags where lead_id = %s and tag in ('ai-paused', 'ai-needs-human')", (lead,))
+        db.execute("update leads set bot_hold = null where id = %s", (lead,))
+        tb.save_draft(db, lead, "followup1", "Hey just checking in", "queued", None)
+        assert db.execute("select count(*) from bot_drafts where lead_id = %s", (lead,)).fetchone()[0] == 1
+    finally:
+        if lead:
+            db.execute("delete from leads where id = %s", (lead,))
+        db.close()

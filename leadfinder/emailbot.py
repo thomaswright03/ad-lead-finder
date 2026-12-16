@@ -16,7 +16,7 @@ from datetime import datetime
 from zoneinfo import ZoneInfo
 
 from .botprompts import EMAIL_SYSTEM
-from .botsql import DRIP_DONE, NUDGE_1_AFTER_HOURS, NUDGE_2_AFTER_HOURS
+from .botsql import DRIP_DONE, NUDGE_1_AFTER_HOURS, NUDGE_2_AFTER_HOURS, lead_paused
 from .textbot import (
     COULD_NOT_RUN,
     FULL,
@@ -152,6 +152,8 @@ def email_drip(db, status: str, now: datetime | None = None) -> dict:
         for lead_id, business, subject, stage in db.execute(NEED_EMAIL_NUDGE, {"limit": MAX_EMAILS}).fetchall():
             words = words or email_nudges(db)
             stage = int(stage)
+            if lead_paused(db, lead_id):  # paused since the lead was chosen: no nudge
+                continue
             body = fill_nudge(words[f"nudge_{stage}"], business, email_name(db, lead_id))
             db.execute(
                 """insert into emails (lead_id, address, direction, subject, body, sent_by, status, kind)
@@ -314,9 +316,13 @@ def work_emails(db, *, ask=ask_email) -> dict:
             " order by x.created_at desc, x.id desc limit 1), l.email) from leads l where l.id = %s",
             (lead_id,),
         ).fetchone()
+        if lead_paused(db, lead_id):  # a person paused it to call them: no answer is written
+            continue
         about = {**({"code": code} if code else {}), **known_for(db, lead_id), "phone": phone or "", "address": address or ""}
         r = decide_email(business, emails, ask=lambda b, e, about=about: ask(b, e, **about))
         last = emails[-1][1] if emails else ""
+        if lead_paused(db, lead_id):  # paused while the answer was being written: it is thrown away
+            continue
         if r.handoff == COULD_NOT_RUN and float(waited or 0) < GIVE_UP_AFTER_HOURS:
             log.warning("email answer for lead %s not written this time; the next run tries again", lead_id)
             done["emails_not_written"] += 1

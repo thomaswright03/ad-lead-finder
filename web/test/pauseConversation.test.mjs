@@ -1,4 +1,4 @@
-import test from 'node:test';
+import test, { after } from 'node:test';
 import assert from 'node:assert/strict';
 
 // "Pause conversation" (Thomas, 2026-12-16): one lead's bot stops at once, even mid-conversation, so a
@@ -69,6 +69,56 @@ test('pausing stops what the bot already wrote, holds through their next text, a
   } finally {
     await sql`delete from emails where lead_id = ${lead.id}`;
     await sql`delete from leads where id = ${lead.id}`;
-    await sql.end();
   }
+});
+
+test('a drip email the bot queued before the pause is never sent, and a nudge to a taken-over lead is not either', { skip: !url && 'TEST_DATABASE_URL not set' }, async () => {
+  process.env.DATABASE_URL = url;
+  process.env.RESEND_API_KEY = 're_test';
+  process.env.EMAIL_FROM = 'Thomas <t@example.org>';
+  process.env.EMAIL_POSTAL_ADDRESS = '1 Test St, Tempe AZ';
+  const { sql } = await import('../lib/db.js');
+  const { ensureSchema } = await import('../lib/schema.js');
+  const { sendQueuedEmails } = await import('../lib/emails.js');
+  await ensureSchema();
+  await sql`insert into bot_settings (key, value) values ('pause_all', 'off') on conflict (key) do update set value = 'off'`;
+  const [lead] =
+    await sql`insert into leads (page_id, business, kind, phone, email, text_ok) values (${`pausedmail-${Date.now()}`}, 'Paused Mail Co', 'call', '4805550142', 'owner@pausedmail.test', true) returning *`;
+  let posts = 0;
+  const post = async () => {
+    posts += 1;
+    return { ok: true, json: async () => ({ id: 're_1' }) };
+  };
+  try {
+    // Written after the pause was pressed (a run that was mid-write): refused and dismissed at send.
+    await sql`insert into lead_tags (lead_id, tag) values (${lead.id}, 'ai-paused')`;
+    const [{ id }] = await sql`insert into emails (lead_id, address, direction, subject, body, sent_by, status, kind)
+      values (${lead.id}, 'owner@pausedmail.test', 'out', 'Hi', 'Just checking back', 'Bot', 'queued', 'nudge1') returning id`;
+    assert.equal((await sendQueuedEmails(post)).sent, 0);
+    assert.equal(posts, 0, 'nothing was emailed while paused');
+    assert.equal((await sql`select status from emails where id = ${id}`)[0].status, 'dismissed');
+    // A nudge to a lead with a person on it is refused too; after Resume, the same kind of email goes.
+    await sql`delete from lead_tags where lead_id = ${lead.id}`;
+    await sql`update leads set bot_hold = 'a person has this' where id = ${lead.id}`;
+    const [{ id: held }] = await sql`insert into emails (lead_id, address, direction, subject, body, sent_by, status, kind)
+      values (${lead.id}, 'owner@pausedmail.test', 'out', 'Hi', 'Just checking back', 'Bot', 'queued', 'nudge1') returning id`;
+    assert.equal((await sendQueuedEmails(post)).sent, 0);
+    assert.equal((await sql`select status from emails where id = ${held}`)[0].status, 'dismissed');
+    await sql`update leads set bot_hold = null where id = ${lead.id}`;
+    const [{ id: ok }] = await sql`insert into emails (lead_id, address, direction, subject, body, sent_by, status, kind)
+      values (${lead.id}, 'owner@pausedmail.test', 'out', 'Hi', 'Just checking back', 'Bot', 'queued', 'nudge1') returning id`;
+    assert.equal((await sendQueuedEmails(post)).sent, 1);
+    assert.equal(posts, 1);
+    assert.equal((await sql`select status from emails where id = ${ok}`)[0].status, 'sent');
+  } finally {
+    await sql`delete from emails where lead_id = ${lead.id}`;
+    await sql`delete from lead_tags where lead_id = ${lead.id}`;
+    await sql`delete from leads where id = ${lead.id}`;
+  }
+});
+
+after(async () => {
+  if (!url) return;
+  const { sql } = await import('../lib/db.js');
+  await sql.end();
 });

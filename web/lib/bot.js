@@ -6,7 +6,7 @@ import { consentFor, examplePictures } from './consent';
 import { textingHours } from './hours.js';
 import { OUTCOMES } from './outcomes';
 import { describeFlags, disallowedLinks, latestStopRequest, liabilityFlags } from './safety';
-import { addNote, addTag, DRIP_DONE, funnel, tagsOf } from './tags';
+import { addNote, addTag, DRIP_DONE, funnel, PAUSED_TAG, tagsOf } from './tags';
 import { ensureSchema } from './schema';
 import { optedOut } from './texts';
 import { badNumber, NEVER_TEXTABLE, textFailed } from './textFail';
@@ -340,7 +340,7 @@ export async function sendDraft(id, body, { by = /** @type {string | null} */ (n
     await sql`update bot_drafts set status = 'dismissed' where id = ${id}`;
     return { error: 'Their own sample flyers were not made, and the made-up examples are no longer sent in this campaign, so nothing was sent.' };
   }
-  if (gone || lead?.bot_hold || (await stale(draft)) || (nudge && tags.some((t) => DRIP_DONE.includes(t)))) {
+  if (gone || lead?.bot_hold || tags.includes(PAUSED_TAG) || (await stale(draft)) || (nudge && tags.some((t) => DRIP_DONE.includes(t)))) {
     await sql`update bot_drafts set status = 'dismissed' where id = ${id}`;
     return {
       error: gone

@@ -16,6 +16,17 @@ NUDGE_2_AFTER_HOURS = 24 * 3
 DIGITS = "regexp_replace(coalesce(l.phone, ''), '\\D', '', 'g')"
 # With any of these tags a lead gets no more nudges, by text or by email (the same list as web/lib/tags.js).
 DRIP_DONE = ("ai-opted-out", "ai-needs-human", "ai-followups-stopped", "ai-order-placed", "ai-closed")
+# "Pause conversation" (Thomas, 2026-12-16, web/lib/tags.js PAUSED_TAG): a person is calling this lead, so nothing
+# automatic goes to it, not a reply, a nudge, a sample text or an email, even one a run already started writing.
+PAUSED_TAG = "ai-paused"
+
+
+def lead_paused(db, lead_id: int) -> bool:
+    """True while a person has paused this lead's bot. Asked again right before anything is written, because a
+    run can take minutes between choosing a lead and saving its text, and the pause may come in meanwhile."""
+    return bool(db.execute("select 1 from lead_tags where lead_id = %s and tag = %s limit 1", (lead_id, PAUSED_TAG)).fetchone())
+
+
 HAS_TAG = "exists (select 1 from lead_tags g where g.lead_id = l.id and g.tag = '{}')"
 # The bot's own leads: tagged eligible, not stopped, not with a person. %(phone)s narrows a run to one lead.
 MINE = f"""{HAS_TAG.format("ai-outreach-eligible")} and l.status <> 'do_not_call' and l.bot_hold is null
