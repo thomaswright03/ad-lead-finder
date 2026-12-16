@@ -2215,6 +2215,27 @@
    "question": "Hey, is this your facebook ad?",
    "answer": "Thats an old post of ours, we dont run ads",
    "expect": "them"
+  },
+  {
+   "name": "Craigslist, no picture: yes we do (Thomas, 2026-12-16)",
+   "business": "Sunny Pools LLC",
+   "question": "Hey, do you have an ad on Craigslist?",
+   "answer": "Yes we do",
+   "expect": "them"
+  },
+  {
+   "name": "Craigslist, no picture: a plain no (Thomas, 2026-12-16)",
+   "business": "Sunny Pools LLC",
+   "question": "Hey, do you have an ad on Craigslist?",
+   "answer": "No",
+   "expect": "not_them"
+  },
+  {
+   "name": "Craigslist, no picture: yes why (Thomas, 2026-12-16)",
+   "business": "Sunny Pools LLC",
+   "question": "Hey, do you have an ad on Craigslist?",
+   "answer": "Yeah why?",
+   "expect": "them or asks_back"
   }
  ]
 }
