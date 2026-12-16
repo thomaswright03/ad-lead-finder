@@ -90,7 +90,7 @@ class Db:
         elif sql.startswith("update flyer_edits set before_clean"):
             self.edit.update(before_clean=args[0], before_data=args[1])
         elif sql.startswith("update sample_flyers set data"):
-            assert args[2] == self.sample["token"]
+            assert args[2] == self.sample["token"] and "created_at = now()" in sql  # kept another 14 days from the change
             self.sample.update(data=args[0], clean=args[1])
         elif sql.startswith("update flyer_edits set status = 'done'"):
             self.edit.update(status="done", note=args[0])

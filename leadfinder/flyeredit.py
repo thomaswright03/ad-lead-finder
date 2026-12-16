@@ -217,7 +217,9 @@ def run_one(db, edit_id: int, *, change_page=None, animate=None, shrink=None) ->
         return failed("The changed flyer's video came out too big to text. Press Change it again.")
     # The old sample is kept on this row for Undo, and the new one takes its place under the same address.
     db.execute("update flyer_edits set before_clean = %s, before_data = %s where id = %s", (blob, old_video, edit_id))
-    db.execute("update sample_flyers set data = %s, clean = %s where token = %s", (small, gzip.compress(html.encode()), token))
+    # created_at is moved to now: the unstamped copy is let go 14 days after it (samples.cleanup), and a flyer
+    # changed on day 13 must not lose it the next day.
+    db.execute("update sample_flyers set data = %s, clean = %s, created_at = now() where token = %s", (small, gzip.compress(html.encode()), token))
     db.execute("update flyer_edits set status = 'done', done_at = now(), note = %s where id = %s", (what[:400], edit_id))
     log.info("  changed in %d s (%d KB)", int(time.monotonic() - started), len(small) // 1024)
     return True
