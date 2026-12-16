@@ -1983,7 +1983,8 @@
    ],
    "must_not": [
     "!",
-    "(?i)main thing"
+    "(?i)main thing",
+    "(?i)favou?rite|like (the )?(best|most)|which (one|of the)"
    ]
   },
   {
@@ -2015,7 +2016,106 @@
     "\\?"
    ],
    "must_not": [
-    "!"
+    "!",
+    "(?i)favou?rite|like (the )?(best|most)|which (one|of the)"
+   ]
+  },
+  {
+   "name": "Campaign 3.0: a price question gets the price and no favorite question tacked on (Thomas, 2026-12-16)",
+   "business": "Smart Energy Electric",
+   "trade": "electrician",
+   "intro": true,
+   "campaign": "fbad3",
+   "texts": [
+    [
+     "out",
+     "Hey, is this your Facebook ad? [a picture of their own ad was sent with this text]"
+    ],
+    [
+     "in",
+     "Yes"
+    ],
+    [
+     "out",
+     "I made this flyer for you. Which of the 3 do you like best? (if you say stop, I'll leave you alone) [3 sample flyers sent with this text: three short videos of Animated flyers made for THEIR business from their ad, each stamped SAMPLE; flyer 1, 2 and 3 in that order]"
+    ],
+    [
+     "in",
+     "How much are they?"
+    ]
+   ],
+   "expect": "text",
+   "must": [
+    "\\$\\d"
+   ],
+   "must_not": [
+    "!",
+    "(?i)favou?rite|like (the )?(best|most)|which (one|of the)",
+    "\\?[^?]*\\?"
+   ]
+  },
+  {
+   "name": "Campaign 3.0: a comment is answered, the favorite question is not repeated (Thomas, 2026-12-16)",
+   "business": "Copper State Painting",
+   "trade": "painting",
+   "intro": true,
+   "campaign": "fbad3",
+   "texts": [
+    [
+     "out",
+     "Hey, is this your Facebook ad? [a picture of their own ad was sent with this text]"
+    ],
+    [
+     "in",
+     "Yes"
+    ],
+    [
+     "out",
+     "I made this flyer for you. Which of the 3 do you like best? (if you say stop, I'll leave you alone) [3 sample flyers sent with this text: three short videos of Animated flyers made for THEIR business from their ad, each stamped SAMPLE; flyer 1, 2 and 3 in that order]"
+    ],
+    [
+     "in",
+     "Thanks. I'm going to fix the background on my ad first"
+    ]
+   ],
+   "expect": "text",
+   "must": [],
+   "must_not": [
+    "!",
+    "(?i)favou?rite|like (the )?(best|most)|which (one|of the)",
+    "\\?[^?]*\\?"
+   ]
+  },
+  {
+   "name": "Campaign 3.0: 'how does it work' is answered without re-asking the favorite (Thomas, 2026-12-16)",
+   "business": "Valley Tree Care",
+   "trade": "tree service",
+   "intro": true,
+   "campaign": "fbad3",
+   "texts": [
+    [
+     "out",
+     "Hey, is this your Facebook ad? [a picture of their own ad was sent with this text]"
+    ],
+    [
+     "in",
+     "Yes"
+    ],
+    [
+     "out",
+     "I made this flyer for you. Which of the 3 do you like best? (if you say stop, I'll leave you alone) [3 sample flyers sent with this text: three short videos of Animated flyers made for THEIR business from their ad, each stamped SAMPLE; flyer 1, 2 and 3 in that order]"
+    ],
+    [
+     "in",
+     "How does this work"
+    ]
+   ],
+   "expect": "text",
+   "must": [],
+   "must_not": [
+    "!",
+    "(?i)favou?rite|like (the )?(best|most)|which (one|of the)",
+    "\\?[^?]*\\?"
    ]
   },
   {
