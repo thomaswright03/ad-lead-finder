@@ -1,0 +1,59 @@
+name: Flyer chat
+
+# The flyer chat at /ai in the calling app (leadfinder/aichat.py). Started by the app (web/lib/aiChat.js) with
+# only an opaque reference: the chat and the flyer facts stay in the database, and nothing of them is printed,
+# because this repository's run logs are public. A plain answer takes about a minute and skips the flyer
+# tools; a flyer takes about 6 to 10 minutes.
+on:
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: "Set by the calling app: the reply's random id."
+        required: true
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  chat:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    env:
+      DATABASE_URL: ${{ secrets.DATABASE_URL }}
+      CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+      ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}  # only used when Settings > Usage says "API key" (pay per use)
+      PEXELS_API_KEY: ${{ secrets.PEXELS_API_KEY }}
+      PUBLIC_LOG: "1"   # this repository's run logs are public: no business name (leadfinder/publiclog.py)
+      REF: ${{ inputs.ref }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
+        with:
+          python-version: "3.12"
+          cache: pip
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version: 22
+      - name: Install
+        run: |
+          if [ -z "$DATABASE_URL" ] || [ -z "$CLAUDE_CODE_OAUTH_TOKEN$ANTHROPIC_API_KEY" ]; then
+            echo "::error::DATABASE_URL secret or a Claude login (CLAUDE_CODE_OAUTH_TOKEN or ANTHROPIC_API_KEY) is missing."; exit 1
+          fi
+          pip install -q --require-hashes -r requirements.txt
+          env -u DATABASE_URL -u CLAUDE_CODE_OAUTH_TOKEN -u ANTHROPIC_API_KEY -u RESEND_API_KEY -u PEXELS_API_KEY npm install -g --silent "@anthropic-ai/claude-code@$(python -m leadfinder.pins cli)"   # pinned in claude.json
+      - name: Answer
+        id: answer
+        run: python -m leadfinder.aichat --ref "$REF" --reply
+      - name: Install the flyer maker
+        if: steps.answer.outputs.flyer == 'yes'
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg   # for the video
+          python -m playwright install --with-deps chromium
+          bash scripts/fetch-skills.sh   # design skill at the commit pinned in claude.json
+      - name: Make the flyer
+        if: steps.answer.outputs.flyer == 'yes'
+        run: python -m leadfinder.aichat --ref "$REF" --make
