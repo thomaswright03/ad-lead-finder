@@ -8,6 +8,7 @@ import { orderPaid } from '@/lib/paid';
 import { checkoutOrigin, createCheckout, getCheckout, paidAmounts, stripeOn } from '@/lib/stripe';
 import { logged } from '@/lib/log';
 import { paused } from '@/lib/settings';
+import { flyerChanging } from '@/lib/flyerChanging';
 
 // The "Pay" button on a pay link. Opens Stripe's own checkout page for this order's amount:
 // the card is typed there, never here and never by text.
@@ -20,6 +21,9 @@ export async function payNow(fd) {
   if (await paused().catch(() => true)) redirect(`/pay/${order.id}?problem=${Date.now()}`);
   const pkg = orderedPackage(order.package);
   if (!pkg) redirect(`/pay/${order.id}?problem=${Date.now()}`);
+  // Bought from their sample flyers, and one is being changed right now (Thomas, 2026-12-16): no card
+  // page until the change is done, or they would pay for the flyer as it was.
+  if (await flyerChanging(order).catch(logged('pay link: flyerChanging()', false))) redirect(`/pay/${order.id}?updating=${Date.now()}`);
   // An order taken by text is signed here: their typed full name, before the card page opens.
   const signature = cleanSignature(fd.get('signature'));
   if (!order.signed && !signature) redirect(`/pay/${order.id}?sign=1`);

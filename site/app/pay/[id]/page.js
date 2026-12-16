@@ -84,6 +84,11 @@ export default async function Pay({ params, searchParams }) {
           Your payment is being processed by your bank. There is nothing more to pay: we email you as soon as it clears.
         </p>
       )}
+      {sp.updating && (
+        <p className="notice" role="status">
+          Your flyer is being updated with your changes right now. Nothing was charged. Try again in about 5 minutes.
+        </p>
+      )}
       {sp.problem && (
         <p className="err" role="alert">
           The payment page didn&apos;t open{tried(sp.problem)}. Nothing was charged. Try once more, or {reach(order)} and we&apos;ll sort it out.

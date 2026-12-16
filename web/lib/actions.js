@@ -25,6 +25,7 @@ import { sql, today } from './db';
 import { parseList } from './importLeads';
 import { callOrderData, callOrderSummary, callPackage, newOrderId, orderNo, payLink, payLinkText, readCallOrder } from './callOrder';
 import { samplesFor } from './phoneSignup.js';
+import { CHANGING_WORDS, isBusy } from './flyerEdit.js';
 import { callOrderMail, mailCustomer, mailOwner, mailPerson, payLinkMail } from './mail';
 import { cleanEmail, isEmail } from './emailWords.js';
 import { domainTakesMail, noMailWords } from './emailCheck.js';
@@ -274,6 +275,9 @@ export async function buyNow(_prev, form) {
   /** @type {number[]} */
   let samples = [];
   if (fromSamples) {
+    // No pay link while one of their samples is being changed (Thomas, 2026-12-16): paying then could deliver the old one.
+    const [edit] = await sql`select status, asked_at from flyer_edits where lead_id = ${id} order by id desc limit 1`;
+    if (isBusy(edit)) return { error: CHANGING_WORDS, field: 'sample', values };
     const kept = (await sql`select n from sample_flyers where lead_id = ${id} and clean is not null order by n`).map((/** @type {any} */ r) => Number(r.n));
     const chose = samplesFor({ package: read.order.package, sample: values.sample, kept });
     if (chose.error) return { error: chose.error, field: 'sample', values };

@@ -10,6 +10,9 @@ export const MAX_ASK = 1000;
 /** A change still being made counts as lost after this long, and another may be asked. */
 export const STUCK_MINUTES = 15;
 
+/** Why no pay link is made while a change is running (lib/actions.js buyNow). */
+export const CHANGING_WORDS = 'Their flyer is being changed right now. Wait until the changed flyer shows above (about 3 minutes), then make the pay link.';
+
 /** The words the changed sample is texted with; the person may change them first. One question. */
 export const EDITED_TEXT = 'Here it is with the changes. How does this look?';
 
