@@ -99,7 +99,7 @@ export async function lookUpNewLeads({ max = LOOKUPS_PER_CHECK, need = Infinity,
   const todo = await sql`${TO_LOOK_UP(sql)} limit ${max}`;
   let done = 0;
   let cells = 0;
-  for (let i = 0; i < todo.length; ) {
+  for (let i = 0; i < todo.length;) {
     // Untouched leads stop once enough cell phones are waiting (a batch may pass it by a few).
     if (todo[i].fresh && cells >= need) break;
     let batch = todo.slice(i, i + AT_ONCE);
