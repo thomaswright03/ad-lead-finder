@@ -264,3 +264,52 @@
 .btn.not-int-btn span { font-size: 0.8em; margin-right: 2px; }
 .btn.not-int-btn:hover { background: color-mix(in srgb, #dc2626 10%, transparent); }
 .notice.not-int-note { border-color: var(--bad, #dc2626); background: color-mix(in srgb, #dc2626 8%, transparent); }
+
+/* "Change their flyer" in the Details panel (components/FlyerEdit.js). */
+.flyer-edit-open {
+  margin-bottom: var(--space-2);
+}
+.flyer-edit {
+  display: grid;
+  gap: var(--space-2);
+  padding: var(--space-3);
+  margin-bottom: var(--space-3);
+  border: 1.5px solid var(--line);
+  border-radius: 12px;
+}
+.flyer-edit h4 {
+  margin: 0;
+}
+.flyer-edit form,
+.flyer-edit-done {
+  display: grid;
+  gap: var(--space-2);
+}
+.flyer-edit label {
+  display: grid;
+  gap: 4px;
+  font-weight: 600;
+}
+.flyer-edit textarea {
+  width: 100%;
+  font: inherit;
+  font-weight: 400;
+}
+.flyer-edit-pick {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+}
+.flyer-edit-pick label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+}
+.flyer-edit-done video {
+  width: min(100%, 220px);
+  aspect-ratio: 9 / 16;
+  border-radius: 10px;
+  background: var(--line);
+  justify-self: center;
+}

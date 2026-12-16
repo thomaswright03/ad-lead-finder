@@ -913,3 +913,24 @@ end $$;
 alter table sample_flyers add column if not exists clean bytea;
 alter table sample_flyers add column if not exists motion text;
 alter table sample_flyers add column if not exists caption text;
+
+-- "Change their flyer" (Thomas, 2026-12-16): on a call a business asks for changes to one of its samples.
+-- The owner or a partner types the change in the calling app (web/lib/flyerEditActions.js); a run
+-- (leadfinder/flyeredit.py) changes that sample in place, so it stays on the lead and "Signed up on the
+-- phone" still delivers it unstamped. The sample as it was is kept here for Undo, 14 days.
+create table if not exists flyer_edits (
+  id           bigserial primary key,
+  lead_id      bigint not null references leads(id) on delete cascade,
+  n            int not null,                             -- which of their three samples
+  ask          text not null,                            -- the change, in the words typed
+  status       text not null default 'waiting',          -- waiting, making, done, failed, undone
+  asked_by     text,
+  asked_at     timestamptz not null default now(),
+  claimed_at   timestamptz,
+  done_at      timestamptz,
+  attempts     int not null default 0,
+  note         text,                                     -- what was changed, or why it could not be
+  before_clean bytea,                                    -- the sample before this change (never read by a page)
+  before_data  bytea
+);
+create index if not exists flyer_edits_lead_idx on flyer_edits (lead_id, id desc);

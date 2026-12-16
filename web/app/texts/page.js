@@ -12,6 +12,8 @@ import TextBox from '@/components/TextBox';
 import TakeLead from '@/components/TakeLead';
 import TakenCareOf from '@/components/TakenCareOf';
 import PhoneSignup from '@/components/PhoneSignup';
+import FlyerEdit from '@/components/FlyerEdit';
+import { isBusy, withVersion } from '@/lib/flyerEdit';
 import { CALL_PACKAGES } from '@/lib/callOrder';
 import { guessPick } from '@/lib/phoneSignup';
 import { sampleUrl } from '@/lib/samples';
@@ -243,7 +245,25 @@ export default async function TextsPage({ searchParams }) {
   // Their sample flyers, when we made them some (tokens only, never the videos: one small read).
   const signup = Boolean(lead) && !ro && !blocked && (level === 'owner' || partner);
   const kept = signup ? await sql`select n, token from sample_flyers where lead_id = ${lead.id} and clean is not null order by n` : [];
-  const samples = kept.map((/** @type {any} */ r) => ({ n: Number(r.n), url: sampleUrl(String(r.token)) }));
+  // "Change their flyer" (Thomas, 2026-12-16): the newest change asked for their samples (one small row, never
+  // the files). A changed sample keeps its address, so the change's number goes on the end: a browser that
+  // kept the old video fetches the new one.
+  const edits = kept.length
+    ? await sql`select id, n, ask, status, note, asked_at, before_clean is not null as can_undo from flyer_edits where lead_id = ${lead.id} order by id desc limit 6`
+    : [];
+  const versionOf = (/** @type {number} */ n) => edits.find((/** @type {any} */ e) => Number(e.n) === n && ['done', 'undone'].includes(e.status))?.id;
+  const samples = kept.map((/** @type {any} */ r) => ({ n: Number(r.n), url: withVersion(sampleUrl(String(r.token)), versionOf(Number(r.n))) }));
+  const lastEdit = edits[0]
+    ? {
+        id: Number(edits[0].id),
+        n: Number(edits[0].n),
+        status: String(edits[0].status),
+        note: String(edits[0].note || ''),
+        ask: String(edits[0].ask || ''),
+        busy: isBusy(edits[0]),
+        canUndo: Boolean(edits[0].can_undo),
+      }
+    : null;
   let lastDay = '';
 
   return (
@@ -682,6 +702,9 @@ export default async function TextsPage({ searchParams }) {
                     </>
                   )}
                 </dl>
+                {signup && samples.length > 0 && (
+                  <FlyerEdit key={`f${lead.id}`} leadId={Number(lead.id)} owner={level === 'owner'} samples={samples} picked={guessPick(msgs)} last={lastEdit} />
+                )}
                 {signup && (
                   <PhoneSignup
                     key={`p${lead.id}`}
