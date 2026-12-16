@@ -660,3 +660,35 @@ test('inbox: Priority rank leaves out every Not interested lead', async ({ page 
     await sql.end();
   }
 });
+
+// Thomas, 2026-12-16: a call made from a Messages conversation (Priority rank) is logged right there,
+// with the call card's own buttons and note, and Interested sends no new first text.
+test('inbox: Log this call saves the outcome and note on the conversation', async ({ page }) => {
+  const sql = db();
+  const [{ id }] = await sql`insert into leads (page_id, business, kind, phone) values (${`e2e-logcall-${Date.now()}`}, 'E2E Log Call', 'call', '6025557817') returning id`;
+  try {
+    await sql`insert into texts (lead_id, phone, direction, body) values (${id}, '6025557817', 'out', 'Is this E2E Log Call?'), (${id}, '6025557817', 'in', 'Yes, call me')`;
+    await signIn(page);
+    await page.goto(`${WEB}/texts?sort=rank&c=6025557817`);
+    await expect(page.locator('.log-call')).toContainText('No call logged yet');
+    await page.getByRole('button', { name: 'Log this call' }).click();
+    await page.getByRole('button', { name: /^Answered/ }).click();
+    await page.getByRole('button', { name: 'Add a note' }).click();
+    await page.fill('.log-call textarea[name=notes]', 'Talked to Sam, wants the 3-pack next week.');
+    await page.locator('.log-call button.choice', { has: page.locator('b', { hasText: /^Interested$/ }) }).click();
+    await expect(page.locator('.log-call')).toContainText('Last logged: Interested');
+    const [row] = await sql`select outcome, notes from activities where lead_id = ${id} and outcome = 'interested'`;
+    expect(row.notes).toContain('wants the 3-pack');
+    const [{ status }] = await sql`select status from leads where id = ${id}`;
+    expect(status).toBe('interested');
+    // No first text was queued or sent: still only the one text we sent.
+    const [{ n }] = await sql`select count(*)::int as n from texts where lead_id = ${id} and direction = 'out'`;
+    expect(n).toBe(1);
+  } finally {
+    await sql`delete from bot_settings where key like 'undo:%'`;
+    await sql`delete from lead_tags where lead_id = ${id}`;
+    await sql`delete from texts where lead_id = ${id}`;
+    await sql`delete from leads where id = ${id}`;
+    await sql.end();
+  }
+});
