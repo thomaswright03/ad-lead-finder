@@ -126,7 +126,10 @@ def test_end_to_end_against_a_real_database(monkeypatch):
         for want in ("waiting", "failed"):
             fe.run_one(db, fe.claim(db), changer=lambda *a, **k: (None, fe.FAILED), animate=animate)
             assert db.execute("select status from flyer_edits where id = %s", (again,)).fetchone()[0] == want
+        # Changed lately: the unstamped copy is kept though the sample itself is old, so the sale still delivers it.
+        db.execute("update sample_flyers set created_at = now() - interval '20 days' where lead_id = %s", (lead,))
         samples.cleanup(db)
+        assert db.execute("select count(*) from sample_flyers where lead_id = %s and clean is not null", (lead,)).fetchone()[0] == 3
         assert db.execute("select count(*) from sample_flyers where lead_id = %s", (lead,)).fetchone()[0] == 3
     finally:
         db.execute("delete from leads where id = %s", (lead,))

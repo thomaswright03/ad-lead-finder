@@ -357,8 +357,9 @@ def cleanup(db, hours: int = 24) -> int:
     ).fetchall()
     db.execute(
         f"""update sample_flyers f set clean = null
-            where f.clean is not null and f.created_at < now() - make_interval(days => %s) and not {ORDERED}""",
-        (CLEAN_DAYS,),
+            where f.clean is not null and f.created_at < now() - make_interval(days => %s) and not {ORDERED}
+              and not exists (select 1 from flyer_edits e where e.lead_id = f.lead_id and e.asked_at > now() - make_interval(days => %s))""",
+        (CLEAN_DAYS, CLEAN_DAYS),
     )
     # The versions from before a change (flyeredit.py, kept for Undo) go on the same clock.
     db.execute(
