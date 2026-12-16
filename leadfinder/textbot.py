@@ -243,7 +243,8 @@ def no_exclamation_points(text: str) -> str:
 
 def stop_line_given(texts: list[tuple[str, str]]) -> bool:
     """One of our texts already carried the pitch stop line."""
-    return any(d == "out" and (PITCH_STOP_LINE in b or PITCH_STOP_LINE_ES in b or AD_STOP_LINE in b or AD_STOP_LINE_ES in b or SAMPLES_STOP_SENTENCE in b or SAMPLES_STOP_SENTENCE_ES in b) for d, b in texts)
+    lines = (PITCH_STOP_LINE, PITCH_STOP_LINE_ES, AD_STOP_LINE, AD_STOP_LINE_ES, SAMPLES_STOP_SENTENCE, SAMPLES_STOP_SENTENCE_ES)
+    return any(d == "out" and any(line in b for line in lines) for d, b in texts)
 
 
 def warm_up_extras(r: Reply, texts: list[tuple[str, str]], spanish: bool = False) -> tuple[str, bool]:
