@@ -11,10 +11,12 @@ import TagsBox from '@/components/TagsBox';
 import TextBox from '@/components/TextBox';
 import TakeLead from '@/components/TakeLead';
 import TakenCareOf from '@/components/TakenCareOf';
+import EditFlyer from '@/components/EditFlyer';
 import PhoneSignup from '@/components/PhoneSignup';
 import { CALL_PACKAGES } from '@/lib/callOrder';
 import { guessPick } from '@/lib/phoneSignup';
-import { sampleUrl } from '@/lib/samples';
+import { editsOf } from '@/lib/flyerEdits';
+import { SAMPLE_PATH } from '@/lib/consentWords';
 import { botHandles } from '@/lib/myLeads';
 import {
   addLeadNote,
@@ -243,13 +245,22 @@ export default async function TextsPage({ searchParams }) {
   // Their sample flyers, when we made them some (tokens only, never the videos: one small read).
   const signup = Boolean(lead) && !ro && !blocked && (level === 'owner' || partner);
   const kept = signup ? await sql`select n, token from sample_flyers where lead_id = ${lead.id} and clean is not null order by n` : [];
-  const samples = kept.map((/** @type {any} */ r) => ({ n: Number(r.n), url: sampleUrl(String(r.token)) }));
+  // Their flyers changed on request (lib/flyerEdits.js): the address changes with each change, so the old video is never shown.
+  const edits = lead && kept.length ? await editsOf(Number(lead.id)) : [];
+  const samples = kept.map((/** @type {any} */ r) => {
+    const e = edits.find((x) => x.n === Number(r.n));
+    return { n: Number(r.n), url: `${SAMPLE_PATH}${r.token}${e ? `?v=${e.id}${e.status}` : ''}` };
+  });
+  const changed = edits.filter((e) => e.status === 'done').sort((a, b) => b.id - a.id)[0]; // the one worked on last is the one they want
+  const picked = samples.length ? changed?.n || guessPick(msgs) : null;
+  const here = href({ c: open });
+  const info = signup && sp.info === '1';
   let lastDay = '';
 
   return (
     <>
       <Nav current={sales && tab === 'needs' ? 'needs' : 'texts'} stage={step} wide />
-      <main id="main" tabIndex={-1} className={`inbox${open ? ' has-open' : ''}`}>
+      <main id="main" tabIndex={-1} className={`inbox${open ? ' has-open' : ''}${info ? ' show-info' : ''}`}>
         <aside className="pane inbox-list">
           <div className="pane-head">
             <h1>Inbox</h1>
@@ -433,6 +444,12 @@ export default async function TextsPage({ searchParams }) {
                   </a>
                 )}
                 {theirClock && <LeadTime zone={theirClock.zone} first={`${theirClock.time} ${theirClock.abbr}`} late={theirClock.afterHours} why={theirClock.why} />}
+                {/* On a phone or a narrow window the Details panel is hidden: this opens it, for the flyer and the pay link (Thomas, 2026-12-16). */}
+                {signup && (
+                  <Link className="btn details-link" href={`${here}&info=1`}>
+                    {samples.length ? 'Flyer and pay link' : 'Pay link'}
+                  </Link>
+                )}
                 {lead && !viewOnly && (
                   <Link className="btn details-link" href={`/leads/${lead.ref}`}>
                     Details
@@ -623,6 +640,9 @@ export default async function TextsPage({ searchParams }) {
           {open && (
             <>
               <div className="pane-head">
+                <Link href={here} className="back info-back" aria-label="Back to the conversation">
+                  ‹
+                </Link>
                 <h3>Details</h3>
               </div>
               <div className="info">
@@ -682,6 +702,17 @@ export default async function TextsPage({ searchParams }) {
                     </>
                   )}
                 </dl>
+                {signup && samples.length > 0 && (
+                  <EditFlyer
+                    key={`f${lead.id}`}
+                    leadId={Number(lead.id)}
+                    samples={samples}
+                    picked={picked}
+                    edits={edits}
+                    botHandling={botHandles({ mode, lead, tags, blocked })}
+                    ownPassword={partner}
+                  />
+                )}
                 {signup && (
                   <PhoneSignup
                     key={`p${lead.id}`}
@@ -693,7 +724,7 @@ export default async function TextsPage({ searchParams }) {
                     business={lead.business || ''}
                     phone={lead.phone || ''}
                     samples={samples}
-                    picked={samples.length ? guessPick(msgs) : null}
+                    picked={picked}
                   />
                 )}
                 {lead && !ro && <EditDetails key={`e${lead.id}`} lead={lead} />}

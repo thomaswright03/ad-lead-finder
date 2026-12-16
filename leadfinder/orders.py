@@ -361,6 +361,18 @@ def from_samples(db, order: dict, clean=None) -> list | None:
     return flyers
 
 
+def samples_settled(db, order: dict) -> bool:
+    """True when no change to the samples this order is bought from is still being made (flyeredit.py),
+    after waiting for one that is."""
+    numbers = [int(n) for n in order.get("samples") or [] if str(n).isdigit() and 1 <= int(n) <= 3]
+    lead = str(order.get("leadId") or "")
+    if not numbers or not lead.isdigit():
+        return True
+    from .flyeredit import settled
+
+    return settled(db, int(lead), numbers)
+
+
 def own_video(db, oid: str, still=None) -> list | None:
     """The owner's own finished video for this order (the Orders page, "Deliver your own video"), as the
     order's flyer: delivered as it is, with a still taken from near its end. None when there is none.
@@ -400,6 +412,12 @@ def _make_one(db, oid: str, order: dict, kw: dict, number: int | None = None) ->
     }
     log.info("Order %s", label(oid, number))  # never the business name: this log is public
     own = own_video(db, oid)
+    if own is None and not samples_settled(db, order):
+        # Paid while a change to that flyer was being made, and it never finished: held for the owner, so
+        # the customer is not sent the version from before their change.
+        why = "A change to this flyer was asked for and never finished, so nothing was sent. Make the change again on the Messages page, then remake this order."
+        db.execute("update orders set flyer_status = 'failed', flyer_notes = %s, flyer_made_at = now(), flyer_claimed_at = null where id = %s", (why, oid))
+        return "failed"
     picked = None if own else from_samples(db, order)
     if own is not None:
         # The owner's own finished video (Thomas, 2026-12-15): it is the flyer. Nothing is made or checked.

@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto';
+import { readFileSync } from 'node:fs';
 import { expect, test } from '@playwright/test';
 import { PASSWORDS } from '../playwright.config.mjs';
 import { db, SITE, WEB, WEB_NO_DB } from './helpers.mjs';
@@ -619,6 +620,63 @@ test('inbox: Today shows only leads texted today, Priority rank puts the most re
   } finally {
     await sql`delete from texts where lead_id in (${one}, ${three})`;
     await sql`delete from leads where id in (${one}, ${three})`;
+    await sql.end();
+  }
+});
+
+// Thomas, 2026-12-16: "We need an in app tool to edit flyers quickly", and the changed flyer must still get a pay link.
+test('Messages: a sample flyer is changed from the app, and the pay link sells the changed one', async ({ page }) => {
+  const sql = db();
+  const phone = '6025550021';
+  try {
+    const [lead] = await sql`update leads set campaign = 'fbad3', status = 'messaged' where page_id = 'e2e-21' returning id`;
+    const id = Number(lead.id);
+    await sql`insert into texts (lead_id, phone, direction, body) values (${id}, ${phone}, 'in', 'Can you make the phone number bigger?')`;
+    const video = readFileSync(new URL('../../web/public/examples/intro-1.mp4', import.meta.url));
+    for (const n of [1, 2, 3])
+      await sql`insert into sample_flyers (lead_id, n, media_type, data, clean, motion) values (${id}, ${n}, 'video/mp4', ${video}, ${Buffer.from('old')}, 'b5')`;
+    await signIn(page);
+    await page.goto(`${WEB}/texts?c=${phone}`);
+    await page.getByRole('button', { name: 'Change their flyer' }).click();
+    const box = page.getByRole('region', { name: 'Change their flyer' });
+    await box.getByRole('button', { name: 'Flyer 2' }).click();
+    await box.locator('textarea[name=ask]').fill('make the phone number bigger');
+    await box.getByRole('button', { name: 'Make the change' }).click();
+    await expect(box).toContainText('Making the change now.');
+    const [e] = await sql`select id, n, ask, status, by from flyer_edits where lead_id = ${id}`;
+    expect([e.n, e.ask, e.status]).toEqual([2, 'make the phone number bigger', 'waiting']);
+    // No pay link while it is being changed: they would buy the version from before.
+    await page.getByRole('button', { name: 'Signed up on the phone' }).click();
+    const order = page.locator('.phone-signup-form');
+    await order.locator('input[name=sample][value="2"]').check();
+    await order.locator('input[name=email]').fill('owner@example.com');
+    await order.locator('button.primary').click();
+    await expect(order).toContainText('Flyer 2 is still being changed');
+    // The run finishes (leadfinder/flyeredit.py): the page shows it by itself.
+    await sql`update flyer_edits set status = 'done', result = 'The phone number is bigger.', old_data = ${video}, old_clean = ${Buffer.from('old')} where id = ${e.id}`;
+    await expect(box).toContainText('The phone number is bigger.', { timeout: 20_000 });
+    await expect(box.locator('video')).toHaveAttribute('src', new RegExp(`v=${e.id}done`));
+    // Now the same order goes through, for the changed flyer.
+    await order.locator('input[name=sample][value="2"]').check();
+    await order.locator('input[name=email]').fill('owner@example.com');
+    await order.locator('button.primary').click();
+    await expect(order).toContainText('Their pay link', { timeout: 15_000 });
+    const [o] = await sql`select data from orders where data->>'leadId' = ${String(id)}`;
+    expect(o.data.samples).toEqual([2]);
+    await box.getByRole('button', { name: 'Undo the last change' }).click();
+    await expect.poll(async () => (await sql`select status from flyer_edits where id = ${e.id}`)[0].status).toBe('undone');
+    await expect(box.getByRole('button', { name: 'Undo the last change' })).toHaveCount(0);
+    // On a phone the Details panel is behind one button.
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto(`${WEB}/texts?c=${phone}`);
+    await page.getByRole('link', { name: 'Flyer and pay link' }).click();
+    await page.getByRole('button', { name: 'Change their flyer' }).click();
+    await expect(box.locator('textarea[name=ask]')).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Signed up on the phone' })).toBeVisible();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+    await page.getByRole('link', { name: 'Back to the conversation' }).click();
+    await expect(page.locator('.thread')).toBeVisible();
+  } finally {
     await sql.end();
   }
 });

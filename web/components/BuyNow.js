@@ -145,7 +145,8 @@ export default function BuyNow({ leadId, packages, code, service, email, busines
       {samples.length > 0 && (
         <fieldset className="cc-samples">
           <legend>
-            Which sample did they buy? <span className="muted">{picked ? `They said ${picked} in their texts.` : 'Their texts do not say: ask them.'}</span>
+            Which sample did they buy?{' '}
+            <span className="muted">{picked ? `Sample ${picked} is marked, from their texts or the last change you made.` : 'Their texts do not say: ask them.'}</span>
           </legend>
           <div className="cc-sample-row">
             {samples.map((s) => (
@@ -154,7 +155,7 @@ export default function BuyNow({ leadId, packages, code, service, email, busines
                 <span>
                   <input type="radio" name="sample" value={String(s.n)} defaultChecked={String(s.n) === from} onChange={() => setFrom(String(s.n))} />
                   Sample {s.n}
-                  {picked === s.n && <em className="cc-said"> they picked it</em>}
+                  {picked === s.n && <em className="cc-said"> this one</em>}
                 </span>
               </label>
             ))}
@@ -168,7 +169,7 @@ export default function BuyNow({ leadId, packages, code, service, email, busines
               ? pack
                 ? 'The 3-pack is all three samples. When they pay, they get them without the stamp. Nothing is made again.'
                 : `When they pay, they get sample ${from} without the stamp. Nothing is made again.`
-              : 'A new flyer is made after they pay, from the answers below. Pick this when something on their sample must change.'}
+              : 'A new flyer is made after they pay, from the answers below. To change something on their sample, use Change their flyer instead.'}
           </p>
         </fieldset>
       )}

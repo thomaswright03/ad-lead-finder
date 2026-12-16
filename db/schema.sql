@@ -913,3 +913,29 @@ end $$;
 alter table sample_flyers add column if not exists clean bytea;
 alter table sample_flyers add column if not exists motion text;
 alter table sample_flyers add column if not exists caption text;
+
+-- Change a sample flyer from the Messages page (Thomas, 2026-12-16: "We need an in app tool to edit flyers
+-- quickly"). The app adds one row per change asked for (web/lib/flyerEdits.js) and starts the edit run
+-- (leadfinder/flyeredit.py), which puts the changed flyer in the place of the sample, so its pay link
+-- delivers it. The version before is kept here for Undo, and let go with the unstamped copies.
+create table if not exists flyer_edits (
+  id         bigserial primary key,
+  lead_id    bigint not null references leads(id) on delete cascade,
+  n          int not null,                               -- which of the three samples
+  ask        text not null,                              -- what to change, as typed
+  photo      bytea,                                      -- a photo to use, until the change is made
+  by         text,
+  status     text not null default 'waiting',            -- waiting, making, done, failed, undone
+  result     text,                                       -- what was changed, or why it could not be
+  asked_at   timestamptz not null default now(),
+  claimed_at timestamptz,
+  done_at    timestamptz,
+  attempts   int not null default 0,
+  seconds    int,
+  old_data   bytea,
+  old_clean  bytea,
+  old_motion text
+);
+create index if not exists flyer_edits_lead_idx on flyer_edits (lead_id, id desc);
+-- One change at a time for each flyer: a second press while one is being made adds nothing.
+create unique index if not exists flyer_edits_open_idx on flyer_edits (lead_id, n) where status in ('waiting', 'making');

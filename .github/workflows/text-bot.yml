@@ -109,6 +109,18 @@ jobs:
             # One run per waiting job (at most 6), so they are made side by side.
             for _ in $(seq 1 $(( n < 6 ? n : 6 ))); do gh workflow run sample-flyers.yml --ref main; done
           fi
+      # The same for a flyer change asked for on the Messages page whose run never started.
+      - name: Start the flyer edit run for a change still waiting
+        if: env.DATABASE_URL != '' && env.ONE_PHONE == '' && env.ONE_REF == ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          pip install -q --require-hashes -r requirements.txt
+          n=$(python -m leadfinder.flyeredit --waiting --older 15)
+          if [ "$n" != "0" ]; then
+            echo "::warning::$n flyer change(s) have waited 15+ minutes with no run making them; starting the flyer edit run."
+            gh workflow run flyer-edit.yml --ref main
+          fi
       # Every run is recorded, even one with nothing to do, so the status page knows the bot is alive.
       - name: Record the run (and email the owner if it failed)
         if: always()

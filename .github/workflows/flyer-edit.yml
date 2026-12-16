@@ -1,0 +1,54 @@
+name: Flyer edits
+
+# A change to a lead's sample flyer, typed on the Messages page while they are on the phone (Thomas,
+# 2026-12-16; leadfinder/flyeredit.py). The calling app starts this the moment it is asked for
+# (web/lib/flyerEdits.js); the hourly text bot run starts it for one that has waited 15+ minutes with no
+# run (a start that failed). Nothing to do = a short run. It texts nobody.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  edits:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    # No concurrency group: each change starts its own run, and claim() takes each one once.
+    env:
+      DATABASE_URL: ${{ secrets.DATABASE_URL }}
+      CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+      ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}  # only used when Settings > Usage says "API key" (pay per use)
+      PUBLIC_LOG: "1"   # this repository's run logs are public: no business name (leadfinder/publiclog.py)
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
+        with:
+          python-version: "3.12"
+      - name: Anything to change?
+        id: check
+        run: |
+          if [ -z "$DATABASE_URL" ] || [ -z "$CLAUDE_CODE_OAUTH_TOKEN$ANTHROPIC_API_KEY" ]; then
+            echo "::warning::DATABASE_URL secret or a Claude login (CLAUDE_CODE_OAUTH_TOKEN or ANTHROPIC_API_KEY) is missing, so no flyer was changed."
+            echo "n=0" >> "$GITHUB_OUTPUT"; exit 0
+          fi
+          pip install -q --require-hashes -r requirements.txt
+          echo "n=$(python -m leadfinder.flyeredit --waiting)" >> "$GITHUB_OUTPUT"
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        if: steps.check.outputs.n != '0'
+        with:
+          node-version: 22
+      - name: Install the flyer maker
+        if: steps.check.outputs.n != '0'
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg   # for animated flyers
+          python -m playwright install --with-deps chromium
+          env -u DATABASE_URL -u CLAUDE_CODE_OAUTH_TOKEN -u ANTHROPIC_API_KEY -u RESEND_API_KEY -u PEXELS_API_KEY npm install -g --silent "@anthropic-ai/claude-code@$(python -m leadfinder.pins cli)"   # pinned in claude.json
+          echo "Using $(python -m leadfinder.pins)"
+      - name: Make the changes
+        if: steps.check.outputs.n != '0'
+        run: python -m leadfinder.flyeredit

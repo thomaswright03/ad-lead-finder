@@ -279,6 +279,7 @@ INTRO_PICTURES_SENT = "[3 examples sent with this text: three short videos of th
 ONE_EXAMPLE_SENT = "[1 example sent with this text: a short video of an Animated flyer]"
 # Facebook Campaign 3.0 (Thomas, 2026-12-14): the three sample flyers made for THEIR business (web/app/api/sample).
 SAMPLES_SENT = "[3 sample flyers sent with this text: three short videos of Animated flyers made for THEIR business from their ad, each stamped SAMPLE; flyer 1, 2 and 3 in that order]"
+EDITED_SENT = "[one of their sample flyers sent again with this text, changed the way they asked: a short video, still stamped SAMPLE]"
 
 
 def after_hello(name: str | None = None) -> str:
@@ -1523,6 +1524,8 @@ def sent_marker(pictures) -> str:
     pictures = pictures if isinstance(pictures, list) else [pictures]
     if all("/api/adpic/" in str(p) for p in pictures):  # text 1 of the Facebook ad campaign: their own ad, not our examples
         return AD_PICTURE_SENT
+    if len(pictures) == 1 and "/api/sample/" in str(pictures[0]):  # one of their three, changed as they asked (flyeredit.py)
+        return EDITED_SENT
     if all("/api/sample/" in str(p) for p in pictures):  # Facebook Campaign 3.0: their own three, stamped
         return SAMPLES_SENT
     if len(pictures) == 1 and str(pictures[0]).endswith("/intro-1.mp4"):  # Facebook Campaign 2.0's one example

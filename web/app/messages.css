@@ -264,3 +264,73 @@
 .btn.not-int-btn span { font-size: 0.8em; margin-right: 2px; }
 .btn.not-int-btn:hover { background: color-mix(in srgb, #dc2626 10%, transparent); }
 .notice.not-int-note { border-color: var(--bad, #dc2626); background: color-mix(in srgb, #dc2626 8%, transparent); }
+
+/* "Change their flyer" in the Details panel (components/EditFlyer.js). */
+.inbox-info .edit-flyer-open {
+  margin-top: var(--space-3);
+}
+.edit-flyer,
+.edit-flyer-form {
+  display: grid;
+  gap: var(--space-3);
+  min-width: 0;
+}
+.edit-flyer {
+  margin-top: var(--space-3);
+  padding: var(--space-4);
+  border: 1.5px solid var(--line);
+  border-radius: 14px;
+}
+.edit-flyer-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+.edit-flyer-head h4,
+.edit-flyer p {
+  margin: 0;
+}
+.edit-flyer-pick {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: var(--space-2);
+}
+.edit-flyer video {
+  width: 100%;
+  max-width: 240px;
+  justify-self: center;
+  aspect-ratio: 9 / 16;
+  border-radius: 10px;
+  background: var(--line);
+}
+.edit-flyer-form label {
+  display: grid;
+  gap: var(--space-1);
+  font-size: var(--fs-sm);
+  font-weight: 600;
+}
+.edit-flyer-form textarea,
+.edit-flyer-form input {
+  width: 100%;
+  min-width: 0;
+}
+.edit-flyer-pick .btn {
+  padding: var(--space-2);
+  font-size: var(--fs-sm);
+  white-space: nowrap;
+}
+/* The Details panel on a phone or a narrow window: "Flyer and pay link" shows it in place of the conversation. */
+.info-back {
+  display: none;
+}
+@media (max-width: 1100px) {
+  main.inbox.show-info .inbox-thread {
+    display: none;
+  }
+  main.inbox.show-info .inbox-info {
+    display: flex;
+  }
+  main.inbox.show-info .info-back {
+    display: block;
+  }
+}

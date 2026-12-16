@@ -337,7 +337,7 @@ def cleanup(db, hours: int = 24) -> int:
     Thomas, 2026-12-14: videos that don't get a response within 24 hours can be deleted. The clock
     starts when the samples text went out (a draft still waiting to be sent keeps its videos). Any text
     back from them after that keeps the videos, and so does an order made from them (one they signed up
-    for on the phone may have no text back at all). The job row stays, so nobody gets a second set.
+    for on the phone may have no text back at all) or a change asked for on a call (flyer_edits). The job row stays, so nobody gets a second set.
     The unstamped copies are let go after CLEAN_DAYS unless an order was made from them.
     """
     rows = db.execute(
@@ -350,6 +350,7 @@ def cleanup(db, hours: int = 24) -> int:
              and s.sent_at < now() - make_interval(hours => %s)
              and not exists (select 1 from texts r
                               where r.lead_id = s.lead_id and r.direction = 'in' and r.created_at > s.sent_at)
+             and not exists (select 1 from flyer_edits e where e.lead_id = s.lead_id)
              and not {ORDERED}
            returning f.token""",
         ("%/api/sample/%", hours),
@@ -357,6 +358,12 @@ def cleanup(db, hours: int = 24) -> int:
     db.execute(
         f"""update sample_flyers f set clean = null
             where f.clean is not null and f.created_at < now() - make_interval(days => %s) and not {ORDERED}""",
+        (CLEAN_DAYS,),
+    )
+    # The versions from before a change (flyeredit.py, kept for Undo) go on the same clock.
+    db.execute(
+        """update flyer_edits set old_data = null, old_clean = null, photo = null
+           where (old_clean is not null or photo is not null) and status not in ('waiting', 'making') and asked_at < now() - make_interval(days => %s)""",
         (CLEAN_DAYS,),
     )
     return len(rows)

@@ -24,7 +24,9 @@ import { runDaily } from './daily';
 import { sql, today } from './db';
 import { parseList } from './importLeads';
 import { callOrderData, callOrderSummary, callPackage, newOrderId, orderNo, payLink, payLinkText, readCallOrder } from './callOrder';
+import { beingChanged } from './flyerEdits';
 import { samplesFor } from './phoneSignup.js';
+import { sampleUrl } from './samples';
 import { callOrderMail, mailCustomer, mailOwner, mailPerson, payLinkMail } from './mail';
 import { cleanEmail, isEmail } from './emailWords.js';
 import { domainTakesMail, noMailWords } from './emailCheck.js';
@@ -278,6 +280,9 @@ export async function buyNow(_prev, form) {
     const chose = samplesFor({ package: read.order.package, sample: values.sample, kept });
     if (chose.error) return { error: chose.error, field: 'sample', values };
     samples = chose.samples || [];
+    // Never sold while a change to it is being made: they would pay for the version from before.
+    const busy = (await beingChanged(id)).filter((n) => samples.includes(n));
+    if (busy.length) return { error: `Flyer ${busy.join(' and ')} is still being changed. Make the pay link when the change is done.`, field: 'sample', values };
   }
   const [lead] = await sql`select id, ref, business, phone, city, page_url, kind, status from leads where id = ${id}`;
   if (!lead) return { error: 'This lead could not be found. Reload the page.', values };
@@ -539,7 +544,18 @@ export async function sendText(_prev, form) {
     const pin = partner ? await checkOwnPassword(me.name, form.get('pin')) : await checkPin(form.get('pin'));
     if ('error' in pin) return { error: pin.error, pin: true };
   }
-  const res = await deliver(id, body, { by: await who() });
+  // "Text them this flyer" (components/EditFlyer.js): one of their sample flyers goes with it, stamped as always.
+  const n = Number(form.get('sample')) || 0;
+  let pictures = /** @type {string[]} */ ([]);
+  if (n) {
+    if ((await acting()).level === 'sales') return { error: 'Only the owner or a partner can send a flyer from here.' };
+    if ((await beingChanged(id)).includes(n)) return { error: 'That flyer is still being changed. Send it when the change is done.' };
+    const [f] = await sql`select f.token, (select max(e.id) from flyer_edits e where e.lead_id = f.lead_id and e.n = f.n) as v
+      from sample_flyers f where f.lead_id = ${id} and f.n = ${n} limit 1`;
+    if (!f) return { error: 'That flyer is no longer kept, so it cannot be sent.' };
+    pictures = [`${sampleUrl(String(f.token))}?v=${f.v || 0}`];
+  }
+  const res = await deliver(id, body, { by: await who(), pictures });
   revalidatePath('/', 'layout');
   if (!res.ok) return { error: res.error };
   await worked(id, await who(), 'text');
