@@ -10,7 +10,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from leadfinder import samples, stamp
+from leadfinder import orders, samples, stamp
 from leadfinder import textbot as tb
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -327,3 +327,39 @@ def test_a_text_order_for_their_own_sample_is_delivered_from_it():
     finally:
         db.execute("delete from orders where id = any(%s)", (oids,))
         db.execute("delete from leads where page_id = 'hour-1'")
+
+
+def test_the_owners_own_video_is_delivered_as_it_is():
+    """Murray Window Cleaning, 2026-12-15: a sample edited by hand at the customer's wish. With the
+    owner's video on the order, paying delivers that video, not the old sample and not a new flyer."""
+
+    class Db:
+        def __init__(self, row):
+            self.row, self.asked = row, []
+
+        def execute(self, q, args=()):
+            self.asked.append(q)
+            return self
+
+        def fetchone(self):
+            return self.row
+
+    assert orders.own_video(Db(None), "x") is None
+    flyers = orders.own_video(Db((b"the mp4",)), "x", still=lambda video: b"png")
+    assert len(flyers) == 1 and flyers[0].video == b"the mp4" and flyers[0].png == b"png"
+    assert "delivered as it is" in flyers[0].notes
+    held = orders.own_video(Db((b"the mp4",)), "x", still=lambda video: None)
+    assert held[0].video is None and "held" in held[0].notes  # no still: not sent half made
+
+
+def test_a_still_is_taken_from_a_real_video(tmp_path):
+    import shutil
+    import subprocess
+
+    if not shutil.which("ffmpeg"):
+        pytest.skip("ffmpeg is not installed")
+    out = tmp_path / "v.mp4"
+    subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-f", "lavfi", "-i", "testsrc=size=108x192:rate=10:duration=2", "-pix_fmt", "yuv420p", str(out)], check=True)
+    png = orders._last_frame(out.read_bytes())
+    assert png and png[:8] == b"\x89PNG\r\n\x1a\n"
+    assert orders._last_frame(b"not a video") is None

@@ -24,6 +24,9 @@ import logging
 import os
 import re
 import secrets
+import shutil
+import subprocess
+import tempfile
 import traceback
 import urllib.parse
 import urllib.request
@@ -358,14 +361,53 @@ def from_samples(db, order: dict, clean=None) -> list | None:
     return flyers
 
 
+def own_video(db, oid: str, still=None) -> list | None:
+    """The owner's own finished video for this order (the Orders page, "Deliver your own video"), as the
+    order's flyer: delivered as it is, with a still taken from near its end. None when there is none.
+    Murray Window Cleaning, 2026-12-15: a sample edited by hand at the customer's wish; the pay link
+    could only deliver the old sample."""
+    from .remake import Flyer
+
+    row = db.execute("select data from order_files where order_id = %s and kind = 'own' order by name limit 1", (oid,)).fetchone()
+    if not row:
+        return None
+    video = bytes(row[0])
+    png = (still or _last_frame)(video)
+    notes = "The owner's own finished video, delivered as it is. Nothing was made by the flyer maker."
+    if not png:
+        notes += "\n\nNo still picture could be taken from the video, so the flyer was held."
+    return [Flyer("", notes, png=png, video=video if png else None, review="the owner's own video")]
+
+
+def _last_frame(video: bytes) -> bytes | None:
+    """A PNG of the video about half a second before its end (everything is on screen by then)."""
+    ffmpeg = shutil.which("ffmpeg")
+    if not ffmpeg:
+        return None
+    with tempfile.TemporaryDirectory(prefix="own-video-") as tmp:
+        src, out = Path(tmp) / "in.mp4", Path(tmp) / "out.png"
+        src.write_bytes(video)
+        r = subprocess.run([ffmpeg, "-y", "-loglevel", "error", "-sseof", "-0.5", "-i", str(src), "-frames:v", "1", str(out)], capture_output=True, timeout=120, check=False)
+        return out.read_bytes() if r.returncode == 0 and out.is_file() and out.stat().st_size else None
+
+
 def _make_one(db, oid: str, order: dict, kw: dict, number: int | None = None) -> str:
     """Make and save one claimed order's flyer. Returns its status."""
     files = {
-        kind: bytes(data) for kind, data in db.execute("select distinct on (kind) kind, data from order_files where order_id = %s order by kind, name", (oid,)) if _media_type(bytes(data))
+        kind: bytes(data)
+        for kind, data in db.execute("select distinct on (kind) kind, data from order_files where order_id = %s and kind in ('ad', 'photo') order by kind, name", (oid,))
+        if _media_type(bytes(data))
     }
     log.info("Order %s", label(oid, number))  # never the business name: this log is public
-    picked = from_samples(db, order)
-    if picked is not None:
+    own = own_video(db, oid)
+    picked = None if own else from_samples(db, order)
+    if own is not None:
+        # The owner's own finished video (Thomas, 2026-12-15): it is the flyer. Nothing is made or checked.
+        log.info("  the owner's own video is delivered as it is")
+        flyers = own
+        status = "done" if all(getattr(f, "video", None) for f in flyers) else "failed"
+        check = None
+    elif picked is not None:
         # Bought from the sample flyers they were sent (Thomas, 2026-12-15): that same flyer, unstamped,
         # not a new one. They saw it and picked it, so it is not fact-checked against the order again.
         log.info("  from the sample flyer(s) they picked: %d", len(picked))

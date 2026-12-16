@@ -8,6 +8,7 @@ import { orderedPackage, fmtWhen, money, orderNo, PAY_WORDS } from '@/lib/site';
 import { listOrders } from '@/lib/store';
 import { showPhone } from '@/lib/orderCheck';
 import MarkPaid from './MarkPaid';
+import OwnVideoForm from './OwnVideoForm';
 import RetryForm from './RetryForm';
 import SendForm from './SendForm';
 
@@ -223,6 +224,7 @@ export default async function Orders({ searchParams }) {
               {o.flyer && (o.flyer.status !== 'done' || held(o)) && o.status === 'paid' && (
                 <RetryForm order={{ id: o.id, business: o.business, area: o.area, priceInfo: o.priceInfo, deal: o.deal }} />
               )}
+              {!o.sentAt && <OwnVideoForm id={o.id} has={Boolean(o.ownVideo)} />}
               {o.flyer?.status === 'done' && (
                 <div className="made">
                   <div className="made-pics">

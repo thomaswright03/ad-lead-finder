@@ -90,7 +90,12 @@ export default async function FlyerOrder({ params }) {
             {owner ? <PhotoForm id={o.id} /> : <p className="muted">Only the owner adds the photo.</p>}
           </section>
         )}
-        {!stuck && o.flyer_status === 'done' && (
+        {d.paidOutside && (
+          <p className="notice">
+            Paid outside the app: ${d.paidOutside.amount} by {d.paidOutside.how}, recorded by {d.paidOutside.by}. The flyer was delivered by hand.
+          </p>
+        )}
+        {!stuck && o.flyer_status === 'done' && !d.paidOutside && (
           <p className="notice">The flyer is made{o.sent_at ? ` and was emailed ${fmtTime(o.sent_at)}` : ''}. See it on the website&apos;s orders page.</p>
         )}
 

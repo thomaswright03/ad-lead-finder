@@ -12,6 +12,7 @@ import { kickOn } from '@/lib/kick';
 import { getOrder } from '@/lib/store';
 import { paused } from '@/lib/settings';
 import { photoProblem, photosFrom, remakeRefused, remakeWith } from '@/lib/remake';
+import { ownVideoProblem, saveOwnVideo } from '@/lib/ownVideo';
 
 /** @param {unknown} _prev @param {FormData} form */
 export async function login(_prev, form) {
@@ -116,4 +117,29 @@ export async function retryFlyer(_prev, form) {
         ? 'Saved, but the flyer run could not be started. It is made on the next daily run.'
         : 'Saved. The flyer is made on the next daily run.',
   };
+}
+
+/**
+ * The owner's own finished video for an order (a sample edited by hand at the customer's wish): paying
+ * the order delivers this video as it is. A paid order that was not sent yet is made again with it.
+ * @param {unknown} _prev @param {FormData} form
+ */
+export async function ownVideo(_prev, form) {
+  await requireAuth();
+  const order = await getOrder(String(form.get('id') || ''));
+  if (!order) return { error: 'That order is gone.' };
+  if (order.sentAt) return { error: 'That flyer was already sent to the customer.' };
+  const file = /** @type {any} */ (form.get('video'));
+  const data = file && typeof file === 'object' && file.size ? Buffer.from(await file.arrayBuffer()) : Buffer.alloc(0);
+  const bad = ownVideoProblem(file, data.subarray(0, 16));
+  if (bad) return { error: bad };
+  let saved;
+  try {
+    saved = await saveOwnVideo(order, data);
+  } catch (e) {
+    return { error: `The video was not saved: ${e.message}` };
+  }
+  revalidatePath('/orders');
+  if (order.status !== 'paid') return { ok: 'Saved. When they pay, they are emailed this video.' };
+  return { ok: saved.started ? 'Saved. It shows up here as the finished flyer within a few minutes.' : 'Saved. It becomes the finished flyer on the next flyer run.' };
 }

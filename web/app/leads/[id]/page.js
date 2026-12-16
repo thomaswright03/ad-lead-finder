@@ -1,6 +1,7 @@
 import { notFound, redirect } from 'next/navigation';
 import DeleteLead from '@/components/DeleteLead';
 import LeadCard from '@/components/LeadCard';
+import RecordSale from '@/components/RecordSale';
 import Nav from '@/components/Nav';
 import Timeline from '@/components/Timeline';
 import Undo from '@/components/Undo';
@@ -58,6 +59,11 @@ export default async function Lead({ params }) {
         )}
         <LeadCard lead={lead} />
         <Timeline events={events} />
+        {(await seenLevel()) === 'owner' && (
+          <section className="card">
+            <RecordSale leadId={lead.id} name={lead.business} />
+          </section>
+        )}
         {!sales && (
           <section className="card">
             <DeleteLead leadId={lead.id} name={lead.business} own={own} />
