@@ -60,7 +60,7 @@ import { after } from 'next/server';
 import { checkPin } from './pin';
 import { VIEWING_BLOCKED } from './viewRules';
 import { deleteOld, GROUPS } from './records';
-import { addNote, addTag, CARED_TAG, cleanTag, NEEDS_PERSON, removeTag, tagFromLabel, tagsOf } from './tags';
+import { addNote, addTag, CARED_TAG, cleanTag, NEEDS_PERSON, PAUSED_TAG, removeTag, tagFromLabel, tagsOf } from './tags';
 import { leadByPhone } from './texts';
 import { tenDigits } from './twilio';
 import { isTestPhone, MAX_TEST_PHONES, readTestPhones, saveTestPhones } from './testNumbers';
@@ -724,6 +724,40 @@ export async function moveToNamedLead(form) {
   if (last && lead) console.log('moved text handled:', await handleInbound({ lead, phone: named.phone, body: String(last.body || ''), textId: last.id, from }));
   revalidatePath('/', 'layout');
   redirect(`/texts?c=${named.phone}`);
+}
+
+/**
+ * "Pause conversation" (Thomas, 2026-12-16): the bot sorts out who is interested, a person calls to close.
+ * Stops the bot for this lead at once, even mid-conversation: no replies, nudges or emails, and
+ * anything it already wrote is thrown away (lib/tags.js PAUSED_TAG). The owner and partners only, like
+ * stepping in. A text from them while paused waits for you; "Resume bot" hands it back.
+ */
+export async function pauseConversation(/** @type {FormData} */ form) {
+  const me = await requireAuth();
+  if (await salesRefused()) return;
+  const id = Number(form.get('lead_id'));
+  if (!id || (await lockGuard({ id }))) return;
+  const by = await who();
+  if (await addTag(id, PAUSED_TAG, { by, why: `paused by ${by} to call them` })) {
+    await addNote(id, `Conversation paused by ${by} to call them. The bot sends nothing until someone presses "Resume bot".`, { by });
+    if (!me.viewing && (await acting()).level === 'partner') await logPartner(me.name, `Paused the bot's conversation with lead ${id} to call them`);
+  }
+  await worked(id, by, 'takeover');
+  revalidatePath('/', 'layout');
+}
+
+/** Ends a pause: the bot has the conversation again and answers anything they texted meanwhile. */
+export async function resumeConversation(/** @type {FormData} */ form) {
+  await requireAuth();
+  if (await salesRefused()) return;
+  const id = Number(form.get('lead_id'));
+  if (!id || (await lockGuard({ id }))) return;
+  await removeTag(id, PAUSED_TAG);
+  await addNote(id, 'Bot resumed: it has this conversation again.', { by: await who() });
+  // A bot run (GitHub Actions minutes) only when a text from them is waiting for an answer; nudges wait for the hourly run.
+  const [last] = await sql`select direction from texts where lead_id = ${id} order by created_at desc, id desc limit 1`;
+  if (last?.direction === 'in' && (await botMode()) !== 'off') await startBotRun();
+  revalidatePath('/', 'layout');
 }
 
 /** Gives a lead back to the bot after you dealt with whatever it stopped for. */

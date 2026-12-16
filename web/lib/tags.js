@@ -52,6 +52,11 @@ export const TAGS = {
     tone: 'warn',
     what: 'Set aside for the owner to text by hand from his own phone (5 PM group). Out of Call today and the bot. Remove the tag to put it back.',
   },
+  'ai-paused': {
+    label: 'Paused to call',
+    tone: 'warn',
+    what: 'Someone pressed "Pause conversation" to call them. The bot sends nothing to this lead (no replies, no nudges, no emails) until someone presses "Resume bot". Kept out of Needs you.',
+  },
   'taken-care-of': {
     label: 'Taken care of',
     tone: '',
@@ -68,10 +73,20 @@ export const NEEDS_PERSON = ['ai-needs-human', 'ai-follow-up-promised', 'ai-liab
  * "Give back to bot" takes it off again.
  */
 export const CARED_TAG = 'taken-care-of';
+/**
+ * "Pause conversation" (Thomas, 2026-12-16): the bot finds who is interested, a person calls to close.
+ * The button stops the bot for that lead at once, even mid-conversation: it always sits beside
+ * ai-needs-human (which every bot path already obeys: the Python runs, the app's sends, the inbound
+ * replies), and also stops queued emails. It keeps the lead out of Needs you, since the person who
+ * paused it is already calling. "Resume bot" takes both tags off and the bot answers anything waiting.
+ */
+export const PAUSED_TAG = 'ai-paused';
+/** Tags that take a lead with ai-needs-human out of Needs you. */
+const OUT_OF_NEEDS = [CARED_TAG, PAUSED_TAG];
 /** True when these tags put the lead in Needs you. */
-export const inNeedsYou = (/** @type {string[]} */ tags) => tags.some((t) => NEEDS_PERSON.includes(t)) && !tags.includes(CARED_TAG);
-/** SQL: the lead in this column (default g.lead_id) is not marked Taken care of. Goes beside a `g.tag in NEEDS_PERSON` check. */
-export const notCaredFor = (column = 'g.lead_id') => sql`not exists (select 1 from lead_tags c where c.lead_id = ${sql(column)} and c.tag = ${CARED_TAG})`;
+export const inNeedsYou = (/** @type {string[]} */ tags) => tags.some((t) => NEEDS_PERSON.includes(t)) && !tags.some((t) => OUT_OF_NEEDS.includes(t));
+/** SQL: the lead in this column (default g.lead_id) is not marked Taken care of or Paused to call. Goes beside a `g.tag in NEEDS_PERSON` check. */
+export const notCaredFor = (column = 'g.lead_id') => sql`not exists (select 1 from lead_tags c where c.lead_id = ${sql(column)} and c.tag in ${sql(OUT_OF_NEEDS)})`;
 /** With any of these the bot sends no more nudges, by text or by email (DRIP_DONE in leadfinder/botsql.py). */
 export const DRIP_DONE = ['ai-opted-out', 'ai-needs-human', 'ai-followups-stopped', 'ai-order-placed', 'ai-closed'];
 /** Tags of the current drip round. A text from them takes these off, so they can get 2 new nudges. */
@@ -124,6 +139,13 @@ export async function addTag(leadId, rawTag, { by = 'Bot', why = /** @type {stri
                next_follow_up = ${today()}, updated_at = now() where id = ${leadId}`;
     await db`update bot_drafts set status = 'dismissed' where lead_id = ${leadId} and status in ('draft', 'queued')`.catch(logged('tags: database update', {}));
   }
+  if (tag === PAUSED_TAG) {
+    // Paused: the bot's own lock goes on with it, and nothing already written goes out, texts or emails.
+    await db`insert into lead_tags (lead_id, tag, added_by) values (${leadId}, 'ai-needs-human', ${by}) on conflict do nothing`;
+    await db`update leads set bot_hold = coalesce(bot_hold, ${why || 'paused so a person can call them'}), updated_at = now() where id = ${leadId}`;
+    await db`update bot_drafts set status = 'dismissed' where lead_id = ${leadId} and status in ('draft', 'queued')`;
+    await db`update emails set status = 'dismissed' where lead_id = ${leadId} and direction = 'out' and status in ('draft', 'queued')`.catch(logged('tags: database update', {}));
+  }
   if (tag === 'ai-opted-out') {
     await db`insert into text_optouts (phone) select right(${DIGITS}, 10) from leads l
              where l.id = ${leadId} and length(${DIGITS}) >= 10 on conflict do nothing`;
@@ -146,9 +168,11 @@ export async function removeTag(leadId, rawTag, { db = sql } = {}) {
   await tagTables();
   const gone = await db`delete from lead_tags where lead_id = ${leadId} and tag = ${tag} returning tag`;
   if (tag === 'ai-outreach-eligible') await db`update leads set text_ok = false, updated_at = now() where id = ${leadId}`;
-  if (tag === 'ai-needs-human') {
+  // Resume bot (taking ai-paused off) gives the lead back to the bot too, and so does "Give back to
+  // bot" on a paused lead: the two tags always come off together.
+  if (tag === 'ai-needs-human' || tag === PAUSED_TAG) {
     await db`update leads set bot_hold = null, updated_at = now() where id = ${leadId}`;
-    await db`delete from lead_tags where lead_id = ${leadId} and tag = ${CARED_TAG}`;
+    await db`delete from lead_tags where lead_id = ${leadId} and tag in (${CARED_TAG}, ${PAUSED_TAG}, 'ai-needs-human')`;
   }
   if (tag === 'ai-closed') await db`update leads set status = 'messaged', updated_at = now() where id = ${leadId} and status = 'not_interested'`;
   if (tag === 'ai-opted-out') {
