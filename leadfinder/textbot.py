@@ -72,6 +72,7 @@ from .botsql import (
     NEED_PAID,
     NEED_READING,
     NEED_REPLY,
+    lead_paused,
 )
 from .botsql import DRIP_DONE as DRIP_DONE  # re-exported: botlab and the contract test read it here
 from .lang import is_spanish
@@ -204,6 +205,8 @@ def email_redirect(db, lead_id: int, business: str, address: str, status: str, r
     Bot page's mode), the lead keeps the address, and a short thank-you text ends the texting.
     False when that address asked never to be emailed (then a person decides)."""
     if db.execute("select 1 from email_optouts where address = %s", (address,)).fetchone():
+        return False
+    if lead_paused(db, lead_id):  # a person has this conversation: they decide who gets an email
         return False
     subject, body = redirect_email(business, first_name(name_for(db, lead_id)) or "Thomas")
     with atomic(db):
@@ -1493,6 +1496,9 @@ def atomic(db):
 
 
 def save_draft(db, lead_id: int, kind: str, body: str, status: str, reply_to: int | None = None, after: dict | None = None) -> None:
+    if lead_paused(db, lead_id):  # a person paused it while this was being written: nothing is saved, nothing goes out
+        log.info("  lead %s was paused meanwhile: the %s was thrown away", lead_id, kind)
+        return
     # An older unsent draft for this lead is out of date now.
     db.execute("update bot_drafts set status = 'dismissed' where lead_id = %s and status in ('draft', 'queued')", (lead_id,))
     db.execute(

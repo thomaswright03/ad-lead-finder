@@ -2,6 +2,7 @@ import { randomBytes } from 'node:crypto';
 import { sql } from './db';
 import { cleanEmail, emailBlock, footer } from './emailWords.js';
 import { paused } from './settings';
+import { DRIP_DONE } from './tags';
 import { appUrl } from './urls';
 
 // Emails to leads, one at a time, from the Emails box (components/EmailBox.js) or right after
@@ -46,6 +47,18 @@ export async function emailLead({ leadId, subject, body, by, draftId }, post = f
   const [lead] = await sql`select id, business, email, status from leads where id = ${leadId}`;
   const why = await cannotEmail(lead);
   if (why) return { ok: false, error: why };
+  // A bot email never goes to a lead whose conversation a person paused to call them, nor a drip nudge to one a person
+  // has taken over or who is done with the drip, even one the bot queued before that (Thomas, 2026-12-16: drip
+  // messages went out after Pause conversation).
+  if (draftId && by === 'Bot') {
+    const [held] = await sql`select (exists (select 1 from lead_tags g where g.lead_id = l.id and g.tag = 'ai-paused')
+        or (e.kind like 'nudge%' and (l.bot_hold is not null or exists (select 1 from lead_tags g where g.lead_id = l.id and g.tag in ${sql(DRIP_DONE)})))) as held
+      from leads l, emails e where l.id = ${leadId} and e.id = ${draftId}`;
+    if (held?.held) {
+      await sql`update emails set status = 'dismissed' where id = ${draftId} and lead_id = ${leadId} and direction = 'out' and status in ('draft', 'queued')`;
+      return { ok: false, error: 'This draft was already sent or dismissed: a person has this conversation, so the bot sent nothing.' };
+    }
+  }
   const to = cleanEmail(lead.email);
   const title = String(subject || '')
     .trim()
