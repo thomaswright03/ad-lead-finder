@@ -31,7 +31,8 @@ test('after "not me", "who is this" and "gotcha" send nothing and ask for no sam
   const phones = [];
   const asked = async (/** @type {number} */ n, /** @type {string} */ business) => {
     const phone = `48078${n}${stamp}`;
-    const [{ id }] = await sql`insert into leads (page_id, business, kind, phone, status, campaign) values (${`notad-${n}-${stamp}`}, ${business}, 'message', ${phone}, 'messaged', 'fbad3') returning id`;
+    const [{ id }] =
+      await sql`insert into leads (page_id, business, kind, phone, status, campaign) values (${`notad-${n}-${stamp}`}, ${business}, 'message', ${phone}, 'messaged', 'fbad3') returning id`;
     ids.push(id);
     phones.push(phone);
     await sql`delete from text_consents where phone = ${phone}`;
