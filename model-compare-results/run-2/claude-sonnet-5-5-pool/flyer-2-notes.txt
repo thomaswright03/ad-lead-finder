@@ -1,0 +1,71 @@
+MOTION: b5
+CAPTION: Green pool? We clean it.
+
+Green water means the algae are winning. Desert Shade Pool Care offers weekly pool service in Mesa to get it clear and keep it that way.
+
+Tap Call now to get started.
+
+The link below goes to our website. The link with the promo code is in our bio.
+
+#MesaAZ #MesaArizona #PoolCleaning #PoolService #PoolCare #GreenPool #WeeklyPoolService #SwimmingPool #ArizonaPools #PoolMaintenance
+
+REVIEW: website: none of 3 passed: All three crops are the same flat green graphic with text, not real photos of a pool or the business's work.; round 1: picked 1 of 3 (https://www.pexels.com/photo/a-swimming-pool-in-the-backyard-17324374/): Crop 1 clearly shows a clean, clear backyard pool with ladder, a nice result for a pool service, and is a real, visible photo.; pass 1: REVIEW: FIXED. The pool, which is the problem in the photo, was hidden behind the white card and the dark bottom gradient. I moved the card up (`bottom:340px` to `600px`) and lightened the bottom of the gradient, so the pool now shows below the card. I didn't re-render `flyer.png` to confirm. The ph; pass 2: REVIEW: OK
+
+NOTES: PROBLEMS: A1, A5, B2, B3, C1, C2, D1, D2, E2, E3, F3, G1
+
+I've written `flyer.html`, `photos.json` and `caption.txt` in the working directory. I haven't rendered the flyer or checked how it looks, and `photo.jpg` doesn't exist yet. It will be missing until the photo-grading step saves one.
+
+## 1. Problem and photos
+**The customer's problem is:** "My pool turned green and I can't swim in it."
+
+**The one picture that shows that moment is:** a backyard pool full of murky green water.
+
+The search rows run on Openverse. The three page links are the ones I actually saw in search results, and none is a confirmed green pool. Photo used: not chosen yet, since the grading step picks the winner.
+
+- Search terms: "green swimming pool", "algae backyard pool", "murky pool water", "dirty backyard pool"
+- [Rkinch chloramine pool (Commons)](https://commons.wikimedia.org/wiki/File:Rkinch_chloramine_pool.jpg): the closest to green water
+- [Backyard swimming pool in Queensland (Commons)](https://commons.wikimedia.org/wiki/File:Backyard_swimming_pool_in_Queensland.JPG)
+- [A swimming pool in the backyard (Pexels)](https://www.pexels.com/photo/a-swimming-pool-in-the-backyard-17324374/)
+
+## 2. Tags (what the ad had wrong and what the flyer does)
+- **A1:** the phone number is as big as the headline. On the flyer it is small, under the button.
+- **A5:** five lines of equal weight. The flyer has one headline, one supporting line, one card and a footer.
+- **B2:** the ad is a square. The flyer is 9:16.
+- **B3:** "Mesa - Gilbert - Chandler" runs off both edges. Nothing is cropped on the flyer.
+- **C1, C2:** the ad has no offer. The customer gave none either, so the flyer has no price or deadline. "WEEKLY" in the card is the service itself, not a deal.
+- **D1, D2:** the ad opened with a vague "WE CAN HELP!!". The flyer's headline names the problem and the fix.
+- **E2, E3:** the ad had no real people, work or photos. The flyer uses a real pool photo as the whole background, with no before/after.
+- **F3:** the business name wasn't on the creative. The flyer has it in the footer.
+- **G1:** the ad's own button is "Call now" and it said "CALL", so the two matched. The flyer's button also reads "Tap Call now".
+- **F1/F2 (tell the owner):** I can't check the profile picture or page-name match from the screenshot.
+
+## 3. Hook ideas
+Version 2 is meant to lead with the price or deal. The customer gave neither, so the headline is the strongest reason to call.
+1. Green pool? We clean it. (**used**)
+2. Your pool is growing its own salad.
+3. That's not a pool. That's a pond.
+4. Swamp thing's rent is due.
+5. Your pool went off-grid. Green-grid.
+
+## 4. Caption
+It's saved in `caption.txt`:
+
+> Green pool? We clean it.
+>
+> Green water means the algae are winning. Desert Shade Pool Care offers weekly pool service in Mesa to get it clear and keep it that way.
+>
+> Tap Call now to get started.
+>
+> The link below goes to our website. The link with the promo code is in our bio.
+>
+> #MesaAZ #MesaArizona #PoolCleaning #PoolService #PoolCare #GreenPool #WeeklyPoolService #SwimmingPool #ArizonaPools #PoolMaintenance
+
+## 5. ASK THE CUSTOMER
+- Price to show: not given. The flyer has no price.
+- Deal to show and deadline: not given. The flyer has neither, so I made nothing up.
+- Website: not given, so none is on the flyer. The required caption line mentions a website link and a promo code in the bio. The customer has no website and gave no promo code, so that line may point to nothing.
+- Promo code: not given.
+- Area: the form says Mesa only. The ad also listed Gilbert and Chandler, and I used only Mesa.
+- Page profile picture and page name: ask the owner to check both.
+
+Nothing on the flyer is invented.

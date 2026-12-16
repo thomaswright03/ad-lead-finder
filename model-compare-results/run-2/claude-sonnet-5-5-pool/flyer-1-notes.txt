@@ -1,0 +1,88 @@
+MOTION: a3
+CAPTION: Your pool turned into a swamp?
+
+Green water means the algae took over. Weekly pool service in Mesa keeps your pool from turning into a pond.
+
+Tap Call now to get started.
+
+The link below goes to our website. The link with the promo code is in our bio.
+
+#MesaAZ #Mesa #MesaArizona #PoolCleaning #PoolService #PoolCare #GreenPool #AlgaePool #WeeklyPoolService #ArizonaPools
+
+REVIEW: website: none of 3 passed: All three crops are the same flat green text graphic ('GREEN POOL? WE CAN HELP!'), not a real photo of a pool or the business's work.; round 1: picked 4 of 10 (https://commons.wikimedia.org/wiki/File:2026-06-17_Cleaning_algae_from_the_Reflectiong_Pool_Washington_DC_18-57-39_1.jpg): A big expanse of green algae water with a maintenance crew shows the exact problem and reads clearly; it is a public pool rather than a home pool, but still a real photo.; pass 1: REVIEW: OK
+
+NOTES: PROBLEMS: A1, A5, B2, B3, C1, D1, D2, E1, E2, E3, F3, G1
+
+I've written `flyer.html`, `photos.json` and `caption.txt`. I haven't rendered the flyer, so I haven't looked at it. `photo.jpg` doesn't exist yet, so the background stays blank until the photo step saves the winner.
+
+## 1. Problem and photos
+
+**The customer's problem is:** "My pool went green and I can't tell if it's a pool or a pond."
+
+**The one picture that shows that moment is:** a real backyard pool with green, murky water.
+
+Photo candidates, best first. I'm not certain that any Pexels or Wikimedia candidate shows green water, and I haven't opened any of them. The grading step will pick the winner, so I haven't marked one as used.
+- Openverse searches (run for you): "green swimming pool", "algae pool backyard", "dirty backyard pool", "murky pool water". These come first because the Pexels and Wikimedia pages are all unconfirmed for green water.
+- https://commons.wikimedia.org/wiki/File:Image_green_pool_iriguti.jpg
+- https://www.pexels.com/photo/a-swimming-pool-in-the-backyard-17324374/
+- https://www.pexels.com/photo/view-of-a-swimming-pool-in-the-backyard-15243625/
+- https://commons.wikimedia.org/wiki/File:Backyard_swimming_pool_in_Queensland.JPG
+- https://www.pexels.com/photo/a-swimming-pool-on-the-backyard-7565594/
+
+The search results listed no photographer for any of these, so every `by` field in `photos.json` says "unknown". The Pexels results showed clean blue pools, and the Wikimedia "green pool" file is a Japanese public pool, so a good green-water backyard photo will probably come from the Openverse searches.
+
+## 2. Tags fixed
+- **A1:** the phone number was the biggest thing on the ad. It is now small, under the CTA.
+- **A5:** five stacked text lines are replaced by one hook, one supporting line and a footer.
+- **B2:** the square ad is now a 9:16 flyer.
+- **B3:** "Mesa - Gilbert - Chandler" ran off the edge. The flyer uses only "Mesa", as the form says.
+- **C1:** the ad has no price or offer. The order form gave none either, so I added none (see section 5).
+- **D1:** the ad opened with "GREEN POOL?" and no hook. The flyer opens with a joke about the customer's problem.
+- **D2:** "We can help!!" is replaced by a concrete line about green water and weekly service.
+- **E1:** nothing on the ad claimed reviews. That tag doesn't apply, so I didn't fix it.
+- **E2, E3:** the ad had no real photo. The flyer uses a real pool photo as the whole background. It uses no before/after because the ad had no real ones.
+- **F3:** the creative had no business name. The footer now shows "Desert Shade Pool Care" and "Mesa".
+- **G1:** the ad's text said "CALL" and the button said "Call now". Those match, so no mismatch exists. The flyer's "Tap Call now" matches the button.
+- **F1, F2:** I can't see the profile picture or confirm the page name from the screenshot. Tell the owner to check that the page has a logo or profile photo and that its name matches the brand.
+
+## 3. Hook ideas
+1. Your pool turned into a swamp. (used)
+2. Shrek called. He wants his pool back.
+3. Your pool is growing its own lawn.
+4. Swim at your own risk. Frogs welcome.
+5. Green is a great color. For a golf course.
+
+I used #1 because it's instantly clear. The accent word is "swamp", and it rolls through "LAWN?" and "SOUP?" first.
+
+## 4. Caption
+
+Saved in `caption.txt`:
+
+```
+Your pool turned into a swamp?
+
+Green water means the algae took over. Weekly pool service in Mesa keeps your pool from turning into a pond.
+
+Tap Call now to get started.
+
+The link below goes to our website. The link with the promo code is in our bio.
+
+#MesaAZ #Mesa #MesaArizona #PoolCleaning #PoolService #PoolCare #GreenPool #AlgaePool #WeeklyPoolService #ArizonaPools
+```
+
+The caption has no deadline because the customer gave no deal.
+
+## 5. Made up and to confirm
+
+Nothing is invented: no price, deal, deadline or website.
+
+**ASK THE CUSTOMER** (all "(not given)" on the form):
+1. Price to show, such as a weekly rate or a first-clean price.
+2. Deal to show, with an end date.
+3. Website. The required caption line mentions a website link and a promo code in the bio, but the customer gave neither a site nor a promo code. Confirm both exist or remove that line.
+4. Promo code.
+5. Whether to mention Gilbert and Chandler. The original ad listed them, but the form says Mesa only, so the flyer and caption say only Mesa.
+
+Two more things to check:
+- The caption line "keeps your pool from turning into a pond" leans toward a promise. Soften it if the owner won't stand behind it.
+- Confirm the supporting line "Weekly pool service in Mesa" is accurate. It comes from the original ad.
