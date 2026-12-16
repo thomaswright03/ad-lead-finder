@@ -147,8 +147,11 @@ def _launch(pw, home: str | Path | None = None):
 
 
 def _shot(page, path: str) -> None:
+    """A picture of the flyer: PNG, or JPEG (quality 92) when ``path`` ends in .jpg. Animation frames are
+    JPEG (2026-12-16): a 1080x1920 PNG takes about twice as long to save, and the video is compressed anyway."""
     target = page.locator("#flyer")
-    (target.first if target.count() else page).screenshot(path=path)
+    extra = {"type": "jpeg", "quality": 92} if path.endswith(".jpg") else {}
+    (target.first if target.count() else page).screenshot(path=path, **extra)
 
 
 def basic(order: dict, version: int = 1) -> Flyer | None:
@@ -208,7 +211,7 @@ def animate(flyer_html: str, *, seconds: int = SECONDS, fps: int = FPS, motion: 
                 # Step every animation to this frame's exact time, so the video is smooth however
                 # slow the machine taking the pictures is.
                 page.evaluate("t => document.getAnimations().forEach(a => { a.pause(); a.currentTime = t })", i * 1000 / fps)
-                _shot(page, str(Path(tmp) / f"f-{i:04d}.png"))
+                _shot(page, str(Path(tmp) / f"f-{i:04d}.jpg"))
             browser.close()
             out = Path(tmp) / "flyer.mp4"
             r = subprocess.run(
@@ -220,7 +223,7 @@ def animate(flyer_html: str, *, seconds: int = SECONDS, fps: int = FPS, motion: 
                     "-framerate",
                     str(fps),
                     "-i",
-                    str(Path(tmp) / "f-%04d.png"),
+                    str(Path(tmp) / "f-%04d.jpg"),
                     "-c:v",
                     "libx264",
                     "-pix_fmt",
