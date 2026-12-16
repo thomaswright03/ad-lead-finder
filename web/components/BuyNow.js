@@ -22,8 +22,22 @@ function Done() {
 // With `phoneSignup` it is "Signed up on the phone" on the Messages page (Thomas, 2026-12-15; lib/phoneSignup.js):
 // when we made them three SAMPLE flyers, the form asks which one they bought, and that same flyer is
 // what they get, without the stamp, never a new one.
-/** @param {{ leadId: number, packages: { id: string, name: string, price: string, qty: number }[], code: string, service: string, email: string, business: string, phone: string, onBack: () => void, fresh?: boolean, phoneSignup?: boolean, samples?: { n: number, url: string }[], picked?: number | null }} props */
-export default function BuyNow({ leadId, packages, code, service, email, business, phone, onBack, fresh = false, phoneSignup = false, samples = [], picked = null }) {
+/** @param {{ leadId: number, packages: { id: string, name: string, price: string, qty: number }[], code: string, service: string, email: string, business: string, phone: string, onBack: () => void, fresh?: boolean, phoneSignup?: boolean, samples?: { n: number, url: string }[], picked?: number | null, changing?: number | null }} props */
+export default function BuyNow({
+  leadId,
+  packages,
+  code,
+  service,
+  email,
+  business,
+  phone,
+  onBack,
+  fresh = false,
+  phoneSignup = false,
+  samples = [],
+  picked = null,
+  changing = null,
+}) {
   const [got, action, pending] = useActionState(/** @type {any} */ (fresh ? newClient : buyNow), null);
   const state = /** @type {any} */ (got);
   // Which sample they bought ('1'-'3'), or 'none' for a newly made flyer. Their pick from the texts comes first.
@@ -96,6 +110,8 @@ export default function BuyNow({ leadId, packages, code, service, email, busines
   const shown = fromSample ? packages.filter((p) => p.id.startsWith('animated')) : packages;
   const chosen = shown.some((p) => p.id === (pkgId || v.package)) ? pkgId || v.package : (fromSample && shown.find((p) => p.id === 'animated')?.id) || shown[0]?.id;
   const pack = chosen === 'animated-3';
+  // The sample being sold is being changed right now: no pay link until the new one is in (checked again on the server).
+  const wait = fromSample && changing !== null && (pack || from === String(changing));
   return (
     <form
       action={action}
@@ -228,6 +244,11 @@ export default function BuyNow({ leadId, packages, code, service, email, busines
           Send via email too <em className="muted">(the pay link is always texted to {fresh ? 'their cell' : phone})</em>
         </span>
       </label>
+      {wait && (
+        <p className="notice" role="status">
+          Sample {changing} is being changed right now. The pay link opens up when the new one is ready, in about 3 minutes.
+        </p>
+      )}
       {missing && (
         <p className="error" role="alert">
           {missing}
@@ -238,7 +259,7 @@ export default function BuyNow({ leadId, packages, code, service, email, busines
           {state.error}
         </p>
       )}
-      <button className="btn primary cc-make" disabled={pending}>
+      <button className="btn primary cc-make" disabled={pending || wait}>
         {pending ? 'Making the pay link…' : 'Create pay link'}
       </button>
       <p className="muted small">Saves the order, texts them the pay link and shows it here. They pay on Stripe&apos;s page: never take a card number on the phone.</p>

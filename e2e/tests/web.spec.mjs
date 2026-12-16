@@ -622,3 +622,44 @@ test('inbox: Today shows only leads texted today, Priority rank puts the most re
     await sql.end();
   }
 });
+
+test('Messages: no pay link for a sample while it is being changed, then it sells as usual', async ({ page }) => {
+  const sql = db();
+  const phone = '6025550021';
+  try {
+    const [{ id }] = await sql`update leads set campaign = 'fbad3', status = 'messaged' where page_id = 'e2e-21' returning id`;
+    await sql`insert into texts (lead_id, phone, direction, body) values (${id}, ${phone}, 'in', 'Can you make the phone number bigger?')`;
+    for (const n of [1, 2, 3])
+      await sql`insert into sample_flyers (lead_id, n, media_type, data, clean) values (${id}, ${n}, 'video/mp4', ${Buffer.from('v')}, ${Buffer.from('c')})`;
+    await signIn(page);
+    await page.goto(`${WEB}/texts?c=${phone}`);
+    await page.getByRole('button', { name: 'Signed up on the phone' }).click();
+    const order = page.locator('.phone-signup-form');
+    const go = order.locator('button.primary');
+    await order.locator('input[name=sample][value="2"]').check();
+    await order.locator('input[name=email]').fill('owner@example.com');
+    // A change starts elsewhere: the server refuses even though this page does not know yet.
+    const [e] = await sql`insert into flyer_edits (lead_id, n, ask) values (${id}, 2, 'bigger phone number') returning id`;
+    await go.click();
+    await expect(order).toContainText('Sample 2 is being changed right now');
+    // The page catches up and holds the button.
+    await page.reload();
+    await page.getByRole('button', { name: 'Signed up on the phone' }).click();
+    await order.locator('input[name=sample][value="2"]').check();
+    await expect(go).toBeDisabled();
+    await order.locator('input[name=sample][value="1"]').check();
+    await expect(go).toBeEnabled();
+    expect((await sql`select id from orders where data->>'leadId' = ${String(id)}`).length).toBe(0);
+    // The change is done: the button opens up by itself, and the order goes through.
+    await order.locator('input[name=sample][value="2"]').check();
+    await sql`update flyer_edits set status = 'done', done_at = now() where id = ${e.id}`;
+    await expect(go).toBeEnabled({ timeout: 20_000 });
+    await order.locator('input[name=email]').fill('owner@example.com');
+    await go.click();
+    await expect(order).toContainText('Their pay link', { timeout: 15_000 });
+    const [o] = await sql`select data from orders where data->>'leadId' = ${String(id)}`;
+    expect(o.data.samples).toEqual([2]);
+  } finally {
+    await sql.end();
+  }
+});

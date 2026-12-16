@@ -140,3 +140,26 @@ def test_the_run_exists_and_the_public_log_names_nobody():
     for line in src.splitlines():
         if "log.info(" in line or "log.error(" in line:
             assert "ask" not in line and "business" not in line.split("#")[0], line
+
+
+def test_an_order_paid_while_its_sample_is_changed_waits_for_the_change():
+    from leadfinder import orders
+
+    asked, slept = [], []
+
+    class Edits:
+        left = 2
+
+        def execute(self, sql, args):
+            assert "flyer_edits" in sql and args == (7, [2], orders.CHANGE_MINUTES)
+            asked.append(1)
+            self.left -= 1
+            return SimpleNamespace(fetchone=lambda: (1,) if self.left >= 0 else None)
+
+    orders.wait_for_change(Edits(), {"samples": [2], "leadId": "7"}, sleep=slept.append)
+    assert len(asked) == 3 and slept == [15, 15]
+    orders.wait_for_change(None, {"package": "animated"}, sleep=slept.append)  # not sold from a sample: never asked
+    stuck = SimpleNamespace(execute=lambda *a: SimpleNamespace(fetchone=lambda: (1,)))
+    slept.clear()
+    orders.wait_for_change(stuck, {"samples": [2], "leadId": "7"}, sleep=slept.append)
+    assert sum(slept) == orders.CHANGE_MINUTES * 60  # and never longer than that

@@ -27,6 +27,7 @@ import secrets
 import shutil
 import subprocess
 import tempfile
+import time
 import traceback
 import urllib.parse
 import urllib.request
@@ -361,6 +362,31 @@ def from_samples(db, order: dict, clean=None) -> list | None:
     return flyers
 
 
+# As long as the app believes a change is still being made (STUCK_MINUTES in web/lib/flyerEdit.js).
+CHANGE_MINUTES = 15
+
+
+def wait_for_change(db, order: dict, *, sleep=time.sleep) -> None:
+    """Paid on a pay link from before, while the sample it sells is being changed (flyeredit.py): waits for
+    the change, so they get the changed flyer. No new pay link is made meanwhile (payLinkWait in
+    web/lib/flyerEdit.js). A change that never finishes holds nothing up for longer than CHANGE_MINUTES."""
+    numbers = [int(n) for n in order.get("samples") or [] if str(n).isdigit() and 1 <= int(n) <= 3]
+    lead = str(order.get("leadId") or "")
+    if not numbers or not lead.isdigit():
+        return
+    for i in range(CHANGE_MINUTES * 4):
+        row = db.execute(
+            """select 1 from flyer_edits where lead_id = %s and n = any(%s) and status in ('waiting', 'making')
+                 and asked_at > now() - make_interval(mins => %s) limit 1""",
+            (int(lead), numbers, CHANGE_MINUTES),
+        ).fetchone()
+        if not row:
+            return
+        if not i:
+            log.info("  a change to that flyer is being made: waiting for it")
+        sleep(15)
+
+
 def own_video(db, oid: str, still=None) -> list | None:
     """The owner's own finished video for this order (the Orders page, "Deliver your own video"), as the
     order's flyer: delivered as it is, with a still taken from near its end. None when there is none.
@@ -400,6 +426,8 @@ def _make_one(db, oid: str, order: dict, kw: dict, number: int | None = None) ->
     }
     log.info("Order %s", label(oid, number))  # never the business name: this log is public
     own = own_video(db, oid)
+    if own is None:
+        wait_for_change(db, order)
     picked = None if own else from_samples(db, order)
     if own is not None:
         # The owner's own finished video (Thomas, 2026-12-15): it is the flyer. Nothing is made or checked.

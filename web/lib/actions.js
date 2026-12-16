@@ -24,6 +24,7 @@ import { runDaily } from './daily';
 import { sql, today } from './db';
 import { parseList } from './importLeads';
 import { callOrderData, callOrderSummary, callPackage, newOrderId, orderNo, payLink, payLinkText, readCallOrder } from './callOrder';
+import { payLinkWait } from './flyerEdit';
 import { samplesFor } from './phoneSignup.js';
 import { callOrderMail, mailCustomer, mailOwner, mailPerson, payLinkMail } from './mail';
 import { cleanEmail, isEmail } from './emailWords.js';
@@ -278,6 +279,9 @@ export async function buyNow(_prev, form) {
     const chose = samplesFor({ package: read.order.package, sample: values.sample, kept });
     if (chose.error) return { error: chose.error, field: 'sample', values };
     samples = chose.samples || [];
+    // No pay link while one of them is being changed (lib/flyerEditActions.js).
+    const wait = payLinkWait(samples, await sql`select n, status, asked_at from flyer_edits where lead_id = ${id} and status in ('waiting', 'making')`);
+    if (wait) return { error: wait, field: 'sample', values };
   }
   const [lead] = await sql`select id, ref, business, phone, city, page_url, kind, status from leads where id = ${id}`;
   if (!lead) return { error: 'This lead could not be found. Reload the page.', values };

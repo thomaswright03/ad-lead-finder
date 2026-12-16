@@ -39,6 +39,16 @@ export function askProblem({ ask, n, kept, busy }) {
 export const isBusy = (e, now = new Date()) => !!e && ['waiting', 'making'].includes(e.status) && now.getTime() - new Date(e.asked_at).getTime() < STUCK_MINUTES * 60_000;
 
 /**
+ * Why a pay link for these samples must wait ('' when it need not): one of them is being changed, and the
+ * customer would be sold the version from before the change (Thomas, 2026-12-16: "restrict the pay link").
+ * @param {number[]} selling @param {{ n: number | string, status: string, asked_at: string | Date }[]} edits @param {Date} [now]
+ */
+export function payLinkWait(selling, edits, now = new Date()) {
+  const e = edits.find((x) => selling.includes(Number(x.n)) && isBusy(x, now));
+  return e ? `Sample ${Number(e.n)} is being changed right now. Make the pay link when the new one shows up, in about 3 minutes.` : '';
+}
+
+/**
  * The sample's address with the change's number on the end, so a browser (or the phone company) that
  * kept the old video fetches the new one. The route ignores it.
  * @param {string} url @param {number | string | null | undefined} version

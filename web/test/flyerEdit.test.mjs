@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { askProblem, cleanAsk, EDITED_TEXT, isBusy, MAX_ASK, STUCK_MINUTES, withVersion } from '../lib/flyerEdit.js';
+import { askProblem, cleanAsk, EDITED_TEXT, isBusy, MAX_ASK, payLinkWait, STUCK_MINUTES, withVersion } from '../lib/flyerEdit.js';
 
 const read = (/** @type {string} */ p) => readFileSync(new URL(p, import.meta.url), 'utf8');
 
@@ -65,4 +65,17 @@ test('undo puts the sample back in place and only for the newest change', () => 
   const src = read('../lib/flyerEditActions.js');
   assert.match(src, /update sample_flyers f set data = e\.before_data, clean = e\.before_clean from flyer_edits e/);
   assert.match(src, /Undo that one first/);
+});
+
+test('no pay link while a sample being sold is changed (Thomas, 2026-12-16)', () => {
+  const now = new Date('2026-12-16T10:00:00Z');
+  const at = (/** @type {number} */ min) => new Date(now.getTime() - min * 60_000).toISOString();
+  const making = [{ n: 2, status: 'making', asked_at: at(2) }];
+  assert.match(payLinkWait([2], making, now), /Sample 2 is being changed right now/);
+  assert.match(payLinkWait([1, 2, 3], making, now), /Sample 2/); // the 3-pack holds it too
+  assert.equal(payLinkWait([1], making, now), ''); // another sample is sold as usual
+  assert.equal(payLinkWait([], making, now), ''); // a newly made flyer too
+  assert.equal(payLinkWait([2], [{ n: 2, status: 'done', asked_at: at(2) }], now), '');
+  assert.equal(payLinkWait([2], [{ n: 2, status: 'making', asked_at: at(STUCK_MINUTES + 1) }], now), ''); // a lost run never blocks a sale for good
+  assert.match(read('../../leadfinder/orders.py'), new RegExp(`CHANGE_MINUTES = ${STUCK_MINUTES}\\b`));
 });

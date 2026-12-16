@@ -717,6 +717,7 @@ export default async function TextsPage({ searchParams }) {
                     phone={lead.phone || ''}
                     samples={samples}
                     picked={samples.length ? guessPick(msgs) : null}
+                    changing={lastEdit?.busy ? lastEdit.n : null}
                   />
                 )}
                 {lead && !ro && <EditDetails key={`e${lead.id}`} lead={lead} />}
