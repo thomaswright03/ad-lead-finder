@@ -642,6 +642,38 @@ create table if not exists ask_questions (
   answered_at timestamptz
 );
 
+-- The flyer chat at /ai (web/lib/aiChat.js, leadfinder/aichat.py): the owner talks to Claude (Sonnet) and asks it
+-- for flyers. One row per message; the owner's message and the reply that is being written (a GitHub run
+-- fills it in) are saved together. A flyer the reply made is kept in ai_files (the videos and the page).
+-- Everything here goes after 14 days (a flyer is about 1 MB).
+create table if not exists ai_chats (
+  id         bigserial primary key,
+  title      text not null,
+  created_by text,
+  created_at timestamptz not null default now()
+);
+create table if not exists ai_messages (
+  id         bigserial primary key,
+  chat_id    bigint not null references ai_chats(id) on delete cascade,
+  ref        text unique,                               -- the reply's long random id: the page asks for its progress by it
+  role       text not null,                             -- 'user' or 'assistant'
+  content    text not null default '',
+  status     text not null default 'done',              -- a reply: queued, working (text written, flyer being made), done or failed
+  job        jsonb,                                     -- the flyer the reply asked to have made (leadfinder/aichat.py clean_job), null for a plain answer
+  created_at timestamptz not null default now()
+);
+create index if not exists ai_messages_chat_idx on ai_messages (chat_id, id);
+create table if not exists ai_files (
+  token      text primary key default replace(gen_random_uuid()::text, '-', ''),
+  message_id bigint not null references ai_messages(id) on delete cascade,
+  kind       text not null,                             -- 'clean' (video, no stamp), 'sample' (stamped video, text size), 'html' (the page, gzipped, no stamp), 'motion' and 'caption' (text kept with the flyer)
+  label      text not null default '',
+  media_type text not null,
+  data       bytea not null,
+  created_at timestamptz not null default now()
+);
+create index if not exists ai_files_message_idx on ai_files (message_id);
+
 -- Emails to leads from the calling app's Emails box (web/lib/emails.js): a business that asked on a
 -- call to be emailed instead ("Requested an email"). One row per email sent, or tried and refused
 -- by Resend. Their replies go to the EMAIL_REPLY_TO mailbox, not here.

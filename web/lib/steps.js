@@ -30,7 +30,11 @@ export const TABS = {
     // Thomas, 2026-12-12: the owner says what he would have sent in place of the bot's replies (app/training).
     ['training', 'Training', '/training'],
   ],
-  flyer: [['flyers', 'Orders and flyers', '/flyers']],
+  flyer: [
+    ['flyers', 'Orders and flyers', '/flyers'],
+    // Thomas, 2026-12-16: a chat with Claude (Sonnet) that makes animated flyers (app/ai).
+    ['ai', 'Flyer chat', '/ai'],
+  ],
   payout: [['payouts', 'Payouts', '/payouts']],
   results: [
     ['report', 'Results', '/report'],
@@ -89,7 +93,7 @@ export const SALES_HIDDEN_TABS = [
 ];
 export const SALES_HIDDEN_STEPS = ['find', 'flyer'];
 /** Only the owner gets these tabs: not partners, not salespeople. */
-export const OWNER_ONLY_TABS = ['training'];
+export const OWNER_ONLY_TABS = ['training', 'ai'];
 /** Only salespeople get this tab: the owner and partners have Bot and Needs you. */
 const SALES_ONLY_TABS = ['needs'];
 /** A salesperson's own names for shared tabs: they see only their own conversations. */
