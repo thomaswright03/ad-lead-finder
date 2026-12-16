@@ -96,7 +96,8 @@ def test_a_job_end_to_end_against_a_real_database(monkeypatch):
         while (lead_id := samples.claim(db)) is not None and lead_id in ids:
             got.append(lead_id)
             samples.run_one(db, lead_id, build_all=made if lead_id == ids[0] else failed, own_photos=lambda o, p: [])
-        assert sorted(got) == sorted(ids)
+        # The one that could not be made is tried again by later runs, MAX_ATTEMPTS times in all.
+        assert sorted(set(got)) == sorted(ids) and got.count(ids[0]) == 1 and got.count(ids[1]) == samples.MAX_ATTEMPTS
         rows = db.execute("select lead_id, status, seconds from sample_jobs where lead_id = any(%s) order by lead_id", (ids,)).fetchall()
         assert [(r[0], r[1]) for r in rows] == [(ids[0], "sent"), (ids[1], "failed")] and all(r[2] is not None for r in rows)
         assert [bytes(r[0]) for r in db.execute("select data from sample_flyers where lead_id = %s order by n", (ids[0],))] == [b"mp4-1", b"mp4-2", b"mp4-3"]
@@ -104,7 +105,12 @@ def test_a_job_end_to_end_against_a_real_database(monkeypatch):
         assert gzip.decompress(bytes(kept[0])) == b"<b>2</b>" and kept[1] == "c3"
         drafts = dict(db.execute("select lead_id, body from bot_drafts where kind = 'samples' and status = 'queued' and lead_id = any(%s)", (ids,)).fetchall())
         assert drafts[ids[0]] == samples.SAMPLES_TEXT_ES  # their ad is in Spanish
-        assert drafts[ids[1]] == samples.FALLBACK_TEXT  # theirs could not be made: the examples instead
+        # Theirs could not be made (Thomas, 2026-12-16): the made-up examples never go. Nothing is texted and
+        # a person gets the lead, with the reason.
+        assert ids[1] not in drafts
+        assert not db.execute("select 1 from bot_drafts where lead_id = %s and kind = 'samples'", (ids[1],)).fetchone()
+        assert db.execute("select 1 from lead_tags where lead_id = %s and tag = 'ai-needs-human'", (ids[1],)).fetchone()
+        assert db.execute("select bot_hold from leads where id = %s", (ids[1],)).fetchone()[0] == samples.NOT_MADE
 
         # They said no thanks (the bot closed it) or stop before a run got to them: nothing is made, nothing queued.
         def never(*a, **k):

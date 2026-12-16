@@ -148,7 +148,9 @@ async function read(days, since, until = null, campaign = 'warm') {
            count(*) filter (where ${answeredAt(k, warm)})::int as answered,
            count(*) filter (where p.far = k and not p.link)::int as stopped,
            count(*) filter (where p.far = k and not p.link and p.opted)::int as optouts,
-           (select left(o.body, 240) from ours o where o.st = k and (k > 1 or o.n = 1) order by o.created_at desc limit 1) as sample
+           -- the latest text at the point; one that carried the made-up examples (no longer sent, 2026-12-16) only when there is no other
+           (select left(o.body, 240) from ours o where o.st = k and (k > 1 or o.n = 1)
+             order by (o.body ilike '%made for other businesses%' or o.body ilike '%hice para otros negocios%'), o.created_at desc limit 1) as sample
     from generate_series(1, ${points.length}::int) k cross join per p join last_at l on l.lead_id = p.lead_id
     group by k order by k`;
   const [totals] = await sql`
