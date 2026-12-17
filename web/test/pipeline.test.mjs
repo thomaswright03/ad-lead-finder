@@ -18,7 +18,9 @@ test('the strip has eight stops in the order a sale moves, and three of them are
 
 test('each stop says what is there now, and flags only what needs you', () => {
   const s = Object.fromEntries(
-    stops({ newToday: 9, toCall: 1, dncDue: 3, waiting: 2, talking: 1, needsYou: 1, payLink: 1, priority: 5, callBacks: 2, making: 0, stuck: 2, sent: 4, owedCents: 1296 }).map((x) => [x.key, x]),
+    stops({ newToday: 9, toCall: 1, dncDue: 3, waiting: 2, talking: 1, needsYou: 1, payLink: 1, priority: 5, callBacks: 2, making: 0, stuck: 2, sent: 4, owedCents: 1296 }).map(
+      (x) => [x.key, x],
+    ),
   );
   assert.equal(s.find.line, '9 new today');
   assert.equal(s.call.line, '1 to call');
