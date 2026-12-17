@@ -19,7 +19,7 @@ const STYLES = [
   { id: 'slap', name: 'Tape slap', says: 'Tape strips fly in from each side and the price pops in letter by letter.' },
 ];
 
-const QUALITY = money(TIERS.find((t) => t.id === 'quality')?.single ?? 0);
+const FROM = money(TIERS[0]?.single ?? 0);
 
 export default function Home() {
   return (
@@ -34,8 +34,8 @@ export default function Home() {
             We remake your boosted Facebook and Instagram post into a flyer built to make people stop: your customer&apos;s problem, your price and one real deal, on a real photo.
           </p>
           <div className="cta">
-            <Link href="/order?package=quality" className="btn">
-              Fix my ad for {QUALITY}
+            <Link href="/order?package=animated" className="btn">
+              Fix my ad for {FROM}
             </Link>
             <Link href="#pricing" className="btn ghost">
               See pricing
@@ -215,8 +215,8 @@ export default function Home() {
         <div className="wrap">
           <h2>Give your next boost a better ad.</h2>
           <p>Send us your ad today. We start on the new one the moment you pay.</p>
-          <Link href="/order?package=quality" className="btn">
-            Fix my ad for {QUALITY}
+          <Link href="/order?package=animated" className="btn">
+            Fix my ad for {FROM}
           </Link>
         </div>
       </section>

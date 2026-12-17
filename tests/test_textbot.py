@@ -226,12 +226,12 @@ def test_the_bot_uses_the_one_price_list():
     assert {k: v[1] for k, v in tb.FULL.items()} == {"quality": "31.99", "quality-3": "64.99", "animated": "42.99", "animated-3": "86.99"}
     assert {k: v[1] for k, v in tb.PACKAGES.items()} == {"quality": "19.19", "quality-3": "38.99", "animated": "25.79", "animated-3": "52.19"}
     assert tb.PRICES == {p for _, p in tb.FULL.values()} | {p for _, p in tb.PACKAGES.values()}
-    assert tb.PROMO_CODE == "FLYER40" and tb.PRICE.startswith("$19.19 with promo code")
+    assert tb.PROMO_CODE == "FLYER40" and tb.PRICE.startswith("$25.79 with promo code")
 
 
 def test_reading_an_order():
     r = tb.read_reply(f"<order>{GOOD_ORDER}</order>")
-    assert r.order["package"] == "quality" and r.order["email"] == "bob@acefence.com" and not r.text and not r.handoff
+    assert r.order["package"] == "animated" and r.order["email"] == "bob@acefence.com" and not r.text and not r.handoff
     # Anything missing goes to a person rather than out as a pay link.
     assert "email" in tb.read_reply('<order>{"package": "quality", "service": "x", "email": "nope"}</order>').handoff
     assert "flyer type" in tb.read_reply('<order>{"package": "gold", "service": "x", "email": "a@b.co"}</order>').handoff
@@ -242,7 +242,7 @@ def test_reading_an_order():
 def test_the_order_text_is_fixed_wording_with_our_price_and_our_link():
     order = tb.read_reply(f"<order>{GOOD_ORDER}</order>").order
     text = tb.order_text("Ace Fence", order, "20261207-ab12cd34")
-    assert "Your flyer is made and ready to go: Quality flyer for Ace Fence, $19.19 (40% off). Pay here and we'll email it to" in text
+    assert "Your flyer is made and ready to go: Animated flyer for Ace Fence, $25.79 (40% off). Pay here and we'll email it to" in text
     assert f"{tb.SITE}/pay/20261207-ab12cd34" in text and "bob@acefence.com" in text
     assert len(text) <= tb.MAX_LEN and tb.problem(text) is None
     assert tb.problem(tb.paid_text("bob@acefence.com")) is None
@@ -292,7 +292,7 @@ def test_an_order_is_saved_the_way_the_website_saves_one():
     saved = db.orders[oid]
     assert re.fullmatch(r"[0-9a-f-]+", oid)  # the site only opens ids like this
     assert saved["status"] == "unpaid" and saved["source"] == "text" and saved["leadId"] == "7"
-    assert saved["price"] == 19.19 and saved["fullPrice"] == 31.99 and saved["promo"] == "FLYER40" and saved["business"] == "Ace Fence" and saved["area"] == "Phoenix"
+    assert saved["price"] == 25.79 and saved["fullPrice"] == 42.99 and saved["promo"] == "FLYER40" and saved["business"] == "Ace Fence" and saved["area"] == "Phoenix"
     assert saved["photoFiles"] == ["1.png"] and saved["adFiles"] == ["1.jpg"]
     assert ("photo", "1.png", "image/png") in db.files and ("ad", "1.jpg", "image/jpeg") in db.files
     # An ad that can no longer be downloaded does not stop the order.
@@ -375,9 +375,11 @@ def test_the_bot_is_told_which_pictures_went_out():
     assert "Basic" not in tb.PICTURES_SENT and "Quality" in tb.PICTURES_SENT and "video of the Animated" in tb.PICTURES_SENT
     # Leads texted before December 11 got those two; since then text 2 carries three Animated videos.
     old = tb.instructions("Ace Fence", two=True)
-    assert "came with two examples" in old and 'or "the video" Animated' in old and "name both" in old and "no longer sell a Basic" in old
+    # Only the Animated flyer is sold since Dec 17 (Thomas): whichever example they liked, it is Animated.
+    assert "came with two examples" in old and "We sell only the Animated flyer now" in old
     told = tb.instructions("Ace Fence")
-    assert "came with three examples" in told and '"animation" (1, 2 or 3)' in told and "no longer sell a Basic" in told and "name both" in told
+    assert "came with three examples" in told and '"animation" (1, 2 or 3)' in told and "It is the only flyer we sell" in told
+    assert "Which style: Quality or Animated" not in told and '"quality" or' not in told
     assert tb.got_two([("out", "It's Thomas ... Here are two examples of what we make. Which style")]) and tb.got_two([("out", "hi " + tb.PICTURES_SENT)])
     assert not tb.got_two([("out", tb.after_hello()), ("in", "two examples of what we make")])
 
@@ -390,7 +392,9 @@ def test_the_animation_they_picked_goes_on_the_order():
     assert tb.read_order(json.dumps({**good, "package": "animated-3", "animation": 1}))[0]["styles"] == ["a3"]
     for none in (0, 7, "", None, "the best"):
         assert tb.read_order(json.dumps({**good, "animation": none}))[0]["styles"] == []
-    assert tb.read_order(json.dumps({**good, "package": "quality", "animation": 2}))[0]["styles"] == []  # a still flyer has none
+    # Quality is no longer sold (Thomas, 2026-12-17): an order written as Quality becomes the Animated one.
+    assert tb.read_order(json.dumps({**good, "package": "quality", "animation": 2}))[0] | {} == {**tb.read_order(json.dumps({**good, "animation": 2}))[0]}
+    assert tb.read_order(json.dumps({**good, "package": "quality-3"}))[0]["package"] == "animated-3"
     assert tb.read_order(json.dumps(good))[0]["styles"] == []
     from leadfinder import motions
 

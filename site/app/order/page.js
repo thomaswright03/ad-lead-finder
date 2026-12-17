@@ -6,7 +6,7 @@ export const metadata = { title: 'Order your flyer · Wright AI Solutions' };
 
 export default async function OrderPage({ searchParams }) {
   const sp = await searchParams;
-  const pkg = findPackage(sp.package)?.id || 'quality';
+  const pkg = findPackage(sp.package)?.id || 'animated';
   return (
     <main id="main" tabIndex={-1} className="wrap page">
       <div className="kicker">Order</div>

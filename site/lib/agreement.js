@@ -1,4 +1,4 @@
-import { ADDRESS, BUSINESS_PHONE, CONTACT_EMAIL, LEGAL_NAME, TERMS_VERSION, TIERS, TURNAROUND, TAX_WORDS, findPackage, money, taxOn, withTax } from './site';
+import { ADDRESS, BUSINESS_PHONE, CONTACT_EMAIL, LEGAL_NAME, TERMS_VERSION, TIERS, TURNAROUND, TAX_WORDS, orderedPackage, RETIRED_TIERS, money, taxOn, withTax } from './site';
 import { showPhone } from './orderCheck';
 
 // The written agreement for one order: who sells, what is sold, the price and the terms, signed
@@ -21,8 +21,8 @@ const when = (iso) => new Date(iso).toLocaleString('en-US', { timeZone: 'America
 
 /** The agreement's lines as [label, text] pairs, for the page. */
 export function agreementRows(order) {
-  const pkg = findPackage(order.package);
-  const tier = TIERS.find((t) => t.id === pkg?.tier);
+  const pkg = orderedPackage(order.package);
+  const tier = TIERS.find((t) => t.id === pkg?.tier) || RETIRED_TIERS.find((t) => t.id === pkg?.tier);
   return [
     ['Seller', [LEGAL_NAME, ADDRESS, BUSINESS_PHONE, CONTACT_EMAIL].filter(Boolean).join(' · ')],
     ['Customer', [order.business, order.name].filter(Boolean).join(' · ')],

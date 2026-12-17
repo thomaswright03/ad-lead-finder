@@ -29,7 +29,7 @@ test('placeOrder: mistakes come back with what was typed; a good order is saved 
     return fd;
   };
   const good = {
-    package: 'quality',
+    package: 'animated',
     business: 'Dunkwell Pool Care (test)',
     service: 'Pool cleaning',
     area: 'Mesa',
@@ -38,7 +38,7 @@ test('placeOrder: mistakes come back with what was typed; a good order is saved 
     email: 'pat@example.com',
     phoneOn: 'contact',
     signature: 'Pat Test',
-    agreed: '19.19', // the price in the agreement line they signed
+    agreed: '25.79', // the price in the agreement line they signed
     promo: 'FLYER40',
   };
   let id;
@@ -64,8 +64,8 @@ test('placeOrder: mistakes come back with what was typed; a good order is saved 
     );
     const order = await getOrder(id);
     assert.equal(order.status, 'unpaid');
-    assert.equal(order.price, 19.19); // Quality with the promo code
-    assert.equal(order.fullPrice, 31.99);
+    assert.equal(order.price, 25.79); // Animated with the promo code
+    assert.equal(order.fullPrice, 42.99);
     assert.equal(order.adFiles.length, 1);
     assert.equal(order.signed.name, 'Pat Test');
   } finally {

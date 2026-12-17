@@ -58,7 +58,7 @@ test('call card: "Wants to buy now" saves the order and shows the pay link until
   ]);
   await page.locator('button.choice', { hasText: 'Wants to buy now' }).click();
   const form = page.locator('form.cc-buy');
-  await form.locator('.cc-pkg', { hasText: 'Quality flyer' }).first().click();
+  await form.locator('.cc-pkg', { hasText: 'Animated flyer' }).first().click();
   await form.locator('input[name=email]').fill('owner@e2e-business.example');
   await form.locator('input[name=notes]').fill('card 4242 4242 4242 4242');
   await form.getByRole('button', { name: 'Create pay link' }).click();
@@ -75,7 +75,7 @@ test('call card: "Wants to buy now" saves the order and shows the pay link until
   try {
     const [order] = await sql`select status, data from orders where data->>'business' = ${first}`;
     expect(order.status).toBe('unpaid');
-    expect([order.data.source, order.data.package, order.data.email, order.data.promo]).toEqual(['call', 'quality', 'owner@e2e-business.example', 'FLYER40']);
+    expect([order.data.source, order.data.package, order.data.email, order.data.promo]).toEqual(['call', 'animated', 'owner@e2e-business.example', 'FLYER40']);
     await done.getByRole('button', { name: 'Done' }).click();
     await expect(page.locator('article.lead h2')).not.toHaveText(first, { timeout: 15_000 });
     const [lead] =

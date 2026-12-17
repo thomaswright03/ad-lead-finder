@@ -8,8 +8,13 @@ import { shortName, STOP_LINE } from './consentWords.js';
 import { PRICE_LIST } from './prices.js';
 import { CODE, SITE } from './templates.js';
 
-/** What can be ordered, with the price with the promo code (what a contacted business pays). */
-export const CALL_PACKAGES = PRICE_LIST.packages.map((p) => ({ id: p.id, name: p.name, qty: p.qty, tier: p.tier, price: p.promo.toFixed(2), full: p.full.toFixed(2) }));
+/** Tiers no longer sold (Thomas, 2026-12-17: "we don't sell those anymore" about Quality). Kept in prices.json for orders placed before. */
+export const RETIRED_TIERS = ['quality'];
+
+/** What can be ordered, with the price with the promo code (what a contacted business pays). Animated only since 2026-12-17. */
+export const CALL_PACKAGES = PRICE_LIST.packages
+  .filter((p) => !RETIRED_TIERS.includes(p.tier))
+  .map((p) => ({ id: p.id, name: p.name, qty: p.qty, tier: p.tier, price: p.promo.toFixed(2), full: p.full.toFixed(2) }));
 
 /** The package with this id. Throws for an id that is not on the price list: nothing is ever priced by guess. */
 export function callPackage(id) {
