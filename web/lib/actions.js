@@ -202,6 +202,8 @@ async function saveOutcome(form, held = {}) {
     revalidatePath('/', 'layout');
     return final ? false : null;
   }
+  // A call logged on the lead ends its Priority Leads call back (Thomas, 2026-12-17); Interested there sets a new one after this.
+  if (o.status) await sql`update leads set call_back_at = null, call_back_by = null where id = ${id} and call_back_at is not null`;
   // Kept under their name with the time: a sale paid after this counts for them (lib/people.js).
   if (o.kind !== 'auto') await worked(id, by, o.status ? 'call' : 'note');
   // Interested on a call: they are open to texts, so the lead goes to the bot. Its first text is
@@ -263,6 +265,9 @@ export async function buyNow(_prev, form) {
   values.email_link = wantsEmail ? 'yes' : 'no';
   // "Signed up on the phone" on the Messages page (lib/phoneSignup.js): owner and partners only.
   const phoneSignup = form.get('phone_signup') === 'yes';
+  // Priority Leads' changed flyers (Thomas, 2026-12-17): the pay link is made by itself when the change is
+  // done, and sent only when a button under it is pressed (lib/priorityActions.js sendPayLinkNow).
+  const later = phoneSignup && form.get('send') === 'later';
   if (phoneSignup && (await acting()).level === 'sales') return { error: 'Only the owner or a partner can sign a business up here.', values };
   const guard = id ? await leadGuard(id, { call: true }) : '';
   if (guard) return { error: guard, values };
@@ -327,6 +332,8 @@ export async function buyNow(_prev, form) {
   const result = {
     ok: true,
     link,
+    id: String(data.id),
+    later,
     order: orderNo(number, data.id),
     name: pkg.name,
     price: pkg.price,
@@ -339,6 +346,11 @@ export async function buyNow(_prev, form) {
     emailed: /** @type {boolean | null} */ (null),
   };
   if (recent) return result;
+  if (later) {
+    await addNote(id, `Pay link made for their changed flyer${data.samples?.length > 1 ? 's' : ''}: ${callOrderSummary(data, number)}. Not sent yet.`, { by });
+    await worked(id, by, 'call');
+    return result;
+  }
   // The pay link always goes by text to the number just called: they asked for it on the call.
   // deliver() still refuses a number that asked to stop, or one in our area codes that has not
   // passed its Do Not Call check (a number outside them has no check: see lib/areas.js).

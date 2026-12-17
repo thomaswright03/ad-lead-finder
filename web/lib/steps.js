@@ -30,6 +30,8 @@ export const TABS = {
     // Thomas, 2026-12-12: the owner says what he would have sent in place of the bot's replies (app/training).
     ['training', 'Training', '/training'],
   ],
+  // Thomas, 2026-12-17: between Messages and Flyer made. The leads who texted the bot, most texts first (app/priority).
+  priority: [['priority', 'Priority Leads', '/priority']],
   flyer: [
     ['flyers', 'Orders and flyers', '/flyers'],
     // Thomas, 2026-12-16: a chat with Claude (Sonnet) that makes animated flyers (app/ai).
@@ -83,6 +85,7 @@ export const SALES_HIDDEN_TABS = [
   'bot',
   'closer',
   'flyers',
+  'priority',
   'botreport',
   'records',
   'bottleneck',
@@ -91,7 +94,7 @@ export const SALES_HIDDEN_TABS = [
   'offers',
   'client',
 ];
-export const SALES_HIDDEN_STEPS = ['find', 'flyer'];
+export const SALES_HIDDEN_STEPS = ['find', 'priority', 'flyer'];
 /** Only the owner gets these tabs: not partners, not salespeople. */
 export const OWNER_ONLY_TABS = ['training', 'ai'];
 /** Only salespeople get this tab: the owner and partners have Bot and Needs you. */

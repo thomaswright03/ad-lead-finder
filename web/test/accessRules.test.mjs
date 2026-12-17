@@ -49,7 +49,7 @@ test('a follow-up day is from today to 30 days ahead', () => {
   assert.equal(lastFollowDay('2026-12-11'), '2027-01-10');
 });
 
-test('a salesperson gets their own tabs: no Find leads, Do Not Call, No phone, Bot or Flyer made', async () => {
+test('a salesperson gets their own tabs: no Find leads, Do Not Call, No phone, Bot, Priority Leads or Flyer made', async () => {
   const { tabsFor, SALES_HIDDEN_STEPS } = await import('../lib/steps.js');
   const keys = (place, level) => tabsFor(place, level).map(([k]) => k);
   assert.deepEqual(keys('find', 'sales'), []);
@@ -60,7 +60,7 @@ test('a salesperson gets their own tabs: no Find leads, Do Not Call, No phone, B
   assert.deepEqual(keys('results', 'sales'), ['report']);
   assert.deepEqual(keys('inbox', 'owner'), ['texts', 'bot', 'closer', 'emails', 'training']);
   assert.deepEqual(keys('inbox', 'partner'), ['texts', 'bot', 'closer', 'emails']);
-  assert.deepEqual(SALES_HIDDEN_STEPS, ['find', 'flyer']);
+  assert.deepEqual(SALES_HIDDEN_STEPS, ['find', 'priority', 'flyer']);
 });
 
 test("pictures and flyers: a salesperson opens their own, touched and un-owned leads, never someone else's", async () => {

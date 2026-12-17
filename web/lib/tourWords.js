@@ -86,6 +86,13 @@ const STEPS = [
     only: ['person'],
   },
   {
+    sel: '.side-steps a.side-link[href="/priority"]',
+    side: true,
+    title: 'Priority Leads',
+    text: 'The businesses that texted the bot, the most texts first, to call and close. Interested asks what happened and when to call back; at that time they come back to the top.',
+    only: ['owner', 'partner'],
+  },
+  {
     sel: '.side-steps a[href="/flyers"]',
     side: true,
     title: 'Flyer made',
@@ -132,7 +139,7 @@ const GUIDE = [
         name: 'The menu and the pipeline',
         what: 'To see where every business is, from found to paid, and jump to any step.',
         how: [
-          'The menu on the left lists the steps a sale goes through, in order: Find leads, Call, Messages, Flyer made and Payout. Messages holds three stages, each with its own number: First text (waiting for an answer), Order by text (talking with the bot) and Pay (has the pay link). Salespeople see their own part: Call, Messages and Payout, counting only their own leads.',
+          'The menu on the left lists the steps a sale goes through, in order: Find leads, Call, Messages, Priority Leads, Flyer made and Payout. Messages holds three stages, each with its own number: First text (waiting for an answer), Order by text (talking with the bot) and Pay (has the pay link). Salespeople see their own part: Call, Messages and Payout, counting only their own leads.',
           'The small line under each step says what is waiting there now. A red dot means something there needs you.',
           'Tap a step to open it. The tabs across the top are that step’s pages.',
           'On a phone, tap the ☰ button in the top left corner to open the menu.',

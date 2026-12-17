@@ -1,0 +1,94 @@
+import { cache } from 'react';
+import { safe, sql } from './db';
+import { OUTCOMES } from './outcomes';
+import { DONE_STATUSES, MISSED_CALLS, OFF_TAGS, onPriority, priorityOrder } from './priorityRules';
+
+// Priority Leads (Thomas, 2026-12-17): who is on it now, in call order (lib/priorityRules.js says why).
+// One read: every lead that texted us at least once and is not finished, with how many texts they sent,
+// their newest text, their newest call and its outcome, their call back and their tags. Small rows
+// only (no flyers, no texts' words), so the menu's count and the page cost little to read.
+
+/** Outcomes that are a call (what "called since their last text" counts). */
+export const CALL_KEYS = Object.keys(OUTCOMES).filter((k) => ['call', 'both'].includes(/** @type {any} */ (OUTCOMES)[k].kind) && k !== 'note');
+
+/**
+ * @typedef {{ id: number, ref: string, business: string, phone: string, trade: string | null, city: string | null, status: string, owner: string | null,
+ *   email: string | null, replies: number, replied_at: Date | null, called_at: Date | null, last_call: string | null, call_back_at: Date | null,
+ *   call_back_by: string | null, tags: string[] }} PriorityLead
+ */
+
+/** Every lead that may be on Priority Leads, before the rules pick. @returns {Promise<PriorityLead[]>} */
+const candidates = cache(
+  async () =>
+    /** @type {Promise<PriorityLead[]>} */ (
+      safe(
+        sql`
+    with r as (
+      select t.lead_id, count(*)::int as replies, max(t.created_at) as replied_at
+      from texts t where t.direction = 'in' and t.lead_id is not null group by t.lead_id
+    )
+    select l.id, l.ref, l.business, l.phone, l.trade, l.city, l.status, l.owner, l.email, l.call_back_at, l.call_back_by,
+           r.replies, r.replied_at, c.outcome as last_call, c.created_at as called_at,
+           coalesce((select array_agg(g.tag) from lead_tags g where g.lead_id = l.id), '{}') as tags
+    from r join leads l on l.id = r.lead_id
+    left join lateral (select a.outcome, a.created_at from activities a
+                       where a.lead_id = l.id and a.outcome in ${sql(CALL_KEYS)} order by a.created_at desc limit 1) c on true
+    where l.status not in ${sql(DONE_STATUSES)}`,
+        [],
+      )
+    ),
+);
+
+/** Priority Leads now, in call order. @param {Date} [now] */
+export async function priorityLeads(now = new Date()) {
+  return priorityOrder(
+    (await candidates()).filter((l) => onPriority(l, now)),
+    now,
+  );
+}
+
+/**
+ * For the menu (every page, every 30 seconds while open): the same rules as onPriority(), counted by the
+ * database so only two numbers come back, never a row per lead (Neon's free plan meters data sent).
+ * test/priority.test.mjs checks it agrees with priorityLeads().
+ */
+export const priorityCounts = cache(async () => {
+  const [row] = await sql`${onList()}
+    select count(*)::int as priority, count(*) filter (where call_back_at <= now())::int as "callBacks" from on_list`;
+  return { priority: Number(row?.priority || 0), callBacks: Number(row?.callBacks || 0) };
+});
+
+/** The ids the database's rules put on the list, for the test that they match onPriority(). */
+export async function priorityIdsByDatabase() {
+  return (await sql`${onList()} select id from on_list`).map((/** @type {any} */ r) => Number(r.id));
+}
+
+/** onPriority() in SQL, as a "with ... on_list" to select from. */
+function onList() {
+  return sql`
+    with r as (
+      select t.lead_id, count(*)::int as replies, max(t.created_at) as replied_at
+      from texts t where t.direction = 'in' and t.lead_id is not null group by t.lead_id
+    ), c as (
+      select l.id, l.call_back_at, r.replied_at, lc.outcome, lc.created_at as called_at
+      from r join leads l on l.id = r.lead_id
+      left join lateral (select a.outcome, a.created_at from activities a
+                         where a.lead_id = l.id and a.outcome in ${sql(CALL_KEYS)} order by a.created_at desc limit 1) lc on true
+      where l.status not in ${sql(DONE_STATUSES)}
+        and not exists (select 1 from lead_tags g where g.lead_id = l.id and g.tag in ${sql(OFF_TAGS)})
+    ), on_list as (
+      select * from c
+      where called_at is null
+         or replied_at > called_at
+         or (call_back_at is not null and call_back_at <= now())
+         or (call_back_at is null and outcome in ${sql(MISSED_CALLS)}
+             and (called_at at time zone 'America/Phoenix')::date < (now() at time zone 'America/Phoenix')::date)
+    )`;
+}
+
+/** Call backs set for later (not due yet), soonest first: the reminders list under Up next. */
+export async function laterCallBacks(now = new Date()) {
+  return (await candidates())
+    .filter((l) => l.call_back_at && new Date(l.call_back_at) > now && !onPriority(l, now) && !l.tags.some((t) => OFF_TAGS.includes(t)))
+    .sort((a, b) => new Date(/** @type {any} */ (a.call_back_at)).getTime() - new Date(/** @type {any} */ (b.call_back_at)).getTime());
+}
