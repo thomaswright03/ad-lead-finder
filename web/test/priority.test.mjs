@@ -80,7 +80,8 @@ test('the order form gets the email they texted, the newest one', () => {
 });
 
 // The menu's count is worked out by the database (two numbers back, not a row per lead); it must put
-// the same leads on the list as the page's own rules (onPriority).
+// the same leads on the list as the page's own rules (onPriority). No phone and kind 'message', so the
+// other database tests running at the same time (the refill and line checks) never count these leads.
 test('the menu count picks the same leads as the Priority Leads page', { skip: !process.env.TEST_DATABASE_URL && 'TEST_DATABASE_URL not set' }, async () => {
   process.env.DATABASE_URL = process.env.TEST_DATABASE_URL;
   const { sql } = await import('../lib/db.js');
@@ -89,11 +90,7 @@ test('the menu count picks the same leads as the Priority Leads page', { skip: !
   const { priorityLeads, priorityIdsByDatabase } = await import('../lib/priority.js');
   const stamp = String(Date.now()).slice(-6);
   const lead = async (/** @type {string} */ name, /** @type {string} */ status = 'messaged') =>
-    Number(
-      (
-        await sql`insert into leads (page_id, business, phone, status) values (${`prio-${name}-${stamp}`}, ${name}, ${`60291${stamp.slice(-5)}${name.length}`}, ${status}) returning id`
-      )[0].id,
-    );
+    Number((await sql`insert into leads (page_id, business, kind, status) values (${`prio-${name}-${stamp}`}, ${name}, 'message', ${status}) returning id`)[0].id);
   const text = (/** @type {number} */ id, /** @type {string} */ ago) =>
     sql`insert into texts (lead_id, phone, direction, body, created_at) values (${id}, '6020000000', 'in', 'hi', now() - ${ago}::interval)`;
   const call = (/** @type {number} */ id, /** @type {string} */ outcome, /** @type {string} */ ago) =>
