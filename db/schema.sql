@@ -975,3 +975,5 @@ alter table leads add column if not exists call_back_by text;
 create index if not exists leads_call_back_idx on leads (call_back_at) where call_back_at is not null;
 -- Flyer changes asked together ("All flyers" on Priority Leads) share a batch, so the page knows when every one is done.
 alter table flyer_edits add column if not exists batch text;
+-- Twilio's id of the call-back reminder text booked for call_back_at (web/lib/callBackText.js), so it can be cancelled.
+alter table leads add column if not exists call_back_sms text;

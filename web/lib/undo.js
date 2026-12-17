@@ -15,6 +15,8 @@ import { sql } from './db';
 import { nameKey } from './payoutRules';
 import { worked } from './people';
 import { addNote, addTag, removeTag } from './tags';
+import { cancelReminder } from './callBackText';
+import { undoSteppedIn } from './stepIn';
 import { emailTemplates } from './emailScripts';
 import { filledEmails } from './emailWords.js';
 import { emailLead } from './emails';
@@ -163,6 +165,12 @@ export async function undoLast(name) {
              where id = ${rec.leadId}`;
   });
   if (rec.taggedYes) await removeTag(rec.leadId, 'ai-outreach-eligible');
+  // The bot's lock and the call back that tap put on (lib/stepIn.js, Priority Leads' Interested).
+  await undoSteppedIn(rec.leadId, rec.stepped);
+  if (rec.key === 'interested') {
+    await cancelReminder(rec.leadId);
+    await sql`update leads set call_back_at = null, call_back_by = null where id = ${rec.leadId} and call_back_at is not null`;
+  }
   // "Requested an email": the address they gave and the tag go too, and the held email never goes.
   if (rec.mail) {
     await sql`update leads set email = ${rec.emailBefore ?? null}, updated_at = now() where id = ${rec.leadId}`;

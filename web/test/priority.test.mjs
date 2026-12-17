@@ -1,6 +1,17 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { callBackDue, callBackOverdue, emailFromTexts, onPriority, phoenixDay, priorityOrder, readCallBack, readWhatHappened } from '../lib/priorityRules.js';
+import {
+  bookingRefusal,
+  callBackDue,
+  callBackOverdue,
+  emailFromTexts,
+  onPriority,
+  phoenixDay,
+  priorityOrder,
+  readCallBack,
+  readWhatHappened,
+  reminderText,
+} from '../lib/priorityRules.js';
 
 // Priority Leads (Thomas, 2026-12-17): who is on it, in which order, and the Interested form's rules.
 const now = new Date('2026-12-17T20:00:00Z'); // 1 PM in Phoenix
@@ -77,6 +88,19 @@ test('the order form gets the email they texted, the newest one', () => {
     'mike@acefence.com',
   );
   assert.equal(emailFromTexts([{ direction: 'in', body: 'no email' }]), '');
+});
+
+// The call-back reminder text (Thomas, 2026-12-17: by text only, to the salesperson's own phone).
+test('the reminder text: who to call, their number, the note, a link; Twilio books it 15 minutes to 35 days ahead', () => {
+  const words = reminderText({ business: 'Sunset Pool Care', phone: '6025550101', what: 'Talked to Mike’s wife — call after lunch', link: 'https://x.test/priority?l=7' });
+  assert.equal(words, "Call back now: Sunset Pool Care at 602-555-0101. Talked to Mike's wife - call after lunch https://x.test/priority?l=7");
+  const long = reminderText({ business: 'B', phone: null, what: 'x'.repeat(200), link: 'L' });
+  assert.ok(long.length < 120 && long.includes('...') && !long.includes(' at '));
+  const now = new Date('2026-12-17T12:00:00Z');
+  assert.match(bookingRefusal(new Date('2026-12-17T12:10:00Z'), now), /Under 16 minutes/);
+  assert.equal(bookingRefusal(new Date('2026-12-17T13:00:00Z'), now), '');
+  assert.equal(bookingRefusal(new Date('2027-01-20T12:00:00Z'), now), '');
+  assert.match(bookingRefusal(new Date('2027-01-22T12:00:00Z'), now), /35 days/);
 });
 
 // The menu's count is worked out by the database (two numbers back, not a row per lead); it must put

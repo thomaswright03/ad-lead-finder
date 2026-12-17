@@ -15,6 +15,8 @@ import { lastFollowDay } from '@/lib/accessRules';
 import { requireAuth, who } from '@/lib/auth';
 import { botMode } from '@/lib/bot';
 import { CALL_PACKAGES } from '@/lib/callOrder';
+import { reminderPhone, remindersOn } from '@/lib/callBackText';
+import { showPhone } from '@/lib/profileRules';
 import { TZ, fmtDate, leadCols, sql, today } from '@/lib/db';
 import { EMAIL_TEMPLATES, filledEmails } from '@/lib/emailWords';
 import { emailTemplates } from '@/lib/emailScripts';
@@ -66,6 +68,8 @@ export default async function PriorityPage({ searchParams }) {
   const now = new Date();
   const list = await priorityLeads(now).catch(logged('Priority Leads: priorityLeads()', []));
   const later = await laterCallBacks(now).catch(logged('Priority Leads: laterCallBacks()', []));
+  // Where this person's call-back reminder texts go (what they typed last time, else their profile).
+  const remindPhone = await reminderPhone(await who()).catch(() => '');
   const pinned = Number(sp.l) || 0;
   const top = list.find((/** @type {any} */ l) => Number(l.id) === pinned) || list[0] || null;
   const rest = list.filter((/** @type {any} */ l) => l !== top);
@@ -186,6 +190,7 @@ export default async function PriorityPage({ searchParams }) {
                 <PriorityOutcome
                   key={`o${lead.id}`}
                   zone={theirClock?.zone || null}
+                  remind={{ phone: remindPhone ? showPhone(remindPhone) : '', on: remindersOn() }}
                   outcome={{
                     leadId: Number(lead.id),
                     flows: phone ? FLOWS : [],

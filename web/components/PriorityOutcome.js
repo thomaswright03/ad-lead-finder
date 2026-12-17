@@ -8,15 +8,15 @@ import PriorityBuy from './PriorityBuy';
 // Didn't Answer cards and buttons, except Interested (what happened + a call back) and Wants to buy
 // now (a popup: changes first, or straight to the filled-in order form).
 /**
- * @param {{ outcome: Omit<import('react').ComponentProps<typeof CallOutcome>, 'special'>, zone: string | null,
+ * @param {{ outcome: Omit<import('react').ComponentProps<typeof CallOutcome>, 'special'>, zone: string | null, remind: { phone: string, on: boolean },
  *   buy: Omit<import('react').ComponentProps<typeof PriorityBuy>, 'onBack'> }} props
  */
-export default function PriorityOutcome({ outcome, zone, buy }) {
+export default function PriorityOutcome({ outcome, zone, remind, buy }) {
   return (
     <CallOutcome
       {...outcome}
       special={{
-        interested: (back) => <InterestedForm leadId={outcome.leadId} business={buy.business} zone={zone} onBack={back} />,
+        interested: (back) => <InterestedForm leadId={outcome.leadId} business={buy.business} zone={zone} remind={remind} onBack={back} />,
         buy_now: (back) => <PriorityBuy {...buy} onBack={back} />,
       }}
     />

@@ -69,7 +69,7 @@ async function candidates(now, limit = 40) {
   const digits = sql`right(regexp_replace(coalesce(l.phone, ''), '\\D', '', 'g'), 10)`;
   const rows = await sql`
     select l.id, l.phone, l.source, l.page_id, l.ad_image_url, l.business, exists (select 1 from lead_pictures p where p.lead_id = l.id) as pic from leads l
-    where l.kind = 'call' and l.status = 'new' and length(${digits}) = 10
+    where l.kind = 'call' and l.status = 'new' and l.bot_hold is null and length(${digits}) = 10
       and (l.next_follow_up is null or l.next_follow_up <= (now() at time zone 'America/Phoenix')::date)
       and (l.owner is null or lower(trim(l.owner)) = ${owner})
       and not coalesce(l.held_until > now(), false)

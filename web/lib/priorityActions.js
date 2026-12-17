@@ -13,6 +13,9 @@ import { isEmail } from './emailWords.js';
 import { quietHoursRefusal } from './leadTime';
 import { mailCustomer, payLinkMail } from './mail';
 import { worked } from './people';
+import { personSteppedIn } from './stepIn';
+import { bookReminder, keepReminderPhone } from './callBackText';
+import { showPhone } from './profileRules';
 import { callBackWords, phoenixDay, readCallBack, readWhatHappened } from './priorityRules';
 import { sampleUrl } from './samples';
 import { PAUSED_WORDS, paused } from './settings';
@@ -37,7 +40,7 @@ async function notSales() {
  * @param {unknown} _prev @param {FormData} form
  */
 export async function priorityInterested(_prev, form) {
-  const values = { what: String(form.get('what') || ''), when: String(form.get('when') || '') };
+  const values = { what: String(form.get('what') || ''), when: String(form.get('when') || ''), remind: String(form.get('remind') || '').trim() };
   const no = await notSales();
   if (no) return { error: no, values };
   const id = Number(form.get('lead_id'));
@@ -46,6 +49,7 @@ export async function priorityInterested(_prev, form) {
   if (what.error) return { error: what.error, field: 'what', values };
   const when = readCallBack(values.when);
   if (!when.at) return { error: when.error, field: 'when', values };
+  if (values.remind && !tenDigits(values.remind)) return { error: 'Type a 10-digit phone for the reminder text, or leave it empty.', field: 'remind', values };
   const guard = await leadGuard(id, { call: true });
   if (guard) return { error: guard, values };
   const fd = new FormData();
@@ -62,8 +66,16 @@ export async function priorityInterested(_prev, form) {
   if (!tags.includes('ai-opted-out') && !tags.includes(PAUSED_TAG)) {
     await addTag(id, PAUSED_TAG, { by, why: `call back set for ${callBackWords(when.at)}` });
   }
+  // The reminder text to their own phone at that minute, booked with Twilio (lib/callBackText.js).
+  let reminder = '';
+  if (values.remind) {
+    await keepReminderPhone(by, values.remind);
+    const [lead] = await sql`select business, phone from leads where id = ${id}`;
+    const r = await bookReminder({ leadId: id, at: when.at, to: values.remind, business: String(lead?.business || ''), phone: lead?.phone ?? null, what: what.text || '' });
+    reminder = r.booked ? `A reminder text goes to ${showPhone(tenDigits(values.remind) || '')} at that time.` : r.why || '';
+  }
   revalidatePath('/', 'layout');
-  return { ok: true, when: callBackWords(when.at) };
+  return { ok: true, when: callBackWords(when.at), reminder };
 }
 
 /** The lead's samples still kept, by number. @param {number} leadId */
@@ -178,6 +190,7 @@ export async function sendPayLinkNow(_prev, form) {
     const res = await deliver(leadId, payLinkText(data, { from: by }), { by, payLink: true });
     if (!(/** @type {any} */ (res).ok)) return { error: String(res.error || 'The text did not go out.') };
     await addTag(leadId, 'ai-order-link-sent', { by });
+    await personSteppedIn(leadId, by, 'texted');
     await addNote(leadId, `Pay link for order ${orderNo(o.number, data.id)} texted to them (Priority Leads).`, { by });
     revalidatePath('/priority');
     return { ok: true, sent: 'text' };
@@ -187,6 +200,7 @@ export async function sendPayLinkNow(_prev, form) {
     const sent = await mailCustomer(payLinkMail(data, { number: o.number, link, name: pkg.name, price: pkg.price, full: pkg.full }));
     if (!sent) return { error: `The email to ${data.email} did not go out. Copy the link and send it yourself.` };
     await addTag(leadId, 'ai-order-link-sent', { by });
+    await personSteppedIn(leadId, by, 'emailed');
     await addNote(leadId, `Pay link for order ${orderNo(o.number, data.id)} emailed to ${data.email} (Priority Leads).`, { by });
     return { ok: true, sent: 'email' };
   }
@@ -252,6 +266,7 @@ export async function sendChangedSamples(_prev, form) {
     if (sent) done.push('email');
     else problems.push(isEmail(to) ? `The email to ${to} did not go out.` : 'There is no good email address for them.');
   }
+  if (done.length) await personSteppedIn(leadId, by, done.includes('text') ? 'texted' : 'emailed');
   if (done.length) await addNote(leadId, `Changed flyer${urls.length > 1 ? 's' : ''} sent to them by ${done.join(' and ')} (Priority Leads).`, { by });
   revalidatePath('/priority');
   return { ok: done.length > 0, done, error: problems.join(' ') };

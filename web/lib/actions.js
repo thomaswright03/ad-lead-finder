@@ -74,6 +74,8 @@ import { markNotInterested, unmarkNotInterested } from './notInterested';
 import { PAUSED_WORDS, paused } from './settings';
 import { acting, leadGuard, lockGuard, needsYouGuard, salesRefused } from './access';
 import { takeLead } from './closer';
+import { cancelReminder } from './callBackText';
+import { personSteppedIn } from './stepIn';
 import { quietHoursRefusal } from './leadTime';
 import { followUpRefusal, tagRefusal } from './accessRules';
 
@@ -203,7 +205,10 @@ async function saveOutcome(form, held = {}) {
     return final ? false : null;
   }
   // A call logged on the lead ends its Priority Leads call back (Thomas, 2026-12-17); Interested there sets a new one after this.
-  if (o.status) await sql`update leads set call_back_at = null, call_back_by = null where id = ${id} and call_back_at is not null`;
+  if (o.status) {
+    await cancelReminder(id);
+    await sql`update leads set call_back_at = null, call_back_by = null where id = ${id} and call_back_at is not null`;
+  }
   // Kept under their name with the time: a sale paid after this counts for them (lib/people.js).
   if (o.kind !== 'auto') await worked(id, by, o.status ? 'call' : 'note');
   // Interested on a call: they are open to texts, so the lead goes to the bot. Its first text is
@@ -213,6 +218,10 @@ async function saveOutcome(form, held = {}) {
   // no first text is sent.
   const toBot = key === 'interested' && lead?.kind === 'call' && form.get('from') !== 'messages';
   const taggedYes = toBot ? await markYes(id, by) : false;
+  // A person called them: the bot leaves the lead alone from now on and it is theirs (lib/stepIn.js),
+  // except the taps that hand the lead to the bot (this Interested, "Requested an email" and its bad-address retry).
+  const handsToBot = toBot || key === 'email_requested' || key === 'bad_email';
+  const stepped = o.status && o.kind !== 'auto' && !handsToBot ? await personSteppedIn(id, by, o.kind === 'message' ? 'messaged' : 'called') : undefined;
   await rememberUndo(by, {
     activityId,
     leadId: id,
@@ -224,6 +233,7 @@ async function saveOutcome(form, held = {}) {
     before,
     hello: toBot,
     taggedYes,
+    stepped,
     mail: Boolean(held.mail),
     emailBefore: held.emailBefore ?? null,
     taggedEmail: Boolean(held.taggedEmail),
@@ -349,6 +359,7 @@ export async function buyNow(_prev, form) {
   if (later) {
     await addNote(id, `Pay link made for their changed flyer${data.samples?.length > 1 ? 's' : ''}: ${callOrderSummary(data, number)}. Not sent yet.`, { by });
     await worked(id, by, 'call');
+    await personSteppedIn(id, by, 'called');
     return result;
   }
   // The pay link always goes by text to the number just called: they asked for it on the call.
@@ -373,6 +384,7 @@ export async function buyNow(_prev, form) {
   await addNote(id, `${data.phoneSignup ? 'Signed up on the phone' : 'Took an order on the call'}: ${summary}.${fromWhat} ${sentHow} Waiting for payment.`, { by });
   // Kept under their name now, before any payment: a sale paid after this counts for them.
   await worked(id, by, 'call');
+  await personSteppedIn(id, by, 'called');
   await addTag(id, 'ai-order-link-sent', { by }); // shows under Pay until the payment arrives
   await mailOwner(callOrderMail(lead, summary, { by, link, emailed, texted: Boolean(result.texted) }));
   // The lead itself is not moved on here, and nothing is revalidated, on purpose: the card stays on
@@ -522,6 +534,7 @@ export async function sendEmail(_prev, form) {
   revalidatePath('/', 'layout');
   if (!res.ok) return { error: res.error };
   await worked(id, by, 'email');
+  await personSteppedIn(id, by, 'emailed');
   return { sent: Date.now() };
 }
 
@@ -577,6 +590,7 @@ export async function sendText(_prev, form) {
   revalidatePath('/', 'layout');
   if (!res.ok) return { error: res.error };
   await worked(id, await who(), 'text');
+  await personSteppedIn(id, await who(), 'texted');
   if (partner) await logPartner(me.name, `Stepped into the bot's conversation with ${lead?.business || `lead ${id}`} and texted it`);
   // Your own text replaces anything the bot had ready for this lead.
   await sql`update bot_drafts set status = 'dismissed' where lead_id = ${id} and status in ('draft', 'queued')`;

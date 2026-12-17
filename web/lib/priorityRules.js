@@ -3,6 +3,8 @@
 // Messages inbox), for a person to call and close. No database here, so the rules can be tested on
 // their own (test/priority.test.mjs); lib/priority.js reads the leads.
 
+import { smsPlain, tenDigits } from './twilio';
+
 /** Calls that reached nobody: the lead comes back the next day (Phoenix) unless they text first. */
 export const MISSED_CALLS = ['no_answer', 'voicemail', 'robot'];
 
@@ -112,4 +114,33 @@ export function emailFromTexts(msgs) {
     if (hit) return hit[0].replace(/[.,!?]+$/, '').toLowerCase();
   }
   return '';
+}
+
+// The call-back reminder text (lib/callBackText.js): Twilio books texts 15 minutes to 35 days ahead.
+export const EARLIEST_MINUTES = 15;
+export const LATEST_DAYS = 35;
+
+/**
+ * Why a call back at `at` gets no reminder text ('' when it can be booked). Pure.
+ * @param {Date} at @param {Date} [now]
+ */
+export function bookingRefusal(at, now = new Date()) {
+  const ahead = at.getTime() - now.getTime();
+  if (ahead < (EARLIEST_MINUTES + 1) * 60_000) return `Under ${EARLIEST_MINUTES + 1} minutes away, so no reminder text: it is on Priority Leads already.`;
+  if (ahead > LATEST_DAYS * 86_400_000) return `More than ${LATEST_DAYS} days away, so no reminder text (Twilio books texts up to ${LATEST_DAYS} days ahead).`;
+  return '';
+}
+
+/**
+ * The reminder's words: who to call, their number and a link straight to them. Pure.
+ * @param {{ business: string, phone: string | null, what: string, link: string }} p
+ */
+export function reminderText({ business, phone, what, link }) {
+  const d = tenDigits(phone);
+  const num = d ? ` at ${d.slice(0, 3)}-${d.slice(3, 6)}-${d.slice(6)}` : '';
+  const note = String(what || '')
+    .replace(/\s+/g, ' ')
+    .trim();
+  const short = note.length > 90 ? `${note.slice(0, 87)}...` : note;
+  return smsPlain(`Call back now: ${business}${num}.${short ? ` ${short}` : ''} ${link}`);
 }
