@@ -1,6 +1,7 @@
 import { cache } from 'react';
 import { safe, sql } from './db';
 import { OUTCOMES } from './outcomes';
+import { isSpanish } from './lang.js';
 import { DONE_STATUSES, MISSED_CALLS, OFF_TAGS, onPriority, priorityOrder } from './priorityRules';
 
 // Priority Leads (Thomas, 2026-12-17): who is on it now, in call order (lib/priorityRules.js says why).
@@ -91,4 +92,20 @@ export async function laterCallBacks(now = new Date()) {
   return (await candidates())
     .filter((l) => l.call_back_at && new Date(l.call_back_at) > now && !onPriority(l, now) && !l.tags.some((t) => OFF_TAGS.includes(t)))
     .sort((a, b) => new Date(/** @type {any} */ (a.call_back_at)).getTime() - new Date(/** @type {any} */ (b.call_back_at)).getTime());
+}
+
+/**
+ * "English only" on Priority Leads (Thomas, 2026-12-17): the ids of these leads that are Spanish, the
+ * same test as the "Spanish" mark (their ad) or the bot's own choice of language (their texts to us).
+ * Read only while the switch is on, and only for the leads on the list: the start of their ad and of
+ * their texts, never whole pages.
+ * @param {number[]} ids @returns {Promise<Set<number>>}
+ */
+export async function spanishOf(ids) {
+  if (!ids.length) return new Set();
+  const rows = await sql`
+    select l.id, left(coalesce(l.post_text, ''), 600) as ad,
+           (select string_agg(left(t.body, 200), ' ') from (select body from texts where lead_id = l.id and direction = 'in' order by created_at limit 5) t) as said
+    from leads l where l.id = any(${ids})`;
+  return new Set(rows.filter((/** @type {any} */ r) => isSpanish(r.ad) || isSpanish(r.said)).map((/** @type {any} */ r) => Number(r.id)));
 }

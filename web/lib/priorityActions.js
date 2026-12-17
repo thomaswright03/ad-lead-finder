@@ -1,6 +1,7 @@
 'use server';
 import { randomBytes } from 'node:crypto';
 import { revalidatePath } from 'next/cache';
+import { cookies } from 'next/headers';
 import { acting, leadGuard } from './access';
 import { buyNow, tryOutcome } from './actions';
 import { who } from './auth';
@@ -270,4 +271,16 @@ export async function sendChangedSamples(_prev, form) {
   if (done.length) await addNote(leadId, `Changed flyer${urls.length > 1 ? 's' : ''} sent to them by ${done.join(' and ')} (Priority Leads).`, { by });
   revalidatePath('/priority');
   return { ok: done.length > 0, done, error: problems.join(' ') };
+}
+
+/** The cookie that keeps "English only" on for this browser. */
+const ENGLISH_ONLY = 'pl_english';
+
+/** Turns "English only" on Priority Leads on or off, for this browser (kept a year). @param {FormData} form */
+export async function setEnglishOnly(form) {
+  if (await notSales()) return;
+  const jar = await cookies();
+  if (form.get('on') === '1') jar.set(ENGLISH_ONLY, '1', { path: '/', maxAge: 365 * 86_400, sameSite: 'lax', httpOnly: true, secure: process.env.NODE_ENV === 'production' });
+  else jar.delete(ENGLISH_ONLY);
+  revalidatePath('/priority');
 }

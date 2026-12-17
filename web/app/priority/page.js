@@ -26,7 +26,9 @@ import { logged } from '@/lib/log';
 import { CALL_FLOW, CALL_HINTS, CLOSING, OUTCOMES, STATUSES } from '@/lib/outcomes';
 import { codeOf } from '@/lib/people';
 import { guessPick } from '@/lib/phoneSignup';
-import { laterCallBacks, priorityLeads } from '@/lib/priority';
+import { laterCallBacks, priorityLeads, spanishOf } from '@/lib/priority';
+import { setEnglishOnly } from '@/lib/priorityActions';
+import { cookies } from 'next/headers';
 import { PRIORITY_ANSWERED, PRIORITY_HINTS, callBackDue, callBackOverdue, callBackWords, emailFromTexts } from '@/lib/priorityRules';
 import { sampleUrl } from '@/lib/samples';
 import { PAUSED_TAG, tagsOf } from '@/lib/tags';
@@ -66,7 +68,11 @@ export default async function PriorityPage({ searchParams }) {
   const owner = (await acting()).level === 'owner';
   const sp = await searchParams;
   const now = new Date();
-  const list = await priorityLeads(now).catch(logged('Priority Leads: priorityLeads()', []));
+  const all = await priorityLeads(now).catch(logged('Priority Leads: priorityLeads()', []));
+  // "English only" (Thomas, 2026-12-17): Spanish leads (their ad or their texts) are left out while it is on.
+  const englishOnly = (await cookies()).get('pl_english')?.value === '1';
+  const spanish = englishOnly ? await spanishOf(all.map((/** @type {any} */ l) => Number(l.id))).catch(logged('Priority Leads: spanishOf()', new Set())) : new Set();
+  const list = all.filter((/** @type {any} */ l) => !spanish.has(Number(l.id)));
   const later = await laterCallBacks(now).catch(logged('Priority Leads: laterCallBacks()', []));
   // Where this person's call-back reminder texts go (what they typed last time, else their profile).
   const remindPhone = await reminderPhone(await who()).catch(() => '');
@@ -110,9 +116,19 @@ export default async function PriorityPage({ searchParams }) {
               The leads who texted the bot, the most texts first. Call the one on top. A lead that texts again moves up, and a call back comes back to the top at its time.
             </p>
           </div>
-          <p className="pl-count">
-            <b>{list.length}</b> to call
-          </p>
+          <div className="pl-side">
+            <p className="pl-count">
+              <b>{list.length}</b> to call
+            </p>
+            <form action={setEnglishOnly} className="pl-lang">
+              <input type="hidden" name="on" value={englishOnly ? '0' : '1'} />
+              <button className={`switch${englishOnly ? ' on' : ''}`} role="switch" aria-checked={englishOnly}>
+                <span className="knob" aria-hidden="true" />
+                English only
+              </button>
+              {englishOnly && spanish.size > 0 && <small className="muted">{spanish.size} Spanish hidden</small>}
+            </form>
+          </div>
         </div>
         {top && <PinLead id={top.id} />}
         {jumped && (

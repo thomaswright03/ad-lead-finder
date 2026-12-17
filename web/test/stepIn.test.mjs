@@ -108,3 +108,30 @@ test('the call-back reminder is booked with Twilio for that minute and cancelled
     await sql`delete from leads where id = ${id}`;
   }
 });
+
+// "English only" on Priority Leads (Thomas, 2026-12-17): Spanish by their ad (the "Spanish" mark) or their texts.
+test('English only leaves out leads whose ad or texts are Spanish', { skip }, async () => {
+  const { sql } = await import('../lib/db.js');
+  const { ensureSchema } = await import('../lib/schema.js');
+  await ensureSchema();
+  const { spanishOf } = await import('../lib/priority.js');
+  const add = async (/** @type {string} */ name, /** @type {string} */ ad) =>
+    Number(
+      (await sql`insert into leads (page_id, business, kind, status, post_text) values (${`lang-${name}-${Date.now()}`}, ${name}, 'message', 'messaged', ${ad}) returning id`)[0]
+        .id,
+    );
+  const ids = {
+    adEs: await add('ad es', 'Limpieza de piscinas, llámenos hoy para una cotización gratis'),
+    textEs: await add('text es', 'Pool cleaning, call us today'),
+    en: await add('en', 'Pool cleaning, call us today for a free quote'),
+  };
+  await sql`insert into texts (lead_id, phone, direction, body) values (${ids.textEs}, '0000000000', 'in', 'Hola, sí me interesa, ¿cuánto cuesta?'),
+              (${ids.en}, '0000000000', 'in', 'Yes, how much is it?')`;
+  try {
+    const es = await spanishOf(Object.values(ids));
+    assert.deepEqual([...es].sort(), [ids.adEs, ids.textEs].sort());
+    assert.equal((await spanishOf([])).size, 0);
+  } finally {
+    await sql`delete from leads where id in ${sql(Object.values(ids))}`;
+  }
+});
