@@ -17,6 +17,7 @@ import { seenLevel } from '@/lib/access';
 import { lockedSql } from '@/lib/closer';
 import { needsYouRefusal } from '@/lib/accessRules';
 import { tagsOf } from '@/lib/tags';
+import TypeSearch from '@/components/TypeSearch';
 
 export const dynamic = 'force-dynamic';
 export const metadata = { title: 'Emails' };
@@ -113,7 +114,8 @@ export default async function EmailsPage({ searchParams }) {
             <h1>Emails</h1>
           </div>
           <form className="inbox-search">
-            <input name="q" defaultValue={q} placeholder="Search name, email or subject" />
+            <input name="q" type="search" defaultValue={q} placeholder="Search name, email or subject" aria-label="Search emails" />
+            <TypeSearch />
           </form>
           <ul className="convos">
             {!rows.length && (

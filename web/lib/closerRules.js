@@ -108,7 +108,7 @@ export const callDay = (closedAt) => new Date(new Date(closedAt).getTime() + ALM
 /** Is the call due now? @param {string | Date} closedAt @param {Date} [now] */
 export const almostDue = (closedAt, now = new Date()) => callDay(closedAt).getTime() <= now.getTime();
 
-export const LOCKED_WORDS = 'This lead got the owner\'s "I know them" text and is his own. It opens to the team once they show interest and then go quiet.';
+export const LOCKED_WORDS = 'This lead got the owner\'s Auto Send text and is his own. It opens to the team once they show interest and then go quiet.';
 
 /**
  * May this person open or work this lead? The owner always. Anyone else is refused a lead that got

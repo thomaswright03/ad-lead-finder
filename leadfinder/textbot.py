@@ -1464,11 +1464,12 @@ def note(db, lead_id: int, body: str) -> None:
 
 
 def tag(db, lead_id: int, name: str, why: str | None = None) -> None:
-    """Puts a tag on a lead, and switches the setting it stands for (the same as web/lib/tags.js addTag)."""
+    """Puts a tag on a lead, and switches the setting it stands for (the same as web/lib/tags.js addTag).
+    Never stars the conversation: stars are for people only (Thomas, 2026-12-17)."""
     db.execute("insert into lead_tags (lead_id, tag, added_by) values (%s, %s, 'Bot') on conflict do nothing", (lead_id, name))
     if name == "ai-needs-human":
         db.execute(
-            "update leads set bot_hold = coalesce(bot_hold, %s), starred = true, next_follow_up = current_date, updated_at = now() where id = %s",
+            "update leads set bot_hold = coalesce(bot_hold, %s), next_follow_up = current_date, updated_at = now() where id = %s",
             (why or "a person has this conversation", lead_id),
         )
     elif name == "ai-opted-out":

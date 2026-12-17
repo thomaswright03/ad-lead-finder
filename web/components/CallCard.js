@@ -128,11 +128,11 @@ export default async function CallCard({ lead }) {
               ? `Your Facebook Campaign 2.0 text went out ${fmtTime(consent.asked_at)}. When they say the ad is theirs, they get one example video and "Would this be a good phone number to put on it?".`
               : `Your Facebook ad text (a picture of their ad) went out ${fmtTime(consent.asked_at)}. When they say it is theirs, they are asked if you can send three Animated examples.`
         : consent.yes_at
-          ? 'They answered your "I know them" text. The bot has the conversation.'
-          : `Your "I know them" first text went out ${fmtTime(consent.asked_at)}. When they answer, the bot starts a short chat about their business, then sends the three videos.`;
+          ? 'They answered your Auto Send text. The bot has the conversation.'
+          : `Your Auto Send first text went out ${fmtTime(consent.asked_at)}. When they answer, the bot starts a short chat about their business, then sends the three videos.`;
     } else if (waiting && !consent) {
       const [q] = await sql`select 1 from bot_drafts where lead_id = ${lead.id} and kind = 'intro' and status = 'queued' limit 1`.catch(logged('CallCard: bot_drafts', []));
-      if (q) introSent = 'Your "I know them" first text is queued: it goes out with the bot\'s first run after 8 AM their time.';
+      if (q) introSent = 'Your Auto Send first text is queued: it goes out with the bot\'s first run after 8 AM their time.';
     }
   }
   const facts = [

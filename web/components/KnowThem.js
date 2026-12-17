@@ -31,7 +31,7 @@ export default function KnowThem({ leadId, business, late, ad2 = null, ad3 = nul
     return (
       <div className="know-them">
         <button type="button" className="btn know-btn" disabled>
-          I know them
+          Auto Send
         </button>
         <span className="muted">Not for this lead: there is no picture of their ad to send, and every first text is now Facebook Campaign 5.0.</span>
       </div>
@@ -41,7 +41,7 @@ export default function KnowThem({ leadId, business, late, ad2 = null, ad3 = nul
     return (
       <div className="know-them">
         <button type="button" className="btn know-btn" onClick={() => setOpen(true)}>
-          I know them
+          Auto Send
         </button>
         <span className="muted">Facebook Campaign 5.0: see the exact first text, then send it.</span>
       </div>

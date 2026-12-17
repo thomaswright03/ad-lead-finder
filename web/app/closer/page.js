@@ -55,7 +55,7 @@ export default async function CloserPage() {
               ? `Talked with the bot, then said a polite no, ${fmtTime(r.almost_at)}. Call only: the bot said goodbye, so no texts.`
               : whyListed({ tags: r.tags, lastAt: r.last_at })}
           </div>
-          {r.intro && <div className="muted">From an "I know them" text</div>}
+          {r.intro && <div className="muted">From an Auto Send text</div>}
         </td>
         <td className="closer-said">
           {r.last_in ? <q>{r.last_in}</q> : <span className="muted">No text from them</span>}
@@ -146,7 +146,7 @@ export default async function CloserPage() {
         )}
         <p className="muted" style={{ marginTop: 'var(--space-4)' }}>
           Never here: leads that only got a first text and never answered with interest, leads that said a hard no or asked to stop, and leads that paid. A polite no after the
-          examples is here too, tagged Polite no. The owner&apos;s &quot;I know them&quot; leads stay his alone until they show interest and go quiet.
+          examples is here too, tagged Polite no. The owner&apos;s Auto Send leads stay his alone until they show interest and go quiet.
         </p>
       </main>
     </>

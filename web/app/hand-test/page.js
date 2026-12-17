@@ -22,7 +22,7 @@ export default async function HandTestPage() {
       <main id="main" tabIndex={-1}>
         <h1>Hand test</h1>
         <p className="muted">
-          Leads set aside for you to text by hand from your own phone. While they are here they are out of Call today, the auto &quot;I know them&quot; sender and everyone
+          Leads set aside for you to text by hand from your own phone. While they are here they are out of Call today, the Auto Send sender and everyone
           else&apos;s queue. Log what happened on each lead&apos;s page. &quot;Put back&quot; returns a lead to Call today.
         </p>
         {leads.length === 0 ? (

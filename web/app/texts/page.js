@@ -56,11 +56,13 @@ import { acting, seenLevel } from '@/lib/access';
 import { needsYouRefusal } from '@/lib/accessRules';
 import { lockedAmong, phoneLocked } from '@/lib/closer';
 import { leadForStranger } from '@/lib/otherNumber';
+import TypeSearch from '@/components/TypeSearch';
 
 export const dynamic = 'force-dynamic';
 export const metadata = { title: 'All conversations' }; // the same words as its tab
 
-const TABS = { unread: 'Unread', all: 'All', starred: 'Starred', needs: 'Needs you', hot: 'Call now' };
+// No Unread tab (Thomas, 2026-12-17): the bot answers every text, so "nobody opened it" said nothing; Needs you and Call now show what needs a person.
+const TABS = { all: 'All', starred: 'Starred', needs: 'Needs you', hot: 'Call now' };
 // "Showing interest" (Thomas, 2026-12-16: text 20, wait 10 minutes, call the ones showing interest):
 // they answered the bot in the last day, and nothing says no, stop or already bought. Most replies first.
 const HOT_HOURS = 24;
@@ -189,12 +191,12 @@ export default async function TextsPage({ searchParams }) {
   }
   // The tab counts are for what the list can show: narrowed to the pipeline step when one is picked.
   const inStep = atStep ? all.filter((r) => atStep.has(Number(r.lead_id))) : all;
-  const counts = { unread: inStep.filter((r) => r.unread).length, needs: inStep.filter((r) => r.needs).length, hot: inStep.filter((r) => r.hot && !r.paused).length };
+  const counts = { needs: inStep.filter((r) => r.needs).length, hot: inStep.filter((r) => r.hot && !r.paused).length };
   const textedToday = inStep.filter((/** @type {any} */ r) => r.textedToday).length;
   const usedTags = [...new Set(all.flatMap((r) => r.tags))].sort();
   const needle = q.toLowerCase();
   const rows = inStep
-    .filter((r) => (tab === 'unread' ? r.unread || r.phone === open : tab === 'starred' ? r.starred : tab === 'needs' ? r.needs : tab === 'hot' ? r.hot || r.phone === open : true))
+    .filter((r) => (tab === 'starred' ? r.starred : tab === 'needs' ? r.needs : tab === 'hot' ? r.hot || r.phone === open : true))
     .filter((/** @type {any} */ r) => !todayOnly || r.textedToday || r.phone === open)
     .filter((r) => !tagFilter || r.tags.includes(tagFilter))
     .filter((r) => !needle || `${r.business || ''} ${r.phone} ${r.body}`.toLowerCase().includes(needle));
@@ -333,7 +335,8 @@ export default async function TextsPage({ searchParams }) {
             {step && <input type="hidden" name="step" value={step} />}
             {todayOnly && <input type="hidden" name="when" value="today" />}
             {ranked && <input type="hidden" name="sort" value="rank" />}
-            <input name="q" defaultValue={q} placeholder="Search name, number or message" />
+            <input name="q" type="search" defaultValue={q} placeholder="Search name, number or message" aria-label="Search conversations" />
+            <TypeSearch />
           </form>
           {usedTags.length > 0 && (
             <details className="tagfilter" open={Boolean(tagFilter)}>
@@ -630,7 +633,7 @@ export default async function TextsPage({ searchParams }) {
                 )}
                 {viewOnly && (
                   <p className="notice gold-note">
-                    <b>Read only.</b> Thomas started this conversation with his &ldquo;I know them&rdquo; text. It opens to you when it lands in Needs you or Interested, never
+                    <b>Read only.</b> Thomas started this conversation with his &ldquo;Auto Send&rdquo; text. It opens to you when it lands in Needs you or Interested, never
                     bought.
                   </p>
                 )}
