@@ -288,3 +288,22 @@ dialog.pl-pop input[type='email'],
     transition: none;
   }
 }
+
+/* "Not interested MISSED BY BOT" under the call card (Thomas, 2026-12-17). */
+.pl-missed {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: var(--space-4, 16px);
+  padding-top: var(--space-3, 12px);
+  border-top: 1px dashed var(--line, rgba(0, 0, 0, 0.12));
+}
+.pl-missed .btn {
+  align-self: flex-start;
+  min-height: 40px;
+}
+.pl-missed.done .row {
+  display: flex;
+  gap: var(--space-2, 8px);
+  flex-wrap: wrap;
+}

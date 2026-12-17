@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import Nav from '@/components/Nav';
 import LeadTime from '@/components/LeadTime';
+import MissedByBot from '@/components/MissedByBot';
 import PinLead from '@/components/PinLead';
 import PriorityOutcome from '@/components/PriorityOutcome';
 import ScrollEnd from '@/components/ScrollEnd';
@@ -230,6 +231,7 @@ export default async function PriorityPage({ searchParams }) {
                     owner,
                   }}
                 />
+                <MissedByBot key={`m${lead.id}`} leadId={Number(lead.id)} />
               </article>
               {rest.length > 0 && (
                 <>

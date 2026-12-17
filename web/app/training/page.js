@@ -4,7 +4,8 @@ import TrainForm from '@/components/TrainForm';
 import TrainingEdit from '@/components/TrainingEdit';
 import { requireOwner } from '@/lib/auth';
 import { fmtTime } from '@/lib/db';
-import { nextToTrain, savedTraining, trainingCounts } from '@/lib/training';
+import { botMisses, nextToTrain, savedTraining, trainingCounts } from '@/lib/training';
+import { tenDigits } from '@/lib/twilio';
 import { stageWords, wasWarm } from '@/lib/trainingRules.js';
 
 export const dynamic = 'force-dynamic';
@@ -17,7 +18,7 @@ export const metadata = { title: 'Training' };
 // he saves; nothing refreshes it by itself.
 export default async function TrainingPage() {
   await requireOwner();
-  const [next, saved, counts] = await Promise.all([nextToTrain(), savedTraining(), trainingCounts()]);
+  const [next, saved, counts, misses] = await Promise.all([nextToTrain(), savedTraining(), trainingCounts(), botMisses().catch(() => [])]);
   return (
     <>
       <Nav current="training" />
@@ -63,6 +64,38 @@ export default async function TrainingPage() {
           <section className="card">
             <p>No bot replies waiting. New ones show up here after the bot answers a lead.</p>
           </section>
+        )}
+
+        <h2>Not interested, missed by the bot ({misses.length})</h2>
+        <p className="muted">
+          Leads who said no in their texts while the bot kept going, marked on Priority Leads. Each conversation is kept as it was, to show the bot what a no looks like.
+        </p>
+        {misses.length ? (
+          <ul className="train-list">
+            {misses.map((/** @type {any} */ m) => (
+              <li key={m.lead_id} className="card">
+                <details>
+                  <summary>
+                    <b>{m.business}</b>{' '}
+                    <span className="muted">
+                      · {m.texts.length} texts · marked by {m.marked_by || 'someone'} {fmtTime(m.created_at)}
+                    </span>
+                  </summary>
+                  <div className="bubbles">
+                    {m.texts.map((/** @type {[string, string, string]} */ t, /** @type {number} */ i) => (
+                      <div key={i} className={`bubble${t[0] === 'out' ? ' out' : ''}`}>
+                        <p>{t[1]}</p>
+                        <span>{t[0] === 'out' ? 'Us' : 'Them'}</span>
+                      </div>
+                    ))}
+                  </div>
+                  {tenDigits(m.phone) && <Link href={`/texts?c=${tenDigits(m.phone)}`}>Open in Messages</Link>}
+                </details>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p className="muted">None yet.</p>
         )}
 
         <h2>Your replies ({counts.saved})</h2>

@@ -76,3 +76,12 @@ export async function trainingCounts() {
 export async function changeTraining(id, mine) {
   await sql`update bot_training set mine = ${mine}, updated_at = now() where id = ${id}`;
 }
+
+/**
+ * Conversations marked "Not interested MISSED BY BOT" on Priority Leads (Thomas, 2026-12-17): the lead
+ * said no and the bot did not see it. The newest 50, read when the Training page opens.
+ */
+export async function botMisses() {
+  return sql`select m.lead_id, m.business, m.texts, m.marked_by, m.created_at, l.phone
+             from bot_misses m left join leads l on l.id = m.lead_id order by m.created_at desc limit 50`;
+}
