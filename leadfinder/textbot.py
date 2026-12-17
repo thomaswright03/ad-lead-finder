@@ -88,7 +88,7 @@ log = logging.getLogger(__name__)
 # hands it out). Copies of the same file are read by the site and the calling app.
 PRICE_LIST = json.loads((Path(__file__).resolve().parent.parent / "prices.json").read_text())
 PROMO_CODE = (os.environ.get("PROMO_CODE") or PRICE_LIST["promo"]["code"]).strip().upper()
-LOWEST = min(p["promo"] for p in PRICE_LIST["packages"])
+LOWEST = min(p["promo"] for p in PRICE_LIST["packages"] if p["tier"] != "quality")  # Quality not sold since Dec 17
 PRICE = os.environ.get("TEXT_PRICE", f"${LOWEST:.2f} with promo code {PROMO_CODE}")
 SITE = os.environ.get("TEXT_SITE", "wrightaisolutions.org")
 SENDER = os.environ.get("TEXT_SENDER", "Thomas with Wright AI Solutions")
@@ -108,6 +108,10 @@ FULL = {p["id"]: (p["name"], f"{p['full']:.2f}") for p in PRICE_LIST["packages"]
 # What a lead pays when ordering by text: everyone the bot talks to was contacted by us, so the
 # promo code is already theirs. id -> (name, price with the code), written out in prices.json.
 PACKAGES = {p["id"]: (p["name"], f"{p['promo']:.2f}") for p in PRICE_LIST["packages"]}
+
+# Packages no longer sold (Quality, Thomas 2026-12-17), and what an order for one becomes. They stay in
+# prices.json (and PACKAGES) so orders placed before still read and pay at their own price.
+RETIRED_PACKAGES = {"quality": "animated", "quality-3": "animated-3"}
 
 # Tempe sales tax, added on top at Stripe checkout (prices.json "tax"). The pay-link text says so,
 # so the total on the pay page is no surprise; the bot never works out a taxed amount itself.
@@ -742,6 +746,8 @@ def read_order(raw: str) -> tuple[dict | None, str]:
         "businessName": text("businessName", 80),
         "notes": text("notes", 1000),
     }
+    # Quality is no longer sold (Thomas, 2026-12-17): an order the bot still writes as Quality is the Animated one.
+    order["package"] = RETIRED_PACKAGES.get(order["package"], order["package"])
     # Which of the three example videos they liked: that animation style goes on an Animated order.
     liked = re.sub(r"\D", "", str(data.get("animation") or ""))[:1]
     order["styles"] = [BOT_STYLES[int(liked) - 1]] if liked in ("1", "2", "3") and order["package"].startswith("animated") else []
@@ -1464,11 +1470,12 @@ def note(db, lead_id: int, body: str) -> None:
 
 
 def tag(db, lead_id: int, name: str, why: str | None = None) -> None:
-    """Puts a tag on a lead, and switches the setting it stands for (the same as web/lib/tags.js addTag)."""
+    """Puts a tag on a lead, and switches the setting it stands for (the same as web/lib/tags.js addTag).
+    Never stars the conversation: stars are for people only (Thomas, 2026-12-17)."""
     db.execute("insert into lead_tags (lead_id, tag, added_by) values (%s, %s, 'Bot') on conflict do nothing", (lead_id, name))
     if name == "ai-needs-human":
         db.execute(
-            "update leads set bot_hold = coalesce(bot_hold, %s), starred = true, next_follow_up = current_date, updated_at = now() where id = %s",
+            "update leads set bot_hold = coalesce(bot_hold, %s), next_follow_up = current_date, updated_at = now() where id = %s",
             (why or "a person has this conversation", lead_id),
         )
     elif name == "ai-opted-out":

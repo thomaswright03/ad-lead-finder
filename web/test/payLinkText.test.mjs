@@ -3,19 +3,19 @@ import assert from 'node:assert/strict';
 import { callOrderData, payLink, payLinkText } from '../lib/callOrder.js';
 
 const lead = { id: 42, business: 'Ace Fence LLC', phone: '602-555-0142', city: 'Mesa' };
-const order = { package: 'quality', email: 'owner@acefence.com', service: 'Cedar fence installs', priceInfo: '', deal: '', notes: '' };
+const order = { package: 'animated', email: 'owner@acefence.com', service: 'Cedar fence installs', priceInfo: '', deal: '', notes: '' };
 
 test('the pay link text: who it is, what, the price with the code, the link, the STOP line', () => {
   const data = callOrderData({ id: '20261208-abc', lead, order, code: null });
   const text = payLinkText(data, { from: 'Mike Jones' });
   assert.equal(
     text,
-    "It's Mike, we just spoke on the phone. Your flyer is made and ready to go: Quality flyer for Ace Fence, $19.19 (40% off). " +
+    "It's Mike, we just spoke on the phone. Your flyer is made and ready to go: Animated flyer for Ace Fence, $25.79 (40% off). " +
       `Pay here and we'll email it to owner@acefence.com right away: ${payLink('20261208-abc')} (if you say stop, we'll leave you alone)`,
   );
   assert.doesNotMatch(text, /discount|percent|promo code|tax|sale\b/i);
-  const three = payLinkText(callOrderData({ id: 'x', lead, order: { ...order, package: 'quality-3' }, code: 'mike10' }));
-  assert.match(three, /^We just spoke on the phone\. Your flyers are made and ready to go: 3 quality flyers for Ace Fence, \$38\.99 \(40% off\)\. /);
+  const three = payLinkText(callOrderData({ id: 'x', lead, order: { ...order, package: 'animated-3' }, code: 'mike10' }));
+  assert.match(three, /^We just spoke on the phone\. Your flyers are made and ready to go: 3 animated flyers for Ace Fence, \$52\.19 \(40% off\)\. /);
   assert.match(three, /we'll email them to/);
 });
 

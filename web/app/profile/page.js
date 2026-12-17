@@ -29,8 +29,8 @@ function KnowThemStats({ today, week, month, all }) {
     ['All time', all],
   ];
   return (
-    <section className="card kt-stats" aria-label="I know them texts sent">
-      <h2>&quot;I know them&quot; texts sent</h2>
+    <section className="card kt-stats" aria-label="Auto Send texts sent">
+      <h2>Auto Send texts sent</h2>
       <dl>
         {tiles.map(([label, n]) => (
           <div key={label}>

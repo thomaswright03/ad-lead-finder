@@ -6,7 +6,8 @@ import { PRICE_LIST } from './prices.js';
 // the same code is checked by the site (site/lib/promo.js) and used by the bot (leadfinder/textbot.py).
 export const CODE = (process.env.PROMO_CODE || PRICE_LIST.promo.code).trim().toUpperCase();
 /** The lowest price with the promo code, from the one price list (prices.json). */
-export const LOWEST = Math.min(...PRICE_LIST.packages.map((p) => p.promo)).toFixed(2);
+// The lowest price still sold: Quality is not sold since 2026-12-17 (Thomas), so it is the Animated flyer.
+export const LOWEST = Math.min(...PRICE_LIST.packages.filter((p) => p.tier !== 'quality').map((p) => p.promo)).toFixed(2);
 const PRICE = process.env.TEXT_PRICE || `$${LOWEST} with promo code ${CODE}`;
 export const SITE = process.env.TEXT_SITE || 'wrightaisolutions.org';
 

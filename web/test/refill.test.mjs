@@ -27,7 +27,6 @@ test('refill check: looks up new leads once, then counts only untouched textable
   try {
     await ensureSchema();
     await sql`update bot_settings set value = 'off' where key = 'pause_all'`;
-    const before = await readyCounts();
     for (const [i, p] of mine.entries()) {
       await sql`insert into leads (page_id, business, kind, phone, status)
         values (${`rf:${stamp}:${i}`}, 'Refill Test', 'call', ${`(${p.slice(0, 3)}) ${p.slice(3, 6)}-${p.slice(6)}`}, ${p === called ? 'attempted' : 'new'})`;
@@ -44,9 +43,13 @@ test('refill check: looks up new leads once, then counts only untouched textable
     // are in Call today): the cell, the landline, the called lead and the one texted with no delivery
     // report. Not the Do Not Call number.
     assert.equal(asked, 4, 'every open, unproven, reachable number is looked up');
-    assert.equal(got.ready - before.ready, 1, 'the cell phone');
-    assert.equal(got.landlines - before.landlines, 1);
-    assert.equal(got.unchecked - before.unchecked, 1, 'the number Twilio did not answer for');
+    // Counted for this test's own numbers only: other test files add and remove call leads in the
+    // same database at the same moment, so the whole count's change is not this test's to read.
+    const own = await readyCounts({ only: mine });
+    assert.equal(own.ready, 1, 'the cell phone');
+    assert.equal(own.landlines, 1);
+    assert.equal(own.unchecked, 1, 'the number Twilio did not answer for');
+    assert.ok(got.ready >= own.ready && got.unchecked >= own.unchecked && got.landlines >= own.landlines, 'the whole count includes them');
     // Asked again: nothing is looked up twice.
     await refillCheck({ lookup, max: 1000, target: 1e6 });
     assert.equal(asked, 4);

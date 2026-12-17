@@ -16,6 +16,7 @@ import { OUTSIDE_LABEL } from '@/lib/areas';
 import { dncDueSql, dncTable, listedSql, outsideAreaSql } from '@/lib/dnc';
 import { logged } from '@/lib/log';
 import Who from '@/components/Who';
+import TypeSearch from '@/components/TypeSearch';
 
 // An empty cell says so (read as "none"), instead of looking like a missing value.
 const DASH = <span aria-label="none">—</span>;
@@ -92,6 +93,7 @@ export default async function Leads({ searchParams }) {
             Search leads
           </label>
           <input id="lead-search" name="q" type="search" className="grow" placeholder="Search by business, phone or city" defaultValue={q} />
+          <TypeSearch />
           <label htmlFor="lead-status" className="sr-only">
             Status
           </label>

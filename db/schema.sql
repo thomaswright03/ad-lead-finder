@@ -966,3 +966,14 @@ create table if not exists flyer_edits (
   before_data  bytea
 );
 create index if not exists flyer_edits_lead_idx on flyer_edits (lead_id, id desc);
+
+-- Priority Leads (web/app/priority, Thomas 2026-12-17): the leads who texted the bot, most texts first,
+-- for a person to call. Marked Interested there, a lead gets a call back at a set day and time: it comes
+-- back to the top of Priority Leads then. Cleared when the next call on the lead is logged.
+alter table leads add column if not exists call_back_at timestamptz;
+alter table leads add column if not exists call_back_by text;
+create index if not exists leads_call_back_idx on leads (call_back_at) where call_back_at is not null;
+-- Flyer changes asked together ("All flyers" on Priority Leads) share a batch, so the page knows when every one is done.
+alter table flyer_edits add column if not exists batch text;
+-- Twilio's id of the call-back reminder text booked for call_back_at (web/lib/callBackText.js), so it can be cancelled.
+alter table leads add column if not exists call_back_sms text;

@@ -11,6 +11,7 @@ import MarkPaid from './MarkPaid';
 import OwnVideoForm from './OwnVideoForm';
 import RetryForm from './RetryForm';
 import SendForm from './SendForm';
+import TypeSearch from './TypeSearch';
 
 export const dynamic = 'force-dynamic';
 export const metadata = { title: 'Orders · Wright AI Solutions', robots: { index: false } };
@@ -55,6 +56,7 @@ export default async function Orders({ searchParams }) {
       <h1 className="page-title">{q ? `${orders.length} of ${all.length} orders` : `${orders.length} order${orders.length === 1 ? '' : 's'}`}</h1>
       <form className="order-search" role="search">
         <input type="search" name="q" defaultValue={q} placeholder="Order number (WAS-1001), business, email or phone" aria-label="Search orders" />
+        <TypeSearch />
         <button className="btn small ghost">Search</button>
         {q && <a href="/orders">Show all</a>}
       </form>

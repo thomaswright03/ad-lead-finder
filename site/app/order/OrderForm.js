@@ -86,7 +86,7 @@ export default function OrderForm({ initialPackage, promo, payOn }) {
     const keys = [t?.name, t?.id, t?.name === 'page' ? 'ad' : ''].filter(Boolean);
     if (keys.some((k) => state?.errors?.[k] && !fixed.includes(k))) setFixed((f) => [...f, ...keys]);
   };
-  const start = findPackage(v?.package || initialPackage) || findPackage('quality') || PACKAGES[0];
+  const start = findPackage(v?.package || initialPackage) || findPackage('animated') || PACKAGES[0];
   const [tier, setTier] = useState(start.tier);
   const [qty, setQty] = useState(start.qty);
   const pkg = findPackage(qty === 3 ? `${tier}-3` : tier) || start;

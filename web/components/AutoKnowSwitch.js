@@ -12,7 +12,7 @@ export default function AutoKnowSwitch({ on }) {
       <input type="hidden" name="auto" value={on ? 'off' : 'on'} />
       <PinBox />
       <button className={`btn${on ? '' : ' primary'}`} disabled={busy}>
-        {busy ? 'Saving…' : on ? 'Pause auto "I know them"' : 'Switch on auto "I know them"'}
+        {busy ? 'Saving…' : on ? 'Pause Auto Send' : 'Switch on Auto Send'}
       </button>
       {state?.error && (
         <p className="error" role="alert">

@@ -7,7 +7,7 @@ import { PRICE_LIST } from '../lib/prices.js';
 
 const form = (o) => ({ get: (k) => o[k] });
 const lead = { id: 42, business: 'Ace Fence', phone: '602-555-0142', city: 'Mesa', page_url: 'https://facebook.com/acefence' };
-const good = { package: 'quality', email: ' Owner@AceFence.com ', service: 'Cedar fence installs', priceInfo: 'From $29 a foot', deal: '', notes: '' };
+const good = { package: 'animated', email: ' Owner@AceFence.com ', service: 'Cedar fence installs', priceInfo: 'From $29 a foot', deal: '', notes: '' };
 
 test('the call card shows exactly the buttons Thomas listed, in his order', () => {
   const labels = (id) => CALL_FLOW.find((f) => f.id === id).items.map((k) => OUTCOMES[k].label);
@@ -32,7 +32,7 @@ test('what each call outcome does to the lead', () => {
 
 test('an order form from a call is read and cleaned', () => {
   const { order } = readCallOrder(form(good));
-  assert.deepEqual(order, { package: 'quality', email: 'owner@acefence.com', service: 'Cedar fence installs', priceInfo: 'From $29 a foot', deal: '', notes: '' });
+  assert.deepEqual(order, { package: 'animated', email: 'owner@acefence.com', service: 'Cedar fence installs', priceInfo: 'From $29 a foot', deal: '', notes: '' });
   assert.equal(readCallOrder(form({ ...good, package: 'gold' })).field, 'package');
   assert.equal(readCallOrder(form({ ...good, email: 'not an email' })).field, 'email');
   assert.equal(readCallOrder(form({ ...good, service: '  ' })).field, 'service');
@@ -50,7 +50,7 @@ test('the saved order has the shape the website and the bot save, at the price w
   const id = newOrderId(new Date('2026-12-08T22:00:00Z'));
   assert.match(id, /^20261208-[0-9a-f]{32}$/);
   const data = callOrderData({ id, lead, order, code: 'mike10', by: 'Mike', now: new Date('2026-12-08T22:00:00Z') });
-  const listed = PRICE_LIST.packages.find((p) => p.id === 'quality');
+  const listed = PRICE_LIST.packages.find((p) => p.id === 'animated');
   assert.equal(data.price, listed.promo);
   assert.equal(data.fullPrice, listed.full);
   assert.deepEqual(
@@ -63,16 +63,18 @@ test('the saved order has the shape the website and the bot save, at the price w
   assert.equal(orderNo(1007, id), 'WAS-1007');
   assert.equal(
     callOrderSummary(data, 1007),
-    `order WAS-1007 (Quality flyer, $${listed.promo.toFixed(2)} with promo code MIKE10; advertises: Cedar fence installs; price to show: From $29 a foot; flyer goes to owner@acefence.com)`,
+    `order WAS-1007 (Animated flyer, $${listed.promo.toFixed(2)} with promo code MIKE10; advertises: Cedar fence installs; price to show: From $29 a foot; flyer goes to owner@acefence.com)`,
   );
 });
 
-test('every package on the price list can be ordered, and nothing else', () => {
+test('only the Animated packages can be ordered: Quality is no longer sold (Thomas, 2026-12-17)', () => {
   assert.deepEqual(
     CALL_PACKAGES.map((p) => p.id),
-    PRICE_LIST.packages.map((p) => p.id),
+    ['animated', 'animated-3'],
   );
   assert.throws(() => callPackage('gold'), /price list/);
+  assert.throws(() => callPackage('quality'), /price list/);
+  assert.equal(readCallOrder(form({ ...good, package: 'quality' })).field, 'package');
 });
 
 test('the pay link email to the customer: the price, the link, never "discount"', () => {

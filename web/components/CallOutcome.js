@@ -14,20 +14,20 @@ import EmailAsk from './EmailAsk';
 // The buttons one card opened. While a tap is being saved every button is disabled and the tapped
 // one reads "Saving…", so nobody taps twice. The server ignores a repeat anyway (lib/outcomeSave.js).
 // A tap that could not be saved stays marked "Not saved" until it is tried again.
-/** @param {{ items: Choice[], onBuy: () => void, onEmail?: () => void, saving: string, lost: string }} props */
-function Choices({ items, onBuy, onEmail = () => {}, saving, lost }) {
+/** @param {{ items: Choice[], onBuy: () => void, onEmail?: () => void, onSpecial?: (key: string) => void, specials?: string[], saving: string, lost: string }} props */
+function Choices({ items, onBuy, onEmail = () => {}, onSpecial = () => {}, specials = [], saving, lost }) {
   const pending = Boolean(saving);
   const picked = saving;
   return (
     <div className="cc-subs">
       {items.map((c, n) =>
-        c.key === 'buy_now' || c.key === 'email_requested' ? (
+        c.key === 'buy_now' || c.key === 'email_requested' || specials.includes(c.key) ? (
           <button
             key={c.key}
             type="button"
-            className={`btn choice cc-sub ${c.key === 'buy_now' ? 't-buy' : `t-${c.tone} t-email`}`}
+            className={`btn choice cc-sub ${c.key === 'buy_now' ? 't-buy' : c.key === 'email_requested' ? `t-${c.tone} t-email` : `t-${c.tone}`}`}
             disabled={pending}
-            onClick={c.key === 'buy_now' ? onBuy : onEmail}
+            onClick={c.key === 'buy_now' ? onBuy : c.key === 'email_requested' ? onEmail : () => onSpecial(c.key)}
           >
             <kbd aria-hidden="true">{n + 1}</kbd>
             <b>{c.label}</b>
@@ -59,10 +59,13 @@ function Choices({ items, onBuy, onEmail = () => {}, saving, lost }) {
 // can have happened. A lead that may not be called (flows is empty) can only be closed.
 // `extra` adds hidden fields to what is saved (the Messages page sends from=messages), and `onSaved`
 // runs after a tap was saved (components/LogCall.js folds the buttons away again).
-/** @param {{ leadId: number, flows: Flow[], closing: Choice[], buy: any, ask: { email: string, business: string, subject: string }, firstDay?: string, lastDay?: string, extra?: Record<string, string>, onSaved?: () => void }} props */
-export default function CallOutcome({ leadId, flows, closing, buy, ask, firstDay, lastDay, extra = {}, onSaved }) {
+// `special` (Priority Leads, Thomas 2026-12-17) puts its own form in place of a button's plain save:
+// { buy } replaces the order form, { interested } asks what happened and when to call back.
+/** @param {{ leadId: number, flows: Flow[], closing: Choice[], buy: any, ask: { email: string, business: string, subject: string }, firstDay?: string, lastDay?: string, extra?: Record<string, string>, onSaved?: () => void, special?: Record<string, (back: () => void) => import('react').ReactNode> }} props */
+export default function CallOutcome({ leadId, flows, closing, buy, ask, firstDay, lastDay, extra = {}, onSaved, special = {} }) {
   const [open, setOpen] = useState(/** @type {string | null} */ (null));
   const [buying, setBuying] = useState(false);
+  const [own, setOwn] = useState('');
   const [asking, setAsking] = useState(false);
   const [note, setNote] = useState(false);
   const [saving, setSaving] = useState('');
@@ -163,7 +166,8 @@ export default function CallOutcome({ leadId, flows, closing, buy, ask, firstDay
       )}
     </div>
   );
-  if (buying) return <BuyNow leadId={leadId} {...buy} onBack={() => setBuying(false)} />;
+  if (buying) return special.buy_now ? special.buy_now(() => setBuying(false)) : <BuyNow leadId={leadId} {...buy} onBack={() => setBuying(false)} />;
+  if (own && special[own]) return special[own](() => setOwn(''));
   if (asking) return <EmailAsk leadId={leadId} {...ask} onBack={() => setAsking(false)} />;
   if (!flows.length && !closing.length) return null;
   return (
@@ -193,7 +197,18 @@ export default function CallOutcome({ leadId, flows, closing, buy, ask, firstDay
               </button>
             ))}
           </div>
-          {flow && <Choices key={flow.id} items={flow.items} onBuy={() => setBuying(true)} onEmail={() => setAsking(true)} saving={saving} lost={lost} />}
+          {flow && (
+            <Choices
+              key={flow.id}
+              items={flow.items}
+              onBuy={() => setBuying(true)}
+              onEmail={() => setAsking(true)}
+              onSpecial={setOwn}
+              specials={Object.keys(special).filter((k) => k !== 'buy_now')}
+              saving={saving}
+              lost={lost}
+            />
+          )}
           {problem}
         </>
       ) : (

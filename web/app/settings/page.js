@@ -162,11 +162,11 @@ export default async function Settings({ searchParams }) {
         <section className="card email-scripts" id="text-scripts">
           <h2>Text scripts</h2>
           <p className="muted">
-            <b>&ldquo;I know them&rdquo;</b> is a button on every lead&apos;s card that only you see. It texts the business your first question. When they answer (anything but
-            &ldquo;no&rdquo; or &ldquo;wrong number&rdquo;), text 2 goes out with no videos yet. The bot then chats about their business (how long they have been on social media,
-            which post does well), and only then sends three Animated example videos and takes it from there, the same as for a lead marked Interested. <code>COMPANY NAME</code>{' '}
-            fills itself in with the business name, all in lowercase. Text 2 has no stop line: the bot's pitch with the videos ends with &ldquo;(I have to say this but if you say
-            stop, I&apos;ll leave you alone)&rdquo;.
+            <b>&ldquo;Auto Send&rdquo;</b> (once called &ldquo;I know them&rdquo;) is a button on every lead&apos;s card that only you see. It texts the business your first
+            question. When they answer (anything but &ldquo;no&rdquo; or &ldquo;wrong number&rdquo;), text 2 goes out with no videos yet. The bot then chats about their business
+            (how long they have been on social media, which post does well), and only then sends three Animated example videos and takes it from there, the same as for a lead
+            marked Interested. <code>COMPANY NAME</code> fills itself in with the business name, all in lowercase. Text 2 has no stop line: the bot's pitch with the videos ends
+            with &ldquo;(I have to say this but if you say stop, I&apos;ll leave you alone)&rdquo;.
           </p>
           <form action={introScriptAction}>
             {[
@@ -199,7 +199,7 @@ export default async function Settings({ searchParams }) {
                 <input type="number" name="cap" defaultValue={cap} min={1} max={MAX_CAP} required />
               </label>
               <p className="muted">
-                Every business&apos;s first text counts: the bot&apos;s and &ldquo;I know them&rdquo;. Answers and later texts don&apos;t, and nor do your test phones. Past the
+                Every business&apos;s first text counts: the bot&apos;s and &ldquo;Auto Send&rdquo;. Answers and later texts don&apos;t, and nor do your test phones. Past the
                 limit, first texts wait for the next day.{sentToday !== null && ` Sent today: ${sentToday} of ${cap}.`}
               </p>
             </fieldset>
@@ -214,15 +214,15 @@ export default async function Settings({ searchParams }) {
         </section>
 
         <section className="card" id="auto-know">
-          <h2>Auto &ldquo;I know them&rdquo;</h2>
+          <h2>Auto Send (by itself)</h2>
           <p>
             {autoOn ? (
               <>
-                <b>On.</b> The bot presses &ldquo;I know them&rdquo; by itself.
+                <b>On.</b> The bot presses &ldquo;Auto Send&rdquo; by itself.
               </>
             ) : (
               <>
-                <b>Paused.</b> The bot sends no &ldquo;I know them&rdquo; texts by itself.
+                <b>Paused.</b> The bot sends no &ldquo;Auto Send&rdquo; texts by itself.
               </>
             )}
             {autoCounts && (

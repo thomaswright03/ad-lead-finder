@@ -78,12 +78,12 @@ const TO_LOOK_UP = (/** @type {typeof sql} */ s) => s`
   order by n.fresh, n.at desc`;
 
 /** { ready, unchecked, landlines } (ready: a cell phone, lib/lineCheck.js TEXTABLE; landlines: every other checked line): the counts, in one small read. */
-export async function readyCounts() {
+export async function readyCounts(/** @type {{ only?: string[] }} */ { only } = {}) {
   const [r] = await sql`select
       count(*) filter (where line_type = any(${TEXTABLE}))::int as ready,
       count(*) filter (where line_type is null)::int as unchecked,
       count(*) filter (where line_type is not null and not line_type = any(${TEXTABLE}))::int as landlines
-    from (${READY(sql)}) q`;
+    from (${READY(sql)}) q ${only ? sql`where q.d = any(${only})` : sql``}`;
   return { ready: r?.ready ?? 0, unchecked: r?.unchecked ?? 0, landlines: r?.landlines ?? 0 };
 }
 

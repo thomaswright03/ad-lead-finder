@@ -34,6 +34,15 @@ export function stops(c = {}, { owner = true, sales = false } = {}) {
       alert: z('needsYou') ? { text: n(z('needsYou'), 'needs you', 'need you'), href: sales ? '/texts?tab=needs' : '/bot' } : null,
     },
     { key: 'pay', name: 'Pay', who: 'them', href: '/texts?step=pay', ...at(z('payLink'), z('payLink') === 1 ? 'has the pay link' : 'have the pay link'), alert: null },
+    // Priority Leads (Thomas, 2026-12-17): the leads who texted the bot, most texts first, to call and close.
+    {
+      key: 'priority',
+      name: 'Priority Leads',
+      who: 'you',
+      href: '/priority',
+      ...at(z('priority'), 'to call'),
+      alert: z('callBacks') ? { text: n(z('callBacks'), 'call back due', 'call backs due'), href: '/priority' } : null,
+    },
     {
       key: 'flyer',
       name: 'Flyer made',

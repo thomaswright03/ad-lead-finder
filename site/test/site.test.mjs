@@ -9,7 +9,11 @@ import { orderPaid } from '../lib/paid.js';
 import { flyerDone } from '../lib/flyerDone.js';
 
 test('every package costs what the one price list says, with and without the promo code', () => {
-  assert.equal(PACKAGES.length, PRICE_LIST.packages.length);
+  // Only Animated is sold (Thomas, 2026-12-17): Quality stays in the price list for orders placed before.
+  assert.deepEqual(
+    PACKAGES.map((p) => p.id),
+    ['animated', 'animated-3'],
+  );
   for (const pkg of PACKAGES) {
     const listed = PRICE_LIST.packages.find((p) => p.id === pkg.id);
     assert.ok(listed, pkg.id);
@@ -17,7 +21,9 @@ test('every package costs what the one price list says, with and without the pro
     assert.equal(priceOf(pkg, { code: 'FLYER40' }), listed.promo, pkg.id);
   }
   assert.equal(PROMO_PERCENT, 40);
-  assert.equal(priceOf(findPackage('quality'), null), 31.99);
+  // An old Quality link opens the Animated flyer; an order placed as Quality keeps its own name.
+  assert.equal(findPackage('quality')?.id, 'animated');
+  assert.equal(orderedPackage('quality')?.name, 'Quality flyer');
   assert.equal(priceOf(findPackage('animated-3'), { code: 'FLYER40' }), 52.19);
 });
 

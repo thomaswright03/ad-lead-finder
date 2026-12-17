@@ -31,7 +31,7 @@ test('only a whole-message yes counts as written permission', () => {
 
 test('the message after their YES carries the site, the promo code and the stop line', () => {
   const after = afterYes();
-  for (const part of ['wrightaisolutions.org', 'FLYER40', '$19.19', 'which style you like best', "(if you say stop, we'll leave you alone)"]) assert.ok(after.includes(part), part);
+  for (const part of ['wrightaisolutions.org', 'FLYER40', '$25.79', 'which style you like best', "(if you say stop, we'll leave you alone)"]) assert.ok(after.includes(part), part);
   assert.ok(after.length <= 320, `too long: ${after.length}`);
   assert.ok(FINE_PRINT.includes('STOP to opt out'));
 });

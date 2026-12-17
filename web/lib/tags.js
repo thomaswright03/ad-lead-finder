@@ -156,7 +156,7 @@ export async function addTag(leadId, rawTag, { by = 'Bot', why = /** @type {stri
   // Something new needs a person: the lead goes back into Needs you.
   if (NEEDS_PERSON.includes(tag) && added.length) await db`delete from lead_tags where lead_id = ${leadId} and tag = ${CARED_TAG}`;
   if (tag === 'ai-needs-human') {
-    await db`update leads set bot_hold = coalesce(bot_hold, ${why || 'a person has this conversation'}), starred = true,
+    await db`update leads set bot_hold = coalesce(bot_hold, ${why || 'a person has this conversation'}),
                next_follow_up = ${today()}, updated_at = now() where id = ${leadId}`;
     await db`update bot_drafts set status = 'dismissed' where lead_id = ${leadId} and status in ('draft', 'queued')`.catch(logged('tags: database update', {}));
   }
@@ -176,9 +176,7 @@ export async function addTag(leadId, rawTag, { by = 'Bot', why = /** @type {stri
   if (tag === 'ai-closed') {
     await db`update leads set status = 'not_interested', next_follow_up = null, updated_at = now() where id = ${leadId} and status not in ('do_not_call', 'sold')`;
   }
-  if (['ai-follow-up-promised', 'ai-liability-flag', 'ai-dnd-review-needed'].includes(tag)) {
-    await db`update leads set starred = true, updated_at = now() where id = ${leadId}`;
-  }
+  // No tag stars a conversation: the star is for people only, never the bot (Thomas, 2026-12-17).
   return added.length > 0;
 }
 

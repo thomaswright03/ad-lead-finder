@@ -25,28 +25,22 @@ const listed = (id) => {
   return found;
 };
 
-// Each tier sells as 1 flyer or a 3-pack.
+// Each tier sells as 1 flyer or a 3-pack. Animated is the only one sold since Dec 17 (Thomas: "we don't sell
+// those anymore" about Quality); a Quality order placed before keeps working (RETIRED below).
 export const TIERS = [
-  {
-    id: 'quality',
-    name: 'Quality',
-    single: listed('quality').full,
-    pack: listed('quality-3').full,
-    popular: true,
-    blurb: 'Rebuilt from scratch around the problem your customer feels, your price and one real deal.',
-    includes: ['Custom 9:16 flyer', 'Hook written for your customer', 'A real photo, never AI art', 'Caption with hashtags'],
-  },
   {
     id: 'animated',
     name: 'Animated',
     single: listed('animated').full,
     pack: listed('animated-3').full,
-    blurb: 'A quality flyer with motion picked to fit it, like the headline slamming in or the price stamping down, to stop the scroll in Reels and Stories.',
+    popular: true,
+    blurb:
+      'Rebuilt around the problem your customer feels, your price and one real deal, with motion picked to fit it, like the headline slamming in or the price stamping down, to stop the scroll in Reels and Stories.',
     includes: ['Custom 9:16 flyer', 'Short looping animation (video file)', 'Still version included', 'Caption with hashtags'],
   },
 ];
 
-// Orderable packages: "quality" is 1 flyer, "quality-3" is the 3-pack.
+// Orderable packages: "animated" is 1 flyer, "animated-3" is the 3-pack.
 // price is the full price, promoPrice the price with a promo code.
 export const PACKAGES = TIERS.flatMap((t) => [
   { id: t.id, tier: t.id, qty: 1, name: listed(t.id).name, price: listed(t.id).full, promoPrice: listed(t.id).promo },
@@ -109,16 +103,21 @@ export const maskEmail = (email) => {
   return name && domain ? `${name[0]}•••@${domain}` : '';
 };
 export const money = (n) => '$' + (Number.isInteger(n) ? n : n.toFixed(2));
-const ALIASES = { three: 'quality-3' }; // old link
+// Old links: "three" and the Quality packages (no longer sold) open the Animated ones.
+const ALIASES = { three: 'animated-3', quality: 'animated', 'quality-3': 'animated-3' };
 export const findPackage = (id) => PACKAGES.find((p) => p.id === (ALIASES[id] || id));
-// Packages no longer sold (Basic, retired Dec 9). An order placed before keeps its own saved
+// Packages no longer sold (Basic, retired Dec 9; Quality, retired Dec 17). An order placed before keeps its own saved
 // price, so its pay link, thank-you page and records still work; a new order can't pick one.
 const RETIRED = [
   { id: 'basic', tier: 'basic', qty: 1, name: 'Basic flyer', retired: true },
   { id: 'basic-3', tier: 'basic', qty: 3, name: '3 basic flyers', retired: true },
+  { id: 'quality', tier: 'quality', qty: 1, name: 'Quality flyer', retired: true },
+  { id: 'quality-3', tier: 'quality', qty: 3, name: '3 quality flyers', retired: true },
 ];
+// What a retired tier was, for the signed agreement of an order placed before it was retired.
+export const RETIRED_TIERS = [{ id: 'quality', name: 'Quality', blurb: 'Rebuilt from scratch around the problem your customer feels, your price and one real deal.' }];
 /** The package of an order that already exists, including one no longer sold. */
-export const orderedPackage = (id) => findPackage(id) || RETIRED.find((p) => p.id === id);
+export const orderedPackage = (id) => RETIRED.find((p) => p.id === id) || findPackage(id);
 
 /** The order number a customer sees and can read out ("WAS-1001"). Older local orders without one show their id. */
 export const orderNo = (o) => (o?.number ? `WAS-${o.number}` : o?.id || '');

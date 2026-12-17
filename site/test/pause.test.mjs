@@ -14,7 +14,7 @@ test('pause everything: the order form takes no new order and no payment page op
   const { sql } = await import('../lib/db.js');
   const fd = new FormData();
   for (const [k, v] of Object.entries({
-    package: 'quality',
+    package: 'animated',
     business: 'Paused Pool Care (test)',
     service: 'Pool cleaning',
     area: 'Mesa',
@@ -23,7 +23,7 @@ test('pause everything: the order form takes no new order and no payment page op
     email: 'pat@example.com',
     phoneOn: 'contact',
     signature: 'Pat Test',
-    agreed: '31.99',
+    agreed: '42.99',
   }))
     fd.append(k, v);
   fd.append('ad', new File([PNG], 'ad.png', { type: 'image/png' }));
@@ -48,7 +48,7 @@ test('pause everything: no delay email, no agreement email, and a switch that ca
     status: 'paid',
     business: 'Paused Pool Care (test)',
     email: 'pat@example.com',
-    package: 'quality',
+    package: 'animated',
     flyer: { status: 'needs_photo', madeAt: '2026-12-11T08:00:00Z' },
   };
   for (const held of [async () => true, async () => Promise.reject(new Error('database down'))]) {

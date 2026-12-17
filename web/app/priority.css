@@ -1,0 +1,226 @@
+/* Priority Leads (Thomas, 2026-12-17): three columns left to right. The call card (like Call today),
+   this one lead's text conversation, and its details with the timeline. */
+main.pl-page {
+  max-width: 1680px;
+  padding: var(--space-4);
+}
+.pl-head {
+  align-items: flex-end;
+}
+.pl-head p.muted {
+  max-width: 62ch;
+}
+.pl-count {
+  margin: 0;
+  text-align: right;
+  color: var(--muted);
+}
+.pl-count b {
+  display: block;
+  font-size: var(--fs-2xl, 2rem);
+  line-height: 1;
+  color: var(--ink, inherit);
+}
+.pl-cols {
+  display: grid;
+  grid-template-columns: minmax(380px, 1.15fr) minmax(320px, 1fr) minmax(280px, 0.8fr);
+  gap: var(--space-4);
+  align-items: start;
+}
+.pl-left {
+  min-width: 0;
+}
+.pl-left .callcard {
+  margin-top: 0;
+}
+.pl-mid,
+.pl-right {
+  position: sticky;
+  top: calc(52px + var(--space-3));
+  height: calc(100dvh - 52px - var(--space-6, 32px));
+}
+.pl-mid .pane-head h2 {
+  flex: 1;
+}
+.pl-right .info {
+  overflow-y: auto;
+  padding: var(--space-4);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+/* The timeline is the main thing on the right (Thomas: "an emphasis on the lead's timeline"). */
+.pl-timeline .timeline-card {
+  margin: 0;
+  padding: var(--space-3);
+  box-shadow: none;
+  border: 1px solid var(--line);
+  border-left: 4px solid var(--call, #6d5dfc);
+}
+.pl-timeline .timeline-card h2 {
+  font-size: var(--fs-lg);
+}
+.pl-jumped {
+  display: block;
+  margin-bottom: var(--space-3);
+  text-decoration: none;
+}
+.pill.pl-due {
+  background: #fde8e8;
+  color: #a61b1b;
+  border-color: #f3b4b4;
+  font-weight: 600;
+}
+.pill.pl-due.overdue {
+  background: #a61b1b;
+  color: #fff;
+}
+.pl-later .pill {
+  white-space: nowrap;
+}
+/* The popups: "Does the customer want to make changes?" and the change itself. */
+dialog.pl-pop {
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  background: var(--card);
+  color: inherit;
+  box-shadow: var(--shadow-lg, 0 24px 60px rgb(0 0 0 / 0.25));
+  padding: var(--space-5);
+  width: min(560px, calc(100vw - 32px));
+  max-height: calc(100dvh - 48px);
+  overflow-y: auto;
+}
+dialog.pl-pop.pl-change {
+  width: min(820px, calc(100vw - 32px));
+}
+dialog.pl-pop::backdrop {
+  background: rgb(10 12 20 / 0.55);
+  backdrop-filter: blur(2px);
+}
+dialog.pl-pop h3 {
+  margin: var(--space-1) 0 var(--space-2);
+}
+dialog.pl-pop form,
+.pl-interested {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+dialog.pl-pop label.wide,
+.pl-interested label.wide {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+dialog.pl-pop textarea,
+dialog.pl-pop input[type='email'],
+.pl-interested textarea,
+.pl-interested input[type='datetime-local'] {
+  width: 100%;
+}
+.pl-pop-actions {
+  display: flex;
+  gap: var(--space-2);
+  align-items: center;
+  flex-wrap: wrap;
+  margin-top: var(--space-3);
+}
+.pl-which {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+  gap: var(--space-3);
+}
+.pl-which label,
+.pl-which figure {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  margin: 0;
+  border: 2px solid transparent;
+  border-radius: 12px;
+  padding: 4px;
+  cursor: pointer;
+}
+.pl-which label.on {
+  border-color: var(--call, #6d5dfc);
+}
+.pl-which video {
+  width: 100%;
+  aspect-ratio: 9 / 16;
+  object-fit: cover;
+  border-radius: 10px;
+  background: #000;
+}
+.btn.pl-all.on {
+  outline: 2px solid var(--call, #6d5dfc);
+}
+.pl-progress {
+  list-style: none;
+  padding: 0;
+  display: grid;
+  gap: var(--space-1);
+}
+.pl-progress li::before {
+  content: '';
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  margin-right: 8px;
+  background: var(--muted, #888);
+  vertical-align: middle;
+}
+.pl-progress li.making::before {
+  background: #f5b83d;
+  animation: pl-blink 1s ease-in-out infinite;
+}
+.pl-progress li.done::before {
+  background: #2e9e5b;
+}
+.pl-progress li.failed::before {
+  background: #c43c3c;
+}
+@keyframes pl-blink {
+  50% {
+    opacity: 0.3;
+  }
+}
+.pl-send,
+.pl-link {
+  border-top: 1px solid var(--line);
+  padding-top: var(--space-3);
+  margin-top: var(--space-3);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+.pl-link-send {
+  display: flex !important;
+  flex-direction: row !important;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+@media (prefers-reduced-motion: reduce) {
+  .pl-progress li.making::before {
+    animation: none;
+  }
+}
+@media (max-width: 1250px) {
+  .pl-cols {
+    grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
+  }
+  .pl-right {
+    grid-column: 1 / -1;
+    position: static;
+    height: auto;
+  }
+}
+@media (max-width: 820px) {
+  .pl-cols {
+    grid-template-columns: 1fr;
+  }
+  .pl-mid {
+    position: static;
+    height: 70dvh;
+  }
+}

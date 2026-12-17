@@ -7,8 +7,9 @@ const SYSTEM = ['Automation', 'App', 'Bot', 'The business', 'Owner', 'Text check
 const dayOf = (/** @type {any} */ d) => new Date(d).toLocaleDateString('en-US', { timeZone: TZ, weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' });
 const timeOf = (/** @type {any} */ d) => new Date(d).toLocaleTimeString('en-US', { timeZone: TZ, hour: 'numeric', minute: '2-digit' });
 
-/** @param {{ events: import('@/lib/timelineRules').Event[] }} props */
-export default function Timeline({ events }) {
+/** `newestFirst`: the events come newest first (Priority Leads' details column), and the line says so. */
+/** @param {{ events: import('@/lib/timelineRules').Event[], newestFirst?: boolean }} props */
+export default function Timeline({ events, newestFirst = false }) {
   /** @type {{ day: string, items: typeof events }[]} */
   const days = [];
   for (const e of events) {
@@ -22,7 +23,7 @@ export default function Timeline({ events }) {
         <h2 id="timeline-h">Timeline</h2>
         <span className="chip quiet">Read only</span>
       </div>
-      <p className="muted">Everything that happened with this lead, oldest first. Times are Phoenix time.</p>
+      <p className="muted">Everything that happened with this lead, {newestFirst ? 'newest' : 'oldest'} first. Times are Phoenix time.</p>
       {days.map((d) => (
         <div key={d.day} className="tl-day">
           <h3>{d.day}</h3>

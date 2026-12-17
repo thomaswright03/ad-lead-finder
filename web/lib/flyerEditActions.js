@@ -8,6 +8,7 @@ import { startWorkflow } from './dispatch';
 import { askProblem, cleanAsk, isBusy, withVersion } from './flyerEdit';
 import { quietHoursRefusal } from './leadTime';
 import { worked } from './people';
+import { personSteppedIn } from './stepIn';
 import { sampleUrl } from './samples';
 import { PAUSED_WORDS, paused } from './settings';
 import { addNote, addTag } from './tags';
@@ -110,6 +111,7 @@ export async function textEditedFlyer(_prev, form) {
   revalidatePath('/', 'layout');
   if (!('ok' in res) || !res.ok) return { error: res.error };
   await worked(leadId, by, 'text');
+  await personSteppedIn(leadId, by, 'texted');
   await sql`update bot_drafts set status = 'dismissed' where lead_id = ${leadId} and status in ('draft', 'queued')`;
   if ((await botMode()) !== 'off') {
     await addTag(leadId, 'ai-needs-human', { why: 'you texted them a changed flyer yourself' });

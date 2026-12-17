@@ -7,6 +7,7 @@ import { logged } from './log.js';
 import { dncDueSql, listedSql } from './dnc';
 import { knownSql } from './closer';
 import { textableSql } from './lineCheck';
+import { priorityCounts } from './priority';
 
 // Live numbers for the pipeline strip (components/Pipeline.js). Every count is "how many are at
 // this stop right now". Each query is on its own and falls back to 0, so a table that does not
@@ -73,7 +74,9 @@ const counted = cache(async (/** @type {boolean} */ owner, /** @type {string} */
         ? one(sql`select coalesce(sum(cents), 0)::int as n from payouts where paid_out_at is null and removed_at is null and person = ${person.key}`)
         : 0,
   ]);
-  return { newToday, toCall, dncDue, waiting, talking, needsYou, payLink, making, stuck, sent, owedCents };
+  // Priority Leads (Thomas, 2026-12-17): not a salesperson's step, so not read for one.
+  const { priority, callBacks } = mine ? { priority: 0, callBacks: 0 } : await priorityCounts().catch(logged('pipeline: priorityCounts()', { priority: 0, callBacks: 0 }));
+  return { newToday, toCall, dncDue, waiting, talking, needsYou, payLink, priority, callBacks, making, stuck, sent, owedCents };
 });
 
 /** `mine`: a salesperson's name, to count only their own leads at First text, Order by text, Pay and Needs you. */
