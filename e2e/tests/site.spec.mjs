@@ -116,7 +116,7 @@ test('order form: a typed promo code changes the signed price without pressing A
   const sql = db();
   try {
     const [o] = await sql`select data->>'price' as price, data->>'promo' as promo from orders where data->>'business' = ${business}`;
-    expect([Number(o.price), o.promo]).toEqual([19.19, 'FLYER40']);
+    expect([Number(o.price), o.promo]).toEqual([25.79, 'FLYER40']);
   } finally {
     await sql.end();
   }
@@ -144,8 +144,10 @@ for (const width of [390, 1440]) {
     await expect(page.getByTestId('pv-business')).toHaveText('Dunkwell Pool Care');
 
     const requests = [];
+    // Calls to the server only (pages, fetches): the Animated option's example videos keep loading
+    // while they come into view, which is not the typing (Animated is the default since 2026-12-17).
     page.on('request', (r) => {
-      if (!r.url().startsWith('data:') && !r.url().startsWith('blob:')) requests.push(r.url());
+      if (['document', 'fetch', 'xhr', 'eventsource', 'websocket'].includes(r.resourceType())) requests.push(r.url());
     });
     await page.locator('#business').pressSequentially('Saguaro Pool Pros', { delay: 5 });
     await page.fill('#service', 'Weekly pool cleaning');
