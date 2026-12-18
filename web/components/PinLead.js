@@ -5,7 +5,7 @@ import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 // Priority Leads (Thomas, 2026-12-17): keeps the lead being called on screen. The page re-reads itself
 // every 30 seconds (components/Live.js), and a lead that texts again moves to the top; with its id in
 // the address (?l=) the card you are on stays until you log what happened, then the next one comes up.
-/** @param {{ id: number }} props */
+/** @param {{ id: string }} props the lead's long random id (leads.ref) */
 export default function PinLead({ id }) {
   const router = useRouter();
   const path = usePathname();

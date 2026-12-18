@@ -58,9 +58,9 @@ const twilio = (/** @type {string} */ path, /** @type {URLSearchParams} */ form,
  * Books the reminder for this lead's call back and keeps Twilio's id on the lead (any earlier one is
  * cancelled first). Returns { booked: true } or { booked: false, why }. Never throws: the call back is
  * saved either way.
- * @param {{ leadId: number, at: Date, to: string, business: string, phone: string | null, what: string }} p
+ * @param {{ leadId: number, ref: string, at: Date, to: string, business: string, phone: string | null, what: string }} p ref: the lead's long random id, for the link
  */
-export async function bookReminder({ leadId, at, to, business, phone, what }, post = fetch) {
+export async function bookReminder({ leadId, ref, at, to, business, phone, what }, post = fetch) {
   await cancelReminder(leadId, post);
   const d = tenDigits(to);
   if (!d) return { booked: false, why: 'No phone to text the reminder to.' };
@@ -72,7 +72,7 @@ export async function bookReminder({ leadId, at, to, business, phone, what }, po
     MessagingServiceSid: bookingService(),
     ScheduleType: 'fixed',
     SendAt: at.toISOString().replace(/\.\d{3}Z$/, 'Z'),
-    Body: reminderText({ business, phone, what, link: `${appUrl({ self: true })}/priority?l=${leadId}` }),
+    Body: reminderText({ business, phone, what, link: `${appUrl({ self: true })}/priority?l=${ref}` }),
   });
   try {
     const res = await twilio('', form, post);

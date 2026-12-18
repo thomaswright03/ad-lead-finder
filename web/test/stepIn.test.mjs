@@ -75,10 +75,10 @@ test('the call-back reminder is booked with Twilio for that minute and cancelled
     calls.push({ url: u, body: o.body }),
     new Response(JSON.stringify({ sid: `SM${calls.length}` }), { status: 201 })
   );
-  const [{ id }] = await sql`insert into leads (page_id, business, kind, status) values (${`remind-${Date.now()}`}, 'Remind Test', 'message', 'interested') returning id`;
+  const [{ id, ref }] = await sql`insert into leads (page_id, business, kind, status) values (${`remind-${Date.now()}`}, 'Remind Test', 'message', 'interested') returning id, ref`;
   try {
     const at = new Date(Date.now() + 2 * 3_600_000);
-    const res = await bookReminder({ leadId: Number(id), at, to: '(480) 555-0199', business: 'Remind Test', phone: '6025550101', what: 'Call after lunch' }, post);
+    const res = await bookReminder({ leadId: Number(id), ref, at, to: '(480) 555-0199', business: 'Remind Test', phone: '6025550101', what: 'Call after lunch' }, post);
     assert.deepEqual(res, { booked: true });
     assert.equal(calls.length, 1);
     const b = calls[0].body;
@@ -86,16 +86,16 @@ test('the call-back reminder is booked with Twilio for that minute and cancelled
     assert.equal(b.get('ScheduleType'), 'fixed');
     assert.equal(b.get('MessagingServiceSid'), `MG${'a'.repeat(32)}`);
     assert.equal(b.get('SendAt'), at.toISOString().replace(/\.\d{3}Z$/, 'Z'));
-    assert.match(String(b.get('Body')), /^Call back now: Remind Test at 602-555-0101\. Call after lunch https?:\/\/.*\/priority\?l=\d+$/);
+    assert.match(String(b.get('Body')), /^Call back now: Remind Test at 602-555-0101\. Call after lunch https?:\/\/.*\/priority\?l=[0-9a-f]{32}$/);
     // Booking again cancels the first one.
-    await bookReminder({ leadId: Number(id), at, to: '4805550199', business: 'Remind Test', phone: null, what: '' }, post);
+    await bookReminder({ leadId: Number(id), ref, at, to: '4805550199', business: 'Remind Test', phone: null, what: '' }, post);
     assert.match(calls[1].url, /Messages\/SM1\.json$/);
     assert.equal(calls[1].body.get('Status'), 'canceled');
     await cancelReminder(Number(id), post);
     assert.match(calls[3].url, /Messages\/SM3\.json$/);
     assert.equal((await sql`select call_back_sms from leads where id = ${id}`)[0].call_back_sms, null);
     // Too soon: nothing booked.
-    const soon = await bookReminder({ leadId: Number(id), at: new Date(Date.now() + 5 * 60_000), to: '4805550199', business: 'x', phone: null, what: '' }, post);
+    const soon = await bookReminder({ leadId: Number(id), ref, at: new Date(Date.now() + 5 * 60_000), to: '4805550199', business: 'x', phone: null, what: '' }, post);
     assert.equal(soon.booked, false);
     assert.equal(calls.length, 4);
     // The phone typed is kept for next time.

@@ -361,7 +361,7 @@ export default async function CallCard({ lead }) {
                   </a>
                 )}
                 {texts > 0 && <Link href={`/texts?c=${ten}`}>Their texts ({texts})</Link>}
-                {emails > 0 && <Link href={`/emails?l=${lead.id}`}>Their emails ({emails})</Link>}
+                {emails > 0 && <Link href={`/emails?l=${lead.ref}`}>Their emails ({emails})</Link>}
               </p>
               {lead.post_text && (
                 <details>

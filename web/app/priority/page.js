@@ -77,8 +77,9 @@ export default async function PriorityPage({ searchParams }) {
   const later = await laterCallBacks(now).catch(logged('Priority Leads: laterCallBacks()', []));
   // Where this person's call-back reminder texts go (what they typed last time, else their profile).
   const remindPhone = await reminderPhone(await who()).catch(() => '');
-  const pinned = Number(sp.l) || 0;
-  const top = list.find((/** @type {any} */ l) => Number(l.id) === pinned) || list[0] || null;
+  // ?l= holds the lead's long random id (leads.ref), never its row number, so lead links cannot be counted through.
+  const pinned = /^[0-9a-f]{32}$/.test(String(sp.l || '')) ? String(sp.l) : '';
+  const top = (pinned && list.find((/** @type {any} */ l) => String(l.ref) === pinned)) || list[0] || null;
   const rest = list.filter((/** @type {any} */ l) => l !== top);
   const jumped = top && list[0] && list[0] !== top && pinned ? list[0] : null;
 
@@ -131,9 +132,9 @@ export default async function PriorityPage({ searchParams }) {
             </form>
           </div>
         </div>
-        {top && <PinLead id={top.id} />}
+        {top && <PinLead id={String(top.ref)} />}
         {jumped && (
-          <Link href={`/priority?l=${jumped.id}`} className="notice pl-jumped" role="status">
+          <Link href={`/priority?l=${jumped.ref}`} className="notice pl-jumped" role="status">
             <b>{jumped.business}</b> moved to the top ({texts(jumped.replies)}). Finish this call first, or open them now →
           </Link>
         )}
@@ -239,7 +240,7 @@ export default async function PriorityPage({ searchParams }) {
                   <ul className="list pl-next">
                     {rest.map((/** @type {any} */ l) => (
                       <li key={l.id}>
-                        <Link href={`/priority?l=${l.id}`}>
+                        <Link href={`/priority?l=${l.ref}`}>
                           <span className="list-main">
                             <b>{l.business}</b>
                             <small>{[l.trade, l.city].filter(Boolean).join(', ')}</small>

@@ -72,8 +72,16 @@ export async function priorityInterested(_prev, form) {
   let reminder = '';
   if (values.remind) {
     await keepReminderPhone(by, values.remind);
-    const [lead] = await sql`select business, phone from leads where id = ${id}`;
-    const r = await bookReminder({ leadId: id, at: when.at, to: values.remind, business: String(lead?.business || ''), phone: lead?.phone ?? null, what: what.text || '' });
+    const [lead] = await sql`select ref, business, phone from leads where id = ${id}`;
+    const r = await bookReminder({
+      leadId: id,
+      ref: String(lead?.ref || ''),
+      at: when.at,
+      to: values.remind,
+      business: String(lead?.business || ''),
+      phone: lead?.phone ?? null,
+      what: what.text || '',
+    });
     reminder = r.booked ? `A reminder text goes to ${showPhone(tenDigits(values.remind) || '')} at that time.` : r.why || '';
   }
   revalidatePath('/', 'layout');
