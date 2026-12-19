@@ -1,0 +1,19 @@
+# TEMPORARY (2026-12-19): can GitHub reach the Aiven database right now? Prints only the IP and yes/no.
+name: DB ping (temporary)
+on:
+  push:
+    branches: [claude/project-thread-1gku7v]
+    paths: [.github/workflows/db-ping.yml]
+permissions: { contents: read }
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env: { NEW_URL: "${{ secrets.NEW_DATABASE_URL }}" }
+    steps:
+      - run: |
+          host=$(python3 -c 'import os,urllib.parse as u;p=u.urlparse(os.environ["NEW_URL"]);print(p.hostname)')
+          port=$(python3 -c 'import os,urllib.parse as u;p=u.urlparse(os.environ["NEW_URL"]);print(p.port)')
+          echo "resolves to: $(getent hosts "$host" | awk '{print $1}') port $port"
+          for i in 1 2 3; do timeout 5 bash -c "</dev/tcp/$host/$port" && echo "port open" || echo "port refused"; sleep 3; done
+          psql "$NEW_URL" -tAc "select 'query ok, leads: ' || count(*) from leads" || echo "query failed"
