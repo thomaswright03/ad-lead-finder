@@ -23,7 +23,7 @@ import { TZ, fmtDate, leadCols, sql, today } from '@/lib/db';
 import { EMAIL_TEMPLATES, filledEmails } from '@/lib/emailWords';
 import { emailTemplates } from '@/lib/emailScripts';
 import { isBusy, withVersion } from '@/lib/flyerEdit';
-import { AFTER_HOURS_LABEL, leadClock } from '@/lib/leadTime';
+import { AFTER_HOURS_LABEL, CALL_FROM, CALL_UNTIL, callableFirst, leadClock } from '@/lib/leadTime';
 import { logged } from '@/lib/log';
 import { CALL_FLOW, CALL_HINTS, CLOSING, OUTCOMES, STATUSES } from '@/lib/outcomes';
 import { codeOf } from '@/lib/people';
@@ -74,7 +74,14 @@ export default async function PriorityPage({ searchParams }) {
   // "English only" (Thomas, 2026-12-17): Spanish leads (their ad or their texts) are left out while it is on.
   const englishOnly = (await cookies()).get('pl_english')?.value === '1';
   const spanish = englishOnly ? await spanishOf(all.map((/** @type {any} */ l) => Number(l.id))).catch(logged('Priority Leads: spanishOf()', new Set())) : new Set();
-  const list = all.filter((/** @type {any} */ l) => !spanish.has(Number(l.id)));
+  // No calls after hours (Thomas, 2026-12-18): leads it is before 8 AM or after 8 PM for go after the
+  // ones that can be called now (each group keeps its order), so the one on top can be called.
+  const list = /** @type {typeof all} */ (
+    callableFirst(
+      all.filter((/** @type {any} */ l) => !spanish.has(Number(l.id))),
+      now,
+    )
+  );
   const later = await laterCallBacks(now).catch(logged('Priority Leads: laterCallBacks()', []));
   // Where this person's call-back reminder texts go (what they typed last time, else their profile).
   const remindPhone = await reminderPhone(await who()).catch(() => '');
@@ -182,7 +189,12 @@ export default async function PriorityPage({ searchParams }) {
                   </span>
                 </header>
                 <div className="cc-reach">
-                  {phone ? (
+                  {phone && theirClock?.afterHours ? (
+                    <span className="callbtn taken" aria-disabled="true">
+                      <span>{AFTER_HOURS_LABEL}</span>
+                      {lead.phone}
+                    </span>
+                  ) : phone ? (
                     <a className="callbtn" href={`tel:+1${phone}`}>
                       <span>Call</span>
                       {lead.phone}
@@ -196,6 +208,12 @@ export default async function PriorityPage({ searchParams }) {
                     </a>
                   )}
                 </div>
+                {phone && theirClock?.afterHours && (
+                  <p className="sofar pl-late" role="note">
+                    It is {theirClock.time} {theirClock.abbr} for them. Calls only go out from {CALL_FROM} AM to {CALL_UNTIL - 12} PM where the business is, so the Call button
+                    comes back at {CALL_FROM} AM their time. {theirClock.why}
+                  </p>
+                )}
                 {top.call_back_at && (
                   <p className="sofar">
                     Call back set for {callBackWords(top.call_back_at)}
