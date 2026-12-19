@@ -3,7 +3,7 @@ name: Restore texts from Twilio (one time)
 # One time (2026-12-19): once this is merged and the calling app is deployed, asks the app to read back
 # from Twilio the texts lost when the database was rebuilt from the 3:30 AM backup
 # (web/app/api/bot/restore-texts). Runs only when this file changes on main. The log shows counts only.
-# Delete this file afterwards.
+# Delete this file afterwards. (Run 2: run 1 reached the old version of the app, which answered with a page.)
 on:
   push:
     branches: [main]
@@ -35,8 +35,11 @@ jobs:
           for i in range(40):  # up to ~20 minutes for Vercel to deploy the merge
               db = _open(database_url())
               try:
-                  print(ask_app(db, app, "/api/bot/restore-texts", timeout=300))
-                  break
+                  answer = ask_app(db, app, "/api/bot/restore-texts", timeout=300)
+                  if '"saved"' in answer:
+                      print(answer)
+                      break
+                  print("the app is still on its old version, waiting")
               except urllib.error.HTTPError as e:
                   print(f"app answered {e.code}, waiting for the new version")
               finally:
