@@ -64,8 +64,11 @@ export default async function EmailsPage({ searchParams }) {
   const mine = sales ? viewer.name : '';
   // The owner's own "I know them" leads are his alone (lib/closer.js).
   const ownSql = sql`${mine ? sql`and lower(trim(l.owner)) = lower(trim(${mine}))` : sql``} ${level === 'owner' ? sql`` : sql`and not ${lockedSql()}`}`;
-  const [allowed] = Number(sp.l) ? await sql`select l.id from leads l where l.id = ${Number(sp.l)} ${ownSql}` : [];
+  // ?l= holds the lead's long random id (leads.ref), never its row number (Thomas, 2026-12-18: not countable).
+  const wanted = /^[0-9a-f]{32}$/.test(String(sp.l || '')) ? String(sp.l) : '';
+  const [allowed] = wanted ? await sql`select l.id, l.ref from leads l where l.ref = ${wanted} ${ownSql}` : [];
   const open = allowed ? Number(allowed.id) : 0;
+  const openRef = allowed ? String(allowed.ref) : '';
   // Opening a conversation marks their replies as read.
   if (open) await sql`update emails set seen = true where lead_id = ${open} and direction = 'in' and not seen`;
   const all = await sql`
@@ -85,7 +88,7 @@ export default async function EmailsPage({ searchParams }) {
   all.sort((/** @type {any} */ a, /** @type {any} */ b) => new Date(b.at).getTime() - new Date(a.at).getTime());
   const rows = all.filter((/** @type {any} */ r) => !q || `${r.business} ${r.email || ''} ${r.subject || ''}`.toLowerCase().includes(q));
   const href = (/** @type {Record<string, string>} */ over) => {
-    const p = new URLSearchParams({ ...(q && { q }), ...(open && { l: String(open) }), ...over });
+    const p = new URLSearchParams({ ...(q && { q }), ...(openRef && { l: openRef }), ...over });
     for (const [k, v] of [...p]) if (!v) p.delete(k);
     return `/emails${p.size ? `?${p}` : ''}`;
   };
@@ -125,7 +128,7 @@ export default async function EmailsPage({ searchParams }) {
             )}
             {rows.map((/** @type {any} */ r) => (
               <li key={r.id}>
-                <Link href={href({ l: String(r.id) })} className={`convo${r.id === lead?.id ? ' on' : ''}${r.unread ? ' unread' : ''}`}>
+                <Link href={href({ l: String(r.ref) })} className={`convo${r.id === lead?.id ? ' on' : ''}${r.unread ? ' unread' : ''}`}>
                   <Avatar name={r.business} id={r.email || r.id} />
                   <span className="convo-main">
                     <span className="convo-top">

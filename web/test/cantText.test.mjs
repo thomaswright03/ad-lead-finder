@@ -36,7 +36,9 @@ test("numbers texts can't reach stay out of Call today and its count, and are li
     // The count is for the whole shared test database, and other test files add and remove call
     // leads at the same moment, so a try that another file disturbed is measured again.
     const deltas = [];
-    for (let i = 0; i < 5 && deltas.at(-1) !== 1; i += 1) {
+    for (let i = 0; i < 15 && deltas.at(-1) !== 1; i += 1) {
+      // A short pause lets the other file's burst of writes finish before the next try.
+      if (i) await new Promise((r) => setTimeout(r, 300));
       // The unchecked number is confirmed a cell phone: it comes into the count.
       await sql`delete from line_checks where phone = ${n.unchecked}`;
       const before = (await pipelineCounts({ owner: true, name: `a${stamp}${i}` })).toCall;

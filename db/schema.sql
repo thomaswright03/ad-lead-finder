@@ -977,3 +977,13 @@ create index if not exists leads_call_back_idx on leads (call_back_at) where cal
 alter table flyer_edits add column if not exists batch text;
 -- Twilio's id of the call-back reminder text booked for call_back_at (web/lib/callBackText.js), so it can be cancelled.
 alter table leads add column if not exists call_back_sms text;
+-- "Not interested MISSED BY BOT" on Priority Leads (Thomas, 2026-12-17): the lead said no but the bot never
+-- marked it, so it reached the call queue. The whole conversation is kept as it was when marked, to
+-- improve the bot with (Training page). One row per lead; Undo deletes it.
+create table if not exists bot_misses (
+  lead_id    bigint primary key references leads(id) on delete cascade,
+  business   text not null default '',
+  texts      jsonb not null default '[]'::jsonb,         -- [["in"|"out", body, time], ...], oldest first
+  marked_by  text,
+  created_at timestamptz not null default now()
+);

@@ -11,6 +11,9 @@ export const MISSED_CALLS = ['no_answer', 'voicemail', 'robot'];
 /** Leads that are finished: never on Priority Leads. */
 export const DONE_STATUSES = ['sold', 'do_not_call', 'not_interested', 'bad_number'];
 
+/** Only these campaigns' conversations are on Priority Leads (Thomas, 2026-12-18): Facebook Campaign 3.0 and 5.0. */
+export const PRIORITY_CAMPAIGNS = ['fbad3', 'fbad5'];
+
 /** Tags that take a lead off Priority Leads: asked to stop, the bot's polite goodbye, marked not interested. */
 export const OFF_TAGS = ['ai-opted-out', 'ai-closed', 'marked-not-interested'];
 
@@ -68,15 +71,16 @@ export const phoenixDay = (at) => new Date(new Date(at).getTime() - 7 * 3_600_00
 
 /**
  * Whether a lead is on Priority Leads now, from what was read about it.
+ * - Only Facebook Campaign 3.0 and 5.0 conversations.
  * - Finished leads, and ones that asked to stop or said no, never are.
  * - Never called since their last text: yes.
  * - Called since: only when they text again, when their call back is due, or (a call that reached
  *   nobody, with no call back set) from the next day on.
- * @param {{ status: string, tags: string[], replies: number, replied_at: Date | string | null, called_at: Date | string | null, last_call: string | null, call_back_at: Date | string | null }} l
+ * @param {{ campaign?: string | null, status: string, tags: string[], replies: number, replied_at: Date | string | null, called_at: Date | string | null, last_call: string | null, call_back_at: Date | string | null }} l
  * @param {Date} [now]
  */
 export function onPriority(l, now = new Date()) {
-  if (!l.replies || DONE_STATUSES.includes(l.status) || l.tags.some((t) => OFF_TAGS.includes(t))) return false;
+  if (!l.replies || !PRIORITY_CAMPAIGNS.includes(String(l.campaign)) || DONE_STATUSES.includes(l.status) || l.tags.some((t) => OFF_TAGS.includes(t))) return false;
   if (!l.called_at) return true;
   if (l.replied_at && new Date(l.replied_at) > new Date(l.called_at)) return true;
   if (l.call_back_at) return new Date(l.call_back_at) <= now;

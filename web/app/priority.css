@@ -224,3 +224,86 @@ dialog.pl-pop input[type='email'],
     height: 70dvh;
   }
 }
+
+/* "English only" switch beside the count (Thomas, 2026-12-17). */
+.pl-side {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: var(--space-2, 8px);
+}
+.pl-lang {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 2px;
+}
+.pl-lang .switch {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 40px;
+  padding: 6px 12px 6px 6px;
+  border: 1px solid var(--line, rgba(0, 0, 0, 0.12));
+  border-radius: 999px;
+  background: var(--card, #fff);
+  color: inherit;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+.pl-lang .switch .knob {
+  position: relative;
+  width: 36px;
+  height: 22px;
+  border-radius: 999px;
+  background: var(--line, rgba(0, 0, 0, 0.18));
+  transition: background 0.15s;
+}
+.pl-lang .switch .knob::after {
+  content: '';
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.25);
+  transition: transform 0.15s;
+}
+.pl-lang .switch.on .knob {
+  background: var(--accent, #5b3df5);
+}
+.pl-lang .switch.on .knob::after {
+  transform: translateX(14px);
+}
+.pl-lang .switch:focus-visible {
+  outline: 2px solid var(--accent, #5b3df5);
+  outline-offset: 2px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .pl-lang .switch .knob,
+  .pl-lang .switch .knob::after {
+    transition: none;
+  }
+}
+
+/* "Not interested MISSED BY BOT" under the call card (Thomas, 2026-12-17). */
+.pl-missed {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: var(--space-4, 16px);
+  padding-top: var(--space-3, 12px);
+  border-top: 1px dashed var(--line, rgba(0, 0, 0, 0.12));
+}
+.pl-missed .btn {
+  align-self: flex-start;
+  min-height: 40px;
+}
+.pl-missed.done .row {
+  display: flex;
+  gap: var(--space-2, 8px);
+  flex-wrap: wrap;
+}

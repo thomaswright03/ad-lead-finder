@@ -1,6 +1,7 @@
 'use server';
 import { randomBytes } from 'node:crypto';
 import { revalidatePath } from 'next/cache';
+import { cookies } from 'next/headers';
 import { acting, leadGuard } from './access';
 import { buyNow, tryOutcome } from './actions';
 import { who } from './auth';
@@ -14,12 +15,13 @@ import { quietHoursRefusal } from './leadTime';
 import { mailCustomer, payLinkMail } from './mail';
 import { worked } from './people';
 import { personSteppedIn } from './stepIn';
+import { markNotInterested, unmarkNotInterested } from './notInterested';
 import { bookReminder, keepReminderPhone } from './callBackText';
 import { showPhone } from './profileRules';
 import { callBackWords, phoenixDay, readCallBack, readWhatHappened } from './priorityRules';
 import { sampleUrl } from './samples';
 import { PAUSED_WORDS, paused } from './settings';
-import { addNote, addTag, PAUSED_TAG, tagsOf } from './tags';
+import { addNote, addTag, PAUSED_TAG, removeTag, tagsOf } from './tags';
 import { isTestPhone } from './testNumbers';
 import { tenDigits } from './twilio';
 
@@ -70,8 +72,16 @@ export async function priorityInterested(_prev, form) {
   let reminder = '';
   if (values.remind) {
     await keepReminderPhone(by, values.remind);
-    const [lead] = await sql`select business, phone from leads where id = ${id}`;
-    const r = await bookReminder({ leadId: id, at: when.at, to: values.remind, business: String(lead?.business || ''), phone: lead?.phone ?? null, what: what.text || '' });
+    const [lead] = await sql`select ref, business, phone from leads where id = ${id}`;
+    const r = await bookReminder({
+      leadId: id,
+      ref: String(lead?.ref || ''),
+      at: when.at,
+      to: values.remind,
+      business: String(lead?.business || ''),
+      phone: lead?.phone ?? null,
+      what: what.text || '',
+    });
     reminder = r.booked ? `A reminder text goes to ${showPhone(tenDigits(values.remind) || '')} at that time.` : r.why || '';
   }
   revalidatePath('/', 'layout');
@@ -270,4 +280,59 @@ export async function sendChangedSamples(_prev, form) {
   if (done.length) await addNote(leadId, `Changed flyer${urls.length > 1 ? 's' : ''} sent to them by ${done.join(' and ')} (Priority Leads).`, { by });
   revalidatePath('/priority');
   return { ok: done.length > 0, done, error: problems.join(' ') };
+}
+
+/** The cookie that keeps "English only" on for this browser. */
+const ENGLISH_ONLY = 'pl_english';
+
+/** Turns "English only" on Priority Leads on or off, for this browser (kept a year). @param {FormData} form */
+export async function setEnglishOnly(form) {
+  if (await notSales()) return;
+  const jar = await cookies();
+  if (form.get('on') === '1') jar.set(ENGLISH_ONLY, '1', { path: '/', maxAge: 365 * 86_400, sameSite: 'lax', httpOnly: true, secure: process.env.NODE_ENV === 'production' });
+  else jar.delete(ENGLISH_ONLY);
+  revalidatePath('/priority');
+}
+
+/**
+ * "Not interested MISSED BY BOT" (Thomas, 2026-12-17): the lead told the bot no, but the bot never
+ * marked them, so they reached this queue. Marks them Not interested (the Messages button's own rules,
+ * lib/notInterested.js) and keeps the whole conversation as it is now (table bot_misses), to improve
+ * the bot with; listed on the Training page.
+ * @param {unknown} _prev @param {FormData} form
+ */
+export async function missedByBot(_prev, form) {
+  const no = await notSales();
+  if (no) return { error: no };
+  const id = Number(form.get('lead_id'));
+  if (!Number.isInteger(id) || id < 1) return { error: 'This lead could not be found. Reload the page.' };
+  const guard = await leadGuard(id, { call: false });
+  if (guard) return { error: guard };
+  const by = await who();
+  const [lead] = await sql`select business, phone from leads where id = ${id}`;
+  if (!lead) return { error: 'This lead could not be found. Reload the page.' };
+  const phone = tenDigits(lead.phone) || '';
+  const texts = phone
+    ? await sql`select direction, left(body, 1000) as body, created_at from texts where phone = ${phone} order by created_at, id limit 80`
+    : await sql`select direction, left(body, 1000) as body, created_at from texts where lead_id = ${id} order by created_at, id limit 80`;
+  const kept = texts.map((/** @type {any} */ t) => [String(t.direction), String(t.body), new Date(t.created_at).toISOString()]);
+  const res = await markNotInterested(id, by);
+  if (res === 'kept') return { error: 'This lead is Sold or Do not contact, so it was left as it is.' };
+  await sql`insert into bot_misses (lead_id, business, texts, marked_by) values (${id}, ${String(lead.business || '')}, ${sql.json(kept)}, ${by})
+            on conflict (lead_id) do update set texts = excluded.texts, marked_by = excluded.marked_by, created_at = now()`;
+  await addTag(id, 'missed-by-bot', { by });
+  await addNote(id, `Not interested, missed by the bot (marked by ${by} on Priority Leads). The conversation is kept on the Training page to improve the bot.`, { by });
+  return { ok: true, texts: kept.length };
+}
+
+/** Undo of "Not interested MISSED BY BOT": the mark and the kept conversation both go. @param {FormData} form */
+export async function undoMissedByBot(form) {
+  if (await notSales()) return;
+  const id = Number(form.get('lead_id'));
+  if (!Number.isInteger(id) || id < 1) return;
+  const by = await who();
+  await sql`delete from bot_misses where lead_id = ${id}`;
+  await removeTag(id, 'missed-by-bot');
+  await unmarkNotInterested(id, by, { why: `"Not interested, missed by the bot" taken back by ${by}.` });
+  revalidatePath('/priority');
 }
