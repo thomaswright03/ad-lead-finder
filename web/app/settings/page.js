@@ -47,7 +47,13 @@ const TOUCH_WORDS = {
 // (Project > Settings > Environment Variables), for whoever does it.
 /** @type {[() => boolean, string, string, string, string][]} */
 const SETUP = [
-  [twilioOn, 'Texting', 'Texts can go out.', 'Texts cannot go out yet: add the Twilio account details', 'TWILIO_ACCOUNT_SID, TWILIO_AUTH_TOKEN, TWILIO_FROM'],
+  [
+    twilioOn,
+    'Texting',
+    'Texts can go out.',
+    'Texts cannot go out yet: add the Twilio account details (or the Telnyx ones with TEXT_PROVIDER=telnyx)',
+    'TWILIO_ACCOUNT_SID, TWILIO_AUTH_TOKEN, TWILIO_FROM (or TELNYX_API_KEY, TELNYX_FROM, TELNYX_PUBLIC_KEY)',
+  ],
   [
     mailOn,
     'Emails to you',

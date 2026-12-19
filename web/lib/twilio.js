@@ -1,11 +1,16 @@
 import { createHmac, timingSafeEqual } from 'node:crypto';
 import { appUrl } from './urls';
+import { sendTelnyx, telnyxOn } from './telnyx';
 
 // Texting through your own Twilio number. Settings (real environment variables, never in code):
 //   TWILIO_ACCOUNT_SID, TWILIO_AUTH_TOKEN   from the Twilio console
 //   TWILIO_FROM                             your approved number (+16025550123) or a Messaging Service id (MG...)
 // Without all three, the texting box is hidden and nothing is sent.
-export const twilioOn = () => Boolean(process.env.TWILIO_ACCOUNT_SID && process.env.TWILIO_AUTH_TOKEN && process.env.TWILIO_FROM);
+// TEXT_PROVIDER=telnyx sends and receives through Telnyx instead (lib/telnyx.js); the name stays
+// twilioOn because it means "texting is set up" everywhere it is used.
+export const twilioOn = () => telnyxOn() || Boolean(process.env.TWILIO_ACCOUNT_SID && process.env.TWILIO_AUTH_TOKEN && process.env.TWILIO_FROM);
+/** Which company texts go through right now: 'telnyx' or 'twilio'. */
+export const textProvider = () => (telnyxOn() ? 'telnyx' : 'twilio');
 
 /** "602-555-0123" or "+1 (602) 555-0123" -> "6025550123"; anything else -> null. */
 export function tenDigits(phone) {
@@ -43,6 +48,7 @@ const TWILIO_TIMEOUT_MS = 10_000;
 export async function sendSms(to, body, post = fetch, pictures = []) {
   const digits = tenDigits(to);
   if (!digits) throw new Error('That phone number is not a 10-digit US number.');
+  if (telnyxOn()) return sendTelnyx(digits, smsPlain(body), post, pictures, process.env.TELNYX_WEBHOOK_URL || `${appUrl({ self: true })}/api/telnyx`);
   const from = process.env.TWILIO_FROM || '';
   const form = new URLSearchParams({ To: `+1${digits}`, Body: smsPlain(body) });
   form.set(from.startsWith('MG') ? 'MessagingServiceSid' : 'From', from);
@@ -91,12 +97,14 @@ const MAX_PICTURE = 5 * 1024 * 1024;
  * the reason when it returns null, and `wait` says whether trying again later could help.
  * @param {string} url
  */
-export async function fetchMedia(url, get = fetch, why = (/** @type {{ reason: string, wait: boolean }} */ _r) => {}, timeoutMs = 15_000) {
-  if (!/^https:\/\/api\.twilio\.com\//.test(String(url || ''))) return (why({ reason: 'not a Twilio address', wait: false }), null);
+export async function fetchMedia(url, get = fetch, why = (/** @type {{ reason: string, wait: boolean }} */ _r) => {}, timeoutMs = 15_000, open = false) {
+  // `open`: a picture from a signed Telnyx webhook, at a public https address: fetched with no password.
+  const twilioUrl = /^https:\/\/api\.twilio\.com\//.test(String(url || ''));
+  if (!twilioUrl && !(open && /^https:\/\//.test(String(url || '')))) return (why({ reason: 'not a Twilio address', wait: false }), null);
   try {
     const sid = process.env.TWILIO_ACCOUNT_SID;
     const res = await get(url, {
-      headers: { authorization: `Basic ${Buffer.from(`${sid}:${process.env.TWILIO_AUTH_TOKEN}`).toString('base64')}` },
+      ...(twilioUrl && { headers: { authorization: `Basic ${Buffer.from(`${sid}:${process.env.TWILIO_AUTH_TOKEN}`).toString('base64')}` } }),
       signal: AbortSignal.timeout(timeoutMs),
     });
     let type = String(res.headers.get('content-type') || '')
@@ -128,12 +136,12 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
  * (Thomas, 2026-12-15). Each failed try is logged with its reason.
  * @param {string} url
  */
-export async function fetchMediaPatiently(url, { pauses = [1000, 2000, 3000], deadline = Date.now() + 11_000, get = fetch, wait = sleep } = {}) {
+export async function fetchMediaPatiently(url, { pauses = [1000, 2000, 3000], deadline = Date.now() + 11_000, get = fetch, wait = sleep, open = false } = {}) {
   for (let i = 0; ; i += 1) {
     const left = deadline - Date.now();
     /** @type {{ reason: string, wait: boolean }} */
     let failed = { reason: 'out of time', wait: false };
-    const pic = left > 500 ? await fetchMedia(url, get, (r) => (failed = r), Math.min(8_000, left)) : null;
+    const pic = left > 500 ? await fetchMedia(url, get, (r) => (failed = r), Math.min(8_000, left), open) : null;
     if (pic) {
       if (i) console.log(`texted picture downloaded on try ${i + 1}`);
       return pic;

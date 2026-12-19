@@ -110,9 +110,9 @@ test('before a first text: a landline is checked once, not texted, and its lead 
       cant: 'it is an office internet phone line, which usually cannot get texts',
     });
     assert.match(String(await badNumber(voip)), /office internet phone line/);
-    assert.deepEqual(await checkLineBeforeText(odd, { lookup: async () => ({ type: 'unknown', carrier: null }) }), { cant: 'Twilio could not confirm it is a cell phone' });
+    assert.deepEqual(await checkLineBeforeText(odd, { lookup: async () => ({ type: 'unknown', carrier: null }) }), { cant: 'the line check could not confirm it is a cell phone' });
     assert.deepEqual(await checkLineBeforeText(gv, { lookup: async () => ({ type: 'nonFixedVoip', carrier: 'Bandwidth' }) }), {
-      cant: 'Twilio could not confirm it is a cell phone',
+      cant: 'the line check could not confirm it is a cell phone',
     });
     assert.deepEqual(await numberFacts(gv), { cant: "Twilio's line check could not confirm it is a cell phone", line: 'nonFixedVoip', carrier: 'Bandwidth' });
     // A number already looked up before this rule (by the refill check, say) is judged by the new rule.

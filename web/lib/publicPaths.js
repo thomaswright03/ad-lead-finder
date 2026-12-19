@@ -12,6 +12,7 @@ const PUBLIC_EXACT = [
   '/admin', // the status page: its own login and cookie (lib/adminAuth.js)
   '/admins', // old address of /admin (redirect)
   '/api/watchdog', // one-time job token, or CRON_SECRET
+  '/api/telnyx', // Telnyx's Ed25519 signature (lib/telnyx.js)
   '/favicon.ico',
   '/icon.png',
   '/apple-icon.png',
