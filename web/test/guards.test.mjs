@@ -47,7 +47,7 @@ test('the proxy lets through only the public list without a sign-in cookie', () 
 // What counts as a check: the sign-in guards, the status page's own login, a webhook signature, a
 // one-time job token or a signed link token.
 const GUARD =
-  /\b(requireAuth|requireOwner|requireAdmin|acting|salesAway|salesRefused|leadGuard|needsYouGuard|isAdmin|spendBotToken|verifyWebhook|validSignature|fromTwilio|sameSecret)\s*\(|\bsession\(\)|\bpersonBy(Setup|Reset)Token\(|\bunsubscribe\w*\(/;
+  /\b(requireAuth|requireOwner|requireAdmin|acting|salesAway|salesRefused|leadGuard|needsYouGuard|isAdmin|spendBotToken|verifyWebhook|validSignature|validTelnyxSignature|fromTwilio|sameSecret)\s*\(|\bsession\(\)|\bpersonBy(Setup|Reset)Token\(|\bunsubscribe\w*\(/;
 
 test('every page and route that is not public checks the sign-in itself', () => {
   const files = walk(join(root, 'app')).filter((f) => /[\\/](page|route)\.js$/.test(f));

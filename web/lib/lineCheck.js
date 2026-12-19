@@ -2,6 +2,7 @@ import { sql } from './db';
 import { textFailed } from './textFail';
 import { logged } from './log.js';
 import { failWhy } from './textStatus';
+import { lookupTelnyx, telnyxKey } from './telnyx';
 
 // "Can this number get texts?" asked before the first text, not learned from a failed one
 // (Thomas, 2026-12-11). Twilio Lookup's Line Type Intelligence says whether a number is a cell
@@ -72,7 +73,7 @@ const WHY = {
   lookup_landline: 'it is a landline',
   lookup_invalid: 'it is not a real phone number',
   lookup_voip: 'it is an office internet phone line, which usually cannot get texts',
-  lookup_other: 'Twilio could not confirm it is a cell phone',
+  lookup_other: 'the line check could not confirm it is a cell phone',
 };
 
 /**
@@ -84,7 +85,7 @@ export const lineSaid = (type, carrier) => (type ? `${lineLabel(type)}${carrier 
 
 /** Said when the check could not be done: the text waits. */
 export const LINE_CHECK_HELD =
-  "Not sent yet: Twilio's check of whether this number can get texts did not answer. Nothing goes to a number until it is confirmed a cell phone; try again in a few minutes.";
+  'Not sent yet: the check of whether this number can get texts did not answer. Nothing goes to a number until it is confirmed a cell phone; try again in a few minutes.';
 
 /** What a line type is called on screen. @param {string | null | undefined} type */
 export function lineLabel(type) {
@@ -130,6 +131,15 @@ export function freeLineAnswer(phone) {
 export async function lookupLine(phone, get = fetch) {
   const free = freeLineAnswer(phone);
   if (free) return free;
+  // With a Telnyx key the check is Telnyx's (about $0.004 a cell number, half of Twilio's $0.008;
+  // Thomas, 2026-12-19), whichever company the texts go through. LINE_CHECK=twilio keeps Twilio's.
+  if (
+    telnyxKey() &&
+    String(process.env.LINE_CHECK || '')
+      .trim()
+      .toLowerCase() !== 'twilio'
+  )
+    return lookupTelnyx(phone, get);
   const sid = process.env.TWILIO_ACCOUNT_SID;
   const token = process.env.TWILIO_AUTH_TOKEN;
   if (!sid || !token) return null;

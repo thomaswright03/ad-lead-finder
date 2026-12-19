@@ -4,6 +4,7 @@ import { ensureSchema } from './schema';
 import { appRows, assemble, databaseRows, emailWebhookState, leadEmailsState, otherAppUrl, plainError, remoteRows } from './statusCore';
 import { paused } from './settings';
 import { twilioOn } from './twilio';
+import { telnyxAccount, telnyxOn } from './telnyx';
 import { logged } from './log.js';
 
 // The calling app's half of /admin: the checks only this app can make. The shared rows come from
@@ -12,6 +13,7 @@ const SITE = () => otherAppUrl(process.env.SITE_URL, 'https://wrightaisolutions.
 
 /** What Twilio says about the account: read-only, sends nothing. */
 async function twilioAccount() {
+  if (telnyxOn()) return telnyxAccount(); // TEXT_PROVIDER=telnyx: the texting account is Telnyx's
   if (!twilioOn()) return { status: 'down', detail: 'TWILIO_ACCOUNT_SID, TWILIO_AUTH_TOKEN or TWILIO_FROM is missing, so no texts can go out.' };
   const sid = process.env.TWILIO_ACCOUNT_SID;
   let res;

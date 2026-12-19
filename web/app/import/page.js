@@ -13,15 +13,16 @@ import { seenLevel } from '@/lib/access';
 import { redirect } from 'next/navigation';
 import { fmtTime, safe } from '@/lib/db';
 import { logged } from '@/lib/log';
+import { telnyxOn } from '@/lib/telnyx';
 
 export const dynamic = 'force-dynamic';
 export const metadata = { title: 'Import leads' };
 
 const STATUS = { new: 'Reading…', done: 'Added', failed: 'Not added' };
 
-// The app's own number, when TWILIO_FROM is a number (not a Messaging Service id).
+// The app's own number, when TWILIO_FROM is a number (not a Messaging Service id), or Telnyx's.
 function appNumber() {
-  const m = String(process.env.TWILIO_FROM || '')
+  const m = String((telnyxOn() && process.env.TELNYX_FROM) || process.env.TWILIO_FROM || '')
     .replace(/\D/g, '')
     .match(/^1?(\d{10})$/);
   return m ? `(${m[1].slice(0, 3)}) ${m[1].slice(3, 6)}-${m[1].slice(6)}` : "the app's texting number";

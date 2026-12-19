@@ -2,6 +2,7 @@ import { sql } from './db';
 import { logged } from './log';
 import { nameKey } from './payoutRules';
 import { bookingRefusal, reminderText } from './priorityRules';
+import { telnyxOn } from './telnyx';
 import { tenDigits } from './twilio';
 import { appUrl } from './urls';
 
@@ -20,8 +21,9 @@ export function bookingService() {
   return from.startsWith('MG') ? from : '';
 }
 
-/** Whether a reminder text can be booked at all (Twilio set up with a Messaging Service). */
-export const remindersOn = () => Boolean(process.env.TWILIO_ACCOUNT_SID && process.env.TWILIO_AUTH_TOKEN && bookingService());
+/** Whether a reminder text can be booked at all (Twilio set up with a Messaging Service). Not once
+ *  texts go through Telnyx (TEXT_PROVIDER=telnyx): the number has moved there, so Twilio can't send them. */
+export const remindersOn = () => !telnyxOn() && Boolean(process.env.TWILIO_ACCOUNT_SID && process.env.TWILIO_AUTH_TOKEN && bookingService());
 
 /** The phone a person's reminders go to: what they typed last time, else their profile's. @param {string} by */
 export async function reminderPhone(by) {
