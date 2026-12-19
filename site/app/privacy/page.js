@@ -83,7 +83,7 @@ export default function Privacy() {
         <li>Vercel (website hosting) and Neon (database)</li>
         <li>Stripe (payments)</li>
         <li>Resend (email delivery)</li>
-        <li>Twilio (text messages)</li>
+        <li>Twilio and Telnyx (text messages and phone line checks)</li>
         <li>GitHub (runs the automated jobs that make flyers and prepare messages, and holds encrypted backup copies of our database)</li>
         <li>Anthropic (AI writing, as described above)</li>
       </ul>
