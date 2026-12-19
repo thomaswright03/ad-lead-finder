@@ -1,18 +1,18 @@
 // Auto "I know them" (Thomas, 2026-12-12): the rules on their own, with no database, so a test can
 // check every minute of the day. lib/autoKnow.js does the sending.
 //
-// Twelve one-hour windows in Phoenix time: 8:00 to 8:59 AM, then 9:01 to 9:59, 10:01 to 10:59 and so
-// on, the last 7:01 to 7:59 PM. In each window the bot sends one "I know them" first text every five
-// minutes (8:00, 8:05, ... or 9:01, 9:06, ...) until it has sent 10 in that window. In the last three
-// minutes (:57 to :59) it checks, and sends at once however many are still missing to make 10.
+// Since 2026-12-19 (Thomas, after the second Neon shutoff): once a day, 100 first texts starting at
+// 3 PM Phoenix time, 10 every 5 minutes (3:00, 3:05 ... 3:45), so the database wakes for about an hour a
+// day instead of all day. 3 PM got the most real conversations of any hour in the 12-11..12-17 texts
+// (35% kept talking past the second text). Each 5-minute step is claimed once, and a step that starts
+// late still sends: any step in 3:00-3:59 sends what is missing, at most 10 at a time.
 // Only the bot's own sends count: an "I know them" tapped by a person is not one of the 10.
 
 export const AUTO_KEY = 'auto_know';
-export const AUTO_PER_WINDOW = 10;
+export const AUTO_PER_WINDOW = 100; // a day, all in the 3 PM hour
+export const AUTO_PER_STEP = 10;
 export const AUTO_EVERY_MIN = 5;
-export const AUTO_TOPUP_FROM = 57; // the last three minutes: :57, :58, :59
-export const FIRST_HOUR = 8; // 8 AM
-export const LAST_HOUR = 19; // the 7:01 to 7:59 PM window
+export const SEND_HOUR = 15; // 3 PM Phoenix
 /** Who the bot's sends are from, on the text and the lead's history. Starts with "Bot", so the lead gets no owner. */
 export const AUTO_BY = 'Bot (auto I know them)';
 /** The text campaign the bot's own sends use (Thomas, 2026-12-16: Facebook Campaign 5.0, the same as 3.0 with its own funnel; 12-14 5:45 PM: 3.0, three sample
@@ -38,46 +38,33 @@ export function phoenixClock(now) {
   return { day: `${parts.year}-${parts.month}-${parts.day}`, hour: Number(parts.hour), minute: Number(parts.minute) };
 }
 
-/** The first minute of the window of this hour: 8:00 for 8 AM, :01 for every later one. @param {number} hour */
-export const windowStartMinute = (hour) => (hour === FIRST_HOUR ? 0 : 1);
-
 /**
  * What the bot should do at this moment.
- *   { kind: 'none', why }                        outside every window (before 8, after 7:59 PM, or 9:00, 10:00 ...)
- *   { kind: 'pace', slot, start }                a five-minute step: one send if fewer than 10 went this window
- *   { kind: 'topup', slot, start }               the last three minutes: send what is missing to make 10
- * `slot` names the step, so two callers at the same moment never both send for it (lib/autoKnow.js).
- * Slots sort in time order as text. `start` is when the window began (a Date), for counting its sends.
+ *   { kind: 'none', why }             outside 3:00-3:59 PM Phoenix time
+ *   { kind: 'batch', slot, start }    a 5-minute step: up to 10 of the day's 100
+ * `slot` names the step, so two callers in the same step never both send (lib/autoKnow.js).
+ * Slots sort in time order as text. `start` is 3:00 PM that day (a Date), for counting the day's sends.
  * @param {Date} now
  */
 export function autoStep(now) {
   const { day, hour, minute } = phoenixClock(now);
-  if (hour < FIRST_HOUR || hour > LAST_HOUR) return { kind: 'none', why: 'Outside 8 AM to 8 PM Phoenix time.' };
-  const first = windowStartMinute(hour);
-  if (minute < first) return { kind: 'none', why: 'Between two windows.' };
+  if (hour !== SEND_HOUR) return { kind: 'none', why: 'Auto Send runs once a day, 3 PM to 4 PM Phoenix time.' };
   const hh = String(hour).padStart(2, '0');
   // Phoenix has no daylight saving time: always UTC-7.
-  const start = new Date(`${day}T${hh}:${String(first).padStart(2, '0')}:00-07:00`);
-  if (minute >= AUTO_TOPUP_FROM) return { kind: 'topup', slot: `${day}T${hh}:t`, start };
-  const step = Math.floor((minute - first) / AUTO_EVERY_MIN);
-  return { kind: 'pace', slot: `${day}T${hh}:p${String(step).padStart(2, '0')}`, start };
+  const start = new Date(`${day}T${hh}:00:00-07:00`);
+  const step = Math.floor(minute / AUTO_EVERY_MIN);
+  return { kind: 'batch', slot: `${day}T${hh}:s${String(step).padStart(2, '0')}`, start };
 }
 
-/** How many to send now, given the step and how many the bot already sent this window. @param {{ kind: string }} step @param {number} sent */
+/** How many to send now, given the step and how many the bot already sent today. @param {{ kind: string }} step @param {number} sent */
 export function howMany(step, sent) {
-  const missing = Math.max(0, AUTO_PER_WINDOW - sent);
-  if (step.kind === 'topup') return missing;
-  if (step.kind === 'pace') return Math.min(1, missing);
-  return 0;
+  return step.kind === 'batch' ? Math.min(AUTO_PER_STEP, Math.max(0, AUTO_PER_WINDOW - sent)) : 0;
 }
 
-/** The step times of a day, as "H:MM" in Phoenix time, for the Settings page and the test. */
+/** The step times of a day, as "H:MM" in Phoenix time, for the test. */
 export function stepTimes() {
   /** @type {string[]} */
   const out = [];
-  for (let h = FIRST_HOUR; h <= LAST_HOUR; h++) {
-    for (let m = windowStartMinute(h); m < AUTO_TOPUP_FROM; m += AUTO_EVERY_MIN) out.push(`${h}:${String(m).padStart(2, '0')}`);
-    out.push(`${h}:${AUTO_TOPUP_FROM}`);
-  }
+  for (let m = 0; m < 60; m += AUTO_EVERY_MIN) out.push(`${SEND_HOUR}:${String(m).padStart(2, '0')}`);
   return out;
 }

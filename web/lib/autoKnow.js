@@ -11,10 +11,10 @@ import { paused } from './settings';
 import { liveFacebookPicture } from './adPicture';
 import { AUTO_BY, AUTO_CAMPAIGN, AUTO_KEY, autoOnValue, autoStep, howMany } from './autoKnowRules.js';
 
-// Auto "I know them" (Thomas, 2026-12-12): the bot presses "I know them" by itself, one lead every five
-// minutes, 10 an hour, 8 AM to 8 PM Phoenix time (the windows and steps: lib/autoKnowRules.js). A
-// scheduled job in the public repository thomaswright03/ad-lead-search calls /api/bot/know-auto at
-// each step (leadfinder/autoknow.py); this file decides and sends.
+// Auto "I know them" (Thomas, 2026-12-12): the bot presses "I know them" by itself, 100 a day starting
+// at 3 PM Phoenix time, 10 every 5 minutes (since 2026-12-19; the rules: lib/autoKnowRules.js). A
+// scheduled job in the public repository thomaswright03/ad-lead-search calls /api/bot/know-auto at each
+// step (leadfinder/autoknow.py); this file decides and sends.
 //
 // It picks leads the way the owner would from the top of Call today: call leads nobody has called or
 // texted yet (status new), in Call today's order, that are in Call today (not on the Do Not Call
@@ -128,16 +128,14 @@ export async function autoKnowStep({ now = new Date(), send } = {}) {
   if (step.kind === 'none' || !step.slot || !step.start) return { on: true, kind: 'none', why: step.why };
   const before = await autoSentSince(step.start);
   const want = howMany(step, before);
-  if (!want) return { on: true, kind: step.kind, window_sent: before, sent: 0, why: '10 already went out this hour.' };
+  if (!want) return { on: true, kind: step.kind, window_sent: before, sent: 0, why: 'The day\'s 100 already went out.' };
   if (!(await claim(step.slot))) return { on: true, kind: step.kind, window_sent: before, sent: 0, why: 'This step was already done.' };
   const out = await sendSome(want, now, { send });
   const why = out.capped
     ? "The day's limit on first texts is reached (Settings > Text scripts)."
     : out.sent < want
       ? 'Not enough leads could be texted right now.'
-      : step.kind === 'topup'
-        ? 'Topped up to 10 for this hour.'
-        : 'Sent one.';
+      : `Sent ${out.sent}.`;
   return { on: true, kind: step.kind, window_sent: before + out.sent, sent: out.sent, skipped: out.skipped, capped: out.capped, why };
 }
 
