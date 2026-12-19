@@ -18,7 +18,7 @@ import { personSteppedIn } from './stepIn';
 import { markNotInterested, unmarkNotInterested } from './notInterested';
 import { bookReminder, keepReminderPhone } from './callBackText';
 import { showPhone } from './profileRules';
-import { callBackWords, phoenixDay, readCallBack, readWhatHappened } from './priorityRules';
+import { callBackWords, phoenixDay, readCallBack, readWhatHappened, resendText } from './priorityRules';
 import { sampleUrl } from './samples';
 import { PAUSED_WORDS, paused } from './settings';
 import { addNote, addTag, PAUSED_TAG, removeTag, tagsOf } from './tags';
@@ -335,4 +335,32 @@ export async function undoMissedByBot(form) {
   await removeTag(id, 'missed-by-bot');
   await unmarkNotInterested(id, by, { why: `"Not interested, missed by the bot" taken back by ${by}.` });
   revalidatePath('/priority');
+}
+
+/**
+ * "Send the samples again" (Thomas, 2026-12-18): on the phone, they can't find the samples, so the bot
+ * texts the same samples again (with any change made to them). Sent as the bot's own text (like a bot
+ * draft someone pressed Send on), so it does not count as a person stepping in. Their texting hours apply.
+ * @param {unknown} _prev @param {FormData} form
+ */
+export async function resendSamples(_prev, form) {
+  const no = await notSales();
+  if (no) return { error: no };
+  const leadId = Number(form.get('lead_id'));
+  const guard = await leadGuard(leadId);
+  if (guard) return { error: guard };
+  const rows = await sql`select f.n, f.token, l.phone,
+                           (select e.id from flyer_edits e where e.lead_id = f.lead_id and e.n = f.n and e.status in ('done', 'undone') order by e.id desc limit 1) as version
+                         from sample_flyers f join leads l on l.id = f.lead_id where f.lead_id = ${leadId} order by f.n`;
+  if (!rows.length) return { error: 'They have no samples to send.' };
+  const phone = tenDigits(rows[0].phone) || '';
+  const late = !(await isTestPhone(phone)) ? quietHoursRefusal(rows[0].phone) : '';
+  if (late) return { error: late };
+  const urls = rows.map((/** @type {any} */ r) => withVersion(sampleUrl(String(r.token)), r.version ? Number(r.version) : undefined));
+  const by = await who();
+  const res = await deliver(leadId, resendText(urls.length), { by: `Bot, sent by ${by}`, pictures: urls });
+  if (!(/** @type {any} */ (res).ok)) return { error: String(/** @type {any} */ (res).error || 'The text did not go out.') };
+  await addNote(leadId, `Samples sent again by text (Priority Leads).`, { by });
+  revalidatePath('/priority');
+  return { ok: true, count: urls.length };
 }

@@ -2,6 +2,7 @@ import Link from 'next/link';
 import Nav from '@/components/Nav';
 import LeadTime from '@/components/LeadTime';
 import MissedByBot from '@/components/MissedByBot';
+import ResendSamples from '@/components/ResendSamples';
 import PinLead from '@/components/PinLead';
 import PriorityOutcome from '@/components/PriorityOutcome';
 import ScrollEnd from '@/components/ScrollEnd';
@@ -100,6 +101,8 @@ export default async function PriorityPage({ searchParams }) {
   const edits = kept.length ? await sql`select id, n, status, asked_at from flyer_edits where lead_id = ${lead.id} order by id desc limit 6` : [];
   const versionOf = (/** @type {number} */ n) => edits.find((/** @type {any} */ e) => Number(e.n) === n && ['done', 'undone'].includes(e.status))?.id;
   const samples = kept.map((/** @type {any} */ r) => ({ n: Number(r.n), url: withVersion(sampleUrl(String(r.token)), versionOf(Number(r.n))) }));
+  // Every sample they were sent (some older ones have no clean copy), for "Send the samples again".
+  const [{ sent: sampleCount = 0 } = {}] = lead ? await sql`select count(*)::int as sent from sample_flyers where lead_id = ${lead.id}` : [];
   const changing = edits.some((/** @type {any} */ e) => isBusy(e));
   const code = lead ? (await codeOf(await who()).catch(() => null)) || CODE : CODE;
   const scripts = lead ? await emailTemplates().catch(() => EMAIL_TEMPLATES) : EMAIL_TEMPLATES;
@@ -290,6 +293,7 @@ export default async function PriorityPage({ searchParams }) {
                   Open in Messages
                 </Link>
               </div>
+              {sampleCount > 0 && <ResendSamples key={`r${lead.id}`} leadId={Number(lead.id)} count={Number(sampleCount)} />}
               <div className="thread">
                 {!msgs.length && <p className="none">No texts with this number.</p>}
                 {msgs.map((/** @type {any} */ m) => {

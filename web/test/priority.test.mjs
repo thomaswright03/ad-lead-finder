@@ -169,3 +169,10 @@ test('the menu count picks the same leads as the Priority Leads page', { skip: !
     await sql.end();
   }
 });
+
+test('"Send the samples again" words', async () => {
+  const { resendText } = await import('../lib/priorityRules.js');
+  assert.equal(resendText(3), 'Here are the 3 flyers I made for you again.');
+  assert.equal(resendText(1), 'Here is the flyer I made for you again.');
+  assert.doesNotMatch(resendText(3) + resendText(1), /!/);
+});

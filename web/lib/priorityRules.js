@@ -148,3 +148,6 @@ export function reminderText({ business, phone, what, link }) {
   const short = note.length > 90 ? `${note.slice(0, 87)}...` : note;
   return smsPlain(`Call back now: ${business}${num}.${short ? ` ${short}` : ''} ${link}`);
 }
+
+/** The words the bot's "Send the samples again" text goes with (no exclamation points: the bot's wording rules). @param {number} k */
+export const resendText = (k) => (k > 1 ? `Here are the ${k} flyers I made for you again.` : 'Here is the flyer I made for you again.');
