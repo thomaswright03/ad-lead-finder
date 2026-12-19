@@ -31,7 +31,7 @@ jobs:
         run: |
           gh run download 50476666894 -R "$GITHUB_REPOSITORY" -D bk
           f=$(ls bk/*/*.gpg)
-          printf %s "$BACKUP_PASSPHRASE" | gpg --batch --pinentry-mode loopback --passphrase-fd 0 -o db.dump -d "$f" 2>/dev/null
+          printf %s "$BACKUP_PASSPHRASE" | gpg --batch --pinentry-mode loopback --passphrase-fd 0 -o db.dump -d "$f" 2>/dev/null; ls -l bk/*/ db.dump
           /usr/lib/postgresql/18/bin/pg_restore --no-owner --no-privileges -d postgresql://postgres:postgres@localhost:5432/restore db.dump 2>/dev/null || true
       - name: Replies by hour
         env: { PGURL: "postgresql://postgres:postgres@localhost:5432/restore" }
@@ -60,5 +60,7 @@ jobs:
             echo "select hr as phoenix_hour, count(*) as first_texts, sum(real_reply::int) as replied, round(100.0*avg(real_reply::int),1) as reply_pct, sum(kept_talking::int) as second_reply, round(100.0*avg(kept_talking::int),1) as kept_pct, sum(stopped::int) as stops, percentile_cont(0.5) within group (order by extract(epoch from first_in - at)/60) filter (where real_reply) as median_min_to_reply from ans group by hr order by hr;"
             echo "select dow as weekday_1mon, count(*) as first_texts, round(100.0*avg(real_reply::int),1) as reply_pct from ans group by dow order by dow;"
             echo "select extract(hour from created_at at time zone 'America/Phoenix')::int as hour_reply_arrived, count(*) as replies from texts where direction='in' and created_at > '2026-12-10' group by 1 order by 1;"
+            echo "select relname as table_name, pg_size_pretty(pg_total_relation_size(relid)) as size, n_live_tup as rows from pg_stat_user_tables order by pg_total_relation_size(relid) desc limit 15;"
+            echo "select pg_size_pretty(pg_database_size('restore')) as whole_db;"
           } > /tmp/all.sql
           /usr/lib/postgresql/18/bin/psql "$PGURL" -P pager=off -f /tmp/all.sql
