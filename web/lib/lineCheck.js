@@ -133,13 +133,17 @@ export async function lookupLine(phone, get = fetch) {
   if (free) return free;
   // With a Telnyx key the check is Telnyx's (about $0.004 a cell number, half of Twilio's $0.008;
   // Thomas, 2026-12-19), whichever company the texts go through. LINE_CHECK=twilio keeps Twilio's.
-  if (
+  // If Telnyx can't answer (no balance, account not upgraded yet, down), Twilio's check is asked instead,
+  // so first texts never wait on Telnyx (2026-12-19: the key was added before the account could pay).
+  const useTelnyx =
     telnyxKey() &&
     String(process.env.LINE_CHECK || '')
       .trim()
-      .toLowerCase() !== 'twilio'
-  )
-    return lookupTelnyx(phone, get);
+      .toLowerCase() !== 'twilio';
+  if (useTelnyx) {
+    const found = await lookupTelnyx(phone, get);
+    if (found) return found;
+  }
   const sid = process.env.TWILIO_ACCOUNT_SID;
   const token = process.env.TWILIO_AUTH_TOKEN;
   if (!sid || !token) return null;
