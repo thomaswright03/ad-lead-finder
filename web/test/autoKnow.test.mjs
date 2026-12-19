@@ -61,9 +61,10 @@ test('auto "I know them" sends as the bot, off by default, counts only its own, 
   const tag = `autoknow-${Date.now()}`;
   const end = String(Date.now()).slice(-3);
   const sent = [];
+  let sids = 0; // never reused, also after `sent` is emptied
   const send = async (/** @type {string} */ to, /** @type {string} */ body, /** @type {any} */ _post, /** @type {string[]} */ pictures) => {
     sent.push({ to, body, pictures });
-    return { sid: `SM${tag}${sent.length}`, status: 'queued' };
+    return { sid: `SM${tag}${++sids}`, status: 'queued' };
   };
   const day = '2026-12-14';
   try {
