@@ -128,7 +128,7 @@ export async function autoKnowStep({ now = new Date(), send } = {}) {
   if (step.kind === 'none' || !step.slot || !step.start) return { on: true, kind: 'none', why: step.why };
   const before = await autoSentSince(step.start);
   const want = howMany(step, before);
-  if (!want) return { on: true, kind: step.kind, window_sent: before, sent: 0, why: 'The day\'s 100 already went out.' };
+  if (!want) return { on: true, kind: step.kind, window_sent: before, sent: 0, why: "The day's 100 already went out." };
   if (!(await claim(step.slot))) return { on: true, kind: step.kind, window_sent: before, sent: 0, why: 'This step was already done.' };
   const out = await sendSome(want, now, { send });
   const why = out.capped
