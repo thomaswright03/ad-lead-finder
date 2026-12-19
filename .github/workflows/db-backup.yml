@@ -76,7 +76,13 @@ jobs:
           # the same host without "-pooler".
           direct_url="${DATABASE_URL/-pooler./.}"
           dump_started=$(date -u +%Y-%m-%dT%H:%M:%SZ)
-          /usr/lib/postgresql/18/bin/pg_dump --format=custom --compress=9 --no-owner --no-privileges --dbname="$direct_url" --file="$file"
+          pip install -q --require-hashes -r requirements.txt
+          # Old pictures first, then a dump without picture data (Thomas, 2026-12-19: pictures were 95% of the
+          # database and the dump pulled them out of Neon every night). leadfinder/prune.py says what goes.
+          python -m leadfinder.prune
+          /usr/lib/postgresql/18/bin/pg_dump --format=custom --compress=9 --no-owner --no-privileges \
+            --exclude-table-data=lead_pictures --exclude-table-data=sample_flyers --exclude-table-data=text_media \
+            --dbname="$direct_url" --file="$file"
           /usr/lib/postgresql/18/bin/pg_restore --list "$file" > /dev/null   # the file opens and lists every table
           # The restore test: restore the copy into the scratch database and compare every table's
           # row count with the live database (read only). A failed check fails the run, so the owner

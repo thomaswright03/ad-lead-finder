@@ -102,6 +102,9 @@ def test_backup_restore_check():
     assert compare({"leads": 10}, {}) == ["leads: missing from the restored copy"]
     assert compare({"leads": 200}, {"leads": 2}) == ["leads: 2 rows restored, 200 live"]
     assert compare({"leads": 10}, {"leads": 11}) == ["leads: 11 rows restored, 10 live"]
+    # Picture tables are dumped without their rows (2026-12-19): empty is right, missing is not.
+    assert compare({"lead_pictures": 900, "text_media": 50}, {"lead_pictures": 0, "text_media": 0}) == []
+    assert compare({"sample_flyers": 9}, {}) == ["sample_flyers: missing from the restored copy"]
     detail = runs.describe("db-backup", "success", {"restore_ok": True, "rows": 1234, "tables": 20})[0]
     assert "restored into a scratch database" in detail and "1234 rows in 20 tables" in detail
     # Same counts, different contents: caught by the key tables' checksums.
