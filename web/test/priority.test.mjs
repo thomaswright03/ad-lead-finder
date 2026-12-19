@@ -61,9 +61,8 @@ test('a due call back goes above everyone, the oldest first; one set for later d
 test('who is on Priority Leads', () => {
   assert.equal(onPriority(lead(), now), true);
   assert.equal(onPriority(lead({ replies: 0 }), now), false);
-  // Only Facebook Campaign 3.0 and 5.0 conversations (Thomas, 2026-12-18).
-  assert.equal(onPriority(lead({ campaign: 'fbad3' }), now), true);
-  for (const campaign of [null, 'fbad', 'fbad2']) assert.equal(onPriority(lead({ campaign }), now), false, String(campaign));
+  // Only Facebook Campaign 5.0 conversations (Thomas, 2026-12-18).
+  for (const campaign of [null, 'fbad', 'fbad2', 'fbad3']) assert.equal(onPriority(lead({ campaign }), now), false, String(campaign));
   for (const status of ['sold', 'do_not_call', 'not_interested', 'bad_number']) assert.equal(onPriority(lead({ status }), now), false, status);
   for (const t of ['ai-opted-out', 'ai-closed', 'marked-not-interested']) assert.equal(onPriority(lead({ tags: [t] }), now), false, t);
   // Called since their last text: off, until they text again.
@@ -164,9 +163,16 @@ test('the menu count picks the same leads as the Priority Leads page', { skip: !
       .sort();
     const menu = (await priorityIdsByDatabase()).filter((id) => mine.has(id)).sort();
     assert.deepEqual(menu, page);
-    assert.deepEqual(page, [ids.never, ids.three, ids.after, ids.due, ids.missed].sort());
+    assert.deepEqual(page, [ids.never, ids.after, ids.due, ids.missed].sort());
   } finally {
     await sql`delete from leads where id in ${sql(Object.values(ids))}`;
     await sql.end();
   }
+});
+
+test('"Send the samples again" words', async () => {
+  const { resendText } = await import('../lib/priorityRules.js');
+  assert.equal(resendText(3), 'Here are the 3 flyers I made for you again.');
+  assert.equal(resendText(1), 'Here is the flyer I made for you again.');
+  assert.doesNotMatch(resendText(3) + resendText(1), /!/);
 });

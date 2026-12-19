@@ -307,3 +307,19 @@ dialog.pl-pop input[type='email'],
   gap: var(--space-2, 8px);
   flex-wrap: wrap;
 }
+
+/* "Send the samples again" under the texts' heading (Thomas, 2026-12-18). */
+.pl-resend {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding: 8px 14px;
+  border-bottom: 1px solid var(--line, rgba(127, 127, 127, 0.2));
+}
+.pl-resend .ok {
+  color: var(--good, #1a7f37);
+}
+.pl-resend .error {
+  color: var(--bad, #c62828);
+}
