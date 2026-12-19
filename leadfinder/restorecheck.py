@@ -29,6 +29,10 @@ log = logging.getLogger("leadfinder.restorecheck")
 # Rows a busy table may gain between the dump and the count (texts, bot drafts, job runs).
 GROWTH = 50
 
+# Pictures are left out of the nightly dump (Thomas, 2026-12-19: they were 95% of the database, and the dump
+# pulled them out of Neon every night), so these tables come back empty: only their presence is checked.
+PICTURE_TABLES = ("lead_pictures", "sample_flyers", "text_media")
+
 # The key tables, compared by content: (columns that never change once written, the time column).
 CHECKSUMS = {
     "orders": ("id, created_at, data->>'email', data->>'business', data->>'price', data->>'package'", "created_at"),
@@ -63,6 +67,8 @@ def compare(live: dict[str, int], copy: dict[str, int], live_sums: dict | None =
     for table, n in sorted(live.items()):
         if table not in copy:
             bad.append(f"{table}: missing from the restored copy")
+        elif table in PICTURE_TABLES:
+            continue
         elif copy[table] > n or n - copy[table] > GROWTH:
             bad.append(f"{table}: {copy[table]} rows restored, {n} live")
     return bad

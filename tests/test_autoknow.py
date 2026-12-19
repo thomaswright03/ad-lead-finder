@@ -1,54 +1,47 @@
-from datetime import UTC, datetime, timedelta
+from datetime import datetime, timedelta
 
-from leadfinder.autoknow import PHOENIX, knocks, next_knock, run
-
-
-def p(h, m, s=0, day=14):
-    return datetime(2026, 12, day, h, m, s, tzinfo=PHOENIX)
+from leadfinder.autoknow import PHOENIX, knocks, run, say
 
 
-def test_knocks_follow_thomas_windows():
-    ks = [k.strftime("%H:%M") for k in knocks(p(8, 0).date())]
-    assert ks[:3] == ["08:00", "08:05", "08:10"]
-    assert "08:55" in ks and "08:57" in ks and "08:58" in ks
-    assert "09:00" not in ks and "09:01" in ks and "09:56" in ks
-    assert ks[-2:] == ["19:57", "19:58"]
-    assert len(ks) == 12 * 14  # 12 five-minute steps and 2 top-up knocks an hour
+def p(h, m, s=0):
+    return datetime(2026, 12, 20, h, m, s, tzinfo=PHOENIX)
 
 
-def test_next_knock():
-    assert next_knock(p(7, 30)) == p(8, 0, 5)
-    assert next_knock(p(8, 0, 6)) == p(8, 5, 5)
-    assert next_knock(p(8, 58, 30)) == p(9, 1, 5)
-    assert next_knock(p(19, 59)) is None
-
-
-def test_a_run_stops_at_once_when_switched_off():
-    asked = []
-    sent = run("https://app", p(13, 0), now=lambda: p(7, 30), sleep=lambda s: None, ask=lambda app: asked.append(1) or {"on": False})
-    assert sent == 0 and asked == [1]
-
-
-def test_a_run_knocks_until_its_end_and_adds_up_the_sends():
-    clock = [p(7, 59)]
+def clocked(start):
+    clock = [start]
 
     def sleep(seconds):
         clock[0] += timedelta(seconds=seconds)
 
-    answers = []
-
-    def ask(app):
-        answers.append(clock[0])
-        return {"on": True, "sent": 1, "window_sent": 1, "why": "Sent one."}
-
-    sent = run("https://app", p(8, 20), now=lambda: clock[0], sleep=sleep, ask=ask)
-    # The start knock, then 8:00, 8:05, 8:10, 8:15 (8:20:05 is past the end).
-    assert [a.strftime("%H:%M") for a in answers] == ["07:59", "08:00", "08:05", "08:10", "08:15"]
-    assert sent == 5
-    assert clock[0].astimezone(UTC) < p(8, 20).astimezone(UTC)
+    return clock, (lambda: clock[0]), sleep
 
 
-def test_a_run_stops_when_the_app_does_not_answer_at_the_start():
+def test_knocks_3pm_every_5_minutes():
+    ks = [k.strftime("%H:%M") for k in knocks(p(8, 0).date())]
+    assert ks[0] == "15:00" and ks[-1] == "15:55" and len(ks) == 12
+
+
+def test_a_run_knocks_each_step_and_adds_up():
+    clock, now, sleep = clocked(p(14, 55))
     asked = []
-    assert run("https://app", p(13, 0), now=lambda: p(7, 30), sleep=lambda s: None, ask=lambda app: asked.append(1)) == 0
+    sent = run("https://app", now=now, sleep=sleep, ask=lambda app: asked.append(clock[0]) or {"on": True, "sent": 10, "window_sent": 10})
+    assert [a.strftime("%H:%M") for a in asked] == [k.strftime("%H:%M") for k in knocks(p(0, 0).date())]
+    assert sent == 120  # the app itself stops at 100; this only adds up what it says
+
+
+def test_a_late_run_catches_up_from_the_current_step():
+    clock, now, sleep = clocked(p(15, 22))
+    asked = []
+    run("https://app", now=now, sleep=sleep, ask=lambda app: asked.append(clock[0]) or {"on": True, "sent": 0})
+    assert asked[0].strftime("%H:%M") == "15:22" and asked[1].strftime("%H:%M") == "15:25" and len(asked) == 8
+
+
+def test_switched_off_stops_at_once():
+    clock, now, sleep = clocked(p(14, 55))
+    asked = []
+    assert run("https://app", now=now, sleep=sleep, ask=lambda app: asked.append(1) or {"on": False}) == 0
     assert asked == [1]
+
+
+def test_log_line_has_counts_only():
+    assert say({"why": "Sent 10.", "window_sent": 10, "skipped": 2}) == "Sent 10. · sent today by the bot: 10 · leads passed over: 2"

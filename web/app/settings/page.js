@@ -228,18 +228,16 @@ export default async function Settings({ searchParams }) {
             {autoCounts && (
               <>
                 {' '}
-                Sent by the bot {autoCounts.hour !== null ? `this hour: ${autoCounts.hour} of ${AUTO_PER_WINDOW}, ` : ''}today: {autoCounts.today}.
+                Sent by the bot today: {autoCounts.today} of {AUTO_PER_WINDOW}.
               </>
             )}
           </p>
           <p className="muted">
-            When on, the bot starts Facebook Campaign 3.0 (a picture of their own ad with &ldquo;Hey, is this your facebook ad?&rdquo;, or &ldquo;Hey, is this your Craigslist
-            ad?&rdquo; for a Craigslist lead) with one lead every 5 minutes until {AUTO_PER_WINDOW} have gone out in the hour. The hours are 8:00 to 8:59 AM, then 9:01 to 9:59,
-            10:01 to 10:59 and so on, the last 7:01 to 7:59 PM (Phoenix time). In the last 3 minutes of each hour it checks, and sends at once however many are missing to make{' '}
-            {AUTO_PER_WINDOW}. Only the bot&apos;s own sends count, not yours. It takes leads from the top of Call today that nobody has called or texted yet and that it has a
-            picture of their Facebook ad for (Craigslist leads always), and only ones it is 8 AM to 8 PM for. Everything the button checks still applies: Pause everything, Do Not
-            Call, stop requests, the line check and the first texts per day limit above ({AUTO_PER_WINDOW} an hour for 12 hours is 120, so raise that limit if you want every hour
-            filled). After you switch it on, it starts at the next start time of its job: 7:30 AM, 11:30 AM or 3:30 PM.
+            When on, the bot starts Facebook Campaign 5.0 (a picture of their own ad with &ldquo;Hey, is this your facebook ad?&rdquo;, or a Craigslist question for a Craigslist
+            lead) with {AUTO_PER_WINDOW} leads a day, starting at 3 PM (Phoenix time), 10 every 5 minutes, done by about 3:50. Only the bot&apos;s own sends count, not yours. It
+            takes leads from the top of Call today that nobody has called or texted yet and that it has a picture of their Facebook ad for (Craigslist leads always), and only ones
+            it is 8 AM to 8 PM for. Everything the button checks still applies: Pause everything, Do Not Call, stop requests, the line check and the first texts per day limit above
+            (keep it at {AUTO_PER_WINDOW} or more, or your own taps leave less room for these). The job can start a few minutes late; it catches up before 4 PM.
           </p>
           <AutoKnowSwitch on={autoOn} />
         </section>
