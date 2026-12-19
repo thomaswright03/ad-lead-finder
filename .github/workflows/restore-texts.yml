@@ -1,0 +1,47 @@
+name: Restore texts from Twilio (one time)
+
+# One time (2026-12-19): once this is merged and the calling app is deployed, asks the app to read back
+# from Twilio the texts lost when the database was rebuilt from the 3:30 AM backup
+# (web/app/api/bot/restore-texts). Runs only when this file changes on main. The log shows counts only.
+# Delete this file afterwards.
+on:
+  push:
+    branches: [main]
+    paths: [.github/workflows/restore-texts.yml]
+
+permissions:
+  contents: read
+
+jobs:
+  restore:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    env:
+      DATABASE_URL: ${{ secrets.DATABASE_URL }}
+      CALLING_APP_URL: https://lead-calls-parkless.vercel.app
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
+        with:
+          python-version: "3.12"
+      - run: pip install -q --require-hashes -r requirements.txt
+      - name: Wait for the app's new version, then restore
+        run: |
+          python - <<'PY'
+          import os, time, urllib.request, urllib.error
+          from leadfinder.pgstore import _open, database_url
+          from leadfinder.textbot import ask_app
+          app = os.environ["CALLING_APP_URL"]
+          for i in range(40):  # up to ~20 minutes for Vercel to deploy the merge
+              db = _open(database_url())
+              try:
+                  print(ask_app(db, app, "/api/bot/restore-texts", timeout=300))
+                  break
+              except urllib.error.HTTPError as e:
+                  print(f"app answered {e.code}, waiting for the new version")
+              finally:
+                  db.close()
+              time.sleep(30)
+          else:
+              raise SystemExit("the app never answered")
+          PY
