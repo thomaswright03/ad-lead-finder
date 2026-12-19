@@ -89,7 +89,7 @@ const STEPS = [
     sel: '.side-steps a.side-link[href="/priority"]',
     side: true,
     title: 'Priority Leads',
-    text: 'The Facebook Campaign 3.0 and 5.0 businesses that texted the bot, the most texts first, to call and close. Interested asks what happened and when to call back; at that time they come back to the top.',
+    text: 'The Facebook Campaign 5.0 businesses that texted the bot, the most texts first, to call and close. Interested asks what happened and when to call back; at that time they come back to the top.',
     only: ['owner', 'partner'],
   },
   {
