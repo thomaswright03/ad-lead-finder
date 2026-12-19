@@ -115,7 +115,8 @@ export default async function PriorityPage({ searchParams }) {
           <div>
             <h1>Priority Leads</h1>
             <p className="muted">
-              The leads who texted the bot, the most texts first. Call the one on top. A lead that texts again moves up, and a call back comes back to the top at its time.
+              The Facebook Campaign 3.0 and 5.0 leads who texted the bot, the most texts first. Call the one on top. A lead that texts again moves up, and a call back comes back to
+              the top at its time.
             </p>
           </div>
           <div className="pl-side">

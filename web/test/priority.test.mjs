@@ -15,7 +15,17 @@ import {
 
 // Priority Leads (Thomas, 2026-12-17): who is on it, in which order, and the Interested form's rules.
 const now = new Date('2026-12-17T20:00:00Z'); // 1 PM in Phoenix
-const lead = (o = {}) => ({ status: 'interested', tags: [], replies: 2, replied_at: '2026-12-17T18:00:00Z', called_at: null, last_call: null, call_back_at: null, ...o });
+const lead = (o = {}) => ({
+  campaign: 'fbad5',
+  status: 'interested',
+  tags: [],
+  replies: 2,
+  replied_at: '2026-12-17T18:00:00Z',
+  called_at: null,
+  last_call: null,
+  call_back_at: null,
+  ...o,
+});
 
 test('the most texts sent to the bot first: a lead going from 1 to 4 jumps above three leads with 3', () => {
   const rows = [
@@ -51,6 +61,9 @@ test('a due call back goes above everyone, the oldest first; one set for later d
 test('who is on Priority Leads', () => {
   assert.equal(onPriority(lead(), now), true);
   assert.equal(onPriority(lead({ replies: 0 }), now), false);
+  // Only Facebook Campaign 3.0 and 5.0 conversations (Thomas, 2026-12-18).
+  assert.equal(onPriority(lead({ campaign: 'fbad3' }), now), true);
+  for (const campaign of [null, 'fbad', 'fbad2']) assert.equal(onPriority(lead({ campaign }), now), false, String(campaign));
   for (const status of ['sold', 'do_not_call', 'not_interested', 'bad_number']) assert.equal(onPriority(lead({ status }), now), false, status);
   for (const t of ['ai-opted-out', 'ai-closed', 'marked-not-interested']) assert.equal(onPriority(lead({ tags: [t] }), now), false, t);
   // Called since their last text: off, until they text again.
@@ -113,14 +126,18 @@ test('the menu count picks the same leads as the Priority Leads page', { skip: !
   await ensureSchema();
   const { priorityLeads, priorityIdsByDatabase } = await import('../lib/priority.js');
   const stamp = String(Date.now()).slice(-6);
-  const lead = async (/** @type {string} */ name, /** @type {string} */ status = 'messaged') =>
-    Number((await sql`insert into leads (page_id, business, kind, status) values (${`prio-${name}-${stamp}`}, ${name}, 'message', ${status}) returning id`)[0].id);
+  const lead = async (/** @type {string} */ name, /** @type {string} */ status = 'messaged', /** @type {string | null} */ campaign = 'fbad5') =>
+    Number(
+      (await sql`insert into leads (page_id, business, kind, status, campaign) values (${`prio-${name}-${stamp}`}, ${name}, 'message', ${status}, ${campaign}) returning id`)[0].id,
+    );
   const text = (/** @type {number} */ id, /** @type {string} */ ago) =>
     sql`insert into texts (lead_id, phone, direction, body, created_at) values (${id}, '6020000000', 'in', 'hi', now() - ${ago}::interval)`;
   const call = (/** @type {number} */ id, /** @type {string} */ outcome, /** @type {string} */ ago) =>
     sql`insert into activities (lead_id, outcome, created_at) values (${id}, ${outcome}, now() - ${ago}::interval)`;
   const ids = {
     never: await lead('never called'),
+    three: await lead('campaign 3.0', 'messaged', 'fbad3'),
+    other: await lead('other campaign', 'messaged', null),
     after: await lead('texted after the call'),
     before: await lead('called after the text'),
     due: await lead('call back due'),
@@ -147,7 +164,7 @@ test('the menu count picks the same leads as the Priority Leads page', { skip: !
       .sort();
     const menu = (await priorityIdsByDatabase()).filter((id) => mine.has(id)).sort();
     assert.deepEqual(menu, page);
-    assert.deepEqual(page, [ids.never, ids.after, ids.due, ids.missed].sort());
+    assert.deepEqual(page, [ids.never, ids.three, ids.after, ids.due, ids.missed].sort());
   } finally {
     await sql`delete from leads where id in ${sql(Object.values(ids))}`;
     await sql.end();
