@@ -57,7 +57,7 @@ jobs:
           {
             cat /tmp/base.sql
             echo "select min(at) at time zone 'America/Phoenix' as first, max(at) at time zone 'America/Phoenix' as last, count(*) as first_texts, sum(real_reply::int) as replied, sum(stopped::int) as stops from ans;"
-            echo "select hr as phoenix_hour, count(*) as first_texts, sum(real_reply::int) as replied, round(100.0*avg(real_reply::int),1) as reply_pct, sum(kept_talking::int) as 2nd_reply, round(100.0*avg(kept_talking::int),1) as kept_pct, sum(stopped::int) as stops, percentile_cont(0.5) within group (order by extract(epoch from first_in - at)/60) filter (where real_reply) as median_min_to_reply from ans group by hr order by hr;"
+            echo "select hr as phoenix_hour, count(*) as first_texts, sum(real_reply::int) as replied, round(100.0*avg(real_reply::int),1) as reply_pct, sum(kept_talking::int) as second_reply, round(100.0*avg(kept_talking::int),1) as kept_pct, sum(stopped::int) as stops, percentile_cont(0.5) within group (order by extract(epoch from first_in - at)/60) filter (where real_reply) as median_min_to_reply from ans group by hr order by hr;"
             echo "select dow as weekday_1mon, count(*) as first_texts, round(100.0*avg(real_reply::int),1) as reply_pct from ans group by dow order by dow;"
             echo "select extract(hour from created_at at time zone 'America/Phoenix')::int as hour_reply_arrived, count(*) as replies from texts where direction='in' and created_at > '2026-12-10' group by 1 order by 1;"
           } > /tmp/all.sql
