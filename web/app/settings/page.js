@@ -127,8 +127,11 @@ export default async function Settings({ searchParams }) {
       <main id="main" tabIndex={-1}>
         <h1>Settings</h1>
         <p className="muted">
-          Only you (the owner) can see this page. Is everything working right now? Open the <Link href="/admin">status page</Link>. What changed lately is at the{' '}
-          <a href="#latest-update">bottom of this page</a>.
+          Only you (the owner) can see this page. Is everything working right now? Open the{' '}
+          <Link prefetch={false} href="/admin">
+            status page
+          </Link>
+          . What changed lately is at the <a href="#latest-update">bottom of this page</a>.
         </p>
 
         <section className="card" id="pause">
@@ -329,7 +332,11 @@ export default async function Settings({ searchParams }) {
           <h2>What partners did</h2>
           <p className="muted">
             The last 30 days: every time a partner opened everyone&apos;s payouts, stepped into the bot&apos;s texts or pressed Pause, and every call, text, import or note they
-            made on a lead. Make someone a partner on <Link href="/payouts">Payouts</Link> (Sign-in, share and access).
+            made on a lead. Make someone a partner on{' '}
+            <Link prefetch={false} href="/payouts">
+              Payouts
+            </Link>{' '}
+            (Sign-in, share and access).
           </p>
           {plog.length === 0 ? (
             <p className="muted">Nothing yet.</p>
@@ -346,7 +353,14 @@ export default async function Settings({ searchParams }) {
                       <td>
                         {r.lead_id ? (
                           <>
-                            {TOUCH_WORDS[r.what] || r.what} {r.lead_ref ? <Link href={`/leads/${r.lead_ref}`}>{r.business || 'a lead'}</Link> : r.business || 'a deleted lead'}
+                            {TOUCH_WORDS[r.what] || r.what}{' '}
+                            {r.lead_ref ? (
+                              <Link prefetch={false} href={`/leads/${r.lead_ref}`}>
+                                {r.business || 'a lead'}
+                              </Link>
+                            ) : (
+                              r.business || 'a deleted lead'
+                            )}
                           </>
                         ) : (
                           r.what

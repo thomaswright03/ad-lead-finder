@@ -299,7 +299,7 @@ export default async function TextsPage({ searchParams }) {
             {Object.entries(TABS)
               .filter(([key]) => !(sales && key === 'starred'))
               .map(([key, label]) => (
-                <Link key={key} href={href({ tab: key === 'all' ? '' : key, c: '' })} className={tab === key ? 'on' : ''}>
+                <Link prefetch={false} key={key} href={href({ tab: key === 'all' ? '' : key, c: '' })} className={tab === key ? 'on' : ''}>
                   {label}
                   {counts[key] ? <span className="count hot">{counts[key]}</span> : null}
                 </Link>
@@ -308,7 +308,14 @@ export default async function TextsPage({ searchParams }) {
           {/* First text, Order by text and Pay are one Messages place: each stage is a filter here, with its count. */}
           <nav className="stagebar" aria-label="Stage">
             {STAGES.map(([key, label, about, n]) => (
-              <Link key={key || 'all'} href={href({ step: key })} title={about} className={step === key ? 'on' : ''} aria-current={step === key ? 'true' : undefined}>
+              <Link
+                prefetch={false}
+                key={key || 'all'}
+                href={href({ step: key })}
+                title={about}
+                className={step === key ? 'on' : ''}
+                aria-current={step === key ? 'true' : undefined}
+              >
                 {label}
                 {n !== undefined && <span className="n">{n}</span>}
               </Link>
@@ -317,6 +324,7 @@ export default async function TextsPage({ searchParams }) {
           {/* Today and Priority rank (Thomas, 2026-12-16): their own row, so they are never scrolled out of sight. */}
           <nav className="stagebar stagebar-more" aria-label="Today and priority">
             <Link
+              prefetch={false}
               href={href({ when: todayOnly ? '' : 'today' })}
               title="Only the leads we texted today"
               className={todayOnly ? 'on' : ''}
@@ -325,7 +333,13 @@ export default async function TextsPage({ searchParams }) {
               Today
               <span className="n">{textedToday}</span>
             </Link>
-            <Link href={href({ sort: ranked ? '' : 'rank' })} title="Most texts sent to the bot first" className={ranked ? 'on' : ''} aria-current={ranked ? 'true' : undefined}>
+            <Link
+              prefetch={false}
+              href={href({ sort: ranked ? '' : 'rank' })}
+              title="Most texts sent to the bot first"
+              className={ranked ? 'on' : ''}
+              aria-current={ranked ? 'true' : undefined}
+            >
               Priority rank
             </Link>
           </nav>
@@ -350,11 +364,11 @@ export default async function TextsPage({ searchParams }) {
                 )}
               </summary>
               <div>
-                <Link href={href({ tag: '' })} className={tagFilter ? '' : 'on'}>
+                <Link prefetch={false} href={href({ tag: '' })} className={tagFilter ? '' : 'on'}>
                   any
                 </Link>
                 {usedTags.map((t) => (
-                  <Link key={t} href={href({ tag: t })} className={tagFilter === t ? 'on' : ''}>
+                  <Link prefetch={false} key={t} href={href({ tag: t })} className={tagFilter === t ? 'on' : ''}>
                     {t}
                   </Link>
                 ))}
@@ -365,7 +379,7 @@ export default async function TextsPage({ searchParams }) {
             {!rows.length && <li className="none">{all.length ? 'Nothing here.' : 'No texts yet. Conversations show up here once you or the bot send one.'}</li>}
             {rows.map((r) => (
               <li key={r.phone}>
-                <Link href={href({ c: r.phone })} className={`convo${r.phone === open ? ' on' : ''}${r.unread ? ' unread' : ''}${r.gold ? ' gold' : ''}`}>
+                <Link prefetch={false} href={href({ c: r.phone })} className={`convo${r.phone === open ? ' on' : ''}${r.unread ? ' unread' : ''}${r.gold ? ' gold' : ''}`}>
                   {/* The picture flies between the list and the open conversation (same view-transition name). */}
                   {r.phone === open ? (
                     <Avatar name={r.business} id={r.phone} />
@@ -427,7 +441,7 @@ export default async function TextsPage({ searchParams }) {
           {open && (
             <>
               <div className="pane-head">
-                <Link href={href({ c: '' })} className="back" aria-label="Back to the list">
+                <Link prefetch={false} href={href({ c: '' })} className="back" aria-label="Back to the list">
                   ‹
                 </Link>
                 <ViewTransition name={`convo-${open}`} share="morph" default="none">
@@ -475,7 +489,7 @@ export default async function TextsPage({ searchParams }) {
                 )}
                 {theirClock && <LeadTime zone={theirClock.zone} first={`${theirClock.time} ${theirClock.abbr}`} late={theirClock.afterHours} why={theirClock.why} />}
                 {lead && !viewOnly && (
-                  <Link className="btn details-link" href={`/leads/${lead.ref}`}>
+                  <Link prefetch={false} className="btn details-link" href={`/leads/${lead.ref}`}>
                     Details
                   </Link>
                 )}
@@ -841,7 +855,7 @@ export default async function TextsPage({ searchParams }) {
                   </>
                 )}
                 {lead && !viewOnly && (
-                  <Link className="btn full" href={`/leads/${lead.ref}`}>
+                  <Link prefetch={false} className="btn full" href={`/leads/${lead.ref}`}>
                     Open the full lead
                   </Link>
                 )}

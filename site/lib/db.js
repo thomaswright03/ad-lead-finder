@@ -8,8 +8,18 @@ export const dbOn = () => Boolean(process.env.DATABASE_URL);
 const g = globalThis;
 export const sql = dbOn()
   ? // Fails fast when the database is down (5 s to connect, a quarter second between tries), as in the calling app.
+    // One connection per server copy: the free database takes only 20 in all (see web/lib/db.js).
     (g.__siteSql ??
-    (g.__siteSql = postgres(process.env.DATABASE_URL || '', { prepare: false, max: 3, idle_timeout: 20, onnotice: () => {}, connect_timeout: 5, backoff: () => 0.25 })))
+    (g.__siteSql = postgres(process.env.DATABASE_URL || '', {
+      prepare: false,
+      max: 1,
+      idle_timeout: 5,
+      max_lifetime: 5 * 60,
+      connection: { idle_session_timeout: 60_000 },
+      onnotice: () => {},
+      connect_timeout: 5,
+      backoff: () => 0.25,
+    })))
   : null;
 
 // The database schema lives in one place: db/schema.sql (copied here as lib/schemaSql.js by

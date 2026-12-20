@@ -38,7 +38,9 @@ export default async function TrainingPage() {
           <section className="card train-next" aria-labelledby="train-next-h">
             <header className="row">
               <h2 id="train-next-h">
-                <Link href={`/texts?c=${next.digits}`}>{next.business}</Link>
+                <Link prefetch={false} href={`/texts?c=${next.digits}`}>
+                  {next.business}
+                </Link>
               </h2>
               <span className="pill">{stageWords(wasWarm(next.texts, next.intro) ? 'warm' : 'order')}</span>
               <span className="muted">{fmtTime(next.sent_at)}</span>
@@ -89,7 +91,11 @@ export default async function TrainingPage() {
                       </div>
                     ))}
                   </div>
-                  {tenDigits(m.phone) && <Link href={`/texts?c=${tenDigits(m.phone)}`}>Open in Messages</Link>}
+                  {tenDigits(m.phone) && (
+                    <Link prefetch={false} href={`/texts?c=${tenDigits(m.phone)}`}>
+                      Open in Messages
+                    </Link>
+                  )}
                 </details>
               </li>
             ))}

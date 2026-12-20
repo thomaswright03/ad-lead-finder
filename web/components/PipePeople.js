@@ -74,11 +74,17 @@ export default function PipePeople({ point, days, period = null, campaign = 'war
                     const [word, tone] = HOW[/** @type {keyof typeof HOW} */ (p.how)] || ['', ''];
                     return (
                       <li key={p.id}>
-                        {p.phone ? <Link href={`/texts?c=${p.phone}`}>{p.business}</Link> : <b>{p.business}</b>}
+                        {p.phone ? (
+                          <Link prefetch={false} href={`/texts?c=${p.phone}`}>
+                            {p.business}
+                          </Link>
+                        ) : (
+                          <b>{p.business}</b>
+                        )}
                         <span className={`tp-how ${tone}`}>{word}</span>
                         <small className="muted">{p.at ? `Last text ${when(p.at)}` : ''}</small>
                         {p.ref && (
-                          <Link href={`/leads/${p.ref}`} className="tp-lead">
+                          <Link prefetch={false} href={`/leads/${p.ref}`} className="tp-lead">
                             Lead page
                           </Link>
                         )}

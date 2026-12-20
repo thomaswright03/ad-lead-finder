@@ -28,13 +28,13 @@ export default async function AiPage({ searchParams }) {
         </p>
         <div className="ai-layout">
           <aside className="ai-side" aria-label="Chats">
-            <Link className="btn primary" href="/ai">
+            <Link prefetch={false} className="btn primary" href="/ai">
               New chat
             </Link>
             <ul>
               {chats.map((/** @type {any} */ c) => (
                 <li key={c.id}>
-                  <Link href={`/ai?c=${c.id}`} aria-current={Number(c.id) === id ? 'page' : undefined}>
+                  <Link prefetch={false} href={`/ai?c=${c.id}`} aria-current={Number(c.id) === id ? 'page' : undefined}>
                     {c.title}
                     <small>{fmtTime(c.created_at)}</small>
                   </Link>

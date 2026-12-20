@@ -16,7 +16,10 @@ export default async function Login({ searchParams }) {
       {down && (
         <p className="notice" role="alert">
           The database is not answering right now, so the app can&apos;t tell who is signed in. Nothing is lost and you do not need to sign in again. Wait a minute, then{' '}
-          <Link href="/">try again</Link>.
+          <Link prefetch={false} href="/">
+            try again
+          </Link>
+          .
         </p>
       )}
       <p className="muted">Enter your name and your password. Your name goes under each text you send.</p>
@@ -24,10 +27,14 @@ export default async function Login({ searchParams }) {
         <>
           <LoginForm />
           <p className="muted small login-forgot">
-            <Link href="/forgot">Forgot your password?</Link>
+            <Link prefetch={false} href="/forgot">
+              Forgot your password?
+            </Link>
           </p>
           <p className="muted small login-forgot">
-            <Link href="/owner">Owner sign-in</Link>
+            <Link prefetch={false} href="/owner">
+              Owner sign-in
+            </Link>
           </p>
         </>
       ) : (

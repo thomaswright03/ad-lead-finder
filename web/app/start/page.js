@@ -25,10 +25,10 @@ export default async function Page() {
             <p className="muted">The tour lights up each part of Call today with a short tip. Use Next, Back and Skip, or the arrow keys and Esc.</p>
           </div>
           <div className="gs-actions">
-            <Link href="/?tour=1" className="btn primary">
+            <Link prefetch={false} href="/?tour=1" className="btn primary">
               Take the tour
             </Link>
-            <Link href="/start?welcome=1" className="btn">
+            <Link prefetch={false} href="/start?welcome=1" className="btn">
               Show the welcome
             </Link>
           </div>

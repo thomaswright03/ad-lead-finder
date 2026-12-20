@@ -128,7 +128,14 @@ export default async function Report({ searchParams }) {
             {owner && <AskAI />}
             <nav className="rs-range" aria-label="Days shown">
               {WINDOWS.map(([d, label]) => (
-                <Link key={d} href={here(Number(d), campaign.key)} scroll={false} className={d === span ? 'on' : undefined} aria-current={d === span ? 'true' : undefined}>
+                <Link
+                  prefetch={false}
+                  key={d}
+                  href={here(Number(d), campaign.key)}
+                  scroll={false}
+                  className={d === span ? 'on' : undefined}
+                  aria-current={d === span ? 'true' : undefined}
+                >
                   {label}
                 </Link>
               ))}
@@ -140,7 +147,7 @@ export default async function Report({ searchParams }) {
         ) : (
           <>
             <div className="rs-hero">
-              <Link href={`/report/list?what=paid&days=${span}`} className="rs-money">
+              <Link prefetch={false} href={`/report/list?what=paid&days=${span}`} className="rs-money">
                 <span>Money taken in</span>
                 <b>{money(f.revenue)}</b>
                 <small>
@@ -187,14 +194,14 @@ export default async function Report({ searchParams }) {
                         </>
                       )}
                     </span>
-                    <Link href={`/report/list?what=${what}&days=${span}`} className="funnel-n" aria-label={`${label}: ${f[what]}. See who.`}>
+                    <Link prefetch={false} href={`/report/list?what=${what}&days=${span}`} className="funnel-n" aria-label={`${label}: ${f[what]}. See who.`}>
                       {f[what]}
                     </Link>
                   </li>
                 ))}
               </ol>
               <p className="muted">
-                <Link href={`/report/list?what=other&days=${span}`}>
+                <Link prefetch={false} href={`/report/list?what=other&days=${span}`}>
                   {f.other} other order{f.other === 1 ? '' : 's'} ({f.otherPaid} paid)
                 </Link>{' '}
                 from the website or from leads that never texted back. They are not in the steps above, but their money is in the total.
@@ -224,7 +231,7 @@ export default async function Report({ searchParams }) {
                   <span className="rs-rate">
                     {stopPct[i]}%<small>of leads found</small>
                   </span>
-                  <Link href={`/report/list?what=stop-${k}&days=${span}`} className="funnel-n" aria-label={`Stopped at ${label}: ${stops[k]}. See who.`}>
+                  <Link prefetch={false} href={`/report/list?what=stop-${k}&days=${span}`} className="funnel-n" aria-label={`Stopped at ${label}: ${stops[k]}. See who.`}>
                     {stops[k]}
                   </Link>
                 </li>
@@ -238,6 +245,7 @@ export default async function Report({ searchParams }) {
             <nav className="cs-range rs-campaigns" aria-label="Text campaign shown">
               {CAMPAIGNS.map((c) => (
                 <Link
+                  prefetch={false}
                   key={c.key}
                   href={here(Number(span), c.key)}
                   scroll={false}

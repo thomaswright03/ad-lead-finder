@@ -36,7 +36,9 @@ export default async function PastBottleneck({ params }) {
       <Nav current="report" />
       <main id="main" tabIndex={-1}>
         <p>
-          <Link href="/report">← Results</Link>
+          <Link prefetch={false} href="/report">
+            ← Results
+          </Link>
         </p>
         <section className="rs-funnel rs-talk">
           <h1>

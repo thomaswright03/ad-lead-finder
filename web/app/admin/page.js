@@ -13,8 +13,12 @@ export default async function Admin() {
   return (
     <main id="main" tabIndex={-1} className="wrap admin-page">
       <nav className="admin-back" aria-label="Back to the app">
-        <Link href="/">← Back to Call today</Link>
-        <Link href="/settings">Settings</Link>
+        <Link prefetch={false} href="/">
+          ← Back to Call today
+        </Link>
+        <Link prefetch={false} href="/settings">
+          Settings
+        </Link>
       </nav>
       <div className="admin-head">
         <div>
@@ -22,7 +26,7 @@ export default async function Admin() {
           <h1>Is everything working?</h1>
         </div>
         <div className="admin-actions">
-          <Link href="/admin" className="btn">
+          <Link prefetch={false} href="/admin" className="btn">
             Check again
           </Link>
           <a href="/admin/status.json" className="btn">
@@ -35,7 +39,11 @@ export default async function Admin() {
       </div>
       <StatusView status={status} />
       <p className="muted">
-        The owner&apos;s settings (the latest update, the flyer-email hold, restore tests) are on the <Link href="/settings">Settings</Link> page of the app.
+        The owner&apos;s settings (the latest update, the flyer-email hold, restore tests) are on the{' '}
+        <Link prefetch={false} href="/settings">
+          Settings
+        </Link>{' '}
+        page of the app.
       </p>
     </main>
   );

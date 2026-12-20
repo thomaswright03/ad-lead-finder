@@ -162,7 +162,7 @@ export default async function Queue({ kind }) {
               {done} done{later ? ` · ${later} later` : ''}
             </small>
             {goal ? (
-              <Link href="/profile" className={`ring-goal${made >= goal ? ' reached' : ''}`} title="Your daily call goal. Change it on My profile.">
+              <Link prefetch={false} href="/profile" className={`ring-goal${made >= goal ? ' reached' : ''}`} title="Your daily call goal. Change it on My profile.">
                 Goal {made}/{goal}
               </Link>
             ) : null}
@@ -177,14 +177,16 @@ export default async function Queue({ kind }) {
             {soon.map((/** @type {Record<string, any>} */ l, /** @type {number} */ i) => (
               <span key={l.id}>
                 {i > 0 && ', '}
-                <Link href={`/leads/${l.ref}`}>{l.business}</Link>
+                <Link prefetch={false} href={`/leads/${l.ref}`}>
+                  {l.business}
+                </Link>
               </span>
             ))}
             .
           </div>
         )}
         {isCall && dncDue > 0 && !sales && (
-          <Link href="/dnc" className="alert-chip">
+          <Link prefetch={false} href="/dnc" className="alert-chip">
             <span className="alert-chip-icon" aria-hidden="true">
               !
             </span>
@@ -198,7 +200,7 @@ export default async function Queue({ kind }) {
           </Link>
         )}
         {isCall && listed > 0 && !sales && (
-          <Link href="/dnc" className="chip dnc-chip" title="These numbers are on the Do Not Call list, so they are left out of this queue">
+          <Link prefetch={false} href="/dnc" className="chip dnc-chip" title="These numbers are on the Do Not Call list, so they are left out of this queue">
             <svg viewBox="0 0 20 20" aria-hidden="true">
               <path d="M10 2 3.5 4.6v4.6c0 4 2.8 7.3 6.5 8.8 3.7-1.5 6.5-4.8 6.5-8.8V4.6z" />
               <path d="m6.6 6.6 6.8 6.8" />
@@ -210,6 +212,7 @@ export default async function Queue({ kind }) {
         )}
         {isCall && cant > 0 && !sales && (
           <Link
+            prefetch={false}
             href="/cant-text"
             className="chip dnc-chip cant-chip"
             title="Texts can't reach these numbers (landline, internet phone or a text that bounced), so they are left out of this queue"
@@ -263,7 +266,7 @@ export default async function Queue({ kind }) {
                 return (
                   <ViewTransition key={l.id} name={`lead-${l.id}`} share="morph">
                     <li className={clock?.afterHours ? 'after-hours' : undefined}>
-                      <Link href={`/leads/${l.ref}`}>
+                      <Link prefetch={false} href={`/leads/${l.ref}`}>
                         <span className="list-main">
                           <b>
                             {l.business}

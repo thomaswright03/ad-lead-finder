@@ -23,7 +23,7 @@ export default function MyLeads({ leads, stage, base, who }) {
           const on = stage === s.key;
           return (
             <li key={s.key} className={`${on ? 'on' : ''}${n ? '' : ' none'}${s.key === 'stopped' ? ' stop' : ''}`}>
-              <Link href={on ? base : `${base}${sep}s=${s.key}`} aria-current={on ? 'true' : undefined} scroll={false}>
+              <Link prefetch={false} href={on ? base : `${base}${sep}s=${s.key}`} aria-current={on ? 'true' : undefined} scroll={false}>
                 {s.key !== 'stopped' && <i>{i + 1}</i>}
                 <b>{n}</b>
                 <span>{s.name}</span>
@@ -43,7 +43,7 @@ export default function MyLeads({ leads, stage, base, who }) {
         <ul className="my-list">
           {shown.slice(0, 200).map((l) => (
             <li key={l.id}>
-              <Link href={`/profile/leads/${l.ref}`} className="my-lead">
+              <Link prefetch={false} href={`/profile/leads/${l.ref}`} className="my-lead">
                 <span className={`stage-dot s-${l.at.key}`} aria-hidden="true" />
                 <span className="my-lead-main">
                   <b>{l.business || 'A lead'}</b>

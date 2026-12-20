@@ -128,7 +128,7 @@ export default async function EmailsPage({ searchParams }) {
             )}
             {rows.map((/** @type {any} */ r) => (
               <li key={r.id}>
-                <Link href={href({ l: String(r.ref) })} className={`convo${r.id === lead?.id ? ' on' : ''}${r.unread ? ' unread' : ''}`}>
+                <Link prefetch={false} href={href({ l: String(r.ref) })} className={`convo${r.id === lead?.id ? ' on' : ''}${r.unread ? ' unread' : ''}`}>
                   <Avatar name={r.business} id={r.email || r.id} />
                   <span className="convo-main">
                     <span className="convo-top">
@@ -163,12 +163,12 @@ export default async function EmailsPage({ searchParams }) {
           {lead && (
             <>
               <div className="pane-head">
-                <Link href={href({ l: '' })} className="back" aria-label="Back to the list">
+                <Link prefetch={false} href={href({ l: '' })} className="back" aria-label="Back to the list">
                   ‹
                 </Link>
                 <Avatar name={lead.business} id={lead.email || lead.id} />
                 <h2>{lead.business}</h2>
-                <Link className="btn details-link" href={`/leads/${lead.ref}`}>
+                <Link prefetch={false} className="btn details-link" href={`/leads/${lead.ref}`}>
                   Details
                 </Link>
               </div>
@@ -288,7 +288,7 @@ export default async function EmailsPage({ searchParams }) {
                   <dd>{process.env.EMAIL_REPLY_TO ? `Come to ${process.env.EMAIL_REPLY_TO}` : 'Go to the sending address'}</dd>
                 </dl>
                 {!sales && <EditDetails key={`e${lead.id}`} lead={lead} />}
-                <Link className="btn full" href={`/leads/${lead.ref}`}>
+                <Link prefetch={false} className="btn full" href={`/leads/${lead.ref}`}>
                   Open the full lead
                 </Link>
               </div>

@@ -16,7 +16,7 @@ export default function Error({ error, reset }) {
         <button className="btn primary" onClick={() => reset()}>
           Try again
         </button>
-        <Link href="/" className="btn">
+        <Link prefetch={false} href="/" className="btn">
           Back to Call today
         </Link>
       </div>

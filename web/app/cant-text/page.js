@@ -54,7 +54,7 @@ export default async function CantText() {
                 const why = l.bad_code ? failWhy(l.bad_code) || 'texts to it are not delivered' : lineSaid(l.line_type, l.carrier);
                 return (
                   <li key={l.id}>
-                    <Link href={`/leads/${l.ref}`}>
+                    <Link prefetch={false} href={`/leads/${l.ref}`}>
                       <span className="list-main">
                         <b>
                           {l.business}

@@ -15,7 +15,9 @@ export default function OwnerLogin() {
         <>
           <OwnerForm />
           <p className="muted small login-forgot">
-            <Link href="/login">Not the owner? Sign in here</Link>
+            <Link prefetch={false} href="/login">
+              Not the owner? Sign in here
+            </Link>
           </p>
         </>
       ) : (

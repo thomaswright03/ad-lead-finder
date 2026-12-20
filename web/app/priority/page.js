@@ -145,7 +145,7 @@ export default async function PriorityPage({ searchParams }) {
         </div>
         {top && <PinLead id={String(top.ref)} />}
         {jumped && (
-          <Link href={`/priority?l=${jumped.ref}`} className="notice pl-jumped" role="status">
+          <Link prefetch={false} href={`/priority?l=${jumped.ref}`} className="notice pl-jumped" role="status">
             <b>{jumped.business}</b> moved to the top ({texts(jumped.replies)}). Finish this call first, or open them now →
           </Link>
         )}
@@ -163,7 +163,9 @@ export default async function PriorityPage({ searchParams }) {
                 <header className="cc-head">
                   <div>
                     <h2>
-                      <Link href={`/leads/${lead.ref}`}>{lead.business}</Link>
+                      <Link prefetch={false} href={`/leads/${lead.ref}`}>
+                        {lead.business}
+                      </Link>
                       <SpanishMark lead={lead} />
                     </h2>
                     <p className="muted">
@@ -262,7 +264,7 @@ export default async function PriorityPage({ searchParams }) {
                   <ul className="list pl-next">
                     {rest.map((/** @type {any} */ l) => (
                       <li key={l.id}>
-                        <Link href={`/priority?l=${l.ref}`}>
+                        <Link prefetch={false} href={`/priority?l=${l.ref}`}>
                           <span className="list-main">
                             <b>{l.business}</b>
                             <small>{[l.trade, l.city].filter(Boolean).join(', ')}</small>
@@ -287,7 +289,7 @@ export default async function PriorityPage({ searchParams }) {
                   <ul className="list pl-later">
                     {later.map((/** @type {any} */ l) => (
                       <li key={l.id}>
-                        <Link href={`/leads/${l.ref}`}>
+                        <Link prefetch={false} href={`/leads/${l.ref}`}>
                           <span className="list-main">
                             <b>{l.business}</b>
                             <small>{l.call_back_by ? `Set by ${l.call_back_by}` : ''}</small>
@@ -307,7 +309,7 @@ export default async function PriorityPage({ searchParams }) {
             <section className="pl-mid pane inbox-thread" aria-label={`Texts with ${lead.business}`}>
               <div className="pane-head">
                 <h2>Texts with {lead.business}</h2>
-                <Link className="btn small" href={`/texts?c=${phone}`}>
+                <Link prefetch={false} className="btn small" href={`/texts?c=${phone}`}>
                   Open in Messages
                 </Link>
               </div>
@@ -418,7 +420,7 @@ export default async function PriorityPage({ searchParams }) {
                 <div className="pl-timeline">
                   <Timeline events={[...events].reverse()} newestFirst />
                 </div>
-                <Link className="btn full" href={`/leads/${lead.ref}`}>
+                <Link prefetch={false} className="btn full" href={`/leads/${lead.ref}`}>
                   Open the full lead
                 </Link>
               </div>
