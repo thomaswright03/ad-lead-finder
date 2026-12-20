@@ -140,7 +140,13 @@ export default async function Nav({ current, wide, stage = '' }) {
         {/* A partner's jobs in order (Thomas, 2026-12-11), above the pipeline. */}
         {!sales && (
           <div className={`side-rest side-work${place === WORK.key ? ' on' : ''}`}>
-            <Link href={WORK.href} className="side-link" title="My work: your jobs in order and what a sale pays you" aria-current={place === WORK.key ? 'page' : undefined}>
+            <Link
+              prefetch={false}
+              href={WORK.href}
+              className="side-link"
+              title="My work: your jobs in order and what a sale pays you"
+              aria-current={place === WORK.key ? 'page' : undefined}
+            >
               {place === WORK.key && <Glide name="side-glide" className="side-glide" />}
               <span className="side-dot brief">
                 <i />
@@ -153,7 +159,7 @@ export default async function Nav({ current, wide, stage = '' }) {
         <ol className="side-steps">
           {list.map((s) => (
             <li key={s.key} className={`${s.who}${s.key === place ? ' on' : ''}`}>
-              <Link href={s.href} className="side-link" title={`${s.name}: ${s.line} (${WHO[s.who]})`} aria-current={s.key === place ? 'page' : undefined}>
+              <Link prefetch={false} href={s.href} className="side-link" title={`${s.name}: ${s.line} (${WHO[s.who]})`} aria-current={s.key === place ? 'page' : undefined}>
                 {s.key === place && <Glide name="side-glide" className="side-glide" />}
                 <span className="side-dot">
                   <i />
@@ -172,7 +178,7 @@ export default async function Nav({ current, wide, stage = '' }) {
               {s.parts && (
                 <span className="side-parts">
                   {s.parts.map((p) => (
-                    <Link key={p.key} href={p.href} title={`${p.name}: ${p.line}`} className={stage === p.stage ? 'on' : ''}>
+                    <Link prefetch={false} key={p.key} href={p.href} title={`${p.name}: ${p.line}`} className={stage === p.stage ? 'on' : ''}>
                       <b>{p.value}</b> {p.short}
                     </Link>
                   ))}
@@ -182,7 +188,7 @@ export default async function Nav({ current, wide, stage = '' }) {
           ))}
         </ol>
         <div className={`side-rest${place === RESULTS.key ? ' on' : ''}`}>
-          <Link href={RESULTS.href} className="side-link" title="Results: the numbers" aria-current={place === RESULTS.key ? 'page' : undefined}>
+          <Link prefetch={false} href={RESULTS.href} className="side-link" title="Results: the numbers" aria-current={place === RESULTS.key ? 'page' : undefined}>
             {place === RESULTS.key && <Glide name="side-glide" className="side-glide" />}
             <span className="side-dot bars">
               <i />
@@ -195,6 +201,7 @@ export default async function Nav({ current, wide, stage = '' }) {
         {!sales && (
           <div className={`side-rest side-join${place === BOTTLENECK.key ? ' on' : ''}`}>
             <Link
+              prefetch={false}
               href={BOTTLENECK.href}
               className="side-link"
               title="Bottleneck: which number is holding the money back"
@@ -211,6 +218,7 @@ export default async function Nav({ current, wide, stage = '' }) {
         {!sales && (
           <div className={`side-rest side-join${place === GOALS.key ? ' on' : ''}`}>
             <Link
+              prefetch={false}
               href={GOALS.href}
               className="side-link"
               title="Goals: the flyer outreach goals and the pace for each week"
@@ -225,7 +233,13 @@ export default async function Nav({ current, wide, stage = '' }) {
           </div>
         )}
         <div className={`side-rest side-join${place === PROFILE.key ? ' on' : ''}`}>
-          <Link href={PROFILE.href} className="side-link" title="My profile: my leads, contact and payout method" aria-current={place === PROFILE.key ? 'page' : undefined}>
+          <Link
+            prefetch={false}
+            href={PROFILE.href}
+            className="side-link"
+            title="My profile: my leads, contact and payout method"
+            aria-current={place === PROFILE.key ? 'page' : undefined}
+          >
             {place === PROFILE.key && <Glide name="side-glide" className="side-glide" />}
             <span className="side-dot person">
               <i />
@@ -235,6 +249,7 @@ export default async function Nav({ current, wide, stage = '' }) {
         </div>
         <div className={`side-rest${place === LEADERSHIP.key ? ' on' : ''}`}>
           <Link
+            prefetch={false}
             href={LEADERSHIP.href}
             className="side-link"
             title="Leadership: who leads the team and how to reach them"
@@ -248,7 +263,13 @@ export default async function Nav({ current, wide, stage = '' }) {
           </Link>
         </div>
         <div className={`side-rest${place === HELP.key ? ' on' : ''}`}>
-          <Link href={HELP.href} className="side-link side-help" title="Get Started: how every part of the app works" aria-current={place === HELP.key ? 'page' : undefined}>
+          <Link
+            prefetch={false}
+            href={HELP.href}
+            className="side-link side-help"
+            title="Get Started: how every part of the app works"
+            aria-current={place === HELP.key ? 'page' : undefined}
+          >
             {place === HELP.key && <Glide name="side-glide" className="side-glide" />}
             <span className="side-dot help" aria-hidden="true">
               ?
@@ -258,7 +279,13 @@ export default async function Nav({ current, wide, stage = '' }) {
         </div>
         {owner && (
           <div className={`side-rest side-join${place === SETTINGS.key ? ' on' : ''}`}>
-            <Link href={SETTINGS.href} className="side-link" title="Settings: the latest update, switches and setup" aria-current={place === SETTINGS.key ? 'page' : undefined}>
+            <Link
+              prefetch={false}
+              href={SETTINGS.href}
+              className="side-link"
+              title="Settings: the latest update, switches and setup"
+              aria-current={place === SETTINGS.key ? 'page' : undefined}
+            >
               {place === SETTINGS.key && <Glide name="side-glide" className="side-glide" />}
               <span className="side-dot gear">
                 <i />
@@ -269,7 +296,7 @@ export default async function Nav({ current, wide, stage = '' }) {
         )}
         <ThemeToggle />
         <form action={logout} className="side-me">
-          <Link href="/profile" className="side-name" title="My profile">
+          <Link prefetch={false} href="/profile" className="side-name" title="My profile">
             <Who name={name} />
           </Link>
           <button>Sign out</button>
@@ -288,7 +315,7 @@ export default async function Nav({ current, wide, stage = '' }) {
               {tabs.map(([key, label, href]) => {
                 const [count, hot] = badge[key] || [];
                 return (
-                  <Link key={key} href={href} className={current === key ? 'on' : ''}>
+                  <Link prefetch={false} key={key} href={href} className={current === key ? 'on' : ''}>
                     {label}
                     {count ? <span className={`count${hot ? ' hot' : ''}`}>{count}</span> : null}
                     {current === key && <Glide name="tab-ink" className="tab-ink" />}

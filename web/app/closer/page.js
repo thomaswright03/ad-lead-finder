@@ -43,7 +43,7 @@ export default async function CloserPage() {
     return (
       <tr>
         <td>
-          <Link href={`/leads/${r.ref}`}>
+          <Link prefetch={false} href={`/leads/${r.ref}`}>
             <b>{r.business}</b>
           </Link>
           <div className="muted">{[r.trade, r.city].filter(Boolean).join(' · ')}</div>
@@ -67,7 +67,9 @@ export default async function CloserPage() {
           {r.phone ? <a href={`tel:+1${r.d}`}>{pretty(r.d)}</a> : <span className="muted">No phone</span>}
           {clock && <div className={clock.afterHours ? 'muted late' : 'muted'}>{`${clock.time} ${clock.abbr}${clock.afterHours ? ', after hours' : ''}`}</div>}
           <div>
-            <Link href={`/texts?c=${r.d}`}>Open the texts</Link>
+            <Link prefetch={false} href={`/texts?c=${r.d}`}>
+              Open the texts
+            </Link>
           </div>
         </td>
         <td>

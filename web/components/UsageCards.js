@@ -66,6 +66,7 @@ export function ClaudeTokens({ usage, p, login = 'token', saved = false }) {
         <nav className="rs-range" aria-label="Period shown">
           {PERIODS.map(([k, name]) => (
             <Link
+              prefetch={false}
               key={k}
               href={k === 'month' ? '/settings#tokens' : `/settings?usage=${k}#tokens`}
               scroll={false}

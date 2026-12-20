@@ -146,7 +146,9 @@ export default async function CallCard({ lead }) {
       <header className="cc-head">
         <div>
           <h2>
-            <Link href={`/leads/${lead.ref}`}>{lead.business}</Link>
+            <Link prefetch={false} href={`/leads/${lead.ref}`}>
+              {lead.business}
+            </Link>
             <SpanishMark lead={lead} />
             {late && <span className="after-hours-star" role="img" title={AFTER_HOURS_LABEL} aria-label={AFTER_HOURS_LABEL} />}
           </h2>
@@ -285,7 +287,9 @@ export default async function CallCard({ lead }) {
           ) : sales ? (
             'The owner runs the Do Not Call check.'
           ) : (
-            <Link href="/dnc">Run the Do Not Call check</Link>
+            <Link prefetch={false} href="/dnc">
+              Run the Do Not Call check
+            </Link>
           )}
         </p>
       )}
@@ -360,8 +364,16 @@ export default async function CallCard({ lead }) {
                     Messenger
                   </a>
                 )}
-                {texts > 0 && <Link href={`/texts?c=${ten}`}>Their texts ({texts})</Link>}
-                {emails > 0 && <Link href={`/emails?l=${lead.ref}`}>Their emails ({emails})</Link>}
+                {texts > 0 && (
+                  <Link prefetch={false} href={`/texts?c=${ten}`}>
+                    Their texts ({texts})
+                  </Link>
+                )}
+                {emails > 0 && (
+                  <Link prefetch={false} href={`/emails?l=${lead.ref}`}>
+                    Their emails ({emails})
+                  </Link>
+                )}
               </p>
               {lead.post_text && (
                 <details>

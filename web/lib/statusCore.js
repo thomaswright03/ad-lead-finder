@@ -274,8 +274,16 @@ export async function databaseRows(sql, now = new Date()) {
   }
   const t0 = Date.now();
   const db = await timed(async () => {
-    await sql`select 1`;
-    return { status: 'ok', live: true, detail: `Answered in ${Date.now() - t0} ms.` };
+    // Connections in use against the database's limit (Aiven free: 20, a few kept for its own admin).
+    // When they ran out on 2026-12-19 almost every button failed, so the status page shows the count.
+    const [c] = await sql`select count(*)::int as used, current_setting('max_connections')::int as max from pg_stat_activity where backend_type = 'client backend'`;
+    const busy = c && c.max > 0 && c.used >= c.max * 0.75;
+    const conns = c ? ` Database connections in use: ${c.used} of ${c.max}.` : '';
+    return {
+      status: busy ? 'warning' : 'ok',
+      live: true,
+      detail: `Answered in ${Date.now() - t0} ms.${conns}${busy ? ' That is close to the limit: buttons fail when it is reached.' : ''}`,
+    };
   });
   if (db.status !== 'ok') {
     const down = { status: 'down', detail: `The database did not answer (${db.detail}). Everything below depends on it.` };

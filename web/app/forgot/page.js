@@ -11,7 +11,10 @@ export default function Forgot() {
       <p className="muted">Type the name you sign in with, or the email or phone number on your profile. We send a link to choose a new password.</p>
       <ForgotForm />
       <p className="muted small">
-        No email or phone on your profile yet? Ask the owner for a new password link. <Link href="/login">Back to sign in</Link>
+        No email or phone on your profile yet? Ask the owner for a new password link.{' '}
+        <Link prefetch={false} href="/login">
+          Back to sign in
+        </Link>
       </p>
     </main>
   );

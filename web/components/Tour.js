@@ -235,6 +235,7 @@ export default function Tour({ state, cookieKey, welcome, steps }) {
           <p className="gs-small">
             You can see this again any time from{' '}
             <Link
+              prefetch={false}
               href="/start"
               onClick={() => {
                 remember();

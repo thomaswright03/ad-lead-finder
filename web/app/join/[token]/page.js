@@ -24,7 +24,10 @@ export default async function Join({ params }) {
         <>
           <p>This link has been used or has run out. Ask the owner for a new one.</p>
           <p>
-            Already chose your password? <Link href="/login">Sign in</Link>
+            Already chose your password?{' '}
+            <Link prefetch={false} href="/login">
+              Sign in
+            </Link>
           </p>
         </>
       )}

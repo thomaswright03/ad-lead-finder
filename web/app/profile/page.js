@@ -67,13 +67,19 @@ export default async function Profile({ searchParams }) {
           <div className="card">
             <p className="muted">
               You sign in as the owner with the app&apos;s password (APP_PASSWORD in Vercel), so you have no profile of your own. Your photo, bio and contact for the team are on{' '}
-              <Link href="/leadership">Leadership</Link>. Each person you add on <Link href="/payouts">Payouts</Link> has a profile: pick a person to see their leads as they see
-              them.
+              <Link prefetch={false} href="/leadership">
+                Leadership
+              </Link>
+              . Each person you add on{' '}
+              <Link prefetch={false} href="/payouts">
+                Payouts
+              </Link>{' '}
+              has a profile: pick a person to see their leads as they see them.
             </p>
             <div className="row people-pick">
               {people.length === 0 && <span className="muted">Nobody added yet.</span>}
               {people.map((/** @type {any} */ p) => (
-                <Link key={p.key} href={`/profile?p=${encodeURIComponent(p.key)}`} className={`btn${pick?.key === p.key ? ' primary' : ''}`}>
+                <Link prefetch={false} key={p.key} href={`/profile?p=${encodeURIComponent(p.key)}`} className={`btn${pick?.key === p.key ? ' primary' : ''}`}>
                   {p.name} <RoleTag title={p.access === 'partner' ? TITLES.partner : TITLES.sales} />
                 </Link>
               ))}

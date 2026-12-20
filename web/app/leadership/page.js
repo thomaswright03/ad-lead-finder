@@ -37,7 +37,7 @@ export default async function Leadership({ searchParams }) {
         {ownerMissing && me.role === 'owner' && !me.viewing && (
           <div className="card leader-missing">
             <p>Your card is not on the page yet. Add your photo, bio and how the team can reach you.</p>
-            <Link href="/leadership/edit" className="btn primary">
+            <Link prefetch={false} href="/leadership/edit" className="btn primary">
               Add my leadership profile
             </Link>
           </div>
@@ -93,7 +93,7 @@ export default async function Leadership({ searchParams }) {
               )}
               {l.best_times && <p className="muted small leader-times">Best times: {l.best_times}</p>}
               {canEdit && l.key === mine && (
-                <Link href="/leadership/edit" className="leader-edit">
+                <Link prefetch={false} href="/leadership/edit" className="leader-edit">
                   Edit my card
                 </Link>
               )}

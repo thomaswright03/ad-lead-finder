@@ -84,7 +84,9 @@ export default async function Leads({ searchParams }) {
             <span>
               Pipeline step: <b>{STEP_NAMES[step]}</b>
             </span>
-            <Link href="/leads">Show all</Link>
+            <Link prefetch={false} href="/leads">
+              Show all
+            </Link>
           </p>
         )}
         <form className="row filter">
@@ -108,7 +110,7 @@ export default async function Leads({ searchParams }) {
           </select>
           <button className="btn primary">Search</button>
           {(q || status) && (
-            <Link href={step ? `/leads?step=${step}` : '/leads'} className="btn">
+            <Link prefetch={false} href={step ? `/leads?step=${step}` : '/leads'} className="btn">
               Clear
             </Link>
           )}
@@ -127,7 +129,7 @@ export default async function Leads({ searchParams }) {
           {leads.map((l) => (
             <li key={l.id} className={late(l) ? 'after-hours' : undefined}>
               <div className="lead-card-row">
-                <Link href={`/leads/${l.ref}`} className="list-main">
+                <Link prefetch={false} href={`/leads/${l.ref}`} className="list-main">
                   <b>
                     {l.business}
                     <SpanishMark lead={l} />
@@ -171,7 +173,9 @@ export default async function Leads({ searchParams }) {
               {leads.map((l) => (
                 <tr key={l.id} className={late(l) ? 'after-hours' : undefined}>
                   <td>
-                    <Link href={`/leads/${l.ref}`}>{l.business}</Link>
+                    <Link prefetch={false} href={`/leads/${l.ref}`}>
+                      {l.business}
+                    </Link>
                     <SpanishMark lead={l} />
                     <Star l={l} />
                   </td>
@@ -203,9 +207,15 @@ export default async function Leads({ searchParams }) {
         </div>
         {pages > 1 && (
           <nav className="pager" aria-label="Pages of leads">
-            {page > 1 ? <Link href={href(1)}>« First</Link> : <span>« First</span>}
             {page > 1 ? (
-              <Link href={href(page - 1)} rel="prev">
+              <Link prefetch={false} href={href(1)}>
+                « First
+              </Link>
+            ) : (
+              <span>« First</span>
+            )}
+            {page > 1 ? (
+              <Link prefetch={false} href={href(page - 1)} rel="prev">
                 ‹ Newer
               </Link>
             ) : (
@@ -215,13 +225,19 @@ export default async function Leads({ searchParams }) {
               Page {n(page)} of {n(pages)}
             </b>
             {page < pages ? (
-              <Link href={href(page + 1)} rel="next">
+              <Link prefetch={false} href={href(page + 1)} rel="next">
                 Older ›
               </Link>
             ) : (
               <span>Older ›</span>
             )}
-            {page < pages ? <Link href={href(pages)}>Last »</Link> : <span>Last »</span>}
+            {page < pages ? (
+              <Link prefetch={false} href={href(pages)}>
+                Last »
+              </Link>
+            ) : (
+              <span>Last »</span>
+            )}
           </nav>
         )}
       </main>

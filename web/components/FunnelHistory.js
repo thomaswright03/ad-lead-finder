@@ -59,7 +59,7 @@ export default function FunnelHistory({ now, saved }) {
                   {p.id === 'now' ? (
                     <span className="muted">Above</span>
                   ) : (
-                    <Link href={`/report/bottleneck/${p.id}`} className="btn" aria-label={`Open the bottleneck for ${p.label}`}>
+                    <Link prefetch={false} href={`/report/bottleneck/${p.id}`} className="btn" aria-label={`Open the bottleneck for ${p.label}`}>
                       Open
                     </Link>
                   )}

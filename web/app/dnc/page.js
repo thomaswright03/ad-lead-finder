@@ -131,7 +131,7 @@ export default async function Dnc() {
             <ul className="list">
               {listed.map((l) => (
                 <li key={l.id}>
-                  <Link href={`/leads/${l.ref}`}>
+                  <Link prefetch={false} href={`/leads/${l.ref}`}>
                     <span className="list-main">
                       <b>{l.business}</b>
                       <small>{l.phone}</small>
@@ -180,14 +180,20 @@ export default async function Dnc() {
                 </tbody>
               </table>
               <p className="muted">
-                <Link href="/leads?status=outside">See these leads</Link>
+                <Link prefetch={false} href="/leads?status=outside">
+                  See these leads
+                </Link>
               </p>
             </>
           )}
         </section>
 
         <p className="muted">
-          Also here: <Link href="/records">Old records</Link>, the monthly check of what is past its keeping period.
+          Also here:{' '}
+          <Link prefetch={false} href="/records">
+            Old records
+          </Link>
+          , the monthly check of what is past its keeping period.
         </p>
       </main>
     </>

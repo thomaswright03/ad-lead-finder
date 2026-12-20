@@ -5,13 +5,19 @@ import postgres from 'postgres';
 // gives up after 5 s (default 30), and a retry waits a quarter second (the default back-off grows
 // to 20 s per try, so queued queries waited minutes).
 const FAIL_FAST = { connect_timeout: 5, backoff: () => 0.25 };
+// The free Aiven database (2026-12-19) takes only 20 connections at a time, for every server copy
+// of this app, the order site and the GitHub jobs together. When they ran out, every save and page
+// failed with "remaining connection slots are reserved" (Thomas, 2026-12-19: "almost every button
+// doesn't work"). So each server copy keeps at most 2, lets an unused one go after 5 s, and the
+// database itself closes any connection left unused for a minute: a server copy that Vercel froze
+// cannot close its own, and those used to hold the slots until it was thrown away.
+export const FEW_CONNECTIONS = { max: 2, idle_timeout: 5, max_lifetime: 5 * 60, connection: { idle_session_timeout: 60_000 } };
 const g = globalThis;
 export const sql =
   g.__sql ??
   (g.__sql = postgres(process.env.DATABASE_URL || 'postgresql://localhost/missing', {
     prepare: false,
-    max: 3,
-    idle_timeout: 20,
+    ...FEW_CONNECTIONS,
     onnotice: () => {},
     ...FAIL_FAST,
   }));

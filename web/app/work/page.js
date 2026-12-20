@@ -31,7 +31,7 @@ export default async function WorkPage() {
       <main id="main" tabIndex={-1} className="work-page">
         <div className="row work-head">
           <h1>{partner ? `${p?.name}'s work` : 'My work'}</h1>
-          <Link href="/new-client" className="btn primary">
+          <Link prefetch={false} href="/new-client" className="btn primary">
             + New client
           </Link>
         </div>
@@ -63,8 +63,11 @@ export default async function WorkPage() {
             </>
           ) : (
             <p className="muted">
-              This is the page your partners land on: their three jobs in order, and what a sale is worth to them. Use View as on <Link href="/profile">Profiles</Link> to see it
-              with their pay.
+              This is the page your partners land on: their three jobs in order, and what a sale is worth to them. Use View as on{' '}
+              <Link prefetch={false} href="/profile">
+                Profiles
+              </Link>{' '}
+              to see it with their pay.
             </p>
           )}
         </section>
@@ -82,11 +85,11 @@ export default async function WorkPage() {
             </p>
             {n.customers === 0 && <p className="muted">No paid flyers yet. This list fills with the first orders.</p>}
             <div className="row">
-              <Link href="/offers" className="btn primary">
+              <Link prefetch={false} href="/offers" className="btn primary">
                 What to offer
               </Link>
               {n.customers > 0 && (
-                <Link href="/flyers" className="btn">
+                <Link prefetch={false} href="/flyers" className="btn">
                   Open customers
                 </Link>
               )}
@@ -99,7 +102,7 @@ export default async function WorkPage() {
             <p className="work-n">
               <b>{n.needs}</b> {n.needs === 1 ? 'conversation waiting' : 'conversations waiting'}
             </p>
-            <Link href="/bot" className="btn primary">
+            <Link prefetch={false} href="/bot" className="btn primary">
               Open Needs you
             </Link>
           </li>
@@ -115,7 +118,7 @@ export default async function WorkPage() {
               {n.almost_soon > 0 && <small> · {n.almost_soon} coming up</small>}
               {partner && n.mine_open > 0 && <small> · {plural(n.mine_open, 'lead', 'leads')} you took, not sold yet</small>}
             </p>
-            <Link href="/closer" className="btn primary">
+            <Link prefetch={false} href="/closer" className="btn primary">
               Open the list
             </Link>
           </li>

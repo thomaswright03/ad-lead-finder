@@ -47,7 +47,7 @@ export default function SideShell({ startClosed, children }) {
       {open && <div className="side-shade" onClick={() => setOpen(false)} />}
       <aside className={`side${closed ? ' closed' : ''}${open ? ' open' : ''}`} onClick={(e) => /** @type {HTMLElement} */ (e.target).closest('a') && setOpen(false)}>
         <div className="side-top">
-          <Link href="/" className="brand">
+          <Link prefetch={false} href="/" className="brand">
             Lead calls
           </Link>
           <button type="button" className="side-toggle" onClick={fold} aria-expanded={!closed} aria-label={closed ? 'Open the side menu' : 'Fold the side menu'}>

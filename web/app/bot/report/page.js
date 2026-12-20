@@ -38,7 +38,13 @@ export default async function Report({ searchParams }) {
       <Nav current="botreport" />
       <main id="main" tabIndex={-1}>
         <p>
-          <Link href="/report">‹ Results</Link> · <Link href="/bot">The bot</Link>
+          <Link prefetch={false} href="/report">
+            ‹ Results
+          </Link>{' '}
+          ·{' '}
+          <Link prefetch={false} href="/bot">
+            The bot
+          </Link>
         </p>
         <h1>Daily bot report</h1>
         <p className="muted">
@@ -52,7 +58,7 @@ export default async function Report({ searchParams }) {
         {days.length > 1 && (
           <p className="daylinks">
             {days.map((x) => (
-              <Link key={x} href={`/bot/report?day=${x}`} className={x === day ? 'on' : ''}>
+              <Link prefetch={false} key={x} href={`/bot/report?day=${x}`} className={x === day ? 'on' : ''}>
                 {x.slice(5)}
               </Link>
             ))}
@@ -115,7 +121,7 @@ export default async function Report({ searchParams }) {
               <ul className="checks">
                 {d.needsPerson.map((n) => (
                   <li key={n.lead_id}>
-                    <Link href={link(n.lead_id)}>
+                    <Link prefetch={false} href={link(n.lead_id)}>
                       <b>{n.business}</b>
                     </Link>{' '}
                     {n.tags.map((t) => (
@@ -140,7 +146,13 @@ export default async function Report({ searchParams }) {
                     <div className="muted">{k.skipped ? 'Not run: there was no AI review for this day.' : k.ok ? k.pass : null}</div>
                     {k.findings.map((f, i) => (
                       <div key={i} className="finding">
-                        {f.lead_id ? <Link href={link(f.lead_id)}>{f.business}</Link> : f.business}
+                        {f.lead_id ? (
+                          <Link prefetch={false} href={link(f.lead_id)}>
+                            {f.business}
+                          </Link>
+                        ) : (
+                          f.business
+                        )}
                         {f.when ? ` at ${f.when}` : ''}: {f.what}
                         {f.quote && <q>{f.quote}</q>}
                       </div>
@@ -183,7 +195,7 @@ export default async function Report({ searchParams }) {
                 {d.conversations.map((v) => (
                   <li key={v.lead_id}>
                     {v.grade && <span className={`grade g-${v.grade}`}>{v.grade}</span>}{' '}
-                    <Link href={link(v.lead_id)}>
+                    <Link prefetch={false} href={link(v.lead_id)}>
                       <b>{v.business}</b>
                     </Link>{' '}
                     <span className="muted">

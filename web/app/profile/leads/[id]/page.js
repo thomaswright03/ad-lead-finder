@@ -40,7 +40,9 @@ export default async function MyLead({ params }) {
       <Nav current="profile" />
       <main id="main" tabIndex={-1}>
         <p>
-          <Link href="/profile">← My leads</Link>
+          <Link prefetch={false} href="/profile">
+            ← My leads
+          </Link>
         </p>
         <section className="card">
           <div className="pagehead">

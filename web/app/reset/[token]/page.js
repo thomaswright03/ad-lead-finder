@@ -25,7 +25,13 @@ export default async function Reset({ params }) {
         <>
           <p>This reset link has been used or has run out.</p>
           <p>
-            <Link href="/forgot">Send a new one</Link> or <Link href="/login">sign in</Link>
+            <Link prefetch={false} href="/forgot">
+              Send a new one
+            </Link>{' '}
+            or{' '}
+            <Link prefetch={false} href="/login">
+              sign in
+            </Link>
           </p>
         </>
       )}

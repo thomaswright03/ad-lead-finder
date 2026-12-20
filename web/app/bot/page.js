@@ -104,7 +104,11 @@ export default async function Bot() {
               {owner ? (
                 <>
                   {' '}
-                  See <Link href="/settings">Settings</Link> for what to set up.
+                  See{' '}
+                  <Link prefetch={false} href="/settings">
+                    Settings
+                  </Link>{' '}
+                  for what to set up.
                 </>
               ) : (
                 ' The owner has been told on the status page.'
@@ -117,7 +121,11 @@ export default async function Bot() {
               {owner && (
                 <>
                   {' '}
-                  To have it answer within a couple of minutes, see <Link href="/settings">Settings</Link>.
+                  To have it answer within a couple of minutes, see{' '}
+                  <Link prefetch={false} href="/settings">
+                    Settings
+                  </Link>
+                  .
                 </>
               )}
             </p>
@@ -151,7 +159,9 @@ export default async function Bot() {
             </div>
           </div>
           <p className="muted">
-            <Link href="/bot/report">Open the daily report and safety checks</Link>
+            <Link prefetch={false} href="/bot/report">
+              Open the daily report and safety checks
+            </Link>
           </p>
         </section>
 
@@ -163,7 +173,7 @@ export default async function Bot() {
               <li key={l.id}>
                 <div className="list-row">
                   <span className="list-main">
-                    <Link href={tenDigits(l.phone) ? `/texts?c=${tenDigits(l.phone)}` : `/leads/${l.ref}`}>
+                    <Link prefetch={false} href={tenDigits(l.phone) ? `/texts?c=${tenDigits(l.phone)}` : `/leads/${l.ref}`}>
                       <b>{l.business}</b>
                     </Link>
                     <small>
@@ -193,7 +203,9 @@ export default async function Bot() {
             <input type="hidden" name="draft_id" value={d.id} />
             <div className="lead-head">
               <b>
-                <Link href={`/leads/${d.ref}`}>{d.business}</Link>
+                <Link prefetch={false} href={`/leads/${d.ref}`}>
+                  {d.business}
+                </Link>
               </b>
               <span className="muted">
                 {kindLabel(d.kind)} · written {fmtTime(d.created_at)}
@@ -226,7 +238,7 @@ export default async function Bot() {
               <div className="list-row">
                 <span className="list-main">
                   <span>
-                    <Link href={`/texts?tag=${tag}`} className={`tag ${t.tone}`}>
+                    <Link prefetch={false} href={`/texts?tag=${tag}`} className={`tag ${t.tone}`}>
                       {t.label}
                     </Link>{' '}
                     <small className="muted">

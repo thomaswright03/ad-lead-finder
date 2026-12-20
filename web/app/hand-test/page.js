@@ -45,7 +45,9 @@ export default async function HandTestPage() {
                       <li key={l.id}>
                         <span className="list-main">
                           <b>
-                            <Link href={`/leads/${l.ref}`}>{l.business}</Link>
+                            <Link prefetch={false} href={`/leads/${l.ref}`}>
+                              {l.business}
+                            </Link>
                           </b>
                           <small>
                             {smsHref(l.phone) ? <a href={smsHref(l.phone) || undefined}>{l.phone}</a> : l.phone}

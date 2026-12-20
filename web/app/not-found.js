@@ -9,7 +9,7 @@ export default function NotFound() {
       <h1>There is nothing at this address.</h1>
       <p className="muted">The link may be old, or the lead may have been deleted.</p>
       <div className="row">
-        <Link href="/" className="btn primary">
+        <Link prefetch={false} href="/" className="btn primary">
           Back to Call today
         </Link>
       </div>
