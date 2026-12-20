@@ -176,3 +176,17 @@ test('"Send the samples again" words', async () => {
   assert.equal(resendText(1), 'Here is the flyer I made for you again.');
   assert.doesNotMatch(resendText(3) + resendText(1), /!/);
 });
+
+// English only (Thomas, 2026-12-19): E&P PRO showed the "Spanish" mark with the switch on, because the
+// switch read only the first 600 letters of the ad and the mark reads all of it. Both now read the whole ad.
+test('English only reads the whole ad, the same as the Spanish mark', async () => {
+  const { readFileSync } = await import('node:fs');
+  const src = readFileSync(new URL('../lib/priority.js', import.meta.url), 'utf8');
+  const body = src.slice(src.indexOf('export async function spanishOf'));
+  assert.match(body, /coalesce\(l\.post_text, ''\) as ad/);
+  assert.doesNotMatch(body.slice(0, body.indexOf('return new Set(rows')), /left\(coalesce\(l\.post_text/);
+  const { isSpanish } = await import('../lib/lang.js');
+  const ad = `${'Landscaping artificial grass concrete fences pavers and more, free estimates, call us today. '.repeat(7)}Diseño de jardines, pasto artificial y cercas.`;
+  assert.equal(isSpanish(ad.slice(0, 600)), false);
+  assert.equal(isSpanish(ad), true);
+});

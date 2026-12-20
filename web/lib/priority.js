@@ -97,14 +97,15 @@ export async function laterCallBacks(now = new Date()) {
 /**
  * "English only" on Priority Leads (Thomas, 2026-12-17): the ids of these leads that are Spanish, the
  * same test as the "Spanish" mark (their ad) or the bot's own choice of language (their texts to us).
- * Read only while the switch is on, and only for the leads on the list: the start of their ad and of
- * their texts, never whole pages.
+ * Read only while the switch is on, and only for the leads on the list: their whole ad (the same text the
+ * "Spanish" mark reads, so a lead marked Spanish is always hidden: E&P PRO, 12-19, was missed when only
+ * the first 600 letters were read) and the start of their first texts.
  * @param {number[]} ids @returns {Promise<Set<number>>}
  */
 export async function spanishOf(ids) {
   if (!ids.length) return new Set();
   const rows = await sql`
-    select l.id, left(coalesce(l.post_text, ''), 600) as ad,
+    select l.id, coalesce(l.post_text, '') as ad,
            (select string_agg(left(t.body, 200), ' ') from (select body from texts where lead_id = l.id and direction = 'in' order by created_at limit 5) t) as said
     from leads l where l.id = any(${ids})`;
   return new Set(rows.filter((/** @type {any} */ r) => isSpanish(r.ad) || isSpanish(r.said)).map((/** @type {any} */ r) => Number(r.id)));
