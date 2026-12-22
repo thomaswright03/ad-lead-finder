@@ -123,6 +123,17 @@ test('with a Telnyx key the line check asks Telnyx, unless LINE_CHECK=twilio', a
     process.env.LINE_CHECK = 'twilio';
     await lookupLine('6025550123', get);
     assert.deepEqual(asked, ['api.telnyx.com', 'lookups.twilio.com']);
+    // Telnyx refuses (no balance yet): Twilio answers instead, so the text does not wait.
+    delete process.env.LINE_CHECK;
+    asked.length = 0;
+    const refusing = async (url) => {
+      asked.push(new URL(url).host);
+      return url.includes('telnyx')
+        ? { ok: false, status: 403, json: async () => ({ errors: [{ title: 'Not permitted at this account level' }] }) }
+        : { ok: true, json: async () => ({ valid: true, line_type_intelligence: { type: 'mobile' } }) };
+    };
+    assert.deepEqual(await lookupLine('6025550123', refusing), { type: 'mobile', carrier: null });
+    assert.deepEqual(asked, ['api.telnyx.com', 'lookups.twilio.com']);
   } finally {
     process.env = keep;
   }
