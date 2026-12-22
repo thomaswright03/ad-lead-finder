@@ -431,6 +431,20 @@ export default function OrderForm({ initialPackage, promo, payOn }) {
             <small>Your flyer is a public ad, so pick the number you want customers to call.</small>
           </div>
           {phoneOn === 'other' && <Field errors={errors} name="flyerPhoneOther" type="tel" label="Number for your flyer" required full v={v} placeholder="602-555-0199" />}
+          {/* SMS opt-in, separate from the terms and never ticked for them (10DLC review, Telnyx 2026-12-22). Optional: an order works without it. */}
+          <div className="field full phone-on sms-ok">
+            <label className="choice">
+              <input type="checkbox" name="smsOk" value="yes" defaultChecked={v?.smsOk === 'yes'} /> Yes, text me at this mobile number
+            </label>
+            <small>
+              Wright AI Solutions will text you flyer examples and updates about your order. Message frequency varies. Msg &amp; data rates may apply. Reply STOP to opt out, HELP
+              for help. Consent is not a condition of purchase. See our{' '}
+              <a href="/privacy" target="_blank">
+                Privacy policy
+              </a>
+              .
+            </small>
+          </div>
         </div>
       </fieldset>
 
