@@ -12,12 +12,18 @@ What goes:
 - Sample flyers (sample_flyers) older than 7 days.
 - Pictures and videos leads texted us (text_media) older than 30 days.
 Pictures of leads not texted yet stay (Auto Send needs them). The log shows counts only.
+
+Size warning (Thomas, 2026-12-19, after the first Aiven server filled its 1 GB disk and went read-only):
+after the deletes, when the database is over WARN_MB, the owner gets one email through Resend
+(RESEND_API_KEY, EMAIL_FROM, BOT_ALERT_TO), so there is time to clean up before saving stops.
 """
 
 from __future__ import annotations
 
+import json
 import logging
 import os
+import urllib.request
 
 log = logging.getLogger("leadfinder.prune")
 
@@ -43,6 +49,57 @@ def prune(db) -> dict[str, int]:
     return out
 
 
+WARN_MB = 600
+DISK_MB = 1024  # Aiven free plan: 1 GB. Full = read only, nothing new saves.
+
+
+def size_mb(db) -> int:
+    return round(db.execute("select pg_database_size(current_database())").fetchone()[0] / 1024 / 1024)
+
+
+def warning_email(mb: int) -> tuple[str, str]:
+    """Subject and text of the size warning."""
+    subject = f"Database is {mb} MB of {DISK_MB} MB"
+    text = (
+        f"The calling app's database is {mb} MB. The free Aiven plan has {DISK_MB} MB, and when it is full the "
+        "database turns read only: the app opens, but no new text, lead or tap can be saved.\n\n"
+        f"This email goes out each night while it is over {WARN_MB} MB. Ask Claude to find what grew and clean it up."
+    )
+    return subject, text
+
+
+def send_warning(mb: int, post=urllib.request.urlopen) -> bool:
+    """Emails the owner through Resend. False when Resend is not set up (the log still says it)."""
+    key, sender, to = (os.environ.get(k, "").strip() for k in ("RESEND_API_KEY", "EMAIL_FROM", "BOT_ALERT_TO"))
+    if not (key and sender and to):
+        return False
+    subject, text = warning_email(mb)
+    body = json.dumps({"from": sender, "to": [to], "subject": subject, "text": text}).encode()
+    req = urllib.request.Request(
+        "https://api.resend.com/emails",
+        data=body,
+        method="POST",
+        headers={"authorization": f"Bearer {key}", "content-type": "application/json", "user-agent": "db-backup"},
+    )
+    with post(req, timeout=20):
+        return True
+
+
+def check_size(db, send=send_warning) -> int:
+    """Logs the database size and emails the owner when it is over WARN_MB."""
+    mb = size_mb(db)
+    if mb <= WARN_MB:
+        log.info("Database size: %d MB of %d MB.", mb, DISK_MB)
+        return mb
+    try:
+        sent = send(mb)
+    except Exception as e:  # noqa: BLE001  the backup goes on; the warning shows in the log
+        log.warning("could not email the size warning: %s", type(e).__name__)
+        sent = False
+    log.warning("Database size: %d MB of %d MB, over %d MB. %s", mb, DISK_MB, WARN_MB, "Owner emailed." if sent else "Email NOT sent.")
+    return mb
+
+
 def main() -> None:
     logging.basicConfig(level=logging.INFO, format="%(message)s")
     import psycopg
@@ -55,6 +112,7 @@ def main() -> None:
     with psycopg.connect(direct_url(url), autocommit=True) as db:
         for what, n in prune(db).items():
             log.info("Deleted %d %s.", n, what)
+        check_size(db)
 
 
 if __name__ == "__main__":

@@ -35,3 +35,34 @@ def test_prune_deletes_only_old_pictures():
             assert db.execute("select count(*) from text_media").fetchone()[0] == 1
         finally:
             db.execute("drop schema prune_test cascade")
+
+
+def test_size_warning_only_over_the_line():
+    from leadfinder import prune
+
+    class Db:
+        def __init__(self, mb):
+            self.bytes = mb * 1024 * 1024
+
+        def execute(self, _q):
+            class R:
+                def fetchone(s):
+                    return (self.bytes,)
+
+            return R()
+
+    sent = []
+    assert prune.check_size(Db(133), send=lambda mb: sent.append(mb) or True) == 133
+    assert sent == []
+    assert prune.check_size(Db(650), send=lambda mb: sent.append(mb) or True) == 650
+    assert sent == [650]
+    subject, text = prune.warning_email(650)
+    assert "650 MB" in subject and "read only" in text
+
+
+def test_size_warning_needs_resend(monkeypatch):
+    from leadfinder import prune
+
+    for k in ("RESEND_API_KEY", "EMAIL_FROM", "BOT_ALERT_TO"):
+        monkeypatch.delenv(k, raising=False)
+    assert prune.send_warning(700, post=lambda *a, **k: (_ for _ in ()).throw(AssertionError("no post"))) is False
