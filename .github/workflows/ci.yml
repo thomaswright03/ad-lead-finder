@@ -65,7 +65,9 @@ jobs:
       - name: Known-vulnerable packages (Python and JavaScript) and committed secrets
         run: |
           pip install -q pip-audit==2.10.1
-          pip-audit --require-hashes -r requirements.txt
+          # CVE-2026-137940 (pillow 13.0.0, published 2026-12-22) has no fixed release yet; ignored with Thomas's OK
+          # (2026-12-22) only until one ships: then bump pillow and its hashes in requirements.txt and delete this.
+          pip-audit --require-hashes -r requirements.txt --ignore-vuln CVE-2026-137940
           npm audit --omit=dev --audit-level=high --prefix web
           npm audit --omit=dev --audit-level=high --prefix site
           # gitleaks, a pinned release checked against its published checksum, over the whole history
