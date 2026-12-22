@@ -1161,6 +1161,7 @@ td {
 }
 .legal a,
 .agree a,
+.sms-ok a,
 .foot-links a {
   color: inherit;
   text-decoration: underline;
@@ -1181,7 +1182,8 @@ td {
   margin-top: var(--space-3);
 }
 /* Links inside a sentence still get a 44px-tall tap area (padding on an inline link is part of what is tapped). */
-.agree a {
+.agree a,
+.sms-ok a {
   padding: 13px 0;
 }
 

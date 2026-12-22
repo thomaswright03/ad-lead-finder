@@ -65,6 +65,8 @@ export async function placeOrder(_prev, fd) {
     styles: pkg?.tier === 'animated' ? cleanStyles(text(fd, 'styles', 200)) : [],
     flyerPhone: flyerPhoneFrom(text(fd, 'phoneOn', 10), text(fd, 'phone', LIMITS.phone), text(fd, 'flyerPhoneOther', LIMITS.flyerPhoneOther)),
     notes: text(fd, 'notes', LIMITS.notes),
+    // Their own tick in the separate, unticked SMS box next to the mobile number (10DLC opt-in proof).
+    smsOk: text(fd, 'smsOk', 5) === 'yes' ? { at: new Date().toISOString() } : null,
     promo: promo?.code || '',
     status: 'unpaid',
     // The button sits next to "By continuing you agree to our Terms...": which version, and when.

@@ -617,3 +617,22 @@ test('animation styles: only known ids are kept, each once, and the list matches
   assert.deepEqual(STYLES.map((s) => s.id).sort(), made.sort());
   for (const s of STYLES) for (const ext of ['mp4', 'webp']) assert.ok(existsSync(new URL(`../public/examples/pick-${s.id}.${ext}`, import.meta.url)), `${s.id}.${ext}`);
 });
+
+test('the order form asks for texts in its own unticked box with the full opt-in words (10DLC review)', async () => {
+  const { readFile } = await import('node:fs/promises');
+  const form = await readFile(new URL('../app/order/OrderForm.js', import.meta.url), 'utf8');
+  const box = form.slice(form.indexOf('name="smsOk"') - 200, form.indexOf('name="smsOk"') + 900);
+  assert.match(box, /type="checkbox"/);
+  assert.doesNotMatch(box, /\bchecked\b(?!=\{v\?\.smsOk)/, 'never ticked for them');
+  assert.doesNotMatch(box, /\brequired\b/, 'texts are not a condition of the order');
+  for (const words of [
+    /Wright AI Solutions will text you/,
+    /Message frequency varies/,
+    /Msg &amp; data rates may apply/,
+    /Reply STOP to opt out, HELP\s+for help/,
+    /href="\/privacy"/,
+  ])
+    assert.match(box, words);
+  const actions = await readFile(new URL('../app/order/actions.js', import.meta.url), 'utf8');
+  assert.match(actions, /smsOk: text\(fd, 'smsOk', 5\) === 'yes'/);
+});
