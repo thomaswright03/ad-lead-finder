@@ -86,6 +86,22 @@ async def _wait(page: Page, seconds: float) -> None:
     await page.wait_for_timeout(seconds * 1000)
 
 
+# Facebook's own usage logging: more than half of all requests a search made (844 of 1,547 in one part on
+# 2026-12-24), and none of them carries an ad.
+LOGGING_PATH = "facebook.com/ajax/bz"
+
+
+async def block_logging(page: Page) -> None:
+    """Does not send Facebook's logging requests, so the owner's maximum goes to searches. The browser's own block
+    list is used, not page.route(), which would switch off the cache and download every script again."""
+    try:
+        cdp = await page.context.new_cdp_session(page)
+        await cdp.send("Network.enable")
+        await cdp.send("Network.setBlockedURLs", {"urls": [f"*{LOGGING_PATH}*"]})
+    except Exception as e:  # noqa: BLE001  the search works without it; it only costs more requests
+        log.warning("Logging requests are not blocked: %s", type(e).__name__)
+
+
 class LoginWallError(RuntimeError):
     """Facebook showed a login wall or block page instead of results."""
 
@@ -327,12 +343,16 @@ async def scrape_all(
         kinds: Counter[str] = Counter()  # which addresses the requests go to, to see what could be saved
 
         def count_request(req) -> None:
+            if LOGGING_PATH in req.url:  # not sent (block_logging); counted below if one ever gets an answer
+                return
             if is_meta_request(req.url, req.resource_type):
                 meta.BUDGET.count()
                 kinds[f"{req.resource_type} {urlparse(req.url).path[:40] if req.resource_type != 'document' else 'page'}"] += 1
 
+        context.on("response", lambda resp: meta.BUDGET.count() if LOGGING_PATH in resp.url else None)
         context.on("request", count_request)
         page = await context.new_page()
+        await block_logging(page)
         if first:
             try:
                 await first(page)
