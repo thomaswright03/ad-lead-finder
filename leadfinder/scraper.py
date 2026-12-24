@@ -27,6 +27,9 @@ AD_LIBRARY = "https://www.facebook.com/ads/library/"
 
 
 AD_ID_QUERY = re.compile(r"id:(\d{8,20})\b")
+# "roofing Tucson [video]": the same search for another kind of ad. Without a suffix a search asks for
+# picture ads only, so an advertiser that runs nothing but videos is never seen.
+MEDIA_SUFFIX = re.compile(r"\s*\[(all|video|meme|none)\]$")
 
 
 def search_url(query: str, country: str = "US", media_type: str = "image", start_window_days: tuple[int, int] | None = None) -> str:
@@ -35,6 +38,8 @@ def search_url(query: str, country: str = "US", media_type: str = "image", start
     ascending is NOT possible: the Ad Library rewrites it to descending."""
     if m := AD_ID_QUERY.match(query):  # one ad by its Library ID ("id:123 Gilbert AZ"): see candidates.py
         return AD_LIBRARY + "?" + urlencode({"active_status": "active", "ad_type": "all", "country": country, "media_type": "all", "id": m.group(1)})
+    if m := MEDIA_SUFFIX.search(query):
+        query, media_type = query[: m.start()], m.group(1)
     params = {
         "active_status": "active",
         "ad_type": "all",

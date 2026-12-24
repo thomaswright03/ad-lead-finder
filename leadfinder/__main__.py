@@ -480,6 +480,8 @@ def learned_searches(cfg: dict, store) -> list[str]:
     except Exception as e:  # noqa: BLE001  the ideas are extra; the configured searches still run
         log.warning("Could not read the learned search ideas: %s", str(e).splitlines()[0][:200] if str(e) else e)
         return []
+    if cfg.get("learned_towns") is False:  # a search of one metro area: its own towns only
+        learned = [q for q in learned if not q.endswith(" AZ")]
     if learned:
         log.info("Learned search ideas: %d searches", len(learned))
         cfg["towns"] = [*(cfg.get("towns") or []), *(q[:-3] for q in learned if q.endswith(" AZ"))]
