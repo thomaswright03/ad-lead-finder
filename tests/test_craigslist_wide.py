@@ -9,6 +9,7 @@ def test_lists_of_each_group():
     assert lists_for("again:tucson:hss") == [("tucson", "https://tucson.craigslist.org/search/hss")]
     assert ("tucson", "https://tucson.craigslist.org/search/bbb?query=handyman&sort=dateoldest") in lists_for("tucson?~")
     assert ("tucson", "https://tucson.craigslist.org/search/bbb?query=marana") in lists_for("tucson!")
+    assert ("yuma", "https://yuma.craigslist.org/search/sks?sort=dateoldest") in lists_for("rest~")
     assert not [u for a, u in lists_for("rest") if a in ("phoenix", "tucson")]
 
 

@@ -98,8 +98,8 @@ def lists_for(group: str) -> list[tuple[str, str]]:
     """(area, list address) pairs of one group: "phoenix" (its categories), "phoenix/evl" (one part of the
     Phoenix area), "tucson?" (a search per trade), "tucson~" (oldest ads first: what a full list hides),
     "tucson:sks,biz" (only those categories), or "rest" (every other Arizona area)."""
-    if group == "rest":
-        return [pair for a in AREAS if a not in ("phoenix", "tucson") for pair in lists_for(a)]
+    if group.startswith("rest"):  # "rest~" and "rest?" too
+        return [pair for a in AREAS if a not in ("phoenix", "tucson") for pair in lists_for(a + group.removeprefix("rest"))]
     group, _, only = group.removeprefix("again:").partition(":")
     cats = only.split(",") if only else ["bbb", *CATEGORIES]
     area, _, sub = group.rstrip("?!~").partition("/")
