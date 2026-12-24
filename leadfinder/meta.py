@@ -88,6 +88,8 @@ class Budget:
             self.db.execute(f"delete from meta_requests where at < now() - interval '{KEEP_DAYS} days'")
             self.unsaved = 0
             # Several searches can run at once: count what the others sent too, so together they keep the maximum.
+            # The owner may also change the maximum while a search runs.
+            self.max = read_max(self.db)
             self.before = max(used_last_24h(self.db) - self.sent, 0)
         except Exception as e:  # noqa: BLE001  the count is worth less than the leads
             log.warning("The Facebook request count could not be saved: %s", str(e).splitlines()[0][:300] if str(e) else e)

@@ -23,7 +23,11 @@ with psycopg.connect(os.environ["DATABASE_URL"], options="-c default_transaction
             print("  " + " | ".join(str(v) for v in row))
 
     show("now (Phoenix)", "select to_char(now() at time zone 'America/Phoenix', 'HH24:MI') as time")
-    show("requests to Facebook, last 24 h", "select coalesce(sum(n), 0) as used from meta_requests where at > now() - interval '24 hours'")
+    show("requests to Facebook, last 24 h", "select coalesce(sum(n), 0) as used, (select value from bot_settings where key = 'meta_max_24h') as maximum from meta_requests where at > now() - interval '24 hours'")
+    show(
+        "requests to Facebook that free up, by hour from now",
+        "select ceil(extract(epoch from at + interval '24 hours' - now()) / 3600)::int as within_hours, sum(n) as requests from meta_requests where at > now() - interval '24 hours' and at < now() - interval '14 hours' group by 1 order by 1",
+    )
     show("ads listed on the Import page, not checked", "select count(*) as waiting from ad_candidates where checked_at is null")
     show(
         "leads to call saved today, by hour",
