@@ -39,6 +39,8 @@ windshield|tint|dog grooming|dog training|catering|photography|dj|hair|barber|tu
 excavation|stucco|masonry|pavers|solar|septic|insulation|screens|blinds|gutters|upholstery|computer repair|phone repair|notary
 demolition|assembly|tv mounting|trailer|rv repair|delivery""".replace("\n", "|").split("|")
 
+LONG_TITLE = 14  # letters
+
 
 class Refused(Exception):
     """Craigslist refused a page; the run stops instead of trying to get around it."""
@@ -62,20 +64,31 @@ async def read_list(page, url: str, area: str) -> list[Post]:
 
 def lists_for(group: str) -> list[tuple[str, str]]:
     """(area, list address) pairs of one group: "phoenix" (its categories), "phoenix/evl" (one part of the
-    Phoenix area), "tucson?" (a search per trade), or "rest" (every other Arizona area)."""
+    Phoenix area), "tucson?" (a search per trade), "tucson~" (oldest ads first: what a full list hides),
+    "tucson:sks,biz" (only those categories), or "rest" (every other Arizona area)."""
     if group == "rest":
         return [pair for a in AREAS if a not in ("phoenix", "tucson") for pair in lists_for(a)]
-    area, _, sub = group.rstrip("?").partition("/")
+    group, _, only = group.partition(":")
+    cats = only.split(",") if only else ["bbb", *CATEGORIES]
+    area, _, sub = group.rstrip("?~").partition("/")
     if area not in AREAS:
         raise ValueError(f"not an Arizona Craigslist area: {group}")
     base = f"https://{area}.craigslist.org/search/" + (f"{sub}/" if sub else "")
     if group.endswith("?"):
         return [(area, f"{base}bbb?query={quote_plus(t)}") for t in TRADES]
-    return [(area, base + c) for c in ("bbb", *CATEGORIES)]
+    return [(area, base + c + ("?sort=dateoldest" if group.endswith("~") else "")) for c in cats]
 
 
 def title_key(title: str) -> str:
-    return re.sub(r"[^a-z]", "", (title or "").lower())
+    return re.sub(r"[^a-z]", "", clean_title(title).lower())
+
+
+def opened_titles(store) -> set[str]:
+    """Titles of the Craigslist ads opened on any earlier run. More than half of the ads opened on 2026-12-24
+    were new posts of a business already saved; a long title seen before is not opened again. Short ones
+    ("Handyman") are shared by different businesses, so those are opened."""
+    rows = store.db.execute("select distinct page_name from checked_pages where page_id like 'cl:%' and page_name is not null").fetchall()
+    return {k for (n,) in rows if len(k := title_key(n)) >= LONG_TITLE}
 
 
 def in_order(posts: list[Post], titles: set[str]) -> list[Post]:
@@ -132,9 +145,10 @@ async def run(store, group: str, limit: int, minutes: float, pause=(2.0, 4.0)) -
 
     end = time.monotonic() + minutes * 60
     seen = store.seen_page_ids()
+    old_titles = opened_titles(store)
     known: set[str] = set()
     titles: set[str] = set()
-    counts: dict = {"lists": 0, "listed": 0, "new": 0, "opened": 0, "saved": 0, "outside_area": 0, "from_picture": 0, "failed": {}, "stopped": ""}
+    counts: dict = {"lists": 0, "listed": 0, "new": 0, "same_title": 0, "opened": 0, "saved": 0, "outside_area": 0, "from_picture": 0, "failed": {}, "stopped": ""}
     lists = lists_for(group)
 
     def over() -> bool:
@@ -160,8 +174,10 @@ async def run(store, group: str, limit: int, minutes: float, pause=(2.0, 4.0)) -
                 counts["listed"] += len({x.id for x in got} - known)
                 counts["new"] += len(new)
                 known.update(x.id for x in got)
+                fresh = [x for x in new if title_key(x.title) not in old_titles]
+                counts["same_title"] += len(new) - len(fresh)
                 before = counts["saved"]
-                for post in in_order(new, titles):
+                for post in in_order(fresh, titles):
                     if over():
                         break
                     if store.db.execute("select 1 from checked_pages where page_id = %s", (post.page_id,)).fetchone():
@@ -173,7 +189,9 @@ async def run(store, group: str, limit: int, minutes: float, pause=(2.0, 4.0)) -
                     except Exception as e:  # noqa: BLE001
                         log.warning("ad failed: %s", type(e).__name__)
                     await asyncio.sleep(random.uniform(*pause))
-                log.info("%s: %d ads, %d new, %d leads (total %d from %d opened)", url.partition("//")[2].replace(".craigslist.org/search", ""), len(got), len(new), counts["saved"] - before, counts["saved"], counts["opened"])
+                name = url.partition("//")[2].replace(".craigslist.org/search", "")
+                log.info("%s: %d ads, %d new, %d with a new title, %d leads", name, len(got), len(new), len(fresh), counts["saved"] - before)
+                log.info("  so far: %d leads from %d opened", counts["saved"], counts["opened"])
                 await asyncio.sleep(random.uniform(1.5, 3))
         except Refused as e:
             counts["stopped"] = f"refused: {e}"
