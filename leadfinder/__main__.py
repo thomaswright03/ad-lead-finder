@@ -128,6 +128,7 @@ class Run:
         # searches left are ranked lower still, so more of them is time and requests for nothing.
         self.stop_after_empty = int(cfg.get("scrape", {}).get("stop_after_empty_searches") or 0)
         self.empty_streak = 0
+        self.shown_ads: list[Ad] = []  # the ads of the search being handled
         self.started = time.monotonic()
         self.started_at = datetime.now(UTC)
         try:
@@ -281,8 +282,9 @@ class Run:
         """(phone, where it was found, email) for a company that passed the checks. Cheapest first:
         the ad's text, its call button and its picture; the company's other ads (already loaded from
         its Ad Library page); the website its ads link to (a plain web request, which Facebook can't
-        block); its public Facebook page (logged out; sometimes a login wall from GitHub's runners);
-        then Google Maps (the free gosom scraper from Thomas's phone folder; no key)."""
+        block); Google Maps (the free gosom scraper from Thomas's phone folder; no key); then its public
+        Facebook page (logged out; often a login wall from GitHub's runners), last because it is the only
+        one that spends requests from the owner's Meta limit."""
         phone, source = await asyncio.to_thread(find_phone, ad, self.filter_cfg.ocr_images)
         email = ""
         others = [a for a in page_ads if a.is_active and a.ad_archive_id != ad.ad_archive_id]
@@ -300,14 +302,14 @@ class Run:
                     source = "website"
                     break
             self.website_lookups[status] += 1
-        if not phone and self.filter_cfg.lookup_contact:
-            phone, email, status = await self.fetch_page_contact(page, ad.page_url, pause=self.lookup_pause)
-            self.lookups["found" if phone else status] += 1
-            source = "facebook page" if phone else ""
         if not phone and self.filter_cfg.lookup_maps:
             phone = await asyncio.to_thread(maps_phone, ad.page_name, city_of(ad.search_query, self.cities))
             self.maps_lookups["found" if phone else "none"] += 1
             source = "google maps" if phone else ""
+        if not phone and self.filter_cfg.lookup_contact:
+            phone, email, status = await self.fetch_page_contact(page, ad.page_url, pause=self.lookup_pause)
+            self.lookups["found" if phone else status] += 1
+            source = "facebook page" if phone else ""
         if phone:
             self.phone_sources[source] += 1
         return phone, source, email
@@ -334,6 +336,7 @@ class Run:
         """Filter one search's ads, check each new company's full ad list, and
         (if AI is on) judge the survivors. Returns True when the run should stop."""
         passed: list[ScoredLead] = []
+        self.shown_ads = new_ads
         for ad in self._prefilter(new_ads):
             if self._stop():
                 return True
@@ -392,7 +395,9 @@ class Run:
         self.seen_pages.add(ad.page_id)  # never look at this account again
         self.checked += 1
         self.by_query[ad.search_query]["looked up"] += 1
-        page_ads = await self.fetch_page_ads(page, ad.page_id, country=self.country, pause=self.lookup_pause)
+        # One ad opened by its Library ID already shows every ad its company runs: no second request for them.
+        page_ads = [a for a in self.shown_ads if a.page_id == ad.page_id] if ad.search_query.startswith("id:") else []
+        page_ads = page_ads or await self.fetch_page_ads(page, ad.page_id, country=self.country, pause=self.lookup_pause)
         fail = check_page(page_ads, self.filter_cfg)
         if fail:
             retry = fail[0] == "couldn't load its ads"
