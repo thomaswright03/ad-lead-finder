@@ -44,6 +44,7 @@ AREAS = {
 # How the ad page itself names those areas ("mohave co"). A short list (Yuma's) is filled up by Craigslist
 # with ads from nearby areas, San Diego and Las Vegas included (found 2026-12-24), so the ad's own area counts.
 AREA_KEYS = {"mohave co": "mohave", "mohave county": "mohave", "show low": "showlow", "sierra vista": "sierravista"}
+ELSEWHERE = "not posted in Arizona"
 POST_LINK = re.compile(r"/view/d/[^/]+/([A-Za-z0-9]+)")
 # Ad words that mean it is not a business offering a service: a job ad ("Technician needed", "Now hiring",
 # "great pay"), or someone looking for a service. "No job too small" is a service ad, so that "job" is let through.
@@ -100,7 +101,7 @@ def clean_title(title: str) -> str:
 def why_not(post: Post) -> str:
     """Why a Craigslist ad is not a lead ('' = it is)."""
     if post.area not in AREAS:
-        return "not posted in Arizona"
+        return ELSEWHERE
     if not post.phone:
         return "no phone number in the ad"
     if NOT_A_SERVICE.search(post.title):

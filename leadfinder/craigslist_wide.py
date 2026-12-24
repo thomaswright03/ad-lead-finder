@@ -20,7 +20,7 @@ import re
 import time
 from urllib.parse import quote_plus
 
-from .craigslist import AREAS, Post, clean_title, post_id, read_post, save, why_not
+from .craigslist import AREAS, ELSEWHERE, Post, clean_title, post_id, read_post, save, why_not
 from .scorer import download_image, phone_from_text
 
 log = logging.getLogger("leadfinder.craigslist_wide")
@@ -28,9 +28,22 @@ log = logging.getLogger("leadfinder.craigslist_wide")
 # Craigslist's service categories, without the ones the flyers are not for (real estate, financial,
 # therapeutic, writing).
 CATEGORIES = {
-    "aos": "automotive", "bts": "beauty", "cms": "cell phone", "cps": "computer", "crs": "creative",
-    "cys": "cycle", "evs": "event", "fgs": "farm and garden", "hss": "household", "lbs": "labor and moving",
-    "lss": "lessons", "mas": "marine", "pas": "pet", "sks": "skilled trade", "biz": "small business", "trv": "travel",
+    "aos": "automotive",
+    "bts": "beauty",
+    "cms": "cell phone",
+    "cps": "computer",
+    "crs": "creative",
+    "cys": "cycle",
+    "evs": "event",
+    "fgs": "farm and garden",
+    "hss": "household",
+    "lbs": "labor and moving",
+    "lss": "lessons",
+    "mas": "marine",
+    "pas": "pet",
+    "sks": "skilled trade",
+    "biz": "small business",
+    "trv": "travel",
 }
 TRADES = """handyman|plumber|electrician|hvac|air conditioning|roofing|painting|drywall|concrete|landscaping|tree service
 lawn|junk removal|hauling|moving|house cleaning|carpet cleaning|window cleaning|pressure washing|pool|pest control|fence|gate
@@ -72,9 +85,7 @@ async def read_list(page, url: str, area: str) -> list[Post]:
     if r and r.status in (403, 429):
         raise Refused(f"HTTP {r.status}")
     await page.wait_for_timeout(3000)
-    rows = await page.eval_on_selector_all(
-        "div.cl-search-result", "els => els.map(e => [(e.querySelector('a[href*=\"/view/d/\"]') || {}).href || '', e.getAttribute('title') || ''])"
-    )
+    rows = await page.eval_on_selector_all("div.cl-search-result", "els => els.map(e => [(e.querySelector('a[href*=\"/view/d/\"]') || {}).href || '', e.getAttribute('title') || ''])")
     out: dict[str, Post] = {}
     for href, title in rows:
         pid = post_id(href)
@@ -237,10 +248,10 @@ async def run(store, group: str, limit: int, minutes: float, pause=(2.0, 4.0)) -
                 known.update(x.id for x in got)
                 fresh = [x for x in new if title_key(x.title) not in old_titles]
                 counts["same_title"] += len(new) - len(fresh)
-                before = counts["saved"]
+                before, away = counts["saved"], counts["failed"].get(ELSEWHERE, 0)
                 for post in in_order(fresh, titles):
-                    if over():
-                        break
+                    if over() or counts["failed"].get(ELSEWHERE, 0) - away >= 5:
+                        break  # the rest of a short list is ads from nearby areas
                     if store.db.execute(f"select 1 from checked_pages where page_id = %s and {done}", (post.page_id, again, READ_FULLY_SINCE)).fetchone():
                         continue  # another run opened it meanwhile
                     try:
@@ -270,6 +281,7 @@ def main() -> None:
     ap.add_argument("group", help='phoenix, phoenix/evl, "tucson?" (trade searches), rest ...')
     ap.add_argument("--limit", type=int, default=2000)
     ap.add_argument("--minutes", type=float, default=50)
+    ap.add_argument("--since", default="today", help="count the leads saved since this time in the last log line")
     args = ap.parse_args()
     store = PgStore()
     counts = asyncio.run(run(store, args.group, args.limit, args.minutes))
@@ -277,11 +289,10 @@ def main() -> None:
     if counts["saved"]:
         look_up_after_run()  # only confirmed cell phones go to Call today
     in_az, elsewhere = store.db.execute(
-        "select count(*) filter (where city = any(%s)), count(*) filter (where city <> all(%s)) from leads"
-        " where source = 'craigslist' and kind = 'call' and found_at > '2026-12-24 17:00+00'",
-        (list(AREAS.values()), list(AREAS.values())),
+        "select count(*) filter (where city = any(%s)), count(*) filter (where city <> all(%s)) from leads where source = 'craigslist' and kind = 'call' and found_at > %s::timestamptz",
+        (list(AREAS.values()), list(AREAS.values()), args.since),
     ).fetchone()
-    log.info("Arizona Craigslist leads since 10 AM Phoenix: %d (posted elsewhere: %d)", in_az, elsewhere)
+    log.info("Arizona Craigslist leads since %s: %d (posted elsewhere: %d)", args.since, in_az, elsewhere)
     if counts["stopped"].startswith("refused"):
         raise SystemExit(counts["stopped"])
 
