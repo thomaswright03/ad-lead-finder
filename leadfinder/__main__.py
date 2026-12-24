@@ -129,6 +129,7 @@ class Run:
         # searches left are ranked lower still, so more of them is time and requests for nothing.
         self.stop_after_empty = int(cfg.get("scrape", {}).get("stop_after_empty_searches") or 0)
         self.empty_streak = 0
+        self.shown_ads: list[Ad] = []  # the ads of the search being handled
         self.started = time.monotonic()
         self.started_at = datetime.now(UTC)
         try:
@@ -282,8 +283,9 @@ class Run:
         """(phone, where it was found, email) for a company that passed the checks. Cheapest first:
         the ad's text, its call button and its picture; the company's other ads (already loaded from
         its Ad Library page); the website its ads link to (a plain web request, which Facebook can't
-        block); its public Facebook page (logged out; sometimes a login wall from GitHub's runners);
-        then Google Maps (the free gosom scraper from Thomas's phone folder; no key)."""
+        block); Google Maps (the free gosom scraper from Thomas's phone folder; no key); then its public
+        Facebook page (logged out; often a login wall from GitHub's runners), last because it is the only
+        one that spends requests from the owner's Meta limit."""
         phone, source = await asyncio.to_thread(find_phone, ad, self.filter_cfg.ocr_images)
         email = ""
         others = [a for a in page_ads if a.is_active and a.ad_archive_id != ad.ad_archive_id]
@@ -305,14 +307,14 @@ class Run:
                     source = "website"
                     break
             self.website_lookups[status] += 1
-        if not phone and self.filter_cfg.lookup_contact:
-            phone, email, status = await self.fetch_page_contact(page, ad.page_url, pause=self.lookup_pause)
-            self.lookups["found" if phone else status] += 1
-            source = "facebook page" if phone else ""
         if not phone and self.filter_cfg.lookup_maps:
             phone = await asyncio.to_thread(maps_phone, ad.page_name, city_of(ad.search_query, self.cities))
             self.maps_lookups["found" if phone else "none"] += 1
             source = "google maps" if phone else ""
+        if not phone and self.filter_cfg.lookup_contact:
+            phone, email, status = await self.fetch_page_contact(page, ad.page_url, pause=self.lookup_pause)
+            self.lookups["found" if phone else status] += 1
+            source = "facebook page" if phone else ""
         if phone:
             self.phone_sources[source] += 1
         return phone, source, email
@@ -339,6 +341,7 @@ class Run:
         """Filter one search's ads, check each new company's full ad list, and
         (if AI is on) judge the survivors. Returns True when the run should stop."""
         passed: list[ScoredLead] = []
+        self.shown_ads = new_ads
         for ad in self._prefilter(new_ads):
             if self._stop():
                 return True
@@ -397,7 +400,9 @@ class Run:
         self.seen_pages.add(ad.page_id)  # never look at this account again
         self.checked += 1
         self.by_query[ad.search_query]["looked up"] += 1
-        page_ads = await self.fetch_page_ads(page, ad.page_id, country=self.country, pause=self.lookup_pause)
+        # One ad opened by its Library ID already shows every ad its company runs: no second request for them.
+        page_ads = [a for a in self.shown_ads if a.page_id == ad.page_id] if ad.search_query.startswith("id:") else []
+        page_ads = page_ads or await self.fetch_page_ads(page, ad.page_id, country=self.country, pause=self.lookup_pause)
         fail = check_page(page_ads, self.filter_cfg)
         if fail:
             retry = fail[0] == "couldn't load its ads"
@@ -578,7 +583,8 @@ def main() -> None:
             use_refusal_fallback=ai.get("use_refusal_fallback", True),
         )
 
-    learned = learned_searches(cfg, store)
+    fixed = bool(cfg.get("fixed_queries"))  # exactly the configured searches, in order: no learned ones, no resting, not recorded
+    learned = [] if fixed else learned_searches(cfg, store)
     queries = list(dict.fromkeys([*queries, *learned]))
     run = Run(cfg, args, store, scorer)
     probe_city = cfg.get("probe_city") or ""
@@ -586,7 +592,7 @@ def main() -> None:
     run.probe_of = probes(cfg, [*(cfg.get("keywords") or []), *learned_trades])
     if hasattr(store, "empty_searches"):
         run.empty_probes = store.empty_searches(set(run.probe_of.values()))
-    if hasattr(store, "order_queries"):  # the searches run longest ago go first
+    if hasattr(store, "order_queries") and not fixed:  # the searches run longest ago go first
         queries = store.order_queries(queries, rest_days=float(cfg.get("scrape", {}).get("rest_days_when_nothing_new") or 0))
     sc = cfg.get("scrape", {})
     # Ads added on the Import page (found signed in, where the Ad Library shows every ad) are checked first.
@@ -619,11 +625,13 @@ def main() -> None:
             start_window_days=tuple(sc["start_date_window_days"]) if sc.get("start_date_window_days") else None,
             slices=[tuple(w) for w in sc.get("date_slices") or []],
             first=first,
+            media_type=sc.get("media_type") or "image",
         )
     )
     run.write_leads()
     if not args.dry_run and hasattr(store, "record_searches"):
-        store.record_searches({q: c for q, c in run.by_query.items() if not q.startswith("id:")})
+        if not fixed:
+            store.record_searches({q: c for q, c in run.by_query.items() if not q.startswith("id:")})
         if hasattr(store, "candidates_checked"):
             store.candidates_checked(run.candidates_done - run.candidates_retry)
     if not args.dry_run:

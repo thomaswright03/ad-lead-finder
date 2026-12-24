@@ -44,7 +44,11 @@ def main() -> None:
     phones = ["520", "(520)", "520-", "520.", "call 520", "text 520", "call or text 520", "llame 520", "se habla espa\u00f1ol Tucson"]
     first = [*base, *phones]
     kw = [f"{k} Tucson" for k in cfg["keywords"]]
+    # Businesses picked by hand, "<town>|<Library ID>,<Library ID>...", are opened before any search.
+    listed = Path("scripts/tucson_listed.txt")
+    rows = [line.split("|") for line in listed.read_text().splitlines() if "|" in line] if listed.exists() else []
     cfg["queries"] = [
+        *(f"id:{i.strip()} {town}" for town, ids in rows for i in ids.split(",") if i.strip()),
         # Searches cut short in part 1 (a broken web address), worded differently so they count as new.
         "Arizona Marana [all]",
         "Arizona Benson [all]",
