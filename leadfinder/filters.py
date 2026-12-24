@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 from collections import Counter
 from dataclasses import dataclass, field
 
@@ -30,6 +31,9 @@ class FilterConfig:
     extra_blocked_categories: list[str] = field(default_factory=list)
     allow_uncategorized: bool = True  # keep pages with no (or only generic) categories
     # Phone number: post text first, then free on-device OCR of the ad image.
+    # Only ads that say they are in Arizona: a place name, an 85xxx/86xxx ZIP code, or an Arizona phone number in
+    # the text. For searches (a phone prefix, a ZIP code) that also match ads from other states.
+    require_arizona: bool = False
     require_phone: bool = True
     # Area codes that rank first. Empty (the default) means the area codes we call, from
     # area-codes.json (leadfinder/areas.py), which is the one place they are set.
@@ -71,6 +75,19 @@ class FilterConfig:
         return check_category(ad.page_categories, allowed, blocked, self.allow_uncategorized, self.require_allowed_category)
 
 
+# Names that are only (or nearly only) places in Arizona; "Glendale", "Peoria" or "Surprise" alone are not.
+ARIZONA = re.compile(
+    r"\barizona\b|\bAZ\b|\bphoenix|\bscottsdale\b|\btempe\b|\btucson\b|\bahwatukee\b|\bqueen creek\b|\bsan tan\b|\bavondale\b|"
+    r"\blitchfield park\b|\bapache junction\b|\bfountain hills\b|\bcave creek\b|\blaveen\b|\btolleson\b|\bvalley of the sun\b|\bmaricopa\b|"
+    r"\bcasa grande\b|\beast valley\b|\bwest valley\b|\b8(?:5[0-7]|6[0-5])\d\d\b|(?<!\d)\(?(?:480|602|623|520|928)\)?[\s.\-]*\d{3}[\s.\-]*\d{4}(?!\d)",
+    re.I,
+)
+
+
+def says_arizona(ad: Ad) -> bool:
+    return bool(ARIZONA.search(f"{ad.page_name}\n{ad.title}\n{ad.body_text}\n{ad.link_url}"))
+
+
 def active_ads_per_page(ads: list[Ad]) -> dict[str, int]:
     """Active ads seen per page in this run. A lower bound on the real count,
     since we only see ads that matched our searches."""
@@ -97,6 +114,9 @@ def prefilter(ads: list[Ad], cfg: FilterConfig, all_ads: list[Ad] | None = None,
             if not (ad.has_video and cfg.allow_video):
                 reasons["video only, video ads off" if ad.has_video else "no image"] += 1
                 continue
+        if cfg.require_arizona and not ad.search_query.startswith("id:") and not says_arizona(ad):
+            reasons["not in Arizona"] += 1
+            continue
         days = ad.days_running
         if cfg.min_days_running and (days is None or days < cfg.min_days_running):
             reasons[f"running < {cfg.min_days_running} days"] += 1

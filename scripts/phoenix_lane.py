@@ -40,6 +40,8 @@ def lane_queries(lane: str, cfg: dict) -> list[str]:
         q = [f"{c}-{x}" for c in CODES for x in range(200, 1000) if x % 100 != 11]
         random.Random(1224).shuffle(q)
         return q
+    if lane == "listed":  # ads added on the Import page, then nothing else
+        return ["Phoenix AZ"]
     if lane == "zip":
         q = [f"{z}" for z in ZIPS] + [f"serving {t}" for t in towns] + [f"{t} Arizona" for t in towns]
         random.Random(1224).shuffle(q)
@@ -57,7 +59,8 @@ def main() -> None:
     queries = lane_queries(lane, cfg)[start:]
     if not queries:
         raise SystemExit(f"lane {lane} has no search {start}")
-    cfg.update(keywords=[], towns=[], queries=queries, probe_city="", fixed_queries=True, ad_pictures={"per_run": 0}, candidates={"per_run": 0})
+    cfg.update(keywords=[], towns=[], queries=queries, probe_city="", fixed_queries=True, ad_pictures={"per_run": 0}, candidates={"per_run": 200 if lane == "listed" else 0})
+    cfg["filters"]["require_arizona"] = True
     cfg["cities"] = [t.strip() for t in TOWNS.replace("\n", " ").split(",")]
     cfg["scrape"].update(media_type="all", search_minutes=minutes, stop_after_empty_searches=60)
     Path("config.yaml").write_text(yaml.safe_dump(cfg, sort_keys=False, allow_unicode=True))
