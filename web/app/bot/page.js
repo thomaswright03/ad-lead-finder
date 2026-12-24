@@ -69,9 +69,9 @@ export default async function Bot() {
       <main id="main" tabIndex={-1}>
         <h1>Texting bot</h1>
         <p className="muted">
-          The bot works only on leads tagged <b>OK to text</b> (they said yes on a call). It first sends one text, "Hey is this [business] or the owner of [business]?", and writes
-          nothing else until they answer it, apart from the nudges. Their answer gets the examples and the promo code. Then it answers their replies. When they go quiet it nudges
-          after 23 hours and once more 3 days later, in fixed wording; any text from them starts that over.
+          The bot works only on leads tagged <b>OK to text</b> (they said yes on a call). It first sends one text that names Wright AI Solutions and asks them to reply YES, and
+          writes nothing else until they do: no nudges either. Their YES gets the examples. Then it answers their replies. When they go quiet it nudges after 23 hours and once more
+          3 days later, in fixed wording; any text from them starts that over.
         </p>
 
         {partner && (

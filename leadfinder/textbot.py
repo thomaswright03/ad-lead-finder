@@ -167,6 +167,24 @@ def hello(business: str) -> str:
     return HELLO.format(business=short_name(business))
 
 
+# Text 1 to a business that said yes on a call, since 2026-12-24: the confirmation request they answer
+# YES to (double opt-in; the carriers rejected our 10DLC campaign without it, code 806). CONFIRM_ASK in
+# web/lib/consentWords.js is the same, and so are the public page wrightaisolutions.org/sms and the
+# campaign registered at Telnyx. hello() above is the text 1 before that.
+CONFIRM_ASK = (
+    "Wright AI Solutions: Thanks for talking with us. Reply YES to get flyer examples, order updates and offers by text. "
+    "Msg frequency varies. Msg & data rates may apply. Reply STOP to opt out, HELP for help."
+)
+CONFIRM_WELCOME = (
+    "Wright AI Solutions: You're in. We'll text flyer examples, order updates and offers. Msg frequency varies. Msg & data rates may apply. Reply HELP for help, STOP to opt out."
+)
+
+
+def after_confirm(name: str | None = None) -> str:
+    """What their YES gets (afterConfirm in web/lib/consentWords.js): the welcome, then text 2 with the examples."""
+    return f"{CONFIRM_WELCOME} It's {(name or SENDER).split()[0]}, we spoke on the phone about your ads. Here are three examples of what we make. Which style do you like best?"
+
+
 # How every first text to a new number ends (STOP_LINE in web/lib/consentWords.js). Thomas's wording.
 STOP_LINE = "(if you say stop, we'll leave you alone)"
 # The "I know them" pitch, the text where we first offer the service, always ends with this (Thomas,
@@ -1826,8 +1844,8 @@ def send_nudges(db, done: dict, status: str, *, phone: str = "", nudge=None, ask
 
 def write_openers(db, done: dict, status: str, phone: str = "") -> None:
     """Text 1 for every lead tagged as having said yes on a call and never texted (NEED_HELLO)."""
-    for lead_id, business in db.execute(NEED_HELLO, {"phone": phone, "limit": MAX_OPENERS}).fetchall():
-        save_draft(db, lead_id, "hello", hello(business), status)
+    for lead_id, _business in db.execute(NEED_HELLO, {"phone": phone, "limit": MAX_OPENERS}).fetchall():
+        save_draft(db, lead_id, "hello", CONFIRM_ASK, status)
         done["openers"] += 1
 
 

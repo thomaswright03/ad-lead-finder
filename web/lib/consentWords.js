@@ -290,6 +290,33 @@ export const afterHello = (from, owner, { spanish = false } = {}) => {
   return `It's ${name}, we spoke on the phone about your ads. Here are three examples of what we make. Which style do you like best? ${STOP_LINE}.`;
 };
 
+/** Text 1 to a business that said yes to texts on a call, since 2026-12-24 (Thomas chose it after the
+ *  carriers rejected our 10DLC campaign, code 806): a yes on a call for marketing texts must be confirmed
+ *  by one text they answer YES to (double opt-in). Nothing else goes to the number until that YES, no
+ *  nudges either. The same words are on the public page wrightaisolutions.org/sms (SMS_CONFIRM_ASK in
+ *  site/lib/smsWords.js) and in the campaign registered at Telnyx: change all three together.
+ *  CONFIRM_ASK in leadfinder/textbot.py is the same. (Before: hello() above, "Hey is this ...?", whose
+ *  stored answers still work.) */
+export const CONFIRM_ASK = `Wright AI Solutions: Thanks for talking with us. Reply YES to get flyer examples, order updates and offers by text. Msg frequency varies. Msg & data rates may apply. Reply STOP to opt out, HELP for help.`;
+export const CONFIRM_ASK_ES =
+  'Wright AI Solutions: Gracias por hablar con nosotros. Responda YES (o SI) para recibir ejemplos de volantes, avisos de su pedido y ofertas por texto. La frecuencia varía. Pueden aplicar cargos de mensajes y datos. Responda STOP para cancelar, HELP para ayuda.';
+export const confirmAsk = ({ spanish = false } = {}) => (spanish ? CONFIRM_ASK_ES : CONFIRM_ASK);
+/** True for a stored confirmation request (text 1 since 2026-12-24). @param {string | null | undefined} wording */
+export const isConfirmAsk = (wording) => /^Wright AI Solutions: (?:Thanks for talking with us|Gracias por hablar con nosotros)\./.test(String(wording || ''));
+
+/** What their YES to the confirmation gets: the registered welcome, word for word, then Thomas's text 2
+ *  with the three examples (afterHello without its stop line: the welcome already carries STOP and HELP). */
+export const CONFIRM_WELCOME =
+  "Wright AI Solutions: You're in. We'll text flyer examples, order updates and offers. Msg frequency varies. Msg & data rates may apply. Reply HELP for help, STOP to opt out.";
+const CONFIRM_WELCOME_ES =
+  'Wright AI Solutions: Listo. Le enviaremos ejemplos de volantes, avisos de su pedido y ofertas. La frecuencia varía. Pueden aplicar cargos de mensajes y datos. Responda HELP para ayuda, STOP para cancelar.';
+/** @param {string | null | undefined} from @param {string | null | undefined} [owner] @param {{ spanish?: boolean }} [o] */
+export const afterConfirm = (from, owner, { spanish = false } = {}) => {
+  const name = firstName(from) || firstName(owner) || firstName(process.env.TEXT_SENDER || 'Thomas') || COMPANY();
+  if (spanish) return `${CONFIRM_WELCOME_ES} Soy ${name}, hablamos por teléfono sobre sus anuncios. Aquí tiene tres ejemplos de lo que hacemos. ¿Cuál estilo le gusta más?`;
+  return `${CONFIRM_WELCOME} It's ${name}, we spoke on the phone about your ads. Here are three examples of what we make. Which style do you like best?`;
+};
+
 /** An answer to text 1 that means "not me": a person reads it and nothing more is sent. */
 export { isSpanish };
 

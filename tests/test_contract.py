@@ -35,9 +35,16 @@ def node(app: str, script: str):
 def test_first_texts_and_short_names_match():
     js = node(
         "web",
-        "import { hello, afterHello, STOP_LINE } from './web/lib/consentWords.js';"
-        f"console.log(JSON.stringify({{ hello: {json.dumps(NAMES)}.map(hello), after: afterHello('Thomas Wright'), stop: STOP_LINE }}));",
+        "import { hello, afterHello, afterConfirm, CONFIRM_ASK, STOP_LINE } from './web/lib/consentWords.js';"
+        f"const out = {{ hello: {json.dumps(NAMES)}.map(hello), after: afterHello('Thomas Wright'), stop: STOP_LINE }};"
+        "console.log(JSON.stringify({ ...out, ask: CONFIRM_ASK, yes: afterConfirm('Thomas Wright') }));",
     )
+    # Text 1 since 2026-12-24 (the Reply YES confirmation) and what a YES gets, the same in both.
+    assert js["ask"] == tb.CONFIRM_ASK and js["yes"] == tb.after_confirm("Thomas Wright")
+    # ...and the same words as the public SMS page the carriers read (site/lib/smsWords.js).
+    words = (ROOT / "site" / "lib" / "smsWords.js").read_text()
+    assert tb.CONFIRM_ASK.replace("Wright AI Solutions", "${BUSINESS}") in words
+    assert tb.CONFIRM_WELCOME.replace("Wright AI Solutions", "${BUSINESS}") in words
     assert js["hello"] == [tb.hello(n) for n in NAMES]
     assert js["after"] == tb.after_hello("Thomas Wright")
     assert js["stop"] == tb.STOP_LINE

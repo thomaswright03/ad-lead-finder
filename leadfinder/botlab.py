@@ -33,6 +33,8 @@ from .lang import is_spanish
 
 RULES = Path(__file__).resolve().parent.parent / "web" / "scripts" / "rules.mjs"
 PICTURES = Path(__file__).resolve().parent.parent / "web" / "public" / "examples"
+# A whole-message yes to the confirmation text (the common ones of saysYes in web/lib/consentWords.js).
+SAYS_YES = re.compile(r"^(yes|y|ya|yea|yep|yeah|yup|yes sir|ok|okay|sure|yes please|yes thanks|si|claro|go ahead|sounds good)$")
 EXAMPLES = ("intro-1.mp4", "intro-2.mp4", "intro-3.mp4")  # the same three, in the same order, as examplePictures in web/lib/consentWords.js
 # The same sentence as STOP_CONFIRMATION in web/lib/inbound.js.
 # The same sentence as CRISIS_REPLY in web/lib/safety.js.
@@ -133,7 +135,7 @@ class Lab:
         if self.flow == "know":
             self.send(fill(FIRST_TEXT, self.business), '"I know them" first text, sent by the owner. Fixed wording, no AI.')
         else:
-            self.send(tb.hello(self.business), "First text, after they said yes on a call. Fixed wording, no AI.")
+            self.send(tb.CONFIRM_ASK, "First text, after they said yes on a call: it asks them to reply YES. Fixed wording, no AI.")
 
     def texts(self) -> list[tuple[str, str]]:
         # A picture reads as "[picture]" to the bot, exactly as in the live conversation.
@@ -244,6 +246,10 @@ class Lab:
                 return
             if self.flow == "know" and not self.read_answer(body):
                 return
+            if self.flow != "know" and not SAYS_YES.match(re.sub(r"[^a-z ]", "", body.strip().lower()).strip()):
+                # Text 1 asked them to reply YES (saysYes in web/lib/consentWords.js): anything else opens nothing.
+                self.event("Not a YES to the confirmation text, so nothing is sent. Live, a person can read it in Texts.", "info")
+                return
             self.awaiting = False
             self.note(f'Texting is open for this number: they answered "{body[:500]}" to the first text.')
             if self.flow == "know":
@@ -251,8 +257,8 @@ class Lab:
                 self.tag("ai-outreach-sent")
                 return
             self.send(
-                tb.after_hello(),
-                "Sent as soon as they answer the first text, with the three examples. Fixed wording, no AI. Live, it is signed by whoever sent the first text.",
+                tb.after_confirm(),
+                "Sent as soon as they reply YES to the first text: the welcome, with the three examples. Fixed wording, no AI. Live, it is signed by whoever sent the first text.",
                 pictures=[f"/examples/{n}" for n in EXAMPLES],
             )
             self.tag("ai-outreach-sent")

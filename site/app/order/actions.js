@@ -6,6 +6,7 @@ import { promoForAnyone } from '@/lib/promo';
 import { CONTACT_EMAIL, findPackage, priceOf, TERMS_VERSION } from '@/lib/site';
 import { checkOrder, flyerPhoneFrom, LIMITS, notPictures } from '@/lib/orderCheck';
 import { cleanStyles } from '@/lib/styles';
+import { SMS_DISCLOSURE, SMS_LABEL } from '@/lib/smsWords';
 import { clearFiles, getOrder, newId, purgeStaleUnpaid, saveFiles, saveOrder, UNPAID_BYTES_MAX, unpaidBytes } from '@/lib/store';
 import { checkoutOrigin, createCheckout, stripeOn } from '@/lib/stripe';
 import { logged } from '@/lib/log';
@@ -66,7 +67,7 @@ export async function placeOrder(_prev, fd) {
     flyerPhone: flyerPhoneFrom(text(fd, 'phoneOn', 10), text(fd, 'phone', LIMITS.phone), text(fd, 'flyerPhoneOther', LIMITS.flyerPhoneOther)),
     notes: text(fd, 'notes', LIMITS.notes),
     // Their own tick in the separate, unticked SMS box next to the mobile number (10DLC opt-in proof).
-    smsOk: text(fd, 'smsOk', 5) === 'yes' ? { at: new Date().toISOString() } : null,
+    smsOk: text(fd, 'smsOk', 5) === 'yes' ? { at: new Date().toISOString(), words: `${SMS_LABEL}. ${SMS_DISCLOSURE}` } : null,
     promo: promo?.code || '',
     status: 'unpaid',
     // The button sits next to "By continuing you agree to our Terms...": which version, and when.

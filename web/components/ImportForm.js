@@ -35,8 +35,8 @@ export default function ImportForm() {
           <b>Everyone on this list said yes on a call to being texted.</b>
           <br />
           <span className="muted">
-            Your name and the time are saved with each one. They get one first text ("Hey is this [business] or the owner of [business]?") and the examples when they answer. Leave
-            this off if they have not said yes: those are imported and never texted until someone marks the yes on the lead.
+            Your name and the time are saved with each one. They get one first text asking them to reply YES, and the examples when they do. Leave this off if they have not said
+            yes: those are imported and never texted until someone marks the yes on the lead.
           </span>
         </span>
       </label>
