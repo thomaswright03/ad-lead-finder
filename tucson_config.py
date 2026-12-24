@@ -4,6 +4,7 @@ The usual filters stay as in config.example.yaml, plus one: the ad must say it i
 """
 
 import os
+from itertools import zip_longest
 from pathlib import Path
 
 import yaml
@@ -45,7 +46,8 @@ def main() -> None:
     first = [*base, *phones]
     kw = [f"{k} Tucson" for k in cfg["keywords"]]
     if os.environ.get("LANE") == "b":  # trades, then phone numbers and ZIP codes
-        lane = [*(f"{q} [all]" for q in kw), *(f"520-{e} [all]" for e in EXCHANGES), *(f"Tucson {z} [all]" for z in ZIPS)]
+        numbers = [q for e, z in zip_longest(EXCHANGES, ZIPS) for q in (f"520-{e} [all]", z and f"Tucson {z} [all]") if q]
+        lane = [*numbers, *(f"{q} [all]" for q in kw)]
         cfg["keywords"] = []
     else:  # towns, phone phrases, streets and what local ads say
         lane = [
