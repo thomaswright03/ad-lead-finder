@@ -11,8 +11,9 @@ import asyncio
 import logging
 import random
 import re
+from collections import Counter
 from collections.abc import Awaitable, Callable
-from urllib.parse import urlencode
+from urllib.parse import urlencode, urlparse
 
 from playwright.async_api import Error as PlaywrightError
 from playwright.async_api import Page, Response, async_playwright
@@ -319,7 +320,14 @@ async def scrape_all(
             viewport={"width": 1366, "height": 900},
         )
         # Every page load and data request to facebook.com counts against the owner's Meta limit (meta.py).
-        context.on("request", lambda req: meta.BUDGET.count() if is_meta_request(req.url, req.resource_type) else None)
+        kinds: Counter[str] = Counter()  # which addresses the requests go to, to see what could be saved
+
+        def count_request(req) -> None:
+            if is_meta_request(req.url, req.resource_type):
+                meta.BUDGET.count()
+                kinds[f"{req.resource_type} {urlparse(req.url).path[:40] if req.resource_type != 'document' else 'page'}"] += 1
+
+        context.on("request", count_request)
         page = await context.new_page()
         if first:
             try:
@@ -371,5 +379,6 @@ async def scrape_all(
                 waited[0] += pause
                 await asyncio.sleep(pause)
         await browser.close()
+        log.info("Requests to Facebook by kind: %s", ", ".join(f"{k} {n}" for k, n in kinds.most_common(12)) or "none")
     meta.BUDGET.save()
     return list(all_ads.values())
