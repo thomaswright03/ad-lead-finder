@@ -571,7 +571,8 @@ def main() -> None:
             use_refusal_fallback=ai.get("use_refusal_fallback", True),
         )
 
-    learned = learned_searches(cfg, store)
+    fixed = bool(cfg.get("fixed_queries"))  # exactly the configured searches, in order: no learned ones, no resting, not recorded
+    learned = [] if fixed else learned_searches(cfg, store)
     queries = list(dict.fromkeys([*queries, *learned]))
     run = Run(cfg, args, store, scorer)
     probe_city = cfg.get("probe_city") or ""
@@ -579,7 +580,7 @@ def main() -> None:
     run.probe_of = probes(cfg, [*(cfg.get("keywords") or []), *learned_trades])
     if hasattr(store, "empty_searches"):
         run.empty_probes = store.empty_searches(set(run.probe_of.values()))
-    if hasattr(store, "order_queries"):  # the searches run longest ago go first
+    if hasattr(store, "order_queries") and not fixed:  # the searches run longest ago go first
         queries = store.order_queries(queries, rest_days=float(cfg.get("scrape", {}).get("rest_days_when_nothing_new") or 0))
     sc = cfg.get("scrape", {})
     # Ads added on the Import page (found signed in, where the Ad Library shows every ad) are checked first.
@@ -612,11 +613,13 @@ def main() -> None:
             start_window_days=tuple(sc["start_date_window_days"]) if sc.get("start_date_window_days") else None,
             slices=[tuple(w) for w in sc.get("date_slices") or []],
             first=first,
+            media_type=sc.get("media_type") or "image",
         )
     )
     run.write_leads()
     if not args.dry_run and hasattr(store, "record_searches"):
-        store.record_searches({q: c for q, c in run.by_query.items() if not q.startswith("id:")})
+        if not fixed:
+            store.record_searches({q: c for q, c in run.by_query.items() if not q.startswith("id:")})
         if hasattr(store, "candidates_checked"):
             store.candidates_checked(run.candidates_done - run.candidates_retry)
     if not args.dry_run:

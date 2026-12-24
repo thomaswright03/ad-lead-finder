@@ -113,6 +113,7 @@ async def scrape_query(
     max_idle_scrolls: int = 4,
     scroll_delay: tuple[float, float] = (1.2, 2.5),
     start_window_days: tuple[int, int] | None = None,
+    media_type: str = "image",
 ) -> list[Ad]:
     payloads: list = []
 
@@ -132,7 +133,7 @@ async def scrape_query(
     last_search.update(shown=None, paging_refused=False)
     page.on("response", on_response)
     try:
-        url = search_url(query, country, start_window_days=start_window_days)
+        url = search_url(query, country, media_type, start_window_days=start_window_days)
         meta.BUDGET.check()
         log.info("Searching %r", publiclog.search(query))
         await page.goto(url, wait_until="domcontentloaded", timeout=60000)
@@ -242,6 +243,7 @@ async def search_slices(
     max_ads: int = 150,
     scroll_delay: tuple[float, float] = (1.2, 2.5),
     pause: tuple[float, float] = (2.0, 4.0),
+    media_type: str = "image",
 ) -> list[Ad]:
     """Reach past the first page of a big search by repeating it with date windows.
 
@@ -258,7 +260,7 @@ async def search_slices(
         if len(seen) >= max_ads:
             break
         await _wait(page, random.uniform(*pause))
-        got = await scrape_query(page, query, country=country, max_ads=max_ads, max_idle_scrolls=1, scroll_delay=scroll_delay, start_window_days=window)
+        got = await scrape_query(page, query, country=country, max_ads=max_ads, max_idle_scrolls=1, scroll_delay=scroll_delay, start_window_days=window, media_type=media_type)
         added = 0
         for a in got:
             if a.ad_archive_id not in seen:
@@ -288,6 +290,7 @@ async def scrape_all(
     canary: str = "",
     canary_after: int = 10,
     first: Callable[[Page], Awaitable[object]] | None = None,
+    media_type: str = "image",
 ) -> list[Ad]:
     """Run searches in one browser session, pausing between them.
 
@@ -304,6 +307,7 @@ async def scrape_all(
     ads. If it shows none too, Facebook is serving blank pages (2026-12-14 4:34 AM: 134 searches in a row
     showed nothing, even "auto glass Phoenix"): the run stops, and ``forget`` is told each search of that
     blank stretch, so none is remembered as empty (which would rest it, and skip its trade's other cities).
+    ``media_type``: "image" shows picture ads only; "all" shows video ads too.
     ``first`` runs once with the browser page before the searches (ad pictures again, adpics.py); a
     failure there is logged and the searches still run."""
     all_ads: dict[str, Ad] = {}
@@ -327,7 +331,7 @@ async def scrape_all(
                 continue
             try:
                 if canary and len(blank) >= canary_after:
-                    if not await scrape_query(page, canary, country=country, max_ads=5, scroll_delay=scroll_delay):
+                    if not await scrape_query(page, canary, country=country, max_ads=5, scroll_delay=scroll_delay, media_type=media_type):
                         for b in blank:
                             if forget:
                                 forget(b)
@@ -335,9 +339,9 @@ async def scrape_all(
                     blank = []
                     await asyncio.sleep(random.uniform(*pause_between_queries))
                 new = []
-                found = await scrape_query(page, q, country=country, max_ads=max_ads_per_query, scroll_delay=scroll_delay, start_window_days=start_window_days)
+                found = await scrape_query(page, q, country=country, max_ads=max_ads_per_query, scroll_delay=scroll_delay, start_window_days=start_window_days, media_type=media_type)
                 if slices:
-                    found = await search_slices(page, q, found, slices, country=country, max_ads=max_ads_per_query, scroll_delay=scroll_delay)
+                    found = await search_slices(page, q, found, slices, country=country, max_ads=max_ads_per_query, scroll_delay=scroll_delay, media_type=media_type)
                 blank = [] if found else [*blank, q]
                 for ad in found:
                     if ad.ad_archive_id not in all_ads:
