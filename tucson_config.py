@@ -3,6 +3,7 @@
 Every filter stays as in config.example.yaml; only the searches change. Usage: python tucson_config.py
 """
 
+import os
 from pathlib import Path
 
 import yaml
@@ -59,7 +60,7 @@ def main() -> None:
     cfg["candidates"]["per_run"] = 0  # the Import page's list and missing ad pictures stay with the normal search
     cfg["ad_pictures"]["per_run"] = 0
     cfg["daily_target"] = 0
-    cfg["scrape"]["search_minutes"] = 100
+    cfg["scrape"]["search_minutes"] = int(os.environ.get("SEARCH_MINUTES") or 45)
     cfg["scrape"]["canary_search"] = "Tucson AZ"
     Path("config.yaml").write_text(yaml.safe_dump(cfg, allow_unicode=True))
     print(f"{len(cfg['queries'])} Tucson searches, plus {len(cfg['keywords'])} trades")
