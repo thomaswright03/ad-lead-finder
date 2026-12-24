@@ -37,7 +37,7 @@ def test_one_ad_by_its_library_id_is_its_own_search_address():
     assert "q=fence+Mesa" in search_url("fence Mesa")
 
 
-def test_a_run_stops_when_facebook_stops_showing_companies_ads_and_keeps_those_ads_listed(tmp_path, monkeypatch):
+def test_a_run_stops_when_facebook_stops_showing_companies_ads(tmp_path, monkeypatch):
     import asyncio
     from dataclasses import replace
     from types import SimpleNamespace
@@ -53,12 +53,41 @@ def test_a_run_stops_when_facebook_stops_showing_companies_ads_and_keeps_those_a
 
     run = Run({"filters": STRICT, "scrape": {"stop_after_load_fails": 3}}, SimpleNamespace(limit=None, dry_run=True), Store(tmp_path / "leads.db"), fetch_page_ads=nothing)
     one = boosted_ads()[0]
-    listed = [replace(one, page_id=f"p{i}", ad_archive_id=f"a{i}", search_query=f"id:10000000000{i} Mesa AZ") for i in range(5)]
-    for ad in listed:
-        run.note_search(ad.search_query)
-    assert asyncio.run(run.handle(listed)) is True
+    found = [replace(one, page_id=f"p{i}", ad_archive_id=f"a{i}", search_query="fence Mesa AZ") for i in range(5)]
+    assert asyncio.run(run.handle(found)) is True
     assert run.load_fail_streak == 3 and run.failed["couldn't load its ads"] == 3
-    assert len(run.candidates_done - run.candidates_retry) == 2  # the three that would not load stay on the list
+    assert "p0" not in run.seen_pages, "a company whose ads would not load is tried again on a later run"
+
+
+def test_a_listed_ads_own_page_is_not_asked_for_twice(tmp_path, monkeypatch):
+    """Opening an ad by its Library ID already shows its company's ads: no second request (2026-12-24)."""
+    import asyncio
+    from dataclasses import replace
+    from types import SimpleNamespace
+
+    from leadfinder.__main__ import Run
+    from leadfinder.store import Store
+    from tests.test_pipeline import STRICT, boosted_ads
+
+    monkeypatch.chdir(tmp_path)
+    asked = []
+
+    async def fetch(page, page_id, **kw):
+        asked.append(page_id)
+        return []
+
+    run = Run({"filters": STRICT, "scrape": {}}, SimpleNamespace(limit=None, dry_run=True), Store(tmp_path / "leads.db"), fetch_page_ads=fetch)
+    ad = replace(boosted_ads()[0], search_query="id:100000000001 Mesa AZ")
+    run.note_search(ad.search_query)
+    asyncio.run(run.handle([ad]))
+    assert asked == [] and run.failed["couldn't load its ads"] == 0
+    assert run.candidates_done - run.candidates_retry == {ad.search_query}
+
+
+def test_a_web_address_with_spaces_can_be_opened():
+    from leadfinder.enrich import own_site
+
+    assert own_site("https://example-pools.com/our work") == "https://example-pools.com/our%20work"
 
 
 def test_a_public_log_never_shows_a_listed_ads_id(monkeypatch):

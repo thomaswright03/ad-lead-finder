@@ -29,6 +29,7 @@ import re
 import time
 from collections import Counter, defaultdict
 from datetime import UTC, datetime
+from http.client import HTTPException
 from pathlib import Path
 
 import yaml
@@ -297,7 +298,11 @@ class Run:
             sites = list(dict.fromkeys(u for u in (own_site(a.link_url) for a in [ad, *others]) if u))
             status = "no website"
             for url in sites[:2]:
-                phone, status = await asyncio.to_thread(website_phone, url)
+                try:
+                    phone, status = await asyncio.to_thread(website_phone, url)
+                except (OSError, ValueError, HTTPException) as e:  # a broken address never costs the search its other companies
+                    log.info("    website not read: %s", type(e).__name__)
+                    phone, status = "", "unreachable"
                 if phone:
                     source = "website"
                     break

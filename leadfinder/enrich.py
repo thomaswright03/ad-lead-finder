@@ -349,7 +349,8 @@ def own_site(url: str) -> str:
         return ""
     if any(host == d or host.endswith("." + d) for d in NOT_OWN_SITE):
         return ""
-    return url
+    # Advertisers type addresses with spaces in them, which cannot be opened as they are (2026-12-24).
+    return re.sub(r"[\x00-\x20\x7f]", lambda m: f"%{ord(m.group()):02X}", url)
 
 
 def phone_in_html(html: str) -> str:
