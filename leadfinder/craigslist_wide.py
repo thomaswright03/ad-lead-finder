@@ -39,7 +39,28 @@ windshield|tint|dog grooming|dog training|catering|photography|dj|hair|barber|tu
 excavation|stucco|masonry|pavers|solar|septic|insulation|screens|blinds|gutters|upholstery|computer repair|phone repair|notary
 demolition|assembly|tv mounting|trailer|rv repair|delivery""".replace("\n", "|").split("|")
 
+# Second set of searches ("phoenix!"): towns, Spanish words, and trades the first set leaves out.
+MORE = """notaria|jardinero|limpieza|pintura|plomero|electricista|mudanza|techos|mecanico|remodelacion|yarda|construccion
+junk|trash|debris|dump|bobcat|tractor|skid steer|asphalt|sealcoating|epoxy|deck|patio|pergola|awning|turf|weed|palm tree|stump
+stone|granite|bathroom|kitchen|shower|water heater|drain|leak|furnace|swamp cooler|duct|dryer vent|electrical|lighting|ceiling fan
+doors|windows|glass|mirror|siding|foundation|framing|carpentry|trim|wallpaper|popcorn ceiling|floors|carpet|upholstery cleaning
+mold|water damage|termite|bee removal|rodent|pet sitting|boarding|horse|farrier|bounce house|party rental|bartender|chef|cake
+wedding|band|makeup|nails|lashes|braids|haircut|personal trainer|yoga|swim|guitar|piano|driving|language|math|bookkeeping|tax
+sewing|alterations|shuttle|limo|courier|errands|caregiver|babysitting|estate sale|storage|sharpening|small engine|welder|machine shop
+brakes|transmission|engine|tires|paint and body|dent|headlight|car audio|key|smog|motorcycle repair|boat repair|golf cart|security camera
+wifi|laptop|iphone|tv repair|sign|printing|engraving|drone|free estimate|licensed bonded|senior discount|same day|family owned""".replace("\n", "|").split("|")
+TOWNS = {
+    "phoenix": "mesa|chandler|gilbert|tempe|scottsdale|glendale|peoria|surprise|goodyear|avondale|buckeye|queen creek|san tan valley"
+    "|apache junction|maricopa|casa grande|cave creek|fountain hills|anthem|sun city|laveen|el mirage|litchfield|tolleson|florence|wickenburg".split("|"),
+    "tucson": "marana|oro valley|vail|sahuarita|green valley|catalina|benson|nogales|sierra vista|south tucson".split("|"),
+}
 LONG_TITLE = 14  # letters
+# "again:" runs: ads opened before this time had only their typed number read, so they are opened once more.
+READ_FULLY_SINCE = "2026-12-24 20:08+00"
+DIGIT_WORDS = {w: str(i) for i, w in enumerate("zero one two three four five six seven eight nine".split())} | {
+    w: str(i) for i, w in enumerate("cero uno dos tres cuatro cinco seis siete ocho nueve".split())
+}
+SITE = re.compile(r"(?:https?://|www\.)[^\s<>()\"']+|(?<![@\w.-])[a-z0-9-]{4,}\.(?:com|net|biz|us|pro|services)\b(?:/[^\s<>()\"']*)?", re.I)
 
 
 class Refused(Exception):
@@ -68,15 +89,17 @@ def lists_for(group: str) -> list[tuple[str, str]]:
     "tucson:sks,biz" (only those categories), or "rest" (every other Arizona area)."""
     if group == "rest":
         return [pair for a in AREAS if a not in ("phoenix", "tucson") for pair in lists_for(a)]
-    group, _, only = group.partition(":")
+    group, _, only = group.removeprefix("again:").partition(":")
     cats = only.split(",") if only else ["bbb", *CATEGORIES]
-    area, _, sub = group.rstrip("?~").partition("/")
+    area, _, sub = group.rstrip("?!~").partition("/")
     if area not in AREAS:
         raise ValueError(f"not an Arizona Craigslist area: {group}")
     base = f"https://{area}.craigslist.org/search/" + (f"{sub}/" if sub else "")
     oldest = group.endswith("~")
     if "?" in group:
         return [(area, f"{base}bbb?query={quote_plus(t)}" + ("&sort=dateoldest" if oldest else "")) for t in TRADES]
+    if "!" in group:
+        return [(area, f"{base}bbb?query={quote_plus(t)}" + ("&sort=dateoldest" if oldest else "")) for t in TOWNS.get(area, []) + MORE]
     return [(area, base + c + ("?sort=dateoldest" if oldest else "")) for c in cats]
 
 
@@ -84,11 +107,11 @@ def title_key(title: str) -> str:
     return re.sub(r"[^a-z]", "", clean_title(title).lower())
 
 
-def opened_titles(store) -> set[str]:
+def opened_titles(store, leads_only: bool = False) -> set[str]:
     """Titles of the Craigslist ads opened on any earlier run. More than half of the ads opened on 2026-12-24
     were new posts of a business already saved; a long title seen before is not opened again. Short ones
     ("Handyman") are shared by different businesses, so those are opened."""
-    rows = store.db.execute("select distinct page_name from checked_pages where page_id like 'cl:%' and page_name is not null").fetchall()
+    rows = store.db.execute("select distinct page_name from checked_pages where page_id like 'cl:%%' and page_name is not null and (listed or not %s)", (leads_only,)).fetchall()
     return {k for (n,) in rows if len(k := title_key(n)) >= LONG_TITLE}
 
 
@@ -113,6 +136,41 @@ def phone_in_pictures(post: Post) -> str:
     return ""
 
 
+def spelled_phone(text: str) -> str:
+    """A number typed to dodge robots by its owner ("six 0 two - 555 * 01 * 99"). Arizona area codes only, so a
+    license number or a price list is not taken for a phone."""
+    from .enrich import is_local, valid_phone
+
+    t = re.sub(r"[a-z]+", lambda m: DIGIT_WORDS.get(m.group(0), "0" if m.group(0) in ("o", "oh") else m.group(0)), (text or "").lower())
+    for m in re.finditer(r"(?<!\d)(?:\d[^\da-z\n$%/]{0,4}){9}\d(?!\d)", t):
+        phone = valid_phone(m.group(0))
+        if phone and is_local(phone):
+            return phone
+    return ""
+
+
+def phone_on_site(post: Post) -> str:
+    """The number on the business's own website, when the ad names one."""
+    from .enrich import is_local, website_phone
+
+    for m in list(SITE.finditer(post.body))[:2]:
+        url = m.group(0).rstrip(".,;!")
+        if re.search(r"craigslist|google|gmail|yahoo|outlook|hotmail|icloud|venmo|paypal|zelle", url.lower()):
+            continue
+        phone, _ = website_phone(url if url.lower().startswith("http") else f"https://{url}")
+        if phone and is_local(phone):  # an Arizona number: not a marketplace's own hotline
+            return phone
+    return ""
+
+
+def find_other_phone(post: Post, counts: dict) -> str:
+    for how, find in (("spelled", lambda p: spelled_phone(f"{p.title}\n{p.body}")), ("from_picture", phone_in_pictures), ("from_site", phone_on_site)):
+        if phone := find(post):
+            counts[how] += 1
+            return phone
+    return ""
+
+
 async def check(store, page, post: Post, counts: dict) -> None:
     """Open one ad and save it as a lead when it is one."""
     from .enrich import is_local
@@ -126,10 +184,9 @@ async def check(store, page, post: Post, counts: dict) -> None:
         return
     counts["opened"] += 1
     reason, saved = why_not(post), False
-    if reason.startswith("no phone") and (phone := await asyncio.to_thread(phone_in_pictures, post)):
+    if reason.startswith("no phone") and (phone := await asyncio.to_thread(find_other_phone, post, counts)):
         post.body = f"{post.body}\n{phone}"
         reason = why_not(post)
-        counts["from_picture"] += not reason
     if not reason:
         local = is_local(post.phone)
         saved = save(store, post, local)
@@ -145,11 +202,14 @@ async def run(store, group: str, limit: int, minutes: float, pause=(2.0, 4.0)) -
     from playwright.async_api import async_playwright
 
     end = time.monotonic() + minutes * 60
-    seen = store.seen_page_ids()
-    old_titles = opened_titles(store)
+    again = group.startswith("again:")
+    done = "(not %s or listed or checked_at > %s)"
+    seen = {r[0] for r in store.db.execute(f"select page_id from checked_pages where page_id like 'cl:%%' and {done}", (again, READ_FULLY_SINCE))}
+    old_titles = opened_titles(store, leads_only=again)
     known: set[str] = set()
     titles: set[str] = set()
-    counts: dict = {"lists": 0, "listed": 0, "new": 0, "same_title": 0, "opened": 0, "saved": 0, "outside_area": 0, "from_picture": 0, "failed": {}, "stopped": ""}
+    counts: dict = dict.fromkeys(["lists", "listed", "new", "same_title", "opened", "saved", "outside_area", "spelled", "from_picture", "from_site"], 0)
+    counts |= {"failed": {}, "stopped": ""}
     lists = lists_for(group)
 
     def over() -> bool:
@@ -181,7 +241,7 @@ async def run(store, group: str, limit: int, minutes: float, pause=(2.0, 4.0)) -
                 for post in in_order(fresh, titles):
                     if over():
                         break
-                    if store.db.execute("select 1 from checked_pages where page_id = %s", (post.page_id,)).fetchone():
+                    if store.db.execute(f"select 1 from checked_pages where page_id = %s and {done}", (post.page_id, again, READ_FULLY_SINCE)).fetchone():
                         continue  # another run opened it meanwhile
                     try:
                         await check(store, page, post, counts)
