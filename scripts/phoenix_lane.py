@@ -1,9 +1,10 @@
 """Writes config.yaml for one lane of the 2026-12-24 Phoenix metro Facebook push (temporary workflow
 phoenix-fb.yml in ad-lead-search): the usual config with this lane's own searches.
 
-    python scripts/phoenix_lane.py <video|exchange|zip|trades> <batch> <minutes>
+    python scripts/phoenix_lane.py <video|exchange|zip|trades> <start> <minutes>
 
-Each batch takes the next PER_BATCH searches of its lane, so batches never repeat each other.
+The lane's searches run in order from number <start> until the minutes are used; the next run starts where
+this one stopped, so nothing is repeated.
 """
 
 import random
@@ -12,7 +13,6 @@ from pathlib import Path
 
 import yaml
 
-PER_BATCH = 260
 CODES = ("480", "602", "623")
 TOWNS = """Phoenix, Mesa, Scottsdale, Chandler, Gilbert, Glendale, Tempe, Peoria, Surprise, Goodyear, Avondale, Buckeye, Queen Creek,
 San Tan Valley, Maricopa, Casa Grande, Apache Junction, Fountain Hills, Cave Creek, Carefree, Paradise Valley, Litchfield Park, Laveen,
@@ -52,16 +52,16 @@ def lane_queries(lane: str, cfg: dict) -> list[str]:
 
 
 def main() -> None:
-    lane, batch, minutes = sys.argv[1], int(sys.argv[2]), int(sys.argv[3])
+    lane, start, minutes = sys.argv[1], int(sys.argv[2]), int(sys.argv[3])
     cfg = yaml.safe_load(Path("config.example.yaml").read_text())
-    queries = lane_queries(lane, cfg)[(batch - 1) * PER_BATCH : batch * PER_BATCH]
+    queries = lane_queries(lane, cfg)[start:]
     if not queries:
-        raise SystemExit(f"lane {lane} has no batch {batch}")
+        raise SystemExit(f"lane {lane} has no search {start}")
     cfg.update(keywords=[], towns=[], queries=queries, probe_city="", fixed_queries=True, ad_pictures={"per_run": 0}, candidates={"per_run": 0})
     cfg["cities"] = [t.strip() for t in TOWNS.replace("\n", " ").split(",")]
     cfg["scrape"].update(media_type="all", search_minutes=minutes, stop_after_empty_searches=60)
     Path("config.yaml").write_text(yaml.safe_dump(cfg, sort_keys=False, allow_unicode=True))
-    print(f"lane {lane}, batch {batch}: {len(queries)} searches")
+    print(f"lane {lane}, from {start}: {len(queries)} searches left")
 
 
 if __name__ == "__main__":
