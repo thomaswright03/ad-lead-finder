@@ -13,6 +13,7 @@ searching, and saves what it found, as soon as the last 24 hours reach the maxim
 from __future__ import annotations
 
 import logging
+import os
 
 log = logging.getLogger(__name__)
 
@@ -52,6 +53,7 @@ class Budget:
         self.sent = 0  # this run
         self.unsaved = 0
         self.hit = False
+        self.run_max = int(os.environ.get("META_RUN_MAX") or 0)  # this run's share when several run at once (0 = no share)
 
     @classmethod
     def load(cls, db, job: str = "daily-leads") -> Budget:
@@ -75,6 +77,9 @@ class Budget:
 
     def check(self) -> None:
         """Raises MetaLimitReached when no request is left in the rolling 24 hours."""
+        if self.run_max and self.sent >= self.run_max:
+            self.hit = True
+            raise MetaLimitReached(f"{self.sent} requests to Facebook in this run, its own share of the limit")
         if self.max is not None and self.used() >= self.max:
             self.hit = True
             raise MetaLimitReached(f"{self.used()} requests to Facebook in the last 24 hours, the maximum set in Settings is {self.max}")

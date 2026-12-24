@@ -40,9 +40,10 @@ def lane_queries(lane: str, cfg: dict) -> list[str]:
         q = [f"{c}-{x}" for c in CODES for x in range(200, 1000) if x % 100 != 11]
         random.Random(1224).shuffle(q)
         return q
-    if lane == "listed":  # single ads by Library ID (listed_ads.txt: "<town>|<id>,<id>...")
+    if lane.startswith("listed"):  # single ads by Library ID (listed_ads.txt: "<town>|<id>,<id>...")
         rows = [line.split("|") for line in Path(__file__).with_name("listed_ads.txt").read_text().splitlines() if "|" in line]
-        return [f"id:{i} {town}" for town, ids in rows for i in ids.split(",")]
+        listed = [f"id:{i} {town}" for town, ids in rows for i in ids.split(",")]
+        return {"listed-a": listed[::2], "listed-b": listed[1::2]}.get(lane, listed)
     if lane == "zip":
         q = [f"{z}" for z in ZIPS] + [f"serving {t}" for t in towns] + [f"{t} Arizona" for t in towns]
         random.Random(1224).shuffle(q)
