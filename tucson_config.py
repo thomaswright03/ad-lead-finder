@@ -45,9 +45,14 @@ def main() -> None:
     first = [*base, *phones]
     kw = [f"{k} Tucson" for k in cfg["keywords"]]
     cfg["queries"] = [
-        *(f"{q} [all]" for q in first),
-        *(f"{q} [video]" for q in first),
+        # Searches cut short in part 1 (a broken web address), worded differently so they count as new.
+        "Arizona Marana [all]",
+        "Arizona Benson [all]",
+        *(f"{q} [all]" for q in phones),
+        *(f"{q} [all]" for q in base[: 2 * len(TOWNS)]),
         *(f"{q} [all]" for q in kw),
+        *(f"{q} [all]" for q in base[2 * len(TOWNS) :]),
+        *(f"{q} [video]" for q in first),
         *(f"520-{e} [all]" for e in EXCHANGES),
         *(f"Tucson {z} [all]" for z in ZIPS),
         *first,
