@@ -41,6 +41,9 @@ AREAS = {
     "showlow": "Show Low",
     "sierravista": "Sierra Vista",
 }
+# How the ad page itself names those areas ("mohave co"). A short list (Yuma's) is filled up by Craigslist
+# with ads from nearby areas, San Diego and Las Vegas included (found 2026-12-24), so the ad's own area counts.
+AREA_KEYS = {"mohave co": "mohave", "mohave county": "mohave", "show low": "showlow", "sierra vista": "sierravista"}
 POST_LINK = re.compile(r"/view/d/[^/]+/([A-Za-z0-9]+)")
 # Ad words that mean it is not a business offering a service: a job ad ("Technician needed", "Now hiring",
 # "great pay"), or someone looking for a service. "No job too small" is a service ad, so that "job" is let through.
@@ -96,6 +99,8 @@ def clean_title(title: str) -> str:
 
 def why_not(post: Post) -> str:
     """Why a Craigslist ad is not a lead ('' = it is)."""
+    if post.area not in AREAS:
+        return "not posted in Arizona"
     if not post.phone:
         return "no phone number in the ad"
     if NOT_A_SERVICE.search(post.title):
@@ -103,6 +108,13 @@ def why_not(post: Post) -> str:
     if NOT_FOR_US.search(post.title):
         return "not a business the flyers are for"
     return ""
+
+
+def posted_area(crumb: str) -> str:
+    """The area an ad was posted in, from its page's "phoenix > services" line ('' = not shown)."""
+    name = re.sub(r"[^a-z ]", " ", (crumb or "").lower())
+    name = re.sub(r"\s+", " ", name).strip()
+    return AREA_KEYS.get(name, name)
 
 
 async def list_posts(page, area: str, max_posts: int) -> list[Post]:
@@ -131,6 +143,7 @@ async def read_post(page, post: Post) -> Post:
     post.title = await text("#titletextonly") or await text(".postingtitletext") or await text("h1")
     body = await text("#postingbody")
     post.body = re.sub(r"^\s*QR Code Link to This Post\s*", "", body)
+    post.area = posted_area(await text("li.crumb.area")) or post.area
     post.category = await text("li.crumb.category") or await text(".breadcrumbs .category")
     post.images = await page.eval_on_selector_all("#thumbs a, .gallery img, .slide img", "els => els.map(e => e.href || e.src).filter(Boolean)")
     return post

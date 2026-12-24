@@ -1,43 +1,47 @@
-"""Where the Craigslist leads saved since 10 AM Phoenix on 2026-12-24 were really posted. Read-only.
+"""Put the right town on the Craigslist leads saved since 10 AM Phoenix on 2026-12-24.
 
-Prints counts only (this log is public): saved city, area code, and the site named on a sample of ads."""
+Short lists were filled up by Craigslist with ads from nearby areas, and those leads were saved under the
+list's own town. This opens each one again and writes the area its page names. Nothing is deleted. Prints
+counts only (this log is public)."""
 
 import asyncio
+import sys
 from collections import Counter
 
+from .craigslist import AREAS, posted_area
 from .pgstore import Reconnecting, database_url
 
 
-async def main() -> None:
+async def main(part: int, parts: int) -> None:
     from playwright.async_api import async_playwright
-
-    from .enrich import is_local
 
     db = Reconnecting(database_url())
     rows = db.execute(
-        "select page_url, city, left(regexp_replace(phone, '[^0-9]', '', 'g'), 3), phone from leads where source = 'craigslist' and kind = 'call' and found_at > '2026-12-24 17:00+00'"
+        "select id, page_url, city from leads where source = 'craigslist' and kind = 'call' and found_at > '2026-12-24 17:00+00' and id %% %s = %s order by id", (parts, part)
     ).fetchall()
-    out = [r for r in rows if not is_local(r[3])]
-    print("ALL", len(rows), Counter(r[1] for r in rows).most_common())
-    print("OUTSIDE", len(out), Counter(r[1] for r in out).most_common())
-    for city in sorted({r[1] for r in out}):
-        print("CODES", city, Counter(r[2] for r in out if r[1] == city).most_common(12))
+    moved: Counter = Counter()
     async with async_playwright() as p:
         page = await (await p.chromium.launch()).new_page()
-        for kind, pool in (("outside", out), ("local", [r for r in rows if is_local(r[3])])):
-            seen: Counter = Counter()
-            by_city: dict = {}
-            for r in pool:
-                by_city.setdefault(r[1], []).append(r)
-            for city, rs in by_city.items():
-                for r in rs[:: max(len(rs) // 5, 1)][:5]:
-                    await page.goto(r[0], wait_until="domcontentloaded")
-                    crumbs = await page.eval_on_selector_all("li.crumb, .breadcrumbs li", "e => e.map(x => x.className + '=' + x.innerText.trim()).slice(0, 3)")
-                    canon = await page.eval_on_selector_all("link[rel=canonical], li.crumb.area a", "e => e.map(x => (x.href || '').split('/')[2])")
-                    seen[(city, r[2], " ".join(crumbs).replace("\n", " ")[:90], str(canon))] += 1
-                    await page.wait_for_timeout(1500)
-            for k, n in sorted(seen.items()):
-                print("SAMPLE", kind, n, k)
+        for lead, url, city in rows:
+            try:
+                r = await page.goto(url, wait_until="domcontentloaded")
+                if r and r.status in (403, 429):
+                    raise SystemExit(f"refused: HTTP {r.status}")
+                el = await page.query_selector("li.crumb.area")
+                area = posted_area(await el.inner_text()) if el else ""
+            except Exception as e:  # noqa: BLE001  one ad failing must not stop the others
+                print("failed", type(e).__name__)
+                continue
+            true = AREAS.get(area, area.title())
+            if not true:
+                moved["no area shown"] += 1
+            elif true != city:
+                db.execute("update leads set city = %s where id = %s", (true, lead))
+                moved[f"{city} -> {true}"] += 1
+            await page.wait_for_timeout(1000)
+    print("MOVED", len(rows), moved.most_common())
+    print("NOW", db.execute("select city, count(*) from leads where source = 'craigslist' and kind = 'call' and found_at > '2026-12-24 17:00+00' group by 1 order by 2 desc").fetchall())
 
 
-asyncio.run(main())
+if __name__ == "__main__":
+    asyncio.run(main(int(sys.argv[1]), int(sys.argv[2])))

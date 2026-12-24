@@ -1,6 +1,6 @@
 """The wide Craigslist pass (Thomas, 2026-12-24)."""
 
-from leadfinder.craigslist import Post
+from leadfinder.craigslist import Post, posted_area, why_not
 from leadfinder.craigslist_wide import SITE, in_order, lists_for, spelled_phone, title_key
 
 
@@ -28,3 +28,9 @@ def test_finds_a_website_in_the_ad():
     assert SITE.search("see desertpools.com for prices").group(0) == "desertpools.com"
     assert not SITE.search("mail me at 5pm. thanks")
     assert not SITE.search("write to bob@gmail.com")
+
+
+def test_an_ad_from_a_nearby_state_is_not_an_arizona_lead():
+    """2026-12-24: Yuma's short list was filled up with San Diego ads, saved as Yuma leads."""
+    assert posted_area("san diego >") == "san diego" and posted_area("Mohave Co >") == "mohave" and posted_area("phoenix\n>") == "phoenix"
+    assert why_not(Post("1", "u", posted_area("san diego >"), title="Plumbing", body="619-555-0100")) == "not posted in Arizona"

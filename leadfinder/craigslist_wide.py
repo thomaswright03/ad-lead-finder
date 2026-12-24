@@ -276,10 +276,12 @@ def main() -> None:
     log.info("RESULT %s", counts)
     if counts["saved"]:
         look_up_after_run()  # only confirmed cell phones go to Call today
-    n24, n3 = store.db.execute(
-        "select count(*), count(*) filter (where found_at > now() - interval '1 hour') from leads where source = 'craigslist' and kind = 'call' and found_at > '2026-12-24 17:00+00'"
+    in_az, elsewhere = store.db.execute(
+        "select count(*) filter (where city = any(%s)), count(*) filter (where city <> all(%s)) from leads"
+        " where source = 'craigslist' and kind = 'call' and found_at > '2026-12-24 17:00+00'",
+        (list(AREAS.values()), list(AREAS.values())),
     ).fetchone()
-    log.info("Craigslist leads since 10 AM Phoenix: %d (last hour %d)", n24, n3)
+    log.info("Arizona Craigslist leads since 10 AM Phoenix: %d (posted elsewhere: %d)", in_az, elsewhere)
     if counts["stopped"].startswith("refused"):
         raise SystemExit(counts["stopped"])
 
