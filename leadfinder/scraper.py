@@ -340,7 +340,7 @@ async def scrape_all(
                     await asyncio.sleep(random.uniform(*pause_between_queries))
                 new = []
                 found = await scrape_query(page, q, country=country, max_ads=max_ads_per_query, scroll_delay=scroll_delay, start_window_days=start_window_days, media_type=media_type)
-                if slices:
+                if slices and not AD_ID_QUERY.match(q):  # one ad by its ID has no more to show
                     found = await search_slices(page, q, found, slices, country=country, max_ads=max_ads_per_query, scroll_delay=scroll_delay, media_type=media_type)
                 blank = [] if found else [*blank, q]
                 for ad in found:
