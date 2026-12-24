@@ -74,9 +74,10 @@ def lists_for(group: str) -> list[tuple[str, str]]:
     if area not in AREAS:
         raise ValueError(f"not an Arizona Craigslist area: {group}")
     base = f"https://{area}.craigslist.org/search/" + (f"{sub}/" if sub else "")
-    if group.endswith("?"):
-        return [(area, f"{base}bbb?query={quote_plus(t)}") for t in TRADES]
-    return [(area, base + c + ("?sort=dateoldest" if group.endswith("~") else "")) for c in cats]
+    oldest = group.endswith("~")
+    if "?" in group:
+        return [(area, f"{base}bbb?query={quote_plus(t)}" + ("&sort=dateoldest" if oldest else "")) for t in TRADES]
+    return [(area, base + c + ("?sort=dateoldest" if oldest else "")) for c in cats]
 
 
 def title_key(title: str) -> str:
