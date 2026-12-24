@@ -41,7 +41,7 @@ def lane_queries(lane: str, cfg: dict) -> list[str]:
         random.Random(1224).shuffle(q)
         return q
     if lane.startswith("listed"):  # single ads by Library ID (listed_ads.txt: "<town>|<id>,<id>...")
-        rows = [line.split("|") for line in Path(__file__).with_name("listed_ads.txt").read_text().splitlines() if "|" in line]
+        rows = [line.split("|") for line in Path(__file__).with_name("listed_ads_2.txt" if lane == "listed-2" else "listed_ads.txt").read_text().splitlines() if "|" in line]
         listed = [f"id:{i} {town}" for town, ids in rows for i in ids.split(",")]
         return {"listed-a": listed[::2], "listed-b": listed[1::2]}.get(lane, listed)
     if lane == "zip":
