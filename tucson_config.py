@@ -44,22 +44,24 @@ def main() -> None:
     phones = ["520", "(520)", "520-", "520.", "call 520", "text 520", "call or text 520", "llame 520", "se habla espa\u00f1ol Tucson"]
     first = [*base, *phones]
     kw = [f"{k} Tucson" for k in cfg["keywords"]]
+    if os.environ.get("LANE") == "b":  # trades, then phone numbers and ZIP codes
+        lane = [*(f"{q} [all]" for q in kw), *(f"520-{e} [all]" for e in EXCHANGES), *(f"Tucson {z} [all]" for z in ZIPS)]
+        cfg["keywords"] = []
+    else:  # towns, phone phrases, streets and what local ads say
+        lane = [
+            # Searches cut short in part 1 (a broken web address), worded differently so they count as new.
+            "Arizona Marana [all]",
+            "Arizona Benson [all]",
+            *(f"{q} [all]" for q in [*phones, *base]),
+            *(f"{q} [video]" for q in first),
+            *first,
+        ]
     # Businesses picked by hand, "<town>|<Library ID>,<Library ID>...", are opened before any search.
     listed = Path("scripts/tucson_listed.txt")
     rows = [line.split("|") for line in listed.read_text().splitlines() if "|" in line] if listed.exists() else []
     cfg["queries"] = [
         *(f"id:{i.strip()} {town}" for town, ids in rows for i in ids.split(",") if i.strip()),
-        # Searches cut short in part 1 (a broken web address), worded differently so they count as new.
-        "Arizona Marana [all]",
-        "Arizona Benson [all]",
-        *(f"{q} [all]" for q in phones),
-        *(f"{q} [all]" for q in base[: 2 * len(TOWNS)]),
-        *(f"{q} [all]" for q in kw),
-        *(f"{q} [all]" for q in base[2 * len(TOWNS) :]),
-        *(f"{q} [video]" for q in first),
-        *(f"520-{e} [all]" for e in EXCHANGES),
-        *(f"Tucson {z} [all]" for z in ZIPS),
-        *first,
+        *lane,
     ]
     cfg["cities"] = TOWNS
     cfg["towns"] = []
