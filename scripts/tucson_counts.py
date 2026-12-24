@@ -25,6 +25,12 @@ with psycopg.connect(os.environ["DATABASE_URL"], options="-c default_transaction
 
     show("now (Phoenix)", "select to_char(now() at time zone 'America/Phoenix', 'HH24:MI') as time")
     show("requests to Facebook, last 24 h", "select coalesce(sum(n), 0) as used from meta_requests where at > now() - interval '24 hours'")
+    show("the maximum set in Settings", "select value from bot_settings where key = 'meta_max_24h'")
+    show(
+        "requests that free up, by hour (Phoenix)",
+        """select to_char((at + interval '24 hours') at time zone 'America/Phoenix', 'Dy HH24') as frees_at, sum(n) as n
+           from meta_requests where at > now() - interval '24 hours' group by 1, date_trunc('hour', at) order by date_trunc('hour', at)""",
+    )
     show(
         "Tucson-area Facebook leads saved today, by hour",
         f"""select to_char(l.found_at at time zone 'America/Phoenix', 'HH24') as hour,
