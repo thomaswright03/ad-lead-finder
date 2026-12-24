@@ -1,6 +1,6 @@
 """TEMPORARY (Thomas, 2026-12-24): writes config.yaml for a lead search of the Tucson metro area only.
 
-Every filter stays as in config.example.yaml; only the searches change. Usage: python tucson_config.py
+The usual filters stay as in config.example.yaml, plus one: the ad must say it is in Arizona. Usage: python tucson_config.py
 """
 
 import os
@@ -60,6 +60,7 @@ def main() -> None:
     cfg["candidates"]["per_run"] = 0  # the Import page's list and missing ad pictures stay with the normal search
     cfg["ad_pictures"]["per_run"] = 0
     cfg["daily_target"] = 0
+    cfg["filters"]["require_arizona"] = True
     cfg["scrape"]["search_minutes"] = int(os.environ.get("SEARCH_MINUTES") or 45)
     cfg["scrape"]["canary_search"] = "Tucson AZ"
     Path("config.yaml").write_text(yaml.safe_dump(cfg, allow_unicode=True))
