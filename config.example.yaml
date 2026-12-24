@@ -567,8 +567,13 @@ quota:
 # and every town in `towns:` above plus the ones here.
 maps:
   minutes: 20                    # most time one run spends on Google Maps
-  searches_per_start: 8
+  searches_per_start: 6
+  minutes_per_start: 6           # give up on one start of the scraper after this long
   max_reviews: 150               # skip listings with more reviews (big, established firms)
+  # Only businesses that look weak online are kept: no website of their own, fewer reviews than
+  # few_reviews, or a rating under weak_rating (Thomas, 2026-12-24).
+  few_reviews: 20
+  weak_rating: 4.0
   rest_days_when_nothing_new: 14
   towns: [Phoenix, Mesa, Scottsdale, Tempe, Chandler, Gilbert, Glendale, Peoria, Surprise, Tucson]
   trades:
