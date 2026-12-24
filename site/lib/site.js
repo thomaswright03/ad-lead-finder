@@ -10,7 +10,7 @@ export const CONTACT_EMAIL = 'admin@wright-ai-solutions.com';
 export const BUSINESS_PHONE = '(623) 263-2526';
 // Change this date whenever the terms or the privacy policy change: it is saved with each order
 // as the version the customer agreed to.
-export const TERMS_VERSION = '2026-12-12';
+export const TERMS_VERSION = '2026-12-24';
 
 // Prices come from the one price list, prices.json at the top of the repository (copied into
 // lib/prices.js): "full" is what anyone who finds the site pays; "promo" is the price with the promo

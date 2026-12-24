@@ -9,6 +9,7 @@ import FlyerPreview from './FlyerPreview';
 import PicturePicker from './PicturePicker';
 import LazyVideo from '../LazyVideo';
 import { STYLES, cleanStyles } from '@/lib/styles';
+import { SMS_DISCLOSURE, SMS_LABEL } from '@/lib/smsWords';
 
 // The boxes the example flyer beside the form shows as the customer types.
 const PREVIEWED = ['business', 'service', 'priceInfo', 'deal', 'area', 'phone', 'flyerPhoneOther'];
@@ -434,13 +435,20 @@ export default function OrderForm({ initialPackage, promo, payOn }) {
           {/* SMS opt-in, separate from the terms and never ticked for them (10DLC review, Telnyx 2026-12-22). Optional: an order works without it. */}
           <div className="field full phone-on sms-ok">
             <label className="choice">
-              <input type="checkbox" name="smsOk" value="yes" defaultChecked={v?.smsOk === 'yes'} /> Yes, text me at this mobile number
+              <input type="checkbox" name="smsOk" value="yes" defaultChecked={v?.smsOk === 'yes'} /> {SMS_LABEL}
             </label>
             <small>
-              Wright AI Solutions will text you flyer examples and updates about your order. Message frequency varies. Msg &amp; data rates may apply. Reply STOP to opt out, HELP
-              for help. Consent is not a condition of purchase. See our{' '}
+              {SMS_DISCLOSURE} See our{' '}
+              <a href="/terms" target="_blank">
+                Terms
+              </a>
+              ,{' '}
               <a href="/privacy" target="_blank">
                 Privacy policy
+              </a>{' '}
+              and{' '}
+              <a href="/sms" target="_blank">
+                how our texts work
               </a>
               .
             </small>

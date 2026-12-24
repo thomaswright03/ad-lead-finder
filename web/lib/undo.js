@@ -10,7 +10,7 @@
 //
 // One record per signed-in person, their latest tap, kept in bot_settings under "undo:<name>".
 import { deliver } from './bot';
-import { hello } from './consent';
+import { confirmAsk } from './consent';
 import { sql } from './db';
 import { nameKey } from './payoutRules';
 import { worked } from './people';
@@ -44,13 +44,13 @@ export async function markYes(leadId, by) {
 }
 
 /**
- * Text 1 ("Hey is this ...?") to a lead marked yes. A failure is left as a note; the tag stays.
+ * Text 1 (the "Reply YES" confirmation request, confirmAsk) to a lead marked yes. A failure is left as a note; the tag stays.
  * Returns { ok, error } so the undo bar can tell the caller whether it went out.
  */
 async function sendHello(leadId, by) {
   const [lead] = await sql`select business, status from leads where id = ${leadId}`;
   if (!lead) return { ok: false, error: 'the lead is gone' };
-  const res = await deliver(leadId, hello(lead.business), { by, hello: true });
+  const res = await deliver(leadId, confirmAsk(), { by, hello: true });
   if (res.ok) {
     await sql`update bot_drafts set status = 'dismissed' where lead_id = ${leadId} and kind in ('hello', 'consent') and status in ('draft', 'queued')`;
     await worked(leadId, by, 'text');

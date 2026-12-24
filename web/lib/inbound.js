@@ -1,5 +1,6 @@
 import { botMode, deliver, startBotRun } from './bot';
 import {
+  afterConfirm,
   afterHello,
   afterYes,
   askAgain,
@@ -9,6 +10,7 @@ import {
   consentFor,
   examplePictures,
   introMessage,
+  isConfirmAsk,
   isHello,
   isSpanish,
   recordYes,
@@ -269,8 +271,11 @@ export async function handleInbound({ lead, phone, body, textId, send, from = ''
     // The owner's "I know them" first question (lib/knowThem.js): their answer gets his intro.
     const intro = Boolean(consent.intro);
     const first = intro || isHello(consent.wording);
-    const reasons = first ? escalationReasons(said) : [];
-    const notThem = first && (saysNo(said) || /\b(wrong number|wrong person)\b/i.test(said));
+    // Text 1 since 2026-12-24 asks them to reply YES (lib/consentWords.js confirmAsk): only a YES opens
+    // texting (below), and a no or anything a person must read goes to a person, as with the older text 1.
+    const confirm = isConfirmAsk(consent.wording);
+    const reasons = first || confirm ? escalationReasons(said) : [];
+    const notThem = (first || confirm) && (saysNo(said) || /\b(wrong number|wrong person)\b/i.test(said));
     const forPerson = reasons.filter((r) => r !== 'possible wrong number');
     // "I know them" (Thomas, 2026-12-11): the bot's AI reads the answer first (a bot run picks a label,
     // applyReadings below acts on it). A reply a person must read still goes straight to them. A plain
@@ -338,7 +343,8 @@ async function openFirst({ lead, phone, consent, body, textId, tags, mode, send,
     else if (opened) {
       // Text 2 carries the example flyers as pictures and is signed with a first name: whoever
       // sent text 1, or whose lead it is when the bot sent it.
-      const [own] = first ? await sql`select owner, campaign from leads where id = ${lead.id}`.catch(logged('inbound: database read', [])) : [];
+      const confirm = isConfirmAsk(consent.wording);
+      const [own] = first || confirm ? await sql`select owner, campaign from leads where id = ${lead.id}`.catch(logged('inbound: database read', [])) : [];
       // Answer in the language they used (or the first text was in).
       const spanish = isSpanish(body) || /^Hola, ¿es usted /.test(String(consent.wording || '')) || isSpanishAsk(consent.wording);
       // "I know them": text 2 is the owner's warm-up question (Settings > Text scripts), with no videos:
@@ -380,13 +386,15 @@ async function openFirst({ lead, phone, consent, body, textId, tags, mode, send,
               : introMessage((await introTemplate()).text, lead.business, { spanish })
             : first
               ? afterHello(consent.asked_by, own?.owner, { spanish })
-              : afterYes({ spanish });
+              : confirm
+                ? afterConfirm(consent.asked_by, own?.owner, { spanish })
+                : afterYes({ spanish });
       if (mode === 'on') {
-        const res = await deliver(lead.id, next, { by: 'Bot', pictures: two ? example : first && !intro ? examplePictures() : [], ...(send && { send }) });
+        const res = await deliver(lead.id, next, { by: 'Bot', pictures: two ? example : (first && !intro) || confirm ? examplePictures() : [], ...(send && { send }) });
         if (res.ok) await addTag(lead.id, 'ai-outreach-sent');
       } else {
         await sql`insert into bot_drafts (lead_id, kind, body, status, reply_to, after)
-                  values (${lead.id}, 'reply', ${next}, 'draft', ${textId}, ${two ? sql.json({ example: AD2_EXAMPLE }) : first && !intro ? sql.json({ pictures: true }) : null})`;
+                  values (${lead.id}, 'reply', ${next}, 'draft', ${textId}, ${two ? sql.json({ example: AD2_EXAMPLE }) : (first && !intro) || confirm ? sql.json({ pictures: true }) : null})`;
       }
       return 'consent_recorded';
     }

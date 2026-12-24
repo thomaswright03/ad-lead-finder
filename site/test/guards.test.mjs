@@ -18,6 +18,7 @@ const OPEN_PAGES = {
   '/': 'the public home page',
   '/privacy': 'public policy',
   '/terms': 'public terms',
+  '/sms': 'public SMS program page for carrier review',
   '/order': 'the public order form',
   '/login': 'only shows the sign-in form',
   '/admin/login': 'only shows the status sign-in form',

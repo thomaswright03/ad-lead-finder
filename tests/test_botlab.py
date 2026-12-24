@@ -29,15 +29,19 @@ def outs(l):
 
 def test_it_starts_the_way_a_live_conversation_does():
     l = bl.Lab(ask=None, check=None, nudge=None, rules=lambda **kw: bl.app_rules(**kw))
-    assert outs(l) == ["Hey is this Ace Fence or the owner of Ace Fence?"] and l.tags == ["ai-outreach-eligible"]
-    l.say("Yes who is this")
-    assert outs(l) == [tb.hello("Ace Fence"), tb.after_hello()] and l.tags == ["ai-outreach-eligible", "ai-outreach-sent"]
+    # Text 1 asks them to reply YES (double opt-in, 2026-12-24); only a YES gets the welcome with the examples.
+    assert outs(l) == [tb.CONFIRM_ASK] and l.tags == ["ai-outreach-eligible"]
+    l.say("who is this")
+    assert outs(l) == [tb.CONFIRM_ASK], "anything but a YES opens nothing"
+    l = bl.Lab(ask=None, check=None, nudge=None, rules=lambda **kw: bl.app_rules(**kw))
+    l.say("YES")
+    assert outs(l) == [tb.CONFIRM_ASK, tb.after_confirm()] and l.tags == ["ai-outreach-eligible", "ai-outreach-sent"]
     assert [i["kind"] for i in l.items] == ["out", "in", "out"] and l.status() == "answering"
     assert l.items[2]["pictures"] == ["/examples/intro-1.mp4", "/examples/intro-2.mp4", "/examples/intro-3.mp4"]
     assert all((bl.PICTURES / n).exists() for n in bl.EXAMPLES) and sum((bl.PICTURES / n).stat().st_size for n in bl.EXAMPLES) < 900_000
     assert l.texts()[2][1].endswith(tb.INTRO_PICTURES_SENT) and not l.items[0]["pictures"]
     l.start("Gila Landscaping")
-    assert "Gila Landscaping" in outs(l)[0] and len(l.items) == 1
+    assert outs(l) == [tb.CONFIRM_ASK] and len(l.items) == 1
 
 
 def test_a_no_to_the_first_text_goes_to_a_person_and_stop_still_blocks():
@@ -47,7 +51,7 @@ def test_a_no_to_the_first_text_goes_to_a_person_and_stop_still_blocks():
         assert len(outs(l)) == 1 and l.status() == "waiting", said
     l = bl.Lab(ask=None, check=None, nudge=None, rules=lambda **kw: bl.app_rules(**kw))
     l.say("STOP")
-    assert l.status() == "blocked" and tb.after_hello() not in outs(l)
+    assert l.status() == "blocked" and tb.after_confirm() not in outs(l)
 
 
 def test_a_price_question_gets_answered():

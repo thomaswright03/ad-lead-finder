@@ -1,5 +1,6 @@
 import Link from 'next/link';
 import { ADDRESS, BUSINESS_PHONE, CONTACT_EMAIL, LEGAL_NAME, TAX_WORDS, TIERS, TURNAROUND, money } from '@/lib/site';
+import { SMS_PROGRAM } from '@/lib/smsWords';
 
 export const metadata = { title: 'Terms of service · Wright AI Solutions' };
 
@@ -10,7 +11,7 @@ export default function Terms() {
     <main id="main" tabIndex={-1} className="wrap page legal">
       <div className="kicker">Terms of service</div>
       <h1 className="page-title">The agreement between you and us.</h1>
-      <p className="muted">Effective December 12, 2026</p>
+      <p className="muted">Effective December 24, 2026</p>
 
       <h3>1. Who this is between</h3>
       <p>
@@ -70,11 +71,26 @@ export default function Terms() {
       <h3>7. No promise of results</h3>
       <p>We build flyers to get attention and calls, but we do not promise any number of calls, customers or sales.</p>
 
-      <h3>8. Text messages</h3>
+      <h3>8. Text messages ({SMS_PROGRAM})</h3>
       <p>
-        We send marketing texts only to numbers whose owner agreed to them, on a call with us or in writing. Some texts are written by an AI assistant. Message frequency varies
-        with the conversation. Message and data rates may apply. Reply STOP at any time to stop them, or HELP for help (you can also email {mail}). We do not share mobile numbers
-        or texting permission with third parties for their marketing. Never send a card number by text: payment is only ever taken on our Stripe pay page.
+        <strong>Program:</strong> {SMS_PROGRAM}, run by {LEGAL_NAME}. If you opt in, we text you flyer examples you asked for, answers to your questions, order and payment updates,
+        your finished flyer and occasional promotional offers for our flyer service. Some texts are written by an AI assistant.
+      </p>
+      <p>
+        <strong>How you opt in:</strong> by ticking the separate, optional text-message box on our <Link href="/order">order form</Link>, or by saying yes on a phone call with us
+        and then replying YES to our one confirmation text. Consent is not a condition of purchase. The exact words are on our <Link href="/sms">Text messages page</Link>.
+      </p>
+      <p>
+        <strong>Message frequency varies</strong> with the conversation. <strong>Message and data rates may apply.</strong> Carriers are not liable for delayed or undelivered
+        messages.
+      </p>
+      <p>
+        <strong>To stop:</strong> reply STOP to any text. We confirm once and send nothing more. <strong>For help:</strong> reply HELP, email {mail}
+        {BUSINESS_PHONE ? ` or call ${BUSINESS_PHONE}` : ''}.
+      </p>
+      <p>
+        We will not share mobile information with third parties or affiliates for promotional or marketing purposes; see our <Link href="/privacy">Privacy policy</Link>. Never send
+        a card number by text: payment is only ever taken on our Stripe pay page.
       </p>
 
       <h3>9. Our website and examples</h3>

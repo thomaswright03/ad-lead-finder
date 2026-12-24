@@ -1159,6 +1159,17 @@ td {
 .legal li {
   margin-bottom: var(--space-2);
 }
+.legal h4 {
+  margin-top: var(--space-5);
+  margin-bottom: var(--space-2);
+}
+/* The exact words a person sees or hears when they opt in to texts (the SMS page). */
+.sms-quote {
+  margin: var(--space-3) 0;
+  padding: var(--space-3) var(--space-4);
+  border-left: 3px solid currentColor;
+  color: var(--ink);
+}
 .legal a,
 .agree a,
 .sms-ok a,

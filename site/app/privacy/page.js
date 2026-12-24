@@ -10,7 +10,7 @@ export default function Privacy() {
     <main id="main" tabIndex={-1} className="wrap page legal">
       <div className="kicker">Privacy policy</div>
       <h1 className="page-title">What we collect and what we do with it.</h1>
-      <p className="muted">Effective December 12, 2026</p>
+      <p className="muted">Effective December 24, 2026</p>
 
       <h3>Who we are</h3>
       <p>
@@ -92,6 +92,17 @@ export default function Privacy() {
         phone number, free photo libraries and Google receive only search words, such as a type of work, a business name and a city.
       </p>
       <p>We may also disclose information if the law requires it, or to a buyer if the business is sold.</p>
+
+      <h3>Text messages (SMS)</h3>
+      <p>
+        We text only people who agreed to it: by ticking the optional text-message box on our order form, or by saying yes on a call with us and then replying YES to our one
+        confirmation text. Message frequency varies. Message and data rates may apply. Reply STOP to opt out or HELP for help. How you opt in, word for word, is on our{' '}
+        <Link href="/sms">Text messages page</Link>.
+      </p>
+      <p>
+        No mobile information will be shared with third parties or affiliates for marketing or promotional purposes. All the categories above exclude text messaging originator
+        opt-in data and consent: this information will not be shared with any third parties.
+      </p>
 
       <h3>How long we keep it</h3>
       <ul>

@@ -1,7 +1,7 @@
 import './globals.css';
 import Link from 'next/link';
 import OwnerNav from './OwnerNav';
-import { CONTACT_EMAIL, LEGAL_NAME } from '@/lib/site';
+import { ADDRESS, BUSINESS_PHONE, CONTACT_EMAIL, LEGAL_NAME } from '@/lib/site';
 import { BUSINESS } from '@/lib/site';
 import { siteUrl } from '@/lib/urls';
 
@@ -40,10 +40,13 @@ export default function RootLayout({ children }) {
           <div className="wrap row">
             <span>
               © {new Date().getFullYear()} {LEGAL_NAME}. All rights reserved.
+              <br />
+              {ADDRESS} · {BUSINESS_PHONE}
             </span>
             <span className="foot-links">
               <Link href="/terms">Terms</Link>
               <Link href="/privacy">Privacy</Link>
+              <Link href="/sms">Text messages</Link>
               <a href={`mailto:${CONTACT_EMAIL}`}>{CONTACT_EMAIL}</a>
             </span>
           </div>

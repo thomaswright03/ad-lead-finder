@@ -1,17 +1,21 @@
 import { sql } from './db';
 import { textTables } from './texts';
 
-// Who may be texted (table text_consents). How it goes since 2026-12-07: a business says yes to
+// Who may be texted (table text_consents). Since 2026-12-24 text 1 after a yes on a call is the
+// confirmation request (confirmAsk): only their YES opens texting, and it gets the welcome with the
+// examples. Before that, since 2026-12-07: a business says yes to
 // texts on a call, and someone marks that on the lead (their name and the time are kept with the
 // tag). Text 1 only asks "is this ...?". It and their answer are stored here, and nothing else goes
 // to the number until they answer. A business that texted first gets nothing from the bot at all
 // (Thomas, 2026-12-14): a person may answer it from Texts. The same sentences are in leadfinder/textbot.py, so the bot and the app agree.
 
 export {
+  afterConfirm,
   afterHello,
   afterYes,
   askAgain,
   asksWhoThisIs,
+  confirmAsk,
   confirmsItIsThem,
   withName,
   examplePictures,
@@ -19,6 +23,7 @@ export {
   introMessage,
   introPictures,
   introText,
+  isConfirmAsk,
   isHello,
   isSpanish,
   saysNo,

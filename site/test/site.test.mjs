@@ -625,14 +625,51 @@ test('the order form asks for texts in its own unticked box with the full opt-in
   assert.match(box, /type="checkbox"/);
   assert.doesNotMatch(box, /\bchecked\b(?!=\{v\?\.smsOk)/, 'never ticked for them');
   assert.doesNotMatch(box, /\brequired\b/, 'texts are not a condition of the order');
+  // The label and small print come from lib/smsWords.js, and the Terms and Privacy links sit right by the box.
+  for (const words of [/\{SMS_LABEL\}/, /\{SMS_DISCLOSURE\}/, /href="\/terms"/, /href="\/privacy"/, /href="\/sms"/]) assert.match(box, words);
+  const w = await import('../lib/smsWords.js');
+  assert.match(w.SMS_LABEL, /^Yes, Wright AI Solutions may text me .*promotional offers/, 'names the brand and says marketing is included');
   for (const words of [
-    /Wright AI Solutions will text you/,
     /Message frequency varies/,
-    /Msg &amp; data rates may apply/,
-    /Reply STOP to opt out, HELP\s+for help/,
-    /href="\/privacy"/,
+    /Message and data rates may apply/,
+    /Reply STOP to opt out, HELP for help/,
+    /not a condition of purchase/,
+    /will not share mobile information with third parties for promotional or marketing purposes/,
   ])
-    assert.match(box, words);
+    assert.match(w.SMS_DISCLOSURE, words);
+  // A yes on a call is confirmed by one text they answer YES to (double opt-in for marketing).
+  assert.match(w.SMS_CONFIRM_ASK, /^Wright AI Solutions: .*Reply YES .*Msg & data rates may apply\. Reply STOP to opt out, HELP for help\.$/);
+  for (const t of [w.SMS_CONFIRM_ASK, w.SMS_WELCOME, w.SMS_STOP_REPLY, w.SMS_HELP_REPLY]) assert.ok(t.length <= 320 && t.startsWith('Wright AI Solutions: '), t);
   const actions = await readFile(new URL('../app/order/actions.js', import.meta.url), 'utf8');
-  assert.match(actions, /smsOk: text\(fd, 'smsOk', 5\) === 'yes'/);
+  assert.match(actions, /smsOk: text\(fd, 'smsOk', 5\) === 'yes' \? \{ at: new Date\(\)\.toISOString\(\), words:/, 'the tick is saved with its time and the words agreed to');
+});
+
+test('the SMS program page shows both opt-in paths with every disclosure carriers ask for (10DLC 806)', async () => {
+  const { readFile } = await import('node:fs/promises');
+  const { existsSync } = await import('node:fs');
+  const page = await readFile(new URL('../app/sms/page.js', import.meta.url), 'utf8');
+  for (const words of [
+    /\{SMS_LABEL\}/,
+    /\{SMS_DISCLOSURE\}/,
+    /\{SMS_CALL_SCRIPT\}/,
+    /\{SMS_CONFIRM_ASK\}/,
+    /\{SMS_WELCOME\}/,
+    /\{SMS_STOP_REPLY\}/,
+    /\{SMS_HELP_REPLY\}/,
+    /Message frequency varies/,
+    /Message and data rates may apply/,
+    /href="\/privacy"/,
+    /href="\/terms"/,
+    /href="\/order"/,
+    /will not be\s+shared with any third parties/,
+  ])
+    assert.match(page, words);
+  assert.ok(existsSync(new URL('../public/sms/order-form-opt-in.png', import.meta.url)), 'the picture of the box reviewers are pointed to');
+  const layout = await readFile(new URL('../app/layout.js', import.meta.url), 'utf8');
+  assert.match(layout, /href="\/sms"/, 'linked from every page');
+  const privacy = await readFile(new URL('../app/privacy/page.js', import.meta.url), 'utf8');
+  assert.match(privacy, /href="\/sms"/);
+  assert.match(privacy, /opt-in data and consent: this information will not be shared with any third parties/);
+  const terms = await readFile(new URL('../app/terms/page.js', import.meta.url), 'utf8');
+  for (const words of [/\{SMS_PROGRAM\}/, /Message frequency varies/, /Message and data rates may apply/, /reply STOP/, /reply HELP/]) assert.match(terms, words);
 });
