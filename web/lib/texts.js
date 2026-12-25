@@ -14,6 +14,6 @@ export async function optedOut(phone) {
 export const leadByPhone = async (digits) =>
   (
     await sql`select id, business, status from leads
-             where regexp_replace(coalesce(phone, ''), '\\D', '', 'g') = ${digits}
+             where right(regexp_replace(coalesce(phone, ''), '\\D', '', 'g'), 10) = ${digits}
              order by id desc limit 1`
   )[0];

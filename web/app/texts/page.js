@@ -147,7 +147,7 @@ export default async function TextsPage({ searchParams }) {
            (select max(u.created_at) from texts u where u.phone = t.phone and u.direction = 'out') as texted_at,
            ${sales ? sql`false` : sql`coalesce(public.closer_listed(l.id), false)`} as listed
     from texts t
-    left join lateral (select * from leads x where regexp_replace(coalesce(x.phone, ''), '\\D', '', 'g') = t.phone
+    left join lateral (select * from leads x where right(regexp_replace(coalesce(x.phone, ''), '\\D', '', 'g'), 10) = t.phone
                        order by x.id desc limit 1) l on true
     order by t.phone, t.created_at desc, t.id desc`;
   // A salesperson sees only the conversations of their own leads, read only except where the bot
