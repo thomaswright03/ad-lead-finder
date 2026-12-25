@@ -15,7 +15,7 @@ const FAIL_FAST = { connect_timeout: 5, backoff: () => 0.25 };
 // request at 60 s its query used to run on with nobody waiting for it, and a few of those kept the
 // small server so busy that nobody could sign in (2026-12-25). jit off: compiling a query took half a
 // second, longer than running it.
-export const FEW_CONNECTIONS = { max: 2, idle_timeout: 5, max_lifetime: 5 * 60, connection: { idle_session_timeout: 60_000, statement_timeout: 30_000, jit: false } };
+export const FEW_CONNECTIONS = { max: 2, idle_timeout: 5, max_lifetime: 5 * 60, connection: { idle_session_timeout: 60_000, statement_timeout: 30_000, jit: 'off' } };
 const g = globalThis;
 export const sql =
   g.__sql ??
