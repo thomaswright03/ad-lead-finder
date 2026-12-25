@@ -1,0 +1,46 @@
+name: Count Spanish leads (one time, read only)
+on:
+  push:
+    branches: [claude/project-thread-lxcayb]
+    paths: [.github/workflows/count-spanish.yml]
+permissions:
+  contents: read
+jobs:
+  count:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      DATABASE_URL: ${{ secrets.DATABASE_URL }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - run: pip install -q "psycopg[binary]"
+      - run: |
+          cat > count.py <<'P'
+          # Public log: counts only, never a name or a number.
+          import os, re, unicodedata, collections, psycopg
+          from leadfinder.lang import is_spanish
+          STRONG = set("""jardineria jardinero jardineros jardines jardin limpieza limpiezas limpiadora plomeria plomero plomeros pintura pinturas pintores pintor
+            construccion construcciones techos techo techado electricista electricistas electricidad carpinteria carpintero soldadura soldador herreria herrero
+            mecanico mecanica taller llantera llantas mudanzas mudanza fletes servicios servicio reparacion reparaciones instalacion instalaciones remodelacion
+            remodelaciones albanil albanileria cercas mantenimiento belleza peluqueria estetica barberia unas panaderia pasteleria carniceria taqueria tacos mariscos
+            fiestas eventos hermanos hermanas hijos familia nuestra nuestro latino latina latinos hispano hispana mexicano mexicana espanol aqui para trabajos
+            alberca albercas piscinas arboles poda basura chatarra yonke grua gruas cerrajero cerrajeria tapiceria costura sastreria iglesia cristiana senora don dona""".split())
+          plain = lambda s: "".join(c for c in unicodedata.normalize("NFD", s or "") if not unicodedata.combining(c)).lower()
+          def name_es(n):
+              w = re.findall(r"[a-z]+", plain(n))
+              return bool(re.search("[ñ¿¡]", (n or "").lower())) or any(x in STRONG for x in w) or " y " in f" {' '.join(w)} " 
+          with psycopg.connect(os.environ["DATABASE_URL"], connect_timeout=30) as db:
+              db.read_only = True
+              rows = db.execute("""select coalesce(source,'facebook'), business, post_text, coalesce(city,''),
+                   (status='new' and not exists (select 1 from dnc_checks d where d.listed and d.phone = right(regexp_replace(coalesce(phone, ''), '\\D', '', 'g'), 10))) as open
+                 from leads where (found_at at time zone 'America/Phoenix')::date = '2026-12-24'""").fetchall()
+          t = collections.defaultdict(collections.Counter)
+          for src, name, post, city, open_ in rows:
+              for k in (src, "ALL"):
+                  c = t[k]; c["leads"] += 1
+                  # Google Maps text is our own English summary, not their words.
+                  a = src not in ("maps", "license") and bool(is_spanish(post or "")); n = name_es(name)
+                  c["ad text Spanish"] += a; c["name Spanish"] += n; c["either"] += a or n; c["either, not on Do Not Call"] += (a or n) and open_
+          for k, c in t.items(): print("RESULT", k, dict(c))
+          P
+          python count.py
