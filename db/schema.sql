@@ -46,6 +46,15 @@ create table if not exists leads (
   updated_at        timestamptz not null default now()
 );
 create index if not exists leads_status_idx on leads (status);
+-- The number as every query compares it: its last ten digits. Besides finding a lead by number, this
+-- index and the statistics below tell the database how many leads a check on the digits matches. Without
+-- them it guessed 1 lead in 200; with 30,000 leads (2026-12-25) it then compared every lead with every
+-- checked number one by one, queries ran for minutes, and nobody could sign in.
+create index if not exists leads_digits_idx on leads (right(regexp_replace(coalesce(phone, ''), '\D', '', 'g'), 10));
+create statistics if not exists leads_digits_stats on
+  (length(right(regexp_replace(coalesce(phone, ''), '\D', '', 'g'), 10))),
+  (left(right(regexp_replace(coalesce(phone, ''), '\D', '', 'g'), 10), 3)) from leads;
+analyze leads;
 
 -- One row per call or message attempt.
 create table if not exists activities (
@@ -834,7 +843,8 @@ create or replace function closer_almost(lid bigint) returns timestamptz languag
                       and a.outcome not in ('note', 'text_sent', 'text_reply', 'know_them', 'cant_text'))
 $$;
 -- The owner's "I know them" leads (web/lib/knowThem.js): his alone until closer_listed or taken from the list.
-create or replace function closer_intro(lid bigint) returns boolean language sql stable as $$
+-- cost: asked for each lead, so it must be the last check made, after the cheap ones have left few leads.
+create or replace function closer_intro(lid bigint) returns boolean language sql stable cost 10000 as $$
   select exists (select 1 from public.activities a where a.lead_id = lid and a.outcome = 'know_them')
       or exists (select 1 from public.leads l join public.text_consents c
                    on c.phone = right(regexp_replace(coalesce(l.phone, ''), '\D', '', 'g'), 10)

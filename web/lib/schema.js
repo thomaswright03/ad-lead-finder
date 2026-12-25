@@ -25,6 +25,7 @@ export function ensureSchema() {
     }
     await sql.begin(async (tx) => {
       await tx`set local lock_timeout = '30s'`;
+      await tx`set local statement_timeout = 0`; // a schema change may take longer than a page's query
       await tx`select pg_advisory_xact_lock(${SCHEMA_LOCK})`;
       // Someone else may have applied this version while we waited for the lock. Applying it again
       // would take table locks for nothing, and against their running queries that can deadlock.
