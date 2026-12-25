@@ -5,6 +5,7 @@ Used when DATABASE_URL is set. Same interface as the SQLite Store, plus save_lea
 
 from __future__ import annotations
 
+import hashlib
 import logging
 import os
 import re
@@ -20,6 +21,23 @@ SCHEMA = Path(__file__).resolve().parent.parent / "db" / "schema.sql"
 # two of them creating the same table at the same moment is what made pages fail with
 # "duplicate key value violates unique constraint pg_type_typname_nsp_index".
 SCHEMA_LOCK = 72024001
+
+
+def schema_version() -> str:
+    """The version of db/schema.sql as both apps record it (scripts/sync-shared.mjs)."""
+    return hashlib.sha256(SCHEMA.read_text().encode()).hexdigest()[:16]
+
+
+def ensure_schema(db) -> None:
+    """Applies db/schema.sql only when the database does not have this version yet, as both apps do.
+    Applying it locks the leads table for everyone. Every job used to do that on every run, so a job that
+    started during a slow query waited for it, and every page then waited for the job (2026-12-25)."""
+    made = db.execute("select to_regclass('public.bot_settings') is not null").fetchone()
+    if made and made[0]:
+        row = db.execute("select value from public.bot_settings where key = 'schema_version'").fetchone()
+        if row and row[0] == schema_version():
+            return
+    apply_schema(db)
 
 
 def apply_schema(db) -> None:
@@ -40,6 +58,10 @@ def apply_schema(db) -> None:
         db.execute("set local lock_timeout = '30s'")
         db.execute("select pg_advisory_xact_lock(%s)", (SCHEMA_LOCK,))
         db.execute(SCHEMA.read_text())
+        db.execute(
+            "insert into bot_settings (key, value) values ('schema_version', %s) on conflict (key) do update set value = excluded.value",
+            (schema_version(),),
+        )
 
 
 def database_url() -> str:
@@ -109,7 +131,7 @@ def connect(url: str | None = None):
     the job then sets search_path itself, so a changed setting can never reach it. The calling app
     and the order site (many short serverless requests) stay on the pooled address."""
     db = Reconnecting(url or database_url())
-    apply_schema(db)
+    ensure_schema(db)
     return db
 
 

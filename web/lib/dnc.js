@@ -100,6 +100,7 @@ export async function stageArea({ upload, area, numbers, bits }) {
 export async function replaceList({ upload, areas, fileName, listDate }, by = /** @type {string | null} */ (null)) {
   await dncTable();
   return sql.begin(async (tx) => {
+    await tx`set local statement_timeout = '55s'`; // it checks every lead's number
     const staged = await tx`select area from dnc_list_uploads where upload = ${upload}`;
     const got = staged.map((r) => r.area).sort();
     if (got.join() !== [...areas].sort().join()) return { error: 'Part of the list did not arrive. Choose the file again.' };

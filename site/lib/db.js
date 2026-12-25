@@ -15,7 +15,7 @@ export const sql = dbOn()
       max: 1,
       idle_timeout: 5,
       max_lifetime: 5 * 60,
-      connection: { idle_session_timeout: 60_000 },
+      connection: { idle_session_timeout: 60_000, statement_timeout: 30_000, jit: 'off' }, // as in web/lib/db.js
       onnotice: () => {},
       connect_timeout: 5,
       backoff: () => 0.25,
@@ -45,6 +45,7 @@ export function tables() {
     }
     await sql.begin(async (tx) => {
       await tx`set local lock_timeout = '30s'`;
+      await tx`set local statement_timeout = 0`; // a schema change may take longer than a page's query
       await tx`select pg_advisory_xact_lock(${SCHEMA_LOCK})`;
       await tx.unsafe(SCHEMA_SQL);
       await tx`insert into bot_settings (key, value) values ('schema_version', ${SCHEMA_VERSION})
