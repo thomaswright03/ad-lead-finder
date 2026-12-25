@@ -11,13 +11,18 @@ import { HAND_TAGS } from './handTestRules.js';
 // on it (closer_locked()). Everything here is read only when a page opens: no polling, and only the
 // few columns each row shows, so it costs little Neon transfer.
 
+// The same rule as closer_intro() in db/schema.sql, written out so the database answers it for a whole
+// list at once: calling the function for each of 30,000 leads took over a second a query (2026-12-25).
+const INTRO = () => sql`(exists (select 1 from public.activities i where i.lead_id = l.id and i.outcome = 'know_them')
+  or exists (select 1 from public.text_consents ic where ic.intro and ic.phone = right(regexp_replace(coalesce(l.phone, ''), '\\D', '', 'g'), 10)))`;
+
 /** SQL: true when this lead (alias l) is closed to anyone but the owner. */
-export const lockedSql = () => sql`public.closer_locked(l.id)`;
+export const lockedSql = () => sql`(${INTRO()} and public.closer_locked(l.id))`;
 /** SQL (alias l): an "I know them" lead, or one set aside for the owner's hand test (lib/handTestRules.js).
  *  It never goes to the Call section, for anyone, the owner included, and the auto "I know them"
  *  sender passes it over: the texts work it from here (Thomas, 2026-12-11), or the owner texts it by
  *  hand from his own phone (Thomas, 2026-12-15). */
-export const knownSql = () => sql`(public.closer_intro(l.id) or exists (select 1 from public.lead_tags h where h.lead_id = l.id and h.tag in ${sql(HAND_TAGS)}))`;
+export const knownSql = () => sql`(${INTRO()} or exists (select 1 from public.lead_tags h where h.lead_id = l.id and h.tag in ${sql(HAND_TAGS)}))`;
 
 /** Is this one lead closed to anyone but the owner? @param {number} id */
 export async function isLocked(id) {
