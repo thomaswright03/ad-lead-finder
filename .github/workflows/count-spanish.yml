@@ -32,8 +32,8 @@ jobs:
           with psycopg.connect(os.environ["DATABASE_URL"], connect_timeout=30) as db:
               db.read_only = True
               rows = db.execute("""select coalesce(source,'facebook'), business, post_text, coalesce(city,''),
-                   (status='new' and not exists (select 1 from dnc_checks d where d.listed and d.phone = right(regexp_replace(coalesce(phone, ''), '\\D', '', 'g'), 10))) as open
-                 from leads where (found_at at time zone 'America/Phoenix')::date = '2026-12-24'""").fetchall()
+                   (status='new' and not exists (select 1 from dnc_checks d where d.listed and d.phone = right(regexp_replace(coalesce(l.phone, ''), '\\D', '', 'g'), 10))) as open
+                 from leads l where (l.found_at at time zone 'America/Phoenix')::date = '2026-12-24'""").fetchall()
           t = collections.defaultdict(collections.Counter)
           for src, name, post, city, open_ in rows:
               for k in (src, "ALL"):
