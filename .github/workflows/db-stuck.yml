@@ -11,7 +11,7 @@ jobs:
     timeout-minutes: 5
     env:
       DATABASE_URL: ${{ secrets.DATABASE_URL }}
-      MODE: look
+      MODE: cancel
     steps:
       - run: pip install -q "psycopg[binary]"
       - run: |
