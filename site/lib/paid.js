@@ -4,6 +4,7 @@ import { startBotRun, startFlyerRun } from './kick';
 import { orderedPackage, money, orderNo, taxOn, waitFor } from './site';
 import { showPhone } from './orderCheck';
 import { claimPaid } from './store';
+import { tellContracts } from './tellApp';
 import { paused as isPaused } from './settings';
 
 const site = () => process.env.SITE_URL || '';
@@ -22,9 +23,19 @@ export function secondPayment(order, sessionId) {
  * The one place an order becomes paid: save it, start its flyer, tell the owner. Safe to call twice
  * at once (the Stripe webhook and the customer's return): only the call that really marks it paid
  * starts the flyer and sends the emails.
+ * @param {any} order @param {string} paidBy @param {any} [deps]
  */
 export async function orderPaid(order, paidBy, deps = {}) {
-  const { claim = claimPaid, startFlyer = startFlyerRun, startBot = startBotRun, send = sendEmail, alert = alertOwner, mailOn = emailOn, paused = isPaused } = deps;
+  const {
+    claim = claimPaid,
+    startFlyer = startFlyerRun,
+    startBot = startBotRun,
+    send = sendEmail,
+    alert = alertOwner,
+    mailOn = emailOn,
+    paused = isPaused,
+    tell = tellContracts,
+  } = deps;
   if (order.status === 'paid') return order;
   const paid = await claim(order, paidBy);
   if (!paid) return { ...order, status: 'paid' }; // the other call got there first and does the rest
@@ -53,5 +64,6 @@ export async function orderPaid(order, paidBy, deps = {}) {
       `\n\n${site()}/orders`,
     'paid',
   );
+  await tell(); // the buyer goes to the contract app
   return paid;
 }

@@ -24,6 +24,7 @@ test('the proxy lets through only the public list without a sign-in cookie', () 
     '/api/email/inbound',
     '/api/bot/send',
     '/api/watchdog',
+    '/api/contract-events', // the contract app: signed
     '/_next/static/x.js',
     '/icon.png',
     '/examples/intro-1.mp4', // the videos texted to leads: Twilio fetches them with no sign-in
@@ -47,7 +48,7 @@ test('the proxy lets through only the public list without a sign-in cookie', () 
 // What counts as a check: the sign-in guards, the status page's own login, a webhook signature, a
 // one-time job token or a signed link token.
 const GUARD =
-  /\b(requireAuth|requireOwner|requireAdmin|acting|salesAway|salesRefused|leadGuard|needsYouGuard|isAdmin|spendBotToken|verifyWebhook|validSignature|validTelnyxSignature|fromTwilio|sameSecret)\s*\(|\bsession\(\)|\bpersonBy(Setup|Reset)Token\(|\bunsubscribe\w*\(/;
+  /\b(requireAuth|requireOwner|requireAdmin|acting|salesAway|salesRefused|leadGuard|needsYouGuard|isAdmin|spendBotToken|verifyWebhook|validSignature|validTelnyxSignature|validContractSignature|fromTwilio|sameSecret)\s*\(|\bsession\(\)|\bpersonBy(Setup|Reset)Token\(|\bunsubscribe\w*\(/;
 
 test('every page and route that is not public checks the sign-in itself', () => {
   const files = walk(join(root, 'app')).filter((f) => /[\\/](page|route)\.js$/.test(f));

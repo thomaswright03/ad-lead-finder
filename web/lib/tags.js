@@ -72,6 +72,9 @@ export const TAGS = {
     tone: 'bad',
     what: 'Someone pressed "Not interested" on this conversation. It left Call now, Needs you and Call today, and nothing more is sent (no nudges, no emails). If they text again the bot still answers, and a buying sign puts them back. Undo on the conversation takes it back.',
   },
+  'contract-app': { label: 'In the contract app', tone: 'good', what: 'Sent to the contract app: they bought a flyer, or someone marked them as interested in more than flyers.' },
+  'contract-signed': { label: 'Contract signed', tone: 'good', what: 'They signed the lead generation contract (the contract app told us).' },
+  'contract-bounced': { label: 'Contract email bounced', tone: 'warn', what: 'The contract email did not arrive. Get the right address and correct it in the contract app.' },
   'taken-care-of': {
     label: 'Taken care of',
     tone: '',

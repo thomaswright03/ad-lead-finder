@@ -292,6 +292,7 @@ const GUIDE = [
           'The lead finder looks for weak ads by itself twice a day.',
           'Open Find leads in the menu. Found today shows what is new.',
           'All leads lets you search by business, phone or city, and filter by status.',
+          'The owner or a partner can open a lead and press “Interested in more than flyers” to send it to the contract app. Flyer buyers go there by themselves.',
         ],
         only: ['owner', 'partner'],
       },

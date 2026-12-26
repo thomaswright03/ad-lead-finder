@@ -484,6 +484,7 @@ There is no `.env` file to keep. "Required" means that part does nothing without
 | `APP_TIMEZONE` | Time zone for "today" (default America/Phoenix). |
 | `PIN` | 4-digit owner PIN asked before clearing a conversation. |
 | `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, `TWILIO_FROM` | Texting through your Twilio number. |
+| `INTAKE_TOKEN`, `CONTRACT_EVENTS_SECRET` (at least 32 characters each, the same two in the contract app; `CONTRACT_APP_URL` optional) | Buyers, and leads marked "Interested in more than flyers", go to the contract app, and it tells us when a contract is signed or bounces (web/lib/contracts.js, `/api/contract-events`). |
 | `TEXT_PROVIDER=telnyx`, `TELNYX_API_KEY`, `TELNYX_FROM`, `TELNYX_PUBLIC_KEY` (`TELNYX_MESSAGING_PROFILE_ID` optional) | Texting through Telnyx instead of Twilio (web/lib/telnyx.js). Set the messaging profile's webhook to `https://<the app>/api/telnyx`. `TELNYX_API_KEY` alone moves only the line check to Telnyx (`LINE_CHECK=twilio` keeps Twilio's). |
 | `TEXT_WEBHOOK_URL` | The exact address Twilio posts replies to, when it differs from the address the app sees (used to check Twilio's signature). |
 | `RESEND_API_KEY`, `EMAIL_FROM` | Email through Resend for alerts and the daily report. |
