@@ -1,7 +1,9 @@
 'use server';
 import { randomBytes } from 'node:crypto';
 import { revalidatePath } from 'next/cache';
+import { after } from 'next/server';
 import { requireOwner, who } from './auth';
+import { sweepQuietly } from './contracts';
 import { sql } from './db';
 import { paidAmount, saleOrder } from './paidOutside';
 
@@ -40,6 +42,7 @@ export async function recordSale(_prev, form) {
     await tx`insert into activities (lead_id, outcome, notes, by) values (${leadId}, 'note', ${`Sale recorded: $${amount}, paid outside the app (${how}).`}, ${data.paidOutside.by})`;
   });
   console.log(`Sale recorded outside the app by ${data.paidOutside.by}: ${lead.business || leadId}, $${amount}`);
+  after(sweepQuietly); // every buyer goes to the contract app (lib/contracts.js)
   revalidatePath('/', 'layout');
   return { ok: `Recorded: $${amount}. It now counts as a sale.` };
 }

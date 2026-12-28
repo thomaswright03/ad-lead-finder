@@ -13,6 +13,7 @@ const PUBLIC_EXACT = [
   '/admins', // old address of /admin (redirect)
   '/api/watchdog', // one-time job token, or CRON_SECRET
   '/api/telnyx', // Telnyx's Ed25519 signature (lib/telnyx.js)
+  '/api/contract-events', // the contract app's signature (lib/contractRules.js)
   '/favicon.ico',
   '/icon.png',
   '/apple-icon.png',

@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { contractEventsOn, contractsOn } from '@/lib/contractRules';
 import LatestUpdate from '@/components/LatestUpdate';
 import Nav from '@/components/Nav';
 import TwilioUsage from '@/components/TwilioUsage';
@@ -83,6 +84,13 @@ const SETUP = [
       ? `The status token is too short (${String(process.env.ADMIN_STATUS_TOKEN || '').length} characters), so both apps refuse it: make one of at least ${MIN_TOKEN_LENGTH} characters and set it in both apps`
       : `The status page cannot ask the order site yet: add the same status token (at least ${MIN_TOKEN_LENGTH} characters) to both apps`,
     'ADMIN_STATUS_TOKEN',
+  ],
+  [
+    () => contractsOn() && contractEventsOn(),
+    'Contract app',
+    'Flyer buyers and leads marked "Interested in more than flyers" go to the contract app.',
+    'Nothing goes to the contract app yet: add the same two secrets (at least 32 characters each) to both apps',
+    'INTAKE_TOKEN, CONTRACT_EVENTS_SECRET',
   ],
   [pinSet, 'Owner PIN', 'Clearing a conversation asks for your PIN.', 'Clearing a conversation is locked until you add a PIN (4 to 8 digits)', 'PIN'],
 ];

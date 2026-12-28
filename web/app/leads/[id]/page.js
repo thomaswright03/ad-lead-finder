@@ -1,4 +1,5 @@
 import { notFound, redirect } from 'next/navigation';
+import ContractBox from '@/components/ContractBox';
 import DeleteLead from '@/components/DeleteLead';
 import LeadCard from '@/components/LeadCard';
 import RecordSale from '@/components/RecordSale';
@@ -7,9 +8,12 @@ import Timeline from '@/components/Timeline';
 import Undo from '@/components/Undo';
 import { requireAuth } from '@/lib/auth';
 import { acting, seenLevel } from '@/lib/access';
+import { contractsOn, contractUrl } from '@/lib/contractRules';
+import { BOUNCED_TAG, contractMark, IN_APP_TAG, SIGNED_TAG } from '@/lib/contracts';
 import { isLocked } from '@/lib/closer';
 import { leadCols, sql } from '@/lib/db';
 import { logged } from '@/lib/log';
+import { tagsOf } from '@/lib/tags';
 import { safeTimeline } from '@/lib/timeline';
 
 export const dynamic = 'force-dynamic';
@@ -47,6 +51,18 @@ export default async function Lead({ params }) {
   // A paid flyer for this lead stuck on "needs a photo": link straight to its page.
   const [stuck] = await sql`select id from orders where data->>'leadId' = ${String(id)} and status = 'paid'
                             and flyer_status in ('needs_photo', 'failed') order by created_at desc limit 1`.catch(logged('lead page: stuck flyer', []));
+  // The contract app: is this lead there, waiting to go, signed or bounced?
+  const mark = contractsOn() ? await contractMark(id).catch(logged('lead page: contract mark', null)) : null;
+  const tags = contractsOn() ? await tagsOf(id).catch(logged('lead page: tags', [])) : [];
+  const contract = tags.includes(SIGNED_TAG)
+    ? 'signed'
+    : tags.includes(BOUNCED_TAG)
+      ? 'bounced'
+      : mark?.state === 'waiting' || mark?.state === 'refused'
+        ? mark.state
+        : tags.includes(IN_APP_TAG)
+          ? 'in'
+          : '';
   const events = await safeTimeline(lead);
   return (
     <>
@@ -59,6 +75,18 @@ export default async function Lead({ params }) {
         )}
         <LeadCard lead={lead} />
         <Timeline events={events} />
+        {!sales && contractsOn() && lead.status !== 'do_not_call' && !tags.includes('ai-opted-out') && (
+          <section className="card">
+            <ContractBox
+              leadId={Number(lead.id)}
+              name={lead.business}
+              email={lead.email || ''}
+              app={mark?.id ? `${contractUrl()}/clients/${mark.id}` : contractUrl()}
+              state={contract}
+              marked={Boolean(mark && mark.state !== 'refused')}
+            />
+          </section>
+        )}
         {(await seenLevel()) === 'owner' && (
           <section className="card">
             <RecordSale leadId={lead.id} name={lead.business} />

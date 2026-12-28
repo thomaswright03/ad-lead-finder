@@ -32,6 +32,9 @@ const TAG_EVENTS = {
   'ai-order-placed': { what: 'Order placed', tone: 'good' },
   'ai-opted-out': { what: 'Texts stopped (asked to stop)', tone: 'bad' },
   'ai-liability-flag': { what: 'Bot flagged the conversation for the owner', tone: 'warn' },
+  'contract-app': { what: 'Sent to the contract app', tone: 'good' },
+  'contract-signed': { what: 'Contract signed', tone: 'good' },
+  'contract-bounced': { what: 'Contract email bounced', tone: 'bad' },
   'email-requested': { what: 'Asked to be emailed', tone: 'plain' },
 };
 

@@ -83,7 +83,7 @@ test('a Stripe webhook is accepted only with a fresh, correct signature', () => 
 
 test('an order paid twice at once starts one flyer and sends one alert', async () => {
   let paid = false;
-  const calls = { flyer: 0, alert: 0, email: 0 };
+  const calls = { flyer: 0, alert: 0, email: 0, tell: 0 };
   const deps = {
     claim: async (order) => {
       await new Promise((r) => setTimeout(r, 5));
@@ -103,6 +103,9 @@ test('an order paid twice at once starts one flyer and sends one alert', async (
       calls.alert++;
     },
     mailOn: () => true,
+    tell: async () => {
+      calls.tell++;
+    },
   };
   const order = {
     id: 'o1',
@@ -117,7 +120,7 @@ test('an order paid twice at once starts one flyer and sends one alert', async (
     phone: '4805550100',
   };
   await Promise.all([orderPaid(order, 'stripe', deps), orderPaid(order, 'return', deps)]);
-  assert.deepEqual(calls, { flyer: 1, alert: 1, email: 1 });
+  assert.deepEqual(calls, { flyer: 1, alert: 1, email: 1, tell: 1 });
   assert.equal((await orderPaid({ ...order, status: 'paid' }, 'stripe', deps)).status, 'paid');
   assert.equal(calls.flyer, 1);
 });

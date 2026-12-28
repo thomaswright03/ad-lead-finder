@@ -1,3 +1,5 @@
+import { after } from 'next/server';
+import { sweepQuietly } from '@/lib/contracts';
 import { sameSecret, spendBotToken } from '@/lib/botToken';
 import { mailOwner } from '@/lib/mail';
 import { ensureSchema } from '@/lib/schema';
@@ -15,6 +17,7 @@ export const maxDuration = 60;
 export async function POST(req) {
   await ensureSchema();
   if (!(await spendBotToken(req))) return new Response('No', { status: 401 });
+  after(sweepQuietly); // buyers and marked leads the contract app has not got yet
   return Response.json(await watch());
 }
 
@@ -25,6 +28,7 @@ export async function GET(req) {
   const secret = process.env.CRON_SECRET;
   const ok = Boolean(secret) && sameSecret(req.headers.get('authorization'), `Bearer ${secret}`);
   if (!ok) return new Response('No', { status: 401 });
+  after(sweepQuietly);
   try {
     // Once a day: screenshots of closed leads, and texted copies, older than 10 days (lib/adShots.js).
     const screenshots = await deleteOldScreenshots().catch(logged('watchdog: deleteOldScreenshots()', null));
