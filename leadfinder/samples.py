@@ -210,7 +210,7 @@ def queue_text(db, lead_id: int, *, made: bool, spanish: bool, late: bool = Fals
 def run_one(db, lead_id: int, **kw) -> bool:
     """Makes one lead's three and queues their text. True when the three were made."""
     started = time.monotonic()
-    row = db.execute("select business, phone, trade, city, post_text from leads where id = %s", (lead_id,)).fetchone()
+    row = db.execute("select business, phone, trade, city, post_text, source from leads where id = %s", (lead_id,)).fetchone()
     if not row:
         db.execute("delete from sample_jobs where lead_id = %s", (lead_id,))
         return False
@@ -218,7 +218,9 @@ def run_one(db, lead_id: int, **kw) -> bool:
         db.execute("update sample_jobs set status = 'failed', done_at = now() where lead_id = %s", (lead_id,))
         log.info("  they said no meanwhile: nothing made")
         return False
-    lead = dict(zip(("business", "phone", "trade", "city", "post_text"), row, strict=True))
+    lead = dict(zip(("business", "phone", "trade", "city", "post_text", "source"), row, strict=True))
+    if lead.pop("source") == "maps":  # our own note on their listing (stars, reviews, no website), not ad words for a flyer
+        lead["post_text"] = ""
     pic = db.execute("select data from lead_pictures where lead_id = %s order by created_at limit 1", (lead_id,)).fetchone()
     videos = make_three(lead, bytes(pic[0]) if pic else None, **kw)
     db.execute("delete from sample_flyers where lead_id = %s", (lead_id,))

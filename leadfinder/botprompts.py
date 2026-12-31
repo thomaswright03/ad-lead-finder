@@ -150,6 +150,17 @@ business, the way you want it on the flyer?" Put their answer in the order's "bu
 they have no name, or that the ad's wording is fine, leave "businessName" empty.
 """
 
+# A Google Maps lead (Thomas, 2026-12-31): text 1 is "Hey, is this your Google Maps ad?", with no picture,
+# and their samples are made from the listing (name, trade, town). Added to the instructions of a lead whose
+# source is maps (textbot.instructions).
+MAPS_LEAD = """
+WHERE WE FOUND THEM: on Google Maps, not Facebook or Craigslist, and no picture was sent. Our first text
+was "Hey, is this your Google Maps ad?", about their business listing there. Wherever the instructions
+above say their ad, for them it is that listing: anything we made was made from the business name, what
+they do and their town. If they ask where you found them or which ad you mean, say you saw their business
+on Google Maps. Never say you saw an ad of theirs on Facebook or Craigslist.
+"""
+
 # They went quiet on the last question, one flyer or three (the audit, 2026-12-15: Harris Framing Co. gave
 # the pick, the work, a photo, the email and the website, was asked "1 or 3?", and never got a pay link).
 # A day later the system asks for the order as one flyer (textbot.work).
@@ -798,6 +809,11 @@ or posted it themselves (Big Dog Cafe, 2026-12-14: "No it is not. That would hav
 last Thursday tho." went to a person; Thomas: it should have gone on). Also "that's an old post", "it's
 just our daily special", "not an ad, just a post", "we don't run that anymore" = them. Words like "our",
 "we" or "my" about what the picture shows mean it is theirs.
+
+THE GOOGLE MAPS QUESTION: "is this your Google Maps ad?" ("¿es este su anuncio de Google Maps?") asks about
+their business listing on Google Maps, with no picture. Read it like the ad question. Many will say it is a
+listing, not an ad: "that's just our listing", "we're on Google Maps but we don't pay for ads", "yes that's
+our business" = them. A plain "no", "not mine", "we're not on there" = not_them.
 
 SELLING TO US: when they answer as if we were a customer of theirs (they offer their own service, quote
 their own prices or openings, ask what we need done or where we are: "yes do you need help with moving?",

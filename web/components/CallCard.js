@@ -101,6 +101,8 @@ export default async function CallCard({ lead }) {
   let adAsk = false;
   // Facebook Campaign 2.0 (Thomas, 2026-12-14): the same, but a Craigslist lead can have it too, with or without a picture.
   const craigslist = leadSource(lead)?.key === 'craigslist';
+  // A Google Maps lead too (Thomas, 2026-12-31): "Hey, is this your Google Maps ad?", words only.
+  const maps = leadSource(lead)?.key === 'maps';
   if (isOwnerView && !sales && ten && !stopped && !held && !cantText) {
     const [consent, [waiting]] = await Promise.all([
       consentFor(ten).catch(logged('CallCard: consentFor()', null)),
@@ -231,19 +233,20 @@ export default async function CallCard({ lead }) {
           business={lead.business}
           late={intro.late}
           usual={{ first: intro.first, text: intro.text }}
-          ad={adAsk && !craigslist ? { first: AD_FIRST_TEXT, text: AD_OFFER_TEXT } : null}
+          ad={adAsk && !craigslist && !maps ? { first: AD_FIRST_TEXT, text: AD_OFFER_TEXT } : null}
           adWhy={craigslist ? 'Not for Craigslist leads: use Facebook Campaign 2.0.' : 'Not for this lead: there is no picture of their Facebook ad to send.'}
           ad2={
-            adAsk || craigslist
+            adAsk || craigslist || maps
               ? {
-                  first: adFirstText(craigslist ? 'craigslist' : 'facebook', false, adAsk || isAdPicture(lead.ad_image_url)),
+                  first: adFirstText(maps ? 'maps' : craigslist ? 'craigslist' : 'facebook', false, adAsk || isAdPicture(lead.ad_image_url)),
                   text: AD2_OFFER_TEXT,
                   craigslist,
+                  maps,
                   picture: adAsk || isAdPicture(lead.ad_image_url),
                 }
               : null
           }
-          ad3={adAsk || craigslist ? { samples: AD3_SAMPLES_TEXT } : null}
+          ad3={adAsk || craigslist || maps ? { samples: AD3_SAMPLES_TEXT } : null}
         />
       )}
       {introSent && <p className="know-them done">{introSent}</p>}
@@ -377,7 +380,7 @@ export default async function CallCard({ lead }) {
               </p>
               {lead.post_text && (
                 <details>
-                  <summary>Read the ad&apos;s text</summary>
+                  <summary>{maps ? 'About their listing' : <>Read the ad&apos;s text</>}</summary>
                   <p className="post">{lead.post_text}</p>
                 </details>
               )}

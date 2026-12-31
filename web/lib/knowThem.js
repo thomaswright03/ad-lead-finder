@@ -105,6 +105,7 @@ export async function introRefusal(lead) {
  * lead's names Craigslist ("Hey, is this your Craigslist ad?"), with its ad picture when it has one
  * (many Craigslist ads have none: then it asks "Hey, do you have an ad on Craigslist?" instead). Text 2 differs (lib/inbound.js).
  * The first Facebook ad campaign stays for Facebook leads only.
+ * A Google Maps lead (Thomas, 2026-12-31) gets "Hey, is this your Google Maps ad?", words only, in 2.0, 3.0 and 5.0.
  * `campaign` 'fbad3' is Facebook Campaign 3.0 (Thomas, 2026-12-14): text 1 the same as 2.0; their yes gets
  * three sample flyers made for their business (lib/inbound.js, leadfinder/samples.py).
  * `auto`: the bot pressed it (lib/autoKnow.js), with `by` = AUTO_BY. Then it is never queued for
@@ -121,15 +122,18 @@ export async function knowThem(leadId, by, { now = new Date(), send, auto = fals
   // 2.0 and 3.0 share text 1 (a Craigslist lead's names Craigslist).
   const two = campaign === AD2_CAMPAIGN || three;
   const ad = campaign === AD_CAMPAIGN || two;
-  const craigslist = leadSource(lead)?.key === 'craigslist';
+  const place = leadSource(lead)?.key;
+  const craigslist = place === 'craigslist';
+  const maps = place === 'maps';
   if (craigslist && !two && ad) return { error: 'This is a Craigslist lead: use Facebook Campaign 2.0 or 3.0, which ask about their Craigslist ad.' };
-  const token = ad ? await adPictureToken(lead, fetcher ? { fetcher } : {}) : '';
-  if (ad && !token && !craigslist) return { error: "There is no picture of this business's ad to send (Facebook no longer serves it), so nothing was sent." };
+  if (maps && !two && ad) return { error: 'This is a Google Maps lead: use Facebook Campaign 5.0, which asks about their Google Maps ad.' };
+  const token = ad && !maps ? await adPictureToken(lead, fetcher ? { fetcher } : {}) : '';
+  if (ad && !token && !craigslist && !maps) return { error: "There is no picture of this business's ad to send (Facebook no longer serves it), so nothing was sent." };
   const pictures = token ? [adPictureUrl(token)] : [];
   // A Spanish ad gets the Spanish question (and, when they answer, the Spanish intro: lib/inbound.js).
   const spanish = isSpanish(lead.post_text);
   const body = two
-    ? adFirstText(craigslist ? 'craigslist' : 'facebook', spanish, !!token)
+    ? adFirstText(place || 'facebook', spanish, !!token)
     : ad
       ? spanish
         ? AD_FIRST_TEXT_ES
@@ -137,6 +141,7 @@ export async function knowThem(leadId, by, { now = new Date(), send, auto = fals
       : spanish
         ? introText(FIRST_TEXT_ES, lead.business)
         : introText((await firstTemplate()).text, lead.business);
+  const where = craigslist ? 'Craigslist' : maps ? 'Google Maps' : 'Facebook';
   const phone = tenDigits(lead.phone) || '';
   const now8 = textingHours(now, phone) || (await isTestPhone(phone));
   // Marked before the text goes: Twilio fetches the ad picture only for a lead in the campaign.
@@ -149,9 +154,9 @@ export async function knowThem(leadId, by, { now = new Date(), send, auto = fals
     await addNote(
       leadId,
       three
-        ? `Facebook Campaign 3.0: ${by} texted ${token ? 'a picture of ' : ''}their own ${craigslist ? 'Craigslist' : 'Facebook'} ad, asking if it is theirs. When they say yes, they are told a flyer is being made, and about ten minutes later get three sample flyers made for their business (stamped SAMPLE), then the bot takes the order.`
+        ? `Facebook Campaign 3.0: ${by} texted ${token ? 'a picture of ' : ''}their own ${where} ad, asking if it is theirs. When they say yes, they are told a flyer is being made, and about ten minutes later get three sample flyers made for their business (stamped SAMPLE), then the bot takes the order.`
         : two
-          ? `Facebook Campaign 2.0: ${by} texted ${token ? 'a picture of ' : ''}their own ${craigslist ? 'Craigslist' : 'Facebook'} ad, asking if it is theirs. When they say yes, they get one example video and "Would this be a good phone number to put on it?", then the bot takes the order.`
+          ? `Facebook Campaign 2.0: ${by} texted ${token ? 'a picture of ' : ''}their own ${where} ad, asking if it is theirs. When they say yes, they get one example video and "Would this be a good phone number to put on it?", then the bot takes the order.`
           : ad
             ? `Facebook ad campaign: ${by} texted a picture of their own Facebook ad, asking if it is theirs. When they say yes, the bot offers to send three Animated examples and sends them on their yes.`
             : auto

@@ -6,13 +6,13 @@ import { knowThemAction } from '@/lib/actions';
 // Facebook Campaign 5.0 only (Thomas, 2026-12-16: 3.0 was "all messages from here on forward"; 5.0 now); the
 // three older campaigns ("Is this COMPANY?", Facebook ad, Facebook Campaign 2.0) can no longer be
 // started. Text 1 is a picture of their own ad with "Hey, is this your facebook ad?" (a Craigslist
-// lead's names Craigslist); on their yes, three sample flyers made for their business (lib/knowThem.js).
+// lead's names Craigslist, a Google Maps lead's Google Maps); on their yes, three sample flyers made for their business (lib/knowThem.js).
 // The tap shows the exact text and asks to send it, because a text can't be taken back.
 // ad2 / ad3 are null when the campaign can't start for this lead (no picture of their ad): the button is then off.
 /**
  * @typedef {{ first: string, text: string }} Words
  * @param {{ leadId: number, business: string, late: boolean, usual?: Words, ad?: Words | null, adWhy?: string,
- *   ad2?: (Words & { craigslist: boolean, picture: boolean }) | null, ad3?: { samples: string } | null }} props
+ *   ad2?: (Words & { craigslist: boolean, maps: boolean, picture: boolean }) | null, ad3?: { samples: string } | null }} props
  */
 export default function KnowThem({ leadId, business, late, ad2 = null, ad3 = null }) {
   const [open, setOpen] = useState(false);
@@ -56,8 +56,12 @@ export default function KnowThem({ leadId, business, late, ad2 = null, ad3 = nul
       </p>
       <blockquote className="know-text">{ad2.first}</blockquote>
       <p className="muted">
-        {ad2.picture ? 'With a picture of their ad (the one shown on this card).' : 'Their ad has no picture to send, so it asks if they have an ad on Craigslist.'} When they say
-        it is theirs, nothing goes back until their three sample flyers are ready, about ten minutes later. Then this goes with them:
+        {ad2.maps
+          ? 'Words only, no picture: they came from Google Maps.'
+          : ad2.picture
+            ? 'With a picture of their ad (the one shown on this card).'
+            : 'Their ad has no picture to send, so it asks if they have an ad on Craigslist.'}{' '}
+        When they say it is theirs, nothing goes back until their three sample flyers are ready, about ten minutes later. Then this goes with them:
       </p>
       <blockquote className="know-text later">{ad3.samples}</blockquote>
       <p className="muted">
