@@ -12,8 +12,24 @@ const isFor = (x, who) => !x.only || x.only.includes(who);
 
 // ---- Welcome ----------------------------------------------------------------------------------
 
+/** The page the welcome and tour start on: a partner's My work, everyone else's Call today. @param {Who} who */
+export const tourHome = (who) => (who === 'partner' ? '/work' : '/');
+
 /** @param {Who} who */
 export function welcomeFor(who) {
+  // A partner closes the businesses the bot warmed up and grows past buyers (Thomas, 2026-12-11), so
+  // their welcome is about My work, not today's call list.
+  if (who === 'partner') {
+    return {
+      title: 'Welcome to Lead calls',
+      line: 'The texting bot finds out who is interested in a better flyer for their ads. You call those people and close the sale.',
+      things: [
+        { icon: 'phone', text: 'Start on My work. It lists your three jobs and how many businesses are waiting in each.' },
+        { icon: 'chat', text: 'Read what they texted the bot before you call. Every conversation is in Messages.' },
+        { icon: 'money', text: 'Send the pay link while they are on the phone. The flyer is made and emailed to them by itself.' },
+      ],
+    };
+  }
   return {
     title: 'Welcome to Lead calls',
     line: 'This app helps you call local businesses that run weak Facebook and Instagram ads, and sell them a better flyer.',
@@ -34,6 +50,37 @@ export function welcomeFor(who) {
 
 /** @type {{ sel: string, title: string, text: string, side?: boolean, only?: Who[] }[]} */
 const STEPS = [
+  // A partner's tour is on My work (tourHome), so these come first; the Call today steps below are left out there.
+  {
+    sel: '.work-pay',
+    title: 'What a sale pays you',
+    text: 'Your share of every flyer you sell, and what you have earned and sold this month.',
+    only: ['partner'],
+  },
+  {
+    sel: '.work-job:has(a[href="/closer"])',
+    title: 'Start here: Interested, never bought',
+    text: 'Businesses that texted back and then didn’t buy. Read what they said last, press Take it to make the lead yours, then call.',
+    only: ['partner'],
+  },
+  {
+    sel: '.work-job:has(a[href="/bot"])',
+    title: 'Needs you',
+    text: 'The bot stopped here because a person should answer. Take the lead, read the conversation, then text or call them.',
+    only: ['partner'],
+  },
+  {
+    sel: '.work-job:has(a[href="/offers"])',
+    title: 'Grow our customers',
+    text: 'Businesses that already bought a flyer. What to offer has the words for the call and the packages. If the page says Draft, check the price with the owner before you quote it.',
+    only: ['partner'],
+  },
+  {
+    sel: '.work-head a[href="/new-client"]',
+    title: 'New client',
+    text: 'They said yes? Type their name, cell number and order here. Their pay link is texted to them at once.',
+    only: ['partner'],
+  },
   {
     sel: '.side-steps',
     side: true,
@@ -90,7 +137,14 @@ const STEPS = [
     side: true,
     title: 'Priority Leads',
     text: 'The Facebook Campaign 5.0 businesses that texted the bot, the most texts first, to call and close. Interested asks what happened and when to call back; at that time they come back to the top.',
-    only: ['owner', 'partner'],
+    only: ['owner'],
+  },
+  {
+    sel: '.side-steps a.side-link[href="/priority"]',
+    side: true,
+    title: 'Priority Leads',
+    text: 'The hottest conversations, the most texts first. The owner’s Auto Send leads stay the owner’s until they go quiet or need a person, so ask before you call one from here.',
+    only: ['partner'],
   },
   {
     sel: '.side-steps a[href="/flyers"]',
@@ -131,6 +185,49 @@ export const tourFor = (who) => STEPS.filter((s) => isFor(s, who)).map(({ only: 
 /** @type {{ id: string, name: string, entries: Entry[] }[]} */
 const GUIDE = [
   {
+    id: 'first',
+    name: 'Start here',
+    entries: [
+      {
+        id: 'partner-day',
+        name: 'Your day in five steps',
+        what: 'What to do each time you sign in.',
+        how: [
+          'Open My work. It is the first page you see.',
+          'Open Needs you and answer anyone waiting for a person.',
+          'Open Interested, never bought. Read what each business said last, then press Take it on the ones worth a call.',
+          'Call them, and log what happened on the lead’s conversation with Log this call.',
+          'When someone says yes, open New client and send the pay link before you hang up.',
+        ],
+        tip: 'Skip anyone whose texts say stop or a firm no, even if they are on the list.',
+        only: ['partner'],
+      },
+      {
+        id: 'partner-bot',
+        name: 'What the bot does before you call',
+        what: 'So you know what a business has already seen.',
+        how: [
+          'The bot texts a business to ask if an ad is theirs. If they say yes, it sends sample flyers made for them and asks which one they like.',
+          'It answers questions, takes orders and sends pay links by itself.',
+          'When you call, text or email a lead, the bot leaves that lead alone for good, so the follow-up is yours.',
+          'After they pay, the flyer is made and emailed to them, usually in 2 to 15 minutes.',
+        ],
+        only: ['partner'],
+      },
+      {
+        id: 'partner-more',
+        name: 'They want more than a flyer',
+        what: 'The flyer opens the door. Many businesses really want more customers.',
+        how: [
+          'If they ask about getting more leads or customers, open their lead page.',
+          'Open “Interested in more than flyers”, add their name and email if you have them, and press Send to the contract app.',
+          'Nothing goes to them yet. A person checks the trade, city and price in the contract app before the contract is emailed.',
+        ],
+        only: ['partner'],
+      },
+    ],
+  },
+  {
     id: 'around',
     name: 'Finding your way',
     entries: [
@@ -164,12 +261,12 @@ const GUIDE = [
         name: 'Call today',
         what: 'Your list of businesses to call today, best ones first.',
         how: [
-          'Open Call in the menu. It is also the first page you see after signing in.',
+          'Open Call in the menu. Unless you are a partner, it is also the first page you see after signing in.',
           'The big card at the top is the business to call now. “Up next” lists the rest.',
           'Call them, tap what happened, and the next business moves up.',
           'The ring at the top right shows how many are left and how many you have done today.',
         ],
-        tip: 'Follow-ups that are due today come before new leads. New leads arrive after each lead finder run, about 6:17 AM and 2:17 PM.',
+        tip: 'Follow-ups that are due today come before new leads. New leads are added as the lead finder finds them.',
       },
       {
         id: 'call-card',
@@ -289,7 +386,7 @@ const GUIDE = [
         name: 'Found today and All leads',
         what: 'To see the new businesses that were found and search every lead.',
         how: [
-          'The lead finder looks for weak ads by itself twice a day.',
+          'The lead finder looks for businesses with weak ads by itself.',
           'Open Find leads in the menu. Found today shows what is new.',
           'All leads lets you search by business, phone or city, and filter by status.',
           'The owner or a partner can open a lead and press “Interested in more than flyers” to send it to the contract app. Flyer buyers go there by themselves.',
@@ -328,7 +425,7 @@ const GUIDE = [
         what: 'To read and answer every text conversation.',
         how: [
           'Open Messages in the menu, then All conversations.',
-          'Use the tabs Unread, All, Starred, Needs you and Call now, the search box, or “Filter by tag” to find one.',
+          'Use the tabs All, Starred, Needs you and Call now, the search box, or “Filter by tag” to find one.',
           'Call now lists who texted the bot back in the last day, most replies first; "Ready to buy" ones (they asked the price, picked a flyer or gave an email) sit on top for a week. Open one, press Pause conversation, then Call.',
           'Above the list, the Today chip shows only the leads texted today (Phoenix time), and Priority rank puts whoever has sent the bot the most texts at the top.',
           'Tap a conversation. The Details panel on the right shows the business and its tags.',
@@ -384,9 +481,22 @@ const GUIDE = [
         how: [
           'Open Messages, then Interested, never bought.',
           'Each row says why it is there and what they said last. Tap Take it to make the lead yours.',
-          'Call them, or open the texts, and close the sale. A sale on a lead you took is yours, at your closer share.',
+          'Tagged Went quiet: call or text them. Tagged Polite no: call only, because the bot already said goodbye.',
+          'A sale on a lead you took is yours, at your closer share.',
         ],
         tip: 'A business shows up 3 quiet days after the bot’s last nudge. Partners can read the owner’s “I know them” conversations (marked Read only) but can’t act on them until they answer with interest or the bot hands them to Needs you. A gold border marks the conversations that need you.',
+        only: ['owner', 'partner'],
+      },
+      {
+        id: 'priority',
+        name: 'Priority Leads',
+        what: 'The businesses texting the bot the most, to call while they are still interested.',
+        how: [
+          'Open Priority Leads in the menu. The one to call now is on top, with its texts beside it.',
+          'After the call, tap Answered or Didn’t Answer, then what happened.',
+          'Interested asks what happened and when to call back. At that time they come back to the top.',
+        ],
+        tip: 'The owner’s Auto Send leads are the owner’s until they go quiet, need a person, or are taken. A partner can’t log a call on one before that, so ask first.',
         only: ['owner', 'partner'],
       },
       {
@@ -395,7 +505,7 @@ const GUIDE = [
         what: 'A partner’s home: the three jobs in order, and what a sale pays you.',
         how: [
           'Tap My work at the top of the menu. A partner lands here after signing in.',
-          'Job 1 is growing the customers who already bought a flyer: offer a 3-pack, Animated or a monthly flyer.',
+          'Job 1 is growing the customers who already bought a flyer. What to offer has the packages and what to say.',
           'Job 2 is Needs you: tap Take this lead on the conversation, then answer it.',
           'Job 3 is Interested, never bought: take a lead and call it.',
           'Closed a business? Tap + New client, type their name, cell number and order, and their pay link is texted to them at once.',

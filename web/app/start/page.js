@@ -2,16 +2,18 @@ import Link from 'next/link';
 import Nav from '@/components/Nav';
 import { isOwner, requireAuth } from '@/lib/auth';
 import { helpWho } from '@/lib/tour';
-import { guideFor } from '@/lib/tourWords';
+import { guideFor, tourHome } from '@/lib/tourWords';
 
 export const dynamic = 'force-dynamic';
 export const metadata = { title: 'Get Started' };
 
 // Get Started: one entry per feature, in plain words (lib/tourWords.js), only the ones this person
-// can use, and the welcome and the tour of Call today to play again (components/Tour.js).
+// can use, and the welcome and the tour (Call today, or My work for a partner) to play again (components/Tour.js).
 export default async function Page() {
   await requireAuth();
-  const guide = guideFor(await helpWho(await isOwner()));
+  const who = await helpWho(await isOwner());
+  const guide = guideFor(who);
+  const home = tourHome(who);
   return (
     <>
       <Nav current="start" />
@@ -22,10 +24,12 @@ export default async function Page() {
         <section className="card gs-replay" aria-labelledby="gs-replay-title">
           <div>
             <h2 id="gs-replay-title">See it again</h2>
-            <p className="muted">The tour lights up each part of Call today with a short tip. Use Next, Back and Skip, or the arrow keys and Esc.</p>
+            <p className="muted">
+              The tour lights up each part of {home === '/work' ? 'My work' : 'Call today'} with a short tip. Use Next, Back and Skip, or the arrow keys and Esc.
+            </p>
           </div>
           <div className="gs-actions">
-            <Link prefetch={false} href="/?tour=1" className="btn primary">
+            <Link prefetch={false} href={`${home}?tour=1`} className="btn primary">
               Take the tour
             </Link>
             <Link prefetch={false} href="/start?welcome=1" className="btn">

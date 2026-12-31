@@ -11,7 +11,7 @@ import { pipelineCounts } from '@/lib/pipeline';
 import { menuStops, stops, WHO } from '@/lib/pipelineWords';
 import { BOTTLENECK, GOALS, HELP, LEADERSHIP, placeOf, PROFILE, RESULTS, SALES_HIDDEN_STEPS, SETTINGS, tabsFor, WORK } from '@/lib/steps';
 import { tourKey, tourState } from '@/lib/tour';
-import { tourFor, welcomeFor } from '@/lib/tourWords';
+import { tourFor, tourHome, welcomeFor } from '@/lib/tourWords';
 import { watchNow } from '@/lib/watchdog';
 import { after } from 'next/server';
 import { seenLevel } from '@/lib/access';
@@ -326,7 +326,7 @@ export default async function Nav({ current, wide, stage = '' }) {
           )}
         </div>
       </header>
-      <Tour state={tour} cookieKey={tourKey(seen)} welcome={welcomeFor(helpFor)} steps={tourFor(helpFor)} />
+      <Tour state={tour} cookieKey={tourKey(seen)} home={tourHome(helpFor)} welcome={welcomeFor(helpFor)} steps={tourFor(helpFor)} />
     </>
   );
 }

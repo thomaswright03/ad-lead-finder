@@ -1,4 +1,4 @@
-import { createHash } from 'node:crypto';
+import { createHash, scryptSync } from 'node:crypto';
 import { expect, test } from '@playwright/test';
 import { PASSWORDS } from '../playwright.config.mjs';
 import { db, SITE, WEB, WEB_NO_DB } from './helpers.mjs';
@@ -557,6 +557,41 @@ test('Get Started: the welcome shows once, the tour walks Call today with the ke
     await expect(page.locator('.gs-tour')).toHaveCount(0);
   } finally {
     await sql`insert into bot_settings (key, value) values ('tour_seen:owner', 'e2e') on conflict (key) do nothing`;
+    await sql.end();
+  }
+});
+
+test("Get Started: a partner's welcome and tour start on My work, with their jobs", async ({ page }) => {
+  const sql = db();
+  const salt = 'e2e';
+  const hash = `scrypt:${salt}:${scryptSync('partner-password-1', salt, 32).toString('hex')}`;
+  try {
+    await sql`insert into people (key, name, rate, access, pass_hash) values ('e2e partner', 'E2E Partner', 65, 'partner', ${hash})
+              on conflict (key) do update set pass_hash = excluded.pass_hash, access = 'partner', active = true`;
+    await sql`insert into leaders (key, name, handles, bio, since, photo, photo_token)
+              values ('e2e partner', 'E2E Partner', 'Closing sales', 'Here to test.', current_date, 'x'::bytea, 'e2epartner') on conflict (key) do nothing`;
+    await sql`delete from bot_settings where key = 'tour_seen:p:e2e partner'`;
+    await page.goto(`${WEB}/login`);
+    await page.fill('input[name=name]', 'E2E Partner');
+    await page.fill('input[name=password]', 'partner-password-1');
+    await page.locator('form button').first().click();
+    await page.waitForURL(`${WEB}/work`);
+    const welcome = page.getByRole('dialog', { name: 'Welcome to Lead calls' });
+    await expect(welcome).toContainText('Start on My work');
+    await welcome.getByRole('button', { name: 'Show me around' }).click();
+    await expect(page.getByRole('dialog', { name: 'What a sale pays you' })).toContainText('Step 1 of');
+    await page.keyboard.press('ArrowRight');
+    await expect(page.getByRole('dialog', { name: 'Start here: Interested, never bought' })).toBeVisible();
+    await page.keyboard.press('Escape');
+    await page.goto(`${WEB}/start`);
+    await expect(page.locator('.gs-entry h3', { hasText: 'Your day in five steps' })).toBeVisible();
+    await page.getByRole('link', { name: 'Take the tour' }).click();
+    await page.waitForURL(`${WEB}/work`);
+    await expect(page.getByRole('dialog', { name: 'What a sale pays you' })).toBeVisible();
+  } finally {
+    await sql`delete from leaders where key = 'e2e partner'`;
+    await sql`delete from people where key = 'e2e partner'`;
+    await sql`delete from bot_settings where key = 'tour_seen:p:e2e partner'`;
     await sql.end();
   }
 });
