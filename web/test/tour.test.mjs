@@ -13,7 +13,11 @@ test('a salesperson never sees the owner-only pages in Get Started', () => {
   // Pages a salesperson does not see (Thomas, 2026-12-11): lib/steps.js SALES_HIDDEN_TABS.
   for (const hidden of ['find', 'import-list', 'no-phone', 'dnc', 'inbox', 'needs-you', 'flyers', 'bot-report']) assert.ok(!mine.includes(hidden), hidden);
   for (const shared of ['call-today', 'what-happened', 'my-conversations', 'emails', 'payouts', 'profile', 'results']) assert.ok(mine.includes(shared), shared);
-  for (const both of ['inbox', 'needs-you', 'flyers', 'find']) assert.ok(ids('partner').includes(both), both);
+  for (const both of ['inbox', 'needs-you', 'flyers']) assert.ok(ids('partner').includes(both), both);
+  // Nor the pages a partner does not have (Thomas, 2026-12-31): lib/steps.js PARTNER_HIDDEN_TABS.
+  for (const hidden of ['call-today', 'find', 'import-list', 'no-phone', 'dnc', 'menu', 'ownership']) assert.ok(!ids('partner').includes(hidden), hidden);
+  const words = JSON.stringify([tourFor('partner').slice(0, 6), guideFor('partner')]);
+  for (const gone of ['Find leads', 'Call today']) assert.ok(!words.includes(gone), gone);
 });
 
 test('the owner sees the owner pages, a partner sees Pause everything', () => {

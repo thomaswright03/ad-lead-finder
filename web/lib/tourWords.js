@@ -86,7 +86,14 @@ const STEPS = [
     side: true,
     title: 'Your pipeline',
     text: 'Every sale goes through these steps, top to bottom. The number on each one is what is waiting there right now. Messages holds three of them (waiting, talking, pay link), each with its own number. Tap a step to open it.',
-    only: ['owner', 'partner'],
+    only: ['owner'],
+  },
+  {
+    sel: '.side-steps',
+    side: true,
+    title: 'Your pipeline',
+    text: 'Where each sale is after the bot has said hello: Messages, Priority Leads, Flyer made and Payout. The number on each one is what is there right now. Tap a step to open it.',
+    only: ['partner'],
   },
   {
     sel: '.side-steps',
@@ -242,6 +249,21 @@ const GUIDE = [
           'On a phone, tap the ☰ button in the top left corner to open the menu.',
         ],
         tip: 'On a computer, the arrow at the top of the menu folds it into a narrow strip to give the page more room.',
+        only: ['owner', 'person'],
+      },
+      {
+        id: 'menu-partner',
+        name: 'The menu and the pipeline',
+        what: 'To see where every business is, from the first text to paid, and jump to any step.',
+        how: [
+          'The menu on the left lists the steps a sale goes through, in order: Messages, Priority Leads, Flyer made and Payout. Messages holds three stages, each with its own number: waiting for an answer, talking with the bot, and has the pay link.',
+          'My work, above them, has your three jobs.',
+          'The small line under each step says what is waiting there now. A red dot means something there needs you.',
+          'Tap a step to open it. The tabs across the top are that step’s pages.',
+          'On a phone, tap the ☰ button in the top left corner to open the menu.',
+        ],
+        tip: 'On a computer, the arrow at the top of the menu folds it into a narrow strip to give the page more room.',
+        only: ['partner'],
       },
       {
         id: 'theme',
@@ -261,12 +283,13 @@ const GUIDE = [
         name: 'Call today',
         what: 'Your list of businesses to call today, best ones first.',
         how: [
-          'Open Call in the menu. Unless you are a partner, it is also the first page you see after signing in.',
+          'Open Call in the menu. It is also the first page you see after signing in.',
           'The big card at the top is the business to call now. “Up next” lists the rest.',
           'Call them, tap what happened, and the next business moves up.',
           'The ring at the top right shows how many are left and how many you have done today.',
         ],
         tip: 'Follow-ups that are due today come before new leads. New leads are added as the lead finder finds them.',
+        only: ['owner', 'person'],
       },
       {
         id: 'call-card',
@@ -343,13 +366,25 @@ const GUIDE = [
           'Salespeople can’t log calls, notes or tags on someone else’s lead.',
           'Each lead shows “Lead’s time”, the time where the business is (by its area code). Before 8 AM or after 8 PM there it is marked After hours with a *, and salespeople get no Call button and can’t log a call until 8 AM their time.',
         ],
+        only: ['owner', 'person'],
+      },
+      {
+        id: 'ownership-partner',
+        name: 'Your leads',
+        what: 'So two people never call the same business.',
+        how: [
+          'A lead is yours once you press Take it, or call, text or email the business yourself.',
+          'The ones you took and have not sold yet are listed on Interested, never bought. Every lead of yours is on My profile.',
+          'Each lead shows “Lead’s time”, the time where the business is. Call between 8 AM and 8 PM there.',
+        ],
+        only: ['partner'],
       },
       {
         id: 'no-phone',
         name: 'No phone',
         what: 'Businesses with no phone number found, to reach on their Facebook or Instagram page instead.',
         how: ['Open Call, then the No phone tab.', 'Open their page from the card and message them yourself.', 'Come back and tap what happened, for example Message sent.'],
-        only: ['owner', 'partner'],
+        only: ['owner'],
       },
       {
         id: 'dnc',
@@ -361,7 +396,7 @@ const GUIDE = [
           'Open Call, then the Do Not Call tab, to see where your leads stand.',
         ],
         tip: 'Tapping DO NOT CONTACT AGAIN on a call puts that number on your own no-call list for good. Only the Undo right after the tap takes it back.',
-        only: ['owner', 'partner'],
+        only: ['owner'],
       },
       {
         id: 'dnc-owner',
@@ -391,7 +426,7 @@ const GUIDE = [
           'All leads lets you search by business, phone or city, and filter by status.',
           'The owner or a partner can open a lead and press “Interested in more than flyers” to send it to the contract app. Flyer buyers go there by themselves.',
         ],
-        only: ['owner', 'partner'],
+        only: ['owner'],
       },
       {
         id: 'import-list',
@@ -399,7 +434,7 @@ const GUIDE = [
         what: 'To add leads of your own.',
         how: ['Open Find leads, then Import.', 'Under “Add a list”, put one business per line, each with a name and a phone number.', 'Add them. They join Call today.'],
         tip: 'A number that is already in the app is not added twice.',
-        only: ['owner', 'partner'],
+        only: ['owner'],
       },
       {
         id: 'screenshots',
@@ -663,7 +698,7 @@ const GUIDE = [
         what: 'Your leads, your daily goal, how you get paid, and your password.',
         how: [
           'Open My profile in the menu.',
-          'Set a daily call goal. It shows on Call today.',
+          'Set a daily call goal and watch your progress there.',
           'See your leads and where each one is.',
           'Add an email or phone, pick how you want to be paid, and change your password.',
         ],

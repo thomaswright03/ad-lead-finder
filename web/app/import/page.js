@@ -9,7 +9,7 @@ import RecoverShots from '@/components/RecoverShots';
 import ShotPhones from '@/components/ShotPhones';
 import { recentShots, shotPhones } from '@/lib/adShots';
 import { isOwner, requireAuth } from '@/lib/auth';
-import { seenLevel } from '@/lib/access';
+import { partnerAway, seenLevel } from '@/lib/access';
 import { redirect } from 'next/navigation';
 import { fmtTime, safe } from '@/lib/db';
 import { logged } from '@/lib/log';
@@ -30,8 +30,9 @@ function appNumber() {
 
 export default async function Import() {
   await requireAuth();
-  // Importing is the owner's and partners' (Thomas, 2026-12-11): salespeople call and answer Needs you.
+  // Importing is the owner's (Thomas, 2026-12-11 and 12-31): salespeople call and answer Needs you.
   if ((await seenLevel()) === 'sales') redirect('/');
+  await partnerAway(); // nor a partner's (Thomas, 2026-12-31)
   const owner = await isOwner();
   const phones = await shotPhones().catch(logged('Import: shotPhones()', []));
   const shots = await safe(recentShots(), []);

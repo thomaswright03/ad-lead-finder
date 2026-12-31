@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import { salesAway } from '@/lib/access';
+import { partnerAway, salesAway } from '@/lib/access';
 import Nav from '@/components/Nav';
 import SpanishMark from '@/components/SpanishMark';
 import { requireAuth } from '@/lib/auth';
@@ -21,6 +21,7 @@ export const metadata = { title: "Can't text" };
 export default async function CantText() {
   await requireAuth();
   await salesAway();
+  await partnerAway();
   const leads = await safe(
     sql`
     select l.id, l.ref, l.business, l.phone, l.trade, l.city, l.status, l.found_at, left(l.post_text, 300) as post_text,

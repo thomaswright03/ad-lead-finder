@@ -588,6 +588,19 @@ test("Get Started: a partner's welcome and tour start on My work, with their job
     await page.getByRole('link', { name: 'Take the tour' }).click();
     await page.waitForURL(`${WEB}/work`);
     await expect(page.getByRole('dialog', { name: 'What a sale pays you' })).toBeVisible();
+    await page.keyboard.press('Escape');
+    // Finding leads and the cold-call queue are not a partner's (Thomas, 2026-12-31): not in the menu, and the pages send them home.
+    await expect(page.locator('.side-steps a.side-link')).toHaveCount(4);
+    await expect(page.locator('.side-steps')).not.toContainText(/Find leads|to call today/);
+    for (const gone of ['/', '/leads', '/leads?step=new', '/import', '/messages', '/cant-text', '/dnc']) {
+      await page.goto(`${WEB}${gone}`);
+      await expect(page).toHaveURL(`${WEB}/work`);
+    }
+    // One lead's own page still opens, as part of My work.
+    const [{ ref }] = await sql`select ref from leads order by id limit 1`;
+    await page.goto(`${WEB}/leads/${ref}`);
+    await expect(page).toHaveURL(`${WEB}/leads/${ref}`);
+    await expect(page.locator('.stephead-name')).toHaveText('My work');
   } finally {
     await sql`delete from leaders where key = 'e2e partner'`;
     await sql`delete from people where key = 'e2e partner'`;

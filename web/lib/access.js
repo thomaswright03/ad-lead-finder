@@ -80,6 +80,11 @@ export async function salesAway(/** @type {string} */ to = '/') {
   if ((await seenLevel()) === 'sales') redirect(to);
 }
 
+/** For pages a partner does not need (lib/steps.js PARTNER_HIDDEN_TABS): sends them to My work. */
+export async function partnerAway() {
+  if ((await seenLevel()) === 'partner') redirect('/work');
+}
+
 /**
  * For the routes that hand out a lead's picture or flyer by its long random address: true when the
  * signed-in person may open things of this lead (maySeeLead in lib/accessRules.js). The level is

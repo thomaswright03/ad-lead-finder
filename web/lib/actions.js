@@ -607,9 +607,8 @@ export async function sendText(_prev, form) {
 /** Adds a pasted list or CSV file as leads. A number already in the app is not added twice. */
 export async function importLeads(_prev, form) {
   await requireAuth();
-  // Salespeople call and answer Needs you; importing is the owner's and partners' (Thomas, 2026-12-11).
-  const no = await salesRefused();
-  if (no) return { error: no };
+  // Finding leads is the owner's: not salespeople's (Thomas, 2026-12-11), nor partners' (2026-12-31).
+  if ((await acting()).level !== 'owner') return { error: 'Only the owner can import leads.' };
   const file = form.get('file');
   let text = String(form.get('list') || '');
   if (file && typeof file === 'object' && file.size) {

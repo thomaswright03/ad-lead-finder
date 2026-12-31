@@ -63,6 +63,20 @@ test('a salesperson gets their own tabs: no Find leads, Do Not Call, No phone, B
   assert.deepEqual(SALES_HIDDEN_STEPS, ['find', 'priority', 'flyer']);
 });
 
+test('a partner gets no Find leads or Call, keeps the rest, and the owner keeps everything (Thomas, 2026-12-31)', async () => {
+  const { PARTNER_HIDDEN_TABS, TABS, hiddenSteps, tabsFor } = await import('../lib/steps.js');
+  assert.deepEqual(hiddenSteps('partner'), ['find', 'call']);
+  assert.deepEqual(hiddenSteps('owner'), []);
+  for (const place of ['find', 'call']) assert.deepEqual(tabsFor(place, 'partner'), []);
+  for (const place of ['priority', 'flyer', 'payout', 'work', 'results']) assert.ok(tabsFor(place, 'partner').length, place);
+  assert.equal(tabsFor('call', 'owner').length, TABS.call.length);
+  // Hiding a tab is not enough: each page sends a partner away itself.
+  const { readFileSync } = await import('node:fs');
+  /** @type {Record<string, string>} */
+  const page = { new: 'app/leads/page.js', leads: 'app/leads/page.js', import: 'app/import/page.js', cant: 'app/cant-text/page.js', dnc: 'app/dnc/page.js' };
+  for (const key of PARTNER_HIDDEN_TABS) assert.match(readFileSync(new URL(`../${page[key] || 'components/Queue.js'}`, import.meta.url), 'utf8'), /await partnerAway\(\)/, key);
+});
+
 test("pictures and flyers: a salesperson opens their own, touched and un-owned leads, never someone else's", async () => {
   const { maySeeLead } = await import('../lib/accessRules.js');
   assert.equal(maySeeLead({ level: 'sales', me: 'Ana', lead: { owner: 'Ben' } }), false);

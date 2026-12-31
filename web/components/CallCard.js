@@ -86,7 +86,8 @@ export default async function CallCard({ lead }) {
   const lateBlocked = late && !(await mayCallAfterHours().catch(logged('CallCard: mayCallAfterHours()', false)));
   const canDial = canCall && !lateBlocked;
   // A salesperson does not log anything on a lead someone else has (lib/accessRules.js).
-  const sales = (await seenLevel().catch(logged('CallCard: seenLevel()', 'sales'))) === 'sales';
+  const level = await seenLevel().catch(logged('CallCard: seenLevel()', 'sales'));
+  const sales = level === 'sales';
   const noButtons = lateBlocked || (sales && Boolean(busyWith || ownedBy));
   const [{ n: emails } = { n: 0 }] = await sql`select count(*)::int as n from emails where lead_id = ${lead.id}`.catch(logged('CallCard: emails', []));
   const [{ n: texts } = { n: 0 }] = ten ? await sql`select count(*)::int as n from texts where lead_id = ${lead.id}`.catch(logged('CallCard: texts', [])) : [];
@@ -287,7 +288,7 @@ export default async function CallCard({ lead }) {
           <b>{dnc === 'listed' ? 'Do not call or text.' : 'Do not call or text yet.'}</b> {DNC_WHY[dnc]}{' '}
           {dnc === 'listed' ? (
             'It stays blocked unless they contact you first.'
-          ) : sales ? (
+          ) : level !== 'owner' ? (
             'The owner runs the Do Not Call check.'
           ) : (
             <Link prefetch={false} href="/dnc">

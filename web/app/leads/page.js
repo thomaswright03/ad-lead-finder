@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import { salesAway, seenLevel } from '@/lib/access';
+import { partnerAway, salesAway, seenLevel } from '@/lib/access';
 import { lockedSql } from '@/lib/closer';
 import SpanishMark from '@/components/SpanishMark';
 import Nav from '@/components/Nav';
@@ -28,6 +28,7 @@ const PER_PAGE = 100;
 export default async function Leads({ searchParams }) {
   await requireAuth();
   await salesAway(); // not a salesperson's page (Thomas, 2026-12-11)
+  await partnerAway();
   const me = await who();
   const sp = await searchParams;
   // "outside" is not a status: it is every lead whose number is outside the area codes we call.

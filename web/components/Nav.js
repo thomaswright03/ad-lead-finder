@@ -9,7 +9,7 @@ import { dncTable } from '@/lib/dnc';
 import { OPEN } from '@/lib/outcomes';
 import { pipelineCounts } from '@/lib/pipeline';
 import { menuStops, stops, WHO } from '@/lib/pipelineWords';
-import { BOTTLENECK, GOALS, HELP, LEADERSHIP, placeOf, PROFILE, RESULTS, SALES_HIDDEN_STEPS, SETTINGS, tabsFor, WORK } from '@/lib/steps';
+import { BOTTLENECK, GOALS, HELP, hiddenSteps, LEADERSHIP, placeOf, PROFILE, RESULTS, SETTINGS, tabsFor, WORK } from '@/lib/steps';
 import { tourKey, tourState } from '@/lib/tour';
 import { tourFor, tourHome, welcomeFor } from '@/lib/tourWords';
 import { watchNow } from '@/lib/watchdog';
@@ -49,7 +49,7 @@ export default async function Nav({ current, wide, stage = '' }) {
   after(watchNow);
   const counts = await pipelineCounts({ owner, name, mine });
   // First text, Order by text and Pay show as one Messages place, with each stage's number under it.
-  const list = menuStops(stops(counts, { owner, sales }).filter((s) => !(sales && SALES_HIDDEN_STEPS.includes(s.key))));
+  const list = menuStops(stops(counts, { owner, sales }).filter((s) => !hiddenSteps(level).includes(s.key)));
   const [{ n: noPhone } = { n: 0 }] = await safe(
     sql`
     select count(*)::int as n from leads
@@ -98,7 +98,9 @@ export default async function Nav({ current, wide, stage = '' }) {
     needs: [counts.needsYou, true],
   };
 
-  const place = placeOf(current);
+  // A lead's own page is under Find leads, which a partner does not have: for them it is part of My work.
+  const under = placeOf(current);
+  const place = level === 'partner' && hiddenSteps(level).includes(under) ? WORK.key : under;
   const tabs = tabsFor(place, level);
   const at = list.findIndex((s) => s.key === place);
   const title =

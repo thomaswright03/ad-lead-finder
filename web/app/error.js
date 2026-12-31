@@ -17,7 +17,7 @@ export default function Error({ error, reset }) {
           Try again
         </button>
         <Link prefetch={false} href="/" className="btn">
-          Back to Call today
+          Back to the first page
         </Link>
       </div>
     </main>

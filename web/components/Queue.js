@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import { salesAway, seenLevel } from '@/lib/access';
+import { partnerAway, salesAway, seenLevel } from '@/lib/access';
 import SpanishMark from './SpanishMark';
 import SourceTag from './SourceTag';
 import { ViewTransition } from 'react';
@@ -30,6 +30,7 @@ export default async function Queue({ kind }) {
   await requireAuth();
   // No phone is the owner's and partners' (Thomas, 2026-12-11).
   if (!isCallKind(kind)) await salesAway();
+  await partnerAway(); // the cold-call queue is not a partner's job (Thomas, 2026-12-31)
   const sales = (await seenLevel()) === 'sales'; // Do Not Call is the owner's and partners' page
   const t = today();
   await dncTable().catch(logged('Queue: dncTable()', {}));
