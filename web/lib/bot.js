@@ -3,6 +3,7 @@ import { sql, today } from './db';
 import { mailOwner, orderAgreedMail } from './mail';
 import { optOutAlreadyRecorded, recordOptOut } from './optout';
 import { consentFor, examplePictures } from './consent';
+import { isVoice, VOICE_OFFER, voiceMessage } from './consentWords.js';
 import { textingHours } from './hours.js';
 import { OUTCOMES } from './outcomes';
 import { describeFlags, disallowedLinks, latestStopRequest, liabilityFlags } from './safety';
@@ -267,6 +268,8 @@ export async function deliver(
     const out = await carrierSaysStopped(e);
     if (out) return out;
     if (!withPictures.length) return noteSendFailure(e, by);
+    // "Here's a voice message" with no voice message makes no sense: the offer goes in words instead (Campaign 6.0).
+    if (isVoice(withPictures)) body = VOICE_OFFER;
     // The pictures were refused (a number that cannot send picture texts, say): the words still go.
     try {
       sent = await send(phone, body);
@@ -370,9 +373,11 @@ export async function sendDraft(id, body, { by = /** @type {string | null} */ (n
         ? examplePictures()
         : draft.after?.example
           ? examplePictures().filter((/** @type {string} */ u) => u.endsWith(`/${draft.after.example}`))
-          : draft.after?.adPicture
-            ? [String(draft.after.adPicture)]
-            : [],
+          : draft.after?.voice
+            ? [voiceMessage()]
+            : draft.after?.adPicture
+              ? [String(draft.after.adPicture)]
+              : [],
   });
   if (!res.ok) {
     // Over the day's first-text ceiling: it stays as it was, and a queued one goes on a later run.

@@ -250,7 +250,7 @@ export default async function Settings({ searchParams }) {
             )}
           </p>
           <p className="muted">
-            When on, the bot starts Facebook Campaign 5.0 (a picture of their own ad with &ldquo;Hey, is this your facebook ad?&rdquo;, or a Craigslist question for a Craigslist
+            When on, the bot starts Facebook Campaign 6.0 (a picture of their own ad with &ldquo;Hey, is this your facebook ad?&rdquo;, or a Craigslist question for a Craigslist
             lead) with {AUTO_PER_WINDOW} leads a day, starting at 3 PM (Phoenix time), 10 every 5 minutes, done by about 3:50. Only the bot&apos;s own sends count, not yours. It
             takes leads from the top of Call today that nobody has called or texted yet and that it has a picture of their Facebook ad for (Craigslist leads always), and only ones
             it is 8 AM to 8 PM for. Everything the button checks still applies: Pause everything, Do Not Call, stop requests, the line check and the first texts per day limit above

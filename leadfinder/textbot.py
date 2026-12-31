@@ -51,6 +51,7 @@ from .botprompts import (
     AD3_EXAMPLES,
     AD3_RULES,
     AD3_WAIT,
+    AD6_VOICE,
     FACTS,
     FB_AD,
     FIRST_ANSWER,
@@ -313,6 +314,11 @@ INTRO_PICTURES_SENT = "[3 examples sent with this text: three short videos of th
 # Text 2 of Facebook Campaign 2.0 (Thomas, 2026-12-14) carries ONE example: the first video, the Poster.
 ONE_EXAMPLE_SENT = "[1 example sent with this text: a short video of an Animated flyer]"
 # Facebook Campaign 3.0 (Thomas, 2026-12-14): the three sample flyers made for THEIR business (web/app/api/sample).
+# Facebook Campaign 6.0 (Thomas, 2026-12-31): his recorded voice message, sent on their yes, then words only.
+VOICE_SENT = "[a short recorded voice message from you was sent with this text]"
+# The words of that text, and of the offer in words alone when no voice message goes (VOICE_TEXT, VOICE_OFFER and
+# VOICE_OFFER_ES in web/lib/consentWords.js): the offer is made, so the order chat starts.
+VOICE_OFFER = re.compile(r"want me to make (?:an animated flyer|one) for your business\?|¿quiere que le haga uno para su negocio\?", re.I)
 SAMPLES_SENT = "[3 sample flyers sent with this text: three short videos of Animated flyers made for THEIR business from their ad, each stamped SAMPLE; flyer 1, 2 and 3 in that order]"
 
 
@@ -346,6 +352,8 @@ def examples_for(campaign: str | None, intro: bool, two: bool) -> str:
         return AD3_EXAMPLES
     if campaign == "fbad2":
         return AD2_EXAMPLES
+    if campaign == "fbad6":
+        return AD6_VOICE
     return INTRO_EXAMPLES if intro else TWO_EXAMPLES if two else TEXT_2_EXAMPLES
 
 
@@ -470,7 +478,7 @@ BARE_ACK = re.compile(rf"^\W*((?:{_ACK})[\s.!,]*)*[👍🙏🙂😊👌✌️\s.
 # Our text offered something (the examples, a flyer) or was a nudge: a plain no to it is a no to us.
 OFFERED = re.compile(
     r"mind if i send|want me to send|send (you |over )?(a few|some|them)|checking back|which (of these|one) do you like|"
-    r"do you like best|want one|le puedo mandar|cu[aá]l de est",
+    r"do you like best|want one|want me to make|quiere que le haga|le puedo mandar|cu[aá]l de est",
     re.I,
 )
 # ...but a no to these is an answer, not a no to us (the phone number on the flyer, the details on it).
@@ -926,7 +934,10 @@ SHOWED_EXAMPLES = re.compile(r"which of these|do you like best|sticks? out|stand
 def warming(texts: list[tuple[str, str]]) -> bool:
     """True while an "I know them" conversation is still in its warm-up (Thomas, 2026-12-12): none of
     our texts has shown the three examples yet. Leads that got the older intro with videos never are."""
-    return not any(d == "out" and (INTRO_PICTURES_SENT in b or PICTURES_SENT in b or ONE_EXAMPLE_SENT in b or SAMPLES_SENT in b or SHOWED_EXAMPLES.search(b)) for d, b in texts)
+    return not any(
+        d == "out" and (INTRO_PICTURES_SENT in b or PICTURES_SENT in b or ONE_EXAMPLE_SENT in b or SAMPLES_SENT in b or VOICE_SENT in b or VOICE_OFFER.search(b) or SHOWED_EXAMPLES.search(b))
+        for d, b in texts
+    )
 
 
 def instructions(
@@ -1377,7 +1388,7 @@ def nudge_kind(texts: list[tuple[str, str]], intro: bool = False, later: bool = 
         return True  # they answered the examples, so an order is under way: "checking back on your flyer"
     if SAMPLES_SENT in texts[shown][1]:
         return "samples"
-    return "ad2" if ONE_EXAMPLE_SENT in texts[shown][1] else "intro"
+    return "ad2" if ONE_EXAMPLE_SENT in texts[shown][1] or VOICE_OFFER.search(texts[shown][1]) else "intro"
 
 
 def fixed_nudge(texts: list[tuple[str, str]], stage: int, name: str | None = None, intro: bool = False, later: bool = False) -> Nudge:
@@ -1423,7 +1434,7 @@ def small_talk_used(texts: list[tuple[str, str]], campaign: str | None = None) -
     )
     declined = next((i for i, (d, b) in enumerate(texts) if offered is not None and i > offered and d == "in" and SAYS_NO.search(b)), None)
     after_no = [b for d, b in texts[declined + 1 :] if d == "out" and "?" in b and not OFFER_SENT.search(b)] if declined is not None else []
-    return len(after_no) >= 1 or len(asked) >= (SMALL_TALK_MAX if campaign in ("fbad", "fbad2", "fbad3", "fbad5") else SMALL_TALK_MAX_WARM)
+    return len(after_no) >= 1 or len(asked) >= (SMALL_TALK_MAX if campaign in ("fbad", "fbad2", "fbad3", "fbad5", "fbad6") else SMALL_TALK_MAX_WARM)
 
 
 def polite_no_question(texts: list[tuple[str, str]], r) -> bool:
@@ -1568,6 +1579,8 @@ def sent_marker(pictures) -> str:
     pictures = pictures if isinstance(pictures, list) else [pictures]
     if all("/api/adpic/" in str(p) for p in pictures):  # text 1 of the Facebook ad campaign: their own ad, not our examples
         return AD_PICTURE_SENT
+    if all(re.search(r"/voice-\d+\.mp3$", str(p)) for p in pictures):  # Facebook Campaign 6.0: the owner's voice message
+        return VOICE_SENT
     if all("/api/sample/" in str(p) for p in pictures):  # Facebook Campaign 3.0: their own three, stamped
         return SAMPLES_SENT
     if len(pictures) == 1 and str(pictures[0]).endswith("/intro-1.mp4"):  # Facebook Campaign 2.0's one example
@@ -1619,7 +1632,7 @@ def campaign_for(db, lead_id: int) -> dict:
         row = db.execute("select campaign from leads where id = %s", (lead_id,)).fetchone()
     except Exception:  # noqa: BLE001  an older database without the column: the usual campaign
         return {}
-    return {"campaign": row[0]} if row and row[0] in ("fbad", "fbad2", "fbad3", "fbad5") else {}
+    return {"campaign": row[0]} if row and row[0] in ("fbad", "fbad2", "fbad3", "fbad5", "fbad6") else {}
 
 
 def intro_for(db, lead_id: int) -> bool:

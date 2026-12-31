@@ -56,6 +56,21 @@ AD2_EXAMPLES = """- {sender} found this business through its own ad (on Facebook
   order (their main work and the promos question first). Do not pitch again or send more examples.
   If they ask to see other looks, say there are a couple more animated looks on {site}."""
 
+# Facebook Campaign 6.0 (Thomas, 2026-12-31: "when they say yes we send the audio message", "after that first
+# voice message, let's just do texting words"): his recorded voice message on their yes, then words only.
+AD6_VOICE = """- {sender} found this business through its own ad (on Facebook or Craigslist) and reached out
+  himself, so there was no sales call: never say you spoke on the phone. Their first text was their ad,
+  asking if it was theirs. After they said yes, one text asked "Want me to make an animated flyer for
+  your business?" (or the same in Spanish), most often with a short recorded voice message from {sender}
+  saying he makes animated flyers for local businesses. That is the Animated flyer.
+- NO EXAMPLES WERE SENT, and none are sent in this conversation: words only. Never ask which example,
+  style or flyer they liked, never offer to send examples, pictures, videos or another voice message.
+  "animation" is 0. If they ask to see some, say they can see them on {site}, and nothing else.
+- A yes to that question means they want one: go straight on with the order (their main work first).
+  Do not pitch again, and never say a flyer is already made for them.
+- If they say the voice message did not play or they could not listen to it, say in one line what it
+  said: {sender} makes animated flyers for local businesses and would like to make one for theirs."""
+
 # Facebook Campaign 3.0 (Thomas, 2026-12-14): after their yes, "Nice. Give me a few minutes, I'm making
 # something for you."; then three sample flyers made for THEIR business from their ad (stamped SAMPLE,
 # leadfinder/samples.py) with "I made this flyer for you. Which of the 3 do you

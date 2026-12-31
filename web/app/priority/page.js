@@ -125,8 +125,8 @@ export default async function PriorityPage({ searchParams }) {
           <div>
             <h1>Priority Leads</h1>
             <p className="muted">
-              The Facebook Campaign 5.0 leads who texted the bot, the most texts first. Call the one on top. A lead that texts again moves up, and a call back comes back to the top
-              at its time.
+              The Facebook Campaign 5.0 and 6.0 leads who texted the bot, the most texts first. Call the one on top. A lead that texts again moves up, and a call back comes back to
+              the top at its time.
             </p>
           </div>
           <div className="pl-side">
@@ -335,7 +335,9 @@ export default async function PriorityPage({ searchParams }) {
                             </a>
                           ))}
                           {(m.pictures || []).map((/** @type {string} */ url) =>
-                            /\.mp4$|\/api\/sample\//.test(url) ? (
+                            /\.mp3$/.test(url) ? (
+                              <audio key={url} src={url} controls preload="none" aria-label="Voice message sent with this text" />
+                            ) : /\.mp4$|\/api\/sample\//.test(url) ? (
                               <video key={url} className="bubble-pic ours" src={url} controls muted loop playsInline preload="metadata" />
                             ) : (
                               <a key={url} href={url} target="_blank" rel="noreferrer">

@@ -1,6 +1,6 @@
 import { deliver } from './bot';
 import { sql } from './db';
-import { SAMPLE_PATH } from './consentWords';
+import { isVoice, SAMPLE_PATH, VOICE_OFFER } from './consentWords';
 import { addNote, addTag } from './tags';
 import { textFailed } from './textFail';
 import { DELIVERY_RANK } from './textStatus';
@@ -45,12 +45,14 @@ async function wordsOnly(sid, code) {
     });
     return;
   }
-  const res = await deliver(t.lead_id, t.body, { by: t.sent_by });
+  // The voice message (Facebook Campaign 6.0): the offer goes in words that do not name it.
+  const res = await deliver(t.lead_id, isVoice(t.pictures) ? VOICE_OFFER : t.body, { by: t.sent_by });
+  const what = isVoice(t.pictures) ? 'voice message' : 'example videos';
   await addNote(
     t.lead_id,
     'ok' in res && res.ok
-      ? `The example videos could not be sent (error ${code}), so the words went again on their own.`
-      : `The example videos could not be sent (error ${code}), and sending the words again failed: ${'error' in res ? res.error : ''}`,
+      ? `The ${what} could not be sent (error ${code}), so the words went again on their own.`
+      : `The ${what} could not be sent (error ${code}), and sending the words again failed: ${'error' in res ? res.error : ''}`,
     { by: 'Text check' },
   );
 }

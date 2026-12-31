@@ -19,6 +19,9 @@ import {
 } from './consent';
 import {
   AD2_CAMPAIGN,
+  AD6_CAMPAIGN,
+  voiceMessage,
+  voiceWords,
   isSamplesCampaign,
   AD3_NOT_A_CUSTOMER,
   AD3_NOT_A_CUSTOMER_ES,
@@ -370,6 +373,20 @@ async function openFirst({ lead, phone, consent, body, textId, tags, mode, send,
           const who = asksWhoThisIs(body) ? whoWeAre(consent.asked_by, own?.owner, { spanish }) : spanish ? AD3_NOT_A_CUSTOMER_ES : AD3_NOT_A_CUSTOMER;
           if (mode === 'on') await deliver(lead.id, who, { by: 'Bot', ...(send && { send }) });
           else await sql`insert into bot_drafts (lead_id, kind, body, status, reply_to) values (${lead.id}, 'reply', ${who}, 'draft', ${textId})`;
+        }
+        return 'consent_recorded';
+      }
+      // Facebook Campaign 6.0 (Thomas, 2026-12-31): their yes gets his recorded voice message at once, then the bot
+      // goes on in words only. A question they asked with it is answered in front.
+      if (intro && own?.campaign === AD6_CAMPAIGN) {
+        const line = asksWhoThisIs(body) ? whoWeAre(consent.asked_by, own?.owner, { spanish }) : asksWhatWeWant(body) ? (spanish ? 'No soy cliente.' : 'Not a customer.') : '';
+        const words = voiceWords({ spanish, line });
+        if (mode === 'on') {
+          const res = await deliver(lead.id, words, { by: 'Bot', pictures: spanish ? [] : [voiceMessage()], ...(send && { send }) });
+          if (res.ok) await addTag(lead.id, 'ai-outreach-sent');
+        } else {
+          await sql`insert into bot_drafts (lead_id, kind, body, status, reply_to, after)
+                    values (${lead.id}, 'reply', ${words}, 'draft', ${textId}, ${spanish ? null : sql.json({ voice: true })})`;
         }
         return 'consent_recorded';
       }

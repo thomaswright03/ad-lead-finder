@@ -135,6 +135,21 @@ export const AD3_POINTS = [
   same('pack'),
 ].map((p) => ({ ...p, warm: false }));
 
+// Facebook Campaign 6.0 (Thomas, 2026-12-31): the same text 1; on a yes, his recorded
+// voice message at once, then the order chat in words only. Key 'examples' is the point where the offer is made.
+export const AD6_POINTS = [
+  AD3_POINTS[0],
+  {
+    key: 'examples',
+    label: 'Your voice message',
+    what: 'They said yes: your recorded voice message, at once, with "Want me to make an animated flyer for your business?" (in Spanish: the offer in words)',
+    next: 'answered',
+    match: 'want me to make (an animated flyer|one) for your business|quiere que le haga uno para su negocio',
+    warm: false,
+  },
+  ...AD3_POINTS.slice(2),
+];
+
 /** The text campaigns, each with its own funnel and Bottleneck history on Results. 'warm' is the usual one. */
 export const CAMPAIGNS = [
   { key: 'warm', label: 'Is this COMPANY?', what: '"Is this COMPANY NAME?", a short chat about their business, then the examples', points: POINTS },
@@ -154,8 +169,14 @@ export const CAMPAIGNS = [
   {
     key: 'fbad5',
     label: 'Facebook Campaign 5.0',
-    what: 'The same as 3.0 (their ad, "Is this your facebook (or Craigslist) ad?", then three sample flyers made for their business); the auto "I know them" sends it',
+    what: 'The same as 3.0 (their ad, "Is this your facebook (or Craigslist) ad?", then three sample flyers made for their business)',
     points: AD3_POINTS,
+  },
+  {
+    key: 'fbad6',
+    label: 'Facebook Campaign 6.0',
+    what: 'The same first text as 5.0, then your recorded voice message the moment they say yes, then texts in words only (no sample flyers); Auto Send sends it',
+    points: AD6_POINTS,
   },
 ];
 /** The campaign for a key from a link or form; anything unknown is the usual one. @param {unknown} key */

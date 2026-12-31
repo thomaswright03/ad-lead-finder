@@ -247,8 +247,35 @@ export const AD3_CAMPAIGN = 'fbad3';
 /** Facebook Campaign 5.0 (Thomas, 2026-12-16): the same as 3.0 (their yes gets three sample flyers), with its own
  *  Results funnel and Bottleneck history; the auto "I know them" sends it. 3.0 stays so its leads keep their funnel. */
 export const AD5_CAMPAIGN = 'fbad5';
+/** Facebook Campaign 6.0 (Thomas, 2026-12-31): text 1 the same as 5.0; their yes gets his recorded voice message
+ *  (VOICE_FILE, an audio clip in a picture text) at once; from there the bot texts in words only and takes
+ *  the order. No sample flyers and no example videos. The recording is in English, so a Spanish
+ *  conversation gets the offer in words (VOICE_OFFER_ES). */
+export const AD6_CAMPAIGN = 'fbad6';
 /** Campaigns that send the three sample flyers on a yes. @param {unknown} campaign */
 export const isSamplesCampaign = (campaign) => campaign === AD3_CAMPAIGN || campaign === AD5_CAMPAIGN;
+/** The recording, in public/examples: MP3, under 600 KB (Telnyx: the most every phone company takes). */
+export const VOICE_FILE = 'voice-1.mp3';
+/** The words that go with it. They ask the question too, because not every phone plays an audio clip. The bot
+ *  (VOICE_OFFER in leadfinder/textbot.py) and the Results funnel (AD6_POINTS) know the text by "make ... for your business?". */
+const VOICE_ASK = "Here's a quick voice message. Want me to make an animated flyer for your business? (if you say stop, I'll leave you alone)";
+export const VOICE_TEXT = `Nice. ${VOICE_ASK}`;
+/** The offer in words alone: the recording could not be delivered, or they write in Spanish. */
+export const VOICE_OFFER = "I make animated flyers for businesses. Want me to make one for your business? (if you say stop, I'll leave you alone)";
+export const VOICE_OFFER_ES = 'Hago volantes animados para negocios. ¿Quiere que le haga uno para su negocio? (si dice alto o stop, lo dejo en paz)';
+/** Text 2 of Campaign 6.0 to their yes. `line` answers what they asked with it ("who is this?"), and goes first.
+ *  @param {{ spanish?: boolean, line?: string }} [o] */
+export const voiceWords = ({ spanish = false, line = '' } = {}) => {
+  if (spanish) return `${line || 'Qué bien.'} ${VOICE_OFFER_ES}`;
+  return line ? `${line} ${VOICE_ASK}` : VOICE_TEXT;
+};
+/** Where the phone company fetches the recording. */
+export const voiceMessage = () => {
+  const own = appUrl({ self: true });
+  return `${own.startsWith('https://') ? own : LIVE.app}/examples/${VOICE_FILE}`;
+};
+/** True when what went with a text is the voice message. @param {unknown} pictures */
+export const isVoice = (pictures) => /\/voice-\d+\.mp3/.test(JSON.stringify(pictures || ''));
 export const AD3_SAMPLES_TEXT = "I made this flyer for you. Which of the 3 do you like best? If you say stop, I'll leave you alone.";
 export const AD3_SAMPLES_TEXT_ES = 'Le hice este volante. ¿Cuál de los 3 le gusta más? Si dice alto o stop, lo dejo en paz.';
 /** When the three could not be made: the three made-up examples instead, so nobody waits for nothing. */
@@ -258,7 +285,7 @@ export const AD3_FALLBACK_TEXT_ES = 'Aquí tiene unos que hice para otros negoci
 /** Where a lead's own sample flyers are served for Twilio (app/api/sample). */
 export const SAMPLE_PATH = '/api/sample/';
 /** The ad campaigns (all start with a picture of the lead's own ad). @param {unknown} campaign */
-export const isAdCampaign = (campaign) => campaign === AD_CAMPAIGN || campaign === AD2_CAMPAIGN || isSamplesCampaign(campaign);
+export const isAdCampaign = (campaign) => campaign === AD_CAMPAIGN || campaign === AD2_CAMPAIGN || campaign === AD6_CAMPAIGN || isSamplesCampaign(campaign);
 /** Text 1 of an ad campaign for a lead from this place ('craigslist', 'maps', or anything else for Facebook).
  *  `picture` false: no picture of their ad goes with it (only a Craigslist lead's can go without one).
  *  @param {string} platform @param {boolean} [spanish] @param {boolean} [picture] */
@@ -271,10 +298,10 @@ export const adFirstText = (platform, spanish = false, picture = true) => {
 };
 /** Where a lead's ad picture is served for Twilio (app/api/adpic). Not one of our examples. */
 export const AD_PICTURE_PATH = '/api/adpic/';
-/** True when the pictures sent with a text include our examples (not only the lead's own ad picture). @param {unknown} pictures */
+/** True when the pictures sent with a text include our examples (not only the lead's own ad picture or the voice message). @param {unknown} pictures */
 export const sentExamples = (pictures) => {
   const list = Array.isArray(pictures) ? pictures : pictures && pictures !== 'null' ? [pictures] : [];
-  return list.some((p) => !String(p).includes(AD_PICTURE_PATH));
+  return list.some((p) => !String(p).includes(AD_PICTURE_PATH) && !isVoice(p));
 };
 
 /** The three Animated examples that go with the bot's pitch after the warm-up (with text 2 before 2026-12-12): short videos of the made-up Dunkwell Pool
