@@ -27,9 +27,28 @@ def test_which_google_maps_listings_are_leads():
     assert mapsleads.why_not({**LISTING, "complete_address": None, "address": "1 Main St, Mesa, AZ 85201"}, 150) == ""
     assert mapsleads.why_not({**LISTING, "review_count": 900}, 150) == "more than 150 reviews"
     assert mapsleads.why_not({**LISTING, "status": "Permanently closed"}, 150) == "closed"
+    assert mapsleads.why_not({**LISTING, "phone": "(888) 555-0133"}, 150) == "toll-free number"
+    assert mapsleads.why_not({**LISTING, "title": "U-Haul Neighborhood Dealer"}, 150) == "a chain"
+    assert mapsleads.why_not({**LISTING, "category": "Plumbing supply store"}, 150) == "blocked business type"
+    assert mapsleads.why_not({**LISTING, "categories": ["Real estate agency"]}, 150) == "blocked business type"
+    # A business that works from home shows no address: its map point and its area code must both be Arizona's.
+    home = {**LISTING, "address": "", "complete_address": {"city": "", "state": ""}, "latitude": 33.4, "longtitude": -111.8}
+    assert mapsleads.why_not(home, 150) == ""
+    assert mapsleads.why_not({**home, "phone": "(702) 555-0133"}, 150) == "not in Arizona"
+    assert mapsleads.why_not({**home, "longtitude": -115.1}, 150) == "not in Arizona"
     assert mapsleads.note(LISTING) == "Google Maps listing: 4.6 stars, 12 reviews, no website."
     cfg = {"towns": ["Gilbert"], "maps": {"towns": ["Mesa"], "trades": ["plumber", "painter"]}}
     assert mapsleads.all_searches(cfg) == [("plumber", "Mesa"), ("painter", "Mesa"), ("plumber", "Gilbert"), ("painter", "Gilbert")]
+
+
+def test_only_businesses_that_look_weak_online_are_leads():
+    strong = {**LISTING, "web_site": "https://desertplumbing.example.com", "review_count": 90}
+    assert mapsleads.weak_points(strong) == []
+    assert mapsleads.weak_points({**strong, "web_site": ""}) == ["no website"]
+    assert mapsleads.weak_points({**strong, "web_site": "http://www.facebook.com/desertplumbing"}) == ["no website"]
+    assert mapsleads.weak_points({**strong, "review_count": 3}) == ["few reviews"]
+    assert mapsleads.weak_points({**strong, "review_count": 0, "review_rating": 0}) == ["no reviews"]
+    assert mapsleads.weak_points({**strong, "review_rating": 3.4}) == ["low rating"]
 
 
 def _store():
@@ -52,7 +71,7 @@ def test_google_maps_run_saves_new_listings_once_and_stops_at_the_need():
     cfg = {"maps": {"towns": ["Mesa", "Yuma"], "trades": ["zzplumber", "zzpainter"], "searches_per_start": 2}}
     asked = []
 
-    def search(queries, geo, timeout):
+    def search(queries, timeout):
         asked.append(queries)
         town = "Mesa" if "Mesa" in queries[0] else "Yuma"
         n = len(asked)
@@ -60,6 +79,7 @@ def test_google_maps_run_saves_new_listings_once_and_stops_at_the_need():
             {**LISTING, "cid": f"zz{town}{n}a", "phone": f"480-555-01{n}1"},
             {**LISTING, "cid": f"zz{town}{n}b", "phone": f"480-555-01{n}1", "title": "Zz Same Phone"},  # same number: one lead
             {**LISTING, "cid": f"zz{town}{n}c", "phone": "", "title": "Zz No Phone"},
+            {**LISTING, "cid": f"zz{town}{n}d", "title": "Zz Strong", "web_site": "https://zz.example.com", "review_count": 90},
         ]
 
     try:
@@ -67,12 +87,27 @@ def test_google_maps_run_saves_new_listings_once_and_stops_at_the_need():
         got = mapsleads.run(store, cfg, need=1, minutes=1, search=search)
         assert got["saved"] == 1 and len(asked) == 1, "stops as soon as the need is met"
         assert asked[0] == ["zzplumber in Mesa, AZ", "zzpainter in Mesa, AZ"]
-        assert got["failed"] == {"phone already a lead": 1, "no phone number": 1}
+        assert got["failed"] == {"phone already a lead": 1, "no phone number": 1, "strong online already": 1}
         row = store.db.execute("select business, source, phone_source, city, trade, kind from leads where page_id = 'gm:zzMesa1a'").fetchone()
+        assert store.db.execute("select lazy_score, lazy_reasons from leads where page_id = 'gm:zzMesa1a'").fetchone() == (4, "no website, few reviews")
         assert row == ("Zz Desert Plumbing", "maps", "google maps listing", "Mesa", "plumber", "call")
         # The next run goes on to the searches not run yet (the other town).
         got = mapsleads.run(store, cfg, need=1, minutes=1, search=search)
         assert asked[1] == ["zzplumber in Yuma, AZ", "zzpainter in Yuma, AZ"] and got["saved"] == 1
+    finally:
+        _clean(store.db)
+        store.db.close()
+
+
+def test_blank_google_maps_answers_are_not_remembered_and_stop_the_run():
+    store = _store()
+    cfg = {"maps": {"towns": ["Mesa"], "trades": [f"zzplumber{i}" for i in range(9)], "searches_per_start": 1}}
+    asked = []
+    try:
+        _clean(store.db)
+        got = mapsleads.run(store, cfg, need=5, minutes=1, search=lambda q, t: asked.append(q) or [])
+        assert len(asked) == 3 and got["searches"] == 0
+        assert not store.db.execute("select 1 from lead_searches where query like 'gm:zzplumber%%'").fetchone()
     finally:
         _clean(store.db)
         store.db.close()

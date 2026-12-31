@@ -1241,6 +1241,9 @@ main.inbox {
 .src-tag.src-maps {
   color: #188038;
 }
+.src-tag.src-license {
+  color: #b45309;
+}
 .tag.bad {
   color: var(--bad);
 }

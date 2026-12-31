@@ -8,6 +8,7 @@ export function leadSource(lead) {
   const page = String(lead?.page_id || '');
   if (source === 'craigslist' || page.startsWith('cl:')) return { key: 'craigslist', label: 'Craigslist' };
   if (source === 'maps' || page.startsWith('gm:')) return { key: 'maps', label: 'Google Maps' };
+  if (source === 'license' || page.startsWith('nb:')) return { key: 'license', label: 'New business' };
   if (source === 'import' || page.startsWith('import:')) return { key: 'import', label: 'Imported' };
   if (source === 'screenshot' || !source) return { key: 'facebook', label: 'Facebook' };
   return null;
