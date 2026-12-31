@@ -1,4 +1,5 @@
 import postgres from 'postgres';
+import { CONNECT_SECONDS, retryConnecting } from './dbRetry.js';
 import { SCHEMA_SQL, SCHEMA_VERSION } from './schemaSql.js';
 
 // Orders go to the same Neon database the calling app uses when DATABASE_URL is set.
@@ -7,19 +8,21 @@ export const dbOn = () => Boolean(process.env.DATABASE_URL);
 
 const g = globalThis;
 export const sql = dbOn()
-  ? // Fails fast when the database is down (5 s to connect, a quarter second between tries), as in the calling app.
+  ? // Fails fast when the database is down (4 s to connect, 3 tries, a quarter second between tries), as in the calling app.
     // One connection per server copy: the free database takes only 20 in all (see web/lib/db.js).
     (g.__siteSql ??
-    (g.__siteSql = postgres(process.env.DATABASE_URL || '', {
-      prepare: false,
-      max: 1,
-      idle_timeout: 5,
-      max_lifetime: 5 * 60,
-      connection: { idle_session_timeout: 60_000, statement_timeout: 30_000, jit: 'off' }, // as in web/lib/db.js
-      onnotice: () => {},
-      connect_timeout: 5,
-      backoff: () => 0.25,
-    })))
+    (g.__siteSql = retryConnecting(
+      postgres(process.env.DATABASE_URL || '', {
+        prepare: false,
+        max: 1,
+        idle_timeout: 5,
+        max_lifetime: 5 * 60,
+        connection: { idle_session_timeout: 60_000, statement_timeout: 30_000, jit: 'off' }, // as in web/lib/db.js
+        onnotice: () => {},
+        connect_timeout: CONNECT_SECONDS,
+        backoff: () => 0.25,
+      }),
+    )))
   : null;
 
 // The database schema lives in one place: db/schema.sql (copied here as lib/schemaSql.js by

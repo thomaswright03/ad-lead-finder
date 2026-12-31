@@ -1,10 +1,11 @@
 import postgres from 'postgres';
+import { CONNECT_SECONDS, retryConnecting } from './dbRetry.js';
 
 // One small pool, reused across requests. prepare:false works with Neon's pooled address.
 // When the database is down a page must fail fast with its friendly error, not hang: a connection
-// gives up after 5 s (default 30), and a retry waits a quarter second (the default back-off grows
+// gives up after 4 s (default 30) and is tried 3 times (dbRetry.js), and a retry waits a quarter second (the default back-off grows
 // to 20 s per try, so queued queries waited minutes).
-const FAIL_FAST = { connect_timeout: 5, backoff: () => 0.25 };
+const FAIL_FAST = { connect_timeout: CONNECT_SECONDS, backoff: () => 0.25 };
 // The free Aiven database (2026-12-19) takes only 20 connections at a time, for every server copy
 // of this app, the order site and the GitHub jobs together. When they ran out, every save and page
 // failed with "remaining connection slots are reserved" (Thomas, 2026-12-19: "almost every button
@@ -19,12 +20,14 @@ export const FEW_CONNECTIONS = { max: 2, idle_timeout: 5, max_lifetime: 5 * 60, 
 const g = globalThis;
 export const sql =
   g.__sql ??
-  (g.__sql = postgres(process.env.DATABASE_URL || 'postgresql://localhost/missing', {
-    prepare: false,
-    ...FEW_CONNECTIONS,
-    onnotice: () => {},
-    ...FAIL_FAST,
-  }));
+  (g.__sql = retryConnecting(
+    postgres(process.env.DATABASE_URL || 'postgresql://localhost/missing', {
+      prepare: false,
+      ...FEW_CONNECTIONS,
+      onnotice: () => {},
+      ...FAIL_FAST,
+    }),
+  ));
 
 export const TZ = process.env.APP_TIMEZONE || 'America/Phoenix';
 
