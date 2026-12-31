@@ -383,7 +383,7 @@ async function openFirst({ lead, phone, consent, body, textId, tags, mode, send,
         const words = voiceWords({ spanish, line });
         if (mode === 'on') {
           const res = await deliver(lead.id, words, { by: 'Bot', pictures: spanish ? [] : [voiceMessage()], ...(send && { send }) });
-          if (res.ok) await addTag(lead.id, 'ai-outreach-sent');
+          if ('ok' in res && res.ok) await addTag(lead.id, 'ai-outreach-sent');
         } else {
           await sql`insert into bot_drafts (lead_id, kind, body, status, reply_to, after)
                     values (${lead.id}, 'reply', ${words}, 'draft', ${textId}, ${spanish ? null : sql.json({ voice: true })})`;
