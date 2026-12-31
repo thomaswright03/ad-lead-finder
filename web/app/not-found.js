@@ -10,7 +10,7 @@ export default function NotFound() {
       <p className="muted">The link may be old, or the lead may have been deleted.</p>
       <div className="row">
         <Link prefetch={false} href="/" className="btn primary">
-          Back to Call today
+          Back to the first page
         </Link>
       </div>
     </main>

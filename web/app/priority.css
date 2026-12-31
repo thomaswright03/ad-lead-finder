@@ -51,11 +51,14 @@ main.pl-page {
 }
 /* The timeline is the main thing on the right (Thomas: "an emphasis on the lead's timeline"). */
 .pl-timeline .timeline-card {
+  /* no box of its own: the column is narrow, and its frame took room from the words (2026-12-31) */
   margin: 0;
-  padding: var(--space-3);
+  padding: var(--space-3) 0 0;
+  background: none;
   box-shadow: none;
-  border: 1px solid var(--line);
-  border-left: 4px solid var(--call, #6d5dfc);
+  border: 0;
+  border-top: 1px solid var(--line);
+  border-radius: 0;
 }
 .pl-timeline .timeline-card h2 {
   font-size: var(--fs-lg);

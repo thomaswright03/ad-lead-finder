@@ -7,6 +7,19 @@ const SYSTEM = ['Automation', 'App', 'Bot', 'The business', 'Owner', 'Text check
 const dayOf = (/** @type {any} */ d) => new Date(d).toLocaleDateString('en-US', { timeZone: TZ, weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' });
 const timeOf = (/** @type {any} */ d) => new Date(d).toLocaleTimeString('en-US', { timeZone: TZ, hour: 'numeric', minute: '2-digit' });
 
+/** A long detail shows its first lines in a narrow column, the rest on a tap (alive.css .tl-more); a wide card shows all of it. */
+/** @param {{ text: string }} props */
+function Detail({ text }) {
+  if (text.length <= 110) return <small>{text}</small>;
+  return (
+    <details className="tl-more">
+      <summary>
+        <small>{text}</small>
+      </summary>
+    </details>
+  );
+}
+
 /** `newestFirst`: the events come newest first (Priority Leads' details column), and the line says so. */
 /** @param {{ events: import('@/lib/timelineRules').Event[], newestFirst?: boolean }} props */
 export default function Timeline({ events, newestFirst = false }) {
@@ -33,7 +46,7 @@ export default function Timeline({ events, newestFirst = false }) {
                 <time dateTime={new Date(e.at).toISOString()}>{timeOf(e.at)}</time>
                 <span className="tl-what">
                   <b>{e.what}</b>
-                  {e.detail ? <small>{e.detail}</small> : null}
+                  {e.detail ? <Detail text={e.detail} /> : null}
                 </span>
                 <span className="tl-who">{SYSTEM.includes(e.who) ? e.who : <Who name={e.who} />}</span>
               </li>

@@ -7,9 +7,9 @@ import { tourSeenAction } from '@/lib/tourActions';
 
 // The Get Started help that comes to you (lib/tourWords.js has the words):
 //  - the welcome: one card on a person's first visit, saying what the app is for,
-//  - the tour: a walk through Call today, lighting up one real part of the page at a time.
+//  - the tour: a walk through Call today (a partner's: My work), lighting up one real part of the page at a time.
 // Both show once per person (lib/tour.js), and the Get Started page plays them again: it links to
-// "/?welcome=1" or "/?tour=1". Keys: Esc skips, the arrow keys go back and forward, Tab stays in the tip.
+// "/start?welcome=1" or "/?tour=1" (a partner: "/work?tour=1"). Keys: Esc skips, the arrow keys go back and forward, Tab stays in the tip.
 
 const PHONE = '(max-width: 860px)'; // the width where the side menu slides in over the page (app/globals.css)
 /** @type {Record<string, string>} */
@@ -43,11 +43,12 @@ function trapTab(/** @type {KeyboardEvent} */ e, /** @type {HTMLElement | null} 
  * @param {{
  *   state: 'due' | 'seen' | 'skip',
  *   cookieKey: string,
+ *   home: string,
  *   welcome: { title: string, line: string, things: { icon: string, text: string }[] },
  *   steps: { sel: string, title: string, text: string, side?: boolean }[],
  * }} props
  */
-export default function Tour({ state, cookieKey, welcome, steps }) {
+export default function Tour({ state, cookieKey, home, welcome, steps }) {
   const router = useRouter();
   const path = usePathname();
   const [mode, setMode] = useState(/** @type {'' | 'welcome' | 'tour'} */ (''));
@@ -106,10 +107,10 @@ export default function Tour({ state, cookieKey, welcome, steps }) {
 
   const showMeAround = () => {
     remember();
-    if (path === '/') startTour();
+    if (path === home) startTour();
     else {
       setMode('');
-      router.push('/?tour=1');
+      router.push(`${home}?tour=1`);
     }
   };
 

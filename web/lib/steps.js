@@ -95,6 +95,13 @@ export const SALES_HIDDEN_TABS = [
   'client',
 ];
 export const SALES_HIDDEN_STEPS = ['find', 'priority', 'flyer'];
+// What a partner does not need (Thomas, 2026-12-31): they close the businesses the bot warmed up, so
+// finding leads and the cold-call queue are the owner's and salespeople's. The tabs and menu steps are
+// hidden and each page sends a partner to My work (lib/access.js partnerAway). A lead's own page stays.
+export const PARTNER_HIDDEN_TABS = ['new', 'leads', 'import', 'calls', 'messages', 'cant', 'dnc'];
+export const PARTNER_HIDDEN_STEPS = ['find', 'call'];
+/** The menu steps this level does not see. @param {string} level @returns {string[]} */
+export const hiddenSteps = (level) => (level === 'sales' ? SALES_HIDDEN_STEPS : level === 'partner' ? PARTNER_HIDDEN_STEPS : []);
 /** Only the owner gets these tabs: not partners, not salespeople. */
 export const OWNER_ONLY_TABS = ['training', 'ai'];
 /** Only salespeople get this tab: the owner and partners have Bot and Needs you. */
@@ -111,6 +118,7 @@ export const tabsFor = (place, level) => {
   return (all[place] || [])
     .filter((/** @type {string[]} */ [key]) => level === 'owner' || !OWNER_ONLY_TABS.includes(key))
     .filter((/** @type {string[]} */ [key]) => (level === 'sales' ? !SALES_HIDDEN_TABS.includes(key) : !SALES_ONLY_TABS.includes(key)))
+    .filter((/** @type {string[]} */ [key]) => level !== 'partner' || !PARTNER_HIDDEN_TABS.includes(key))
     .map((/** @type {string[]} */ [key, label, href]) => [key, level === 'sales' ? names[key] || label : label, href]);
 };
 

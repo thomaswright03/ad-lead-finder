@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import { salesAway } from '@/lib/access';
+import { partnerAway, salesAway } from '@/lib/access';
 import DncCheck from '@/components/DncCheck';
 import Nav from '@/components/Nav';
 import { requireAuth } from '@/lib/auth';
@@ -14,6 +14,7 @@ export const metadata = { title: 'Do Not Call' };
 export default async function Dnc() {
   await requireAuth();
   await salesAway(); // not a salesperson's page (Thomas, 2026-12-11)
+  await partnerAway();
   const s = await dncSummary(OPEN);
   const list = await savedList();
   const first = list[0];
