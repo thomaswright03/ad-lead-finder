@@ -2825,12 +2825,59 @@ body:has(.viewing-bar)::after {
   text-align: right;
   white-space: nowrap;
 }
-@media (max-width: 560px) {
+/* A long detail: all of it on a wide card; the first three lines and "Show more" on a narrow one. */
+.tl-more {
+  margin: 0;
+  padding: 0;
+}
+.tl-more summary {
+  display: block;
+  padding: 0;
+  margin: 0;
+  list-style: none;
+  cursor: default;
+}
+.tl-more summary::-webkit-details-marker {
+  display: none;
+}
+/* By the card's own width, not the screen's: on Priority Leads it sits in a narrow column of a wide
+   screen, where three columns squeezed the words to one or two a line (Thomas, 2026-12-31). */
+.timeline-card {
+  container-type: inline-size;
+}
+@container (max-width: 480px) {
+  .tl {
+    gap: var(--space-4);
+  }
   .tl li {
-    grid-template-columns: 4.2em 1fr;
+    grid-template-columns: auto 1fr;
+    gap: 3px var(--space-2);
   }
   .tl-who {
-    grid-column: 2;
+    grid-area: 1 / 2;
     text-align: left;
+    white-space: normal;
+    min-width: 0;
+  }
+  .tl-what {
+    grid-column: 1 / -1;
+  }
+  .tl-more summary {
+    cursor: pointer;
+  }
+  .tl-more:not([open]) summary small {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 3;
+    overflow: hidden;
+  }
+  .tl-more summary::after {
+    content: 'Show more';
+    font-size: var(--fs-xs);
+    font-weight: 600;
+    text-decoration: underline;
+  }
+  .tl-more[open] summary::after {
+    content: 'Show less';
   }
 }

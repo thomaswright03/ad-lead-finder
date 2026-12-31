@@ -596,6 +596,31 @@ test("Get Started: a partner's welcome and tour start on My work, with their job
   }
 });
 
+test('Priority Leads: the timeline uses the width of its narrow column, and a long note opens on a tap', async ({ page }) => {
+  const sql = db();
+  const [{ id, ref }] = await sql`insert into leads (page_id, business, kind, phone, status, campaign)
+    values (${`e2e-tl-${Date.now()}`}, 'E2E Timeline Preschool', 'call', '6025557821', 'messaged', 'fbad5') returning id, ref`;
+  try {
+    await sql`insert into texts (lead_id, phone, direction, body) values (${id}, '6025557821', 'in', 'Good morning - yes it is!')`;
+    await sql`insert into activities (lead_id, outcome, notes, by) values (${id}, 'note', ${'Facebook Campaign 5.0: texted the picture of their own Facebook ad, asking if it is theirs. When they say yes, they are told a flyer is being made, and about ten minutes later get three sample flyers made for their business (stamped SAMPLE).'}, 'Thomas')`;
+    await page.setViewportSize({ width: 1383, height: 868 });
+    await signIn(page);
+    await page.goto(`${WEB}/priority?l=${ref}`);
+    const card = page.locator('.pl-timeline .timeline-card');
+    const what = card.locator('.tl-what', { hasText: 'Facebook Campaign 5.0' });
+    const share = (await what.boundingBox()).width / (await card.boundingBox()).width;
+    expect(share).toBeGreaterThan(0.8);
+    const short = (await what.boundingBox()).height;
+    await what.locator('summary').click();
+    expect((await what.boundingBox()).height).toBeGreaterThan(short);
+  } finally {
+    await sql`delete from activities where lead_id = ${id}`;
+    await sql`delete from texts where lead_id = ${id}`;
+    await sql`delete from leads where id = ${id}`;
+    await sql.end();
+  }
+});
+
 test('Needs you: "Taken care of" saves how it was handled and, ticked, takes the lead out of Needs you', async ({ page }) => {
   const sql = db();
   const page_id = `e2e-cared-${Date.now()}`;
