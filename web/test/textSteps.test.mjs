@@ -190,8 +190,12 @@ test('the warm-up points count only "I know them" leads; Reset saves the funnel 
     // (the kept copy lasts five minutes; moving the reset a millisecond earlier makes it read again)
     await sql`update bot_settings set value = ${new Date(new Date(after?.since || 0).getTime() - 1).toISOString()} where key = ${RESET_KEY}`;
     const fresh = await textSteps(1);
-    assert.equal(fresh?.texted, 1);
-    assert.equal(fresh?.rows[at('work')].reached, 0);
+    assert.ok((fresh?.texted || 0) >= 1);
+    // (which of this test's own leads count, not how many in all: other test files text their own made-up
+    // leads in the same database at the same moment, and those are new leads too)
+    const since = async (/** @type {string} */ k) => mine(await pointPeople(k, 1)).map((/** @type {any} */ p) => p.business);
+    assert.deepEqual(await since('ask'), ['fresh']);
+    assert.deepEqual(await since('work'), []);
     // A reset made on another server (this one's kept copy is from before it) shows at once.
     await sql`update bot_settings set value = ${new Date(Date.now() + 1000).toISOString()} where key = ${RESET_KEY}`;
     assert.equal((await textSteps(1))?.texted, 0);
