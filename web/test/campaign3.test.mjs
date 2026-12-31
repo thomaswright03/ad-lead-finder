@@ -22,7 +22,7 @@ test('Facebook Campaign 3.0: their yes gets no text back, a sample job, then the
   await ensureSchema();
   const tag = `fbad3-${Date.now()}`;
   const end = String(Date.now()).slice(-3);
-  const phones = [`602588${end}1`, `602588${end}2`];
+  const phones = [`602588${end}1`, `602588${end}2`, `602588${end}3`];
   const sent = [];
   const send = async (/** @type {string} */ to, /** @type {string} */ body, /** @type {any} */ _post, /** @type {string[]} */ pictures) => {
     sent.push({ to, body, pictures });
@@ -36,12 +36,13 @@ test('Facebook Campaign 3.0: their yes gets no text back, a sample job, then the
     for (const [i, [page, business, source]] of [
       [`${tag}-fb`, 'Sunny Pools LLC', null],
       [`cl:${tag}`, 'Tile Install Pro', 'craigslist'],
+      [`gm:${tag}`, 'Desert Fence Repair LLC', 'maps'],
     ].entries()) {
       const [row] =
         await sql`insert into leads (page_id, business, kind, phone, status, source) values (${page}, ${business}, 'call', ${phones[i]}, 'new', ${source}) returning id`;
       ids.push(row.id);
     }
-    const [fb, cl] = ids;
+    const [fb, cl, gm] = ids;
     await sql`insert into dnc_checks (phone, listed) values ${sql(phones.map((p) => [p, false]))} on conflict (phone) do update set listed = false, checked_at = now()`;
     await sql`insert into lead_pictures (lead_id, media_type, data) values (${fb}, 'image/jpeg', ${Buffer.from([0xff, 0xd8, 0xff])})`;
 
@@ -143,6 +144,16 @@ test('Facebook Campaign 3.0: their yes gets no text back, a sample job, then the
       (await sql`select status from sample_jobs where lead_id = ${cl}`).map((/** @type {any} */ j) => j.status),
       ['waiting'],
     );
+
+    // A Google Maps lead (Thomas, 2026-12-31): asked about its Google Maps ad, words only, and its yes gets the three too.
+    assert.match((await knowThem(gm, 'Thomas Wright', { now: NOON, send, campaign: 'fbad' })).error, /Google Maps/);
+    assert.deepEqual(await knowThem(gm, 'Thomas Wright', { now: NOON, send, campaign: 'fbad5' }), { ok: true, sent: true });
+    assert.equal(sent[sent.length - 1].body, 'Hey, is this your Google Maps ad?');
+    assert.ok(!sent[sent.length - 1].pictures?.length);
+    const [gmLead] = await sql`select * from leads where id = ${gm}`;
+    const [{ id: gmYes }] = await sql`insert into texts (lead_id, phone, direction, body) values (${gm}, ${phones[2]}, 'in', 'Yes') returning id`;
+    await handleInbound({ lead: gmLead, phone: phones[2], body: 'Yes', textId: gmYes, send });
+    assert.equal((await sql`select count(*)::int as n from sample_jobs where lead_id = ${gm}`)[0].n, 1);
 
     // Its own funnel: ask, their samples, then the order.
     const three = await textSteps(1, 'fbad3');

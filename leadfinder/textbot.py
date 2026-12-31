@@ -57,6 +57,7 @@ from .botprompts import (
     HANDOFF_CHECK,
     HEADLINE_NAME,
     INTRO_EXAMPLES,
+    MAPS_LEAD,
     NO_ANSWER_ORDER,
     REVIEW,
     SYSTEM,
@@ -202,7 +203,10 @@ SAMPLES_CAMPAIGNS = ("fbad3", "fbad5")
 SAMPLES_STOP_SENTENCE = "If you say stop, I'll leave you alone."
 SAMPLES_STOP_SENTENCE_ES = "Si dice alto o stop, lo dejo en paz."
 # Text 1 of the Facebook ad campaign, in either language.
-AD_ASK = re.compile(r"is this your (?:facebook|craigslist) ad|es este su anuncio de (?:facebook|craigslist)|do you have an ad on craigslist|tiene un anuncio en craigslist", re.I)
+AD_ASK = re.compile(
+    r"is this your (?:facebook|craigslist|google maps) ad|es este su anuncio de (?:facebook|craigslist|google maps)|do you have an ad on craigslist|tiene un anuncio en craigslist",
+    re.I,
+)
 
 
 # Lyons Roofing, 2026-12-12: "you can reach our marketing department directly at marketing@..." went
@@ -936,12 +940,13 @@ def instructions(
     warm: bool = False,
     campaign: str | None = None,
     headline: bool = False,
+    maps: bool = False,
 ) -> str:
     """Everything the bot is told before it writes a reply. headline: a Craigslist lead, whose name on
-    file is only the headline of its ad. intro: the lead got the owner's "I know them" intro.
+    file is only the headline of its ad. maps: a Google Maps lead, which has a listing and no ad. intro: the lead got the owner's "I know them" intro.
     two: the lead got the older two examples. warm: an "I know them" lead still in the warm-up chat."""
     if warm and campaign in SAMPLES_CAMPAIGNS:  # their sample flyers are being made: a short answer while they wait
-        return AD3_WAIT.format(name=first_name(SENDER) or "Thomas", business=business, known=known(trade, ad, phone))
+        return AD3_WAIT.format(name=first_name(SENDER) or "Thomas", business=business, known=known(trade, ad, phone)) + (MAPS_LEAD if maps else "")
     if warm and campaign == "fbad":
         return FB_AD.format(sender=SENDER, name=first_name(SENDER) or "Thomas", business=business, known=known(trade, ad, phone))
     if warm:
@@ -960,6 +965,8 @@ def instructions(
         system += AD3_RULES.format(animated=PACKAGES["animated"][1], percent=PROMO_PERCENT)
     if headline:
         system += HEADLINE_NAME.format(business=business)
+    if maps:
+        system += MAPS_LEAD
     return system
 
 
@@ -1043,13 +1050,14 @@ def ask_claude(
     examples: list[dict] | None = None,
     campaign: str | None = None,
     headline: bool = False,
+    maps: bool = False,
     **kw,
 ) -> Reply:
     """The reply to a lead's latest text. `system` swaps in other instructions (the test page uses it).
     `examples`: the owner's saved replies from the Training tab (training_for), a few of which are added."""
     prompt = f"Conversation so far:\n{transcript(texts)}\n\nWrite the output now for their most recent message."
     warm = intro and warming(texts)
-    system = system or instructions(business, code, trade, ad, intro, two=got_two(texts), phone=phone, warm=warm, campaign=campaign, headline=headline)
+    system = system or instructions(business, code, trade, ad, intro, two=got_two(texts), phone=phone, warm=warm, campaign=campaign, headline=headline, maps=maps)
     system = with_training(system, examples, warm=warm, spanish=is_spanish(" ".join(b for d, b in texts if d == "in")))
     # Their own ad counts as their words: a price or deal it states may be said back to them (Needs you,
     # 2026-12-15: "price $80 is not on the price list" was the massage price in their own ad).
@@ -1590,6 +1598,9 @@ def known_for(db, lead_id: int) -> dict:
     out: dict = {k: v for k, v in zip(("trade", "ad"), row or (), strict=False) if isinstance(v, str) and v.strip()}
     if row and len(row) > 2 and row[2] == "craigslist":  # its name on file is the ad's headline, not a business name
         out["headline"] = True
+    if row and len(row) > 2 and row[2] == "maps":  # what we saved is our own note on the listing (stars, reviews), not words of theirs
+        out.pop("ad", None)
+        out["maps"] = True
     return out
 
 

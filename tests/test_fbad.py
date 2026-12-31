@@ -164,3 +164,28 @@ def test_campaign_for_reads_both_ad_campaigns():
     assert tb.campaign_for(Db("fbad2"), 1) == {"campaign": "fbad2"}
     assert tb.campaign_for(Db("fbad"), 1) == {"campaign": "fbad"}
     assert tb.campaign_for(Db(None), 1) == {}
+
+
+def test_a_google_maps_lead_is_asked_about_google_maps_and_the_bot_knows_it():
+    """Thomas, 2026-12-31: "Hey, is this your Google Maps ad?" for Google Maps leads."""
+    assert tb.AD_ASK.search("Hey, is this your Google Maps ad?") and tb.AD_ASK.search("¿Es este su anuncio de Google Maps?")
+    from leadfinder.botprompts import FIRST_ANSWER
+
+    assert "is this your Google Maps ad?" in FIRST_ANSWER
+
+    class Db:
+        def __init__(self, source):
+            self.source = source
+
+        def execute(self, *_):
+            return self
+
+        def fetchone(self):
+            return ("fence contractor", "Google Maps listing: 3.5 stars, 2 reviews, no website.", self.source)
+
+    # Our own note on the listing is not "the words of the ad they run now".
+    assert tb.known_for(Db("maps"), 1) == {"trade": "fence contractor", "maps": True}
+    assert "ad" in tb.known_for(Db(None), 1) and "maps" not in tb.known_for(Db(None), 1)
+    for warm in (True, False):  # while their samples are made, and after
+        assert "on Google Maps, not Facebook" in tb.instructions("Desert Fence", intro=True, warm=warm, campaign="fbad5", maps=True)
+        assert "Google Maps" not in tb.instructions("Desert Fence", intro=True, warm=warm, campaign="fbad5")

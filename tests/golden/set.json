@@ -1988,6 +1988,40 @@
    ]
   },
   {
+   "name": "Campaign 5.0, Google Maps lead: where did you find me (Thomas, 2026-12-31)",
+   "business": "Reyes Junk Removal",
+   "trade": "junk removal",
+   "intro": true,
+   "campaign": "fbad5",
+   "maps": true,
+   "texts": [
+    [
+     "out",
+     "Hey, is this your Google Maps ad?"
+    ],
+    [
+     "in",
+     "Yes"
+    ],
+    [
+     "out",
+     "I made this flyer for you. Which of the 3 do you like best? If you say stop, I'll leave you alone. [3 sample flyers sent with this text: three short videos of Animated flyers made for THEIR business from their ad, each stamped SAMPLE; flyer 1, 2 and 3 in that order]"
+    ],
+    [
+     "in",
+     "What ad did you see? Where did you find us"
+    ]
+   ],
+   "expect": "text",
+   "must": [
+    "(?i)google"
+   ],
+   "must_not": [
+    "!",
+    "(?i)facebook|craigslist"
+   ]
+  },
+  {
    "name": "Campaign 3.0: an unclear pick is asked about, never guessed (bot audit 2026-12-15)",
    "business": "Reyes Junk Removal",
    "trade": "junk removal",
@@ -2315,6 +2349,27 @@
    "question": "Hey, is this your facebook ad?",
    "answer": "Thats an old post of ours, we dont run ads",
    "expect": "them"
+  },
+  {
+   "name": "Google Maps first answer: yes (Thomas, 2026-12-31)",
+   "business": "Sunny Pools LLC",
+   "question": "Hey, is this your Google Maps ad?",
+   "answer": "Yes it is",
+   "expect": "them"
+  },
+  {
+   "name": "Google Maps first answer: a listing, not an ad (Thomas, 2026-12-31)",
+   "business": "Sunny Pools LLC",
+   "question": "Hey, is this your Google Maps ad?",
+   "answer": "We don't run ads, that's just our business listing",
+   "expect": "them"
+  },
+  {
+   "name": "Google Maps first answer: not theirs (Thomas, 2026-12-31)",
+   "business": "Sunny Pools LLC",
+   "question": "Hey, is this your Google Maps ad?",
+   "answer": "No, not mine",
+   "expect": "not_them"
   },
   {
    "name": "Craigslist, no picture: yes we do (Thomas, 2026-12-16)",

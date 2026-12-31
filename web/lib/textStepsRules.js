@@ -94,7 +94,13 @@ export const AD_POINTS = [
 // Facebook Campaign 2.0 (Thomas, 2026-12-14): the same text 1 (a Craigslist lead's names Craigslist); on a
 // yes, text 2 is one example video and "Would this be a good phone number to put on it?"; then the order chat.
 export const AD2_POINTS = [
-  { key: 'ask', label: 'Is this your ad?', what: 'Text 1: a picture of their own Facebook (or Craigslist) ad, asking if it is theirs', next: 'answered', match: '' },
+  {
+    key: 'ask',
+    label: 'Is this your ad?',
+    what: 'Text 1: a picture of their own Facebook (or Craigslist) ad (a Google Maps lead: words only), asking if it is theirs',
+    next: 'answered',
+    match: '',
+  },
   {
     key: 'examples',
     label: 'Example + "good number?"',
@@ -110,7 +116,13 @@ export const AD2_POINTS = [
 // Facebook Campaign 3.0 (Thomas, 2026-12-14): the same text 1; on a yes, nothing until three sample flyers made
 // for their business are ready (no "making something for you" text since 7 PM that day); then the order chat.
 export const AD3_POINTS = [
-  { key: 'ask', label: 'Is this your ad?', what: 'Text 1: a picture of their own Facebook (or Craigslist) ad, asking if it is theirs', next: 'answered', match: '' },
+  {
+    key: 'ask',
+    label: 'Is this your ad?',
+    what: 'Text 1: a picture of their own Facebook (or Craigslist) ad (a Google Maps lead: words only), asking if it is theirs',
+    next: 'answered',
+    match: '',
+  },
   {
     key: 'examples',
     label: 'Their 3 sample flyers',
