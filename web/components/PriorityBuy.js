@@ -33,7 +33,7 @@ function chime(ctx) {
 /**
  * @typedef {{ n: number, url: string }} Sample
  * @param {{ leadId: number, business: string, phone: string, email: string, service: string, code: string,
- *   packages: { id: string, name: string, price: string, qty: number }[], samples: Sample[], picked: number | null,
+ *   packages: { id: string, name: string, price: string, promo: string, qty: number }[], samples: Sample[], picked: number | null,
  *   owner: boolean, onBack: () => void }} props
  */
 export default function PriorityBuy(props) {

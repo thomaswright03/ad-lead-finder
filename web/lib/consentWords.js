@@ -1,4 +1,4 @@
-import { CODE, LOWEST, SITE } from './templates.js';
+import { LOWEST, SITE } from './templates.js';
 import { isSpanish } from './lang.js';
 import { appUrl, LIVE } from './urls';
 
@@ -353,8 +353,8 @@ export const FINE_PRINT = "(You're agreeing to marketing texts from us, some aut
  *  thing they do is answer it, and carries the "how often" line the first text has no room for. */
 export const afterYes = ({ spanish = false } = {}) =>
   spanish
-    ? `Perfecto. Esto es lo que hacemos: ${SITE} Con su código ${CODE} los volantes salen desde $${LOWEST}. Échele un vistazo y dígame cuál estilo le gusta más. ${STOP_LINE_ES}`
-    : `Perfect. Here's what we make: ${SITE} Your promo code ${CODE} gets flyers from $${LOWEST}. ` + `Take a look and tell me which style you like best. ${STOP_LINE}`;
+    ? `Perfecto. Esto es lo que hacemos: ${SITE} Los volantes salen desde $${LOWEST}. Échele un vistazo y dígame cuál estilo le gusta más. ${STOP_LINE_ES}`
+    : `Perfect. Here's what we make: ${SITE} Flyers start at $${LOWEST}. ` + `Take a look and tell me which style you like best. ${STOP_LINE}`;
 
 /** A whole-message yes: "YES", "Yes.", "yes please", "ya", "send them", "go ahead".
  *  Not "yes but call me first": anything with more in it is read by a person. */

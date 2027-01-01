@@ -22,8 +22,6 @@ from .textbot import (
     FULL,
     GIVE_UP_AFTER_HOURS,
     HELP_EMAIL,
-    PACKAGES,
-    PROMO_CODE,
     SAYS_NO,
     SENDER,
     SITE,
@@ -43,6 +41,8 @@ from .textbot import (
     note,
     order_summary,
     pay_link,
+    price_lines,
+    price_of,
     problem,
     read_order,
     short_name,
@@ -184,11 +184,12 @@ order by o.created_at limit %(limit)s"""
 
 def order_email(business: str, order: dict, order_id: str, code: str | None = None) -> str:
     """The email that goes out once an order is taken: what, how much, and where to pay. Fixed wording."""
-    name, price = PACKAGES[order["package"]]
+    name, price = price_of(order["package"], code)
+    promo = f" with your promo code {code} (website price ${FULL[order['package']][1]})" if code else ""
     flyers = "your flyers" if order["package"].endswith("-3") else "your flyer"
     return (
         f"Got it, thank you. Here is your order: {name} for {short_name(business, 60)}, advertising {order['service']}.\n\n"
-        f"Total: ${price} with your promo code {code or PROMO_CODE} (website price ${FULL[order['package']][1]}).\n\n"
+        f"Total: ${price}{promo}.\n\n"
         f"Pay securely by card here, and I'll get started: https://{pay_link(order_id)}\n\n"
         f"Once it is paid, {flyers} will be emailed to {order['email']}. {USUAL_WAIT}\n\n{SENDER}"
     )
@@ -209,17 +210,14 @@ def email_thread(db, lead_id: int) -> list[tuple[str, str]]:
 
 
 def email_instructions(business: str, code: str | None = None, trade: str | None = None, ad: str | None = None, phone: str | None = None) -> str:
-    key = lambda k: k.replace("-", "")  # noqa: E731
     return EMAIL_SYSTEM.format(
         phone=phone or "the number we called",
         sender=SENDER,
         business=business,
         site=SITE,
         help=HELP_EMAIL,
-        code=code or PROMO_CODE,
+        prices=price_lines(code),
         known=known(trade, ad),
-        **{key(k): price for k, (_, price) in PACKAGES.items()},
-        **{"f_" + key(k): full for k, (_, full) in FULL.items()},
     )
 
 

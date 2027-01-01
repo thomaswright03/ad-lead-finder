@@ -497,7 +497,7 @@ There is no `.env` file to keep. "Required" means that part does nothing without
 | `TEXT_COMPANY` | Company name in texts (default Wright AI Solutions). |
 | `TEXT_SENDER` | Who signs texts when the lead has no caller (default Thomas with Wright AI Solutions). |
 | `TEXT_SITE` | The only website a bot text may link to (default wrightaisolutions.org). |
-| `TEXT_PRICE` | How the price is written in texts (default the lowest promo price with the code). |
+| `TEXT_PRICE` | How the price is written in texts (default the lowest website price). |
 | `ADMIN_USER`, `ADMIN_PASSWORD` | Sign-in for `/admin`. Without both it stays closed. |
 | `ADMIN_STATUS_TOKEN` | Lets a monitor, or the other app, read `/admin/status.json`. The same value in both apps, at least 16 characters (a shorter one is refused; Settings and `/admin` say so). |
 | `CRON_SECRET` | Optional. Vercel sends it with the daily watchdog cron; set it so nobody else can trigger it. |

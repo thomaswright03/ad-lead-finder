@@ -18,11 +18,11 @@ test('email addresses are cleaned and checked', () => {
   for (const bad of ['', 'owner', 'owner@', 'owner@ace', 'a b@c.com']) assert.ok(!isEmail(bad), bad);
 });
 
-test('the email scripts are filled in with the business, the problem, the code and the sender', () => {
+test('the email scripts are filled in with the business, the problem, the website price and the sender', () => {
   const [first, second] = filledEmails(lead, 'MIKE10', 'Mike');
   assert.equal(first.subject, 'The flyers we talked about, Ace Fence');
   assert.ok(first.text.includes("There isn't an offer in it"));
-  assert.ok(first.text.includes('MIKE10'));
+  assert.ok(first.text.includes('Price: $42.99.') && !/promo|MIKE10/i.test(first.text));
   assert.ok(first.text.includes('https://wrightaisolutions.org'));
   assert.ok(first.text.endsWith('Mike\nWright AI Solutions'));
   assert.ok(!/\{\w+\}/.test(first.text + first.subject + second.text + second.subject), 'no blanks left');

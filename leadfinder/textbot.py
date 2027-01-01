@@ -54,11 +54,13 @@ from .botprompts import (
     FACTS,
     FB_AD,
     FIRST_ANSWER,
+    FULL_PRICES,
     HANDOFF_CHECK,
     HEADLINE_NAME,
     INTRO_EXAMPLES,
     MAPS_LEAD,
     NO_ANSWER_ORDER,
+    PROMO_PRICES,
     REVIEW,
     SYSTEM,
     TEXT_2_EXAMPLES,
@@ -84,13 +86,13 @@ from .pins import describe as pins
 log = logging.getLogger(__name__)
 
 # The one price list (prices.json at the top of the repository, Thomas's prices written out in
-# full, never computed). The site shows the full prices and no code; the promo code, given only to
-# businesses we contact, gives the "promo" prices (site/lib/promo.js checks it, web/lib/templates.js
-# hands it out). Copies of the same file are read by the site and the calling app.
+# full, never computed). The bot sells at the full prices, the same as the website (Thomas, 2026-12-31).
+# The promo code gives the "promo" prices (site/lib/promo.js checks it); a person sends a pay link with
+# it from the calling app when a business needs it (web/lib/promoLink.js). Copies of the same file are read by the site and the calling app.
 PRICE_LIST = json.loads((Path(__file__).resolve().parent.parent / "prices.json").read_text())
 PROMO_CODE = (os.environ.get("PROMO_CODE") or PRICE_LIST["promo"]["code"]).strip().upper()
-LOWEST = min(p["promo"] for p in PRICE_LIST["packages"] if p["tier"] != "quality")  # Quality not sold since Dec 17
-PRICE = os.environ.get("TEXT_PRICE", f"${LOWEST:.2f} with promo code {PROMO_CODE}")
+LOWEST = min(p["full"] for p in PRICE_LIST["packages"] if p["tier"] != "quality")  # Quality not sold since Dec 17
+PRICE = os.environ.get("TEXT_PRICE", f"${LOWEST:.2f}")
 SITE = os.environ.get("TEXT_SITE", "wrightaisolutions.org")
 SENDER = os.environ.get("TEXT_SENDER", "Thomas with Wright AI Solutions")
 MAX_OPENERS = 25  # per run, so a big import goes out in paced batches
@@ -106,9 +108,27 @@ MAX_LEN = 320  # two text segments
 # What can be ordered: id -> (name, full price), from prices.json (PACKAGES in site/lib/site.js reads the same).
 FULL = {p["id"]: (p["name"], f"{p['full']:.2f}") for p in PRICE_LIST["packages"]}
 
-# What a lead pays when ordering by text: everyone the bot talks to was contacted by us, so the
-# promo code is already theirs. id -> (name, price with the code), written out in prices.json.
+# The prices with the promo code, for a lead who was already given it (code_for). id -> (name, price).
 PACKAGES = {p["id"]: (p["name"], f"{p['promo']:.2f}") for p in PRICE_LIST["packages"]}
+
+
+def price_of(package: str, code: str | None = None) -> tuple[str, str]:
+    """(name, price) of a package: the website price, or the promo price when this lead has a code."""
+    return (PACKAGES if code else FULL)[package]
+
+
+def price_lines(code: str | None = None) -> str:
+    """The price part of what the bot is told: website prices, or the promo ones with a code."""
+    key = lambda k: k.replace("-", "")  # noqa: E731
+    return (PROMO_PRICES if code else FULL_PRICES).format(
+        site=SITE,
+        sender=SENDER,
+        code=code,
+        percent=f"{PRICE_LIST['promo']['percent']:g}",
+        **{key(k): price for k, (_, price) in PACKAGES.items()},
+        **{"f_" + key(k): full for k, (_, full) in FULL.items()},
+    )
+
 
 # Packages no longer sold (Quality, Thomas 2026-12-17), and what an order for one becomes. They stay in
 # prices.json (and PACKAGES) so orders placed before still read and pay at their own price.
@@ -128,7 +148,7 @@ HELP_EMAIL = os.environ.get("TEXT_HELP_EMAIL") or "admin@wright-ai-solutions.com
 USUAL_WAIT = f"Flyers usually arrive in 2 to 15 minutes. If you haven't received yours by then, please reach out to our help team at {HELP_EMAIL} and we'll be sure to take your inquiry."
 # The first texts (Thomas, 2026-12-07). A business says yes to texts on a call and is tagged
 # ai-outreach-eligible. Text 1 only asks if it is them. When they answer, the app sends text 2: who
-# we are, the examples and the promo code (afterHello in web/lib/consentWords.js; after_hello here
+# we are and the examples (afterHello in web/lib/consentWords.js; after_hello here
 # is the same text with no person's name). Nothing else goes out until they answer text 1.
 HELLO = "Hey is this {business} or the owner of {business}?"
 
@@ -350,18 +370,14 @@ def examples_for(campaign: str | None, intro: bool, two: bool) -> str:
 
 
 def facts(code: str | None = None, intro: bool = False, two: bool = False, campaign: str | None = None) -> str:
-    """code: the promo code this lead was given (the own code of the person whose lead it is).
+    """code: the promo code, only for a lead who was already given the promo price (code_for).
     intro: their first text was the owner's "I know them" intro with three Animated examples.
     two: they were texted before December 11 and got the older two examples (a picture and a video)."""
-    key = lambda k: k.replace("-", "")
     return FACTS.format(
         site=SITE,
-        code=code or PROMO_CODE,
-        percent=PROMO_PERCENT,
+        prices=price_lines(code),
         help=HELP_EMAIL,
         examples=examples_for(campaign, intro, two).format(sender=SENDER, site=SITE),
-        **{key(k): price for k, (_, price) in PACKAGES.items()},
-        **{"f_" + key(k): full for k, (_, full) in FULL.items()},
     )
 
 
@@ -958,11 +974,9 @@ def instructions(
         site=SITE,
         facts=facts(code, intro=intro, two=two, campaign=campaign),
         known=known(trade, ad, phone),
-        code=code or PROMO_CODE,
-        percent=PROMO_PERCENT,
     )
     if campaign in SAMPLES_CAMPAIGNS:  # this campaign's own rules go last, so they win
-        system += AD3_RULES.format(animated=PACKAGES["animated"][1], percent=PROMO_PERCENT)
+        system += AD3_RULES.format(animated=price_of("animated", code)[1])
     if headline:
         system += HEADLINE_NAME.format(business=business)
     if maps:
@@ -1058,6 +1072,8 @@ def ask_claude(
     prompt = f"Conversation so far:\n{transcript(texts)}\n\nWrite the output now for their most recent message."
     warm = intro and warming(texts)
     system = system or instructions(business, code, trade, ad, intro, two=got_two(texts), phone=phone, warm=warm, campaign=campaign, headline=headline, maps=maps)
+    if examples and not code:
+        examples = [{**e, "before": [(d, at_full_price(str(b))) for d, b in e["before"]], "bot": at_full_price(e["bot"]), "mine": at_full_price(e["mine"])} for e in examples]
     system = with_training(system, examples, warm=warm, spanish=is_spanish(" ".join(b for d, b in texts if d == "in")))
     # Their own ad counts as their words: a price or deal it states may be said back to them (Needs you,
     # 2026-12-15: "price $80 is not on the price list" was the massage price in their own ad).
@@ -1065,7 +1081,14 @@ def ask_claude(
     out = claude(prompt, system, **kw)
     if out is None:
         return Reply(handoff=COULD_NOT_RUN)
-    r = read_reply(out, theirs, business)
+
+    def read(raw: str, trim: bool = False) -> Reply:
+        got = read_reply(raw, theirs, business, trim=trim)
+        if got.text and not code and (gave_promo(got.text) or OUR_PERCENT_OFF.search(got.text)) and not any(gave_promo(b) or OUR_PERCENT_OFF.search(b) for b in theirs):
+            return Reply(handoff=f"{BLOCKED}the promo price is not offered to this business; the price is ${FULL['animated'][1]}")
+        return got
+
+    r = read(out)
     r.raw = out.strip()
     if (r.handoff or "").startswith(BLOCKED):
         # Our own check refused the draft. That is the bot's mistake, not a reason for a person (Thomas,
@@ -1083,10 +1106,10 @@ def ask_claude(
         )
         if again is not None:
             # Two questions a second time: the text goes out cut after its first question.
-            r = read_reply(again, theirs, business, trim=True)
+            r = read(again, trim=True)
             r.raw = f"{out.strip()}\n(asked again, because the draft was blocked: {why})\n{again.strip()}"
         elif why == MANY_QUESTIONS:
-            r = read_reply(out, theirs, business, trim=True)
+            r = read(out, trim=True)
             r.raw = out.strip()
     if r.handoff == NO_ANSWER:
         # A good answer written without its tags must not stall an order: it is asked for once more.
@@ -1099,7 +1122,7 @@ def ask_claude(
             **kw,
         )
         if again is not None:
-            r = read_reply(again, theirs, business)
+            r = read(again)
             r.raw = f"{out.strip()}\n(asked again, because the output form was missing)\n{again.strip()}"
     return r
 
@@ -1129,29 +1152,30 @@ GUARANTEE_3_ES = "Pague hoy y los tiene en su correo en menos de una hora, o le 
 
 def order_text(business: str, order: dict, order_id: str, code: str | None = None, spanish: bool = False, guarantee: bool = False) -> str:
     """The text that goes out once an order is taken: what, how much, and where to pay. Short, with no
-    code and no tax (Thomas, 2026-12-11): the pay page shows the tax before they pay, and the promo
-    (the person's own code too, ``code``) is already on the order. Thomas's wording. ``guarantee``: the
+    code and no tax (Thomas, 2026-12-11): the pay page shows the tax before they pay. The website price,
+    or the promo price for a lead who was already given it (``code``). Thomas's wording. ``guarantee``: the
     order is their own sample flyer as they saw it, so the one-hour promise goes with it (GUARANTEE)."""
-    name, price = PACKAGES[order["package"]]
+    name, price = price_of(order["package"], code)
+    off, off_es = (f" ({PROMO_PERCENT}% off)", f" ({PROMO_PERCENT}% de descuento)") if code else ("", "")
     three = order["package"].endswith("-3")
     business = (order.get("businessName") or "").strip() or business  # the name they gave for the flyer, when they gave one
     if guarantee and spanish:
         return (
             f"{'Sus volantes están hechos y listos' if three else 'Su volante está hecho y listo'}: {name} para {short_name(business, 60)}, "
-            f"${price} ({PROMO_PERCENT}% de descuento). {'Van' if three else 'Va'} a {order['email']}. {GUARANTEE_3_ES if three else GUARANTEE_ES}: {pay_link(order_id)}"
+            f"${price}{off_es}. {'Van' if three else 'Va'} a {order['email']}. {GUARANTEE_3_ES if three else GUARANTEE_ES}: {pay_link(order_id)}"
         )
     if guarantee:
         return (
-            f"{'Your flyers are' if three else 'Your flyer is'} made and ready to go: {name} for {short_name(business, 60)}, ${price} ({PROMO_PERCENT}% off). "
+            f"{'Your flyers are' if three else 'Your flyer is'} made and ready to go: {name} for {short_name(business, 60)}, ${price}{off}. "
             f"{'They go' if three else 'It goes'} to {order['email']}. {GUARANTEE_3 if three else GUARANTEE}: {pay_link(order_id)}"
         )
     if spanish:
         return (
             f"{'Sus volantes están hechos y listos' if three else 'Su volante está hecho y listo'}: {name} para {short_name(business, 60)}, "
-            f"${price} ({PROMO_PERCENT}% de descuento). Pague aquí y {'se los enviamos' if three else 'se lo enviamos'} a {order['email']} enseguida: {pay_link(order_id)}"
+            f"${price}{off_es}. Pague aquí y {'se los enviamos' if three else 'se lo enviamos'} a {order['email']} enseguida: {pay_link(order_id)}"
         )
     return (
-        f"{'Your flyers are' if three else 'Your flyer is'} made and ready to go: {name} for {short_name(business, 60)}, ${price} ({PROMO_PERCENT}% off). "
+        f"{'Your flyers are' if three else 'Your flyer is'} made and ready to go: {name} for {short_name(business, 60)}, ${price}{off}. "
         f"Pay here and we'll email {'them' if three else 'it'} to {order['email']} right away: {pay_link(order_id)}"
     )
 
@@ -1170,8 +1194,8 @@ def paid_text(email: str, package: str = "", spanish: bool = False) -> str:
 
 
 def order_summary(order: dict, order_id: str, code: str | None = None) -> str:
-    name, price = PACKAGES[order["package"]]
-    parts = [f"{name}, ${price} with promo code {code or PROMO_CODE}", f"advertises: {order['service']}"]
+    name, price = price_of(order["package"], code)
+    parts = [f"{name}, ${price}" + (f" with promo code {code}" if code else ""), f"advertises: {order['service']}"]
     parts += [
         f"{label}: {order[key]}"
         for label, key in (("price to show", "priceInfo"), ("deal", "deal"), ("website", "website"), ("phone on flyer", "flyerPhone"), ("notes", "notes"))
@@ -1576,8 +1600,37 @@ def sent_marker(pictures) -> str:
 
 
 def code_for(db, lead_id: int) -> str | None:
-    """The promo code this lead's texts carry: the own code of the person whose lead it is
-    (codeForLead in web/lib/people.js), or None for the usual one."""
+    """The promo code this lead pays with, or None for the website price, which is what everyone is sold
+    at (Thomas, 2026-12-31). Only a lead one of our own texts or emails already gave the promo price (or
+    the code) to keeps it: the bot before that day, or a person since. The code is the own one of the
+    person whose lead it is, else the usual one."""
+    own = own_code(db, lead_id)
+    said = db.execute(
+        """select body from texts where lead_id = %s and direction = 'out'
+           union all select body from emails where lead_id = %s and direction = 'out' and status = 'sent'""",
+        (lead_id, lead_id),
+    ).fetchall()
+    return (own or PROMO_CODE) if any(gave_promo(b, own) for (b,) in said) else None
+
+
+PROMO_AMOUNTS = {price for _, price in PACKAGES.values()}
+
+
+def gave_promo(text: str | None, own: str | None = None) -> bool:
+    """True when this text of ours quotes a promo price or names the promo code."""
+    words = set(re.findall(r"[A-Z0-9]+", (text or "").upper()))
+    return bool(PROMO_AMOUNTS & {a.rstrip(".") for a in MONEY.findall(text or "")} or words & {PROMO_CODE, own or PROMO_CODE})
+
+
+def at_full_price(text: str) -> str:
+    """One of our older texts with the website price in place of the promo one (the Training examples)."""
+    for k, (_, promo) in PACKAGES.items():
+        text = text.replace(f"${promo}", f"${FULL[k][1]}")
+    return re.sub(r",? ?(?:that's |which is )?(?:with |\()?" + OUR_PERCENT_OFF.pattern + r"\)?", "", text, flags=re.I)
+
+
+def own_code(db, lead_id: int) -> str | None:
+    """The own promo code of the partner whose lead it is (codeOf in web/lib/people.js), or None."""
     try:
         row = db.execute(
             """select upper(p.code) from leads l join people p on p.key = lower(l.owner)
@@ -1672,7 +1725,7 @@ def make_order(db, lead_id: int, order: dict, *, download=None, code: str | None
     ``samples``: the sample flyers it is bought as (bought_samples); the flyer run delivers those unstamped."""
     business, phone, city, ad_url = db.execute("select business, phone, city, ad_image_url from leads where id = %s", (lead_id,)).fetchone()
     oid = new_order_id()
-    name, price = PACKAGES[order["package"]]
+    name, price = price_of(order["package"], code)
     data = {
         "id": oid,
         "createdAt": datetime.now(UTC).isoformat(timespec="seconds"),
@@ -1695,7 +1748,7 @@ def make_order(db, lead_id: int, order: dict, *, download=None, code: str | None
         "notes": order["notes"],
         # The animation they picked from the example videos, as on the website's order form.
         "styles": order.get("styles", []),
-        "promo": code or PROMO_CODE,
+        "promo": code or "",
         "status": "unpaid",
         "source": source,
         "leadId": str(lead_id),

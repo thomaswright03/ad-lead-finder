@@ -60,6 +60,11 @@ test('call card: "Wants to buy now" saves the order and shows the pay link until
   const form = page.locator('form.cc-buy');
   await form.locator('.cc-pkg', { hasText: 'Animated flyer' }).first().click();
   await form.locator('input[name=email]').fill('owner@e2e-business.example');
+  // Website prices, unless the promo price is ticked.
+  await expect(form.locator('.cc-pkg').first()).toContainText('$42.99');
+  await form.getByLabel(/Give them the promo price/).check();
+  await expect(form.locator('.cc-pkg').first()).toContainText('$25.79');
+  await form.getByLabel(/Give them the promo price/).uncheck();
   await form.locator('input[name=notes]').fill('card 4242 4242 4242 4242');
   await form.getByRole('button', { name: 'Create pay link' }).click();
   await expect(form.getByRole('alert')).toContainText('card number');
@@ -75,13 +80,49 @@ test('call card: "Wants to buy now" saves the order and shows the pay link until
   try {
     const [order] = await sql`select status, data from orders where data->>'business' = ${first}`;
     expect(order.status).toBe('unpaid');
-    expect([order.data.source, order.data.package, order.data.email, order.data.promo]).toEqual(['call', 'animated', 'owner@e2e-business.example', 'FLYER40']);
+    expect([order.data.source, order.data.package, order.data.email, order.data.promo]).toEqual(['call', 'animated', 'owner@e2e-business.example', '']);
     await done.getByRole('button', { name: 'Done' }).click();
     await expect(page.locator('article.lead h2')).not.toHaveText(first, { timeout: 15_000 });
     const [lead] =
       await sql`select status, (select count(*)::int from lead_tags t where t.lead_id = l.id and t.tag = 'ai-order-link-sent') as tagged from leads l where business = ${first}`;
     expect([lead.status, lead.tagged]).toEqual(['interested', 1]);
   } finally {
+    await sql.end();
+  }
+});
+
+test('an unpaid order at the website price can be given the promo price from Messages', async ({ page }) => {
+  const sql = db();
+  const id = `20261231-${'ab'.repeat(16)}`;
+  try {
+    const [lead] = await sql`insert into leads (page_id, business, kind, phone, status) values ('e2e-promo', 'Promo Pools', 'call', '602-555-0199', 'interested') returning id`;
+    await sql`insert into texts (lead_id, phone, direction, body) values (${lead.id}, '6025550199', 'in', 'thats a lot, can you do better?')`;
+    await sql`insert into lead_tags (lead_id, tag) values (${lead.id}, 'ai-order-link-sent')`;
+    const data = {
+      id,
+      package: 'animated',
+      price: 42.99,
+      fullPrice: 42.99,
+      promo: '',
+      business: 'Promo Pools',
+      email: 'pat@e2e.example',
+      service: 'Pools',
+      leadId: String(lead.id),
+      source: 'text',
+    };
+    await sql`insert into orders (id, status, data) values (${id}, 'unpaid', ${sql.json(data)})`;
+    await signIn(page);
+    await page.goto(`${WEB}/texts?c=6025550199`);
+    const box = page.locator('form.promo-link');
+    await expect(box).toContainText('Not paid yet: Animated flyer, $42.99');
+    await box.getByRole('button', { name: 'Text them the promo price, $25.79' }).click();
+    await expect(box.getByRole('alert')).toContainText('at the promo price now, but the text did not go out'); // no texting service in these tests
+    await expect(box).toContainText('$25.79 (promo price)');
+    await page.goto(`${SITE}/pay/${id}`);
+    await expect(page.locator('dl.pay-rows').first()).toContainText('$25.79');
+  } finally {
+    await sql`delete from orders where id = ${id}`;
+    await sql`delete from leads where page_id = 'e2e-promo'`;
     await sql.end();
   }
 });

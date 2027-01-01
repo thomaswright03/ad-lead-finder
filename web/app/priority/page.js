@@ -16,7 +16,7 @@ import { acting, salesAway, seenLevel } from '@/lib/access';
 import { lastFollowDay } from '@/lib/accessRules';
 import { requireAuth, who } from '@/lib/auth';
 import { botMode } from '@/lib/bot';
-import { CALL_PACKAGES } from '@/lib/callOrder';
+import { orderChoices } from '@/lib/callOrder';
 import { reminderPhone, remindersOn } from '@/lib/callBackText';
 import { showPhone } from '@/lib/profileRules';
 import { TZ, fmtDate, leadCols, sql, today } from '@/lib/db';
@@ -252,7 +252,7 @@ export default async function PriorityPage({ searchParams }) {
                     email,
                     service: lead.trade || '',
                     code,
-                    packages: [...CALL_PACKAGES].sort((a, b) => a.qty - b.qty).map((p) => ({ id: p.id, name: p.name, price: p.price, qty: p.qty })),
+                    packages: orderChoices(),
                     samples,
                     picked: samples.length ? guessPick(msgs) : null,
                     owner,

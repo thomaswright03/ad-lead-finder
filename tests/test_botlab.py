@@ -129,7 +129,7 @@ ORDER = '<order>{"package": "animated", "service": "pool cleaning", "priceInfo":
 def test_an_order_gets_the_fixed_pay_link_text_and_then_a_paid_confirmation():
     l = lab(reply=ORDER)
     l.say("amy@falconpools.com")
-    assert "$25.79" in outs(l)[-1] and f"{tb.SITE}/pay/" in outs(l)[-1] and "ai-order-link-sent" in l.tags
+    assert "$42.99" in outs(l)[-1] and f"{tb.SITE}/pay/" in outs(l)[-1] and "ai-order-link-sent" in l.tags
     assert l.state()["order"]["paid"] is False
     l.pay()
     assert outs(l)[-1] == tb.paid_text("amy@falconpools.com") and "ai-order-placed" in l.tags

@@ -749,7 +749,7 @@ export function disallowedLinks(text, business = '') {
 // ---------------------------------------------------------------------------
 
 /** The service's real prices. The bot may write these dollar amounts and no others. */
-// Full prices (the site) and the prices with the promo code, which is what leads are quoted. Both come
+// Full prices (the site, and what leads are quoted) and the prices with the promo code. Both come
 // from the one price list (prices.json, copied into lib/prices.js).
 /** Our own promo said as a percent ("we're doing 40% off", Thomas 2026-12-11): exactly the promo's
  *  percent off, nothing else, in English or Spanish. The same in leadfinder/textbot.py. */

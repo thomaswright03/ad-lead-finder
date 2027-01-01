@@ -167,6 +167,14 @@
 .inbox-info .phone-signup {
   margin: var(--space-3) 0;
 }
+.inbox-info .promo-link {
+  display: grid;
+  gap: var(--space-2);
+  margin: var(--space-3) 0;
+}
+.inbox-info .promo-link p {
+  margin: 0;
+}
 .inbox-info .phone-signup-form .cc-buy {
   margin: var(--space-3) 0;
   padding: var(--space-4);

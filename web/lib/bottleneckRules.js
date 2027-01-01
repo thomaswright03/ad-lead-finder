@@ -3,7 +3,7 @@
 import { PRICE_LIST } from './prices.js';
 
 /** The starting guesses. They are placeholders until real numbers are typed in. */
-export const START = { leads: 20, texts: 20, perSale: 25, price: PRICE_LIST.packages[0].promo, goal: 10000 };
+export const START = { leads: 20, texts: 20, perSale: 25, price: (PRICE_LIST.packages.find((p) => p.id === 'animated') || PRICE_LIST.packages[0]).full, goal: 10000 };
 
 /** What each number may be: [least, most on the slider, step]. A typed number may go past the slider. */
 export const LIMITS = { leads: [1, 300, 1], texts: [1, 300, 1], perSale: [1, 200, 0.5], price: [5, 300, 1], goal: [500, 50000, 500] };

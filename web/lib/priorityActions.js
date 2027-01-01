@@ -207,7 +207,7 @@ export async function sendPayLinkNow(_prev, form) {
   }
   if (how === 'email') {
     const pkg = callPackage(data.package);
-    const sent = await mailCustomer(payLinkMail(data, { number: o.number, link, name: pkg.name, price: pkg.price, full: pkg.full }));
+    const sent = await mailCustomer(payLinkMail(data, { number: o.number, link, name: pkg.name }));
     if (!sent) return { error: `The email to ${data.email} did not go out. Copy the link and send it yourself.` };
     await addTag(leadId, 'ai-order-link-sent', { by });
     await personSteppedIn(leadId, by, 'emailed');

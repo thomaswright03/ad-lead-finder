@@ -263,9 +263,9 @@ export default async function Settings({ searchParams }) {
           <h2>Email scripts</h2>
           <p className="muted">
             The emails your salespeople send. Only you can change them here. &quot;Requested an email&quot; on a call sends script 1 by itself, exactly as written below. These fill
-            themselves in: <code>{'{business}'}</code> the business name, <code>{'{problem}'}</code> what is wrong with their ad, <code>{'{price}'}</code> the price with the
-            caller&apos;s promo code, <code>{'{site}'}</code> the website, <code>{'{name}'}</code> the person sending it. Your business name, mailing address and an unsubscribe
-            link are added at the bottom of every email.
+            themselves in: <code>{'{business}'}</code> the business name, <code>{'{problem}'}</code> what is wrong with their ad, <code>{'{price}'}</code> the website price,{' '}
+            <code>{'{site}'}</code> the website, <code>{'{name}'}</code> the person sending it. Your business name, mailing address and an unsubscribe link are added at the bottom
+            of every email.
           </p>
           <form action={emailScriptsAction}>
             {scripts.map((/** @type {{ id: string, name: string, subject: string, text: string, changed: boolean }} */ t) => (

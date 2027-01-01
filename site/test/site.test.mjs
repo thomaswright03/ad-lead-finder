@@ -676,3 +676,10 @@ test('the SMS program page shows both opt-in paths with every disclosure carrier
   const terms = await readFile(new URL('../app/terms/page.js', import.meta.url), 'utf8');
   for (const words of [/\{SMS_PROGRAM\}/, /Message frequency varies/, /Message and data rates may apply/, /reply STOP/, /reply HELP/]) assert.match(terms, words);
 });
+
+test("an open card page is used again only while it charges the order's price", async () => {
+  const { samePrice } = await import('../lib/stripe.js');
+  assert.equal(samePrice({ amount_subtotal: 4299 }, { price: 42.99 }), true);
+  assert.equal(samePrice({ amount_subtotal: 4299 }, { price: 25.79 }), false); // the promo price was put on it since
+  assert.equal(samePrice({}, { price: 25.79 }), true);
+});

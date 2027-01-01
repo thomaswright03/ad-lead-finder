@@ -2,13 +2,13 @@ import { PRICE_LIST } from './prices.js';
 
 // The opening texts, from Thomas's four scripts. {business} and {problem} are filled in per lead.
 // Change the price or the wording here; nothing else needs to change.
-// The promo code handed to the businesses you contact. The site shows the full prices and no code;
-// the same code is checked by the site (site/lib/promo.js) and used by the bot (leadfinder/textbot.py).
+// The promo code. Everyone is sold at the website price (Thomas, 2026-12-31); the code goes only on a pay
+// link a person sends at the promo price. The site checks it too (site/lib/promo.js).
 export const CODE = (process.env.PROMO_CODE || PRICE_LIST.promo.code).trim().toUpperCase();
-/** The lowest price with the promo code, from the one price list (prices.json). */
+/** The lowest website price, from the one price list (prices.json). */
 // The lowest price still sold: Quality is not sold since 2026-12-17 (Thomas), so it is the Animated flyer.
-export const LOWEST = Math.min(...PRICE_LIST.packages.filter((p) => p.tier !== 'quality').map((p) => p.promo)).toFixed(2);
-const PRICE = process.env.TEXT_PRICE || `$${LOWEST} with promo code ${CODE}`;
+export const LOWEST = Math.min(...PRICE_LIST.packages.filter((p) => p.tier !== 'quality').map((p) => p.full)).toFixed(2);
+const PRICE = process.env.TEXT_PRICE || `$${LOWEST}`;
 export const SITE = process.env.TEXT_SITE || 'wrightaisolutions.org';
 
 export const TEMPLATES = [

@@ -273,6 +273,7 @@ export async function buyNow(_prev, form) {
   const values = Object.fromEntries(['package', 'email', 'service', 'priceInfo', 'deal', 'notes', 'sample'].map((k) => [k, String(form.get(k) || '')]));
   const wantsEmail = form.get('email_link') === 'yes'; // "Send via email too"
   values.email_link = wantsEmail ? 'yes' : 'no';
+  const promo = form.get('promo') === 'yes'; // the promo price, ticked by the person taking the order; else the website price
   // "Signed up on the phone" on the Messages page (lib/phoneSignup.js): owner and partners only.
   const phoneSignup = form.get('phone_signup') === 'yes';
   // Priority Leads' changed flyers (Thomas, 2026-12-17): the pay link is made by itself when the change is
@@ -320,9 +321,9 @@ export async function buyNow(_prev, form) {
   // Pressed twice: the order made a moment ago is shown again instead of a second one.
   const [recent] = await sql`select id, number, data from orders
     where data->>'leadId' = ${String(id)} and data->>'source' = 'call' and status = 'unpaid'
-      and data->>'package' = ${read.order.package} and data->>'email' = ${read.order.email}
+      and (coalesce(data->>'promo', '') <> '') = ${promo} and data->>'package' = ${read.order.package} and data->>'email' = ${read.order.email}
       and created_at > now() - interval '2 minutes' order by created_at desc limit 1`;
-  const data = recent?.data || callOrderData({ id: newOrderId(), lead, order: read.order, code: await codeOf(by), by });
+  const data = recent?.data || callOrderData({ id: newOrderId(), lead, order: read.order, promo, code: promo ? await codeOf(by) : null, by });
   if (!recent && phoneSignup) {
     data.phoneSignup = true;
     // The flyer run delivers these samples unstamped instead of making new ones (leadfinder/orders.py from_samples).
@@ -346,7 +347,7 @@ export async function buyNow(_prev, form) {
     later,
     order: orderNo(number, data.id),
     name: pkg.name,
-    price: pkg.price,
+    price: Number(data.price).toFixed(2),
     code: data.promo,
     email: data.email,
     phone: lead.phone,
@@ -369,7 +370,7 @@ export async function buyNow(_prev, form) {
   result.texted = Boolean(res.ok);
   result.textError = res.ok ? '' : String(res.error || 'The text was not sent.');
   // By email too when the box is ticked, and whenever the text could not go out, so they always get it.
-  if (wantsEmail || !result.texted) result.emailed = await mailCustomer(payLinkMail(data, { number, link, name: pkg.name, price: pkg.price, full: pkg.full }));
+  if (wantsEmail || !result.texted) result.emailed = await mailCustomer(payLinkMail(data, { number, link, name: pkg.name }));
   const emailed = Boolean(result.emailed);
   const summary = callOrderSummary(data, number);
   const sentHow = [

@@ -106,7 +106,7 @@ def test_claude_runs_with_no_tools():
 
     class R:
         returncode = 0
-        stdout = "<text>It starts at $19.19.</text>"
+        stdout = "<text>It starts at $42.99.</text>"
         stderr = ""
 
     def run(cmd, **kw):
@@ -114,7 +114,7 @@ def test_claude_runs_with_no_tools():
         return R()
 
     r = tb.ask_claude("Ace Fence", [("out", "hi"), ("in", "price?")], run=run)
-    assert r.text == "It starts at $19.19."
+    assert r.text == "It starts at $42.99."
     i = seen["cmd"].index("--tools")
     assert seen["cmd"][i + 1] == ""
 
@@ -226,7 +226,7 @@ def test_the_bot_uses_the_one_price_list():
     assert {k: v[1] for k, v in tb.FULL.items()} == {"quality": "31.99", "quality-3": "64.99", "animated": "42.99", "animated-3": "86.99"}
     assert {k: v[1] for k, v in tb.PACKAGES.items()} == {"quality": "19.19", "quality-3": "38.99", "animated": "25.79", "animated-3": "52.19"}
     assert tb.PRICES == {p for _, p in tb.FULL.values()} | {p for _, p in tb.PACKAGES.values()}
-    assert tb.PROMO_CODE == "FLYER40" and tb.PRICE.startswith("$25.79 with promo code")
+    assert tb.PROMO_CODE == "FLYER40" and tb.PRICE == "$42.99"
 
 
 def test_reading_an_order():
@@ -242,15 +242,18 @@ def test_reading_an_order():
 def test_the_order_text_is_fixed_wording_with_our_price_and_our_link():
     order = tb.read_reply(f"<order>{GOOD_ORDER}</order>").order
     text = tb.order_text("Ace Fence", order, "20261207-ab12cd34")
-    assert "Your flyer is made and ready to go: Animated flyer for Ace Fence, $25.79 (40% off). Pay here and we'll email it to" in text
+    assert "Your flyer is made and ready to go: Animated flyer for Ace Fence, $42.99. Pay here and we'll email it to" in text
     assert f"{tb.SITE}/pay/20261207-ab12cd34" in text and "bob@acefence.com" in text
     assert len(text) <= tb.MAX_LEN and tb.problem(text) is None
     assert tb.problem(tb.paid_text("bob@acefence.com")) is None
     # The price always comes from the list, whatever the bot was told.
-    assert "$52.19" in tb.order_text("Ace", {**order, "package": "animated-3"}, "x")
+    assert "$86.99" in tb.order_text("Ace", {**order, "package": "animated-3"}, "x") and "off" not in text
+    # Only for a lead who was already given the promo price (code_for).
+    assert "$25.79 (40% off). Pay here" in tb.order_text("Ace", order, "x", "FLYER40") and "$52.19 (40% off)" in tb.order_text("Ace", {**order, "package": "animated-3"}, "x", "FLYER40")
     # No code and no tax in the text (Thomas, 2026-12-11): the pay page shows the tax before they pay.
     assert "promo code" not in text and "tax" not in text and "FLYER40" not in text
-    assert "(40% de descuento). Pague aquí" in tb.order_text("Ace", order, "x", spanish=True)
+    assert "$42.99. Pague aquí" in tb.order_text("Ace", order, "x", spanish=True)
+    assert "(40% de descuento). Pague aquí" in tb.order_text("Ace", order, "x", "FLYER40", spanish=True)
 
 
 def test_an_email_address_is_not_a_link():
@@ -292,7 +295,9 @@ def test_an_order_is_saved_the_way_the_website_saves_one():
     saved = db.orders[oid]
     assert re.fullmatch(r"[0-9a-f-]+", oid)  # the site only opens ids like this
     assert saved["status"] == "unpaid" and saved["source"] == "text" and saved["leadId"] == "7"
-    assert saved["price"] == 25.79 and saved["fullPrice"] == 42.99 and saved["promo"] == "FLYER40" and saved["business"] == "Ace Fence" and saved["area"] == "Phoenix"
+    promo = db.orders[tb.make_order(db, 7, order, download=lambda url: None, code="FLYER40")]
+    assert promo["price"] == 25.79 and promo["fullPrice"] == 42.99 and promo["promo"] == "FLYER40"
+    assert saved["price"] == 42.99 and saved["fullPrice"] == 42.99 and saved["promo"] == "" and saved["business"] == "Ace Fence" and saved["area"] == "Phoenix"
     assert saved["photoFiles"] == ["1.png"] and saved["adFiles"] == ["1.jpg"]
     assert ("photo", "1.png", "image/png") in db.files and ("ad", "1.jpg", "image/jpeg") in db.files
     # An ad that can no longer be downloaded does not stop the order.
@@ -368,7 +373,8 @@ def test_a_persons_own_promo_code_replaces_the_usual_one_everywhere_the_bot_uses
     assert "with promo code MIKE40" in tb.order_summary(order, "x", "MIKE40")
     told = tb.instructions("Ace Fence", "MIKE40")
     assert "MIKE40" in told and tb.PROMO_CODE not in told
-    assert tb.PROMO_CODE in tb.instructions("Ace Fence")
+    usual = tb.instructions("Ace Fence")
+    assert tb.PROMO_CODE not in usual and "$25.79" not in usual and "40%" not in usual and "$42.99 (3 for $86.99)" in usual
 
 
 def test_the_bot_is_told_which_pictures_went_out():
@@ -452,14 +458,14 @@ def test_the_last_question_has_no_price_and_names_the_promo_code():
     assert "OUR PRICE COMES DEAD LAST, AND NOT FROM YOU" in told
     # Thomas, 2026-12-11: no code by name, "40% off" instead, and an easy yes for the one they picked.
     assert "are you good with the 1 animated flyer, or do you want 3 different ones?" in told and "doing 40% off right now" not in told
-    # Thomas, 2026-12-11 4:09 PM: the 40% off is shown only with the price, in the pay-link text.
-    assert "Do not mention the 40% off here" in told
+    # Thomas, 2026-12-31: sold at the website price; a lower price is a person's to give.
+    assert 'hand off\n  with the reason "asked for a lower price"' in told
     assert "give the code MIKE40 to type" in tb.instructions("Ace Fence", "MIKE40")
     assert "with both prices" not in told and "if they\nask what something costs, answer in one line" in told
 
 
 def test_an_answer_without_its_tags_is_asked_for_once_more(monkeypatch):
-    plain = "Thanks. Last thing: one Animated flyer or the 3-pack? And we'll be sure to use your promo code FLYER40."
+    plain = "Thanks. Last thing: one Animated flyer or the 3-pack?"
     answers = [plain, f"<text>{plain}</text>"]
     prompts = []
 
@@ -556,7 +562,7 @@ def test_a_text_order_keeps_the_website_and_the_phone_choice():
 def test_the_bot_never_calls_our_price_a_sale_but_may_repeat_their_own():
     assert tb.problem("All our flyers are on sale this week.")
     assert tb.problem("Got it, your holiday sale goes on the flyer.", ["we are running a holiday sale, 20% off"]) is None
-    assert "promo code" in tb.PRICE and "40% off" in tb.order_text("Ace", {"package": "quality", "email": "a@b.co"}, "x")
+    assert "40% off" in tb.order_text("Ace", {"package": "quality", "email": "a@b.co"}, "x", "FLYER40")
 
 
 def test_kill_switch_off_writes_no_drafts(monkeypatch):
@@ -1400,3 +1406,29 @@ def test_a_paused_lead_gets_no_drip_nudge_and_nothing_written_after_the_pause():
         if lead:
             db.execute("delete from leads where id = %s", (lead,))
         db.close()
+
+
+def test_the_promo_price_is_kept_only_for_a_lead_we_already_gave_it_to(monkeypatch):
+    """Thomas, 2026-12-31: the bot sells at the website price; the promo price comes from a person."""
+    assert tb.gave_promo("Your flyer is ready: Animated flyer, $25.79 (40% off).") and tb.gave_promo("use flyer40 at checkout") and tb.gave_promo("3 for $52.19.")
+    assert tb.gave_promo("Use MIKE40", "MIKE40") and not tb.gave_promo("Use MIKE40")
+    assert not tb.gave_promo("It's $42.99, or 3 for $86.99.") and not tb.gave_promo("Your 40% off first visit goes on it.") and not tb.gave_promo(None)
+    assert tb.at_full_price("It's $25.79, that's with 40% off.") == "It's $42.99." and tb.at_full_price("Animated flyer, $52.19 (40% off).") == "Animated flyer, $86.99."
+
+    class Db:
+        def __init__(self, said, own=None):
+            self.said, self.own = said, own
+
+        def execute(self, q, args=()):
+            rows = [(b,) for b in self.said] if "from texts" in q else [(self.own,)] if self.own else []
+            return type("Rows", (), {"fetchall": lambda _: rows, "fetchone": lambda _: rows[0] if rows else None})()
+
+    assert tb.code_for(Db(["Hey is this Ace?", "It's $42.99."], own="MIKE40"), 7) is None
+    assert tb.code_for(Db(["It's $25.79."]), 7) == "FLYER40" and tb.code_for(Db(["It's $25.79."], own="MIKE40"), 7) == "MIKE40"
+
+    # A draft that quotes the promo price to anyone else is refused and written again.
+    answers = ["<text>It's $25.79.</text>", "<text>It's $42.99.</text>"]
+    monkeypatch.setattr(tb, "claude", lambda *a, **kw: answers.pop(0))
+    assert tb.ask_claude("Ace", [("out", "x"), ("in", "how much?")]).text == "It's $42.99."
+    answers[:] = ["<text>It's $25.79.</text>"]
+    assert tb.ask_claude("Ace", [("out", "It's $25.79."), ("in", "how much again?")], code="FLYER40").text == "It's $25.79."
