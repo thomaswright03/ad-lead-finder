@@ -17,7 +17,6 @@ export const TERMS_VERSION = '2026-12-24';
 // code (lib/promo.js), which only businesses we reach out to get. Both are written out in the list,
 // never worked out from a percentage. No crossed-out prices: a "was" price is only shown once the
 // service has really sold at it.
-export const PROMO_PERCENT = PRICE_LIST.promo.percent;
 /** @param {string} id */
 const listed = (id) => {
   const found = PRICE_LIST.packages.find((p) => p.id === id);

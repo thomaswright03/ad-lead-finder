@@ -22,7 +22,7 @@ test('the email scripts are filled in with the business, the problem, the websit
   const [first, second] = filledEmails(lead, 'MIKE10', 'Mike');
   assert.equal(first.subject, 'The flyers we talked about, Ace Fence');
   assert.ok(first.text.includes("There isn't an offer in it"));
-  assert.ok(first.text.includes('Price: $42.99.') && !/promo|MIKE10/i.test(first.text));
+  assert.ok(first.text.includes('Price: $39.99.') && !/promo|MIKE10/i.test(first.text));
   assert.ok(first.text.includes('https://wrightaisolutions.org'));
   assert.ok(first.text.endsWith('Mike\nWright AI Solutions'));
   assert.ok(!/\{\w+\}/.test(first.text + first.subject + second.text + second.subject), 'no blanks left');

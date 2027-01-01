@@ -10,7 +10,7 @@ LIST = json.loads((ROOT / "prices.json").read_text())
 
 def test_owner_prices_are_written_out_in_full():
     got = {p["id"]: (p["full"], p["promo"]) for p in LIST["packages"]}
-    assert got == {"quality": (31.99, 19.19), "quality-3": (64.99, 38.99), "animated": (42.99, 25.79), "animated-3": (86.99, 52.19)}
+    assert got == {"quality": (31.99, 19.19), "quality-3": (64.99, 38.99), "animated": (39.99, 25.79), "animated-3": (59.99, 52.19)}
     assert LIST["promo"]["code"] == "FLYER40"
 
 
@@ -40,13 +40,12 @@ def test_no_price_is_typed_anywhere_else():
             assert not re.search(rf"(?<![\d.]){re.escape(a)}(?!\d)", text), f"{a} is typed in {f.relative_to(ROOT)}"
 
 
-def test_the_promo_price_is_the_full_price_less_the_promo_percent():
-    # Thomas, Dec 9: when a full price changes, its promo price drops with it (40% off, cents cut).
-    import math
-
-    off = 1 - LIST["promo"]["percent"] / 100
+def test_the_promo_price_is_a_set_price_below_the_full_one():
+    # Thomas, 2026-12-31: the code no longer takes a percent off, it brings the price down to what
+    # leads were first sold at.
+    assert "percent" not in LIST["promo"]
     for p in LIST["packages"]:
-        assert p["promo"] == math.floor(round(p["full"] * off * 100, 6)) / 100, p["id"]
+        assert p["promo"] < p["full"], p["id"]
 
 
 def test_the_tempe_tax_is_one_rate_everywhere():

@@ -33,7 +33,7 @@ PROMO_PRICES = """- This business was already given our promo price: Animated fl
   ask for a still picture, the Animated flyer comes with a still version too.
 - Website prices, paid without the promo: Animated ${f_animated} (3 for ${f_animated3}).
 - Prices are before tax: 1.8% Tempe sales tax is added on top at checkout and shown before they pay. If asked, say exactly that; never work out a total with tax.
-- Do not name the promo code, and do not bring up the {percent}% off yourself. An order taken here
+- Do not name the promo code, and do not bring up the promo yourself. An order taken here
   already has it applied. Only if they ask what something costs, quote the promo price. Only if they
   want to order on the form at {site}, or ask for a code, give the code {code} to type in the promo code box."""
 

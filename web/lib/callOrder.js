@@ -110,14 +110,14 @@ export function callOrderSummary(data, number) {
   return `order ${orderNo(number, data.id)} (${parts.join('; ')}; flyer goes to ${data.email})`;
 }
 
-/** The order's price, with the percent off after it on an order at the promo price. */
-const priceWords = (data) => `$${Number(data.price).toFixed(2)}${data.promo ? ` (${PRICE_LIST.promo.percent}% off)` : ''}`;
+/** The order's price, marked when it is the promo price. */
+const priceWords = (data) => `$${Number(data.price).toFixed(2)}${data.promo ? ' (promo price)' : ''}`;
 
 /** The text with the promo price pay link, sent by a person for an order that was at the website price (lib/promoLink.js). */
 export function promoLinkText(data) {
   const pkg = callPackage(data.package);
   return (
-    `Here's your pay link at our promo price: ${pkg.name} for ${shortName(data.business, 60)}, ${priceWords(data)}. ` +
+    `Here's your new pay link: ${pkg.name} for ${shortName(data.business, 60)}, ${priceWords(data)}. ` +
     `Pay here and we'll email ${pkg.qty > 1 ? 'them' : 'it'} to ${data.email}: ${payLink(data.id)} ${STOP_LINE}`
   );
 }

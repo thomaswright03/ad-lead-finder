@@ -10,17 +10,17 @@ test('the pay link text: who it is, what, the website price, the link, the STOP 
   const text = payLinkText(data, { from: 'Mike Jones' });
   assert.equal(
     text,
-    "It's Mike, we just spoke on the phone. Your flyer is made and ready to go: Animated flyer for Ace Fence, $42.99. " +
+    "It's Mike, we just spoke on the phone. Your flyer is made and ready to go: Animated flyer for Ace Fence, $39.99. " +
       `Pay here and we'll email it to owner@acefence.com right away: ${payLink('20261208-abc')} (if you say stop, we'll leave you alone)`,
   );
   assert.doesNotMatch(text, /discount|percent|promo code|tax|sale\b/i);
   const three = payLinkText(callOrderData({ id: 'x', lead, order: { ...order, package: 'animated-3' }, promo: true, code: 'mike10' }));
-  assert.match(three, /^We just spoke on the phone\. Your flyers are made and ready to go: 3 animated flyers for Ace Fence, \$52\.19 \(40% off\)\. /);
+  assert.match(three, /^We just spoke on the phone\. Your flyers are made and ready to go: 3 animated flyers for Ace Fence, \$52\.19 \(promo price\)\. /);
   assert.match(three, /we'll email them to/);
   // The promo price a person sends on an order they have not paid (lib/promoLink.js).
   assert.equal(
     promoLinkText(callOrderData({ id: 'x', lead, order, promo: true })),
-    `Here's your pay link at our promo price: Animated flyer for Ace Fence, $25.79 (40% off). Pay here and we'll email it to owner@acefence.com: ${payLink('x')} (if you say stop, we'll leave you alone)`,
+    `Here's your new pay link: Animated flyer for Ace Fence, $25.79 (promo price). Pay here and we'll email it to owner@acefence.com: ${payLink('x')} (if you say stop, we'll leave you alone)`,
   );
 });
 

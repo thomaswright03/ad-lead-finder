@@ -124,7 +124,6 @@ def price_lines(code: str | None = None) -> str:
         site=SITE,
         sender=SENDER,
         code=code,
-        percent=f"{PRICE_LIST['promo']['percent']:g}",
         **{key(k): price for k, (_, price) in PACKAGES.items()},
         **{"f_" + key(k): full for k, (_, full) in FULL.items()},
     )
@@ -637,10 +636,9 @@ PARAPHRASE = (
     r"you(?:'ll| will)? save|saves? you|save \$?\d|reduced (?:from|to|price)|marked? ?down|markdown|on special"
     r"|special (?:price|offer|deal)|knock(?:ed)? (?:\$?\d+ )?off|\d+ ?% (?:less|cheaper)|cheaper"
 )
-# Our own promo, said as a percent (Thomas, 2026-12-11: "we're doing 40% off" in place of naming the
-# code): exactly the promo's percent off, nothing else, in English or Spanish. The same in web/lib/safety.js.
-PROMO_PERCENT = f"{PRICE_LIST['promo']['percent']:g}"
-OUR_PERCENT_OFF = re.compile(rf"\b{PROMO_PERCENT} ?(?:%|percent) (?:off|de descuento)\b", re.I)
+# How our texts said the promo until 2026-12-31, when Thomas made it a set price instead of a percent
+# off. Never said now; only at_full_price() still looks for it, in older texts.
+OLD_PERCENT_OFF = r"\b40 ?(?:%|percent) (?:off|de descuento)\b"
 PROMISE = re.compile(
     rf"\b(guarantee|guaranteed|promise|refund|(?<!feel )free\b"
     rf"|discount|(?<!for )(?<!house )(?<!home )(?<!the )sale\b(?!s)|% ?off|percent off|today only|within \d+ (hours?|days?)|{PARAPHRASE})",
@@ -686,7 +684,7 @@ def _amount(a: str) -> float:
 def problem(text: str, lead_texts=(), most: int = MAX_LEN, business: str = "") -> str | None:
     """Why this draft must not be sent, or None when it is fine. `lead_texts` are the lead's own
     texts: a dollar amount or a deal they stated (for their flyer) may be repeated back to them."""
-    t = OUR_PERCENT_OFF.sub("our promo", straight(text).strip())
+    t = straight(text).strip()
     theirs = {_amount(a) for said in lead_texts for a in NUMBER.findall(said or "")}
     stated = " ".join(said.lower() for said in lead_texts if said and "?" not in said)
     if not t:
@@ -1084,7 +1082,7 @@ def ask_claude(
 
     def read(raw: str, trim: bool = False) -> Reply:
         got = read_reply(raw, theirs, business, trim=trim)
-        if got.text and not code and (gave_promo(got.text) or OUR_PERCENT_OFF.search(got.text)) and not any(gave_promo(b) or OUR_PERCENT_OFF.search(b) for b in theirs):
+        if got.text and not code and gave_promo(got.text) and not any(gave_promo(b) for b in theirs):
             return Reply(handoff=f"{BLOCKED}the promo price is not offered to this business; the price is ${FULL['animated'][1]}")
         return got
 
@@ -1156,7 +1154,7 @@ def order_text(business: str, order: dict, order_id: str, code: str | None = Non
     or the promo price for a lead who was already given it (``code``). Thomas's wording. ``guarantee``: the
     order is their own sample flyer as they saw it, so the one-hour promise goes with it (GUARANTEE)."""
     name, price = price_of(order["package"], code)
-    off, off_es = (f" ({PROMO_PERCENT}% off)", f" ({PROMO_PERCENT}% de descuento)") if code else ("", "")
+    off, off_es = (" (promo price)", " (precio promocional)") if code else ("", "")
     three = order["package"].endswith("-3")
     business = (order.get("businessName") or "").strip() or business  # the name they gave for the flyer, when they gave one
     if guarantee and spanish:
@@ -1626,7 +1624,7 @@ def at_full_price(text: str) -> str:
     """One of our older texts with the website price in place of the promo one (the Training examples)."""
     for k, (_, promo) in PACKAGES.items():
         text = text.replace(f"${promo}", f"${FULL[k][1]}")
-    return re.sub(r",? ?(?:that's |which is )?(?:with |\()?" + OUR_PERCENT_OFF.pattern + r"\)?", "", text, flags=re.I)
+    return re.sub(r",? ?(?:that's |which is )?(?:with |\()?" + OLD_PERCENT_OFF + r"\)?", "", text, flags=re.I)
 
 
 def own_code(db, lead_id: int) -> str | None:

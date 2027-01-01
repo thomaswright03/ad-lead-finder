@@ -61,7 +61,7 @@ test('call card: "Wants to buy now" saves the order and shows the pay link until
   await form.locator('.cc-pkg', { hasText: 'Animated flyer' }).first().click();
   await form.locator('input[name=email]').fill('owner@e2e-business.example');
   // Website prices, unless the promo price is ticked.
-  await expect(form.locator('.cc-pkg').first()).toContainText('$42.99');
+  await expect(form.locator('.cc-pkg').first()).toContainText('$39.99');
   await form.getByLabel(/Give them the promo price/).check();
   await expect(form.locator('.cc-pkg').first()).toContainText('$25.79');
   await form.getByLabel(/Give them the promo price/).uncheck();
@@ -101,8 +101,8 @@ test('an unpaid order at the website price can be given the promo price from Mes
     const data = {
       id,
       package: 'animated',
-      price: 42.99,
-      fullPrice: 42.99,
+      price: 39.99,
+      fullPrice: 39.99,
       promo: '',
       business: 'Promo Pools',
       email: 'pat@e2e.example',
@@ -114,7 +114,7 @@ test('an unpaid order at the website price can be given the promo price from Mes
     await signIn(page);
     await page.goto(`${WEB}/texts?c=6025550199`);
     const box = page.locator('form.promo-link');
-    await expect(box).toContainText('Not paid yet: Animated flyer, $42.99');
+    await expect(box).toContainText('Not paid yet: Animated flyer, $39.99');
     await box.getByRole('button', { name: 'Text them the promo price, $25.79' }).click();
     await expect(box.getByRole('alert')).toContainText('at the promo price now, but the text did not go out'); // no texting service in these tests
     await expect(box).toContainText('$25.79 (promo price)');

@@ -35,7 +35,7 @@ test('order form: every problem at once, the promo code, and one order for a dou
   await expect(page.locator('.field-err').first()).toBeVisible();
 
   await page.fill('#promo', 'FLYER40'); // checked by itself as you type: there is no Apply button
-  await expect(page.locator('.promo-ok')).toContainText('40% off');
+  await expect(page.locator('.promo-ok')).toContainText('$25.79');
   await expect(page.locator('.summary .total')).toHaveText('$25.79');
 
   await page.fill('#business', business);
@@ -100,7 +100,7 @@ test('order form: a typed promo code changes the signed price without pressing A
   const business = `E2E Promo Typed (${info.project.name})`;
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto(`${SITE}/order?package=animated`);
-  await expect(page.locator('.agreement-line')).toContainText('$42.99');
+  await expect(page.locator('.agreement-line')).toContainText('$39.99');
   await page.fill('#promo', 'FLYER40'); // typed, Apply never pressed
   await expect(page.locator('.agreement-line')).toContainText('$25.79');
   await expect(page.locator('.summary .total')).toHaveText('$25.79');

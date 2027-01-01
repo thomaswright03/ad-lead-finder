@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import crypto from 'node:crypto';
 import test from 'node:test';
 import { PRICE_LIST } from '../lib/prices.js';
-import { PACKAGES, PROMO_PERCENT, findPackage, orderedPackage, priceOf } from '../lib/site.js';
+import { PACKAGES, findPackage, orderedPackage, priceOf } from '../lib/site.js';
 import { checkOrder, showPhone } from '../lib/orderCheck.js';
 import { verifyWebhook } from '../lib/stripe.js';
 import { orderPaid } from '../lib/paid.js';
@@ -20,7 +20,6 @@ test('every package costs what the one price list says, with and without the pro
     assert.equal(priceOf(pkg, null), listed.full, pkg.id);
     assert.equal(priceOf(pkg, { code: 'FLYER40' }), listed.promo, pkg.id);
   }
-  assert.equal(PROMO_PERCENT, 40);
   // An old Quality link opens the Animated flyer; an order placed as Quality keeps its own name.
   assert.equal(findPackage('quality')?.id, 'animated');
   assert.equal(orderedPackage('quality')?.name, 'Quality flyer');
@@ -529,7 +528,7 @@ test('Tempe sales tax: worked out to the cent on top of the price, never inside 
   assert.equal(TAX.percent, 1.8);
   assert.equal(taxOn(19.19), 0.35);
   assert.equal(withTax(19.19), 19.54);
-  assert.equal(withTax(86.99), 88.56);
+  assert.equal(withTax(59.99), 61.07);
   for (const p of PRICE_LIST.packages)
     for (const price of [p.full, p.promo]) {
       // No list price lands on half a cent, so the tax shown before paying is the tax Stripe charges.
@@ -679,7 +678,7 @@ test('the SMS program page shows both opt-in paths with every disclosure carrier
 
 test("an open card page is used again only while it charges the order's price", async () => {
   const { samePrice } = await import('../lib/stripe.js');
-  assert.equal(samePrice({ amount_subtotal: 4299 }, { price: 42.99 }), true);
-  assert.equal(samePrice({ amount_subtotal: 4299 }, { price: 25.79 }), false); // the promo price was put on it since
+  assert.equal(samePrice({ amount_subtotal: 3999 }, { price: 39.99 }), true);
+  assert.equal(samePrice({ amount_subtotal: 3999 }, { price: 25.79 }), false); // the promo price was put on it since
   assert.equal(samePrice({}, { price: 25.79 }), true);
 });

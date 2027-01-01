@@ -61,7 +61,7 @@ test('the saved order has the shape the website and the bot save, at the website
   assert.equal(callOrderData({ id, lead, order, promo: true }).promo, PRICE_LIST.promo.code);
   const usual = callOrderData({ id, lead, order, code: 'mike10' });
   assert.deepEqual([usual.price, usual.fullPrice, usual.promo], [listed.full, listed.full, '']);
-  assert.match(callOrderSummary(usual, 1007), /\(Animated flyer, \$42\.99; advertises/);
+  assert.match(callOrderSummary(usual, 1007), /\(Animated flyer, \$39\.99; advertises/);
   assert.equal(payLink(id), `https://wrightaisolutions.org/pay/${id}`);
   assert.equal(orderNo(1007, id), 'WAS-1007');
   assert.equal(
@@ -86,11 +86,11 @@ test('the pay link email to the customer: the price, the link, never "discount"'
   const pkg = callPackage('animated-3');
   const m = payLinkMail(data, { number: 1007, link: payLink(data.id), name: pkg.name });
   const usual = payLinkMail(callOrderData({ id: 'x', lead, order }), { link: payLink('x'), name: pkg.name }).text;
-  assert.ok(usual.includes('3 animated flyers for Ace Fence: $86.99, plus') && !/promo/i.test(usual));
+  assert.ok(usual.includes('3 animated flyers for Ace Fence: $59.99, plus') && !/promo/i.test(usual));
   assert.equal(m.to, 'owner@acefence.com');
   assert.equal(m.subject, 'Your pay link from Wright AI Solutions (order WAS-1007)');
   for (const part of [
-    '3 animated flyers for Ace Fence: $52.19 with your promo code FLYER40 (website price $86.99)',
+    '3 animated flyers for Ace Fence: $52.19 with your promo code FLYER40 (website price $59.99)',
     'Pay here: https://wrightaisolutions.org/pay/20261208-abc',
     'never ask for a card number',
     'Your flyers are made',
