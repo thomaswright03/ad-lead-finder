@@ -20,8 +20,6 @@ import {
 import {
   AD2_CAMPAIGN,
   AD6_CAMPAIGN,
-  voiceMessage,
-  voiceWords,
   isSamplesCampaign,
   AD3_NOT_A_CUSTOMER,
   AD3_NOT_A_CUSTOMER_ES,
@@ -364,7 +362,7 @@ async function openFirst({ lead, phone, consent, body, textId, tags, mode, send,
         await askSamples(lead.id);
         await addNote(
           lead.id,
-          `Facebook Campaign ${own?.campaign === 'fbad5' ? '5.0' : '3.0'}: their three sample flyers are being made. They go out by text in about ten minutes.`,
+          `Facebook Campaign ${own?.campaign === AD6_CAMPAIGN ? '6.0' : own?.campaign === 'fbad5' ? '5.0' : '3.0'}: their three sample flyers are being made. They go out by text in about ten minutes${own?.campaign === AD6_CAMPAIGN ? ', with your voice message' : ''}.`,
         );
         // "who is this?" is a question: it gets who we are now, and the three follow as usual (Faithful Hands, 2026-12-15).
         // A question about what we want ("How can I help you?", "Do you need service?") gets one plain line now
@@ -373,20 +371,6 @@ async function openFirst({ lead, phone, consent, body, textId, tags, mode, send,
           const who = asksWhoThisIs(body) ? whoWeAre(consent.asked_by, own?.owner, { spanish }) : spanish ? AD3_NOT_A_CUSTOMER_ES : AD3_NOT_A_CUSTOMER;
           if (mode === 'on') await deliver(lead.id, who, { by: 'Bot', ...(send && { send }) });
           else await sql`insert into bot_drafts (lead_id, kind, body, status, reply_to) values (${lead.id}, 'reply', ${who}, 'draft', ${textId})`;
-        }
-        return 'consent_recorded';
-      }
-      // Facebook Campaign 6.0 (Thomas, 2026-12-31): their yes gets his recorded voice message at once, then the bot
-      // goes on in words only. A question they asked with it is answered in front.
-      if (intro && own?.campaign === AD6_CAMPAIGN) {
-        const line = asksWhoThisIs(body) ? whoWeAre(consent.asked_by, own?.owner, { spanish }) : asksWhatWeWant(body) ? (spanish ? 'No soy cliente.' : 'Not a customer.') : '';
-        const words = voiceWords({ spanish, line });
-        if (mode === 'on') {
-          const res = await deliver(lead.id, words, { by: 'Bot', pictures: spanish ? [] : [voiceMessage()], ...(send && { send }) });
-          if ('ok' in res && res.ok) await addTag(lead.id, 'ai-outreach-sent');
-        } else {
-          await sql`insert into bot_drafts (lead_id, kind, body, status, reply_to, after)
-                    values (${lead.id}, 'reply', ${words}, 'draft', ${textId}, ${spanish ? null : sql.json({ voice: true })})`;
         }
         return 'consent_recorded';
       }

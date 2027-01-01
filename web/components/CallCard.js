@@ -28,7 +28,7 @@ import TagsBox from './TagsBox';
 import WorkedBy from './WorkedBy';
 import KnowThem from './KnowThem';
 import { firstTemplate, introTemplate } from '@/lib/knowThem';
-import { AD2_OFFER_TEXT, AD6_CAMPAIGN, AD_FIRST_TEXT, AD_OFFER_TEXT, adFirstText, introMessage, introText, isAdAsk, VOICE_FILE, VOICE_TEXT } from '@/lib/consentWords';
+import { AD2_OFFER_TEXT, AD3_SAMPLES_TEXT, AD6_CAMPAIGN, AD_FIRST_TEXT, AD_OFFER_TEXT, adFirstText, introMessage, introText, isAdAsk, VOICE_FILE } from '@/lib/consentWords';
 import { leadSource } from '@/lib/leadSource';
 import { hasAdPicture, isAdPicture } from '@/lib/adPicture';
 import { textingHours } from '@/lib/hours';
@@ -126,7 +126,7 @@ export default async function CallCard({ lead }) {
         ? consent.yes_at
           ? 'They answered your ad text. The bot has the conversation.'
           : lead.campaign === AD6_CAMPAIGN
-            ? `Your Facebook Campaign 6.0 text went out ${fmtTime(consent.asked_at)}. When they say the ad is theirs, your voice message goes back at once, then the bot texts with them.`
+            ? `Your Facebook Campaign 6.0 text went out ${fmtTime(consent.asked_at)}. When they say the ad is theirs, three sample flyers are made for their business and sent about ten minutes later with your voice message.`
             : three
               ? `Your Facebook Campaign ${cname} text went out ${fmtTime(consent.asked_at)}. When they say the ad is theirs, three sample flyers are made for their business and sent about ten minutes later.`
               : two
@@ -249,7 +249,7 @@ export default async function CallCard({ lead }) {
                 }
               : null
           }
-          ad6={adAsk || craigslist || maps ? { voice: VOICE_TEXT, voiceFile: `/examples/${VOICE_FILE}` } : null}
+          ad6={adAsk || craigslist || maps ? { samples: AD3_SAMPLES_TEXT, voiceFile: `/examples/${VOICE_FILE}` } : null}
         />
       )}
       {introSent && <p className="know-them done">{introSent}</p>}

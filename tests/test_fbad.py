@@ -191,20 +191,15 @@ def test_a_google_maps_lead_is_asked_about_google_maps_and_the_bot_knows_it():
         assert "Google Maps" not in tb.instructions("Desert Fence", intro=True, warm=warm, campaign="fbad5")
 
 
-def test_campaign_6_voice_message_then_words_only():
-    # Thomas, 2026-12-31: a yes gets his recorded voice message, then the bot texts in words only.
-    marker = tb.sent_marker(["https://lead-calls-parkless.vercel.app/examples/voice-1.mp3"])
-    assert marker == tb.VOICE_SENT
-    voice = "Nice. Here's a quick voice message. Want me to make an animated flyer for your business? (if you say stop, I'll leave you alone)"
-    spanish = "Qué bien. Hago volantes animados para negocios. ¿Quiere que le haga uno para su negocio? (si dice alto o stop, lo dejo en paz)"
-    words = "I make animated flyers for businesses. Want me to make one for your business? (if you say stop, I'll leave you alone)"
+def test_campaign_6_is_5_with_his_voice_message_in_front_of_the_three():
+    # Thomas, 2026-12-31: his recorded voice message goes in the same text as their three sample flyers.
+    flyers = [f"https://lead-calls-parkless.vercel.app/api/sample/{c * 32}" for c in "abc"]
+    marker = tb.sent_marker(["https://lead-calls-parkless.vercel.app/examples/voice-1.mp3", *flyers])
+    assert marker == f"{tb.SAMPLES_SENT} {tb.VOICE_SENT}"
     first = [("out", f"{AD_TEXT} {tb.AD_PICTURE_SENT}"), ("in", "yes")]
-    assert tb.warming(first)
-    for said in (f"{voice} {marker}", words, spanish):
-        texts = [*first, ("out", said)]
-        assert not tb.warming(texts)
-        assert tb.stop_line_given(texts)
-        assert tb.nudge_kind(texts, intro=True) == "ad2"
-    six = tb.instructions("Sunny Pools LLC", intro=True, warm=False, campaign="fbad6")
-    assert "NO EXAMPLES WERE SENT" in six and "sample flyers" not in six
-    assert "fbad6" not in tb.SAMPLES_CAMPAIGNS
+    texts = [*first, ("out", f"I made this flyer for you. Which of the 3 do you like best? {marker}")]
+    assert tb.warming(first) and not tb.warming(texts)
+    assert tb.nudge_kind(texts, intro=True) == "samples"
+    six, five = (tb.instructions("Sunny Pools LLC", intro=True, warm=False, campaign=c) for c in ("fbad6", "fbad5"))
+    assert "THE VOICE MESSAGE" in six and "THE VOICE MESSAGE" not in five
+    assert "THIS CAMPAIGN'S OWN RULES" in six

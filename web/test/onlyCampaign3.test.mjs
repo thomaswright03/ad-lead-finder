@@ -52,21 +52,18 @@ test('Campaign 5.0 sends the samples, has its own funnel, and the samples texts 
   assert.equal(w.AD3_SAMPLES_TEXT_ES, 'Le hice este volante. ¿Cuál de los 3 le gusta más? Si dice alto o stop, lo dejo en paz.');
 });
 
-// Thomas, 2026-12-31: Campaign 6.0 keeps text 1; a yes gets his recorded voice message, then words only.
-test('Campaign 6.0: the voice message and its words', async () => {
+// Thomas, 2026-12-31: Campaign 6.0 is 5.0 with his recorded voice message in front of the three sample flyers.
+test('Campaign 6.0: sends the samples, with its own funnel and a recording anyone can fetch', async () => {
   const w = await import('../lib/consentWords.js');
   const r = await import('../lib/textStepsRules.js');
-  assert.ok(w.isAdCampaign('fbad6') && !w.isSamplesCampaign('fbad6'));
-  assert.ok(w.isVoice([w.voiceMessage()]) && !w.isVoice(['https://x/examples/intro-1.mp4']) && !w.isVoice(null));
+  assert.ok(w.isAdCampaign('fbad6') && w.isSamplesCampaign('fbad6'));
+  assert.deepEqual(w.withoutVoice([w.voiceMessage(), 'https://x/api/sample/a']), ['https://x/api/sample/a']);
   const points = r.campaignOf('fbad6').points;
   assert.deepEqual(
     points.map((p) => p.key),
     ['ask', 'examples', 'work', 'email', 'pack'],
   );
-  for (const words of [w.VOICE_TEXT, w.VOICE_OFFER, w.voiceWords({ spanish: true }), w.voiceWords({ line: "I'm Thomas, I make content for businesses." })]) {
-    assert.equal(r.pointOf(words, true, points), 2, words);
-    assert.match(words, /if you say stop|si dice alto o stop/);
-  }
+  assert.equal(r.pointOf(w.AD3_SAMPLES_TEXT, true, points), 2);
   const { isPublicPath } = await import('../lib/publicPaths.js');
   assert.ok(isPublicPath(`/examples/${w.VOICE_FILE}`));
 });
@@ -75,5 +72,5 @@ test('Campaign 6.0: the voice message and its words', async () => {
 test('the recorded voice message is there and small enough for every phone company', async () => {
   const { VOICE_FILE } = await import('../lib/consentWords.js');
   const size = readFileSync(new URL(`../public/examples/${VOICE_FILE}`, import.meta.url)).length;
-  assert.ok(size > 10_000 && size <= 600_000, `${size} bytes`);
+  assert.ok(size > 10_000 && size <= 150_000, `${size} bytes`);
 });

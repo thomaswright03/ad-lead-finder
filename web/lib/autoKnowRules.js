@@ -15,7 +15,7 @@ export const AUTO_EVERY_MIN = 5;
 export const SEND_HOUR = 15; // 3 PM Phoenix
 /** Who the bot's sends are from, on the text and the lead's history. Starts with "Bot", so the lead gets no owner. */
 export const AUTO_BY = 'Bot (auto I know them)';
-/** The text campaign the bot's own sends use (Thomas, 2026-12-31: Facebook Campaign 6.0, his voice message on their yes, then words only; 2026-12-16: 5.0, the same as 3.0 with its own funnel; 12-14 5:45 PM: 3.0, three sample
+/** The text campaign the bot's own sends use (Thomas, 2026-12-31: Facebook Campaign 6.0, 5.0 with his voice message in front of the sample flyers; 2026-12-16: 5.0, the same as 3.0 with its own funnel; 12-14 5:45 PM: 3.0, three sample
  *  flyers on their yes; before that 2.0,
  *  Craigslist leads included): text 1 is a picture of the lead's own ad, "Hey, is this your facebook ad?"
  *  or, for a Craigslist lead, "Hey, is this your Craigslist ad?" (lib/knowThem.js). Was 'fbad' from 2026-12-13. */

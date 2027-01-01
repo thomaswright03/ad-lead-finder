@@ -108,7 +108,7 @@ export async function introRefusal(lead) {
  * A Google Maps lead (Thomas, 2026-12-31) gets "Hey, is this your Google Maps ad?", words only, in 2.0, 3.0, 5.0 and 6.0.
  * `campaign` 'fbad3' is Facebook Campaign 3.0 (Thomas, 2026-12-14): text 1 the same as 2.0; their yes gets
  * three sample flyers made for their business (lib/inbound.js, leadfinder/samples.py).
- * `campaign` 'fbad6' is Facebook Campaign 6.0 (Thomas, 2026-12-31): the same text 1; their yes gets his voice message at once, then words only (no sample flyers).
+ * `campaign` 'fbad6' is Facebook Campaign 6.0 (Thomas, 2026-12-31): the same text 1; their yes gets three sample flyers with his voice message in front, then words only.
  * `auto`: the bot pressed it (lib/autoKnow.js), with `by` = AUTO_BY. Then it is never queued for
  * later: a lead it is after hours for is refused, and the bot tries the next one.
  * @param {number} leadId @param {string} by the owner's name
@@ -122,7 +122,7 @@ export async function knowThem(leadId, by, { now = new Date(), send, auto = fals
   const six = campaign === AD6_CAMPAIGN;
   const three = isSamplesCampaign(campaign);
   // 2.0, 3.0, 5.0 and 6.0 share text 1 (a Craigslist lead's names Craigslist).
-  const two = campaign === AD2_CAMPAIGN || three || six;
+  const two = campaign === AD2_CAMPAIGN || three;
   const ad = campaign === AD_CAMPAIGN || two;
   const place = leadSource(lead)?.key;
   const craigslist = place === 'craigslist';
@@ -147,7 +147,7 @@ export async function knowThem(leadId, by, { now = new Date(), send, auto = fals
   const phone = tenDigits(lead.phone) || '';
   const now8 = textingHours(now, phone) || (await isTestPhone(phone));
   // Marked before the text goes: Twilio fetches the ad picture only for a lead in the campaign.
-  await sql`update leads set campaign = ${three || six ? campaign : two ? AD2_CAMPAIGN : ad ? AD_CAMPAIGN : null} where id = ${leadId}`;
+  await sql`update leads set campaign = ${three ? campaign : two ? AD2_CAMPAIGN : ad ? AD_CAMPAIGN : null} where id = ${leadId}`;
   const mark = async () => {
     await addTag(leadId, 'ai-outreach-eligible', { by });
     // The bot's own sends are dated by the step that sent them, so its count per hour (lib/autoKnow.js) matches its clock.
@@ -156,7 +156,7 @@ export async function knowThem(leadId, by, { now = new Date(), send, auto = fals
     await addNote(
       leadId,
       six
-        ? `Facebook Campaign 6.0: ${by} texted ${token ? 'a picture of ' : ''}their own ${where} ad, asking if it is theirs. When they say yes, they get your voice message, then the bot texts in words only and takes the order.`
+        ? `Facebook Campaign 6.0: ${by} texted ${token ? 'a picture of ' : ''}their own ${where} ad, asking if it is theirs. When they say yes, three sample flyers are made for their business (stamped SAMPLE) and go out about ten minutes later with your voice message, then the bot takes the order.`
         : three
           ? `Facebook Campaign 3.0: ${by} texted ${token ? 'a picture of ' : ''}their own ${where} ad, asking if it is theirs. When they say yes, they are told a flyer is being made, and about ten minutes later get three sample flyers made for their business (stamped SAMPLE), then the bot takes the order.`
           : two

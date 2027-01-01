@@ -1,6 +1,6 @@
 import { deliver } from './bot';
 import { sql } from './db';
-import { isVoice, SAMPLE_PATH, VOICE_OFFER } from './consentWords';
+import { SAMPLE_PATH, withoutVoice } from './consentWords';
 import { addNote, addTag } from './tags';
 import { textFailed } from './textFail';
 import { DELIVERY_RANK } from './textStatus';
@@ -39,20 +39,27 @@ async function wordsOnly(sid, code) {
   // Facebook Campaign 3.0's sample flyers (Thomas, 2026-12-14 7:44 PM): "Hey, I made this flyer for you" with no
   // flyer makes no sense, so those words never go alone. A person gets the lead instead.
   if (JSON.stringify(t.pictures || '').includes(SAMPLE_PATH)) {
+    // Facebook Campaign 6.0: the voice message in the text may be what stopped it, so the three go again without it, once.
+    const flyers = withoutVoice(t.pictures);
+    if (flyers.length < t.pictures.length) {
+      const again = await deliver(t.lead_id, t.body, { by: t.sent_by, pictures: flyers });
+      if ('ok' in again && again.ok) {
+        await addNote(t.lead_id, `The text with your voice message could not be delivered (error ${code}), so their sample flyers went again without it.`, { by: 'Text check' });
+        return;
+      }
+    }
     await addTag(t.lead_id, 'ai-needs-human', { why: `their sample flyers could not be delivered (error ${code})` });
     await addNote(t.lead_id, `Their three sample flyers could not be delivered (error ${code}), and nothing was sent in their place. Send them yourself, or text them.`, {
       by: 'Text check',
     });
     return;
   }
-  // The voice message (Facebook Campaign 6.0): the offer goes in words that do not name it.
-  const res = await deliver(t.lead_id, isVoice(t.pictures) ? VOICE_OFFER : t.body, { by: t.sent_by });
-  const what = isVoice(t.pictures) ? 'voice message' : 'example videos';
+  const res = await deliver(t.lead_id, t.body, { by: t.sent_by });
   await addNote(
     t.lead_id,
     'ok' in res && res.ok
-      ? `The ${what} could not be sent (error ${code}), so the words went again on their own.`
-      : `The ${what} could not be sent (error ${code}), and sending the words again failed: ${'error' in res ? res.error : ''}`,
+      ? `The example videos could not be sent (error ${code}), so the words went again on their own.`
+      : `The example videos could not be sent (error ${code}), and sending the words again failed: ${'error' in res ? res.error : ''}`,
     { by: 'Text check' },
   );
 }

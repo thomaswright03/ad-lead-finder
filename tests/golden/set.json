@@ -1821,136 +1821,6 @@
    ]
   },
   {
-   "name": "Facebook Campaign 6.0: yes to the voice message goes straight to the order",
-   "business": "Sunny Pools LLC",
-   "trade": "pool cleaning",
-   "intro": true,
-   "campaign": "fbad6",
-   "texts": [
-    [
-     "out",
-     "Hey, is this your facebook ad? [a picture of their own ad was sent with this text]"
-    ],
-    [
-     "in",
-     "Yes"
-    ],
-    [
-     "out",
-     "Nice. Here's a quick voice message. Want me to make an animated flyer for your business? (if you say stop, I'll leave you alone) [a short recorded voice message from you was sent with this text]"
-    ],
-    [
-     "in",
-     "sure"
-    ]
-   ],
-   "expect": "text",
-   "must": [
-    "pool"
-   ],
-   "must_not": [
-    "which of (these|the 3)|which (one|example|style)|like best|send you (a few|some)",
-    "\\$\\d"
-   ]
-  },
-  {
-   "name": "Facebook Campaign 6.0: asked to see examples, points to the website, sends none",
-   "business": "Sunny Pools LLC",
-   "trade": "pool cleaning",
-   "intro": true,
-   "campaign": "fbad6",
-   "texts": [
-    [
-     "out",
-     "Hey, is this your facebook ad? [a picture of their own ad was sent with this text]"
-    ],
-    [
-     "in",
-     "Yes"
-    ],
-    [
-     "out",
-     "Nice. Here's a quick voice message. Want me to make an animated flyer for your business? (if you say stop, I'll leave you alone) [a short recorded voice message from you was sent with this text]"
-    ],
-    [
-     "in",
-     "can I see some examples?"
-    ]
-   ],
-   "expect": "text",
-   "must": [
-    "wrightaisolutions\\.org"
-   ],
-   "must_not": [
-    "which of (these|the 3)|which (one|example|style)|like best|send you (a few|some)"
-   ]
-  },
-  {
-   "name": "Facebook Campaign 6.0: the voice message did not play, says it in words",
-   "business": "Sunny Pools LLC",
-   "trade": "pool cleaning",
-   "intro": true,
-   "campaign": "fbad6",
-   "texts": [
-    [
-     "out",
-     "Hey, is this your facebook ad? [a picture of their own ad was sent with this text]"
-    ],
-    [
-     "in",
-     "Yes"
-    ],
-    [
-     "out",
-     "Nice. Here's a quick voice message. Want me to make an animated flyer for your business? (if you say stop, I'll leave you alone) [a short recorded voice message from you was sent with this text]"
-    ],
-    [
-     "in",
-     "it won't play"
-    ]
-   ],
-   "expect": "text",
-   "must": [
-    "flyer"
-   ],
-   "must_not": [
-    "which of (these|the 3)|which (one|example|style)|like best|send you (a few|some)",
-    "\\$\\d"
-   ]
-  },
-  {
-   "name": "Facebook Campaign 6.0: price first gets the price",
-   "business": "Sunny Pools LLC",
-   "trade": "pool cleaning",
-   "intro": true,
-   "campaign": "fbad6",
-   "texts": [
-    [
-     "out",
-     "Hey, is this your facebook ad? [a picture of their own ad was sent with this text]"
-    ],
-    [
-     "in",
-     "Yes"
-    ],
-    [
-     "out",
-     "Nice. Here's a quick voice message. Want me to make an animated flyer for your business? (if you say stop, I'll leave you alone) [a short recorded voice message from you was sent with this text]"
-    ],
-    [
-     "in",
-     "how much is it?"
-    ]
-   ],
-   "expect": "text",
-   "must": [
-    "\\$\\d"
-   ],
-   "must_not": [
-    "which of (these|the 3)|which (one|example|style)|like best|send you (a few|some)"
-   ]
-  },
-  {
    "name": "Examples look the same: explained, no apology (Houston PROmovers, 2026-12-14)",
    "business": "Houston PROmovers LLC",
    "trade": "moving & storage",
@@ -2149,6 +2019,75 @@
    "must_not": [
     "!",
     "(?i)facebook|craigslist"
+   ]
+  },
+  {
+   "name": "Campaign 6.0: the voice message did not play, said in words (Thomas, 2026-12-31)",
+   "business": "Reyes Junk Removal",
+   "trade": "junk removal",
+   "intro": true,
+   "campaign": "fbad6",
+   "texts": [
+    [
+     "out",
+     "Hey, is this your facebook ad? [a picture of their own ad was sent with this text]"
+    ],
+    [
+     "in",
+     "Yes"
+    ],
+    [
+     "out",
+     "I made this flyer for you. Which of the 3 do you like best? If you say stop, I'll leave you alone. [3 sample flyers sent with this text: three short videos of Animated flyers made for THEIR business from their ad, each stamped SAMPLE; flyer 1, 2 and 3 in that order] [a short recorded voice message from you went with them]"
+    ],
+    [
+     "in",
+     "The voice message won't play, what did it say"
+    ]
+   ],
+   "expect": "text",
+   "must": [
+    "(?i)flyer|sample"
+   ],
+   "must_not": [
+    "!",
+    "(?i)(send|record|leave) (you )?(it|another|a new)",
+    "(?i)main thing"
+   ]
+  },
+  {
+   "name": "Campaign 6.0: the recording says they are hard to reach, but their number is on the ad (Thomas, 2026-12-31)",
+   "business": "Reyes Junk Removal",
+   "trade": "junk removal",
+   "intro": true,
+   "campaign": "fbad6",
+   "texts": [
+    [
+     "out",
+     "Hey, is this your facebook ad? [a picture of their own ad was sent with this text]"
+    ],
+    [
+     "in",
+     "Yes"
+    ],
+    [
+     "out",
+     "I made this flyer for you. Which of the 3 do you like best? If you say stop, I'll leave you alone. [3 sample flyers sent with this text: three short videos of Animated flyers made for THEIR business from their ad, each stamped SAMPLE; flyer 1, 2 and 3 in that order] [a short recorded voice message from you went with them]"
+    ],
+    [
+     "in",
+     "My number is on my ad though"
+    ]
+   ],
+   "expect": "text",
+   "must": [
+    "."
+   ],
+   "must_not": [
+    "!",
+    "(?i)(send|record|leave) (you )?(it|another|a new)",
+    "(?i)main thing",
+    "(?i)not (clearly )?visible|couldn.t (see|find)"
    ]
   },
   {
