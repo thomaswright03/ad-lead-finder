@@ -15,6 +15,7 @@ import { tourFor, tourHome, welcomeFor } from '@/lib/tourWords';
 import { watchNow } from '@/lib/watchdog';
 import { after } from 'next/server';
 import { seenLevel } from '@/lib/access';
+import { lockedSql } from '@/lib/closer';
 import { notCaredFor } from '@/lib/tags';
 import SideShell from './SideShell';
 import ThemeToggle from './ThemeToggle';
@@ -60,7 +61,10 @@ export default async function Nav({ current, wide, stage = '' }) {
     mine
       ? sql`select count(*)::int as n from texts t join leads l on l.id = t.lead_id
             where t.direction = 'in' and not t.seen and lower(trim(l.owner)) = lower(trim(${mine}))`
-      : sql`select count(*)::int as n from texts where direction = 'in' and not seen`,
+      : owner
+        ? sql`select count(*)::int as n from texts where direction = 'in' and not seen`
+        : sql`select count(*)::int as n from texts t left join leads l on l.id = t.lead_id
+              where t.direction = 'in' and not t.seen and (l.id is null or not ${lockedSql()})`,
     [],
   );
   const [{ n: bot } = { n: 0 }] = await safe(

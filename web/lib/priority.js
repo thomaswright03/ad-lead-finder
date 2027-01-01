@@ -1,6 +1,7 @@
 import { cache } from 'react';
 import { safe, sql } from './db';
 import { OUTCOMES } from './outcomes';
+import { lockedAmong, lockedSql } from './closer';
 import { isSpanish } from './lang.js';
 import { DONE_STATUSES, MISSED_CALLS, OFF_TAGS, PRIORITY_CAMPAIGNS, onPriority, priorityOrder } from './priorityRules';
 
@@ -40,10 +41,21 @@ const candidates = cache(
     ),
 );
 
-/** Priority Leads now, in call order. @param {Date} [now] */
-export async function priorityLeads(now = new Date()) {
+/** Only what this person may work: a partner never sees the owner's locked leads (lib/closer.js), which
+ *  they can't call or text (Thomas, 2026-12-31). @param {PriorityLead[]} rows @param {boolean} owner */
+async function open(rows, owner) {
+  if (owner || !rows.length) return rows;
+  const locked = await lockedAmong(rows.map((l) => Number(l.id)));
+  return rows.filter((l) => !locked.has(Number(l.id)));
+}
+
+/** Priority Leads now, in call order. @param {Date} [now] @param {boolean} [owner] false: for a partner */
+export async function priorityLeads(now = new Date(), owner = true) {
   return priorityOrder(
-    (await candidates()).filter((l) => onPriority(l, now)),
+    await open(
+      (await candidates()).filter((l) => onPriority(l, now)),
+      owner,
+    ),
     now,
   );
 }
@@ -53,19 +65,19 @@ export async function priorityLeads(now = new Date()) {
  * database so only two numbers come back, never a row per lead (Neon's free plan meters data sent).
  * test/priority.test.mjs checks it agrees with priorityLeads().
  */
-export const priorityCounts = cache(async () => {
-  const [row] = await sql`${onList()}
+export const priorityCounts = cache(async (/** @type {boolean} */ owner = true) => {
+  const [row] = await sql`${onList(owner)}
     select count(*)::int as priority, count(*) filter (where call_back_at <= now())::int as "callBacks" from on_list`;
   return { priority: Number(row?.priority || 0), callBacks: Number(row?.callBacks || 0) };
 });
 
 /** The ids the database's rules put on the list, for the test that they match onPriority(). */
-export async function priorityIdsByDatabase() {
-  return (await sql`${onList()} select id from on_list`).map((/** @type {any} */ r) => Number(r.id));
+export async function priorityIdsByDatabase(owner = true) {
+  return (await sql`${onList(owner)} select id from on_list`).map((/** @type {any} */ r) => Number(r.id));
 }
 
 /** onPriority() in SQL, as a "with ... on_list" to select from. */
-function onList() {
+function onList(owner = true) {
   return sql`
     with r as (
       select t.lead_id, count(*)::int as replies, max(t.created_at) as replied_at
@@ -77,6 +89,7 @@ function onList() {
                          where a.lead_id = l.id and a.outcome in ${sql(CALL_KEYS)} order by a.created_at desc limit 1) lc on true
       where l.status not in ${sql(DONE_STATUSES)} and l.campaign in ${sql(PRIORITY_CAMPAIGNS)}
         and not exists (select 1 from lead_tags g where g.lead_id = l.id and g.tag in ${sql(OFF_TAGS)})
+        ${owner ? sql`` : sql`and not ${lockedSql()}`}
     ), on_list as (
       select * from c
       where called_at is null
@@ -88,10 +101,10 @@ function onList() {
 }
 
 /** Call backs set for later (not due yet), soonest first: the reminders list under Up next. */
-export async function laterCallBacks(now = new Date()) {
-  return (await candidates())
-    .filter((l) => l.call_back_at && new Date(l.call_back_at) > now && !onPriority(l, now) && !l.tags.some((t) => OFF_TAGS.includes(t)))
-    .sort((a, b) => new Date(/** @type {any} */ (a.call_back_at)).getTime() - new Date(/** @type {any} */ (b.call_back_at)).getTime());
+/** @param {Date} [now] @param {boolean} [owner] */
+export async function laterCallBacks(now = new Date(), owner = true) {
+  const rows = (await candidates()).filter((l) => l.call_back_at && new Date(l.call_back_at) > now && !onPriority(l, now) && !l.tags.some((t) => OFF_TAGS.includes(t)));
+  return (await open(rows, owner)).sort((a, b) => new Date(/** @type {any} */ (a.call_back_at)).getTime() - new Date(/** @type {any} */ (b.call_back_at)).getTime());
 }
 
 /**

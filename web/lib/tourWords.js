@@ -25,7 +25,7 @@ export function welcomeFor(who) {
       line: 'The texting bot finds out who is interested in a better flyer for their ads. You call those people and close the sale.',
       things: [
         { icon: 'phone', text: 'Start on My work. It lists your three jobs and how many businesses are waiting in each.' },
-        { icon: 'chat', text: 'Read what they texted the bot before you call. Every conversation is in Messages.' },
+        { icon: 'chat', text: 'Read what they texted the bot before you call. Your conversations are in Messages.' },
         { icon: 'money', text: 'Send the pay link while they are on the phone. The flyer is made and emailed to them by itself.' },
       ],
     };
@@ -150,7 +150,7 @@ const STEPS = [
     sel: '.side-steps a.side-link[href="/priority"]',
     side: true,
     title: 'Priority Leads',
-    text: 'The hottest conversations, the most texts first. The owner’s Auto Send leads stay the owner’s until they go quiet or need a person, so ask before you call one from here.',
+    text: 'Businesses to call now, the most texts first. Every lead here is one you can call and text.',
     only: ['partner'],
   },
   {
@@ -519,7 +519,7 @@ const GUIDE = [
           'Tagged Went quiet: call or text them. Tagged Polite no: call only, because the bot already said goodbye.',
           'A sale on a lead you took is yours, at your closer share.',
         ],
-        tip: 'A business shows up 3 quiet days after the bot’s last nudge. Partners can read the owner’s “I know them” conversations (marked Read only) but can’t act on them until they answer with interest or the bot hands them to Needs you. A gold border marks the conversations that need you.',
+        tip: 'A business shows up 3 quiet days after the bot’s last nudge. Partners see the owner’s Auto Send conversations only once they are on this list or in Needs you. A gold border marks the conversations that need you.',
         only: ['owner', 'partner'],
       },
       {
@@ -531,7 +531,7 @@ const GUIDE = [
           'After the call, tap Answered or Didn’t Answer, then what happened.',
           'Interested asks what happened and when to call back. At that time they come back to the top.',
         ],
-        tip: 'The owner’s Auto Send leads are the owner’s until they go quiet, need a person, or are taken. A partner can’t log a call on one before that, so ask first.',
+        tip: 'A partner sees only leads they can call and text. The owner’s Auto Send leads show up for a partner once the bot needs a person, or they showed interest and went quiet.',
         only: ['owner', 'partner'],
       },
       {

@@ -5,7 +5,7 @@ import { NEEDS_PERSON, notCaredFor } from './tags';
 import { personByName } from './people';
 import { logged } from './log.js';
 import { dncDueSql, listedSql } from './dnc';
-import { knownSql } from './closer';
+import { knownSql, lockedSql } from './closer';
 import { textableSql } from './lineCheck';
 import { priorityCounts } from './priority';
 
@@ -53,14 +53,16 @@ const ownedBy = (/** @type {string} */ mine) => (mine ? sql`and lower(trim(l.own
 
 // Counted once for a page, however many parts of it (the menu, the strip) ask.
 const counted = cache(async (/** @type {boolean} */ owner, /** @type {string} */ name, /** @type {string} */ mine) => {
+  // A partner's counts leave out the owner's locked leads, which they do not see (Thomas, 2026-12-31).
+  const theirs = mine ? ownedBy(mine) : owner ? sql`` : sql`and not ${lockedSql()}`;
   const person = owner ? null : await personByName(name).catch(logged('pipeline: personByName()', null));
   const [newToday, toCall, dncDue, waiting, talking, payLink, needsYou, making, stuck, sent, owedCents] = await Promise.all([
     one(sql`select count(*)::int as n ${AT.new()}`),
     one(sql`select count(*)::int as n ${TO_CALL()}`),
     one(sql`select count(*)::int as n ${DNC_DUE()}`),
-    one(sql`select count(*)::int as n ${AT.waiting()} ${ownedBy(mine)}`),
-    one(sql`select count(*)::int as n ${AT.talking()} ${ownedBy(mine)}`),
-    one(sql`select count(*)::int as n ${AT.pay()} ${ownedBy(mine)}`),
+    one(sql`select count(*)::int as n ${AT.waiting()} ${theirs}`),
+    one(sql`select count(*)::int as n ${AT.talking()} ${theirs}`),
+    one(sql`select count(*)::int as n ${AT.pay()} ${theirs}`),
     mine
       ? one(sql`select count(distinct g.lead_id)::int as n from lead_tags g join leads l on l.id = g.lead_id
                 where g.tag = 'ai-needs-human' and ${notCaredFor()} ${ownedBy(mine)}`)
@@ -75,7 +77,7 @@ const counted = cache(async (/** @type {boolean} */ owner, /** @type {string} */
         : 0,
   ]);
   // Priority Leads (Thomas, 2026-12-17): not a salesperson's step, so not read for one.
-  const { priority, callBacks } = mine ? { priority: 0, callBacks: 0 } : await priorityCounts().catch(logged('pipeline: priorityCounts()', { priority: 0, callBacks: 0 }));
+  const { priority, callBacks } = mine ? { priority: 0, callBacks: 0 } : await priorityCounts(owner).catch(logged('pipeline: priorityCounts()', { priority: 0, callBacks: 0 }));
   return { newToday, toCall, dncDue, waiting, talking, needsYou, payLink, priority, callBacks, making, stuck, sent, owedCents };
 });
 

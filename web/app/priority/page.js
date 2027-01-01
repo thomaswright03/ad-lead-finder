@@ -12,7 +12,7 @@ import TagsBox from '@/components/TagsBox';
 import Timeline from '@/components/Timeline';
 import Undo from '@/components/Undo';
 import Who from '@/components/Who';
-import { acting, salesAway } from '@/lib/access';
+import { acting, salesAway, seenLevel } from '@/lib/access';
 import { lastFollowDay } from '@/lib/accessRules';
 import { requireAuth, who } from '@/lib/auth';
 import { botMode } from '@/lib/bot';
@@ -70,7 +70,9 @@ export default async function PriorityPage({ searchParams }) {
   const owner = (await acting()).level === 'owner';
   const sp = await searchParams;
   const now = new Date();
-  const all = await priorityLeads(now).catch(logged('Priority Leads: priorityLeads()', []));
+  // A partner sees only the leads they can call and text (Thomas, 2026-12-31).
+  const mayAll = (await seenLevel()) === 'owner';
+  const all = await priorityLeads(now, mayAll).catch(logged('Priority Leads: priorityLeads()', []));
   // "English only" (Thomas, 2026-12-17): Spanish leads (their ad or their texts) are left out while it is on.
   const englishOnly = (await cookies()).get('pl_english')?.value === '1';
   const spanish = englishOnly ? await spanishOf(all.map((/** @type {any} */ l) => Number(l.id))).catch(logged('Priority Leads: spanishOf()', new Set())) : new Set();
@@ -82,7 +84,7 @@ export default async function PriorityPage({ searchParams }) {
       now,
     )
   );
-  const later = await laterCallBacks(now).catch(logged('Priority Leads: laterCallBacks()', []));
+  const later = await laterCallBacks(now, mayAll).catch(logged('Priority Leads: laterCallBacks()', []));
   // Where this person's call-back reminder texts go (what they typed last time, else their profile).
   const remindPhone = await reminderPhone(await who()).catch(() => '');
   // ?l= holds the lead's long random id (leads.ref), never its row number, so lead links cannot be counted through.

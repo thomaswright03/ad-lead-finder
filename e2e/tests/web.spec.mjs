@@ -609,6 +609,58 @@ test("Get Started: a partner's welcome and tour start on My work, with their job
   }
 });
 
+test("a partner sees no lead they can't message: not on Priority Leads, in Messages or by its link", async ({ page }) => {
+  const sql = db();
+  const hash = `scrypt:e2e:${scryptSync('partner-password-1', 'e2e', 32).toString('hex')}`;
+  const made = [];
+  const lead = async (name, phone) => {
+    const [l] =
+      await sql`insert into leads (page_id, business, kind, phone, status, campaign) values (${`e2e-lock-${phone}-${Date.now()}`}, ${name}, 'call', ${phone}, 'messaged', 'fbad5') returning id, ref`;
+    made.push(l.id);
+    await sql`insert into activities (lead_id, outcome) values (${l.id}, 'know_them')`; // the owner's Auto Send text
+    await sql`insert into texts (lead_id, phone, direction, body) values (${l.id}, ${phone}, 'in', 'Yes it is')`;
+    return l;
+  };
+  try {
+    await sql`insert into people (key, name, rate, access, pass_hash) values ('e2e closer', 'E2E Closer', 65, 'partner', ${hash}) on conflict (key) do nothing`;
+    await sql`insert into leaders (key, name, handles, bio, since, photo, photo_token)
+              values ('e2e closer', 'E2E Closer', 'Closing sales', 'Here to test.', current_date, 'x'::bytea, 'e2ecloser') on conflict (key) do nothing`;
+    const closed = await lead('E2E Owner Only Roofing', '6025557831');
+    const open = await lead('E2E Needs A Person Pools', '6025557832');
+    await sql`insert into lead_tags (lead_id, tag) values (${open.id}, 'ai-needs-human')`;
+    await page.goto(`${WEB}/login`);
+    await page.fill('input[name=name]', 'E2E Closer');
+    await page.fill('input[name=password]', 'partner-password-1');
+    await page.locator('form button').first().click();
+    await page.waitForURL(`${WEB}/work`);
+    const main = page.locator('main');
+    for (const path of ['/priority', `/priority?l=${closed.ref}`, '/texts', '/texts?c=6025557831']) {
+      await page.goto(`${WEB}${path}`);
+      await expect(main).toContainText('E2E Needs A Person Pools');
+      await expect(main).not.toContainText('E2E Owner Only Roofing');
+    }
+    // The one they do see, they can log a call on.
+    await page.goto(`${WEB}/priority?l=${open.ref}`);
+    await page.getByRole('button', { name: 'Skip', exact: true }).click(); // the first-time welcome
+    await expect(page.locator('.side-steps a.side-link[href="/priority"]')).toContainText('1 to call');
+    await page.getByRole('button', { name: /Didn't Answer/ }).click();
+    await page.locator('button.choice', { hasText: 'Rang and no answer' }).click();
+    await expect(page.locator('.undo')).toContainText('Saved: Rang and no answer');
+    await page.context().clearCookies();
+    await signIn(page);
+    await page.goto(`${WEB}/priority`);
+    await expect(main).toContainText('E2E Owner Only Roofing');
+  } finally {
+    for (const id of made) {
+      await sql`delete from texts where lead_id = ${id}`;
+      await sql`delete from leads where id = ${id}`;
+    }
+    await sql`delete from leaders where key = 'e2e closer'`;
+    await sql`delete from people where key = 'e2e closer'`;
+    await sql.end();
+  }
+});
+
 test('Priority Leads: the timeline uses the width of its narrow column, and a long note opens on a tap', async ({ page }) => {
   const sql = db();
   const [{ id, ref }] = await sql`insert into leads (page_id, business, kind, phone, status, campaign)
