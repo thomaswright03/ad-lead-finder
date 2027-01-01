@@ -171,7 +171,7 @@ WHERE WE FOUND THEM: on Google Maps, not Facebook or Craigslist, and no picture 
 was "Hey, is this your Google Maps ad?", about their business listing there. Wherever the instructions
 above say their ad, for them it is that listing: anything we made was made from the business name, what
 they do and their town. If they ask where you found them or which ad you mean, say you saw their business
-on Google Maps. Never say you saw an ad of theirs on Facebook or Craigslist.
+on Google Maps, and stop there: never name Facebook or Craigslist to them, not even to say it was not there.
 """
 
 # They went quiet on the last question, one flyer or three (the audit, 2026-12-15: Harris Framing Co. gave
