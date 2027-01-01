@@ -94,8 +94,8 @@ export async function partnerAway() {
 export async function maySeeLeadId(leadId) {
   const s = await requireAuth();
   const level = await seenLevel();
-  // A partner may see the pictures of the owner's locked conversations, which they read only (Thomas, 2026-12-11).
-  if (level === 'sales' && leadId && (await isLocked(Number(leadId)))) return false;
+  // The owner's locked conversations are nobody else's to see, pictures included (Thomas, 2026-12-31).
+  if (level !== 'owner' && leadId && (await isLocked(Number(leadId)))) return false;
   if (level !== 'sales') return true;
   if (!leadId) return false;
   const me = s.name.trim().toLowerCase();

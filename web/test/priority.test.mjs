@@ -164,6 +164,15 @@ test('the menu count picks the same leads as the Priority Leads page', { skip: !
     const menu = (await priorityIdsByDatabase()).filter((id) => mine.has(id)).sort();
     assert.deepEqual(menu, page);
     assert.deepEqual(page, [ids.never, ids.after, ids.due, ids.missed].sort());
+    // A partner never sees a lead they can't call or text (Thomas, 2026-12-31): the owner's Auto Send
+    // leads are left out of the page and the menu count, until the bot needs a person.
+    for (const id of [ids.never, ids.missed]) await sql`insert into activities (lead_id, outcome, created_at) values (${id}, 'know_them', now() - interval '3 days')`;
+    await sql`insert into lead_tags (lead_id, tag) values (${ids.missed}, 'ai-needs-human')`;
+    const ours = (/** @type {any[]} */ list) => list.filter((id) => mine.has(id)).sort();
+    const open = [ids.after, ids.due, ids.missed].sort();
+    assert.deepEqual(ours((await priorityLeads(new Date(), false)).map((l) => Number(l.id))), open);
+    assert.deepEqual(ours(await priorityIdsByDatabase(false)), open);
+    assert.deepEqual(ours((await priorityLeads()).map((l) => Number(l.id))), page, 'the owner still sees them');
   } finally {
     await sql`delete from leads where id in ${sql(Object.values(ids))}`;
     await sql.end();

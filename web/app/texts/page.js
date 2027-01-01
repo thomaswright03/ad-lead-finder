@@ -159,18 +159,17 @@ export default async function TextsPage({ searchParams }) {
     String(me.name || '')
       .trim()
       .toLowerCase();
-  // The owner's own "I know them" conversations (lib/closer.js): a partner reads them but cannot act
-  // on them until they need a person (Thomas, 2026-12-11); a salesperson does not see them.
+  // The owner's own "I know them" conversations (lib/closer.js): nobody else may text them
+  // until they need a person or went quiet, so nobody else sees them either (Thomas, 2026-12-31: "if they
+  // can't message a lead they shouldn't see them", which replaced a partner's read-only view of 12-11).
   const locked = level === 'owner' ? new Set() : await lockedAmong(every.map((/** @type {any} */ r) => r.lead_id).filter(Boolean));
-  const visible = sales ? every.filter((/** @type {any} */ r) => !locked.has(Number(r.lead_id))) : every;
+  const visible = every.filter((/** @type {any} */ r) => !locked.has(Number(r.lead_id)));
   const all = sales ? visible.filter(mineOnly) : visible;
   all.sort((/** @type {any} */ a, /** @type {any} */ b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime());
-  const open = asked && (!sales || all.some((/** @type {any} */ r) => r.phone === asked)) && (!sales || !(await phoneLocked(asked))) ? asked : '';
-  // A partner on one of the owner's locked conversations: read only (every action also refuses it, lib/access.js lockGuard).
-  const viewOnly = level !== 'owner' && Boolean(open) && (await phoneLocked(open));
-  const ro = sales || viewOnly;
+  const open = asked && (!sales || all.some((/** @type {any} */ r) => r.phone === asked)) && (level === 'owner' || !(await phoneLocked(asked))) ? asked : '';
+  const ro = sales;
   // Opening a conversation marks its replies as read.
-  if (open && !viewOnly) await sql`update texts set seen = true where phone = ${open} and direction = 'in' and not seen`;
+  if (open) await sql`update texts set seen = true where phone = ${open} and direction = 'in' and not seen`;
   const mode = await botMode();
   for (const r of all) {
     r.needs = sales ? inNeedsYou(r.tags.filter((t) => t === 'ai-needs-human' || t === CARED_TAG || t === PAUSED_TAG)) : inNeedsYou(r.tags);
@@ -182,10 +181,9 @@ export default async function TextsPage({ searchParams }) {
       Date.now() - new Date(r.replied_at).getTime() < (r.ready ? READY_HOURS : HOT_HOURS) * 3_600_000 &&
       !r.tags.some((/** @type {string} */ t) => NOT_HOT.includes(t)) &&
       !DONE_STATUSES.includes(r.lead_status);
-    r.locked = locked.has(Number(r.lead_id));
     r.textedToday = Boolean(r.texted_at) && day(r.texted_at) === today();
     // Gold border (Thomas, 2026-12-11): a partner is needed here, in Needs you or Interested, never bought.
-    r.gold = !sales && !r.locked && (r.needs || Boolean(r.listed));
+    r.gold = !sales && (r.needs || Boolean(r.listed));
     r.bot =
       Boolean(r.lead_id) && botHandles({ mode, lead: { text_ok: r.text_ok, bot_hold: r.bot_hold, status: r.lead_status }, tags: r.tags, blocked: r.tags.includes('ai-opted-out') });
   }
@@ -417,7 +415,6 @@ export default async function TextsPage({ searchParams }) {
                       {r.paused && <span className="tag paused-chip">Paused</span>}
                       {r.needs && <span className="tag warn">Needs you</span>}
                       {!r.needs && r.gold && <span className="tag gold">Interested, never bought</span>}
-                      {r.locked && <span className="tag">Read only</span>}
                       {r.bot && (
                         <span className="tag bot-chip" title="The bot is handling this conversation">
                           <span className="bot-live-dot" aria-hidden="true" /> Bot
@@ -482,13 +479,13 @@ export default async function TextsPage({ searchParams }) {
                       </button>
                     </form>
                   )}
-                {!blocked && !lateCall && !viewOnly && (
+                {!blocked && !lateCall && (
                   <a className="btn" href={`tel:+1${open}`}>
                     Call
                   </a>
                 )}
                 {theirClock && <LeadTime zone={theirClock.zone} first={`${theirClock.time} ${theirClock.abbr}`} late={theirClock.afterHours} why={theirClock.why} />}
-                {lead && !viewOnly && (
+                {lead && (
                   <Link prefetch={false} className="btn details-link" href={`/leads/${lead.ref}`}>
                     Details
                   </Link>
@@ -645,14 +642,8 @@ export default async function TextsPage({ searchParams }) {
                     </div>
                   </form>
                 )}
-                {viewOnly && (
-                  <p className="notice gold-note">
-                    <b>Read only.</b> Thomas started this conversation with his &ldquo;Auto Send&rdquo; text. It opens to you when it lands in Needs you or Interested, never
-                    bought.
-                  </p>
-                )}
                 {/* Log this call (Thomas, 2026-12-16): what happened on a call made from this conversation, with the call card's own buttons. */}
-                {lead && !ro && !viewOnly && lead.status !== 'do_not_call' && (
+                {lead && !ro && lead.status !== 'do_not_call' && (
                   <LogCall
                     key={`l${lead.id}`}
                     leadId={Number(lead.id)}
@@ -679,9 +670,8 @@ export default async function TextsPage({ searchParams }) {
                     lastDay={lastFollowDay(today())}
                   />
                 )}
-                {!viewOnly && !blocked && !cantText && lead && textNo && <p className="muted">{textNo}</p>}
-                {!viewOnly &&
-                  !blocked &&
+                {!blocked && !cantText && lead && textNo && <p className="muted">{textNo}</p>}
+                {!blocked &&
                   !cantText &&
                   lead &&
                   !textNo &&
@@ -854,7 +844,7 @@ export default async function TextsPage({ searchParams }) {
                     </ul>
                   </>
                 )}
-                {lead && !viewOnly && (
+                {lead && (
                   <Link prefetch={false} className="btn full" href={`/leads/${lead.ref}`}>
                     Open the full lead
                   </Link>

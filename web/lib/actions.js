@@ -73,7 +73,7 @@ import { logged } from './log.js';
 import { markNotInterested, unmarkNotInterested } from './notInterested';
 import { PAUSED_WORDS, paused } from './settings';
 import { acting, leadGuard, lockGuard, needsYouGuard, salesRefused } from './access';
-import { takeLead } from './closer';
+import { lockedAmong, takeLead } from './closer';
 import { cancelReminder } from './callBackText';
 import { personSteppedIn } from './stepIn';
 import { quietHoursRefusal } from './leadTime';
@@ -1535,13 +1535,18 @@ export async function resetTextFunnel(_prev, form) {
 export async function textPointPeople(key, days, period = null, campaign = 'warm') {
   await requireAuth();
   const { seenLevel } = await import('./access');
-  if ((await seenLevel()) === 'sales') return { error: 'Only the owner and partners can see this.' };
+  const level = await seenLevel();
+  if (level === 'sales') return { error: 'Only the owner and partners can see this.' };
   const { WINDOWS } = await import('./results');
   const span = WINDOWS.some(([d]) => d === Number(days)) ? Number(days) : 30;
   const { pointPeople } = await import('./textSteps');
   try {
     const got = await pointPeople(String(key), span, period ? Number(period) : null, String(campaign || 'warm'));
-    return got || { error: 'Unknown step.' };
+    if (!got || level === 'owner') return got || { error: 'Unknown step.' };
+    // A partner's list leaves out the owner's locked leads, which they can't message (Thomas, 2026-12-31).
+    const locked = await lockedAmong(got.people.map((/** @type {any} */ p) => p.id));
+    const people = got.people.filter((/** @type {any} */ p) => !locked.has(Number(p.id)));
+    return { total: got.total - (got.people.length - people.length), people };
   } catch (e) {
     console.error('Who got to this step not read:', /** @type {Error} */ (e).message);
     return { error: 'Could not load the list. Try again in a minute.' };

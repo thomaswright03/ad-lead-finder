@@ -2,6 +2,7 @@ import Link from 'next/link';
 import Nav from '@/components/Nav';
 import { requireAuth } from '@/lib/auth';
 import { seenLevel } from '@/lib/access';
+import { lockedAmong } from '@/lib/closer';
 import { fmtTime } from '@/lib/db';
 import { listFor, STEPS, STOPS, WINDOWS } from '@/lib/results';
 
@@ -12,14 +13,18 @@ const money = (n) => `$${Number(n || 0).toFixed(2)}`;
 // The records behind one number on Results.
 export default async function ResultList({ searchParams }) {
   const me = await requireAuth();
-  const sales = (await seenLevel()) === 'sales';
+  const level = await seenLevel();
+  const sales = level === 'sales';
   const sp = await searchParams;
   const EXTRA = [['other', 'Other orders'], ['otherPaid', 'Other orders, paid'], ...STOPS.map(([k, label]) => [`stop-${k}`, `Stopped at ${label}`])];
   const what = [...STEPS, ...EXTRA].some(([k]) => k === sp?.what) ? sp.what : 'found';
   const days = WINDOWS.some(([d]) => String(d) === sp?.days) ? Number(sp.days) : 7;
   const label = [...STEPS, ...EXTRA].find(([k]) => k === what)?.[1] || '';
   const when = String(WINDOWS.find(([d]) => d === days)?.[1] || '').toLowerCase();
-  const { kind, rows } = await listFor(what, days, sales ? me.name : '');
+  const { kind, rows: found } = await listFor(what, days, sales ? me.name : '');
+  // A partner's list leaves out the owner's locked leads, which they can't message (Thomas, 2026-12-31).
+  const locked = level === 'partner' && kind === 'leads' ? await lockedAmong(found.map((/** @type {any} */ l) => l.id)) : new Set();
+  const rows = found.filter((/** @type {any} */ l) => !locked.has(Number(l.id)));
   return (
     <>
       <Nav current="report" />
@@ -35,7 +40,7 @@ export default async function ResultList({ searchParams }) {
         <p className="muted">
           {rows.length} {kind === 'orders' ? `order${rows.length === 1 ? '' : 's'}` : `lead${rows.length === 1 ? '' : 's'}`}
           {rows.length === 300 ? ' (the latest 300)' : ''}
-          {sales ? ' of your own. The total on Results counts the whole team.' : '.'}
+          {sales ? ' of your own. The total on Results counts the whole team.' : locked.size ? `. ${locked.size} of the owner's Auto Send leads are left out.` : '.'}
         </p>
         {!rows.length && <p className="empty">None in this period.</p>}
         {kind === 'orders' && rows.length > 0 && (
