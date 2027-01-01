@@ -12,6 +12,7 @@ import TextBox from '@/components/TextBox';
 import TakeLead from '@/components/TakeLead';
 import TakenCareOf from '@/components/TakenCareOf';
 import PhoneSignup from '@/components/PhoneSignup';
+import PromoLink from '@/components/PromoLink';
 import FlyerEdit from '@/components/FlyerEdit';
 import LogCall from '@/components/LogCall';
 import Undo from '@/components/Undo';
@@ -19,7 +20,7 @@ import { EMAIL_TEMPLATES, filledEmails } from '@/lib/emailWords';
 import { emailTemplates } from '@/lib/emailScripts';
 import { lastFollowDay } from '@/lib/accessRules';
 import { isBusy, withVersion } from '@/lib/flyerEdit';
-import { CALL_PACKAGES } from '@/lib/callOrder';
+import { CALL_PACKAGES, orderChoices, orderNo, payLink } from '@/lib/callOrder';
 import { guessPick } from '@/lib/phoneSignup';
 import { sampleUrl } from '@/lib/samples';
 import { botHandles } from '@/lib/myLeads';
@@ -263,6 +264,14 @@ export default async function TextsPage({ searchParams }) {
   // Their sample flyers, when we made them some (tokens only, never the videos: one small read).
   const signup = Boolean(lead) && !ro && !blocked && (level === 'owner' || partner);
   const kept = signup ? await sql`select n, token from sample_flyers where lead_id = ${lead.id} and clean is not null order by n` : [];
+  // Their order with a pay link and no payment yet: it can be given the promo price here (one small row,
+  // and only for a lead that was sent a pay link).
+  const [owed] =
+    signup && tags.includes('ai-order-link-sent')
+      ? await sql`select id, number, status, data->>'package' as package, data->>'price' as price, data->>'promo' as promo from orders
+          where data->>'leadId' = ${String(lead.id)} order by created_at desc limit 1`
+      : [];
+  const owedPkg = owed?.status === 'unpaid' ? CALL_PACKAGES.find((p) => p.id === owed.package) : undefined;
   // "Change their flyer" (Thomas, 2026-12-16): the newest change asked for their samples (one small row, never
   // the files). A changed sample keeps its address, so the change's number goes on the end: a browser that
   // kept the old video fetches the new one.
@@ -654,7 +663,7 @@ export default async function TextsPage({ searchParams }) {
                     flows={lateCall ? [] : CALL_FLOW.map((f) => ({ id: f.id, title: f.title, hint: f.hint, items: f.items.map(callButton) }))}
                     closing={CLOSING.map(callButton)}
                     buy={{
-                      packages: [...CALL_PACKAGES].sort((a, b) => a.qty - b.qty).map((p) => ({ id: p.id, name: p.name, price: p.price, qty: p.qty })),
+                      packages: orderChoices(),
                       code: (await codeOf(await who())) || CODE,
                       service: lead.trade || '',
                       email: lead.email || '',
@@ -758,11 +767,26 @@ export default async function TextsPage({ searchParams }) {
                 {signup && samples.length > 0 && (
                   <FlyerEdit key={`f${lead.id}`} leadId={Number(lead.id)} owner={level === 'owner'} samples={samples} picked={guessPick(msgs)} last={lastEdit} />
                 )}
+                {owedPkg && (
+                  <PromoLink
+                    key={`o${owed.id}`}
+                    leadId={Number(lead.id)}
+                    order={{
+                      id: String(owed.id),
+                      no: orderNo(owed.number, owed.id),
+                      name: owedPkg.name,
+                      price: Number(owed.price).toFixed(2),
+                      promo: Boolean(owed.promo),
+                      promoPrice: owedPkg.promo,
+                      link: payLink(owed.id),
+                    }}
+                  />
+                )}
                 {signup && (
                   <PhoneSignup
                     key={`p${lead.id}`}
                     leadId={Number(lead.id)}
-                    packages={[...CALL_PACKAGES].sort((a, b) => a.qty - b.qty).map((p) => ({ id: p.id, name: p.name, price: p.price, qty: p.qty }))}
+                    packages={orderChoices()}
                     code={(await codeOf(await who())) || CODE}
                     service={lead.trade || ''}
                     email={lead.email || ''}

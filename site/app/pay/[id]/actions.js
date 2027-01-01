@@ -5,7 +5,7 @@ import { cleanSignature, signedNow } from '@/lib/agreement';
 import { orderedPackage, TERMS_VERSION } from '@/lib/site';
 import { getOrder, saveOrder } from '@/lib/store';
 import { orderPaid } from '@/lib/paid';
-import { checkoutOrigin, createCheckout, getCheckout, paidAmounts, stripeOn } from '@/lib/stripe';
+import { checkoutOrigin, createCheckout, getCheckout, paidAmounts, samePrice, stripeOn } from '@/lib/stripe';
 import { logged } from '@/lib/log';
 import { paused } from '@/lib/settings';
 import { flyerChanging } from '@/lib/flyerChanging';
@@ -42,9 +42,10 @@ export async function payNow(fd) {
   let url;
   // ?problem= carries the time of this try, so a second failure reads differently from the first.
   try {
-    // Pressed twice, or the link opened again: go back to the checkout that is still open.
+    // Pressed twice, or the link opened again: go back to the checkout that is still open, unless it was
+    // opened at another price (the calling app can put the promo price on an unpaid order).
     const open = last;
-    if (open?.status === 'open' && open.url) {
+    if (open?.status === 'open' && open.url && samePrice(open, order)) {
       url = open.url;
     } else {
       const h = await headers();

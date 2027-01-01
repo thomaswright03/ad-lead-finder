@@ -30,6 +30,8 @@ export default async function LeadCard({ lead }) {
     lead.active_ads != null && `${lead.active_ads} ad${lead.active_ads === 1 ? '' : 's'}`,
     lead.page_likes != null && `${lead.page_likes.toLocaleString('en-US')} page likes`,
   ].filter(Boolean);
+  // Older saved messages offered a promo code; everyone is sold at the website price now (Thomas, 2026-12-31).
+  const message = String(lead.message || '').replace(', and I have a promo code for businesses I reach out to', '');
   const choices = outcomesFor(lead.kind);
   const level = await seenLevel();
 
@@ -111,11 +113,11 @@ export default async function LeadCard({ lead }) {
         {lead.message && (
           <div className="say">
             <b>Message to send</b>
-            <p>{lead.message}</p>
+            <p>{message}</p>
           </div>
         )}
         <div className="row">
-          {lead.message && <CopyButton text={lead.message} />}
+          {lead.message && <CopyButton text={message} />}
           {lead.messenger_url && (
             <a className="btn primary" href={lead.messenger_url} target="_blank" rel="noreferrer">
               Open Messenger

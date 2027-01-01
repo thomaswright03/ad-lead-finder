@@ -11,10 +11,10 @@ import { CODE, SITE } from './templates.js';
 /** Tiers no longer sold (Thomas, 2026-12-17: "we don't sell those anymore" about Quality). Kept in prices.json for orders placed before. */
 export const RETIRED_TIERS = ['quality'];
 
-/** What can be ordered, with the price with the promo code (what a contacted business pays). Animated only since 2026-12-17. */
+/** What can be ordered: `price` is the website price, which everyone is sold at (Thomas, 2026-12-31); `promo` the price with the promo code. Animated only since 2026-12-17. */
 export const CALL_PACKAGES = PRICE_LIST.packages
   .filter((p) => !RETIRED_TIERS.includes(p.tier))
-  .map((p) => ({ id: p.id, name: p.name, qty: p.qty, tier: p.tier, price: p.promo.toFixed(2), full: p.full.toFixed(2) }));
+  .map((p) => ({ id: p.id, name: p.name, qty: p.qty, tier: p.tier, price: p.full.toFixed(2), promo: p.promo.toFixed(2) }));
 
 /** The package with this id. Throws for an id that is not on the price list: nothing is ever priced by guess. */
 export function callPackage(id) {
@@ -61,15 +61,22 @@ export function readCallOrder(form) {
   return { order };
 }
 
-/** The order row's saved answers. `code` is the caller's own promo code, when they have one. */
-export function callOrderData({ id, lead, order, code, by, now = new Date() }) {
+/** The packages for the order form, one flyer first. */
+export const orderChoices = () => [...CALL_PACKAGES].sort((a, b) => a.qty - b.qty).map((p) => ({ id: p.id, name: p.name, price: p.price, promo: p.promo, qty: p.qty }));
+
+/**
+ * The order row's saved answers, at the website price. With `promo` it is the promo price, and `code` is
+ * then the caller's own promo code, when they have one.
+ * @param {{ id: string, lead: any, order: any, promo?: boolean, code?: string | null, by?: string, now?: Date }} o
+ */
+export function callOrderData({ id, lead, order, promo = false, code = null, by = '', now = new Date() }) {
   const pkg = callPackage(order.package);
   return {
     id,
     createdAt: now.toISOString().replace(/\.\d+Z$/, '+00:00'),
     package: pkg.id,
-    price: Number(pkg.price),
-    fullPrice: Number(pkg.full),
+    price: Number(promo ? pkg.promo : pkg.price),
+    fullPrice: Number(pkg.price),
     business: lead.business || '',
     name: '',
     phone: lead.phone || '',
@@ -80,7 +87,7 @@ export function callOrderData({ id, lead, order, code, by, now = new Date() }) {
     priceInfo: order.priceInfo,
     deal: order.deal,
     notes: order.notes,
-    promo: String(code || CODE).toUpperCase(),
+    promo: promo ? String(code || CODE).toUpperCase() : '',
     status: 'unpaid',
     source: 'call',
     takenBy: by || '',
@@ -93,7 +100,7 @@ export function callOrderData({ id, lead, order, code, by, now = new Date() }) {
 /** One line for the lead's history and the owner's email. */
 export function callOrderSummary(data, number) {
   const pkg = callPackage(data.package);
-  const parts = [`${pkg.name}, $${Number(data.price).toFixed(2)} with promo code ${data.promo}`, `advertises: ${data.service}`];
+  const parts = [`${pkg.name}, $${Number(data.price).toFixed(2)}${data.promo ? ` with promo code ${data.promo}` : ''}`, `advertises: ${data.service}`];
   for (const [label, key] of [
     ['price to show', 'priceInfo'],
     ['deal', 'deal'],
@@ -101,6 +108,18 @@ export function callOrderSummary(data, number) {
   ])
     if (data[key]) parts.push(`${label}: ${data[key]}`);
   return `order ${orderNo(number, data.id)} (${parts.join('; ')}; flyer goes to ${data.email})`;
+}
+
+/** The order's price, marked when it is the promo price. */
+const priceWords = (data) => `$${Number(data.price).toFixed(2)}${data.promo ? ' (promo price)' : ''}`;
+
+/** The text with the promo price pay link, sent by a person for an order that was at the website price (lib/promoLink.js). */
+export function promoLinkText(data) {
+  const pkg = callPackage(data.package);
+  return (
+    `Here's your new pay link: ${pkg.name} for ${shortName(data.business, 60)}, ${priceWords(data)}. ` +
+    `Pay here and we'll email ${pkg.qty > 1 ? 'them' : 'it'} to ${data.email}: ${payLink(data.id)} ${STOP_LINE}`
+  );
 }
 
 /**
@@ -116,11 +135,11 @@ export function payLinkText(data, { from = '' } = {}) {
     .replace(/[^\p{L}'-]/gu, '')
     .slice(0, 20);
   // No code and no tax in the text (Thomas, 2026-12-11): the pay page shows the tax before they pay,
-  // and the promo is already on the order. Thomas's wording.
+  // and a promo price is already on the order. Thomas's wording.
   const it = pkg.qty > 1 ? 'them' : 'it';
   const ready = pkg.qty > 1 ? 'Your flyers are' : 'Your flyer is';
   return (
-    `${first ? `It's ${first}, we` : 'We'} just spoke on the phone. ${ready} made and ready to go: ${pkg.name} for ${shortName(data.business, 60)}, $${pkg.price} (${PRICE_LIST.promo.percent}% off). ` +
+    `${first ? `It's ${first}, we` : 'We'} just spoke on the phone. ${ready} made and ready to go: ${pkg.name} for ${shortName(data.business, 60)}, ${priceWords(data)}. ` +
     `Pay here and we'll email ${it} to ${data.email} right away: ${payLink(data.id)} ${STOP_LINE}`
   );
 }

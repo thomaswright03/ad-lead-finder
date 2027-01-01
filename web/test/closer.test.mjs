@@ -222,13 +222,13 @@ test('the list, the lock, taking a lead and the closer share', { skip: !url && '
 
     // A sale on it earns Drew's closer share (70%), not his usual 45%.
     const oid = `${tag}-order`;
-    await sql`insert into orders (id, status, data) values (${oid}, 'paid', ${sql.json({ leadId: String(a.id), phone: a.phone, price: '42.99', business: 'Biz 1', paidAt: new Date().toISOString() })})`;
+    await sql`insert into orders (id, status, data) values (${oid}, 'paid', ${sql.json({ leadId: String(a.id), phone: a.phone, price: '39.99', business: 'Biz 1', paidAt: new Date().toISOString() })})`;
     await sql`insert into lead_touches (lead_id, person, kind) values (${a.id}, 'Drew Test', 'call')`;
     await creditPaidOrders();
     const [pay] = await sql`select person, rate, cents from payouts where order_id = ${oid}`;
     assert.equal(pay.person, 'drew test');
     assert.equal(pay.rate, 70);
-    assert.equal(pay.cents, Math.round(4299 * 0.7));
+    assert.equal(pay.cents, Math.round(3999 * 0.7));
   } finally {
     await sql`delete from payouts where order_id like ${`${tag}%`}`;
     await sql`delete from orders where id like ${`${tag}%`}`;

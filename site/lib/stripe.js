@@ -84,6 +84,9 @@ export function chargeCents(price) {
   return c;
 }
 
+/** True when this open checkout still charges the order's price (before tax). @param {any} s a Stripe checkout session @param {{ price?: unknown }} order */
+export const samePrice = (s, order) => typeof s?.amount_subtotal !== 'number' || order.price == null || s.amount_subtotal === chargeCents(order.price);
+
 export const CHECKOUT_MINUTES = 31; // one minute over Stripe's 30-minute floor, so clock drift never gets it refused
 
 /** @param {{ order: any, pkg: any, origin: string, cancelUrl?: string, timeoutMs?: number }} args */

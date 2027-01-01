@@ -97,7 +97,7 @@ export default function OrderForm({ initialPackage, promo, payOn }) {
   const toggleStyle = (id) => setStyles((list) => (list.includes(id) ? list.filter((x) => x !== id) : [...list, id]));
   // Promo code: checked on the server (the code itself is not in this page), and checked again when the order is placed.
   const [code, setCode] = useState(v?.promo ?? promo ?? '');
-  const [applied, setApplied] = useState(/** @type {any} */ (null)); // { code, percent } | false (not valid) | null (not checked)
+  const [applied, setApplied] = useState(/** @type {any} */ (null)); // { code } | false (not valid) | null (not checked)
   const asked = useRef(''); // the code the latest check was for, so an older answer never wins
   const apply = async (c = code) => {
     asked.current = c;
@@ -485,7 +485,7 @@ export default function OrderForm({ initialPackage, promo, payOn }) {
         {!applied && applied !== false && <small className="muted">Checked by itself as you type.</small>}
         {applied && (
           <small className="promo-ok">
-            Code {applied.code} applied: {applied.percent}% off.
+            Code {applied.code} applied: {pkg.name} for {money(total)}.
           </small>
         )}
         {applied === false && !errors.promo && <small className="promo-bad">That code is not valid, or it has ended.</small>}
@@ -518,7 +518,7 @@ export default function OrderForm({ initialPackage, promo, payOn }) {
         <div>
           <div className="muted">
             {pkg.name}
-            {applied ? ` · code ${applied.code}, ${applied.percent}% off` : ''}
+            {applied ? ` · code ${applied.code}` : ''}
           </div>
           <b key={total} className="total">
             {money(total)}

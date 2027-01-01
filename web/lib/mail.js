@@ -77,14 +77,16 @@ export function callOrderMail(lead, summary, { by = '', link = '', emailed = fal
 }
 
 /** The one email a customer gets from this app: the pay link for the order they placed on a call. */
-export function payLinkMail(data, { number = null, link, name, price, full }) {
+export function payLinkMail(data, { number = null, link, name }) {
+  const price = Number(data.price).toFixed(2);
+  const promo = data.promo ? ` with your promo code ${data.promo} (website price $${Number(data.fullPrice).toFixed(2)})` : '';
   const flyers = String(data.package || '').endsWith('-3') ? 'Your flyers are' : 'Your flyer is';
   return {
     to: data.email,
     subject: `Your pay link from Wright AI Solutions${number ? ` (order WAS-${number})` : ''}`,
     text:
       'Thank you for your order on the phone just now.\n\n' +
-      `${name} for ${data.business || 'your business'}: $${price} with your promo code ${data.promo} (website price $${full}), plus ${PRICE_LIST.tax.percent}% Tempe sales tax, shown before you pay.\n\n` +
+      `${name} for ${data.business || 'your business'}: $${price}${promo}, plus ${PRICE_LIST.tax.percent}% Tempe sales tax, shown before you pay.\n\n` +
       `Pay here: ${link}\n\n` +
       "You pay on Stripe's secure page. We never ask for a card number by phone, text or email. " +
       `${flyers} made once the payment arrives and emailed to this address.\n\n` +

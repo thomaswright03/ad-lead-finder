@@ -2,7 +2,7 @@ import Nav from '@/components/Nav';
 import NewClient from '@/components/NewClient';
 import { salesAway } from '@/lib/access';
 import { requireAuth, who } from '@/lib/auth';
-import { CALL_PACKAGES } from '@/lib/callOrder';
+import { orderChoices } from '@/lib/callOrder';
 import { logged } from '@/lib/log.js';
 import { codeOf } from '@/lib/people';
 import { CODE } from '@/lib/templates';
@@ -18,7 +18,7 @@ export default async function NewClientPage() {
   await requireAuth();
   await salesAway();
   const code = (await codeOf(await who()).catch(logged('new-client: codeOf()', null))) || CODE;
-  const packages = [...CALL_PACKAGES].sort((a, b) => a.qty - b.qty).map((p) => ({ id: p.id, name: p.name, price: p.price, qty: p.qty }));
+  const packages = orderChoices();
   return (
     <>
       <Nav current="client" />

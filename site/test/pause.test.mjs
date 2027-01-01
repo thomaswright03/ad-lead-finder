@@ -23,7 +23,7 @@ test('pause everything: the order form takes no new order and no payment page op
     email: 'pat@example.com',
     phoneOn: 'contact',
     signature: 'Pat Test',
-    agreed: '42.99',
+    agreed: '39.99',
   }))
     fd.append(k, v);
   fd.append('ad', new File([PNG], 'ad.png', { type: 'image/png' }));

@@ -12,7 +12,7 @@ if (url) process.env.DATABASE_URL = url;
 
 test('the promo box accepts only the real code', async () => {
   const { checkPromo } = await import('../app/order/actions.js');
-  assert.deepEqual(await checkPromo('flyer40'), { ok: true, code: 'FLYER40', percent: 40 });
+  assert.deepEqual(await checkPromo('flyer40'), { ok: true, code: 'FLYER40' });
   assert.deepEqual(await checkPromo('FLYER41'), { ok: false });
   assert.deepEqual(await checkPromo(''), { ok: false });
 });
@@ -65,7 +65,7 @@ test('placeOrder: mistakes come back with what was typed; a good order is saved 
     const order = await getOrder(id);
     assert.equal(order.status, 'unpaid');
     assert.equal(order.price, 25.79); // Animated with the promo code
-    assert.equal(order.fullPrice, 42.99);
+    assert.equal(order.fullPrice, 39.99);
     assert.equal(order.adFiles.length, 1);
     assert.equal(order.signed.name, 'Pat Test');
   } finally {

@@ -34,7 +34,7 @@ def test_the_hour_guarantee_goes_only_with_their_own_unchanged_sample():
     # The words.
     text = tb.order_text("Ace Fence", order, "20261215-ab", guarantee=True)
     assert text == (
-        "Your flyer is made and ready to go: Animated flyer for Ace Fence, $25.79 (40% off). It goes to a@b.co. "
+        "Your flyer is made and ready to go: Animated flyer for Ace Fence, $39.99. It goes to a@b.co. "
         "Pay today and it's in your inbox within the hour, or your money back: wrightaisolutions.org/pay/20261215-ab"
     )
     assert not tb.problem(text, []) and "!" not in text

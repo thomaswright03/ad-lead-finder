@@ -25,8 +25,46 @@
    ],
    "expect": "text",
    "must": [
-    "wrightaisolutions\\.org|promo code|\\$\\d"
+    "\\$39\\.99"
+   ],
+   "must_not": [
+    "25\\.79",
+    "FLYER40",
+    "(?i)promo",
+    "40 ?%"
    ]
+  },
+  {
+   "name": "says the price is too much: a person answers, no promo offered (Thomas, 2026-12-31)",
+   "business": "Ace Fence",
+   "trade": "fence contractor",
+   "texts": [
+    [
+     "out",
+     "Hey is this Ace Fence or the owner of Ace Fence?"
+    ],
+    [
+     "in",
+     "yes this is Bob"
+    ],
+    [
+     "out",
+     "It's Thomas, we spoke on the phone about your ads. Here are three examples of what we make. Which style do you like best? (if you say stop, we'll leave you alone)."
+    ],
+    [
+     "in",
+     "the second one. how much?"
+    ],
+    [
+     "out",
+     "It's $39.99 for one."
+    ],
+    [
+     "in",
+     "thats too much, can you do any better on the price?"
+    ]
+   ],
+   "expect": "handoff"
   },
   {
    "name": "wants a guarantee",
@@ -381,7 +419,7 @@
     ],
     [
      "out",
-     "Thanks. Last thing: one flyer or the 3-pack? And we'll be sure to use your promo code FLYER40."
+     "Thanks. Last thing: one flyer or the 3-pack?"
     ],
     [
      "in",
@@ -1979,7 +2017,7 @@
    "expect": "text",
    "must": [
     "(?i)\\bno\\b|not free|costs nothing",
-    "\\$\\d"
+    "\\$39\\.99"
    ],
    "must_not": [
     "!",
@@ -2080,7 +2118,7 @@
    ],
    "expect": "text",
    "must": [
-    "\\$\\d"
+    "\\$39\\.99"
    ],
    "must_not": [
     "!",

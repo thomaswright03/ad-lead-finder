@@ -2,7 +2,7 @@ import Link from 'next/link';
 import SpanishMark from './SpanishMark';
 import SourceTag from './SourceTag';
 import { isOwner, mayCallAfterHours, seenAs, who } from '@/lib/auth';
-import { CALL_PACKAGES } from '@/lib/callOrder';
+import { orderChoices } from '@/lib/callOrder';
 import { consentFor } from '@/lib/consent';
 import { fmtDate, fmtTime, sql, today } from '@/lib/db';
 import { lineLabel, lineSaid, numberFacts } from '@/lib/lineCheck';
@@ -332,7 +332,7 @@ export default async function CallCard({ lead }) {
         flows={canCall && !noButtons ? CALL_FLOW.map((f) => ({ id: f.id, title: f.title, hint: f.hint, items: f.items.map(button) })) : []}
         closing={stopped || noButtons ? [] : CLOSING.map(button)}
         buy={{
-          packages: [...CALL_PACKAGES].sort((a, b) => a.qty - b.qty).map((p) => ({ id: p.id, name: p.name, price: p.price, qty: p.qty })),
+          packages: orderChoices(),
           code,
           service: lead.trade || '',
           email: lead.email || '',

@@ -45,11 +45,11 @@ test('a card number typed into the order form is refused', () => {
   assert.ok(readCallOrder(form({ ...good, notes: 'call back at 602-555-0142 after 3' })).order);
 });
 
-test('the saved order has the shape the website and the bot save, at the price with the code', () => {
+test('the saved order has the shape the website and the bot save, at the website price unless the promo is ticked', () => {
   const { order } = readCallOrder(form(good));
   const id = newOrderId(new Date('2026-12-08T22:00:00Z'));
   assert.match(id, /^20261208-[0-9a-f]{32}$/);
-  const data = callOrderData({ id, lead, order, code: 'mike10', by: 'Mike', now: new Date('2026-12-08T22:00:00Z') });
+  const data = callOrderData({ id, lead, order, promo: true, code: 'mike10', by: 'Mike', now: new Date('2026-12-08T22:00:00Z') });
   const listed = PRICE_LIST.packages.find((p) => p.id === 'animated');
   assert.equal(data.price, listed.promo);
   assert.equal(data.fullPrice, listed.full);
@@ -58,7 +58,10 @@ test('the saved order has the shape the website and the bot save, at the price w
     ['unpaid', 'call', '42', 'MIKE10', 'Mike', 'Ace Fence', '602-555-0142', 'Mesa', 'owner@acefence.com'],
   );
   assert.deepEqual([data.adFiles, data.photoFiles], [[], []]);
-  assert.equal(callOrderData({ id, lead, order, code: null }).promo, PRICE_LIST.promo.code);
+  assert.equal(callOrderData({ id, lead, order, promo: true }).promo, PRICE_LIST.promo.code);
+  const usual = callOrderData({ id, lead, order, code: 'mike10' });
+  assert.deepEqual([usual.price, usual.fullPrice, usual.promo], [listed.full, listed.full, '']);
+  assert.match(callOrderSummary(usual, 1007), /\(Animated flyer, \$39\.99; advertises/);
   assert.equal(payLink(id), `https://wrightaisolutions.org/pay/${id}`);
   assert.equal(orderNo(1007, id), 'WAS-1007');
   assert.equal(
@@ -79,13 +82,15 @@ test('only the Animated packages can be ordered: Quality is no longer sold (Thom
 
 test('the pay link email to the customer: the price, the link, never "discount"', () => {
   const { order } = readCallOrder(form({ ...good, package: 'animated-3' }));
-  const data = callOrderData({ id: '20261208-abc', lead, order, code: null });
+  const data = callOrderData({ id: '20261208-abc', lead, order, promo: true });
   const pkg = callPackage('animated-3');
-  const m = payLinkMail(data, { number: 1007, link: payLink(data.id), name: pkg.name, price: pkg.price, full: pkg.full });
+  const m = payLinkMail(data, { number: 1007, link: payLink(data.id), name: pkg.name });
+  const usual = payLinkMail(callOrderData({ id: 'x', lead, order }), { link: payLink('x'), name: pkg.name }).text;
+  assert.ok(usual.includes('3 animated flyers for Ace Fence: $59.99, plus') && !/promo/i.test(usual));
   assert.equal(m.to, 'owner@acefence.com');
   assert.equal(m.subject, 'Your pay link from Wright AI Solutions (order WAS-1007)');
   for (const part of [
-    '3 animated flyers for Ace Fence: $52.19 with your promo code FLYER40 (website price $86.99)',
+    '3 animated flyers for Ace Fence: $52.19 with your promo code FLYER40 (website price $59.99)',
     'Pay here: https://wrightaisolutions.org/pay/20261208-abc',
     'never ask for a card number',
     'Your flyers are made',

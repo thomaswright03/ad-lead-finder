@@ -22,7 +22,7 @@ function Done() {
 // With `phoneSignup` it is "Signed up on the phone" on the Messages page (Thomas, 2026-12-15; lib/phoneSignup.js):
 // when we made them three SAMPLE flyers, the form asks which one they bought, and that same flyer is
 // what they get, without the stamp, never a new one.
-/** @param {{ leadId: number, packages: { id: string, name: string, price: string, qty: number }[], code: string, service: string, email: string, business: string, phone: string, onBack: () => void, fresh?: boolean, phoneSignup?: boolean, samples?: { n: number, url: string }[], picked?: number | null }} props */
+/** @param {{ leadId: number, packages: { id: string, name: string, price: string, promo: string, qty: number }[], code: string, service: string, email: string, business: string, phone: string, onBack: () => void, fresh?: boolean, phoneSignup?: boolean, samples?: { n: number, url: string }[], picked?: number | null }} props */
 export default function BuyNow({ leadId, packages, code, service, email, business, phone, onBack, fresh = false, phoneSignup = false, samples = [], picked = null }) {
   const [got, action, pending] = useActionState(/** @type {any} */ (fresh ? newClient : buyNow), null);
   const state = /** @type {any} */ (got);
@@ -31,6 +31,8 @@ export default function BuyNow({ leadId, packages, code, service, email, busines
   // The radios are uncontrolled (defaultChecked follows these): React resets the form after each try, and
   // a reset then lands on what was picked, not on the first choice.
   const [pkgId, setPkgId] = useState('');
+  // The website price unless the promo price is ticked (Thomas, 2026-12-31: sell at the full price first).
+  const [promo, setPromo] = useState(false);
   // A box left empty is named here, under the button, instead of the browser's own bubble (which
   // could sit under the sticky top bar); the empty box is scrolled to and gets the focus.
   const [missing, setMissing] = useState('');
@@ -50,7 +52,7 @@ export default function BuyNow({ leadId, packages, code, service, email, busines
         {state.otherOwner && (
           <p className="notice">This number was already a lead of {state.otherOwner}, so the sale is credited to them. Ask the owner to move it to you if you closed it.</p>
         )}
-        <p className="muted">With promo code {state.code}. Nothing is charged until they pay on the link.</p>
+        <p className="muted">{state.code ? `At the promo price, code ${state.code}. ` : ''}Nothing is charged until they pay on the link.</p>
         <label htmlFor={`link-${leadId}`}>Their pay link</label>
         <div className="cc-link">
           <input id={`link-${leadId}`} readOnly value={state.link} onFocus={(e) => e.currentTarget.select()} />
@@ -206,18 +208,24 @@ export default function BuyNow({ leadId, packages, code, service, email, busines
       )}
       <fieldset className="cc-pkgs">
         <legend>
-          Which flyer? <span className="muted">Prices with promo code {code}</span>
+          Which flyer? <span className="muted">{promo ? `Promo prices, code ${code}` : 'Website prices'}</span>
         </legend>
         {shown.map((p) => (
           <label key={p.id} className="cc-pkg">
             <input type="radio" name="package" value={p.id} defaultChecked={chosen === p.id} onChange={() => setPkgId(p.id)} required />
             <span>
               <b>{p.name}</b>
-              <small>${p.price}</small>
+              <small>${promo ? p.promo : p.price}</small>
             </span>
           </label>
         ))}
       </fieldset>
+      <label className="cc-tick">
+        <input type="checkbox" name="promo" value="yes" checked={promo} onChange={(e) => setPromo(e.target.checked)} />
+        <span>
+          Give them the promo price <em className="muted">(only if they need it)</em>
+        </span>
+      </label>
       <div className="cc-fields">
         <label>
           <span>

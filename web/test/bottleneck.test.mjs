@@ -9,10 +9,10 @@ test('the smaller of leads and texts a day is the bottleneck, and more of the ot
   const few = flow({ ...START, leads: 12, texts: 20 });
   assert.equal(few.pinch, 'leads');
   assert.equal(few.out, 12);
-  near(few.month, (12 / 25) * 19.19 * 30);
-  near(few.unlocked, (20 / 25) * 19.19 * 30);
+  near(few.month, (12 / 25) * 39.99 * 30);
+  near(few.unlocked, (20 / 25) * 39.99 * 30);
   assert.equal(few.worth.texts, 0);
-  near(few.worth.leads, (30 / 25) * 19.19);
+  near(few.worth.leads, (30 / 25) * 39.99);
 
   const busy = flow({ ...START, leads: 60, texts: 20 });
   assert.equal(busy.pinch, 'texts');
@@ -21,13 +21,13 @@ test('the smaller of leads and texts a day is the bottleneck, and more of the ot
 
   const even = flow(START);
   assert.equal(even.pinch, '');
-  assert.equal(even.needed, 435);
+  assert.equal(even.needed, 209);
   assert.equal(even.reached, false);
 });
 
 test('the headline names the bottleneck, or says the goal is covered', () => {
-  assert.match(verdict({ ...START, leads: 12 }).title, /New leads per day is capping you at \$276 a month/);
-  assert.match(verdict({ ...START, leads: 60 }).title, /Texts sent per day is capping you at \$461 a month/);
+  assert.match(verdict({ ...START, leads: 12 }).title, /New leads per day is capping you at \$576 a month/);
+  assert.match(verdict({ ...START, leads: 60 }).title, /Texts sent per day is capping you at \$960 a month/);
   assert.equal(verdict(START).label, 'No pinch');
   const done = verdict({ ...START, goal: 400 });
   assert.equal(done.tone, 'ok');

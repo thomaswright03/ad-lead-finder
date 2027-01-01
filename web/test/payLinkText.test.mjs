@@ -1,22 +1,27 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { callOrderData, payLink, payLinkText } from '../lib/callOrder.js';
+import { callOrderData, payLink, payLinkText, promoLinkText } from '../lib/callOrder.js';
 
 const lead = { id: 42, business: 'Ace Fence LLC', phone: '602-555-0142', city: 'Mesa' };
 const order = { package: 'animated', email: 'owner@acefence.com', service: 'Cedar fence installs', priceInfo: '', deal: '', notes: '' };
 
-test('the pay link text: who it is, what, the price with the code, the link, the STOP line', () => {
+test('the pay link text: who it is, what, the website price, the link, the STOP line', () => {
   const data = callOrderData({ id: '20261208-abc', lead, order, code: null });
   const text = payLinkText(data, { from: 'Mike Jones' });
   assert.equal(
     text,
-    "It's Mike, we just spoke on the phone. Your flyer is made and ready to go: Animated flyer for Ace Fence, $25.79 (40% off). " +
+    "It's Mike, we just spoke on the phone. Your flyer is made and ready to go: Animated flyer for Ace Fence, $39.99. " +
       `Pay here and we'll email it to owner@acefence.com right away: ${payLink('20261208-abc')} (if you say stop, we'll leave you alone)`,
   );
   assert.doesNotMatch(text, /discount|percent|promo code|tax|sale\b/i);
-  const three = payLinkText(callOrderData({ id: 'x', lead, order: { ...order, package: 'animated-3' }, code: 'mike10' }));
-  assert.match(three, /^We just spoke on the phone\. Your flyers are made and ready to go: 3 animated flyers for Ace Fence, \$52\.19 \(40% off\)\. /);
+  const three = payLinkText(callOrderData({ id: 'x', lead, order: { ...order, package: 'animated-3' }, promo: true, code: 'mike10' }));
+  assert.match(three, /^We just spoke on the phone\. Your flyers are made and ready to go: 3 animated flyers for Ace Fence, \$52\.19 \(promo price\)\. /);
   assert.match(three, /we'll email them to/);
+  // The promo price a person sends on an order they have not paid (lib/promoLink.js).
+  assert.equal(
+    promoLinkText(callOrderData({ id: 'x', lead, order, promo: true })),
+    `Here's your new pay link: Animated flyer for Ace Fence, $25.79 (promo price). Pay here and we'll email it to owner@acefence.com: ${payLink('x')} (if you say stop, we'll leave you alone)`,
+  );
 });
 
 // Needs a throwaway Postgres (CI starts one): TEST_DATABASE_URL=postgresql://... npm test

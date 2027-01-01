@@ -20,12 +20,12 @@ const text = (fd, k, max = 500) =>
     .trim()
     .slice(0, max);
 
-/** The promo box's Apply button: is this code good, and for how much off? */
+/** The promo box's Apply button: is this code good? */
 export async function checkPromo(code) {
   // A limit that cannot be read refuses: guessing must not get easier when something is broken.
   if (await promoTooMany().catch(logged('order: the promo check limit', true))) return { ok: false, slow: true };
   const promo = await promoForAnyone(code);
-  return promo ? { ok: true, code: promo.code, percent: promo.percent } : { ok: false };
+  return promo ? { ok: true, code: promo.code } : { ok: false };
 }
 
 /** The unpaid order a retry carries, if it really is this customer's (same email). */
