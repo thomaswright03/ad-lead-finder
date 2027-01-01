@@ -3,6 +3,8 @@ import { sql, today } from './db';
 import { mailOwner, orderAgreedMail } from './mail';
 import { optOutAlreadyRecorded, recordOptOut } from './optout';
 import { consentFor, examplePictures } from './consent';
+import { AD6_CAMPAIGN, voiceMessage, withoutVoice } from './consentWords.js';
+import { isSpanish } from './lang';
 import { textingHours } from './hours.js';
 import { OUTCOMES } from './outcomes';
 import { describeFlags, disallowedLinks, latestStopRequest, liabilityFlags } from './safety';
@@ -263,18 +265,32 @@ export async function deliver(
   };
   try {
     sent = await (withPictures.length ? send(phone, body, undefined, withPictures) : send(phone, body));
-  } catch (e) {
-    const out = await carrierSaysStopped(e);
-    if (out) return out;
-    if (!withPictures.length) return noteSendFailure(e, by);
-    // The pictures were refused (a number that cannot send picture texts, say): the words still go.
-    try {
-      sent = await send(phone, body);
-    } catch (e2) {
-      return (await carrierSaysStopped(e2)) || noteSendFailure(e2, by);
+  } catch (first) {
+    let e = /** @type {any} */ (first);
+    // The voice message of Facebook Campaign 6.0 may be what was refused: their flyers go without it.
+    const noVoice = withoutVoice(withPictures);
+    if (noVoice.length && noVoice.length < withPictures.length && e.code !== 21610 && !NEVER_TEXTABLE.includes(String(e.code))) {
+      withPictures = noVoice;
+      try {
+        sent = await send(phone, body, undefined, withPictures);
+        await addNote(leadId, `Your voice message could not be sent (${e.message}), so their sample flyers went without it.`);
+      } catch (second) {
+        e = second;
+      }
     }
-    await addNote(leadId, `The example pictures could not be sent with a text (${e.message}), so it went out as words only.`);
-    withPictures = [];
+    if (!sent) {
+      const out = await carrierSaysStopped(e);
+      if (out) return out;
+      if (!withPictures.length) return noteSendFailure(e, by);
+      // The pictures were refused (a number that cannot send picture texts, say): the words still go.
+      try {
+        sent = await send(phone, body);
+      } catch (e2) {
+        return (await carrierSaysStopped(e2)) || noteSendFailure(e2, by);
+      }
+      await addNote(leadId, `The example pictures could not be sent with a text (${e.message}), so it went out as words only.`);
+      withPictures = [];
+    }
   }
   await sql`insert into bot_settings (key, value) values ('text_send_ok', ${new Date().toISOString()})
             on conflict (key) do update set value = excluded.value`.catch(logged('deliver: record a sent text', null));
@@ -318,6 +334,16 @@ async function stale(draft) {
   return draft.kind === 'reply' ? last.direction !== 'in' : last.direction !== 'out';
 }
 
+/**
+ * Their three sample flyers, and in Facebook Campaign 6.0 his recorded voice message in front of them, in the same
+ * text (one picture text to pay for, and it cannot arrive after them). Not for a Spanish conversation.
+ * @param {number} leadId @param {unknown} campaign @param {string} text
+ */
+async function withVoice(leadId, campaign, text) {
+  const flyers = await samplePictures(leadId);
+  return campaign === AD6_CAMPAIGN && flyers.length && !isSpanish(text) ? [voiceMessage(), ...flyers] : flyers;
+}
+
 /** Sends one bot draft (after you pressed Send, or from the queue). */
 export async function sendDraft(id, body, { by = /** @type {string | null} */ (null), send = sendSms } = {}) {
   await botTables();
@@ -327,7 +353,7 @@ export async function sendDraft(id, body, { by = /** @type {string | null} */ (n
     from (select id, status as was from bot_drafts where id = ${id}) o
     where d.id = o.id and d.status in ('draft', 'queued') returning d.*, o.was`;
   if (!draft) return { error: 'That draft was already sent or dismissed.' };
-  const [lead] = await sql`select bot_hold, business, phone from leads where id = ${draft.lead_id}`;
+  const [lead] = await sql`select bot_hold, business, phone, campaign from leads where id = ${draft.lead_id}`;
   const tags = await tagsOf(draft.lead_id);
   const nudge = draft.kind.startsWith('followup');
   // Facebook Campaign 3.0's sample flyers never go to a business that said no or stop while they were being
@@ -365,7 +391,7 @@ export async function sendDraft(id, body, { by = /** @type {string | null} */ (n
     // The examples, or for text 1 of the Facebook ad campaign the picture of their own ad (lib/knowThem.js).
     // Facebook Campaign 3.0: the three sample flyers made for them (leadfinder/samples.py queues that text).
     pictures: draft.after?.sampleFlyers
-      ? await samplePictures(draft.lead_id)
+      ? await withVoice(draft.lead_id, lead?.campaign, text)
       : draft.after?.pictures
         ? examplePictures()
         : draft.after?.example

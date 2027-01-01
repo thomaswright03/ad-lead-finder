@@ -4,19 +4,19 @@ import { readFileSync } from 'node:fs';
 
 // Thomas, 2026-12-16: every text from here on is Facebook Campaign 3.0. The three older campaigns
 // ("Is this COMPANY?", Facebook ad, Facebook Campaign 2.0) can no longer be started by hand.
-test('"I know them" starts Facebook Campaign 5.0 only', () => {
+test('"I know them" starts Facebook Campaign 6.0 only', () => {
   const button = readFileSync(new URL('../components/KnowThem.js', import.meta.url), 'utf8');
-  assert.match(button, /name="campaign" value="fbad5"/);
+  assert.match(button, /name="campaign" value="fbad6"/);
   assert.doesNotMatch(button, /know-choice|setStep\(|value=\{step\}/);
   const actions = readFileSync(new URL('../lib/actions.js', import.meta.url), 'utf8');
   const fn = actions.slice(actions.indexOf('export async function knowThemAction'), actions.indexOf('export async function knowThemAction') + 1200);
-  assert.match(fn, /!== 'fbad5'\) return \{ error:/);
-  assert.match(fn, /knowThem\(id, await who\(\), \{ campaign: 'fbad5' \}\)/);
+  assert.match(fn, /!== 'fbad6'\) return \{ error:/);
+  assert.match(fn, /knowThem\(id, await who\(\), \{ campaign: 'fbad6' \}\)/);
 });
 
-test('the bot starts Facebook Campaign 3.0 by itself (5.0)', async () => {
+test('the bot starts Facebook Campaign 6.0 by itself', async () => {
   const { AUTO_CAMPAIGN } = await import('../lib/autoKnowRules.js');
-  assert.equal(AUTO_CAMPAIGN, 'fbad5');
+  assert.equal(AUTO_CAMPAIGN, 'fbad6');
 });
 
 // Thomas, 2026-12-16: "is this your Craigslist ad?" with no ad shown makes no sense.
@@ -50,4 +50,27 @@ test('Campaign 5.0 sends the samples, has its own funnel, and the samples texts 
   assert.equal(r.campaignOf('fbad5').points, r.AD3_POINTS);
   assert.equal(w.AD3_SAMPLES_TEXT, "I made this flyer for you. Which of the 3 do you like best? If you say stop, I'll leave you alone.");
   assert.equal(w.AD3_SAMPLES_TEXT_ES, 'Le hice este volante. ¿Cuál de los 3 le gusta más? Si dice alto o stop, lo dejo en paz.');
+});
+
+// Thomas, 2026-12-31: Campaign 6.0 is 5.0 with his recorded voice message in front of the three sample flyers.
+test('Campaign 6.0: sends the samples, with its own funnel and a recording anyone can fetch', async () => {
+  const w = await import('../lib/consentWords.js');
+  const r = await import('../lib/textStepsRules.js');
+  assert.ok(w.isAdCampaign('fbad6') && w.isSamplesCampaign('fbad6'));
+  assert.deepEqual(w.withoutVoice([w.voiceMessage(), 'https://x/api/sample/a']), ['https://x/api/sample/a']);
+  const points = r.campaignOf('fbad6').points;
+  assert.deepEqual(
+    points.map((p) => p.key),
+    ['ask', 'examples', 'work', 'email', 'pack'],
+  );
+  assert.equal(r.pointOf(w.AD3_SAMPLES_TEXT, true, points), 2);
+  const { isPublicPath } = await import('../lib/publicPaths.js');
+  assert.ok(isPublicPath(`/examples/${w.VOICE_FILE}`));
+});
+
+// Fails until his recording is in public/examples: Campaign 6.0 must not go live without it.
+test('the recorded voice message is there and small enough for every phone company', async () => {
+  const { VOICE_FILE } = await import('../lib/consentWords.js');
+  const size = readFileSync(new URL(`../public/examples/${VOICE_FILE}`, import.meta.url)).length;
+  assert.ok(size > 10_000 && size <= 150_000, `${size} bytes`);
 });

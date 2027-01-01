@@ -83,6 +83,15 @@ AD3_EXAMPLES = """- {sender} found this business through its own ad (on Facebook
   could not be made: treat those three like examples (their pick is the "animation"), and their flyer is
   made once they order."""
 
+# Facebook Campaign 6.0 (Thomas, 2026-12-31): 5.0 with his recorded voice message in front of the three, then words
+# only. Added after AD3_EXAMPLES. The one recording goes to everyone, so it can be wrong about one business's ad.
+AD6_VOICE = """
+- THE VOICE MESSAGE: a short recording of {sender} went in front of the three flyers (not when the texts are
+  in Spanish). In it he says he just saw their ad, thinks it could pop a little and make it easier to reach
+  them, and made them a few sample flyers to look at. It is the only one: never offer or promise another.
+- If it did not play or they ask what it said, say that in one line. If they say their number or contact is
+  already on their ad, take their word for it in a few words, never argue, and go on with the flyers."""
+
 # Facebook Campaign 3.0's own rules (Thomas agreed to them 2026-12-14 9:43 PM and 9:56 PM on the test page,
 # and to putting them live 2026-12-15, audit item 7). Added at the END of the instructions for this campaign
 # only (textbot.instructions), so they win over the "three texts" plan in SYSTEM.

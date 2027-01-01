@@ -189,3 +189,17 @@ def test_a_google_maps_lead_is_asked_about_google_maps_and_the_bot_knows_it():
     for warm in (True, False):  # while their samples are made, and after
         assert "on Google Maps, not Facebook" in tb.instructions("Desert Fence", intro=True, warm=warm, campaign="fbad5", maps=True)
         assert "Google Maps" not in tb.instructions("Desert Fence", intro=True, warm=warm, campaign="fbad5")
+
+
+def test_campaign_6_is_5_with_his_voice_message_in_front_of_the_three():
+    # Thomas, 2026-12-31: his recorded voice message goes in the same text as their three sample flyers.
+    flyers = [f"https://lead-calls-parkless.vercel.app/api/sample/{c * 32}" for c in "abc"]
+    marker = tb.sent_marker(["https://lead-calls-parkless.vercel.app/examples/voice-1.mp3", *flyers])
+    assert marker == f"{tb.SAMPLES_SENT} {tb.VOICE_SENT}"
+    first = [("out", f"{AD_TEXT} {tb.AD_PICTURE_SENT}"), ("in", "yes")]
+    texts = [*first, ("out", f"I made this flyer for you. Which of the 3 do you like best? {marker}")]
+    assert tb.warming(first) and not tb.warming(texts)
+    assert tb.nudge_kind(texts, intro=True) == "samples"
+    six, five = (tb.instructions("Sunny Pools LLC", intro=True, warm=False, campaign=c) for c in ("fbad6", "fbad5"))
+    assert "THE VOICE MESSAGE" in six and "THE VOICE MESSAGE" not in five
+    assert "THIS CAMPAIGN'S OWN RULES" in six

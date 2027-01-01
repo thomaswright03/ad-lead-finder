@@ -135,6 +135,17 @@ export const AD3_POINTS = [
   same('pack'),
 ].map((p) => ({ ...p, warm: false }));
 
+// Facebook Campaign 6.0 (Thomas, 2026-12-31): the same as 5.0, with his recorded voice message in front of the three.
+export const AD6_POINTS = AD3_POINTS.map((p) =>
+  p.key === 'examples'
+    ? {
+        ...p,
+        label: 'Your voice message + their 3 flyers',
+        what: 'Your recorded voice message, then three flyers made for their business, stamped SAMPLE, with "Which of the 3 do you like best?" (in Spanish: no voice message)',
+      }
+    : p,
+);
+
 /** The text campaigns, each with its own funnel and Bottleneck history on Results. 'warm' is the usual one. */
 export const CAMPAIGNS = [
   { key: 'warm', label: 'Is this COMPANY?', what: '"Is this COMPANY NAME?", a short chat about their business, then the examples', points: POINTS },
@@ -154,8 +165,14 @@ export const CAMPAIGNS = [
   {
     key: 'fbad5',
     label: 'Facebook Campaign 5.0',
-    what: 'The same as 3.0 (their ad, "Is this your facebook (or Craigslist) ad?", then three sample flyers made for their business); the auto "I know them" sends it',
+    what: 'The same as 3.0 (their ad, "Is this your facebook (or Craigslist) ad?", then three sample flyers made for their business)',
     points: AD3_POINTS,
+  },
+  {
+    key: 'fbad6',
+    label: 'Facebook Campaign 6.0',
+    what: 'The same as 5.0, with your recorded voice message in front of their three sample flyers, then texts in words only; Auto Send sends it',
+    points: AD6_POINTS,
   },
 ];
 /** The campaign for a key from a link or form; anything unknown is the usual one. @param {unknown} key */

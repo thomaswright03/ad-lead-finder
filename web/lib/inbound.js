@@ -19,6 +19,7 @@ import {
 } from './consent';
 import {
   AD2_CAMPAIGN,
+  AD6_CAMPAIGN,
   isSamplesCampaign,
   AD3_NOT_A_CUSTOMER,
   AD3_NOT_A_CUSTOMER_ES,
@@ -361,7 +362,7 @@ async function openFirst({ lead, phone, consent, body, textId, tags, mode, send,
         await askSamples(lead.id);
         await addNote(
           lead.id,
-          `Facebook Campaign ${own?.campaign === 'fbad5' ? '5.0' : '3.0'}: their three sample flyers are being made. They go out by text in about ten minutes.`,
+          `Facebook Campaign ${own?.campaign === AD6_CAMPAIGN ? '6.0' : own?.campaign === 'fbad5' ? '5.0' : '3.0'}: their three sample flyers are being made. They go out by text in about ten minutes${own?.campaign === AD6_CAMPAIGN ? ', with your voice message' : ''}.`,
         );
         // "who is this?" is a question: it gets who we are now, and the three follow as usual (Faithful Hands, 2026-12-15).
         // A question about what we want ("How can I help you?", "Do you need service?") gets one plain line now

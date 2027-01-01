@@ -3,8 +3,7 @@ import { consentFor, introText } from './consent';
 import { adPictureToken, adPictureUrl } from './adPicture';
 import {
   AD2_CAMPAIGN,
-  AD3_CAMPAIGN,
-  AD5_CAMPAIGN,
+  AD6_CAMPAIGN,
   AD_CAMPAIGN,
   AD_FIRST_TEXT,
   AD_FIRST_TEXT_ES,
@@ -15,6 +14,7 @@ import {
   INTRO_KEY,
   INTRO_MAX,
   INTRO_TEXT,
+  isSamplesCampaign,
 } from './consentWords.js';
 import { sql } from './db';
 import { DNC_WHY, dncFor } from './dnc';
@@ -105,9 +105,10 @@ export async function introRefusal(lead) {
  * lead's names Craigslist ("Hey, is this your Craigslist ad?"), with its ad picture when it has one
  * (many Craigslist ads have none: then it asks "Hey, do you have an ad on Craigslist?" instead). Text 2 differs (lib/inbound.js).
  * The first Facebook ad campaign stays for Facebook leads only.
- * A Google Maps lead (Thomas, 2026-12-31) gets "Hey, is this your Google Maps ad?", words only, in 2.0, 3.0 and 5.0.
+ * A Google Maps lead (Thomas, 2026-12-31) gets "Hey, is this your Google Maps ad?", words only, in 2.0, 3.0, 5.0 and 6.0.
  * `campaign` 'fbad3' is Facebook Campaign 3.0 (Thomas, 2026-12-14): text 1 the same as 2.0; their yes gets
  * three sample flyers made for their business (lib/inbound.js, leadfinder/samples.py).
+ * `campaign` 'fbad6' is Facebook Campaign 6.0 (Thomas, 2026-12-31): the same text 1; their yes gets three sample flyers with his voice message in front, then words only.
  * `auto`: the bot pressed it (lib/autoKnow.js), with `by` = AUTO_BY. Then it is never queued for
  * later: a lead it is after hours for is refused, and the bot tries the next one.
  * @param {number} leadId @param {string} by the owner's name
@@ -118,15 +119,16 @@ export async function knowThem(leadId, by, { now = new Date(), send, auto = fals
   if (!lead) return { error: 'That lead is gone.' };
   const why = await introRefusal(lead);
   if (why) return { error: why };
-  const three = campaign === AD3_CAMPAIGN || campaign === AD5_CAMPAIGN;
-  // 2.0 and 3.0 share text 1 (a Craigslist lead's names Craigslist).
+  const six = campaign === AD6_CAMPAIGN;
+  const three = isSamplesCampaign(campaign);
+  // 2.0, 3.0, 5.0 and 6.0 share text 1 (a Craigslist lead's names Craigslist).
   const two = campaign === AD2_CAMPAIGN || three;
   const ad = campaign === AD_CAMPAIGN || two;
   const place = leadSource(lead)?.key;
   const craigslist = place === 'craigslist';
   const maps = place === 'maps';
   if (craigslist && !two && ad) return { error: 'This is a Craigslist lead: use Facebook Campaign 2.0 or 3.0, which ask about their Craigslist ad.' };
-  if (maps && !two && ad) return { error: 'This is a Google Maps lead: use Facebook Campaign 5.0, which asks about their Google Maps ad.' };
+  if (maps && !two && ad) return { error: 'This is a Google Maps lead: use Facebook Campaign 6.0, which asks about their Google Maps ad.' };
   const token = ad && !maps ? await adPictureToken(lead, fetcher ? { fetcher } : {}) : '';
   if (ad && !token && !craigslist && !maps) return { error: "There is no picture of this business's ad to send (Facebook no longer serves it), so nothing was sent." };
   const pictures = token ? [adPictureUrl(token)] : [];
@@ -153,15 +155,17 @@ export async function knowThem(leadId, by, { now = new Date(), send, auto = fals
     else await sql`insert into activities (lead_id, outcome, notes, by) values (${leadId}, 'know_them', ${body.slice(0, 200)}, ${by})`;
     await addNote(
       leadId,
-      three
-        ? `Facebook Campaign 3.0: ${by} texted ${token ? 'a picture of ' : ''}their own ${where} ad, asking if it is theirs. When they say yes, they are told a flyer is being made, and about ten minutes later get three sample flyers made for their business (stamped SAMPLE), then the bot takes the order.`
-        : two
-          ? `Facebook Campaign 2.0: ${by} texted ${token ? 'a picture of ' : ''}their own ${where} ad, asking if it is theirs. When they say yes, they get one example video and "Would this be a good phone number to put on it?", then the bot takes the order.`
-          : ad
-            ? `Facebook ad campaign: ${by} texted a picture of their own Facebook ad, asking if it is theirs. When they say yes, the bot offers to send three Animated examples and sends them on their yes.`
-            : auto
-              ? 'Auto "I know them": the bot sent the first question by itself (Settings > Auto "I know them"). When they answer, it goes on the same as a tap of the button.'
-              : `Marked "I know them": ${by} knows this business personally, so the bot asks if it is them, then sends the intro with three Animated examples when they answer.`,
+      six
+        ? `Facebook Campaign 6.0: ${by} texted ${token ? 'a picture of ' : ''}their own ${where} ad, asking if it is theirs. When they say yes, three sample flyers are made for their business (stamped SAMPLE) and go out about ten minutes later with your voice message, then the bot takes the order.`
+        : three
+          ? `Facebook Campaign 3.0: ${by} texted ${token ? 'a picture of ' : ''}their own ${where} ad, asking if it is theirs. When they say yes, they are told a flyer is being made, and about ten minutes later get three sample flyers made for their business (stamped SAMPLE), then the bot takes the order.`
+          : two
+            ? `Facebook Campaign 2.0: ${by} texted ${token ? 'a picture of ' : ''}their own ${where} ad, asking if it is theirs. When they say yes, they get one example video and "Would this be a good phone number to put on it?", then the bot takes the order.`
+            : ad
+              ? `Facebook ad campaign: ${by} texted a picture of their own Facebook ad, asking if it is theirs. When they say yes, the bot offers to send three Animated examples and sends them on their yes.`
+              : auto
+                ? 'Auto "I know them": the bot sent the first question by itself (Settings > Auto "I know them"). When they answer, it goes on the same as a tap of the button.'
+                : `Marked "I know them": ${by} knows this business personally, so the bot asks if it is them, then sends the intro with three Animated examples when they answer.`,
       { by },
     );
     await worked(leadId, by, 'text');

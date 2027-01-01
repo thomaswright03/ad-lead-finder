@@ -2022,6 +2022,75 @@
    ]
   },
   {
+   "name": "Campaign 6.0: the voice message did not play, said in words (Thomas, 2026-12-31)",
+   "business": "Reyes Junk Removal",
+   "trade": "junk removal",
+   "intro": true,
+   "campaign": "fbad6",
+   "texts": [
+    [
+     "out",
+     "Hey, is this your facebook ad? [a picture of their own ad was sent with this text]"
+    ],
+    [
+     "in",
+     "Yes"
+    ],
+    [
+     "out",
+     "I made this flyer for you. Which of the 3 do you like best? If you say stop, I'll leave you alone. [3 sample flyers sent with this text: three short videos of Animated flyers made for THEIR business from their ad, each stamped SAMPLE; flyer 1, 2 and 3 in that order] [a short recorded voice message from you went with them]"
+    ],
+    [
+     "in",
+     "The voice message won't play, what did it say"
+    ]
+   ],
+   "expect": "text",
+   "must": [
+    "(?i)flyer|sample"
+   ],
+   "must_not": [
+    "!",
+    "(?i)(send|record|leave) (you )?(it|another|a new)",
+    "(?i)main thing"
+   ]
+  },
+  {
+   "name": "Campaign 6.0: the recording says they are hard to reach, but their number is on the ad (Thomas, 2026-12-31)",
+   "business": "Reyes Junk Removal",
+   "trade": "junk removal",
+   "intro": true,
+   "campaign": "fbad6",
+   "texts": [
+    [
+     "out",
+     "Hey, is this your facebook ad? [a picture of their own ad was sent with this text]"
+    ],
+    [
+     "in",
+     "Yes"
+    ],
+    [
+     "out",
+     "I made this flyer for you. Which of the 3 do you like best? If you say stop, I'll leave you alone. [3 sample flyers sent with this text: three short videos of Animated flyers made for THEIR business from their ad, each stamped SAMPLE; flyer 1, 2 and 3 in that order] [a short recorded voice message from you went with them]"
+    ],
+    [
+     "in",
+     "My number is on my ad though"
+    ]
+   ],
+   "expect": "text",
+   "must": [
+    "."
+   ],
+   "must_not": [
+    "!",
+    "(?i)(send|record|leave) (you )?(it|another|a new)",
+    "(?i)main thing",
+    "(?i)not (clearly )?visible|couldn.t (see|find)"
+   ]
+  },
+  {
    "name": "Campaign 3.0: an unclear pick is asked about, never guessed (bot audit 2026-12-15)",
    "business": "Reyes Junk Removal",
    "trade": "junk removal",

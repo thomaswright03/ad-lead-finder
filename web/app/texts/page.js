@@ -516,7 +516,9 @@ export default async function TextsPage({ searchParams }) {
                           ))}
                           {(m.pictures || []).map((url) =>
                             // Videos: the example .mp4s, and the sample flyers made for this business (app/api/sample).
-                            /\.mp4$|\/api\/sample\//.test(url) ? (
+                            /\.mp3$/.test(url) ? (
+                              <audio key={url} src={url} controls preload="none" aria-label="Voice message sent with this text" />
+                            ) : /\.mp4$|\/api\/sample\//.test(url) ? (
                               <video key={url} className="bubble-pic ours" src={url} controls muted loop playsInline preload="metadata" />
                             ) : (
                               <a key={url} href={url} target="_blank" rel="noreferrer">

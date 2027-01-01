@@ -247,8 +247,23 @@ export const AD3_CAMPAIGN = 'fbad3';
 /** Facebook Campaign 5.0 (Thomas, 2026-12-16): the same as 3.0 (their yes gets three sample flyers), with its own
  *  Results funnel and Bottleneck history; the auto "I know them" sends it. 3.0 stays so its leads keep their funnel. */
 export const AD5_CAMPAIGN = 'fbad5';
+/** Facebook Campaign 6.0 (Thomas, 2026-12-31): the same as 5.0, and his recorded voice message (VOICE_FILE, an audio
+ *  clip) goes in the same text as the three sample flyers, in front of them. After that the bot texts in words only.
+ *  The recording is in English and says "I just made a few sample flyers for you", so it never goes alone, and a
+ *  Spanish conversation gets the flyers without it. */
+export const AD6_CAMPAIGN = 'fbad6';
 /** Campaigns that send the three sample flyers on a yes. @param {unknown} campaign */
-export const isSamplesCampaign = (campaign) => campaign === AD3_CAMPAIGN || campaign === AD5_CAMPAIGN;
+export const isSamplesCampaign = (campaign) => campaign === AD3_CAMPAIGN || campaign === AD5_CAMPAIGN || campaign === AD6_CAMPAIGN;
+/** The recording, in public/examples: MP3, at most 150 KB, so that with three flyers of up to 150 KB the text stays
+ *  under 600 KB (Telnyx: the most every phone company takes). */
+export const VOICE_FILE = 'voice-1.mp3';
+/** Where the phone company fetches the recording. */
+export const voiceMessage = () => {
+  const own = appUrl({ self: true });
+  return `${own.startsWith('https://') ? own : LIVE.app}/examples/${VOICE_FILE}`;
+};
+/** The pictures of a text without the voice message. @param {string[]} pictures */
+export const withoutVoice = (pictures) => pictures.filter((p) => !/\/voice-\d+\.mp3$/.test(String(p)));
 export const AD3_SAMPLES_TEXT = "I made this flyer for you. Which of the 3 do you like best? If you say stop, I'll leave you alone.";
 export const AD3_SAMPLES_TEXT_ES = 'Le hice este volante. ¿Cuál de los 3 le gusta más? Si dice alto o stop, lo dejo en paz.';
 /** When the three could not be made: the three made-up examples instead, so nobody waits for nothing. */

@@ -51,6 +51,7 @@ from .botprompts import (
     AD3_EXAMPLES,
     AD3_RULES,
     AD3_WAIT,
+    AD6_VOICE,
     FACTS,
     FB_AD,
     FIRST_ANSWER,
@@ -197,8 +198,8 @@ PITCH_STOP_LINE_ES = "(tengo que decirlo, pero si dice alto o stop, lo dejo en p
 # Either way the bot's offer and pitch need none of their own.
 AD_STOP_LINE = "(if you say stop, I'll leave you alone)"
 AD_STOP_LINE_ES = "(si dice alto o stop, lo dejo en paz)"
-# Facebook Campaigns 3.0 and 5.0 (Thomas, 2026-12-16) send the three sample flyers on a yes.
-SAMPLES_CAMPAIGNS = ("fbad3", "fbad5")
+# Facebook Campaigns 3.0, 5.0 (Thomas, 2026-12-16) and 6.0 (2026-12-31) send the three sample flyers on a yes.
+SAMPLES_CAMPAIGNS = ("fbad3", "fbad5", "fbad6")
 # Campaign 3.0 samples text ends with this plain sentence, no parentheses (Thomas, 2026-12-16).
 SAMPLES_STOP_SENTENCE = "If you say stop, I'll leave you alone."
 SAMPLES_STOP_SENTENCE_ES = "Si dice alto o stop, lo dejo en paz."
@@ -313,6 +314,8 @@ INTRO_PICTURES_SENT = "[3 examples sent with this text: three short videos of th
 # Text 2 of Facebook Campaign 2.0 (Thomas, 2026-12-14) carries ONE example: the first video, the Poster.
 ONE_EXAMPLE_SENT = "[1 example sent with this text: a short video of an Animated flyer]"
 # Facebook Campaign 3.0 (Thomas, 2026-12-14): the three sample flyers made for THEIR business (web/app/api/sample).
+# Facebook Campaign 6.0 (Thomas, 2026-12-31): his recorded voice message goes in front of the three, in the same text.
+VOICE_SENT = "[a short recorded voice message from you went with them]"
 SAMPLES_SENT = "[3 sample flyers sent with this text: three short videos of Animated flyers made for THEIR business from their ad, each stamped SAMPLE; flyer 1, 2 and 3 in that order]"
 
 
@@ -342,6 +345,8 @@ def got_two(texts) -> bool:
 
 def examples_for(campaign: str | None, intro: bool, two: bool) -> str:
     """What the bot is told about the examples (or sample flyers) this lead was sent."""
+    if campaign == "fbad6":
+        return AD3_EXAMPLES + AD6_VOICE
     if campaign in SAMPLES_CAMPAIGNS:
         return AD3_EXAMPLES
     if campaign == "fbad2":
@@ -1423,7 +1428,7 @@ def small_talk_used(texts: list[tuple[str, str]], campaign: str | None = None) -
     )
     declined = next((i for i, (d, b) in enumerate(texts) if offered is not None and i > offered and d == "in" and SAYS_NO.search(b)), None)
     after_no = [b for d, b in texts[declined + 1 :] if d == "out" and "?" in b and not OFFER_SENT.search(b)] if declined is not None else []
-    return len(after_no) >= 1 or len(asked) >= (SMALL_TALK_MAX if campaign in ("fbad", "fbad2", "fbad3", "fbad5") else SMALL_TALK_MAX_WARM)
+    return len(after_no) >= 1 or len(asked) >= (SMALL_TALK_MAX if campaign in ("fbad", "fbad2", "fbad3", "fbad5", "fbad6") else SMALL_TALK_MAX_WARM)
 
 
 def polite_no_question(texts: list[tuple[str, str]], r) -> bool:
@@ -1568,6 +1573,9 @@ def sent_marker(pictures) -> str:
     pictures = pictures if isinstance(pictures, list) else [pictures]
     if all("/api/adpic/" in str(p) for p in pictures):  # text 1 of the Facebook ad campaign: their own ad, not our examples
         return AD_PICTURE_SENT
+    voice = [p for p in pictures if re.search(r"/voice-\d+\.mp3$", str(p))]
+    if voice:  # Facebook Campaign 6.0: the owner's voice message, in front of their three
+        return f"{sent_marker([p for p in pictures if p not in voice])} {VOICE_SENT}".strip()
     if all("/api/sample/" in str(p) for p in pictures):  # Facebook Campaign 3.0: their own three, stamped
         return SAMPLES_SENT
     if len(pictures) == 1 and str(pictures[0]).endswith("/intro-1.mp4"):  # Facebook Campaign 2.0's one example
@@ -1619,7 +1627,7 @@ def campaign_for(db, lead_id: int) -> dict:
         row = db.execute("select campaign from leads where id = %s", (lead_id,)).fetchone()
     except Exception:  # noqa: BLE001  an older database without the column: the usual campaign
         return {}
-    return {"campaign": row[0]} if row and row[0] in ("fbad", "fbad2", "fbad3", "fbad5") else {}
+    return {"campaign": row[0]} if row and row[0] in ("fbad", "fbad2", "fbad3", "fbad5", "fbad6") else {}
 
 
 def intro_for(db, lead_id: int) -> bool:
